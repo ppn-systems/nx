@@ -22,6 +22,7 @@ public static class AuditDetail
     [
         "slug", "priority", "permissions", "inherits", "roles", "fields", "refusal", "requestId", "failure", "lockoutSeconds", "kind",
         "added", "removed", "roomAdded", "roomRemoved", "count", "fromSeq", "toSeq", "state",
+        "reason", "minPasswordLength", "sessionIdleDays", "sessionMaxDays", "maxDevices",
     ];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 

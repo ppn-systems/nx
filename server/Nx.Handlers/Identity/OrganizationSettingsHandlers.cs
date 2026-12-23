@@ -18,7 +18,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Identity;
 
 /// <summary>
-/// Handles organization chat privacy settings packets (<c>0x1050–0x1052</c>).
+/// Handles organization settings packets (<c>0x1050–0x1058</c>).
 /// Every packet requires the explicit <c>organization.settings.manage</c> permission.
 /// </summary>
 [PacketHandler("Nx.Identity.OrganizationSettings")]
@@ -88,4 +88,60 @@ public sealed class OrganizationSettingsHandlers
             static (rc, state, ct) => state._service.SetChatReceiptsEnabledAsync(rc, state.enabled, ct));
     }
 
+    /// <summary>Opcode <c>0x1056</c>. Reads the organization's sign-in rules.</summary>
+    [PacketOpcode(IdentityOpCode.GetOrganizationSignInRules)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 60)]
+    [PacketTimeout(5_000)]
+    // No [RequirePermission], as for the chat settings read: the service enforces the node and the reply says Forbidden.
+    public ValueTask HandleGetOrganizationSignInRulesAsync(IPacketContext<GetOrganizationSignInRules> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetOrganizationSignInRules, GetOrganizationSignInRulesReply, IOrganizationSettingsService, (OpStatus Status, SignInRules Rules, int Version)>(
+            context,
+            _registry,
+            _service,
+            static (rc, service, ct) => service.GetSignInRulesAsync(rc, ct),
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.MinPasswordLength = res.Rules.MinPasswordLength;
+                reply.SessionIdleDays = res.Rules.SessionIdleDays;
+                reply.SessionMaxDays = res.Rules.SessionMaxDays;
+                reply.MaxDevices = res.Rules.MaxDevices;
+                reply.Version = res.Version;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.MinPasswordLength = 0;
+                reply.SessionIdleDays = 0;
+                reply.SessionMaxDays = 0;
+                reply.MaxDevices = 0;
+                reply.Version = 0;
+            });
+    }
+
+    /// <summary>Opcode <c>0x1058</c>. Replaces the organization's sign-in rules.</summary>
+    [PacketOpcode(IdentityOpCode.SetOrganizationSignInRules)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 60)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OrganizationSettingsManage)]
+    public ValueTask HandleSetOrganizationSignInRulesAsync(IPacketContext<SetOrganizationSignInRules> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        SetOrganizationSignInRules packet = context.Packet;
+        SignInRules rules = new(packet.MinPasswordLength, packet.SessionIdleDays, packet.SessionMaxDays, packet.MaxDevices);
+        int expectedVersion = packet.ExpectedVersion;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, rules, expectedVersion),
+            static (rc, state, ct) => state._service.SetSignInRulesAsync(rc, state.rules, state.expectedVersion, ct));
+    }
 }

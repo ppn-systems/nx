@@ -142,7 +142,7 @@
   <data name="Perm_Name_organization_session_revoke_any" xml:space="preserve"><value>Sign out other people’s devices</value></data>
   <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Sign another person's device out. Only for members ranked below you whose permissions you all have.</value></data>
   <data name="Perm_Name_organization_settings_manage" xml:space="preserve"><value>Change organization settings</value></data>
-  <data name="Perm_Text_organization_settings_manage" xml:space="preserve"><value>Turn read receipts on or off for the whole organization.</value></data>
+  <data name="Perm_Text_organization_settings_manage" xml:space="preserve"><value>Change read receipts and sign-in rules for the whole organization.</value></data>
   <data name="Perm_Name_chat_direct_open" xml:space="preserve"><value>Send direct messages</value></data>
   <data name="Perm_Text_chat_direct_open" xml:space="preserve"><value>Open a 1-1 conversation with someone in the organization.</value></data>
   <data name="Perm_Name_chat_channel_join_public" xml:space="preserve"><value>Join public channels</value></data>
@@ -1030,4 +1030,29 @@
   <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>The server refused it. Check the shortcut, title (up to 80), text (up to 4000) and the limit of 500 shared replies.</value></data>
   <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Quick reply saved</value></data>
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Quick reply deleted</value></data>
+  <data name="SignInRules_Title" xml:space="preserve"><value>Sign-in rules</value></data>
+  <data name="SignInRules_Password" xml:space="preserve"><value>Shortest password (8–64 characters)</value></data>
+  <data name="SignInRules_Password_Help" xml:space="preserve"><value>Applies when a password is set. People whose password is shorter can still sign in.</value></data>
+  <data name="SignInRules_Idle" xml:space="preserve"><value>Sign in again after this many days without use (1–30)</value></data>
+  <data name="SignInRules_Idle_Help" xml:space="preserve"><value>A device that is not used for longer than this must sign in again.</value></data>
+  <data name="SignInRules_Max" xml:space="preserve"><value>Sign in again after at most this many days (1–90)</value></data>
+  <data name="SignInRules_Max_Help" xml:space="preserve"><value>Even a device used every day must sign in again after this many days.</value></data>
+  <data name="SignInRules_Devices" xml:space="preserve"><value>Devices each person can be signed in on</value></data>
+  <data name="SignInRules_Devices_NoLimit" xml:space="preserve"><value>No limit</value></data>
+  <data name="SignInRules_Devices_Help" xml:space="preserve"><value>Signing in on one device too many signs out the one unused for longest.</value></data>
+  <data name="SignInRules_Confirm_Title" xml:space="preserve"><value>Apply stricter rules?</value></data>
+  <data name="SignInRules_Warn_Idle" xml:space="preserve"><value>Anyone with a device unused for more than {0} days will have to sign in again on it.</value></data>
+  <data name="SignInRules_Warn_Max" xml:space="preserve"><value>Anyone signed in on a device for more than {0} days will have to sign in again.</value></data>
+  <data name="SignInRules_Warn_Devices" xml:space="preserve"><value>Nobody is signed out now. At each person’s next sign-in, the devices unused for longest beyond {0} are signed out.</value></data>
+  <data name="SignInRules_Error_Range" xml:space="preserve"><value>A value is outside its range, or the latest end is shorter than the idle time.</value></data>
+  <data name="SignInRules_Error_Stale" xml:space="preserve"><value>Someone else has just changed the rules. These are the current ones; edit them again and save.</value></data>
+  <data name="Error_PasswordTooShort" xml:space="preserve"><value>The password needs at least {0} characters.</value></data>
+  <data name="Audit_Name_62" xml:space="preserve"><value>Sign-in rules changed</value></data>
+  <data name="Audit_Sentence_62" xml:space="preserve"><value>changed the organization’s sign-in rules</value></data>
+  <data name="Audit_Detail_reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="Audit_SessionReason_8" xml:space="preserve"><value>Over the device limit</value></data>
+  <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Shortest password</value></data>
+  <data name="Audit_Detail_sessionIdleDays" xml:space="preserve"><value>Days without use</value></data>
+  <data name="Audit_Detail_sessionMaxDays" xml:space="preserve"><value>Days a sign-in lasts at most</value></data>
+  <data name="Audit_Detail_maxDevices" xml:space="preserve"><value>Devices per person</value></data>
 </root>

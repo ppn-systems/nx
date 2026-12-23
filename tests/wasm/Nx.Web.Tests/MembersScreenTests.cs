@@ -51,7 +51,7 @@ public sealed class MembersScreenTests
         ISocketSession client = Substitute.For<ISocketSession>();
         RoleGrantWire[]? sent = null;
         _ = client.Members.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
+            .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty, 0)));
         MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
         screen.Provision.Open();
         screen.Provision.Draft.Email = "new@acme.vn";
@@ -73,7 +73,7 @@ public sealed class MembersScreenTests
     {
         ISocketSession client = Substitute.For<ISocketSession>();
         _ = client.Members.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
+            .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty, 0)));
         MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
         screen.Provision.Open();
         screen.Provision.Draft.Email = "new@acme.vn";

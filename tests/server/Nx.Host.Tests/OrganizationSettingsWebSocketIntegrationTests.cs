@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using NSubstitute;
+using Nx.Abstractions.Realtime;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -119,7 +121,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             {
                 TestPbkdf2Config.EnsureFastIterations();
                 MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
-                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _identityStore);
                 OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
@@ -141,7 +143,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            organizationSettingsFactory: () => new OrganizationSettingsService(_identityStore, _time),
+            organizationSettingsFactory: () => new OrganizationSettingsService(_identityStore, _time, _identityStore, Substitute.For<IOpenSessionConnections>()),
             auditLogService: new AuditLogService(_identityStore),
             chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 new ChatStores

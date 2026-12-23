@@ -5,8 +5,9 @@
 0x100A Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword | 0:OrganizationSlug:String | 1:Email:String | 2:Password:String | 3:DeviceId:Guid | 4:DeviceName:String
 0x100B Nx.Contracts.Identity.Sessions.S2C.SignInWithPasswordReply | 0:Status:OpStatus | 1:Failure:IdentityAuthFailure | 2:SessionToken:String | 3:Principal:SessionPrincipalWire | 4:MustChangePassword:Boolean | 5:HomeNodeWebSocketUrl:String
 0x100C Nx.Contracts.Identity.Members.C2S.ProvisionMember | 0:Email:String | 1:DisplayName:String | 2:InitialPassword:String | 3:MustChangePassword:Boolean | 4:RoleGrants:RoleGrantWire[]
-0x100D Nx.Contracts.Identity.Members.S2C.ProvisionMemberReply | 0:Status:OpStatus | 1:MemberId:Guid
+0x100D Nx.Contracts.Identity.Members.S2C.ProvisionMemberReply | 0:Status:OpStatus | 1:MemberId:Guid | 2:MinPasswordLength:Int32
 0x100E Nx.Contracts.Identity.Sessions.C2S.ChangeOwnPassword | 0:CurrentPassword:String | 1:NewPassword:String | 2:RevokeOtherSessions:Boolean
+0x100F Nx.Contracts.Identity.Sessions.S2C.ChangeOwnPasswordReply | 0:Status:OpStatus | 1:MinPasswordLength:Int32
 0x1010 Nx.Contracts.Identity.Roles.C2S.ListOrganizationRoles | 
 0x1011 Nx.Contracts.Identity.Roles.S2C.ListOrganizationRolesReply | 0:Status:OpStatus | 1:Roles:OrganizationRoleDefinitionWire[]
 0x1012 Nx.Contracts.Identity.Roles.C2S.UpsertOrganizationRole | 0:Slug:String | 1:DisplayName:String | 2:RolePriority:Int16 | 3:Permissions:String[] | 4:Inherits:String[]
@@ -29,6 +30,7 @@
 0x1034 Nx.Contracts.Identity.Members.C2S.SetMemberDisabled | 0:TargetMemberId:Guid | 1:Disabled:Boolean
 0x1036 Nx.Contracts.Identity.Members.C2S.UpdateMemberByAdmin | 0:TargetMemberId:Guid | 1:DisplayName:String | 2:Email:String
 0x1038 Nx.Contracts.Identity.Members.C2S.ResetMemberPassword | 0:TargetMemberId:Guid | 1:NewPassword:String
+0x1039 Nx.Contracts.Identity.Members.S2C.ResetMemberPasswordReply | 0:Status:OpStatus | 1:MinPasswordLength:Int32
 0x103A Nx.Contracts.Identity.Sessions.C2S.ListMemberDeviceSessions | 0:TargetMemberId:Guid
 0x103B Nx.Contracts.Identity.Sessions.S2C.ListMemberDeviceSessionsReply | 0:Status:OpStatus | 1:Sessions:DeviceSessionWire[]
 0x103C Nx.Contracts.Identity.Privacy.C2S.GetPrivacyNoticeStatus | 
@@ -54,6 +56,9 @@
 0x1052 Nx.Contracts.Identity.Settings.C2S.SetChatReceiptsEnabled | 0:Enabled:Boolean
 0x1054 Nx.Contracts.Identity.Members.C2S.SearchOrganizationMembers | 0:Query:String | 1:PageSize:Int32 | 2:AfterSortName:String | 3:AfterMemberId:Guid
 0x1055 Nx.Contracts.Identity.Members.S2C.SearchOrganizationMembersReply | 0:Status:OpStatus | 1:Members:OrganizationMemberWire[] | 2:HasMore:Boolean | 3:NextSortName:String | 4:NextMemberId:Guid
+0x1056 Nx.Contracts.Identity.Settings.C2S.GetOrganizationSignInRules | 
+0x1057 Nx.Contracts.Identity.Settings.S2C.GetOrganizationSignInRulesReply | 0:Status:OpStatus | 1:MinPasswordLength:Int32 | 2:SessionIdleDays:Int32 | 3:SessionMaxDays:Int32 | 4:MaxDevices:Int32 | 5:Version:Int32
+0x1058 Nx.Contracts.Identity.Settings.C2S.SetOrganizationSignInRules | 0:MinPasswordLength:Int32 | 1:SessionIdleDays:Int32 | 2:SessionMaxDays:Int32 | 3:MaxDevices:Int32 | 4:ExpectedVersion:Int32
 0x1200 Nx.Contracts.Identity.Sessions.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32 | 3:IsOrganizationAdmin:Boolean
 0x2000 Nx.Contracts.Chat.Rooms.C2S.OpenDirectRoom | 0:PeerMemberId:Guid

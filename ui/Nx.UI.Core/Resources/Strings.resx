@@ -703,7 +703,7 @@
     <value>Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.</value>
   </data>
   <data name="SettingsPasswordMinLengthError" xml:space="preserve">
-    <value>Mật khẩu mới cần có ít nhất 8 ký tự.</value>
+    <value>Mật khẩu mới cần có ít nhất {0} ký tự.</value>
   </data>
   <data name="SettingsPasswordMismatchError" xml:space="preserve">
     <value>Mật khẩu nhập lại chưa khớp với mật khẩu mới.</value>

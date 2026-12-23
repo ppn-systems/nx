@@ -84,7 +84,9 @@ internal sealed class SessionResumeFlow
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        if (session.IsExpiredAt(now))
+        // The organization is read with the session; its rules can end a session before the stored end.
+        SignInRules rules = snapshot.Organization?.SignInRules ?? SignInRules.Default;
+        if (session.IsExpiredAt(now, rules))
         {
             return Failed(IdentityAuthFailure.SessionExpired);
         }
@@ -136,7 +138,7 @@ internal sealed class SessionResumeFlow
 
         EffectivePermissionSet permissions = MemberPermissionResolver.ComposeEffectivePermissions(member, snapshot.Permissions, _timeProvider.GetUtcNow());
 
-        DateTimeOffset newIdleExpiresAt = session.ComputeClampedIdleExpiry(now);
+        DateTimeOffset newIdleExpiresAt = session.ComputeClampedIdleExpiry(now, rules);
 
         if (isValidOverlap)
         {

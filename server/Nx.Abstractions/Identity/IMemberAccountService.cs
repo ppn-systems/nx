@@ -24,7 +24,7 @@ public interface IMemberAccountService
         CancellationToken ct = default);
 
     /// <summary>Changes the authenticated caller's own password.</summary>
-    Task<OpStatus> ChangeOwnPasswordAsync(
+    Task<PasswordWriteOutcome> ChangeOwnPasswordAsync(
         RequestContext context,
         ChangeOwnPasswordCommand command,
         CancellationToken ct = default);

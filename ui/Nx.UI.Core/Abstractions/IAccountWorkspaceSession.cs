@@ -19,8 +19,11 @@ public interface IAccountWorkspaceSession
     /// </summary>
     event Action<bool>? OrganizationAdminChanged;
 
-    /// <summary>Changes the signed-in member's own password and optionally revokes other device sessions.</summary>
-    Task<OpStatus> ChangeOwnPasswordAsync(
+    /// <summary>
+    /// Changes the signed-in member's own password and optionally revokes other device sessions. A password refused as too
+    /// short comes with the length the organization asks for.
+    /// </summary>
+    Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
         bool revokeOtherSessions = false,

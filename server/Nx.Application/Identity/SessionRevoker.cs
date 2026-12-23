@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Identity;
@@ -63,6 +64,33 @@ internal sealed class SessionRevoker
             .ConfigureAwait(false);
 
         return revoked;
+    }
+
+    /// <summary>
+    /// Invalidates the push devices of sessions the store has already revoked, then disconnects their connections.
+    /// </summary>
+    public async Task EndAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        IReadOnlyList<DeviceSessionId> sessionIds,
+        SessionRevokeReason reason,
+        CancellationToken ct = default)
+    {
+        if (sessionIds.Count == 0)
+        {
+            return;
+        }
+
+        _ = await _pushDevices
+            .InvalidateDevicesForSessionsAsync(organizationId, sessionIds, ct)
+            .ConfigureAwait(false);
+
+        for (int i = 0; i < sessionIds.Count; i++)
+        {
+            await _realtimeControl
+                .DisconnectDeviceSessionAsync(organizationId, memberId, sessionIds[i], reason, ct)
+                .ConfigureAwait(false);
+        }
     }
 
     /// <summary>Ends every session of <paramref name="memberId"/>, whatever the store reports as revoked.</summary>

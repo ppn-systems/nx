@@ -650,10 +650,55 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         {
             if (!_organizations.Values.Any(o => o.Id != organization.Id && string.Equals(o.Slug, organization.Slug, StringComparison.Ordinal)))
             {
-                _organizations[organization.Id] = organization;
+                // As the SQL upsert: it never writes the sign-in rules.
+                OrganizationRecord? stored = _organizations.GetValueOrDefault(organization.Id);
+                _organizations[organization.Id] = organization with
+                {
+                    SignInRules = stored?.SignInRules ?? SignInRules.Default,
+                    SignInRulesVersion = stored?.SignInRulesVersion ?? 0,
+                };
             }
 
             return Task.CompletedTask;
+        }
+    }
+
+    public Task<SignInRulesWrite> SetSignInRulesAsync(
+        OrganizationId organizationId,
+        SignInRules rules,
+        int expectedVersion,
+        Func<SignInRules, AuditLogEntry> audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        lock (_gate)
+        {
+            if (!_organizations.TryGetValue(organizationId, out OrganizationRecord? organization))
+            {
+                return Task.FromResult(SignInRulesWrite.NotFound);
+            }
+
+            if (organization.SignInRulesVersion != expectedVersion)
+            {
+                return Task.FromResult(SignInRulesWrite.Stale);
+            }
+
+            if (organization.SignInRules == rules)
+            {
+                return Task.FromResult(SignInRulesWrite.Saved);
+            }
+
+            _organizations[organizationId] = organization with { SignInRules = rules, SignInRulesVersion = expectedVersion + 1 };
+            foreach (KeyValuePair<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
+            {
+                if (kv.Key.Organization == organizationId && kv.Value.RevokedAt is null)
+                {
+                    _sessions[kv.Key] = Shortened(kv.Value, rules);
+                }
+            }
+
+            _audits.Add(audit(organization.SignInRules));
+            return Task.FromResult(SignInRulesWrite.Saved);
         }
     }
 
@@ -822,16 +867,20 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<DeviceSessionRecord?> CompletePasswordSignInAsync(
+    public Task<PasswordSignInWrite?> CompletePasswordSignInAsync(
         OrganizationId organizationId,
         MemberRecord verifiedMember,
         DeviceSessionRecord newSession,
         AuditLogEntry auditEntry,
+        IReadOnlyList<DeviceSessionId> openSessions,
+        Func<DeviceSessionId, AuditLogEntry> endedAudit,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(verifiedMember);
         ArgumentNullException.ThrowIfNull(newSession);
         ArgumentNullException.ThrowIfNull(auditEntry);
+        ArgumentNullException.ThrowIfNull(openSessions);
+        ArgumentNullException.ThrowIfNull(endedAudit);
 
         lock (_gate)
         {
@@ -839,7 +888,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 || member.Status != verifiedMember.Status
                 || !string.Equals(member.PasswordHash, verifiedMember.PasswordHash, StringComparison.Ordinal))
             {
-                return Task.FromResult<DeviceSessionRecord?>(null);
+                return Task.FromResult<PasswordSignInWrite?>(null);
             }
 
             if (member.Status == MemberStatus.Invited)
@@ -850,9 +899,17 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 };
             }
 
-            this.InsertSessionLocked(organizationId, newSession);
+            SignInRules rules = _organizations.GetValueOrDefault(organizationId)?.SignInRules ?? SignInRules.Default;
+            DeviceSessionRecord stored = Shortened(newSession, rules);
+            this.InsertSessionLocked(organizationId, stored);
             _audits.Add(auditEntry);
-            return Task.FromResult<DeviceSessionRecord?>(newSession);
+            List<DeviceSessionId> ended = this.EndSessionsOverDeviceLimitLocked(organizationId, stored, rules.MaxDevices, openSessions);
+            foreach (DeviceSessionId sessionId in ended)
+            {
+                _audits.Add(endedAudit(sessionId));
+            }
+
+            return Task.FromResult<PasswordSignInWrite?>(new PasswordSignInWrite(stored, ended));
         }
     }
 
@@ -1247,6 +1304,58 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                     .ThenBy(static r => r.Slug, StringComparer.Ordinal),
             ],
         };
+    }
+
+    private static DeviceSessionRecord Shortened(DeviceSessionRecord session, SignInRules rules)
+    {
+        DateTimeOffset idle = session.LastSeenAt + rules.IdleLifetime;
+        DateTimeOffset absolute = session.CreatedAt + rules.AbsoluteLifetime;
+        return session with
+        {
+            IdleExpiresAt = session.IdleExpiresAt < idle ? session.IdleExpiresAt : idle,
+            AbsoluteExpiresAt = session.AbsoluteExpiresAt < absolute ? session.AbsoluteExpiresAt : absolute,
+        };
+    }
+
+    private List<DeviceSessionId> EndSessionsOverDeviceLimitLocked(
+        OrganizationId organizationId,
+        DeviceSessionRecord newSession,
+        int maxDevices,
+        IReadOnlyList<DeviceSessionId> openSessions)
+    {
+        if (maxDevices == SignInRules.UnlimitedDevices)
+        {
+            return [];
+        }
+
+        DateTimeOffset nowUtc = newSession.CreatedAt;
+        List<DeviceSessionId> ended =
+        [
+            .. _sessions
+                .Where(kv => kv.Key.Organization == organizationId
+                    && kv.Value.MemberId == newSession.MemberId
+                    && kv.Key.Session != newSession.Id
+                    && IsLive(kv.Value, nowUtc))
+                .OrderByDescending(kv => openSessions.Contains(kv.Key.Session))
+                .ThenByDescending(static kv => kv.Value.LastSeenAt)
+                .ThenByDescending(static kv => kv.Key.Session.Value, Comparer<Guid>.Create(CompareUuid))
+                .Skip(maxDevices - 1)
+                .Select(static kv => kv.Key.Session),
+        ];
+
+        foreach (DeviceSessionId sessionId in ended)
+        {
+            DeviceSessionRecord session = _sessions[(organizationId, sessionId)];
+            _sessions[(organizationId, sessionId)] = session with
+            {
+                RevokedAt = nowUtc,
+                RevokeReason = SessionRevokeReason.DeviceLimit,
+                RevocationEpoch = session.RevocationEpoch + 1,
+            };
+            _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == sessionId);
+        }
+
+        return ended;
     }
 
     private void InsertSessionLocked(OrganizationId organizationId, DeviceSessionRecord newSession)

@@ -1605,6 +1605,48 @@ async function main() {
             check('the chat privacy switch keeps its new value after reload', (await page.locator('#settings-chat-receipts').isChecked()) === !before);
             await page.locator('#settings-chat-receipts').setChecked(before);
             await page.waitForFunction((v) => document.getElementById('settings-chat-receipts').checked === v, before);
+
+            // Sign-in rules (prompt 522): a longer password is saved at once, a device limit only after the confirmation.
+            const shootRules = async name => {
+                if (!process.env.NX_SMOKE_SHOTS) { return; }
+                mkdirSync(process.env.NX_SMOKE_SHOTS, { recursive: true });
+                for (const colorScheme of ['light', 'dark']) {
+                    for (const width of [1280, 400]) {
+                        await page.emulateMedia({ colorScheme });
+                        await page.setViewportSize({ width, height: 1400 });
+                        await sleep(300);
+                        check(`${name} ${colorScheme} ${width}px has no horizontal overflow`,
+                            await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+                        await page.screenshot({ path: join(process.env.NX_SMOKE_SHOTS, `${name}-${colorScheme}-${width}.png`) });
+                    }
+                }
+                await page.emulateMedia({ colorScheme: null });
+                await page.setViewportSize({ width: 1280, height: 800 });
+            };
+            await page.waitForSelector('#sr-password');
+            await shootRules('sign-in-rules');
+            await page.fill('#sr-password', '12');
+            await page.locator('#sr-password').blur();
+            await page.click('#sr-save');
+            await page.waitForFunction(() => document.getElementById('sr-save')?.disabled === true, null, { timeout: 15000 });
+            await page.reload();
+            await page.waitForSelector('#sr-password', { timeout: 60000 });
+            check('the changed sign-in rule is still there after reload', (await page.inputValue('#sr-password')) === '12');
+            await page.selectOption('#sr-devices', '5');
+            await page.click('#sr-save');
+            await page.waitForSelector('#sr-confirm');
+            check('a device limit is confirmed before it is saved', true);
+            await shootRules('sign-in-rules-confirm');
+            await page.click('#sr-confirm');
+            await page.waitForSelector('#sr-confirm', { state: 'detached', timeout: 15000 });
+            await page.reload();
+            await page.waitForSelector('#sr-devices', { timeout: 60000 });
+            check('the confirmed device limit is still there after reload', (await page.inputValue('#sr-devices')) === '5');
+            await page.fill('#sr-password', '8');
+            await page.locator('#sr-password').blur();
+            await page.selectOption('#sr-devices', '0');
+            await page.click('#sr-save');
+            await page.waitForFunction(() => document.getElementById('sr-save')?.disabled === true, null, { timeout: 15000 });
             await page.click('nav a[href="members"]');
             await page.waitForSelector('#members-table');
         }

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using NSubstitute;
+using Nx.Abstractions.Realtime;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -28,7 +30,7 @@ public sealed class OrganizationSettingsServiceTests
     {
         this._h.SeedMember(this._organizationA, this._adminA, "Admin A", OrganizationRole.Admin);
         this._h.SeedMember(this._organizationB, this._adminB, "Admin B", OrganizationRole.Admin);
-        this._service = new OrganizationSettingsService(this._h.Identity, this._h.Time);
+        this._service = new OrganizationSettingsService(this._h.Identity, this._h.Time, this._h.Identity, Substitute.For<IOpenSessionConnections>());
     }
 
     private RequestContext AdminA => OrganizationUnitHarness.ContextFor(this._organizationA, this._adminA, OrganizationRole.Admin);

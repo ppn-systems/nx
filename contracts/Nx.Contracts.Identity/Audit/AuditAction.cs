@@ -166,4 +166,7 @@ public enum AuditAction : byte
 
     /// <summary>A member changed whether another member receives customers.</summary>
     AgentAvailabilityChanged = 57,
+
+    /// <summary>An administrator changed the organization's sign-in rules.</summary>
+    SignInRulesChanged = 62,
 }

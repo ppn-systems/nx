@@ -16,7 +16,7 @@ namespace Nx.Socket.Abstractions;
 public interface IMemberSocketClient
 {
     /// <summary>Pre-provisions a member inside the caller's organization (<c>ExpiresAtUnixMs</c> 0 = permanent).</summary>
-    Task<(OpStatus Status, Guid MemberId)> ProvisionMemberAsync(
+    Task<(OpStatus Status, Guid MemberId, int MinPasswordLength)> ProvisionMemberAsync(
         string email,
         string displayName,
         string initialPassword,
@@ -53,7 +53,7 @@ public interface IMemberSocketClient
         CancellationToken ct = default);
 
     /// <summary>Sets a new password for a member (forces a change at next sign-in and signs out all devices).</summary>
-    Task<OpStatus> ResetMemberPasswordAsync(Guid memberId, string newPassword, CancellationToken ct = default);
+    Task<PasswordWriteSnapshot> ResetMemberPasswordAsync(Guid memberId, string newPassword, CancellationToken ct = default);
 
     /// <summary>Gets a member's profile inside the caller's organization.</summary>
     Task<(OpStatus Status, MemberProfileSnapshot? Profile)> GetMemberProfileAsync(

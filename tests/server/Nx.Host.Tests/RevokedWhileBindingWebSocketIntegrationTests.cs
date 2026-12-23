@@ -94,7 +94,7 @@ public sealed class RevokedWhileBindingWebSocketIntegrationTests : IAsyncLifetim
             realtime =>
             {
                 MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
                 OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
@@ -125,7 +125,7 @@ public sealed class RevokedWhileBindingWebSocketIntegrationTests : IAsyncLifetim
                 realtime,
                 _time,
                 new InMemoryPushDeviceRegistry(),
-                new InMemoryDataSubjectStore()));
+                new InMemoryDataSubjectStore(), _store));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
@@ -279,7 +279,7 @@ public sealed class RevokedWhileBindingWebSocketIntegrationTests : IAsyncLifetim
         Task<OpStatus> change = ending switch
         {
             Ending.Disable => owner.Members.SetMemberDisabledAsync(memberId, disabled: true),
-            Ending.PasswordReset => owner.Members.ResetMemberPasswordAsync(memberId, "Reset-Password-456!"),
+            Ending.PasswordReset => StatusOfAsync(owner.Members.ResetMemberPasswordAsync(memberId, "Reset-Password-456!")),
             Ending.DeviceRevoked => owner.DeviceSessions.RevokeDeviceSessionAsync(memberId, sessionId),
             _ => throw new ArgumentOutOfRangeException(nameof(ending)),
         };
@@ -288,13 +288,16 @@ public sealed class RevokedWhileBindingWebSocketIntegrationTests : IAsyncLifetim
         Assert.Equal(OpStatus.Ok, await change.WaitAsync(s_failureCap).ConfigureAwait(false));
     }
 
+    private static async Task<OpStatus> StatusOfAsync(Task<PasswordWriteSnapshot> write)
+        => (await write.ConfigureAwait(false)).Status;
+
     // The server closes after its reply, so the close is awaited, up to the failure cap.
     private static void AssertClosed(SocketSession client)
         => Assert.True(SpinWait.SpinUntil(() => !client.IsNegotiated, s_failureCap));
 
     private static async Task<Guid> ProvisionAsync(SocketSession owner, string roleSlug)
     {
-        (OpStatus status, Guid memberId) = await owner
+        (OpStatus status, Guid memberId, _) = await owner
             .Members.ProvisionMemberAsync(MemberEmail, "Member", MemberPassword, mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(roleSlug)])
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, status);

@@ -12,7 +12,7 @@ using Nx.Socket.Connection;
 
 namespace Nx.Socket.Identity;
 
-/// <summary>Organization chat settings.</summary>
+/// <summary>Organization settings.</summary>
 internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSocketClient
 {
     private readonly ISocketRequestChannel _channel;
@@ -35,6 +35,35 @@ internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSo
     /// <inheritdoc />
     public Task<OpStatus> SetChatReceiptsEnabledAsync(bool enabled, CancellationToken ct = default)
         => _channel.SendMutationAsync<SetChatReceiptsEnabled>(req => PopulateSetChatReceiptsEnabled(req, enabled), ct);
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, SignInRulesSnapshot Rules, int Version)> GetSignInRulesAsync(CancellationToken ct = default)
+    {
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<GetOrganizationSignInRules> lease = PacketFactory<GetOrganizationSignInRules>.Acquire();
+        using GetOrganizationSignInRulesReply reply = await _channel
+            .RequestAsync<GetOrganizationSignInRulesReply>(lease.Value, RequestTimeouts.Default, ct)
+            .ConfigureAwait(false);
+
+        return (
+            reply.Status,
+            new SignInRulesSnapshot(reply.MinPasswordLength, reply.SessionIdleDays, reply.SessionMaxDays, reply.MaxDevices),
+            reply.Version);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetSignInRulesAsync(SignInRulesSnapshot rules, int expectedVersion, CancellationToken ct = default)
+        => _channel.SendMutationAsync<SetOrganizationSignInRules>(
+            req =>
+            {
+                req.MinPasswordLength = rules.MinPasswordLength;
+                req.SessionIdleDays = rules.SessionIdleDays;
+                req.SessionMaxDays = rules.SessionMaxDays;
+                req.MaxDevices = rules.MaxDevices;
+                req.ExpectedVersion = expectedVersion;
+            },
+            ct);
 
     internal static void PopulateSetChatReceiptsEnabled(SetChatReceiptsEnabled req, bool enabled)
         => req.Enabled = enabled;

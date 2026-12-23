@@ -588,25 +588,25 @@ public sealed class AdminSession : IAsyncDisposable
     }
 
     /// <summary>Changes the caller's own password; when the sign-in required it, completes the sign-in.</summary>
-    public async Task<OpStatus> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken ct = default)
+    public async Task<PasswordWriteSnapshot> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken ct = default)
     {
         ISocketSession? session = _session;
         if (session is null)
         {
-            return OpStatus.Unavailable;
+            return new PasswordWriteSnapshot(OpStatus.Unavailable);
         }
 
-        OpStatus status;
+        PasswordWriteSnapshot reply;
         try
         {
-            status = await session.DeviceSessions.ChangeOwnPasswordAsync(currentPassword, newPassword, false, ct).ConfigureAwait(false);
+            reply = await session.DeviceSessions.ChangeOwnPasswordAsync(currentPassword, newPassword, false, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (SessionTransport.IsUnanswered(ex, ct))
         {
-            return RequestRejectionMapper.TryMap(ex, out OpStatus refusal) ? refusal : OpStatus.Unavailable;
+            return new PasswordWriteSnapshot(RequestRejectionMapper.TryMap(ex, out OpStatus refusal) ? refusal : OpStatus.Unavailable);
         }
 
-        if (status == OpStatus.Ok && this.State == AdminState.MustChangePassword)
+        if (reply.Status == OpStatus.Ok && this.State == AdminState.MustChangePassword)
         {
             if (!(await this.CompleteSignInAsync(ct).ConfigureAwait(false)).Completed)
             {
@@ -617,7 +617,7 @@ public sealed class AdminSession : IAsyncDisposable
             }
         }
 
-        return status;
+        return reply;
     }
 
     /// <summary>Revokes this device session (signing out every tab) and clears the vault.</summary>

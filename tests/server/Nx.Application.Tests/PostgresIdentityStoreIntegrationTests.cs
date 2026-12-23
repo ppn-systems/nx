@@ -226,7 +226,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 TargetSessionId = sessionBId,
                 Action = AuditAction.PasswordSignInSucceeded,
                 CreatedAt = now,
-            }).ConfigureAwait(true);
+            }, [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(true);
 
         // Organization A cannot read, revoke, or see audit logs for Organization B's session.
         Assert.Null(await store.Sessions.GetDeviceSessionAsync(organizationA, sessionBId).ConfigureAwait(true));

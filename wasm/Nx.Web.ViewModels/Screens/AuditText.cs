@@ -65,12 +65,14 @@ public static class AuditText
         AuditAction.QuickReplyChanged,
         AuditAction.QuickReplyDeleted,
         AuditAction.AgentAvailabilityChanged,
+        AuditAction.SignInRulesChanged,
     ];
 
     private static readonly AuditAction[] s_security =
     [
         AuditAction.SessionRevoked, AuditAction.TokenReuseDetected, AuditAction.PasswordChanged, AuditAction.PasswordResetByAdmin,
         AuditAction.PasswordSignInFailed, AuditAction.SignInLockedOut, AuditAction.SessionTokenReissued,
+        AuditAction.SignInRulesChanged,
     ];
 
     private static readonly AuditAction[] s_access =
@@ -123,6 +125,8 @@ public static class AuditText
     public static string? ValueKey(AuditAction action, string detailKey, string value) => detailKey switch
     {
         "refusal" => RefusalKey(value),
+        "reason" => value == "8" ? "Audit_SessionReason_8" : null,
+        "maxDevices" => value == "0" ? "SignInRules_Devices_NoLimit" : null,
         "failure" => FailureKey(value),
         "state" => AvailabilityKey(value),
         "kind" => action is AuditAction.OrganizationUnitCreated or AuditAction.OrganizationUnitUpdated or AuditAction.OrganizationUnitDeleted

@@ -49,6 +49,8 @@ internal static class IdentityDataReaderMapper
                 : reader.GetString(5),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
             ChatReceiptsEnabled = reader.GetBoolean(7),
+            SignInRules = new SignInRules(reader.GetInt16(8), reader.GetInt16(9), reader.GetInt16(10), reader.GetInt16(11)),
+            SignInRulesVersion = reader.GetInt32(12),
         };
 
     public static async Task<MemberRecord> ReadMemberAsync(NpgsqlDataReader reader, CancellationToken ct)

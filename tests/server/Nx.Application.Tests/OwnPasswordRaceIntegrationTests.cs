@@ -99,7 +99,7 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
         Seeded s = await this.SeedAsync(hasPassword).ConfigureAwait(true);
         (string? Hash, bool MustChange) left = default;
 
-        OpStatus status = await this.ChangeAsync(s, NewPassword, async () =>
+        (OpStatus status, _) = await this.ChangeAsync(s, NewPassword, async () =>
         {
             await this.ApplyAsync(s, change).ConfigureAwait(false);
             left = await this.CredentialAsync(s).ConfigureAwait(false);
@@ -121,7 +121,7 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync(hasPassword).ConfigureAwait(true);
 
-        OpStatus second = await this.ChangeAsync(s, NewPassword, async () =>
+        (OpStatus second, _) = await this.ChangeAsync(s, NewPassword, async () =>
             Assert.Equal(OpStatus.Ok, await this.ChangeAsync(s, OtherPassword, revokeOthers: false).ConfigureAwait(false))).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Conflict, second);
@@ -146,10 +146,11 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
             return bothHaveRead.Task.WaitAsync(TimeSpan.FromSeconds(30));
         }
 
-        OpStatus[] outcomes = await Task.WhenAll(
+        PasswordWriteOutcome[] writes = await Task.WhenAll(
             this.ChangeAsync(s, NewPassword, BarrierAsync),
             this.ChangeAsync(s, OtherPassword, BarrierAsync)).ConfigureAwait(true);
 
+        OpStatus[] outcomes = [.. writes.Select(static write => write.Status)];
         Assert.Equal([OpStatus.Ok, OpStatus.Conflict], outcomes.Order());
         string winner = outcomes[0] == OpStatus.Ok ? NewPassword : OtherPassword;
         Assert.True(Pbkdf2.Encoded.Verify(winner, (await this.CredentialAsync(s).ConfigureAwait(true)).Hash!));
@@ -163,7 +164,7 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync(hasPassword).ConfigureAwait(true);
 
-        OpStatus status = await this.ChangeAsync(s, NewPassword).ConfigureAwait(true);
+        (OpStatus status, _) = await this.ChangeAsync(s, NewPassword).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         (string? hash, bool mustChange) = await this.CredentialAsync(s).ConfigureAwait(true);
@@ -191,7 +192,7 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
     }
 
     // The service reads the member once; the hook runs after that read and before the write.
-    private Task<OpStatus> ChangeAsync(Seeded s, string newPassword, Func<Task>? afterRead = null, bool revokeOthers = true)
+    private Task<PasswordWriteOutcome> ChangeAsync(Seeded s, string newPassword, Func<Task>? afterRead = null, bool revokeOthers = true)
     {
         IMemberDirectoryReader directory = Substitute.For<IMemberDirectoryReader>();
         _ = directory.GetMemberAsync(s.Organization, s.Member, Arg.Any<CancellationToken>()).Returns(async _ =>
@@ -212,7 +213,7 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
             Substitute.For<ISessionRealtimeControl>(),
             _time,
             new InMemoryStorageObjectStore(),
-            new InMemoryPushDeviceRegistry());
+            new InMemoryPushDeviceRegistry(), _stores.Organizations);
         return accounts.ChangeOwnPasswordAsync(
             s.Context,
             new ChangeOwnPasswordCommand { CurrentPassword = Password, NewPassword = newPassword, RevokeOtherSessions = revokeOthers });
@@ -285,13 +286,13 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
         for (int i = 0; i < 2; i++)
         {
             (_, byte[] hash) = SessionToken.Mint();
-            DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, member, Guid.NewGuid(), "Device", hash, now);
+            DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, member, Guid.NewGuid(), "Device", hash, now, SignInRules.Default);
             MemberRecord current = (await _stores.Members.GetMemberAsync(organization, member).ConfigureAwait(false))!;
             Assert.NotNull(await _stores.Sessions.CompletePasswordSignInAsync(
                 organization,
                 current,
                 session,
-                AuditLogEntry.Create(organization, member, AuditAction.PasswordSignInSucceeded, now, targetMemberId: member)).ConfigureAwait(false));
+                AuditLogEntry.Create(organization, member, AuditAction.PasswordSignInSucceeded, now, targetMemberId: member), [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false));
             sessions.Add(session.Id);
         }
 

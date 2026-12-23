@@ -95,7 +95,8 @@ public sealed record DeviceSessionRecord
         Guid deviceId,
         string? deviceName,
         byte[] tokenHash,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        SignInRules rules)
     {
         ArgumentNullException.ThrowIfNull(tokenHash);
 
@@ -109,20 +110,27 @@ public sealed record DeviceSessionRecord
             TokenHash = tokenHash,
             CreatedAt = nowUtc,
             LastSeenAt = nowUtc,
-            IdleExpiresAt = nowUtc + IdleLifetime,
-            AbsoluteExpiresAt = nowUtc + AbsoluteLifetime,
+            IdleExpiresAt = nowUtc + rules.IdleLifetime,
+            AbsoluteExpiresAt = nowUtc + rules.AbsoluteLifetime,
             RevocationEpoch = 1,
         };
     }
 
-    /// <summary>Returns <see langword="true"/> if this session is revoked or past idle/absolute expiration at <paramref name="nowUtc"/>.</summary>
-    public bool IsExpiredAt(DateTimeOffset nowUtc)
-        => this.RevokedAt is not null || this.AbsoluteExpiresAt <= nowUtc || this.IdleExpiresAt <= nowUtc;
+    /// <summary>
+    /// Returns <see langword="true"/> if this session is revoked, past its stored idle or absolute expiration at
+    /// <paramref name="nowUtc"/>, or older or longer unused than <paramref name="rules"/> allow.
+    /// </summary>
+    public bool IsExpiredAt(DateTimeOffset nowUtc, SignInRules rules)
+        => this.RevokedAt is not null
+            || this.AbsoluteExpiresAt <= nowUtc
+            || this.IdleExpiresAt <= nowUtc
+            || this.CreatedAt + rules.AbsoluteLifetime <= nowUtc
+            || this.LastSeenAt + rules.IdleLifetime <= nowUtc;
 
     /// <summary>Computes the next sliding idle expiration timestamp clamped to <see cref="AbsoluteExpiresAt"/>.</summary>
-    public DateTimeOffset ComputeClampedIdleExpiry(DateTimeOffset nowUtc)
+    public DateTimeOffset ComputeClampedIdleExpiry(DateTimeOffset nowUtc, SignInRules rules)
     {
-        DateTimeOffset candidate = nowUtc + IdleLifetime;
+        DateTimeOffset candidate = nowUtc + rules.IdleLifetime;
         return candidate > this.AbsoluteExpiresAt ? this.AbsoluteExpiresAt : candidate;
     }
 }

@@ -97,7 +97,7 @@ public sealed class MemberSearchServiceTests
     }
 
     private MemberAccountService CreateService()
-        => new(_store, _store, _store, _store, Substitute.For<ISessionRealtimeControl>(), new FakeTimeProvider(), new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+        => new(_store, _store, _store, _store, Substitute.For<ISessionRealtimeControl>(), new FakeTimeProvider(), new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
 
     private RequestContext Context(params string[] permissions)
         => new()

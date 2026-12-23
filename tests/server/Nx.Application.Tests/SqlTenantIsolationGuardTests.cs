@@ -22,6 +22,8 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["OrganizationSql.UpsertOrganization"] = "Global allowlisted organization table.",
         ["OrganizationSql.GetOrganizationById"] = "Global allowlisted organization table.",
         ["OrganizationSql.SetOrganizationChatReceipts"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
+        ["OrganizationSql.LockSignInRules"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
+        ["OrganizationSql.UpdateSignInRules"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
         ["OrganizationSql.OrganizationExists"] = "Global organization table (no organization_id column); filtered by id taken from the session context.",
         ["OrganizationSql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
         ["ChannelRegistrySql.ListRegisteredChannelAccounts"] = "Global omni_channel_account_registry read (ids only, no PII) so satellites can discover accounts before entering an organization session.",

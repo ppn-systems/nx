@@ -17,6 +17,9 @@ public static class ScreenErrors
     /// <summary>Resource key shown when the request could not be sent or answered.</summary>
     public const string Network = "Error_Network";
 
+    /// <summary>Resource key of a password shorter than the organization asks for; <c>{0}</c> is the needed length.</summary>
+    public const string PasswordTooShort = "Error_PasswordTooShort";
+
     /// <summary>Maps a failed <see cref="OpStatus"/> to a resource key.</summary>
     public static string ForStatus(OpStatus status)
         => status switch

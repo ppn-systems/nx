@@ -27,7 +27,9 @@ internal static class DeviceSessionSql
         """
         UPDATE member
         SET status = $3, last_seen_at = $4
-        WHERE organization_id = $1 AND id = $2 AND status = $5 AND password_hash IS NOT DISTINCT FROM $6;
+        FROM (SELECT id FROM organization WHERE id = $1 FOR SHARE) AS rules
+        WHERE member.organization_id = rules.id AND member.organization_id = $1 AND member.id = $2
+          AND member.status = $5 AND member.password_hash IS NOT DISTINCT FROM $6;
         """;
 
     public const string RevokeExistingActiveDeviceSession =
@@ -55,7 +57,12 @@ internal static class DeviceSessionSql
         INSERT INTO device_session (
             organization_id, id, member_id, device_id, device_name, token_hash,
             created_at, last_seen_at, idle_expires_at, absolute_expires_at, revocation_epoch)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+        SELECT $1, $2, $3, $4, $5, $6, $7, $8,
+               LEAST($9::timestamptz, $7::timestamptz + make_interval(days => session_idle_days::int)),
+               LEAST($10::timestamptz, $7::timestamptz + make_interval(days => session_max_days::int)),
+               $11
+        FROM organization
+        WHERE id = $1;
         """;
 
     public const string InsertTokenLookup =
@@ -134,6 +141,52 @@ internal static class DeviceSessionSql
         FROM device_session
         WHERE organization_id = $1 AND id = ANY($2::uuid[])
           AND revoked_at IS NULL AND idle_expires_at > $3 AND absolute_expires_at > $3;
+        """;
+
+    // The end times only move towards now, so a longer rule never revives a session.
+    public const string ShortenOrganizationSessions =
+        """
+        WITH locked AS MATERIALIZED (
+            SELECT id
+            FROM device_session
+            WHERE organization_id = $1 AND revoked_at IS NULL
+              AND (idle_expires_at > last_seen_at + make_interval(days => $2)
+                   OR absolute_expires_at > created_at + make_interval(days => $3))
+            ORDER BY id
+            FOR NO KEY UPDATE
+        )
+        UPDATE device_session
+        SET idle_expires_at = LEAST(idle_expires_at, last_seen_at + make_interval(days => $2)),
+            absolute_expires_at = LEAST(absolute_expires_at, created_at + make_interval(days => $3))
+        WHERE organization_id = $1 AND id IN (SELECT id FROM locked);
+        """;
+
+    // Ends the live sessions of a member that do not fit the organization's device limit: the new session $3 always stays,
+    // then the ones with an open connection ($5), then the ones used most recently. The member row the sign-in updated
+    // is still locked, so two sign-ins of one member count one after the other.
+    public const string EndSessionsOverDeviceLimit =
+        """
+        WITH device_limit AS (
+            SELECT max_devices FROM organization WHERE id = $1 AND max_devices > 0
+        ),
+        live AS MATERIALIZED (
+            SELECT id, last_seen_at
+            FROM device_session
+            WHERE organization_id = $1 AND member_id = $2 AND id <> $3 AND revoked_at IS NULL
+              AND idle_expires_at > $4 AND absolute_expires_at > $4
+              AND EXISTS (SELECT 1 FROM device_limit)
+            ORDER BY id
+            FOR NO KEY UPDATE
+        ),
+        ranked AS (
+            SELECT id, row_number() OVER (ORDER BY (id = ANY($5::uuid[])) DESC, last_seen_at DESC, id DESC) AS place
+            FROM live
+        )
+        UPDATE device_session
+        SET revoked_at = $4, revoke_reason = $6, revocation_epoch = revocation_epoch + 1
+        WHERE organization_id = $1
+          AND id IN (SELECT ranked.id FROM ranked, device_limit WHERE ranked.place >= device_limit.max_devices)
+        RETURNING id;
         """;
 
     public const string RevokeDeviceSessionAnyOwner =

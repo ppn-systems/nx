@@ -14,6 +14,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Members.S2C;
 using Nx.Contracts.Identity.Sessions.C2S;
+using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
@@ -52,7 +53,7 @@ public sealed class MemberAccountHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         ProvisionMember packet = context.Packet;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ProvisionMember, ProvisionMemberReply, (IMemberAccountService Members, ProvisionMember Packet), (OpStatus Status, Guid MemberId)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ProvisionMember, ProvisionMemberReply, (IMemberAccountService Members, ProvisionMember Packet), (OpStatus Status, Guid MemberId, int MinPasswordLength)>(
             context,
             this._registry,
             (this._members, packet),
@@ -60,23 +61,25 @@ public sealed class MemberAccountHandlers
             {
                 if (!TryBuildProvisionMemberCommand(state.Packet, out ProvisionMemberCommand command))
                 {
-                    return (OpStatus.Invalid, Guid.Empty);
+                    return (OpStatus.Invalid, Guid.Empty, 0);
                 }
 
                 ProvisionMemberOutcome outcome = await state.Members
                     .ProvisionMemberAsync(rc, command, ct)
                     .ConfigureAwait(false);
-                return (outcome.Status, outcome.MemberId.Value);
+                return (outcome.Status, outcome.MemberId.Value, outcome.MinPasswordLength);
             },
             static (reply, res) =>
             {
                 reply.Status = res.Status;
                 reply.MemberId = res.MemberId;
+                reply.MinPasswordLength = res.MinPasswordLength;
             },
             static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
                 reply.MemberId = Guid.Empty;
+                reply.MinPasswordLength = 0;
             });
     }
 
@@ -92,11 +95,21 @@ public sealed class MemberAccountHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         ChangeOwnPasswordCommand command = BuildChangePasswordCommand(context.Packet);
-        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ChangeOwnPassword, ChangeOwnPasswordReply, (IMemberAccountService Members, ChangeOwnPasswordCommand Command), PasswordWriteOutcome>(
             context,
             _registry,
             (_members, command),
-            static (rc, state, ct) => state._members.ChangeOwnPasswordAsync(rc, state.command, ct));
+            static (rc, state, ct) => state.Members.ChangeOwnPasswordAsync(rc, state.Command, ct),
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.MinPasswordLength = res.MinPasswordLength;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.MinPasswordLength = 0;
+            });
     }
 
     private static bool TryBuildProvisionMemberCommand(ProvisionMember packet, out ProvisionMemberCommand command)

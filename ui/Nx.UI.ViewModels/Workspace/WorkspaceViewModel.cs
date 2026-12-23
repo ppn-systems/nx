@@ -385,7 +385,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         => _opener.SelectAsync(roomId, false, ct);
 
     /// <summary>Changes the signed-in member's own password on the active session.</summary>
-    public Task<OpStatus> ChangeOwnPasswordAsync(
+    public Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
         bool revokeOtherSessions = false,

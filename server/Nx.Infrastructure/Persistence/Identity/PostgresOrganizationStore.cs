@@ -110,6 +110,72 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
         => SessionResumeSnapshotQuery.ReadAsync(_dataSource, organizationId, sessionId, ct);
 
     /// <inheritdoc />
+    public async Task<SignInRulesWrite> SetSignInRulesAsync(
+        OrganizationId organizationId,
+        SignInRules rules,
+        int expectedVersion,
+        Func<SignInRules, AuditLogEntry> audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            SignInRules previous;
+            int version;
+            using (NpgsqlCommand read = new(OrganizationSql.LockSignInRules, db.Connection, db.Transaction))
+            {
+                _ = read.Parameters.AddWithValue(organizationId.Value);
+                NpgsqlDataReader reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return SignInRulesWrite.NotFound;
+                    }
+
+                    previous = new SignInRules(reader.GetInt16(0), reader.GetInt16(1), reader.GetInt16(2), reader.GetInt16(3));
+                    version = reader.GetInt32(4);
+                }
+            }
+
+            if (version != expectedVersion)
+            {
+                return SignInRulesWrite.Stale;
+            }
+
+            if (previous == rules)
+            {
+                return SignInRulesWrite.Saved;
+            }
+
+            using (NpgsqlCommand update = new(OrganizationSql.UpdateSignInRules, db.Connection, db.Transaction))
+            {
+                _ = update.Parameters.AddWithValue(organizationId.Value);
+                _ = update.Parameters.AddWithValue((short)rules.MinPasswordLength);
+                _ = update.Parameters.AddWithValue((short)rules.SessionIdleDays);
+                _ = update.Parameters.AddWithValue((short)rules.SessionMaxDays);
+                _ = update.Parameters.AddWithValue((short)rules.MaxDevices);
+                _ = update.Parameters.AddWithValue(expectedVersion);
+                _ = await update.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            }
+
+            using (NpgsqlCommand shorten = new(DeviceSessionSql.ShortenOrganizationSessions, db.Connection, db.Transaction))
+            {
+                _ = shorten.Parameters.AddWithValue(organizationId.Value);
+                _ = shorten.Parameters.AddWithValue(rules.SessionIdleDays);
+                _ = shorten.Parameters.AddWithValue(rules.SessionMaxDays);
+                _ = await shorten.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, audit(previous), ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return SignInRulesWrite.Saved;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<OpStatus> SetChatReceiptsEnabledAsync(
         OrganizationId organizationId,
         MemberId actorId,

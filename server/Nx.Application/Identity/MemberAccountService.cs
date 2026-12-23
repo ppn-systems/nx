@@ -38,6 +38,7 @@ public sealed class MemberAccountService : IMemberAccountService
     private readonly IStorageObjectStore _storageStore;
     private readonly TimeProvider _timeProvider;
     private readonly IPushDeviceRegistry _pushDevices;
+    private readonly IOrganizationStore _organizations;
 
     /// <summary>Initializes a new <see cref="MemberAccountService"/>.</summary>
     public MemberAccountService(
@@ -48,8 +49,10 @@ public sealed class MemberAccountService : IMemberAccountService
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
         IStorageObjectStore storageStore,
-        IPushDeviceRegistry pushDevices)
+        IPushDeviceRegistry pushDevices,
+        IOrganizationStore organizations)
     {
+        ArgumentNullException.ThrowIfNull(organizations);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(credentialStore);
         ArgumentNullException.ThrowIfNull(roleStore);
@@ -59,6 +62,7 @@ public sealed class MemberAccountService : IMemberAccountService
         ArgumentNullException.ThrowIfNull(storageStore);
         ArgumentNullException.ThrowIfNull(pushDevices);
 
+        _organizations = organizations;
         _pushDevices = pushDevices;
         _memberDirectory = memberDirectory;
         _credentialStore = credentialStore;
@@ -83,10 +87,15 @@ public sealed class MemberAccountService : IMemberAccountService
         }
 
         if (!EmailAddressNormalizer.TryNormalize(command.Email, out string normalizedEmail)
-            || !IdentityValidationPolicy.TryNormalizeDisplayName(command.DisplayName, out string displayName)
-            || !IdentityValidationPolicy.IsValidPassword(command.InitialPassword))
+            || !IdentityValidationPolicy.TryNormalizeDisplayName(command.DisplayName, out string displayName))
         {
             return new ProvisionMemberOutcome(OpStatus.Invalid, default);
+        }
+
+        SignInRules rules = await this.ReadRulesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        if (!rules.AllowsPassword(command.InitialPassword))
+        {
+            return new ProvisionMemberOutcome(OpStatus.Invalid, default, rules.LengthNeededFor(command.InitialPassword));
         }
 
         MemberRecord? duplicate = await _memberDirectory
@@ -155,7 +164,7 @@ public sealed class MemberAccountService : IMemberAccountService
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> ChangeOwnPasswordAsync(
+    public async Task<PasswordWriteOutcome> ChangeOwnPasswordAsync(
         RequestContext context,
         ChangeOwnPasswordCommand command,
         CancellationToken ct = default)
@@ -167,9 +176,10 @@ public sealed class MemberAccountService : IMemberAccountService
             return OpStatus.Forbidden;
         }
 
-        if (!IdentityValidationPolicy.IsValidPassword(command.NewPassword))
+        SignInRules rules = await this.ReadRulesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        if (!rules.AllowsPassword(command.NewPassword))
         {
-            return OpStatus.Invalid;
+            return new PasswordWriteOutcome(OpStatus.Invalid, rules.LengthNeededFor(command.NewPassword));
         }
 
         MemberRecord? member = await _memberDirectory
@@ -229,6 +239,12 @@ public sealed class MemberAccountService : IMemberAccountService
         }
 
         return OpStatus.Ok;
+    }
+
+    private async Task<SignInRules> ReadRulesAsync(OrganizationId organizationId, CancellationToken ct)
+    {
+        OrganizationRecord? organization = await _organizations.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+        return organization?.SignInRules ?? SignInRules.Default;
     }
 
     /// <inheritdoc />

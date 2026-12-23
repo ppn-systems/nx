@@ -225,7 +225,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
                 Assert.Equal(MemberMutationStatus.Applied, reset.Status);
                 break;
             case Change.OwnPassword:
-                OpStatus changed = await s.Accounts.ChangeOwnPasswordAsync(
+                (OpStatus changed, _) = await s.Accounts.ChangeOwnPasswordAsync(
                     s.Current!.Value,
                     new ChangeOwnPasswordCommand { CurrentPassword = Password, NewPassword = NewPassword, RevokeOtherSessions = true })
                     .ConfigureAwait(false);
@@ -295,7 +295,7 @@ public sealed class SignInRaceIntegrationTests : IAsyncLifetime
             realtime,
             _time,
             new InMemoryStorageObjectStore(),
-            new InMemoryPushDeviceRegistry());
+            new InMemoryPushDeviceRegistry(), stores.Organizations);
 
         Seeded seeded = new(stores, organization, member, slug, identity, accounts);
         if (!firstSignIn)

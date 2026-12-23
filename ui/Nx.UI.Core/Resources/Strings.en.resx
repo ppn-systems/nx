@@ -703,7 +703,7 @@
     <value>Please enter both your current password and a new password.</value>
   </data>
   <data name="SettingsPasswordMinLengthError" xml:space="preserve">
-    <value>Your new password must be at least 8 characters long.</value>
+    <value>Your new password must be at least {0} characters long.</value>
   </data>
   <data name="SettingsPasswordMismatchError" xml:space="preserve">
     <value>The confirmation password does not match the new password.</value>

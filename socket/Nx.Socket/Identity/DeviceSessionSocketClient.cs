@@ -158,18 +158,19 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
             ct);
 
     /// <summary>Changes the caller's own password.</summary>
-    public Task<OpStatus> ChangeOwnPasswordAsync(
+    public Task<PasswordWriteSnapshot> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
         bool revokeOtherSessions = false,
         CancellationToken ct = default)
-        => _channel.SendMutationAsync<ChangeOwnPassword>(
+        => _channel.RequestPasswordWriteAsync<ChangeOwnPassword, ChangeOwnPasswordReply>(
             p =>
             {
                 p.CurrentPassword = currentPassword ?? string.Empty;
                 p.NewPassword = newPassword ?? string.Empty;
                 p.RevokeOtherSessions = revokeOtherSessions;
             },
+            static reply => new PasswordWriteSnapshot(reply.Status, reply.MinPasswordLength),
             ct);
 
     /// <summary>Subscribes to server pushes that revoke this device session.</summary>

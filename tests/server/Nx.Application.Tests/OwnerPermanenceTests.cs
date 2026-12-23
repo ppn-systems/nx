@@ -151,7 +151,7 @@ public sealed class OwnerPermanenceTests
             this.Data = new InMemoryDataSubjectStore(store);
             SilentRealtime realtime = new();
             MemberPermissionResolver resolver = new(store, store, store, realtime, time);
-            this.Admin = new MemberAdminService(store, store, store, resolver, realtime, time, new InMemoryPushDeviceRegistry(), this.Data);
+            this.Admin = new MemberAdminService(store, store, store, resolver, realtime, time, new InMemoryPushDeviceRegistry(), this.Data, store);
             this.Rbac = new OrganizationRbacService(store, store, resolver, realtime, time);
             this.Subjects = new DataSubjectService(this.Data, this.Data, store, resolver, new InMemoryStorageObjectStore(), new InMemoryStoredObjectWriter(), store, time, new DataSubjectSettings());
             this.Runner = new DataSubjectErasureRunner(this.Data, this.Data, this.Data, realtime, time);

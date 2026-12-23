@@ -24,7 +24,7 @@ internal sealed class MemberSocketClient : IMemberSocketClient
     public MemberSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <summary>Pre-provisions a member inside the caller's organization.</summary>
-    public async Task<(OpStatus Status, Guid MemberId)> ProvisionMemberAsync(
+    public async Task<(OpStatus Status, Guid MemberId, int MinPasswordLength)> ProvisionMemberAsync(
         string email,
         string displayName,
         string initialPassword,
@@ -45,7 +45,7 @@ internal sealed class MemberSocketClient : IMemberSocketClient
             .RequestAsync<ProvisionMemberReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
-        return (reply.Status, reply.MemberId);
+        return (reply.Status, reply.MemberId, reply.MinPasswordLength);
     }
 
     /// <summary>Lists active members in the caller's organization.</summary>
@@ -136,9 +136,10 @@ internal sealed class MemberSocketClient : IMemberSocketClient
             ct);
 
     /// <summary>Sets a new password for a member (forces a change at next sign-in and signs out all devices).</summary>
-    public Task<OpStatus> ResetMemberPasswordAsync(Guid memberId, string newPassword, CancellationToken ct = default)
-        => _channel.SendMutationAsync<ResetMemberPassword>(
+    public Task<PasswordWriteSnapshot> ResetMemberPasswordAsync(Guid memberId, string newPassword, CancellationToken ct = default)
+        => _channel.RequestPasswordWriteAsync<ResetMemberPassword, ResetMemberPasswordReply>(
             packet => PopulateResetMemberPassword(packet, memberId, newPassword),
+            static reply => new PasswordWriteSnapshot(reply.Status, reply.MinPasswordLength),
             ct);
 
     internal static void PopulateSetMemberDisabled(SetMemberDisabled packet, Guid memberId, bool disabled)

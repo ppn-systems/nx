@@ -39,4 +39,10 @@ public sealed record OrganizationRecord
     /// (no typing or receipt pushes, empty read-state replies). The member's own read cursor still advances.
     /// </summary>
     public bool ChatReceiptsEnabled { get; init; } = true;
+
+    /// <summary>The organization's sign-in rules.</summary>
+    public SignInRules SignInRules { get; init; } = SignInRules.Default;
+
+    /// <summary>Counts the changes of <see cref="SignInRules"/>, so a save from an older view is refused.</summary>
+    public int SignInRulesVersion { get; init; }
 }

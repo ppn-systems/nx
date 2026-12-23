@@ -143,7 +143,7 @@ public sealed class ConversationLabelServiceTests
             identityStore,
             identityStore,
             realtime,
-            time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+            time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), identityStore);
         (OpStatus dirStatus, IReadOnlyList<MemberRecord> dirMembers) = await accountService
             .ListOrganizationMembersAsync(ctxA)
             .ConfigureAwait(true);

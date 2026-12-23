@@ -269,12 +269,12 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
             AuditLogEntry.Create(organization, member, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: member)).ConfigureAwait(false);
 
         (_, byte[] hash) = SessionToken.Mint();
-        DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, member, Guid.NewGuid(), "TestDevice", hash, _harness.Now);
+        DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, member, Guid.NewGuid(), "TestDevice", hash, _harness.Now, SignInRules.Default);
         _ = await _harness.Identity.Sessions.CompletePasswordSignInAsync(
             organization,
             (await _harness.Identity.Members.GetMemberAsync(organization, member).ConfigureAwait(false))!,
             session,
-            AuditLogEntry.Create(organization, member, AuditAction.PasswordSignInSucceeded, _harness.Now, targetMemberId: member, targetSessionId: session.Id)).ConfigureAwait(false);
+            AuditLogEntry.Create(organization, member, AuditAction.PasswordSignInSucceeded, _harness.Now, targetMemberId: member, targetSessionId: session.Id), [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false);
         return new Seeded(organization, member, session);
     }
 
