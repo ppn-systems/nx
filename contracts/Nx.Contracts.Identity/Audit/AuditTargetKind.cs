@@ -35,4 +35,10 @@ public enum AuditTargetKind : byte
 
     /// <summary>Omnichannel customer contact.</summary>
     OmniContact = 9,
+
+    /// <summary>Omnichannel conversation tag.</summary>
+    Tag = 10,
+
+    /// <summary>Omnichannel quick reply.</summary>
+    QuickReply = 11,
 }

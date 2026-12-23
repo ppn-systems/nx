@@ -16,16 +16,19 @@ public sealed class AuditRow
     {
         ArgumentNullException.ThrowIfNull(entry);
         this.Entry = entry;
-        this.SentenceKey = AuditText.SentenceKey(entry.Action);
         this.ActionNumber = (byte)entry.Action;
         this.Detail = AuditDetail.Parse(entry.Detail);
         this.Category = AuditText.CategoryOf(entry.Action);
+        this.SentenceKey = entry.TargetMemberId == Guid.Empty && this.TargetText.Length == 0
+            && AuditText.UnnamedSentenceKey(entry.Action) is { } unnamed
+                ? unnamed
+                : AuditText.SentenceKey(entry.Action);
     }
 
     /// <summary>Gets the entry.</summary>
     public AuditEntrySnapshot Entry { get; }
 
-    /// <summary>Gets the sentence template key (<c>Audit_Sentence_Unknown</c> for an unknown action).</summary>
+    /// <summary>Gets the sentence template key (<c>Audit_Sentence_Unknown</c> for an unknown action, the unnamed variant when the target has no name).</summary>
     public string SentenceKey { get; }
 
     /// <summary>Gets the numeric action, used by the fallback sentence "Hành động #N".</summary>

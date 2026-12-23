@@ -142,4 +142,28 @@ public enum AuditAction : byte
 
     /// <summary>The replacement of a rotated session token was given out again within the overlap window.</summary>
     SessionTokenReissued = 49,
+
+    /// <summary>A conversation tag was created.</summary>
+    TagCreated = 50,
+
+    /// <summary>A conversation tag was renamed or recoloured.</summary>
+    TagChanged = 51,
+
+    /// <summary>A conversation tag was archived.</summary>
+    TagArchived = 52,
+
+    /// <summary>An archived conversation tag was restored.</summary>
+    TagRestored = 53,
+
+    /// <summary>A shared (organization) quick reply was created.</summary>
+    QuickReplyCreated = 54,
+
+    /// <summary>A shared (organization) quick reply was changed.</summary>
+    QuickReplyChanged = 55,
+
+    /// <summary>A shared (organization) quick reply was deleted.</summary>
+    QuickReplyDeleted = 56,
+
+    /// <summary>A member changed whether another member receives customers.</summary>
+    AgentAvailabilityChanged = 57,
 }
