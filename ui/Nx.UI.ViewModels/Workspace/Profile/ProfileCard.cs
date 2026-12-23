@@ -100,7 +100,10 @@ public sealed partial class ProfileCard : ObservableObject
     /// <summary>True when a cover banner image is loaded.</summary>
     public bool HasCoverImage => this.CoverBytes is { Length: > 0 };
 
-    /// <summary>Shows <paramref name="profile"/>; a reply without picture bytes leaves the pictures as they are.</summary>
+    /// <summary>
+    /// Shows <paramref name="profile"/>. A picture that comes without bytes stays while its id is the same; one that was
+    /// replaced or removed goes.
+    /// </summary>
     internal void Apply(MemberProfileModel profile)
     {
         this.MemberId = profile.MemberId;
@@ -114,17 +117,19 @@ public sealed partial class ProfileCard : ObservableObject
         this.BirthDay = profile.BirthDay;
         this.BirthMonth = profile.BirthMonth;
         this.BirthYear = profile.BirthYear;
-        this.AvatarObjectId = profile.AvatarObjectId;
-        this.CoverObjectId = profile.CoverObjectId;
-        if (profile.AvatarBytes is not null)
+        // Before the ids are assigned: they say which pictures are on screen.
+        if (profile.AvatarBytes is not null || profile.AvatarObjectId != this.AvatarObjectId)
         {
             this.AvatarBytes = profile.AvatarBytes;
         }
 
-        if (profile.CoverBytes is not null)
+        if (profile.CoverBytes is not null || profile.CoverObjectId != this.CoverObjectId)
         {
             this.CoverBytes = profile.CoverBytes;
         }
+
+        this.AvatarObjectId = profile.AvatarObjectId;
+        this.CoverObjectId = profile.CoverObjectId;
     }
 
     /// <summary>Removes the pictures, until they are read again.</summary>

@@ -606,6 +606,8 @@ public sealed class RefusedActionTests
             ServerAccountDescriptor account = session.Account;
             _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs(
                 (OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
+            _ = session.ReadOwnProfileAsync().ReturnsForAnyArgs(
+                (OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
             _ = session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (MemberProfileModel?)null));
             _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), Guid.Empty));

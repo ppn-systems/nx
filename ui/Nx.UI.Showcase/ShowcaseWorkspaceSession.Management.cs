@@ -43,6 +43,16 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
+    {
+        _ = ct;
+        this.EnsureManagementSeeded();
+
+        return Task.FromResult<(OpStatus, MemberProfileModel?)>(
+            (OpStatus.Ok, _profiles[_meId] with { AvatarBytes = null, CoverBytes = null }));
+    }
+
+    /// <inheritdoc />
     public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
         string displayName,
         string bioDescription,

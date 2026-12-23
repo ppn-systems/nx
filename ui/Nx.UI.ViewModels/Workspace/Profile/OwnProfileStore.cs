@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Profile;
 
@@ -78,11 +79,14 @@ internal sealed class OwnProfile
     }
 
     /// <summary>
-    /// Runs one change after the ones before it. <paramref name="send"/> is given what the server holds by then, and
-    /// <paramref name="stored"/> is given the result before the next change starts. A dropped account sends and stores
-    /// nothing.
+    /// Runs one change after the ones before it. <paramref name="read"/> asks the server what it holds by then, which
+    /// another device may have changed, and <paramref name="send"/> is given the answer. <paramref name="stored"/> is
+    /// given the result before the next change starts. A read that does not succeed ends the change with its status. An
+    /// account that was dropped, or is no longer shown (<paramref name="isShown"/>) after the read, sends nothing.
     /// </summary>
     public async Task<OpStatus> ChangeAsync(
+        Func<Task<(OpStatus Status, MemberProfileModel? Profile)>> read,
+        Func<bool> isShown,
         Func<MemberProfileModel, Task<(OpStatus Status, MemberProfileModel? Profile)>> send,
         Func<MemberProfileModel, MemberProfileModel> withPictures,
         Action<MemberProfileModel> stored,
@@ -91,12 +95,26 @@ internal sealed class OwnProfile
         await this.Order.WaitAsync(ct).ConfigureAwait(true);
         try
         {
-            if (this.Stored is not { } current)
+            if (this.Stored is null)
             {
                 return OpStatus.Ok;
             }
 
-            (OpStatus status, MemberProfileModel? updated) = await send(current).ConfigureAwait(true);
+            // A read that throws stored nothing: it is a plain failure, not a change with no known outcome.
+            (OpStatus readStatus, MemberProfileModel? fresh) = await SaveCall
+                .RunAsync(read, (OpStatus.Fault, null))
+                .ConfigureAwait(true);
+            if (this.IsDropped || !isShown())
+            {
+                return OpStatus.Ok;
+            }
+
+            if (readStatus != OpStatus.Ok || fresh is null)
+            {
+                return readStatus == OpStatus.Ok ? OpStatus.Fault : readStatus;
+            }
+
+            (OpStatus status, MemberProfileModel? updated) = await send(this.Store(fresh)).ConfigureAwait(true);
             if (this.IsDropped)
             {
                 return OpStatus.Ok;
