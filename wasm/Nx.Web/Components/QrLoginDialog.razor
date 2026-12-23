@@ -73,7 +73,7 @@
             <div class="dialog__footer">
                 @if (Flow.Phase != QrLoginPhase.Connected)
                 {
-                    <button id="qr-login-close" type="button" class="btn btn--secondary" @onclick="Flow.CloseAsync">@L["Common_Close"]</button>
+                    <button id="qr-login-close" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Flow.CloseAsync">@L["Common_Close"]</button>
                 }
                 @if (Flow.Phase == QrLoginPhase.Warning)
                 {
@@ -81,7 +81,7 @@
                 }
                 else if (Flow.Phase == QrLoginPhase.Connected)
                 {
-                    <button id="qr-login-done" type="button" class="btn btn--primary" @onclick="Flow.CloseAsync">@L["Channels_Login_Done"]</button>
+                    <button id="qr-login-done" type="button" class="btn btn--primary" data-dialog-cancel @onclick="Flow.CloseAsync">@L["Channels_Login_Done"]</button>
                 }
                 else if (Flow.Phase is QrLoginPhase.Expired or QrLoginPhase.Declined or QrLoginPhase.Failed or QrLoginPhase.Cancelled or QrLoginPhase.NoResponse or QrLoginPhase.ConnectionLost)
                 {

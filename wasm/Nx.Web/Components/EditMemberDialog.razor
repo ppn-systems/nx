@@ -20,7 +20,7 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="OnCancel">@L["Common_Cancel"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnCancel">@L["Common_Cancel"]</button>
                 <button id="edit-save" class="@("btn btn--primary" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@L["Common_Save"]</button>
             </div>
         </form>

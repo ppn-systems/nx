@@ -13,7 +13,7 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="OnCancel">@L["Common_Cancel"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnCancel">@L["Common_Cancel"]</button>
                 <button id="@ConfirmId" class="@ButtonClass" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@ConfirmText</button>
             </div>
         </form>
@@ -29,7 +29,7 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="OnCancel">@L["Common_Cancel"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnCancel">@L["Common_Cancel"]</button>
                 <button id="@ConfirmId" class="@ButtonClass" type="button" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")" @onclick="OnConfirm">@ConfirmText</button>
             </div>
         </div>

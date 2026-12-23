@@ -6,7 +6,7 @@
 @if (Picker is { IsOpen: true, Target: { } target })
 {
     <div class="backdrop">
-        <div id="channel-manager-dialog" class="dialog dialog--sm dialog--picker" role="dialog" aria-modal="true" aria-labelledby="channel-manager-title" @onkeydown="OnKeyDown">
+        <div id="channel-manager-dialog" class="dialog dialog--sm dialog--picker" role="dialog" aria-modal="true" aria-labelledby="channel-manager-title">
             <div class="dialog__header">
                 <h2 id="channel-manager-title">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Manager_Title"].Value, target.DisplayName)</h2>
             </div>
@@ -14,7 +14,7 @@
                 <p class="field__help" id="channel-manager-help">@L["Channels_Manager_Help"]</p>
                 <div class="field">
                     <label class="field__label" for="channel-manager-search">@L["Channels_Manager_Search"]</label>
-                    <input id="channel-manager-search" @ref="_search" type="search" autocomplete="off" value="@Picker.Query" @oninput="OnSearch" />
+                    <input id="channel-manager-search" type="search" autocomplete="off" value="@Picker.Query" @oninput="OnSearch" />
                 </div>
                 @if (Picker.ErrorKey is not null)
                 {
@@ -70,7 +70,7 @@
                 {
                     <button id="channel-manager-clear" type="button" class="btn btn--danger" disabled="@(!Picker.CanClear)" @onclick="ClearAsync">@L["Channels_Manager_Remove"]</button>
                 }
-                <button id="channel-manager-cancel" type="button" class="btn btn--secondary" @onclick="Picker.Close">@L["Common_Cancel"]</button>
+                <button id="channel-manager-cancel" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Picker.Close">@L["Common_Cancel"]</button>
                 <button id="channel-manager-save" type="button" class="@("btn btn--primary" + (Picker.IsBusy ? " is-loading" : string.Empty))" disabled="@(!Picker.CanSave)" aria-busy="@(Picker.IsBusy ? "true" : "false")" @onclick="SaveAsync">@L["Common_Save"]</button>
             </div>
         </div>
@@ -82,8 +82,6 @@
     public ChannelManagerPicker Picker { get; set; } = default!;
 
     private ChannelManagerPicker? _subscribed;
-    private ElementReference _search;
-    private bool _wasOpen;
 
     protected override void OnParametersSet()
     {
@@ -99,35 +97,9 @@
         }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        // Move focus into the modal when it opens so Escape and the keyboard work at once.
-        if (Picker.IsOpen && !_wasOpen)
-        {
-            try
-            {
-                await _search.FocusAsync();
-            }
-            catch (InvalidOperationException)
-            {
-                // The dialog closed again before the render finished.
-            }
-        }
-
-        _wasOpen = Picker.IsOpen;
-    }
-
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void OnSearch(ChangeEventArgs e) => Picker.SetQuery(e.Value?.ToString());
-
-    private void OnKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape" && !Picker.IsBusy)
-        {
-            Picker.Close();
-        }
-    }
 
     private async Task SaveAsync()
     {

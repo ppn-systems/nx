@@ -70,7 +70,7 @@
                             }
                             @if (Screen.CanManage)
                             {
-                                <button type="button" class="btn btn--link btn--sm act-manager" @ref="_openers[row.ChannelAccountId]" @onclick="() => OpenManager(row)">@(row.ManagerMemberId == Guid.Empty ? L["Channels_Manager_Appoint"] : L["Channels_Manager_Change"])</button>
+                                <button type="button" class="btn btn--link btn--sm act-manager" @onclick="() => OpenManager(row)">@(row.ManagerMemberId == Guid.Empty ? L["Channels_Manager_Appoint"] : L["Channels_Manager_Change"])</button>
                             }
                         </div>
                     </td>
@@ -166,7 +166,7 @@
                 }
             </div>
             <div class="dialog__footer">
-                <button type="button" class="btn btn--secondary" @onclick="() => _pendingDisconnect = null">@L["Common_Cancel"]</button>
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="() => _pendingDisconnect = null">@L["Common_Cancel"]</button>
                 <button id="channel-disconnect-confirm" class="@("btn btn--danger btn--solid" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")" @onclick="DisconnectAsync">@L["Channels_Disconnect"]</button>
             </div>
         </div>
@@ -180,9 +180,6 @@
 @code {
     private ChannelAccountSnapshot? _pendingDisconnect;
     private ChannelManagerPicker _picker = default!;
-    private readonly Dictionary<Guid, ElementReference> _openers = [];
-    private Guid _openerId;
-    private bool _pickerWasOpen;
 
     protected override async Task OnInitializedAsync()
     {
@@ -203,34 +200,11 @@
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || _picker.IsOpen || _picker.IsBusy);
-        if (_pickerWasOpen && !_picker.IsOpen)
-        {
-            // Focus goes back to the button that opened the dialog (the row may be gone after a reload).
-            if (_openers.TryGetValue(_openerId, out ElementReference opener))
-            {
-                try
-                {
-                    await opener.FocusAsync();
-                }
-                catch (InvalidOperationException)
-                {
-                    // The row was removed meanwhile.
-                }
-            }
-        }
-
-        _pickerWasOpen = _picker.IsOpen;
-    }
+        => await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || _picker.IsOpen || _picker.IsBusy);
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private void OpenManager(ChannelAccountSnapshot row)
-    {
-        _openerId = row.ChannelAccountId;
-        _ = _picker.OpenAsync(row);
-    }
+    private void OpenManager(ChannelAccountSnapshot row) => _ = _picker.OpenAsync(row);
 
     private void OpenAdd(ChannelKind kind)
     {
