@@ -1,0 +1,374 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Members;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Session;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+/// <summary>Merged pages, partial loads, stale answers, member search and reconnect of the audit page.</summary>
+public sealed class AuditFeedTests
+{
+    private static readonly TimeZoneInfo s_zone = TimeZoneInfo.CreateCustomTimeZone("utc+7", TimeSpan.FromHours(7), "utc+7", "utc+7");
+    private static readonly DateTimeOffset s_now = new(2026, 3, 11, 5, 0, 0, TimeSpan.Zero);
+
+    // A server in memory: the entry's position is its age, filtered and keyset-paged by id like the real query.
+    private sealed class Log
+    {
+        private readonly List<AuditEntrySnapshot> _entries = [];
+
+        public Log(params AuditAction[] newestFirst)
+            : this(1, newestFirst)
+        {
+        }
+
+        public Log(int minutesApart, params AuditAction[] newestFirst)
+        {
+            for (int i = 0; i < newestFirst.Length; i++)
+            {
+                DateTimeOffset at = s_now.AddMinutes(-i * minutesApart);
+                _entries.Add(new AuditEntrySnapshot(
+                    Guid.CreateVersion7(at), at.ToUnixTimeMilliseconds(), newestFirst[i], Guid.Empty, string.Empty,
+                    AuditTargetKind.None, Guid.Empty, Guid.Empty, string.Empty, string.Empty));
+            }
+        }
+
+        public IReadOnlyList<AuditEntrySnapshot> All => _entries;
+
+        public Func<AuditLogFilter, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)> Answer => filter =>
+        {
+            AuditEntrySnapshot[] rows = [.. _entries
+                .Where(e => (filter.Action == AuditAction.None || e.Action == filter.Action)
+                    && (filter.BeforeId == Guid.Empty || e.Id.CompareTo(filter.BeforeId) < 0))
+                .OrderByDescending(static e => e.Id)];
+            return (OpStatus.Ok, rows.Take(filter.Limit).ToArray(), rows.Length > filter.Limit);
+        };
+    }
+
+    private static (AuditLogScreen Screen, ISocketSession Client, List<AuditLogFilter> Asked) Create(
+        Func<AuditLogFilter, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)> answer,
+        Func<string, bool>? can = null,
+        OrganizationMemberSnapshot[]? members = null,
+        TimeProvider? time = null)
+    {
+        ISocketSession client = Substitute.For<ISocketSession>();
+        List<AuditLogFilter> asked = [];
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
+        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)(members ?? []))));
+        _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            AuditLogFilter filter = call.Arg<AuditLogFilter>();
+            asked.Add(filter);
+            return Task.FromResult(answer(filter));
+        });
+        AuditLogScreen screen = new(() => client.Compliance, () => client.Members, can ?? (static _ => true), time ?? new FakeTimeProvider(s_now), s_zone);
+        return (screen, client, asked);
+    }
+
+    private static OrganizationMemberSnapshot Member(string name)
+        => new(Guid.CreateVersion7(), name, "x@example.test");
+
+    [Fact]
+    public async Task Question_MergesItsActions_WithoutGapOrWrongOrderAcrossPages()
+    {
+        // 70 failures, then 5 lockouts mixed into older failures, then 60 older lockouts: each stream runs dry at its own time.
+        AuditAction[] actions =
+        [
+            .. Enumerable.Repeat(AuditAction.PasswordSignInFailed, 70),
+            .. Enumerable.Range(0, 10).Select(static i => i % 2 == 0 ? AuditAction.SignInLockedOut : AuditAction.PasswordSignInFailed),
+            .. Enumerable.Repeat(AuditAction.SignInLockedOut, 60),
+            AuditAction.MemberDisabled,
+        ];
+        Log log = new(actions);
+        (AuditLogScreen screen, _, List<AuditLogFilter> asked) = Create(log.Answer);
+
+        await screen.ShowAsync("audit?question=signins");
+        int pages = 1;
+        while (screen.HasMore)
+        {
+            int requests = asked.Count;
+            await screen.LoadMoreAsync();
+            Assert.InRange(asked.Count - requests, 0, 2);
+            Assert.True(++pages < 20);
+        }
+
+        Assert.Equal(
+            log.All.Where(static e => e.Action != AuditAction.MemberDisabled).Select(static e => e.Id),
+            screen.Rows.Select(static r => r.Entry.Id));
+    }
+
+    [Fact]
+    public async Task Question_OneStreamFailing_ShowsNoMisorderedRow_AndRetryAsksOnlyForIt()
+    {
+        Log log = new(AuditAction.SignInLockedOut, AuditAction.PasswordSignInFailed);
+        bool fail = true;
+        (AuditLogScreen screen, _, List<AuditLogFilter> asked) = Create(
+            f => fail && f.Action == AuditAction.SignInLockedOut ? (OpStatus.RateLimited, [], false) : log.Answer(f));
+
+        await screen.ShowAsync("audit?question=signins");
+
+        Assert.Equal("Error_RateLimited", screen.ErrorKey);
+        Assert.Empty(screen.Rows);
+
+        fail = false;
+        asked.Clear();
+        await screen.RetryAsync();
+
+        Assert.Null(screen.ErrorKey);
+        Assert.Equal(log.All.Select(static e => e.Id), screen.Rows.Select(static r => r.Entry.Id));
+        Assert.Equal(AuditAction.SignInLockedOut, Assert.Single(asked).Action);
+    }
+
+    [Fact]
+    public async Task FailedNextPage_KeepsTheShownRows_AndRetryLoadsTheRest()
+    {
+        Log log = new([.. Enumerable.Repeat(AuditAction.MemberDisabled, 60)]);
+        bool fail = false;
+        (AuditLogScreen screen, _, _) = Create(f => fail ? throw new InvalidOperationException("dropped") : log.Answer(f));
+        await screen.ShowAsync("audit");
+
+        fail = true;
+        await screen.LoadMoreAsync();
+
+        Assert.Equal(ScreenErrors.Network, screen.ErrorKey);
+        Assert.Equal(50, screen.Rows.Count);
+        Assert.False(screen.HasMore);
+
+        fail = false;
+        await screen.RetryAsync();
+
+        Assert.Null(screen.ErrorKey);
+        Assert.Equal(log.All.Select(static e => e.Id), screen.Rows.Select(static r => r.Entry.Id));
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Ok)]
+    [InlineData(OpStatus.Forbidden)]
+    public async Task AnswerForReplacedFilters_ChangesNothing_AndAsksForNothingMore(OpStatus late)
+    {
+        Log log = new(AuditAction.MemberDisabled);
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)> slow = new();
+        (AuditLogScreen screen, ISocketSession client, _) = Create(log.Answer);
+        _ = client.Compliance.ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.Action == AuditAction.PasswordSignInFailed), Arg.Any<CancellationToken>())
+            .Returns(slow.Task);
+
+        Task old = screen.ShowAsync("audit?question=signins");
+        Assert.True(screen.IsLoading);
+        await screen.ShowAsync("audit");
+        slow.SetResult((late, [], false));
+        await old.ConfigureAwait(true);
+
+        Assert.Null(screen.ErrorKey);
+        _ = Assert.Single(screen.Rows);
+        Assert.False(screen.IsLoading);
+        _ = await client.Compliance.DidNotReceive().ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.Action == AuditAction.SignInLockedOut), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task WithoutAuditRead_NothingIsAsked()
+    {
+        (AuditLogScreen screen, ISocketSession client, List<AuditLogFilter> asked) = Create(
+            new Log().Answer, static node => node != AdminPermissions.AuditRead);
+
+        await screen.ShowAsync("audit");
+        await screen.ReloadAsync();
+
+        Assert.Empty(asked);
+        _ = await client.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task WithoutMemberRead_NoPeopleSearch_AndNoDirectoryRequest()
+    {
+        (AuditLogScreen screen, ISocketSession client, _) = Create(
+            new Log(AuditAction.MemberDisabled).Answer, static node => node != AdminPermissions.MemberRead);
+
+        await screen.ShowAsync("audit");
+
+        Assert.False(screen.CanPickPeople);
+        Assert.False(screen.MembersFailed);
+        _ = Assert.Single(screen.Rows);
+        _ = await client.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Forbidden, false)]
+    [InlineData(OpStatus.Unavailable, true)]
+    public async Task DirectoryRefusedOrFailed_LogStillShows(OpStatus status, bool failed)
+    {
+        (AuditLogScreen screen, ISocketSession client, _) = Create(new Log(AuditAction.MemberDisabled).Answer);
+        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((status, (IReadOnlyList<OrganizationMemberSnapshot>)[])));
+
+        await screen.ShowAsync("audit");
+
+        Assert.False(screen.CanPickPeople);
+        Assert.Equal(failed, screen.MembersFailed);
+        _ = Assert.Single(screen.Rows);
+    }
+
+    [Fact]
+    public async Task PeopleSearch_HasLockedMembers_WhenTheAdministrativeListIsAllowed()
+    {
+        Guid locked = Guid.CreateVersion7();
+        (AuditLogScreen screen, ISocketSession client, _) = Create(new Log().Answer);
+        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((
+            OpStatus.Ok,
+            (IReadOnlyList<AdminMemberSnapshot>)[new AdminMemberSnapshot(locked, "Lê Văn Khoá", "k@example.test", MemberStatus.Disabled, false, [], 0, 0, 0)])));
+
+        await screen.ShowAsync("audit");
+
+        screen.TargetPicker.Search("khoa");
+        Assert.Equal(locked, Assert.Single(screen.TargetPicker.Matches).MemberId);
+        _ = await client.Members.DidNotReceive().ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Reload_AsksOnlyForTheFirstPageOfTheShownFilters_AndTheDirectoryOnce()
+    {
+        Log log = new([.. Enumerable.Repeat(AuditAction.MemberDisabled, 120)]);
+        (AuditLogScreen screen, ISocketSession client, List<AuditLogFilter> asked) = Create(log.Answer);
+        await screen.ShowAsync("audit?action=13");
+        await screen.LoadMoreAsync();
+        asked.Clear();
+
+        await screen.ReloadAsync();
+
+        AuditLogFilter only = Assert.Single(asked);
+        Assert.Equal(AuditAction.MemberDisabled, only.Action);
+        Assert.Equal(Guid.Empty, only.BeforeId);
+        Assert.Equal(50, screen.Rows.Count);
+        _ = await client.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PastMidnight_TheDefaultViewRollsOn_AndChosenDaysStay()
+    {
+        FakeTimeProvider time = new(s_now);
+        (AuditLogScreen screen, _, List<AuditLogFilter> asked) = Create(new Log().Answer, time: time);
+        await screen.ShowAsync("audit");
+
+        time.Advance(TimeSpan.FromDays(1));
+
+        Assert.Equal(AuditQuery.Default(new DateOnly(2026, 3, 12)), screen.Query);
+        asked.Clear();
+        await screen.ReloadAsync();
+        Assert.Equal(new DateTimeOffset(2026, 3, 13, 0, 0, 0, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds(), Assert.Single(asked).ToUnixMs);
+        Assert.Equal("audit", screen.Query.ToAddress(screen.Today));
+
+        await screen.ShowAsync("audit?from=2026-03-06&to=2026-03-12");
+        time.Advance(TimeSpan.FromDays(1));
+        asked.Clear();
+        await screen.ReloadAsync();
+        Assert.Equal(new DateTimeOffset(2026, 3, 13, 0, 0, 0, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds(), Assert.Single(asked).ToUnixMs);
+        Assert.Equal(new DateOnly(2026, 3, 12), screen.Query.To);
+    }
+
+    [Fact]
+    public async Task PeopleSearch_IgnoresAccents_AndIsBounded()
+    {
+        OrganizationMemberSnapshot dang = Member("Đặng Thị Hồng");
+        OrganizationMemberSnapshot[] members = [dang, .. Enumerable.Range(1, 11).Select(static i => Member("Trần " + i))];
+        (AuditLogScreen screen, _, _) = Create(new Log().Answer, members: members);
+        await screen.ShowAsync("audit");
+
+        screen.ActorPicker.Search("dang thi hong");
+        Assert.Equal(dang.MemberId, Assert.Single(screen.ActorPicker.Matches).MemberId);
+        screen.ActorPicker.Search("tran");
+        Assert.Equal(AuditPersonPicker.MaxMatches, screen.ActorPicker.Matches.Count);
+        Assert.Equal(3, screen.ActorPicker.MoreCount);
+        screen.ActorPicker.Search("zz");
+        Assert.True(screen.ActorPicker.NothingFound);
+        screen.ActorPicker.Search("  ");
+        Assert.Empty(screen.ActorPicker.Matches);
+        Assert.False(screen.ActorPicker.NothingFound);
+        Assert.Equal("Đặng Thị Hồng", screen.NameOf(dang.MemberId));
+    }
+
+    [Fact]
+    public async Task Days_GroupByTheBrowsersDay()
+    {
+        // s_now is 12:00 in UTC+7: entry 12 hours back is the first of the day, 13 hours back is the day before.
+        Log log = new(60, [.. Enumerable.Repeat(AuditAction.MemberDisabled, 14)]);
+        (AuditLogScreen screen, _, _) = Create(log.Answer);
+
+        await screen.ShowAsync("audit");
+
+        IReadOnlyList<AuditDay> days = screen.Days();
+        Assert.Equal([new DateOnly(2026, 3, 11), new DateOnly(2026, 3, 10)], days.Select(static d => d.Date));
+        Assert.Equal([13, 1], days.Select(static d => d.Rows.Count));
+    }
+
+    [Fact]
+    public void Sentence_NamesTheRoleCode_WhenNoMemberIsAffected()
+    {
+        AuditEntrySnapshot entry = new(
+            Guid.CreateVersion7(), 0, AuditAction.CustomRoleDeleted, Guid.Empty, string.Empty, AuditTargetKind.None, Guid.Empty, Guid.Empty, string.Empty,
+            "{\"slug\":\"support-lead\"}");
+
+        Assert.Equal("support-lead", new AuditRow(entry).TargetText);
+        Assert.Equal("An", new AuditRow(entry with { TargetDisplayName = "An" }).TargetText);
+        Assert.Empty(new AuditRow(entry with { Detail = string.Empty }).TargetText);
+    }
+
+    [Fact]
+    public void Question_AndAction_ReplaceEachOther()
+    {
+        (AuditLogScreen screen, _, _) = Create(new Log().Answer);
+
+        Assert.Equal(AuditQuestion.Roles, screen.WithQuestion(AuditQuestion.Roles).Question);
+        Assert.Equal(AuditAction.MemberDisabled, screen.WithAction("13").Action);
+        Assert.Equal(AuditAction.None, screen.WithAction(string.Empty).Action);
+    }
+
+    [Theory]
+    [InlineData(AuditAction.PasswordSignInFailed, AuditCategory.Security)]
+    [InlineData(AuditAction.MemberRolesUpdated, AuditCategory.Access)]
+    [InlineData(AuditAction.MemberErased, AuditCategory.Data)]
+    [InlineData(AuditAction.ChatOverseeRoomRead, AuditCategory.Data)]
+    [InlineData(AuditAction.PasswordSignInSucceeded, AuditCategory.None)]
+    [InlineData((AuditAction)200, AuditCategory.None)]
+    public void Category_MarksSecurityAccessAndData(AuditAction action, AuditCategory category)
+        => Assert.Equal(category, AuditText.CategoryOf(action));
+
+    [Fact]
+    public void Detail_BeforeAndAfter_ArePaired()
+    {
+        AuditDetailItem[] items = AuditDetail.Parse("{\"before\":{\"priority\":1,\"slug\":\"a\"},\"after\":{\"priority\":5,\"roles\":[\"b\"]}}");
+
+        Assert.Equal(["priority", "roles", "slug"], items.Select(static i => i.Key));
+        Assert.Equal(["1"], items[0].Before!);
+        Assert.Equal(["5"], items[0].Values);
+        Assert.Empty(items[1].Before!);
+        Assert.Empty(items[2].Values);
+
+        AuditDetailItem single = Assert.Single(AuditDetail.Parse("{\"before\":1,\"after\":2}"));
+        Assert.Equal(["1"], single.Before!);
+        Assert.Equal(["2"], single.Values);
+        Assert.Null(Assert.Single(AuditDetail.Parse("{\"after\":2}")).Before);
+    }
+
+    [Theory]
+    [InlineData(AuditAction.PasswordSignInFailed, "failure", "3", "Login_Error_InvalidCredentials")]
+    [InlineData(AuditAction.OrganizationUnitCreated, "kind", "1", "UnitKind_Class")]
+    [InlineData(AuditAction.DataSubjectErasureRequested, "kind", "2", "Dsr_Kind_MemberErasure")]
+    [InlineData(AuditAction.PasswordSignInFailed, "failure", "99", null)]
+    [InlineData(AuditAction.CustomRoleUpserted, "priority", "1", null)]
+    public void Detail_Codes_HaveWords(AuditAction action, string key, string value, string? expected)
+        => Assert.Equal(expected, AuditText.ValueKey(action, key, value));
+}

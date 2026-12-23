@@ -22,7 +22,7 @@
                         <ItemsControl ItemsSource="{Binding Items}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
-                                    <Border x:Name="SharedMediaItemRow" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}" Padding="4,3">
+                                    <Border x:Name="SharedMediaItemRow" Margin="0,3" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}" Padding="4,3">
                                         <Border.ContextMenu>
                                             <details:MediaItemContextMenu />
                                         </Border.ContextMenu>
@@ -34,10 +34,10 @@
                                                         HorizontalAlignment="Stretch"
                                                         HorizontalContentAlignment="Left"
                                                         Padding="6,5"
-                                                        CornerRadius="6"
+                                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                         Background="Transparent">
                                                     <StackPanel Spacing="2">
-                                                        <TextBlock Text="{Binding FileName}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.Accent}" />
+                                                        <TextBlock Text="{Binding FileName}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.Link}" />
                                                         <TextBlock Text="{Binding SizeLabel}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
                                                     </StackPanel>
                                                 </Button>
@@ -48,7 +48,7 @@
                                                         Width="28"
                                                         Height="28"
                                                         Padding="0"
-                                                        CornerRadius="6"
+                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                                                         VerticalAlignment="Center"
                                                         Background="Transparent"
                                                         Foreground="{DynamicResource Nx.TextMuted}">

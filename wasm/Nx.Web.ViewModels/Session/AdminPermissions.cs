@@ -40,13 +40,14 @@ public static class AdminPermissions
     /// <summary>Connect, disconnect and configure omnichannel channel accounts.</summary>
     public const string ChannelAccountManage = "omnichannel.channel_account.manage";
 
+    /// <summary>Read conversations: see and set availability, and read the tag catalog and the quick replies.</summary>
+    public const string ConversationRead = "omnichannel.conversation.read";
+
     /// <summary>Create, rename and delete organization units and assign their members.</summary>
     public const string UnitManage = "organization.unit.manage";
 
     /// <summary>Change organization settings such as typing indicators and read receipts.</summary>
     public const string SettingsManage = "organization.settings.manage";
-    /// <summary>Read conversations, and with them the tag catalog and the quick replies.</summary>
-    public const string ConversationRead = "omnichannel.conversation.read";
 
     /// <summary>Assign conversations; also creates, changes and archives tags.</summary>
     public const string ConversationAssign = "omnichannel.conversation.assign";

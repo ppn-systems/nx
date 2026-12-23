@@ -1266,12 +1266,6 @@
   <data name="MessageDetailsStatusLabel" xml:space="preserve">
     <value>Status</value>
   </data>
-  <data name="MessageStatusDelivered" xml:space="preserve">
-    <value>Delivered</value>
-  </data>
-  <data name="MessageStatusSeen" xml:space="preserve">
-    <value>Seen</value>
-  </data>
   <data name="ShareModalTitle" xml:space="preserve">
     <value>Share</value>
   </data>

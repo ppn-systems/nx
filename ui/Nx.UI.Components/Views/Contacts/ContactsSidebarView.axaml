@@ -22,7 +22,7 @@
                         Background="{DynamicResource Nx.Surface}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
-                        CornerRadius="7"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Padding="10,3">
                     <Grid ColumnDefinitions="Auto,*">
                         <PathIcon Data="{DynamicResource Nx.Icon.Search}"
@@ -50,7 +50,7 @@
                         Width="30"
                         Height="30"
                         Padding="0"
-                        CornerRadius="7"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
                         Background="Transparent"
@@ -65,7 +65,7 @@
                         Width="30"
                         Height="30"
                         Padding="0"
-                        CornerRadius="7"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
                         Background="Transparent"
@@ -82,7 +82,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Left"
                         Padding="12,11"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Classes="contacts-nav">
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <PathIcon Data="{DynamicResource Nx.Icon.ContactsFriends}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -96,7 +96,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
                         Padding="12,11"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Classes="contacts-nav">
                     <Grid ColumnDefinitions="Auto,12,*">
                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Users}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -110,7 +110,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
                         Padding="12,11"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Classes="contacts-nav">
                     <Grid ColumnDefinitions="Auto,12,*,Auto">
                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.UserPlus}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -128,7 +128,7 @@
                                        FontWeight="Bold"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                       Foreground="{DynamicResource Nx.TextOnDanger}" />
                         </Border>
                     </Grid>
                 </Button>
@@ -139,7 +139,7 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
                         Padding="12,11"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                         Classes="contacts-nav">
                     <Grid ColumnDefinitions="Auto,12,*,Auto">
                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.GroupPlus}" Width="18" Height="18" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -157,7 +157,7 @@
                                        FontWeight="Bold"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                       Foreground="{DynamicResource Nx.TextOnDanger}" />
                         </Border>
                     </Grid>
                 </Button>

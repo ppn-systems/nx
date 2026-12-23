@@ -441,6 +441,125 @@ async function signIn(page, base, { remember = true } = {}) {
     }
 }
 
+// ------------------------------------------------------------ Many members, accounts from a file
+
+const csvFile = text => ({ name: 'members.csv', mimeType: 'text/csv', buffer: Buffer.from(`\uFEFF${text}`, 'utf8') });
+
+async function bulkAndImport(page, base, browser) {
+    const row = name => page.locator(`tr:has(td.member-name a:text-is("${name}"))`);
+    const statusBecomes = (names, status) => page.waitForFunction(
+        ([wanted, text]) => wanted.every(name => [...document.querySelectorAll('tr')].some(r => r.querySelector('td.member-name')?.textContent === name
+            && r.querySelector('td.member-status')?.textContent.trim() === text)),
+        [names, status], { timeout: 30000 });
+
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-import');
+    check('the selection bar is absent without a selection', (await page.locator('#bulk-bar').count()) === 0);
+
+    await page.click('#members-import');
+    await page.setInputFiles('#import-file', csvFile([
+        'Họ tên;Email;Vai trò',
+        '"Bulk Một";bulk.one@acme.test;',
+        'Bulk Hai;bulk.two@acme.test;member',
+        'Sai Email;not-an-address;',
+        `Trùng;${OWNER_EMAIL};`,
+    ].join('\r\n')));
+    await page.waitForSelector('#import-preview');
+    check('the preview names each problem at its line and creates nothing',
+        (await page.locator('#import-preview tbody tr').count()) === 4
+        && (await page.locator('#import-preview .badge--success').count()) === 2
+        && (await row('Bulk Một').count()) === 0);
+    await page.click('#import-confirm');
+    await page.waitForSelector('#import-result', { timeout: 30000 });
+    const passwords = await page.locator('#import-result td code').allInnerTexts();
+    check('two accounts are created, each with its own password', passwords.length === 2 && passwords[0].length === 16 && passwords[0] !== passwords[1]);
+    check('the password list stays out of the address and browser storage', !page.url().includes(passwords[0])
+        && !(await page.evaluate(p => JSON.stringify({ ...localStorage }).includes(p) || JSON.stringify({ ...sessionStorage }).includes(p), passwords[0])));
+
+    await page.keyboard.press('Escape');
+    check('closing an unsaved list asks first', (await page.locator('#import-discard').count()) === 1);
+    await page.keyboard.press('Escape');
+    const download = page.waitForEvent('download');
+    await page.click('#import-save');
+    const saved = readFileSync(await (await download).path(), 'utf8');
+    check('the saved file holds the passwords', saved.includes(passwords[0]) && saved.includes('bulk.two@acme.test'));
+    await page.click('#import-close');
+    await row('Bulk Một').waitFor({ timeout: 30000 });
+    check('a saved list closes at once and is gone', (await page.locator('#import-result').count()) === 0);
+
+    const other = await browser.newContext({ locale: 'vi-VN' });
+    const first = await other.newPage();
+    await first.goto(`${base}/login`);
+    await first.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await first.locator('#login-organization').count()) { await first.fill('#login-organization', ORGANIZATION); }
+    await first.fill('#login-email', 'bulk.one@acme.test');
+    await first.fill('#login-password', passwords[0]);
+    await first.click('#login-submit');
+    // Accepted, and held at the change-password form: a wrong password stays on the sign-in form.
+    const forced = await first.waitForSelector('#cp-current', { timeout: 60000 }).then(() => true, () => false);
+    check('the generated password signs its account in and has to be changed', forced, forced ? '' : await first.locator('body').innerText());
+    await other.close();
+
+    await page.fill('#members-filter', 'bulk');
+    await page.check('#members-select-all');
+    await page.click('#bulk-lock');
+    check('the confirmation states the number', (await page.locator('#bulk-question').innerText()).includes('2'));
+    await page.click('#bulk-confirm');
+    await page.waitForSelector('#bulk-close', { timeout: 30000 });
+    await page.click('#bulk-close');
+    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Đã khoá');
+    check('both selected accounts are locked', true);
+
+    await page.check('#members-select-all');
+    await page.click('#bulk-unlock');
+    await page.click('#bulk-confirm');
+    await page.click('#bulk-close', { timeout: 30000 });
+    await statusBecomes(['Bulk Một', 'Bulk Hai'], 'Hoạt động');
+    check('both selected accounts are unlocked', true);
+
+    const roles = name => row(name).locator('td.member-roles').innerText();
+    for (const [button, expected, label] of [['#bulk-add-role', true, 'added to'], ['#bulk-remove-role', false, 'removed from']]) {
+        await page.check('#members-select-all');
+        await page.click(button);
+        await page.selectOption('#bulk-role', ROLE_SLUG);
+        await page.click('#bulk-confirm');
+        await page.click('#bulk-close', { timeout: 30000 });
+        await page.waitForFunction(([slug, want]) => [...document.querySelectorAll('td.member-roles')].filter(c => c.textContent.includes(slug)).length === (want ? 2 : 0),
+            [ROLE_SLUG, expected], { timeout: 30000 });
+        check(`the role is ${label} both and the other role stays`, (await roles('Bulk Hai')).includes('member'));
+    }
+
+    await page.$eval('#members-filter', box => { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); });
+}
+
+// Screenshots of the screens of the two flows above, at the current size and theme.
+async function bulkShots(page, dir, name) {
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-select-all');
+    await page.check('#members-select-all');
+    await sleep(300);
+    await page.screenshot({ path: join(dir, `${name}-bulk-selection.png`), fullPage: true });
+    check(`${name} selection: no horizontal page overflow`, (await overflow()) <= 0);
+    await page.click('#bulk-lock');
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-bulk-confirm.png`) });
+    await page.keyboard.press('Escape');
+    await page.click('#bulk-clear');
+    await page.click('#members-import');
+    await page.setInputFiles('#import-file', csvFile(`Họ tên,Email,Vai trò\nNguyễn Thị Hoa,hoa.${name}@acme.test,member\nTrần Văn Bình,binh.${name}@acme.test,\nThiếu Email,,\nSai Vai Trò,sai.${name}@acme.test,khong-co`));
+    await page.waitForSelector('#import-preview');
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-import-preview.png`) });
+    await page.click('#import-confirm');
+    await page.waitForSelector('#import-result', { timeout: 30000 });
+    await sleep(500);
+    await page.screenshot({ path: join(dir, `${name}-import-result.png`) });
+    check(`${name} import: no horizontal page overflow`, (await overflow()) <= 0);
+    await page.click('#import-close');
+    await page.click('#import-discard');
+}
+
 // ---------------------------------------------------------------- Member page
 
 // The smoke member never signs in (no administration rights), so their devices are written as the server would.
@@ -482,6 +601,12 @@ async function memberPage(page, pg, base) {
     check('unlocking from the member page shows the new status there', true);
     await page.waitForSelector('#member-audit-table tbody tr:has-text("đã mở khoá tài khoản")', { timeout: 30000 });
     check('the member page lists the audit entry about the member', true);
+
+    await page.click('a:has-text("Mở nhật ký hoạt động")');
+    await page.waitForSelector('#audit-active .audit-chip:has-text("Smoke Member")', { timeout: 30000 });
+    check('the member page opens the audit log filtered to that member', /[?&]target=[0-9a-f-]{36}/.test(page.url()), page.url());
+    await page.goBack();
+    await page.waitForSelector('#member-audit-table tbody tr', { timeout: 30000 });
 
     insertDevices(pg, email, ['Smoke Phone', 'Smoke Laptop']);
     await page.reload();
@@ -848,6 +973,120 @@ async function catalogFlow(page, context, base) {
     await page.waitForSelector('#members-table');
 }
 
+// The audit page's filters live in the address: ready question, member search without accents, reload, back and a link
+// opened signed out.
+async function auditFlow(page, base, memberName, watch) {
+    const rows = page.locator('tr.audit-row');
+    const texts = () => rows.locator('.audit-what').allInnerTexts();
+    const onlyRoles = async () => (await texts()).length > 0 && (await texts()).every(t => t.includes('vai trò'));
+    const settled = () => page.waitForFunction(() => !document.querySelector('.state--loading'), null, { timeout: 30000 });
+
+    check('/audit groups entries under a day heading', (await page.locator('tr.audit-day').first().innerText()).includes('Hôm nay'));
+    await page.click('#audit-q-roles');
+    await page.waitForURL(/[?&]question=roles/);
+    await settled();
+    await page.locator('tr.audit-row').first().waitFor();
+    check('a ready question over several actions lists only those, and is in the address', await onlyRoles(), (await texts()).join(' | '));
+    await rows.first().locator('button:has-text("Chi tiết")').click();
+    check('detail opens in place with labelled values', (await page.locator('dl.audit-values dt').count()) > 0);
+
+    await page.reload();
+    await page.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
+    check('a reload shows the same view', (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'true' && await onlyRoles());
+
+    await page.click('#audit-clear');
+    await page.waitForURL(/\/audit$/);
+    await page.fill('#au-target', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
+    await page.click(`.person-results button:text-is("${memberName}")`);
+    await page.waitForURL(/[?&]target=[0-9a-f-]{36}/);
+    await settled();
+    check('a member found by search filters the log, by id only', !page.url().includes('Smoke') && (await texts()).length > 0 && (await texts()).every(t => t.includes(memberName)), page.url());
+
+    await page.goBack();
+    await page.waitForURL(/\/audit$/);
+    await page.waitForFunction(() => !document.getElementById('audit-active'), null, { timeout: 30000 });
+    check('the back button returns to the view before', true);
+
+    await rows.first().locator('.audit-actor button').click();
+    await page.waitForURL(/[?&]actor=/);
+    check('a person in a row filters by them', (await page.locator('.audit-chip').count()) === 1);
+
+    await page.click('#audit-q-oversee');
+    await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
+    check('an empty result names the filters and offers to clear them', (await page.locator('.state--empty').innerText()).includes(OWNER_NAME));
+    await page.click('#audit-empty-clear');
+    await page.waitForURL(/\/audit$/);
+
+    // Back and forward move every control of the filter bar with the address, also a select the user has touched.
+    await page.selectOption('#au-action', '13');
+    await page.waitForURL(/[?&]action=13/);
+    await page.click('#audit-clear');
+    await page.waitForURL(/\/audit$/);
+    await page.goBack();
+    await page.waitForURL(/[?&]action=13/);
+    await settled();
+    check('back after clearing shows the action in the select', (await page.inputValue('#au-action')) === '13', await page.inputValue('#au-action'));
+    await page.selectOption('#au-action', '6');
+    await page.waitForURL(/[?&]action=6/);
+    await page.goBack();
+    await page.waitForURL(/[?&]action=13/);
+    await settled();
+    check('back after another action shows the action before in the select', (await page.inputValue('#au-action')) === '13', await page.inputValue('#au-action'));
+    await page.goForward();
+    await page.waitForURL(/[?&]action=6/);
+    await settled();
+    check('forward shows the next action in the select', (await page.inputValue('#au-action')) === '6', await page.inputValue('#au-action'));
+
+    await page.click('#audit-q-roles');
+    await page.waitForURL(/[?&]question=roles/);
+    await page.fill('#au-actor', 'typed and left');
+    await page.goBack();
+    await page.waitForURL(/[?&]action=6/);
+    await settled();
+    check('back releases the question button and empties a people search',
+        (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'false' && (await page.inputValue('#au-actor')) === '',
+        await page.inputValue('#au-actor'));
+
+    await page.click('#audit-range-custom');
+    await page.fill('#au-from', '2021-03-04');
+    await page.click('#audit-apply');
+    await page.waitForURL(/from=2021-03-04/);
+    await page.fill('#au-from', '');
+    await page.goBack();
+    await page.waitForURL(/[?&]action=6/);
+    await page.goForward();
+    await page.waitForURL(/from=2021-03-04/);
+    await settled();
+    check('back and forward bring the dates of the address into the date fields', (await page.inputValue('#au-from')) === '2021-03-04', await page.inputValue('#au-from'));
+    await page.click('#audit-clear');
+    await page.waitForURL(/\/audit$/);
+
+    await page.click('#audit-range-custom');
+    await page.fill('#au-from', '2020-01-01');
+    await page.fill('#au-to', '2020-01-02');
+    await page.click('#audit-apply');
+    await page.waitForURL(/from=2020-01-01&to=2020-01-02/);
+    await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
+    check('an own range is in the address', true);
+    const link = `${base}/audit?from=2020-01-01&to=2030-01-01&question=roles`;
+
+    const other = await page.context().browser().newContext({ locale: 'vi-VN' });
+    const shared = await other.newPage();
+    watch(shared);
+    await shared.goto(link);
+    await shared.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await shared.locator('#login-organization').count()) { await shared.fill('#login-organization', ORGANIZATION); }
+    await shared.fill('#login-email', OWNER_EMAIL);
+    await shared.fill('#login-password', OWNER_PASSWORD);
+    await shared.click('#login-submit');
+    await shared.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
+    check('a link opened signed out shows its view after sign-in', shared.url() === link, shared.url());
+    await other.close();
+
+    await page.click('nav a[href="audit"]');
+    await page.locator('tr.audit-row').first().waitFor({ timeout: 30000 });
+}
+
 async function main() {
     const pg = await startPostgres();
     const host = await startHost(pg);
@@ -1055,6 +1294,7 @@ async function main() {
                 newestText.includes(OWNER_NAME) && newestText.includes(memberName) && newestText.includes('đã khoá tài khoản'), newestText);
             const unsafe = await page.evaluate(() => document.querySelectorAll('#audit-table img, #audit-table script').length);
             check('the audit table renders data as text only', unsafe === 0);
+            await auditFlow(page, site.base, memberName, watch);
 
             await page.click('nav a[href="members"]');
             await memberRow.waitFor({ timeout: 30000 });
@@ -1064,6 +1304,8 @@ async function main() {
             check('the devices button opens /members/{id}/sessions', /\/members\/[0-9a-f-]{36}\/sessions$/.test(page.url()));
         }
 
+
+        await bulkAndImport(page, site.base, browser);
 
         // ---- Channel accounts (prompt 40): list, shell notice, Zalo QR dialog, responsive nav, storage hygiene.
         {
@@ -1142,7 +1384,58 @@ async function main() {
                 && (await page.locator('#routing-pool tbody tr').count()) === 1
                 && (await page.locator('#routing-pool tbody tr').innerText()).includes(OWNER_NAME)
                 && (await page.locator('#routing-pool .agent-weight').inputValue()) === '3');
+
+            // Availability (prompt 509): the owner is the only one on the list, so setting them away needs a confirmation.
             await page.click('nav a[href="channels"]');
+            await page.click('.strip a[href="availability"]');
+            await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+            const stateShots = async (state, full = true) => {
+                if (!process.env.NX_SMOKE_SHOTS) { return; }
+                mkdirSync(process.env.NX_SMOKE_SHOTS, { recursive: true });
+                for (const colorScheme of ['light', 'dark']) {
+                    for (const [width, height] of [[1280, 800], [400, 800]]) {
+                        await page.emulateMedia({ colorScheme });
+                        await page.setViewportSize({ width, height });
+                        await sleep(300);
+                        await page.screenshot({ path: join(process.env.NX_SMOKE_SHOTS, `${state}-${colorScheme}-${width}.png`), fullPage: full });
+                    }
+                }
+                await page.emulateMedia({ colorScheme: null });
+                await page.setViewportSize({ width: 1280, height: 800 });
+            };
+            const ready = () => page.locator('#availability-ready').innerText();
+            await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
+            check('the availability page counts the owner as able to receive', (await ready()) === '1'
+                && (await page.locator('#availability-nobody').count()) === 0);
+            check('the availability page says working hours and returning customers are not counted',
+                (await page.locator('#availability-caveat').innerText()).includes('giờ làm việc'));
+            const ownerAgent = page.locator(`#availability-agents tr:has(td.cell-name:has-text("${OWNER_NAME}"))`);
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Away').click();
+            await page.waitForSelector('#availability-confirm');
+            check('setting the last agent away asks for a confirmation', (await ready()) === '1');
+            await stateShots('confirm', false);
+            await page.click('#availability-confirm');
+            await page.waitForSelector('#availability-nobody', { timeout: 15000 });
+            check('after confirming, the server holds the change and the page warns that nobody can receive', (await ready()) === '0');
+            check('the warning speaks of new customers', (await page.locator('#availability-nobody').innerText()).includes('Khách mới'));
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Locked').click();
+            await page.waitForSelector('#availability-agents .agent-state.badge--danger', { timeout: 15000 });
+            await stateShots('nobody');
+            await page.click('.strip a[href="channels"]');
+            await page.click('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-routing');
+            await page.waitForSelector('#routing-nobody-warning', { timeout: 30000 });
+            check('the routing page marks the away agent and warns about the whole list',
+                (await page.locator('#routing-pool .agent-blocked').count()) === 1);
+            await stateShots('routing-warning');
+            await page.click('#routing-nobody-warning a');
+            await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+            await openRowMenu(ownerAgent);
+            await ownerAgent.locator('.act-set-Available').click();
+            await page.waitForFunction(() => document.getElementById('availability-ready')?.textContent === '1');
+            check('setting the agent back to available clears the warning', (await page.locator('#availability-nobody').count()) === 0);
+            await page.click('.strip a[href="channels"]');
             await page.waitForSelector('#channels-table');
 
             // Responsive navigation: nothing past the viewport edge, no horizontal scroll, breakpoint exactly at 900 px.
@@ -1278,7 +1571,11 @@ async function main() {
         // ---- (d) offline reload renders the shell with the banner.
         await context.setOffline(true);
         await restored.reload();
-        await restored.waitForSelector('#boot-text, #offline-banner', { timeout: 60000 });
+        // #boot-text exists from the start and first reads as progress, so wait for the offline text itself. A timeout
+        // is left to the check below, which then shows what was on screen.
+        await restored.waitForFunction(() => ['boot-text', 'offline-banner']
+            .some(id => document.getElementById(id)?.textContent.includes('Mất kết nối')), null, { timeout: 60000 })
+            .catch(() => {});
         const offlineText = await restored.evaluate(() => document.body.innerText);
         check('(d) offline reload renders the shell with "Mất kết nối"', offlineText.includes('Mất kết nối'), offlineText.slice(0, 120));
         await context.setOffline(false);
@@ -1420,6 +1717,12 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-signin.png`) });
                     await signIn(shot, site.base);
                     await shot.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+                    await shot.click('nav a[href="channels"]');
+                    await shot.click('.strip a[href="availability"]');
+                    await shot.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
+                    await shot.screenshot({ path: join(dir, `${name}-availability.png`), fullPage: true });
+                    const sideways = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    check(`${name}: the availability page does not scroll sideways`, sideways <= 0, `${sideways}px`);
                     for (const route of ['members', 'roles', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);
@@ -1429,6 +1732,18 @@ async function main() {
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                         check(`${name} ${route}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
                     }
+                    for (const [view, query] of [['audit-roles', '?from=2020-01-01&to=2030-01-01&question=roles'], ['audit-empty', '?from=2020-01-01&to=2020-01-02&action=13']]) {
+                        await shot.goto(`${site.base}/audit${query}`);
+                        await shot.waitForSelector(view === 'audit-empty' ? '#audit-empty-clear' : 'tr.audit-row', { timeout: 60000 });
+                        if (view === 'audit-roles') {
+                            await shot.locator('tr.audit-row button:has-text("Chi tiết")').first().click();
+                            await shot.fill('#au-actor', 'chu');
+                        }
+                        await sleep(400);
+                        await shot.screenshot({ path: join(dir, `${name}-${view}.png`), fullPage: true });
+                        const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                        check(`${name} ${view}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+                    }
                     await shot.click('nav a[href="channels"]');
                     await shot.waitForSelector('.act-routing');
                     await shot.click('.act-routing');
@@ -1437,6 +1752,7 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-routing.png`), fullPage: true });
                     const routingOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name} routing: no horizontal page overflow`, routingOverflow <= 0, `overflow ${routingOverflow}px`);
+                    if (label === 'wide' || label === 'narrow') { await bulkShots(shot, dir, name); }
                     await openMemberPage(shot, 'Smoke Member');
                     await shot.waitForSelector('#sessions-table .session-name');
                     await shot.waitForSelector('#member-audit-table tbody tr');

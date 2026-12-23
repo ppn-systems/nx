@@ -9,7 +9,7 @@
         x:DataType="timeline:MessageEntryViewModel"
         Margin="0,2"
         Padding="6,2"
-        CornerRadius="12"
+        CornerRadius="{DynamicResource Nx.Radius}"
         Background="Transparent"
         Classes="msg-row"
         Classes.mentioned="{Binding MentionsMe}"
@@ -23,7 +23,7 @@
                 IsVisible="{Binding ShowAvatar}"
                 VerticalAlignment="Bottom"
                 Padding="0"
-                CornerRadius="999"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 Background="Transparent">
             <AutomationProperties.Name>
                 <MultiBinding StringFormat="{}{0}: {1}">
@@ -57,13 +57,13 @@
                                 <TextBlock Text="{Binding SenderName}"
                                            FontSize="12.5"
                                            FontWeight="Bold"
-                                           Foreground="{DynamicResource Nx.Accent}" />
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
                                 <PathIcon Data="{DynamicResource Nx.Icon.Key}"
                                           IsVisible="{Binding ShowAdminKeyBadge}"
                                           Width="11"
                                           Height="11"
                                           VerticalAlignment="Center"
-                                          Foreground="#F59E0B" />
+                                          Foreground="{DynamicResource Nx.Warning}" />
                             </StackPanel>
 
                             <!-- Inline Quote-Reply Snippet -->
@@ -99,12 +99,12 @@
                                           IsVisible="{Binding IsPinned}"
                                           Width="10"
                                           Height="10"
-                                          Foreground="{DynamicResource Nx.Accent}" />
+                                          Foreground="{DynamicResource Nx.TextSecondary}" />
                                 <PathIcon Data="{DynamicResource Nx.Icon.Star}"
                                           IsVisible="{Binding IsStarred}"
                                           Width="10"
                                           Height="10"
-                                          Foreground="#F59E0B" />
+                                          Foreground="{DynamicResource Nx.Warning}" />
                                 <TextBlock Text="{Binding EditedText}"
                                            IsVisible="{Binding IsEdited}"
                                            FontSize="10.5"

@@ -1,0 +1,135 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System.Collections.Generic;
+using System.Globalization;
+using Xunit;
+
+namespace Nx.UI.Tests.Theme;
+
+/// <summary>
+/// WCAG contrast of the palette in both themes: text at least 4.5:1 on every surface it is drawn on; control borders,
+/// icons that carry meaning and focus at least 3:1. A new use of a colour on a new surface adds its pair here.
+/// </summary>
+public sealed class ThemeContrastTests
+{
+    private const string Surfaces = "Surface SidebarBg SurfaceRaised Elevated SurfaceHover SurfaceSelected SurfacePill AccentSoft RailBg";
+
+    private static readonly (string Foreground, string Backgrounds)[] s_text =
+    [
+        ("TextPrimary", Surfaces + " BubbleOther QuoteBgOther MentionRowBg HighlightRowBg PinnedBannerBg ReactionBg ReactionMineBg"),
+        ("TextSecondary", Surfaces + " BubbleOther QuoteBgOther MentionRowBg HighlightRowBg PinnedBannerBg"),
+        ("TextMuted", Surfaces + " BubbleOther QuoteBgOther MentionRowBg PinnedBannerBg InternalNoteBackground"),
+        ("RailForeground", "RailBg RailItemBg"),
+        ("RailMuted", "RailBg"),
+        ("RailItemActiveFg", "RailItemActiveBg"),
+        ("Accent", "Surface SidebarBg SurfaceRaised SurfacePill AccentSoft"),
+        ("TextOnAccent", "Accent AccentHover InternalNoteBorder"),
+        ("Link", Surfaces + " BubbleOther BubbleMine QuoteBgOther QuoteBgMine PinnedBannerBg MentionRowBg"),
+        ("BubbleMineText", "BubbleMine QuoteBgMine"),
+        ("BubbleMineMuted", "BubbleMine QuoteBgMine AttachmentPreviewCanvasBg:light"),
+        ("MentionTextOther", "BubbleOther"),
+        ("MentionTextMine", "BubbleMine"),
+        ("InternalNoteText", "InternalNoteBackground"),
+        ("InternalNoteAccent", "InternalNoteBackground"),
+        ("OverseeText", "OverseeBannerBg"),
+        ("TextOnDanger", "UnreadBadge Danger"),
+        ("Danger", "Surface SidebarBg SurfaceRaised SurfacePill DangerBg"),
+        ("Success", "Surface SidebarBg SurfaceRaised SuccessBg"),
+        ("Warning", "Surface SidebarBg SurfaceRaised"),
+        ("TextOnColor", "ZaloBadge MessengerBadge FileBadge0 FileBadge1 FileBadge2 FileBadge3 FileBadge4 FileBadge5 FileBadge6 FileBadge7"),
+    ];
+
+    private static readonly (string Foreground, string Backgrounds)[] s_marks =
+    [
+        ("ControlBorder", "Surface SidebarBg SurfaceRaised"),
+        ("Accent", "Surface SidebarBg SurfaceRaised"),
+        ("RailItemActiveBg", "RailBg"),
+        ("InternalNoteBorder", "Surface InternalNoteBackground"),
+        ("OverseeBannerBorder", "Surface OverseeBannerBg"),
+        ("ReactionMineBorder", "Surface ReactionMineBg"),
+        ("UnreadBadge", "SidebarBg SurfaceSelected RailBg"),
+        ("Online", "SidebarBg"),
+        ("Link", "BubbleMine"),
+        ("Danger", "BubbleMine"),
+        ("Warning", "BubbleOther"),
+        ("DisabledText", "DisabledFill"),
+        // The unread badge sits on the current entry's ink pill, with a ring of the bar's colour around it.
+        ("RailBg", "RailItemActiveBg UnreadBadge"),
+    ];
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void Text_IsReadableOnEverySurfaceItIsDrawnOn(string theme) => AssertContrast(theme, s_text, 4.5);
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void BordersIconsAndFocus_StandOutFromTheirSurface(string theme) => AssertContrast(theme, s_marks, 3.0);
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void TextOnAvatarsAndMediaScrim_IsReadable(string theme)
+    {
+        ThemePalette palette = ThemePalette.Instance;
+        Rgba white = palette.Color(theme, "Nx.TextOnColor");
+        List<string> failures = [];
+        foreach ((string key, Rgba[] stops) in palette.Gradients)
+        {
+            foreach (Rgba stop in stops)
+            {
+                Check(failures, $"TextOnColor on {key}", white, stop, 4.5);
+            }
+        }
+
+        // The worst case below a translucent scrim is a white picture.
+        Check(failures, "TextOnColor on MediaScrim", white, palette.Color(theme, "Nx.MediaScrim").Over(new Rgba(255, 255, 255, 255)), 4.5);
+        Assert.Equal(6, palette.Gradients.Count);
+        Assert.Empty(failures);
+    }
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void OwnAndOtherBubbles_AreToldApart(string theme)
+    {
+        ThemePalette palette = ThemePalette.Instance;
+
+        Assert.True(Rgba.Contrast(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.BubbleOther")) >= 1.3);
+        Assert.True(Rgba.Contrast(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.Surface")) >= 1.15);
+    }
+
+    private static void AssertContrast(string theme, (string Foreground, string Backgrounds)[] pairs, double minimum)
+    {
+        ThemePalette palette = ThemePalette.Instance;
+        List<string> failures = [];
+        foreach ((string foreground, string backgrounds) in pairs)
+        {
+            foreach (string entry in backgrounds.Split(' '))
+            {
+                // "Key:light" is a surface that stays light in both themes, where the light text colour is drawn.
+                string[] parts = entry.Split(':');
+                string foregroundTheme = parts.Length > 1 ? "Light" : theme;
+                Check(
+                    failures,
+                    $"{foreground} on {parts[0]}",
+                    palette.Color(foregroundTheme, "Nx." + foreground),
+                    palette.Color(theme, "Nx." + parts[0]),
+                    minimum);
+            }
+        }
+
+        Assert.Empty(failures);
+    }
+
+    private static void Check(List<string> failures, string name, Rgba foreground, Rgba background, double minimum)
+    {
+        double ratio = Rgba.Contrast(foreground, background);
+        if (ratio < minimum)
+        {
+            failures.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: {ratio:0.00}:1, needs {minimum}:1"));
+        }
+    }
+}

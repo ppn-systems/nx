@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -106,6 +107,9 @@ public sealed class AttachmentSingleActionTests
                 MessageEntryViewModel entry = CreatePdf(picker, preloaded: true);
                 AttachmentPreviewControl control = new() { DataContext = entry };
                 Window window = HeadlessWindows.Track(new Window { Width = 500, Height = 400, Content = control });
+                // The radius the preview box is found by comes from the theme the app merges.
+                Uri theme = new("avares://Nx.UI.Components/Themes/ThemeResources.axaml");
+                window.Resources.MergedDictionaries.Add(new ResourceInclude(theme) { Source = theme });
                 window.Show();
                 try
                 {

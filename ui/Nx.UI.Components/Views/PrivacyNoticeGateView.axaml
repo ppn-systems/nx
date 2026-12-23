@@ -11,11 +11,11 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="14"
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
                 Padding="28"
-                BoxShadow="0 20 56 0 #66000000">
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
             <StackPanel Spacing="14">
                 <TextBlock Text="{Binding L.PrivacyNoticeTitle}"
                            FontSize="18"
@@ -63,27 +63,27 @@
                               Content="{Binding L.PrivacyNoticeAccept}"
                               AutomationProperties.Name="{Binding L.PrivacyNoticeAccept}" />
 
-                    <Button Command="{Binding AcceptCommand}"
+                    <Button Classes="primary" Command="{Binding AcceptCommand}"
                             Content="{Binding L.PrivacyNoticeContinue}"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="16,11"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                            Background="{DynamicResource Nx.Accent}"
                             Foreground="{DynamicResource Nx.TextOnAccent}"
                             AutomationProperties.Name="{Binding L.PrivacyNoticeContinue}" />
                 </StackPanel>
 
-                <Button Command="{Binding RetryCommand}"
+                <Button Classes="primary" Command="{Binding RetryCommand}"
                         IsVisible="{Binding IsFailed}"
                         Content="{Binding L.PrivacyNoticeRetry}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
                         Padding="16,11"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         FontWeight="SemiBold"
-                        Background="{DynamicResource Nx.PrimaryButtonBg}"
+                        Background="{DynamicResource Nx.Accent}"
                         Foreground="{DynamicResource Nx.TextOnAccent}"
                         AutomationProperties.Name="{Binding L.PrivacyNoticeRetry}" />
 
@@ -98,7 +98,7 @@
                         Content="{Binding L.PrivacyNoticeSignOut}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
-                        CornerRadius="7"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.Danger}"
                         AutomationProperties.Name="{Binding L.PrivacyNoticeSignOut}" />

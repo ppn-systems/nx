@@ -10,7 +10,7 @@
         Background="{DynamicResource Nx.InternalNoteBackground}"
         BorderBrush="{DynamicResource Nx.InternalNoteBorder}"
         BorderThickness="1.5"
-        CornerRadius="12"
+        CornerRadius="{DynamicResource Nx.RadiusLarge}"
         Padding="14,10"
         Classes="msg-row"
         Classes.mentioned="{Binding MentionsMe}"
@@ -56,13 +56,13 @@
                     IsVisible="{Binding CanSendAgain}"
                     FontSize="11"
                     Padding="10,3"
-                    CornerRadius="999" />
+                    CornerRadius="{DynamicResource Nx.RadiusPill}" />
             <Button Content="{Binding RemoveUnsentActionLabel}"
                     Command="{Binding RemoveUnsentCommand}"
                     IsVisible="{Binding HasUnsentActions}"
                     FontSize="11"
                     Padding="10,3"
-                    CornerRadius="999" />
+                    CornerRadius="{DynamicResource Nx.RadiusPill}" />
         </StackPanel>
     </StackPanel>
 </Border>

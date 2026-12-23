@@ -44,6 +44,7 @@ public sealed record NavItem(string Href, string LabelKey)
 
         if (can(AdminPermissions.ConversationRead))
         {
+            items.Add(new NavItem("availability", "Nav_Availability"));
             items.Add(new NavItem("tags", "Nav_Tags"));
             items.Add(new NavItem("quick-replies", "Nav_QuickReplies"));
         }

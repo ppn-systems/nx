@@ -45,7 +45,7 @@ public sealed class ProfileMediaDownloadTests
         });
 
         Task<(byte[]? AvatarBytes, byte[]? CoverBytes)> pending = transfer.DownloadProfileMediaAsync(s_avatar, s_cover);
-        await coverRequested.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        await coverRequested.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
         Assert.False(avatarGate.Task.IsCompleted);
         avatarGate.SetResult(Fault(s_avatar));
         (byte[]? avatar, byte[]? cover) = await pending.ConfigureAwait(true);

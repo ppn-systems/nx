@@ -31,7 +31,7 @@
                         <Border Width="310"
                                 Margin="0,0,12,12"
                                 Padding="14"
-                                CornerRadius="10"
+                                CornerRadius="{DynamicResource Nx.Radius}"
                                 Background="{DynamicResource Nx.SidebarBg}"
                                 BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1">
@@ -61,24 +61,23 @@
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="0,8"
-                                            CornerRadius="6"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                                             Background="{DynamicResource Nx.SurfacePill}">
                                         <TextBlock Text="{Binding L.ContactsRejectButton}"
                                                    FontSize="13"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </Button>
-                                    <Button Grid.Column="2"
+                                    <Button Classes="primary" Grid.Column="2"
                                             Command="{Binding AcceptCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="0,8"
-                                            CornerRadius="6"
-                                            Background="{DynamicResource Nx.PrimaryButtonBg}">
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                            Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
                                         <TextBlock Text="{Binding L.ContactsAcceptButton}"
                                                    FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                   FontWeight="SemiBold" />
                                     </Button>
                                 </Grid>
                             </StackPanel>

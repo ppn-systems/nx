@@ -1,0 +1,38 @@
+@inject IStringLocalizer<Strings> L
+
+<div class="field person-filter">
+    <label class="field__label" for="@Id">@Label</label>
+    <input id="@Id" type="search" autocomplete="off" placeholder="@L["Audit_SearchPerson"]" value="@Picker.Query"
+           @oninput="e => Picker.Search(e.Value?.ToString())" />
+    @if (Picker.Matches.Count > 0)
+    {
+        <ul class="person-results">
+            @foreach (var member in Picker.Matches)
+            {
+                <li @key="member.MemberId">
+                    <button type="button" class="menu__item" @onclick="() => OnPick.InvokeAsync(member.MemberId)">@member.DisplayName</button>
+                </li>
+            }
+        </ul>
+    }
+    <p class="field__help" role="status">
+        @if (Picker.NothingFound)
+        {
+            @L["Audit_NoPerson"]
+        }
+        else if (Picker.MoreCount > 0)
+        {
+            @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Audit_MorePeople"].Value, Picker.MoreCount)
+        }
+    </p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public AuditPersonPicker Picker { get; set; } = default!;
+
+    [Parameter] public EventCallback<Guid> OnPick { get; set; }
+}

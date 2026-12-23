@@ -10,7 +10,7 @@
         <Border x:Name="SettingsDialogCard"
                 Classes.mobile="{Binding IsCompactLayout}"
                 Background="{DynamicResource Nx.Surface}"
-                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderBrush="{DynamicResource Nx.Border}"
                 ClipToBounds="True">
             <Border.Styles>
                 <Style Selector="Border#SettingsDialogCard:not(.mobile)">
@@ -20,9 +20,9 @@
                     <Setter Property="MaxHeight" Value="660" />
                     <Setter Property="HorizontalAlignment" Value="Center" />
                     <Setter Property="VerticalAlignment" Value="Center" />
-                    <Setter Property="CornerRadius" Value="12" />
+                    <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
                     <Setter Property="BorderThickness" Value="1" />
-                    <Setter Property="BoxShadow" Value="0 24 64 0 #66000000" />
+                    <Setter Property="BoxShadow" Value="{DynamicResource Nx.ShadowFloat}" />
                 </Style>
                 <Style Selector="Border#SettingsDialogCard.mobile">
                     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -58,7 +58,7 @@
                                     Width="36"
                                     Height="36"
                                     Padding="0"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                     Background="Transparent"
                                     Foreground="{DynamicResource Nx.TextPrimary}">
                                 <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
@@ -83,7 +83,7 @@
                             Width="30"
                             Height="30"
                             Padding="0"
-                            CornerRadius="8"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Background="Transparent"
                             Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
