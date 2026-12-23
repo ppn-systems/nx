@@ -26,12 +26,6 @@ public interface IOrganizationRoleStore
         OrganizationId organizationId,
         CancellationToken ct = default);
 
-    /// <summary>Lists all RBAC role assignments (including optional expiration timestamps) for <paramref name="memberId"/> in <paramref name="organizationId"/>.</summary>
-    Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        CancellationToken ct = default);
-
     /// <summary>Lists distinct member identifiers in <paramref name="organizationId"/> holding a live assignment to any role in <paramref name="roleIds"/>.</summary>
     Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(
         OrganizationId organizationId,

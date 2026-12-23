@@ -108,12 +108,12 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync("rs-perm").ConfigureAwait(true);
 
-        _ = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Organization, s.Member).ConfigureAwait(true);
+        _ = (await _identity.Roles.LoadMemberPermissionInputsAsync(s.Organization, s.Member).ConfigureAwait(true)).Assignments;
         _ = await _identity.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(true);
         _ = await _identity.Roles.LoadMemberPermissionInputsAsync(s.Organization, s.Member).ConfigureAwait(true);
 
         _relay.Reset();
-        IReadOnlyList<MemberAssignedRole> assignments = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Organization, s.Member).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> assignments = (await _identity.Roles.LoadMemberPermissionInputsAsync(s.Organization, s.Member).ConfigureAwait(true)).Assignments;
         IReadOnlyList<OrganizationRoleDefinition> catalog = await _identity.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(true);
         int turnsA = _relay.Turns;
 
@@ -233,7 +233,7 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
         DeviceSessionRecord? session = await _identity.Sessions.GetDeviceSessionAsync(s.Organization, s.Session.Id).ConfigureAwait(false);
         OrganizationRecord? organization = await _identity.Organizations.GetOrganizationAsync(s.Organization).ConfigureAwait(false);
         MemberRecord? member = await _identity.Members.GetMemberAsync(s.Organization, s.Member).ConfigureAwait(false);
-        IReadOnlyList<MemberAssignedRole> assignments = await _identity.Roles.ListMemberRoleAssignmentsAsync(s.Organization, s.Member).ConfigureAwait(false);
+        IReadOnlyList<MemberAssignedRole> assignments = (await _identity.Roles.LoadMemberPermissionInputsAsync(s.Organization, s.Member).ConfigureAwait(false)).Assignments;
         IReadOnlyList<OrganizationRoleDefinition> catalog = await _identity.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(false);
         return new OldReads(session, organization, member, assignments, catalog);
     }

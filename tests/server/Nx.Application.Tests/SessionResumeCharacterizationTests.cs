@@ -52,7 +52,7 @@ public sealed class SessionResumeCharacterizationTests
         Assert.NotEqual(string.Empty, outcome.RotatedSessionToken);
         Assert.NotEqual(s.Token, outcome.RotatedSessionToken);
 
-        IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> assignments = (await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true)).Assignments;
         IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(s.OrganizationId).ConfigureAwait(true);
         Assert.Equal(3, assignments.Count);
         RoleChangeHarness.AssertSameSet(EffectivePermissionSet.FromAssignedRoles(assignments, catalog, s_now), outcome.Permissions);
@@ -373,7 +373,6 @@ public sealed class SessionResumeCharacterizationTests
         Assert.Equal(IdentityAuthFailure.InvalidCredentials, wrong.Failure);
         Assert.Equal(IdentityAuthFailure.InvalidCredentials, unknownOrganization.Failure);
         Assert.DoesNotContain("CompletePasswordSignInAsync", h.Log);
-        Assert.DoesNotContain("ListMemberRoleAssignmentsAsync", h.Log);
         Assert.DoesNotContain("ListOrganizationRolesAsync", h.Log);
     }
 
@@ -786,12 +785,6 @@ public sealed class SessionResumeCharacterizationTests
         {
             log.Add(nameof(this.LoadMemberPermissionInputsAsync));
             return inner.LoadMemberPermissionInputsAsync(organizationId, memberId, ct);
-        }
-
-        public Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-        {
-            log.Add(nameof(this.ListMemberRoleAssignmentsAsync));
-            return inner.ListMemberRoleAssignmentsAsync(organizationId, memberId, ct);
         }
 
         public Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(OrganizationId organizationId, IReadOnlyList<RoleId> roleIds, DateTimeOffset nowUtc, CancellationToken ct = default)

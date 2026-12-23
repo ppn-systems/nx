@@ -47,7 +47,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
         IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(h.OrganizationId).ConfigureAwait(true);
         foreach (RoleChangeHarness.Push push in h.Realtime.Pushes)
         {
-            IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(h.OrganizationId, push.Member).ConfigureAwait(true);
+            IReadOnlyList<MemberAssignedRole> assignments = (await h.Store.LoadMemberPermissionInputsAsync(h.OrganizationId, push.Member).ConfigureAwait(true)).Assignments;
             RoleChangeHarness.AssertSameSet(EffectivePermissionSet.FromAssignedRoles(assignments, catalog, s_now), push.Set);
             Assert.Equal(before[push.Member] + 1, push.Epoch);
             Assert.Equal(before[push.Member] + 1, await h.EpochAsync(push.Member).ConfigureAwait(true));
@@ -221,8 +221,6 @@ public sealed class RoleChangeRefreshCharacterizationTests
 /// <summary>Forwards to the in-memory store, counts calls, and can fail the n-th summary update.</summary>
 internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganizationRoleStore, IMemberRoleBatchStore
 {
-    public int ListMemberRoleAssignmentsCalls { get; private set; }
-
     public int ListOrganizationRolesCalls { get; private set; }
 
     public int ListMembersByRolesCalls { get; private set; }
@@ -238,7 +236,6 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
 
     public void Reset()
     {
-        this.ListMemberRoleAssignmentsCalls = 0;
         this.ListOrganizationRolesCalls = 0;
         this.ListMembersByRolesCalls = 0;
         this.RefreshCalls = 0;
@@ -258,13 +255,6 @@ internal sealed class CountingRoleStore(InMemoryIdentityStore inner) : IOrganiza
         this.TotalCalls++;
         this.ListOrganizationRolesCalls++;
         return inner.ListOrganizationRolesAsync(organizationId, ct);
-    }
-
-    public Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
-    {
-        this.TotalCalls++;
-        this.ListMemberRoleAssignmentsCalls++;
-        return inner.ListMemberRoleAssignmentsAsync(organizationId, memberId, ct);
     }
 
     public Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)

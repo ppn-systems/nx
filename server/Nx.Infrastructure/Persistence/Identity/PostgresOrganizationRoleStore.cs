@@ -150,37 +150,6 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(OrganizationRoleSql.ListMemberRoleAssignments);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(memberId.Value);
-
-            List<MemberAssignedRole> assignments = [];
-            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    OrganizationRoleDefinition role = await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false);
-                    DateTimeOffset? expiresAt = await reader.IsDBNullAsync(10, ct).ConfigureAwait(false)
-                        ? null
-                        : await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false);
-                    assignments.Add(new MemberAssignedRole(role, expiresAt));
-                }
-            }
-
-            return assignments;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(
         OrganizationId organizationId,
         MemberId memberId,

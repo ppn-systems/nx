@@ -876,33 +876,6 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            if (_memberRoles.TryGetValue((organizationId, memberId), out List<MemberRoleAssignment>? assignments)
-                && assignments.Count > 0)
-            {
-                List<MemberAssignedRole> result = [];
-                for (int i = 0; i < assignments.Count; i++)
-                {
-                    if (_roles.TryGetValue((organizationId, assignments[i].RoleId), out OrganizationRoleDefinition? def))
-                    {
-                        result.Add(new MemberAssignedRole(def, assignments[i].ExpiresAtUtc));
-                    }
-                }
-
-                return Task.FromResult<IReadOnlyList<MemberAssignedRole>>(
-                    [.. result.OrderByDescending(static r => r.Role.Priority).ThenBy(static r => r.Role.Slug, StringComparer.Ordinal)]);
-            }
-
-            return Task.FromResult<IReadOnlyList<MemberAssignedRole>>([]);
-        }
-    }
-
     public Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(
         OrganizationId organizationId,
         MemberId memberId,
