@@ -412,7 +412,6 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         return OpStatus.Ok;
     }
 
-    // A role the caller saw and sends back unchanged may have ended meanwhile: it is left out, not refused.
     private static bool NamesDeletedRole(
         IReadOnlyList<string> slugs,
         IReadOnlyList<MemberRoleGrant> basedOn,
@@ -431,6 +430,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         return false;
     }
 
+    // A role the caller saw and sends back unchanged may have ended meanwhile: it is left out, not refused.
     private static (IReadOnlyList<string> Slugs, IReadOnlyList<DateTimeOffset?>? ExpiresAtUtc) DropCarriedExpired(
         IReadOnlyList<string> slugs,
         IReadOnlyList<DateTimeOffset?>? expiresAtUtc,
