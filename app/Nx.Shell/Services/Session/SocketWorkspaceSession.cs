@@ -324,8 +324,25 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         => _roomSync.CreateChannelAsync(name, topic, isPrivate, initialMemberIds, ct);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
-        => _memberDirectory.LoadOrganizationDirectoryAsync(ct);
+    public Task<MemberSearchPage> SearchOrganizationMembersAsync(
+        string query,
+        MemberSearchCursor? after = null,
+        CancellationToken ct = default)
+        => _memberDirectory.SearchAsync(query, after, ct);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
+        IReadOnlyList<Guid> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        IReadOnlyDictionary<Guid, string> names = await _memberDirectory.ResolveNamesAsync(memberIds, ct).ConfigureAwait(false);
+
+        // An erased member comes back with an empty name and is shown by the placeholder everywhere.
+        return names.ToDictionary(
+            static pair => pair.Key,
+            pair => pair.Value.Length == 0 ? _loc.Get("ErasedMemberName") : pair.Value);
+    }
 
     /// <inheritdoc />
     public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)

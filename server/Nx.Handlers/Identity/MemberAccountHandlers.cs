@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.Members;
@@ -159,6 +160,50 @@ public sealed class MemberAccountHandlers
             {
                 reply.Status = OpStatus.Unauthorized;
                 reply.Members = [];
+            });
+    }
+
+    /// <summary>Opcode <c>0x1054</c>. Returns one page of the organization's active members that match a text.</summary>
+    [PacketOpcode(IdentityOpCode.SearchOrganizationMembers)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(10, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OrganizationMemberRead)]
+    public ValueTask HandleSearchOrganizationMembersAsync(IPacketContext<SearchOrganizationMembers> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        SearchOrganizationMembers packet = context.Packet;
+        MemberSearchCursor? after = packet.AfterMemberId == Guid.Empty && packet.AfterSortName.Length == 0
+            ? null
+            : new MemberSearchCursor(packet.AfterSortName, new MemberId(packet.AfterMemberId));
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SearchOrganizationMembers, SearchOrganizationMembersReply, (IMemberAccountService Members, string Query, int PageSize, MemberSearchCursor? After), (MemberSearchOutcome Outcome, OrganizationMemberWire[] Members)>(
+            context,
+            this._registry,
+            (this._members, packet.Query, packet.PageSize, after),
+            static async (rc, state, ct) =>
+            {
+                MemberSearchOutcome outcome = await state.Members
+                    .SearchOrganizationMembersAsync(rc, state.Query, state.PageSize, state.After, ct)
+                    .ConfigureAwait(false);
+                return (outcome, IdentityWireMapper.ToWireMembers(outcome.Members));
+            },
+            static (reply, res) =>
+            {
+                reply.Status = res.Outcome.Status;
+                reply.Members = res.Members;
+                reply.HasMore = res.Outcome.Next is not null;
+                reply.NextSortName = res.Outcome.Next?.SortName ?? string.Empty;
+                reply.NextMemberId = res.Outcome.Next?.MemberId.Value ?? Guid.Empty;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Members = [];
+                reply.HasMore = false;
+                reply.NextSortName = string.Empty;
+                reply.NextMemberId = Guid.Empty;
             });
     }
 

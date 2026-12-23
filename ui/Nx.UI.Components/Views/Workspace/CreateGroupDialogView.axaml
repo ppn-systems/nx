@@ -4,6 +4,8 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.Workspace.CreateGroupDialogView"
              x:DataType="shell:AppShellViewModel"
              ClipToBounds="False">
@@ -101,7 +103,7 @@
                                       VerticalAlignment="Center"
                                       Foreground="{DynamicResource Nx.TextMuted}" />
                             <TextBox Grid.Column="1"
-                                     Text="{Binding MemberSearchQuery, Mode=TwoWay}"
+                                     Text="{Binding MemberSearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                                      PlaceholderText="{Binding L.CreateGroupSearchMembersPlaceholder}"
                                      Background="Transparent"
                                      BorderThickness="0"
@@ -113,7 +115,8 @@
                 </StackPanel>
 
                 <!-- Colleague Invite Checklist -->
-                <ScrollViewer Grid.Row="2" MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Grid.Row="2" MaxHeight="220" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
+                    <StackPanel>
                     <ItemsControl ItemsSource="{Binding Candidates}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="conversations:AddMemberCandidateViewModel">
@@ -140,6 +143,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                        <views:MemberSearchStatusView DataContext="{Binding Search}" />
+                    </StackPanel>
                 </ScrollViewer>
 
                 <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">

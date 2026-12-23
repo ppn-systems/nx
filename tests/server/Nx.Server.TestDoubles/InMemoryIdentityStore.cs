@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -133,6 +135,51 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             ];
             return Task.FromResult<IReadOnlyList<MemberRecord>>(list);
         }
+    }
+
+    public Task<IReadOnlyList<MemberSearchRow>> SearchActiveMembersAsync(
+        OrganizationId organizationId,
+        string text,
+        MemberSearchCursor? after,
+        int limit,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        ArgumentNullException.ThrowIfNull(text);
+        string needle = Fold(text);
+        lock (_gate)
+        {
+            List<MemberSearchRow> rows =
+            [
+                .. _members.Values
+                    .Where(m => m.OrganizationId == organizationId && m.Status == MemberStatus.Active)
+                    .Select(static m => new MemberSearchRow(m, Fold(m.DisplayName)))
+                    .Where(r => r.SortName.Contains(needle, StringComparison.Ordinal)
+                        || Fold(r.Member.EmailNormalized ?? string.Empty).Contains(needle, StringComparison.Ordinal))
+                    .Where(r => after is not { } cursor
+                        || string.CompareOrdinal(r.SortName, cursor.SortName) > 0
+                        || (r.SortName == cursor.SortName && r.Member.Id.Value.CompareTo(cursor.MemberId.Value) > 0))
+                    .OrderBy(static r => r.SortName, StringComparer.Ordinal)
+                    .ThenBy(static r => r.Member.Id.Value)
+                    .Take(limit),
+            ];
+            return Task.FromResult<IReadOnlyList<MemberSearchRow>>(rows);
+        }
+    }
+
+    // Stands in for lower(nx_unaccent(...)) on the names tests use.
+    private static string Fold(string value)
+    {
+        StringBuilder folded = new(value.Length);
+        foreach (char c in value.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            {
+                _ = folded.Append(char.ToLowerInvariant(c) == 'đ' ? 'd' : char.ToLowerInvariant(c));
+            }
+        }
+
+        return folded.ToString();
     }
 
     public Task<IReadOnlyList<AdminMemberRow>> ListMembersForAdminAsync(

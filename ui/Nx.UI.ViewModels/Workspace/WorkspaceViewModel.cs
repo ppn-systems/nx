@@ -233,8 +233,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.ManagementSaved += updated => _refresher!.ApplyRoomManagementSaved(updated);
         this.Room.HistoryCleared += room => _refresher!.ApplyRoomHistoryCleared(room);
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
-        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync());
-        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync());
+        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync(), _time);
+        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync(), _time);
         this.ForwardLateNotices();
         _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice);
         _opener = new RoomOpener(_session, _cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList);

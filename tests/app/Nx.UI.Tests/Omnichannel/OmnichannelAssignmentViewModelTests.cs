@@ -7,12 +7,14 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
 
@@ -67,8 +69,7 @@ public sealed class OmnichannelAssignmentViewModelTests
                 directory.Add(new ConversationMemberItem { MemberId = s_self, DisplayName = "Tôi", RoleLabel = "Agent" });
             }
 
-            _ = this.Session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(directory));
+            DirectoryStub.Answers(this.Session, directory);
             this.Vm = new OmnichannelAssignmentViewModel(
                 this.Session,
                 new LocalizationService(),
@@ -95,13 +96,17 @@ public sealed class OmnichannelAssignmentViewModelTests
                     this.Context.ActiveRoom = updated;
                 },
                 _ => { },
-                (_, _) => { });
+                (_, _) => { },
+                time: this.Time);
         }
+
+        public FakeTimeProvider Time { get; } = new();
 
         public async Task ShowAsync()
         {
-            await this.Vm.LoadDirectoryAsync(CancellationToken.None).ConfigureAwait(true);
             this.Vm.Show(this.Context.ActiveRoom!);
+            await this.Vm.NamesResolved.ConfigureAwait(true);
+            await this.Vm.OpenPickerCommand.ExecuteAsync(null).ConfigureAwait(true);
         }
     }
 
@@ -209,6 +214,8 @@ public sealed class OmnichannelAssignmentViewModelTests
         Assert.Equal(3, h.Vm.Candidates.Count);
 
         h.Vm.SearchQuery = "tung";
+        h.Time.Advance(MemberSearch.Debounce);
+        await h.Vm.Search.Settled.ConfigureAwait(true);
 
         OmnichannelAssigneeOptionViewModel match = Assert.Single(h.Vm.Candidates);
         Assert.Equal(s_other, match.MemberId);

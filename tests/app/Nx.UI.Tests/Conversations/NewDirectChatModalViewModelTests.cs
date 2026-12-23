@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
@@ -14,6 +15,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
+using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Conversations;
 
@@ -46,12 +48,11 @@ public sealed class NewDirectChatModalViewModelTests
 
         public Harness()
         {
-            _ = this.Session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(
-                [
+            DirectoryStub.Answers(this.Session, [
                     new ConversationMemberItem { MemberId = s_self, DisplayName = "Me" },
                     new ConversationMemberItem { MemberId = s_anna, DisplayName = "Anna" },
                     new ConversationMemberItem { MemberId = s_tung, DisplayName = "Nguyễn Văn Tùng" },
-                ]);
+                ], s_self);
             _ = this.Session.RespondFriendRequestAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             _ = this.Session.CancelFriendRequestAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             this.Vm = new NewDirectChatModalViewModel(
@@ -73,10 +74,20 @@ public sealed class NewDirectChatModalViewModelTests
                 {
                     this.RefreshCalls++;
                     return Task.CompletedTask;
-                });
+                },
+                this.Time);
         }
 
+        public FakeTimeProvider Time { get; } = new();
+
         public Task OpenAsync() => this.Vm.OpenCommand.ExecuteAsync(null);
+
+        public async Task SearchAsync(string text)
+        {
+            this.Vm.SearchQuery = text;
+            this.Time.Advance(MemberSearch.Debounce);
+            await this.Vm.Search.Settled.ConfigureAwait(true);
+        }
     }
 
     private static ServerAccountDescriptor NewAccount() => new()
@@ -117,22 +128,22 @@ public sealed class NewDirectChatModalViewModelTests
 
         Assert.Equal(2, h.Vm.Colleagues.Count);
         Assert.DoesNotContain(h.Vm.Colleagues, c => c.MemberId == s_self);
-        Assert.False(h.Vm.HasNoColleagues);
+        Assert.False(h.Vm.Search.HasNoMatches);
     }
 
     [Fact]
-    public async Task SearchQuery_FiltersIgnoringDiacriticsAndSetsHasNoColleagues()
+    public async Task SearchQuery_FiltersIgnoringDiacriticsAndSaysNobodyMatches()
     {
         Harness h = new();
         await h.OpenAsync();
 
-        h.Vm.SearchQuery = "tung";
+        await h.SearchAsync("tung");
         Assert.Equal(s_tung, Assert.Single(h.Vm.Colleagues).MemberId);
-        Assert.False(h.Vm.HasNoColleagues);
+        Assert.False(h.Vm.Search.HasNoMatches);
 
-        h.Vm.SearchQuery = "no-such-person";
+        await h.SearchAsync("no-such-person");
         Assert.Empty(h.Vm.Colleagues);
-        Assert.True(h.Vm.HasNoColleagues);
+        Assert.True(h.Vm.Search.HasNoMatches);
     }
 
     [Fact]

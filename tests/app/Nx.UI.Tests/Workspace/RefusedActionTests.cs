@@ -124,7 +124,7 @@ public sealed class RefusedActionTests
     {
         WorkspaceViewModel vm = await OpenWorkspaceAsync(session =>
         {
-            _ = session.LoadOrganizationDirectoryAsync().ReturnsForAnyArgs([new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
+            DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
             _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                 async _ => (await Failing(timesOut).ConfigureAwait(true), Guid.Empty, false));
         }).ConfigureAwait(true);
@@ -462,7 +462,7 @@ public sealed class RefusedActionTests
 
         private static async Task<Scene> AddMembersAsync(IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
-            _ = session.LoadOrganizationDirectoryAsync().ReturnsForAnyArgs([new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
+            DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
             _ = session.AddRoomMembersAsync(default, default!).ReturnsForAnyArgs(_ => answer);
             int added = 0;
             AddRoomMembersModalViewModel vm = new(
@@ -658,7 +658,7 @@ public sealed class RefusedActionTests
 
         private static async Task<Scene> DirectoryAsync(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
-            _ = session.LoadOrganizationDirectoryAsync().ReturnsForAnyArgs([new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
+            DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
             _ = session.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
             _ = session.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
             int refreshes = 0;

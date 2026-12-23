@@ -285,9 +285,6 @@
   <data name="NewDirectChatSearchPlaceholder" xml:space="preserve">
     <value>Search colleagues</value>
   </data>
-  <data name="NewDirectChatEmptyText" xml:space="preserve">
-    <value>No matching colleagues found.</value>
-  </data>
   <data name="SearchPlaceholder" xml:space="preserve">
     <value>Search</value>
   </data>
@@ -2585,6 +2582,21 @@
   </data>
   <data name="LabelColorIndigo" xml:space="preserve">
     <value>Indigo</value>
+  </data>
+  <data name="MemberSearchLoading" xml:space="preserve">
+    <value>Searching…</value>
+  </data>
+  <data name="MemberSearchNoMatches" xml:space="preserve">
+    <value>Nobody matches.</value>
+  </data>
+  <data name="MemberSearchFailed" xml:space="preserve">
+    <value>The search failed. Please try again.</value>
+  </data>
+  <data name="MemberSearchRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="MemberSearchPlaceholder" xml:space="preserve">
+    <value>Search by name or email…</value>
   </data>
   <data name="QuickReplyPlaceholderFill" xml:space="preserve">
     <value>Fill in {0} yourself before sending.</value>
