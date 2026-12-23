@@ -29,6 +29,7 @@ namespace Nx.Socket.Omnichannel;
 /// <param name="SenderProviderUserId">Provider-side sender id for an inbound group message; empty otherwise.</param>
 /// <param name="SenderDisplayName">Provider-side sender display name for an inbound group message; empty when unknown.</param>
 /// <param name="ModSeq">Wire field of the same name.</param>
+/// <param name="FailureReason">Wire field of the same name.</param>
 public sealed record ChannelMessageSnapshot(
     Guid MessageId,
     Guid ConversationId,
@@ -49,4 +50,5 @@ public sealed record ChannelMessageSnapshot(
     Reaction AgentReaction,
     string SenderProviderUserId = "",
     string SenderDisplayName = "",
-    long ModSeq = 0);
+    long ModSeq = 0,
+    DeliveryFailureReason FailureReason = DeliveryFailureReason.None);

@@ -58,7 +58,7 @@ public sealed class ZaloOutboundTimeoutTests
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "internal_error", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 

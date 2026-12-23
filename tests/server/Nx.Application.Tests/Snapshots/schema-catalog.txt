@@ -318,6 +318,7 @@ column | omni_message.created_at timestamp with time zone notnull=true gen= iden
 column | omni_message.customer_reaction smallint notnull=true gen= ident= default=0 collation=-
 column | omni_message.delivery_state smallint notnull=true gen= ident= default= collation=-
 column | omni_message.direction smallint notnull=true gen= ident= default= collation=-
+column | omni_message.failure_reason smallint notnull=true gen= ident= default=0 collation=-
 column | omni_message.id uuid notnull=true gen= ident= default= collation=-
 column | omni_message.organization_id uuid notnull=true gen= ident= default= collation=-
 column | omni_message.provider_cli_message_id text notnull=false gen= ident= default= collation="default"

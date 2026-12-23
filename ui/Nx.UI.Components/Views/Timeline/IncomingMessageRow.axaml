@@ -132,6 +132,18 @@
 
             <controls:ReactionBarControl IsVisible="{Binding HasReactions}"
                                          Margin="2,2,0,0" />
+
+            <!-- A colleague's reply that was not sent says why, as the own row does. -->
+            <TextBlock x:Name="FailureReasonLine"
+                       Text="{Binding FailureReasonText}"
+                       IsVisible="{Binding HasFailureReason}"
+                       AutomationProperties.Name="{Binding FailureReasonText}"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Left"
+                       Margin="2,2,0,0"
+                       FontSize="11"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource Nx.TextSecondary}" />
         </StackPanel>
     </Grid>
 </Border>

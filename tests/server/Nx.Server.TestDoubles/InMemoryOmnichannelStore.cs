@@ -964,6 +964,7 @@ public sealed class InMemoryOmnichannelStore :
                 ProviderMessageId = part == OutboundPart.Text ? m.ProviderMessageId : providerMessageId,
                 ProviderCliMessageId = part == OutboundPart.Text || providerCliMessageId.Length == 0 ? m.ProviderCliMessageId : providerCliMessageId,
                 DeliveryState = part == OutboundPart.Attachment || !allSent ? m.DeliveryState : DeliveryState.Sent,
+                FailureReason = part == OutboundPart.Attachment || !allSent ? m.FailureReason : DeliveryFailureReason.None,
             });
             return Task.CompletedTask;
         }
@@ -1023,7 +1024,11 @@ public sealed class InMemoryOmnichannelStore :
         if (permanent && job.Kind == OutboundJobKind.Send)
         {
             bool anySendPartSent = _jobs.Exists(j => j.OrganizationId == organizationId && j.MessageId == job.MessageId && j.Kind == OutboundJobKind.Send && j.State == OutboundJobState.Sent);
-            this.UpdateMessage(organizationId, job.MessageId, m => m.DeliveryState == DeliveryState.Sent ? m : m with { DeliveryState = anySendPartSent ? DeliveryState.PartiallySent : DeliveryState.Failed });
+            this.UpdateMessage(organizationId, job.MessageId, m => m.DeliveryState == DeliveryState.Sent ? m : m with
+            {
+                DeliveryState = anySendPartSent ? DeliveryState.PartiallySent : DeliveryState.Failed,
+                FailureReason = OutboundFailureReasons.Of(errorMessage),
+            });
             if (this.PartOf(jobId) == OutboundPart.Attachment)
             {
                 for (int i = 0; i < _jobs.Count; i++)

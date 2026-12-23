@@ -69,9 +69,14 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
         this.SenderName = message.SenderName;
         this.RoomTitle = _roomTitleOf(message.RoomId);
         this.SentAt = message.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
-        this.Status = message.DeliveryState == MessageDeliveryState.Seen
-            ? _loc.MessageStatusSeen
-            : _loc.MessageStatusDelivered;
+        this.Status = message switch
+        {
+            // An unknown outcome is neither delivered nor failed.
+            { DeliveryState: MessageDeliveryState.Failed or MessageDeliveryState.PartiallySent, FailureReason: MessageFailureReason.OutcomeUnknown }
+                => _loc.Get("DeliveryPillNotConfirmedLabel"),
+            { DeliveryState: MessageDeliveryState.Seen } => _loc.MessageStatusSeen,
+            _ => _loc.MessageStatusDelivered,
+        };
         this.SeenByText = _seenByTextOf?.Invoke(message) ?? string.Empty;
         string shownBody = MessageBodyDisplay.Resolve(message.Body, _externalChannelOf?.Invoke(message.RoomId), _loc);
         this.Body = message.IsRecalled

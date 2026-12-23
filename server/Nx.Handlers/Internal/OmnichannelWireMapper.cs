@@ -98,6 +98,7 @@ internal static class OmnichannelWireMapper
             SenderProviderUserId = message.SenderProviderUserId,
             SenderDisplayName = message.SenderDisplayName,
             ModSeq = message.ModSeq,
+            FailureReason = message.FailureReason,
         };
     }
 

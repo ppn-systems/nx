@@ -89,6 +89,9 @@ public sealed record ChatMessageItem
     /// <summary>Delivery status for outgoing messages.</summary>
     public MessageDeliveryState DeliveryState { get; init; } = MessageDeliveryState.Sent;
 
+    /// <summary>Why a failed or partially sent customer message was not sent; <see cref="MessageFailureReason.None"/> otherwise.</summary>
+    public MessageFailureReason FailureReason { get; init; }
+
     /// <summary>Aggregated reactions on this message.</summary>
     public IReadOnlyList<ReactionSummaryItem> Reactions { get; init; } = [];
 

@@ -26,6 +26,20 @@ public sealed class OmnichannelDeliveryStateMappingTests
     public void MapMessage_DeliveryState_MapsToClientState(DeliveryState wire, MessageDeliveryState expected)
         => Assert.Equal(expected, Map(Snapshot(wire)).DeliveryState);
 
+    [Theory]
+    [InlineData(DeliveryState.Failed, DeliveryFailureReason.ReplyWindowClosed, MessageFailureReason.ReplyWindowClosed)]
+    [InlineData(DeliveryState.Failed, DeliveryFailureReason.Throttled, MessageFailureReason.Throttled)]
+    [InlineData(DeliveryState.Failed, DeliveryFailureReason.AccountReconnectRequired, MessageFailureReason.AccountReconnectRequired)]
+    [InlineData(DeliveryState.Failed, DeliveryFailureReason.RecipientUnreachable, MessageFailureReason.RecipientUnreachable)]
+    [InlineData(DeliveryState.Failed, DeliveryFailureReason.AttachmentRefused, MessageFailureReason.AttachmentRefused)]
+    [InlineData(DeliveryState.PartiallySent, DeliveryFailureReason.OutcomeUnknown, MessageFailureReason.OutcomeUnknown)]
+    [InlineData(DeliveryState.Failed, DeliveryFailureReason.Other, MessageFailureReason.Other)]
+    [InlineData(DeliveryState.Failed, DeliveryFailureReason.None, MessageFailureReason.Other)]
+    [InlineData(DeliveryState.Failed, (DeliveryFailureReason)200, MessageFailureReason.Other)]
+    [InlineData(DeliveryState.Sent, DeliveryFailureReason.Throttled, MessageFailureReason.None)]
+    public void MapMessage_FailureReason_MapsToClientReason(DeliveryState state, DeliveryFailureReason wire, MessageFailureReason expected)
+        => Assert.Equal(expected, Map(Snapshot(state) with { FailureReason = wire }).FailureReason);
+
     [Fact]
     public void DeliveryPillPartiallySentLabel_IsLocalizedInBothCultures()
     {

@@ -88,6 +88,22 @@ public sealed class SocketSessionConversationHistoryTests
     }
 
     [Fact]
+    public void Copy_KeepsTheFailureReason()
+    {
+        using LoadOlderConversationHistoryReply reply = new()
+        {
+            Status = OpStatus.Ok,
+            State = ConversationHistoryLoadState.Messages,
+            Messages = [new ChannelMessageWire { MessageId = Guid.CreateVersion7(), Seq = 1, DeliveryState = DeliveryState.Failed, FailureReason = DeliveryFailureReason.OutcomeUnknown }],
+        };
+        using LoadOlderConversationHistoryReply round = LoadOlderConversationHistoryReply.Deserialize(reply.Serialize());
+
+        ConversationHistoryOutcome outcome = ChannelMessageSocketClient.CopyConversationHistory(round);
+
+        Assert.Equal(DeliveryFailureReason.OutcomeUnknown, Assert.Single(outcome.Messages).FailureReason);
+    }
+
+    [Fact]
     public void Copy_NullMessages_BecomeEmpty()
     {
         using LoadOlderConversationHistoryReply reply = new() { Status = OpStatus.Ok, Messages = null! };

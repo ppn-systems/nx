@@ -119,6 +119,7 @@ internal static class OmnichannelDataReaderMapper
             SenderProviderUserId = await reader.ReadNullableStringAsync(20, ct).ConfigureAwait(false) ?? string.Empty,
             SenderDisplayName = await reader.ReadNullableStringAsync(21, ct).ConfigureAwait(false) ?? string.Empty,
             ModSeq = reader.GetInt64(22),
+            FailureReason = (DeliveryFailureReason)(byte)reader.GetInt16(23),
         };
     }
 

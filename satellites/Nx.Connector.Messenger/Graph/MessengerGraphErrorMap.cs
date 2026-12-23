@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Domain.Omnichannel;
+
 namespace Nx.Connector.Messenger.Graph;
 
 /// <summary>How the sender treats a Graph failure.</summary>
@@ -27,20 +29,20 @@ internal static class MessengerGraphErrorMap
     public static (string Reason, GraphOutcome Outcome) Classify(int httpStatus, int code, int subcode)
         => (code, subcode) switch
         {
-            (190, _) or (102, _) => ("auth_expired", GraphOutcome.AuthExpired),
-            (10, 2018278) or (10, 2534022) or (10, 2018065) => ("window_closed", GraphOutcome.Fail),
-            (551, _) or (10, 2018108) or (200, 1545041) => ("recipient_unavailable", GraphOutcome.Fail),
-            (100, 2018001) => ("recipient_not_found", GraphOutcome.Fail),
+            (190, _) or (102, _) => (OutboundFailureCodes.AuthExpired, GraphOutcome.AuthExpired),
+            (10, 2018278) or (10, 2534022) or (10, 2018065) => (OutboundFailureCodes.WindowClosed, GraphOutcome.Fail),
+            (551, _) or (10, 2018108) or (200, 1545041) => (OutboundFailureCodes.RecipientUnavailable, GraphOutcome.Fail),
+            (100, 2018001) => (OutboundFailureCodes.RecipientNotFound, GraphOutcome.Fail),
             // A warning about one person, not a throttle of the Page; before the general 613 row.
-            (613, 2018338) => ("recipient_unavailable", GraphOutcome.Fail),
-            (100, 2018109) => ("attachment_too_large", GraphOutcome.Fail),
-            (100, 2018047) => ("attachment_content_mismatch", GraphOutcome.Fail),
-            (4, _) or (17, _) or (32, _) or (613, _) or (80001, _) or (80006, _) => ("rate_limited", GraphOutcome.Retry),
+            (613, 2018338) => (OutboundFailureCodes.RecipientUnavailable, GraphOutcome.Fail),
+            (100, 2018109) => (OutboundFailureCodes.AttachmentTooLarge, GraphOutcome.Fail),
+            (100, 2018047) => (OutboundFailureCodes.AttachmentContentMismatch, GraphOutcome.Fail),
+            (4, _) or (17, _) or (32, _) or (613, _) or (80001, _) or (80006, _) => (OutboundFailureCodes.RateLimited, GraphOutcome.Retry),
             // The Page is restricted, or another app holds the conversation.
-            (10, 1893063) or (10, 2018300) or (100, 2534037) => ("permission_denied", GraphOutcome.Fail),
-            (200, _) => ("permission_denied", GraphOutcome.Fail),
-            (1, _) or (2, _) => ("graph_error_unknown", GraphOutcome.Unknown),
-            _ when httpStatus >= 500 => ("graph_error_unknown", GraphOutcome.Unknown),
-            _ => ("graph_error_unknown", GraphOutcome.Unknown),
+            (10, 1893063) or (10, 2018300) or (100, 2534037) => (OutboundFailureCodes.PermissionDenied, GraphOutcome.Fail),
+            (200, _) => (OutboundFailureCodes.PermissionDenied, GraphOutcome.Fail),
+            (1, _) or (2, _) => (OutboundFailureCodes.ProviderErrorUnknown, GraphOutcome.Unknown),
+            _ when httpStatus >= 500 => (OutboundFailureCodes.ProviderErrorUnknown, GraphOutcome.Unknown),
+            _ => (OutboundFailureCodes.ProviderErrorUnknown, GraphOutcome.Unknown),
         };
 }

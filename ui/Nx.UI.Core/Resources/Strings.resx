@@ -1827,6 +1827,30 @@
   <data name="MessageActionRemoveUnsent" xml:space="preserve">
     <value>Xóa</value>
   </data>
+  <data name="DeliveryFailureReplyWindowClosed" xml:space="preserve">
+    <value>Đã hết thời gian được trả lời. Hãy chờ khách nhắn lại.</value>
+  </data>
+  <data name="DeliveryFailureThrottled" xml:space="preserve">
+    <value>Kênh đang giới hạn gửi tin. Hãy gửi lại sau.</value>
+  </data>
+  <data name="DeliveryFailureAccountReconnectRequired" xml:space="preserve">
+    <value>Tài khoản kênh cần được kết nối lại. Hãy báo người quản lý.</value>
+  </data>
+  <data name="DeliveryFailureRecipientUnreachable" xml:space="preserve">
+    <value>Hiện không gửi được cho người này.</value>
+  </data>
+  <data name="DeliveryFailureAttachmentRefused" xml:space="preserve">
+    <value>Tệp đính kèm bị từ chối. Hãy thử tệp khác.</value>
+  </data>
+  <data name="DeliveryFailureOutcomeUnknown" xml:space="preserve">
+    <value>Tin nhắn có thể đã đến nơi. Hãy kiểm tra trước khi gửi lại.</value>
+  </data>
+  <data name="DeliveryFailureOther" xml:space="preserve">
+    <value>Tin nhắn chưa gửi được.</value>
+  </data>
+  <data name="DeliveryFailureOtherPartial" xml:space="preserve">
+    <value>Một phần tin nhắn chưa gửi được.</value>
+  </data>
   <data name="DeliveryPillPartiallySentLabel" xml:space="preserve">
     <value>Gửi một phần</value>
   </data>

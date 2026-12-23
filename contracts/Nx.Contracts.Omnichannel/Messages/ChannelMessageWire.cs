@@ -95,4 +95,8 @@ public sealed partial class ChannelMessageWire
     /// <summary>Change cursor of the message: it rises with every change a client shows.</summary>
     [SerializeOrder(19)]
     public long ModSeq { get; set; }
+
+    /// <summary>What the agent can do about a failed or partially sent message; <see cref="DeliveryFailureReason.None"/> otherwise.</summary>
+    [SerializeOrder(20)]
+    public DeliveryFailureReason FailureReason { get; set; }
 }

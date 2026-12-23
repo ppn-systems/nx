@@ -79,6 +79,8 @@ internal static class SqlEnumValues
     public const string DeliveryStateFailed = "3";
     public const string DeliveryStatePartiallySent = "4";
 
+    public const string DeliveryFailureReasonNone = "0";
+
     public const string ConnectorCommandStatePending = "1";
     public const string ConnectorCommandStateRunning = "2";
     public const string ConnectorCommandStateExpired = "5";

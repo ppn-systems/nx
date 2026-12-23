@@ -55,7 +55,7 @@ public sealed class ZaloOutboundRecoveryTests
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job1.Id, "internal_error", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job1.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job2.Id, "m2", "c2", Arg.Any<CancellationToken>());
     }
 
