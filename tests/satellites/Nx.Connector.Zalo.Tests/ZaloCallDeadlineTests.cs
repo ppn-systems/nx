@@ -300,6 +300,11 @@ public sealed class ZaloCallDeadlineTests : IDisposable
                     await WaitForAsync(() => _inbound.ReceivedCalls().Count() == 2).ConfigureAwait(true);
                     this.Reconnect();
                 }
+                else
+                {
+                    // The login backfill starts with the first connection.
+                    _client.StatusChanged += Raise.Event<EventHandler<ZaloSessionStatusChanged>>(_client, new ZaloSessionStatusChanged("uid-1", ZaloConnectionStatus.Connected, null));
+                }
 
                 string hung = groupCall ? nameof(IZaloClient.GetGroupHistoryAsync) : nameof(IZaloClient.GetLastMessagesAsync);
                 await _called.Task.WaitAsync(s_wait).ConfigureAwait(true);

@@ -87,10 +87,16 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
         _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
+                if (_listens.TryDequeue(out Func<Task>? listen))
+                {
+                    _ = Interlocked.Increment(ref _listenCount);
+                    return listen();
+                }
+
+                // Counted after the report: a test that waited for the count may then move the clock as far as it likes.
+                this.RaiseStatus(ZaloConnectionStatus.Connected);
                 _ = Interlocked.Increment(ref _listenCount);
-                return _listens.TryDequeue(out Func<Task>? listen)
-                    ? listen()
-                    : Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+                return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
             });
         _ = _client.GetLastMessagesAsync(Arg.Any<ZaloSession>(), Arg.Any<string[]?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>([]));
@@ -144,6 +150,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
         this.StateWriteFails(ChannelAccountState.Active, 2);
 
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
         await this.AdvanceUntilAsync(() => _states.Contains((ChannelAccountState.Active, string.Empty))).ConfigureAwait(true);
 
         Assert.True(_registry.IsManaged(_account));
