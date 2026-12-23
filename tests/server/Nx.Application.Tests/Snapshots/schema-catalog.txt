@@ -478,6 +478,7 @@ column | room.created_by uuid notnull=true gen= ident= default= collation=-
 column | room.disappearing_seconds integer notnull=true gen= ident= default=0 collation=-
 column | room.dm_high uuid notnull=false gen= ident= default= collation=-
 column | room.dm_low uuid notnull=false gen= ident= default= collation=-
+column | room.history_floor_seq bigint notnull=true gen= ident= default=0 collation=-
 column | room.highlight_admin_messages boolean notnull=true gen= ident= default=true collation=-
 column | room.id uuid notnull=true gen= ident= default= collation=-
 column | room.kind smallint notnull=true gen= ident= default= collation=-

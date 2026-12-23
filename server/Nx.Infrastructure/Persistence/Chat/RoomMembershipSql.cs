@@ -21,12 +21,12 @@ internal static class RoomMembershipSql
         """;
 
     // cleared_before_seq comes from the room row in the same statement as the insert, so a new member never sees, not even between two
-    // transactions, what a room without history for new members holds. Callers that add to an existing room lock that row first, so no send
+    // transactions, what a room without history for new members holds, or anything at or below the room's history floor. Callers that add to an existing room lock that row first, so no send
     // can commit in between; a room created in the same transaction has last_seq 0.
     internal const string InsertRoomMemberOnConflictDoNothing = """
         INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, cleared_before_seq)
         SELECT r.organization_id, r.id, $3::uuid, $4::smallint, $5::timestamptz, $6::bigint, $7::bigint, 0, $8::smallint,
-               CASE WHEN r.allow_new_member_history THEN 0 ELSE r.last_seq END
+               GREATEST(r.history_floor_seq, CASE WHEN r.allow_new_member_history THEN 0 ELSE r.last_seq END)
         FROM room r
         WHERE r.organization_id = $1 AND r.id = $2
         ON CONFLICT (organization_id, room_id, member_id) DO NOTHING
@@ -36,7 +36,7 @@ internal static class RoomMembershipSql
     internal const string InsertRoomMembersOnConflictDoNothing = """
         INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, cleared_before_seq)
         SELECT r.organization_id, r.id, u.member_id, u.role, u.joined_at, u.joined_seq, u.last_read_seq, 0, u.notify_level,
-               CASE WHEN r.allow_new_member_history AND NOT $9::boolean THEN 0 ELSE r.last_seq END
+               GREATEST(r.history_floor_seq, CASE WHEN r.allow_new_member_history THEN 0 ELSE r.last_seq END)
         FROM unnest($3::uuid[], $4::smallint[], $5::timestamptz[], $6::bigint[], $7::bigint[], $8::smallint[])
              WITH ORDINALITY AS u(member_id, role, joined_at, joined_seq, last_read_seq, notify_level, ord)
         JOIN room r
@@ -48,7 +48,7 @@ internal static class RoomMembershipSql
         """;
 
     internal const string LockRoomForMembershipChange = """
-        SELECT last_seq, meta_ver
+        SELECT last_seq, meta_ver, closed_at IS NOT NULL
         FROM room
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;

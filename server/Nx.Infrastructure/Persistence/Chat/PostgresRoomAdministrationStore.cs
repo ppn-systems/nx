@@ -185,9 +185,14 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 return AdministeredRoomChange.Refused(access);
             }
 
-            if (target!.Role == role)
+            if (!RoomAdministrationPolicy.ChangesRole(target!.Role, role))
             {
                 return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room!.MetadataVersion };
+            }
+
+            if (role == RoomMemberRole.Owner && RoomAdministrationPolicy.RaisesHistoryFloor(room!))
+            {
+                await RaiseHistoryFloorAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
             }
 
             using (NpgsqlCommand cmd = new(RoomModerationSql.UpdateRoomMemberRole, session.Connection, session.Transaction))
@@ -253,9 +258,15 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 });
             }
 
+            // Raised before the insert, which reads it. Nothing commits when nobody turns out to be new.
+            if (RoomAdministrationPolicy.RaisesHistoryFloor(room!))
+            {
+                await RaiseHistoryFloorAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+            }
+
             List<ClosedRoomInvitation> settled = [];
             List<MemberId> added = await ChatSessionQueries
-                .InsertRoomMembersCoreAsync(session, organizationId, roomId, records, ct, settled, RoomAdministrationPolicy.ReadsFromNowOnly(room!))
+                .InsertRoomMembersCoreAsync(session, organizationId, roomId, records, ct, settled)
                 .ConfigureAwait(false);
             if (added.Count == 0)
             {
@@ -382,6 +393,18 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room.MetadataVersion + 1, Event = message };
         }
+    }
+
+    private static async Task RaiseHistoryFloorAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(RoomAdministrationSql.RaiseHistoryFloor, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(roomId.Value);
+        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static string RoleDetail(RoomMemberRole role) => role == RoomMemberRole.Owner ? """{"owner":1}""" : """{"owner":0}""";

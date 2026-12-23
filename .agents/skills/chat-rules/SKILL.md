@@ -29,8 +29,10 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 ## Administration and closed rooms
 
 - `archived_at` means the room is gone for every reader. A closed room is `closed_at`: members keep reading, nothing is posted, edited, joined or typed, and it can be reopened. Closing deletes nothing, so a legal hold does not stop it. Recall and removing one's own reaction still work.
-- Administration (`RoomAdministrationPolicy`) covers channels only and reads no message, topic or read position. An administrator never adds or appoints themselves into a room, and whoever they add to a private channel reads from then on only, whatever `AllowNewMemberHistory` says. A room with a `ManagedSource` changes only through its unit.
-- Each change posts a `MessageKind.System` message whose body is a `RoomSystemEventCodes` code, which clients put into words. A system message is never a preview or a search result and cannot be edited, recalled or reacted to.
+- Administration (`RoomAdministrationPolicy`) covers channels only and reads no message, topic or read position. An administrator never adds or appoints themselves into a room, and whoever they add to a private channel reads from then on only, whatever `AllowNewMemberHistory` says. A room with a `ManagedSource` changes only through its unit. Demotion is for owners only.
+- History floor (`room.history_floor_seq`): every administrator add to, or owner appointment in, a private channel raises it to `last_seq` in that transaction, and it never falls. Every new `room_member` row, by any path (add, invitation, join, unit sync), takes `cleared_before_seq >= history_floor_seq`, so somebody let in by the administrator cannot hand the earlier history on. A new insert path must do the same.
+- A closed room also refuses changes of name, topic, avatar, management settings and sharing, and cannot be deleted until it is reopened. The store re-checks `closed_at` under the lock for add, join, reaction and pin.
+- Each change posts a `MessageKind.System` message whose body is a `RoomSystemEventCodes` code, which clients put into words. A system message is never a preview or a search result, counts as no unread and no notification, and cannot be edited, recalled, reacted to, pinned or replied to.
 
 ## Sending
 

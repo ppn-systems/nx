@@ -252,7 +252,11 @@ public sealed class RoomsScreen : IDisposable
     public void Ask(RoomAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        this.Pending = action;
+        this.Pending = action with
+        {
+            HidesHistoryFromLaterMembers = action.Kind is RoomActionKind.AddMember or RoomActionKind.AppointOwner
+                && this.Selected?.Kind == RoomKind.PrivateChannel,
+        };
         this.ActionErrorKey = null;
     }
 

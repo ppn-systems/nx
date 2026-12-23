@@ -177,7 +177,7 @@ else
 
 @if (_screen.Pending is { } pending)
 {
-    <ConfirmDialog MessageId="room-confirm-text" Message="@string.Format(CultureInfo.CurrentCulture, L[pending.QuestionKey].Value, pending.Name)"
+    <ConfirmDialog MessageId="room-confirm-text" Message="@Question(pending)"
                    ErrorKey="@_screen.ActionErrorKey" ConfirmText="@L[pending.ConfirmKey]" ConfirmId="room-confirm" IsBusy="_screen.IsBusy"
                    ConfirmClass="@(pending.IsDestructive ? "btn btn--danger btn--solid" : "btn btn--primary")"
                    OnConfirm="ConfirmAsync" OnCancel="_screen.Cancel" />
@@ -226,6 +226,12 @@ else
     private void Ask(RoomActionKind kind, RoomMemberSnapshot member) => _screen.Ask(new RoomAction(kind, member.MemberId, member.DisplayName));
 
     private void AskRoom(RoomActionKind kind, AdministeredRoomSnapshot room) => _screen.Ask(new RoomAction(kind, Guid.Empty, room.Name));
+
+    private string Question(RoomAction pending)
+    {
+        string question = string.Format(CultureInfo.CurrentCulture, L[pending.QuestionKey].Value, pending.Name);
+        return pending.HidesHistoryFromLaterMembers ? question + " " + L["Rooms_Confirm_LaterMembers"].Value : question;
+    }
 
     private async Task ConfirmAsync()
     {

@@ -121,10 +121,17 @@ public static class RoomAdministrationPolicy
     }
 
     /// <summary>
-    /// Whether a member an administrator adds reads from now on only: always in a private channel, whatever the room's
-    /// setting for new members says; a public channel keeps its setting.
+    /// Whether asking for <paramref name="requested"/> changes anything: demotion is for owners only, so a moderator
+    /// asked to be a plain member keeps their role.
     /// </summary>
-    public static bool ReadsFromNowOnly(RoomRecord room)
+    public static bool ChangesRole(RoomMemberRole current, RoomMemberRole requested)
+        => requested == RoomMemberRole.Owner ? current != RoomMemberRole.Owner : current == RoomMemberRole.Owner;
+
+    /// <summary>
+    /// Whether an administrator's add or appointment raises the room's history floor: in a private channel, whatever the
+    /// room's setting for new members says. Everybody who joins afterwards, by any path, reads from there on only.
+    /// </summary>
+    public static bool RaisesHistoryFloor(RoomRecord room)
     {
         ArgumentNullException.ThrowIfNull(room);
         return room.Kind == RoomKind.PrivateChannel;

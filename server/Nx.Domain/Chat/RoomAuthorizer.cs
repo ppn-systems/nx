@@ -167,7 +167,7 @@ public static class RoomAuthorizer
         RoomMemberRecord? membership)
     {
         ArgumentNullException.ThrowIfNull(room);
-        if (room.Kind == RoomKind.Direct || membership is null)
+        if (room.Kind == RoomKind.Direct || room.ClosedAt is not null || membership is null)
         {
             return false;
         }
@@ -191,7 +191,7 @@ public static class RoomAuthorizer
         bool isRoomMember = membership is not null;
         bool isModeratorOrOwner = membership?.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner;
         bool isOrganizationAdminOrOwner = callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
-        return RoomSettingsAccess.CanManage(room.Kind == RoomKind.Direct, isRoomMember, isModeratorOrOwner, isOrganizationAdminOrOwner);
+        return room.ClosedAt is null && RoomSettingsAccess.CanManage(room.Kind == RoomKind.Direct, isRoomMember, isModeratorOrOwner, isOrganizationAdminOrOwner);
     }
 
     /// <summary>Returns true if the caller can pin or unpin messages in <paramref name="room"/>.</summary>
@@ -324,7 +324,8 @@ public static class RoomAuthorizer
         RoomMemberRecord? callerMembership)
     {
         ArgumentNullException.ThrowIfNull(room);
-        if (room.Kind == RoomKind.Direct || room.ManagedSource is not null)
+        // Deleting cannot be undone, so a closed room is reopened first.
+        if (room.Kind == RoomKind.Direct || room.ManagedSource is not null || room.ClosedAt is not null)
         {
             return false;
         }

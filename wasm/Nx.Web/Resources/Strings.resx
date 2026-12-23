@@ -1077,6 +1077,7 @@
   <data name="Rooms_Do_RemoveMember" xml:space="preserve"><value>Xóa khỏi nhóm</value></data>
   <data name="Rooms_Do_Close" xml:space="preserve"><value>Đóng nhóm</value></data>
   <data name="Rooms_Do_Reopen" xml:space="preserve"><value>Mở lại nhóm</value></data>
+  <data name="Rooms_Confirm_LaterMembers" xml:space="preserve"><value>Từ lúc này, người vào nhóm sau chỉ đọc được tin nhắn mới, không đọc được tin cũ.</value></data>
   <data name="Rooms_Confirm_AppointOwner" xml:space="preserve"><value>Chỉ định {0} làm trưởng nhóm? Mọi người trong nhóm sẽ thấy quản trị viên đã thay đổi.</value></data>
   <data name="Rooms_Confirm_RemoveOwner" xml:space="preserve"><value>{0} sẽ không còn là trưởng nhóm. Mọi người trong nhóm sẽ thấy quản trị viên đã thay đổi.</value></data>
   <data name="Rooms_Confirm_AddMember" xml:space="preserve"><value>Thêm {0} vào nhóm? Mọi người trong nhóm sẽ thấy quản trị viên đã thêm thành viên.</value></data>

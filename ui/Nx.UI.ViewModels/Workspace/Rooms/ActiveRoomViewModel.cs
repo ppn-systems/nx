@@ -92,14 +92,14 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.Management = new RoomManagementViewModel(
             session,
             this,
-            () => this.CanManageActiveRoom,
+            () => this.CanChangeRoomSettings,
             room => this.ManagementSaved?.Invoke(room),
             loc);
         this.RoomActions = new RoomActionsViewModel(
             session,
             loc, time,
             this,
-            () => this.CanManageActiveRoom,
+            () => this.CanChangeRoomSettings,
             () => session.Account.IsOrganizationAdmin,
             room => this.RoomUpdated?.Invoke(room),
             () => this.ListInvalidated?.Invoke(),
@@ -238,8 +238,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.CanEditActiveRoomInfo = room.Section == WorkspaceSection.Omnichannel
             ? _omnichannel().Permissions.CanHandle
             : !this.IsGroupOrChannel
-                || callerIsAdmin
-                || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
+                || (!room.IsClosed
+                    && (callerIsAdmin || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0));
 
         this.RoomMembers.ShowCount(room.MemberCount, members.Count);
         this.Management.Load(room);
@@ -305,8 +305,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
         this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
         this.CanEditActiveRoomInfo = !this.IsGroupOrChannel
-            || this.CanManageActiveRoom
-            || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
+            || (!room.IsClosed
+                && (this.CanManageActiveRoom || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0));
+        this.RoomActions.SharingBlocked.Refresh();
         this.RoomMembers.ShowCount(room.MemberCount, _cache.ActiveMembers.Count);
         this.Management.Load(room);
 
@@ -481,7 +482,11 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>True when the caller is Owner or Admin of the active room.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChangeRoomSettings))]
     public partial bool CanManageActiveRoom { get; set; }
+
+    /// <summary>True when the caller may change the room's settings or delete it: a closed room is reopened first.</summary>
+    public bool CanChangeRoomSettings => this.CanManageActiveRoom && !this.IsRoomClosed;
 
     /// <summary>True when the caller may edit the group's name/avatar or open the peer's profile.</summary>
     [ObservableProperty]
@@ -667,6 +672,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>True when an administrator closed the active room.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChangeRoomSettings))]
     public partial bool IsRoomClosed { get; set; }
 
     /// <summary>True when the active room has a pinned message banner.</summary>

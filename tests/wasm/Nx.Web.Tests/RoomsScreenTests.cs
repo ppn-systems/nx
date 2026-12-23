@@ -219,4 +219,19 @@ public sealed class RoomsScreenTests
     private void Members(bool hasMore, params RoomMemberSnapshot[] members)
         => _ = _client.ListMembersAsync(default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult(new AdministeredRoomMembersOutcome(OpStatus.Ok, _room.RoomId, members, hasMore)));
+
+    [Theory]
+    [InlineData(RoomKind.PrivateChannel, RoomActionKind.AddMember, true)]
+    [InlineData(RoomKind.PrivateChannel, RoomActionKind.AppointOwner, true)]
+    [InlineData(RoomKind.PrivateChannel, RoomActionKind.RemoveMember, false)]
+    [InlineData(RoomKind.PublicChannel, RoomActionKind.AddMember, false)]
+    public async Task TheQuestion_SaysThatLaterMembersSeeOnlyNewMessages_InAPrivateChannel(RoomKind kind, RoomActionKind action, bool says)
+    {
+        using RoomsScreen screen = this.Screen();
+        await screen.OpenAsync(_room with { Kind = kind }).ConfigureAwait(true);
+
+        screen.Ask(new RoomAction(action, s_pupil, "An"));
+
+        Assert.Equal(says, screen.Pending!.HidesHistoryFromLaterMembers);
+    }
 }

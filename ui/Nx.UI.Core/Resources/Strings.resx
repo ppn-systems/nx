@@ -387,6 +387,9 @@
   <data name="ComposerRoomClosed" xml:space="preserve">
     <value>Nhóm này đã đóng. Bạn vẫn đọc được tin nhắn cũ nhưng không gửi được tin mới.</value>
   </data>
+  <data name="RoomClosedSettingsNotice" xml:space="preserve">
+    <value>Nhóm này đã đóng nên không đổi được tên, chủ đề, ảnh và cài đặt, cũng không xóa được. Người quản trị cần mở lại nhóm trước.</value>
+  </data>
   <data name="SystemEventOwnerAppointed" xml:space="preserve">
     <value>Quản trị viên của trường đã chỉ định trưởng nhóm mới.</value>
   </data>

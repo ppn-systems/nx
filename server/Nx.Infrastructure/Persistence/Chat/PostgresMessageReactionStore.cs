@@ -78,6 +78,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
             DateTimeOffset? expiresAt;
             long seq;
             long clearedBeforeSeq;
+            bool isRoomClosed;
             string? current;
 
             // Batch A: lock the message, then read the caller's own emoji. Each statement takes its own READ COMMITTED snapshot,
@@ -113,6 +114,7 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
                     recalledAt = await reader.ReadNullableDateTimeOffsetAsync(2, ct).ConfigureAwait(false);
                     expiresAt = await reader.ReadNullableDateTimeOffsetAsync(3, ct).ConfigureAwait(false);
                     clearedBeforeSeq = reader.GetInt64(4);
+                    isRoomClosed = reader.GetBoolean(5);
 
                     _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                     current = await reader.ReadAsync(ct).ConfigureAwait(false) ? reader.GetString(0) : null;
@@ -120,7 +122,8 @@ public sealed class PostgresMessageReactionStore : IMessageReactionStore
             }
 
             if (emoji is not null
-                && (kind != (short)MessageKind.User
+                && (isRoomClosed
+                    || kind != (short)MessageKind.User
                     || recalledAt is not null
                     || (expiresAt is { } expires && expires <= nowUtc)
                     || clearedBeforeSeq >= seq))

@@ -190,6 +190,120 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(2, (await _db.Rooms.GetRoomAsync(organization, room).ConfigureAwait(true))!.MemberCount);
     }
 
+    [Fact]
+    public async Task HistoryFloor_HoldsAgainstAnOwnerTheAdministratorAppointed_AndEveryLaterWayIn()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("admf", 6).ConfigureAwait(true);
+        (MemberId admin, MemberId owner, MemberId stayer) = (members[0], members[1], members[2]);
+        (MemberId accomplice, MemberId later, MemberId last) = (members[3], members[4], members[5]);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, owner, [owner, stayer]).ConfigureAwait(true);
+        _ = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, owner, Secret)).ConfigureAwait(true);
+
+        // The administrator lets an accomplice in, makes them owner, and the accomplice brings the administrator in.
+        _ = await _store.AddMembersAsync(organization, room, admin, [accomplice], _db.Now).ConfigureAwait(true);
+        _ = await _store.SetRoleAsync(organization, room, admin, accomplice, RoomMemberRole.Owner, _db.Now).ConfigureAwait(true);
+        _ = await _db.Rooms.AddRoomMembersAsync(organization, room, [admin], _db.Now).ConfigureAwait(true);
+        await this.AssertNeverReadsTheSecretAsync(organization, room, admin).ConfigureAwait(true);
+
+        // Switching the room's setting for new members off and on again lowers nothing.
+        await _db.ExecAdminAsync($"UPDATE room SET allow_new_member_history = false WHERE id = '{room.Value}'").ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE room SET allow_new_member_history = true WHERE id = '{room.Value}'").ConfigureAwait(true);
+        _ = await _db.Rooms.AddRoomMembersAsync(organization, room, [later], _db.Now).ConfigureAwait(true);
+        await this.AssertNeverReadsTheSecretAsync(organization, room, later).ConfigureAwait(true);
+
+        // Somebody who was there keeps reading; once they leave and come back they are new.
+        await this.AssertReadsTheSecretAsync(organization, room, stayer).ConfigureAwait(true);
+        _ = await _db.Rooms.LeaveRoomAsync(organization, room, stayer).ConfigureAwait(true);
+        _ = await _db.Rooms.AddRoomMembersAsync(organization, room, [stayer], _db.Now).ConfigureAwait(true);
+        await this.AssertNeverReadsTheSecretAsync(organization, room, stayer).ConfigureAwait(true);
+
+        // No operation turns a channel public today; should one appear, a reader from outside and a joiner stay behind the floor.
+        await _db.ExecAdminAsync($"UPDATE room SET kind = {(short)RoomKind.PublicChannel} WHERE id = '{room.Value}'").ConfigureAwait(true);
+        await this.AssertNeverReadsTheSecretAsync(organization, room, last).ConfigureAwait(true);
+        _ = await _db.Rooms.JoinPublicChannelAsync(organization, room, last, _db.Now).ConfigureAwait(true);
+        await this.AssertNeverReadsTheSecretAsync(organization, room, last).ConfigureAwait(true);
+        await this.AssertReadsTheSecretAsync(organization, room, owner).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ClosedChannel_UnderTheLock_TakesNoMemberReactionPinOrSetting()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("admk", 4).ConfigureAwait(true);
+        (MemberId admin, MemberId owner, MemberId outsider) = (members[0], members[1], members[3]);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, owner, [owner, members[2]]).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, owner, "before closing")).ConfigureAwait(true);
+        _ = await _store.SetClosedAsync(organization, room, admin, true, _db.Now).ConfigureAwait(true);
+        PostgresRoomModerationStore moderation = new(_db.Runtime);
+
+        (IReadOnlyList<MemberId> added, _) = await _db.Rooms.AddRoomMembersAsync(organization, room, [outsider], _db.Now).ConfigureAwait(true);
+        (bool joined, _, _) = await _db.Rooms.JoinPublicChannelAsync(organization, room, outsider, _db.Now).ConfigureAwait(true);
+        MessageReactionResult reaction = await new PostgresMessageReactionStore(_db.Runtime)
+            .SetReactionAsync(organization, room, sent.Message!.Id, owner, "👍", _db.Now).ConfigureAwait(true);
+        MessagePinResult? pin = await new PostgresMessagePinStore(_db.Runtime)
+            .SetMessagePinnedAsync(organization, room, sent.Message!.Id, owner, true, _db.Now).ConfigureAwait(true);
+
+        Assert.Empty(added);
+        Assert.False(joined);
+        Assert.Equal(MessageReactionStatus.NotReactable, reaction.Status);
+        Assert.Null(pin);
+        Assert.Null(await moderation.UpdateRoomProfileAsync(organization, room, "new name", "new topic", null).ConfigureAwait(true));
+        Assert.Null(await moderation.UpdateRoomManagementAsync(organization, room, RoomMemberPermissions.SendMessages, false, false, 0).ConfigureAwait(true));
+        Assert.Null(await moderation.SetRoomSharingBlockedAsync(organization, room, true).ConfigureAwait(true));
+        Assert.Empty(await moderation.DeleteRoomAsync(organization, room, _db.Now).ConfigureAwait(true));
+        Assert.Null((await _db.Rooms.GetRoomAsync(organization, room).ConfigureAwait(true))!.ArchivedAt);
+    }
+
+    [Fact]
+    public async Task RoomEvent_IsNeverAPinOrAReplyTarget_AndDemotionLeavesAModerator()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("adme", 3).ConfigureAwait(true);
+        (MemberId admin, MemberId owner, MemberId moderator) = (members[0], members[1], members[2]);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, owner, [owner, moderator]).ConfigureAwait(true);
+        _ = await _store.SetClosedAsync(organization, room, admin, true, _db.Now).ConfigureAwait(true);
+        AdministeredRoomChange reopened = await _store.SetClosedAsync(organization, room, admin, false, _db.Now).ConfigureAwait(true);
+        MessageId eventId = reopened.Event!.Id;
+
+        Assert.Null(await new PostgresMessagePinStore(_db.Runtime)
+            .SetMessagePinnedAsync(organization, room, eventId, owner, true, _db.Now).ConfigureAwait(true));
+        ChatStoreAppendResult reply = await _db.Timeline
+            .AppendMessageAsync(organization, _db.Request(room, owner, "to an event", replyTo: eventId)).ConfigureAwait(true);
+        Assert.Equal(ChatStoreAppendStatus.InvalidReplyTarget, reply.Status);
+
+        await _db.ExecAdminAsync(
+            $"UPDATE room_member SET role = {(short)RoomMemberRole.Moderator} WHERE room_id = '{room.Value}' AND member_id = '{moderator.Value}'").ConfigureAwait(true);
+        AdministeredRoomChange demoted = await _store.SetRoleAsync(organization, room, admin, moderator, RoomMemberRole.Member, _db.Now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, demoted.Status);
+        Assert.Null(demoted.Event);
+        Assert.Equal(RoomMemberRole.Moderator, (await _db.Rooms.GetRoomMemberAsync(organization, room, moderator).ConfigureAwait(true))!.Role);
+        Assert.Empty(await _db.AdminRowsAsync(
+            "SELECT action FROM audit_log WHERE organization_id = $1 AND action = $2",
+            organization.Value,
+            (short)AuditAction.RoomRoleChangedByAdministrator).ConfigureAwait(true));
+    }
+
+    private async Task<IReadOnlyList<MessageRecord>> ReadableAsync(OrganizationId organization, RoomId room, MemberId reader)
+    {
+        (_, IReadOnlyList<MessageRecord> history) = await _db.Timeline
+            .GetRoomHistoryBeforeAsync(organization, room, reader, long.MaxValue, 50).ConfigureAwait(true);
+        RoomDelta delta = await _db.Timeline.SyncRoomDeltaAsync(organization, room, reader, 0, 50).ConfigureAwait(true);
+        PostgresMessageSearchStore search = new(_db.Runtime);
+        IReadOnlyList<MessageRecord> inRoom = await search.SearchRoomMessagesAsync(organization, room, reader, "bi mat", null, null, null, 20).ConfigureAwait(true);
+        IReadOnlyList<MessageRecord> everywhere = await search.SearchMessagesAllRoomsAsync(organization, reader, "bi mat", null, null, null, 20).ConfigureAwait(true);
+        return [.. history, .. delta.Messages, .. inRoom, .. everywhere];
+    }
+
+    private async Task AssertNeverReadsTheSecretAsync(OrganizationId organization, RoomId room, MemberId reader)
+    {
+        Assert.DoesNotContain(await this.ReadableAsync(organization, room, reader).ConfigureAwait(true), static m => m.Body == Secret);
+        Assert.DoesNotContain(
+            await _db.Timeline.SyncRoomsAsync(organization, reader).ConfigureAwait(true),
+            static r => r.LastMessagePreview == Secret);
+    }
+
+    private async Task AssertReadsTheSecretAsync(OrganizationId organization, RoomId room, MemberId reader)
+        => Assert.Contains(await this.ReadableAsync(organization, room, reader).ConfigureAwait(true), static m => m.Body == Secret);
+
     private Task RenameAsync(RoomId room, string name)
         => _db.ExecAdminAsync($"UPDATE room SET name = '{name}' WHERE id = '{room.Value}'");
 

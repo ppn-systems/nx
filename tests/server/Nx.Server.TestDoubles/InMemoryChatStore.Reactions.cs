@@ -89,7 +89,8 @@ public sealed partial class InMemoryChatStore
 
             MessageRecord current = msgs![idx];
             if (emoji is not null
-                && (current.Kind != MessageKind.User
+                && (room!.ClosedAt is not null
+                    || current.Kind != MessageKind.User
                     || current.RecalledAt is not null
                     || (current.ExpiresAt is { } expires && expires <= nowUtc)
                     || membership.ClearedBeforeSeq >= current.RoomSeq))

@@ -14,6 +14,12 @@ public sealed record RoomAction(RoomActionKind Kind, Guid MemberId, string Name)
     /// <summary>Gets the localization key of the question asked; <c>{0}</c> is <see cref="Name"/>.</summary>
     public string QuestionKey => "Rooms_Confirm_" + this.Kind;
 
+    /// <summary>
+    /// Gets a value indicating whether the change also cuts off older messages for whoever joins the room later: an add
+    /// or an appointment in a private channel, which the confirmation has to say.
+    /// </summary>
+    public bool HidesHistoryFromLaterMembers { get; init; }
+
     /// <summary>Gets the localization key of the confirm button and of the message shown after the change.</summary>
     public string ConfirmKey => "Rooms_Do_" + this.Kind;
 

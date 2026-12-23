@@ -387,6 +387,9 @@
   <data name="ComposerRoomClosed" xml:space="preserve">
     <value>This room is closed. You can still read it, but nobody can send new messages.</value>
   </data>
+  <data name="RoomClosedSettingsNotice" xml:space="preserve">
+    <value>This room is closed, so its name, topic, picture and settings cannot be changed and it cannot be deleted. An administrator has to reopen it first.</value>
+  </data>
   <data name="SystemEventOwnerAppointed" xml:space="preserve">
     <value>A school administrator appointed a new owner.</value>
   </data>

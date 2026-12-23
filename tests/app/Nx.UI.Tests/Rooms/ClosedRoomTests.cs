@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -13,6 +14,8 @@ using Nx.Shell.Services.Session;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.Tests.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;
@@ -105,4 +108,60 @@ public sealed class ClosedRoomTests
         Assert.True(item.IsSystem);
         Assert.Contains(expected, item.Body, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task PushedRoomEvent_IsNoUnreadNotificationPreviewOrMoveUp()
+    {
+        ConversationRoomItem open = NotifyLevelWorkspaceHarness.Room(NotifyLevelWorkspaceHarness.ActiveRoom, ConversationKind.PrivateChannel, NotifyLevel.All);
+        ConversationRoomItem other = NotifyLevelWorkspaceHarness.Room(NotifyLevelWorkspaceHarness.OtherRoom, ConversationKind.PrivateChannel, NotifyLevel.All, unread: 2) with
+        {
+            LastMessagePreview = "bài tập",
+            LastActivityAtUtc = NotifyLevelWorkspaceHarness.Now.AddHours(-1),
+        };
+        NotifyLevelWorkspaceHarness harness = new([open, other]);
+        await using (harness.Vm.ConfigureAwait(true))
+        {
+            await harness.Vm.InitializeAsync().ConfigureAwait(true);
+            await harness.Vm.SelectRoomAsync(open.RoomId).ConfigureAwait(true);
+
+            harness.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Event(other.RoomId, 2));
+
+            Assert.Equal([open.RoomId, other.RoomId], harness.Vm.ConversationList.Conversations.Select(static r => r.RoomId));
+            ConversationListItemViewModel row = harness.Vm.ConversationList.Conversations[1];
+            Assert.Equal(2, row.UnreadCount);
+            Assert.Contains("bài tập", row.PreviewText, StringComparison.Ordinal);
+            Assert.Empty(harness.Candidates);
+        }
+    }
+
+    [Fact]
+    public async Task ClosedRoom_TurnsOffItsSettings_ForAnOwnerToo()
+    {
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+        await using (scene.Vm.ConfigureAwait(true))
+        {
+            ConversationRoomItem open = PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: true, RoomMemberRole.Owner);
+            scene.Push(open);
+            scene.Vm.Room.CanManageActiveRoom = true;
+
+            scene.Push(open with { IsClosed = true });
+
+            Assert.False(scene.Vm.Room.CanChangeRoomSettings);
+            Assert.False(scene.Vm.Room.CanEditActiveRoomInfo);
+            Assert.False(scene.Vm.Room.RoomActions.SharingBlocked.CanToggle);
+        }
+    }
+
+    private static ChatMessageItem Event(Guid roomId, long seq) => new()
+    {
+        MessageId = Guid.CreateVersion7(),
+        RoomId = roomId,
+        RoomSeq = seq,
+        ModSeq = seq,
+        SenderId = Guid.CreateVersion7(),
+        SenderName = "Admin",
+        IsSystem = true,
+        Body = "Quản trị viên của trường đã đóng nhóm.",
+        CreatedAtUtc = DateTimeOffset.UnixEpoch.AddDays(1),
+    };
 }

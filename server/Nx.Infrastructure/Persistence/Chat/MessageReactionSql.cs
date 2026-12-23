@@ -10,8 +10,9 @@ internal static class MessageReactionSql
 {
     // Joining room_member proves the actor belongs to the room; FOR UPDATE OF m serializes concurrent reactions on one message.
     internal const string LockMessageForReaction = """
-        SELECT m.seq, m.kind, m.recalled_at, m.expires_at, rm.cleared_before_seq
+        SELECT m.seq, m.kind, m.recalled_at, m.expires_at, rm.cleared_before_seq, r.closed_at IS NOT NULL
         FROM message m
+        JOIN room r ON r.organization_id = m.organization_id AND r.id = m.room_id
         JOIN room_member rm ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $4
         WHERE m.organization_id = $1 AND m.room_id = $2 AND m.id = $3
         FOR UPDATE OF m;

@@ -1077,6 +1077,7 @@
   <data name="Rooms_Do_RemoveMember" xml:space="preserve"><value>Remove</value></data>
   <data name="Rooms_Do_Close" xml:space="preserve"><value>Close room</value></data>
   <data name="Rooms_Do_Reopen" xml:space="preserve"><value>Reopen room</value></data>
+  <data name="Rooms_Confirm_LaterMembers" xml:space="preserve"><value>From now on, people who join this room later will see only messages from now on.</value></data>
   <data name="Rooms_Confirm_AppointOwner" xml:space="preserve"><value>Make {0} an owner? Everyone in the room will see that an administrator made the change.</value></data>
   <data name="Rooms_Confirm_RemoveOwner" xml:space="preserve"><value>{0} will no longer be an owner. Everyone in the room will see that an administrator made the change.</value></data>
   <data name="Rooms_Confirm_AddMember" xml:space="preserve"><value>Add {0} to this room? Everyone in the room will see that an administrator added a member.</value></data>

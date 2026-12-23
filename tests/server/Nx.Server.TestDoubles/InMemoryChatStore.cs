@@ -302,7 +302,11 @@ public sealed partial class InMemoryChatStore :
     }
 
     /// <summary>Mirrors the SQL insert: without history for new members, a new row starts cleared up to the room's last sequence.</summary>
-    private static long ClearedOnJoin(RoomRecord room) => room.AllowNewMemberHistory ? 0 : room.LastSeq;
+    // Mirrors room.history_floor_seq: it only rises, and every new membership row reads above it.
+    private readonly Dictionary<(OrganizationId, RoomId), long> _historyFloors = [];
+
+    private long ClearedOnJoin(RoomRecord room)
+        => Math.Max(_historyFloors.GetValueOrDefault((room.OrganizationId, room.Id)), room.AllowNewMemberHistory ? 0 : room.LastSeq);
 
     public Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
         OrganizationId organizationId,
@@ -319,7 +323,7 @@ public sealed partial class InMemoryChatStore :
                 return Task.FromResult((false, 0, RoomInvitationId.Empty));
             }
 
-            if (_members.ContainsKey((organizationId, roomId, memberId)))
+            if (room.ClosedAt is not null || _members.ContainsKey((organizationId, roomId, memberId)))
             {
                 return Task.FromResult((false, room.MetadataVersion, RoomInvitationId.Empty));
             }
@@ -332,7 +336,7 @@ public sealed partial class InMemoryChatStore :
                 Role = RoomMemberRole.Member,
                 JoinedAt = nowUtc,
                 JoinedSeq = room.LastSeq,
-                ClearedBeforeSeq = ClearedOnJoin(room),
+                ClearedBeforeSeq = this.ClearedOnJoin(room),
             };
             _rooms[(organizationId, roomId)] = room with { MemberCount = room.MemberCount + 1 };
             RoomInvitationId settled = this.ClosePendingInvitation(organizationId, roomId, memberId, RoomInvitationStatus.Accepted);
@@ -351,7 +355,7 @@ public sealed partial class InMemoryChatStore :
         _ = ct;
         lock (_gate)
         {
-            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room))
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ClosedAt is not null)
             {
                 return Task.FromResult<(IReadOnlyList<MemberId>, IReadOnlyList<ClosedRoomInvitation>)>(([], []));
             }
@@ -373,7 +377,7 @@ public sealed partial class InMemoryChatStore :
                     Role = RoomMemberRole.Member,
                     JoinedAt = nowUtc,
                     JoinedSeq = room.LastSeq,
-                    ClearedBeforeSeq = ClearedOnJoin(room),
+                    ClearedBeforeSeq = this.ClearedOnJoin(room),
                 };
                 added.Add(memberId);
             }
@@ -481,7 +485,7 @@ public sealed partial class InMemoryChatStore :
             MemberId? replyTargetSenderId = null;
             if (request.ReplyToMessageId is { } replyToId)
             {
-                MessageRecord? target = roomMessages.FirstOrDefault(m => m.Id == replyToId);
+                MessageRecord? target = roomMessages.FirstOrDefault(m => m.Id == replyToId && m.Kind == MessageKind.User);
                 if (target is null)
                 {
                     return Task.FromResult(new ChatStoreAppendResult { Status = ChatStoreAppendStatus.InvalidReplyTarget });

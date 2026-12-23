@@ -80,6 +80,12 @@ internal static class RoomAdministrationSql
         FOR UPDATE;
         """;
 
+    internal const string RaiseHistoryFloor = """
+        UPDATE room
+        SET history_floor_seq = GREATEST(history_floor_seq, last_seq)
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
     internal const string SetClosed = """
         UPDATE room
         SET closed_at = $3, meta_ver = meta_ver + 1

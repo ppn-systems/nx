@@ -135,9 +135,14 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
                 return Task.FromResult(AdministeredRoomChange.Refused(access));
             }
 
-            if (target!.Role == role)
+            if (!RoomAdministrationPolicy.ChangesRole(target!.Role, role))
             {
                 return Task.FromResult(new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room!.MetadataVersion });
+            }
+
+            if (role == RoomMemberRole.Owner && RoomAdministrationPolicy.RaisesHistoryFloor(room!))
+            {
+                this.RaiseHistoryFloorLocked(room!);
             }
 
             _members[(organizationId, roomId, targetId)] = target with { Role = role };
@@ -172,6 +177,13 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
             {
                 return AdministeredRoomChange.Refused(access);
             }
+
+            // The real store raises the floor in the adding transaction, which commits only when somebody is new.
+            if (RoomAdministrationPolicy.RaisesHistoryFloor(room!)
+                && memberIds.Any(id => !_members.ContainsKey((organizationId, roomId, id))))
+            {
+                this.RaiseHistoryFloorLocked(room!);
+            }
         }
 
         (IReadOnlyList<MemberId> added, IReadOnlyList<ClosedRoomInvitation> settled) = await this
@@ -182,14 +194,6 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
             if (added.Count == 0)
             {
                 return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room!.MetadataVersion };
-            }
-
-            if (RoomAdministrationPolicy.ReadsFromNowOnly(room!))
-            {
-                foreach (MemberId memberId in added)
-                {
-                    _members[(organizationId, roomId, memberId)] = _members[(organizationId, roomId, memberId)] with { ClearedBeforeSeq = room!.LastSeq };
-                }
             }
 
             return new AdministeredRoomChange
@@ -301,4 +305,8 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
         _messages[(organizationId, roomId)].Add(message);
         return message;
     }
+
+    private void RaiseHistoryFloorLocked(RoomRecord room)
+        => _historyFloors[(room.OrganizationId, room.Id)] =
+            Math.Max(_historyFloors.GetValueOrDefault((room.OrganizationId, room.Id)), room.LastSeq);
 }

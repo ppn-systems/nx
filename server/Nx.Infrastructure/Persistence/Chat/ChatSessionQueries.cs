@@ -49,7 +49,7 @@ internal static class ChatSessionQueries
         return reader.FieldCount > 0;
     }
 
-    internal static async Task<(long LastSeq, int MetadataVersion)?> LockRoomForMembershipChangeAsync(
+    internal static async Task<(long LastSeq, int MetadataVersion, bool IsClosed)?> LockRoomForMembershipChangeAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         RoomId roomId,
@@ -67,7 +67,7 @@ internal static class ChatSessionQueries
                 return null;
             }
 
-            return (reader.GetInt64(0), reader.GetInt32(1));
+            return (reader.GetInt64(0), reader.GetInt32(1), reader.GetBoolean(2));
         }
     }
 
@@ -92,9 +92,7 @@ internal static class ChatSessionQueries
 
     /// <summary>
     /// Inserts every record of <paramref name="members"/> in one statement (already-members are skipped) and returns
-    /// the records that were actually inserted, in input order. With <paramref name="historyFromNowOn"/> they read from now
-    /// on only, whatever the room's setting says. When <paramref name="settledInvitations"/> is given (an existing,
-    /// locked room), the same round trip first settles the joining members' pending invitations into it.
+    /// the records that were actually inserted, in input order.
     /// </summary>
     internal static async Task<List<MemberId>> InsertRoomMembersCoreAsync(
         OrganizationDbSession session,
@@ -102,8 +100,7 @@ internal static class ChatSessionQueries
         RoomId roomId,
         IReadOnlyList<RoomMemberRecord> members,
         CancellationToken ct,
-        List<ClosedRoomInvitation>? settledInvitations = null,
-        bool historyFromNowOn = false)
+        List<ClosedRoomInvitation>? settledInvitations = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(members);
@@ -157,7 +154,6 @@ internal static class ChatSessionQueries
             _ = insert.Parameters.Add(new NpgsqlParameter { Value = joinedSeq, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
             _ = insert.Parameters.Add(new NpgsqlParameter { Value = lastReadSeq, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
             _ = insert.Parameters.Add(new NpgsqlParameter { Value = notifyLevels, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
-            _ = insert.Parameters.AddWithValue(historyFromNowOn);
             batch.BatchCommands.Add(insert);
 
             NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
