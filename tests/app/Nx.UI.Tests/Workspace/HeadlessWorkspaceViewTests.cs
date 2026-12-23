@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -116,9 +117,8 @@ public sealed class HeadlessWorkspaceViewTests
                                 Key = Key.S,
                                 KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
                             });
-                            Pump(2);
-                            Assert.True(shell.ActiveWorkspace!.MessageComposer.Attachments.HasPendingAttachment);
-                            shell.ActiveWorkspace.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
+                            await UntilAsync(() => shell.ActiveWorkspace!.MessageComposer.Attachments.HasPendingAttachment).ConfigureAwait(true);
+                            shell.ActiveWorkspace!.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
 
                             workspaceView.RaiseEvent(new KeyEventArgs
                             {
@@ -126,8 +126,7 @@ public sealed class HeadlessWorkspaceViewTests
                                 Key = Key.A,
                                 KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
                             });
-                            Pump(2);
-                            Assert.True(shell.ActiveWorkspace.MessageComposer.Attachments.HasPendingAttachment);
+                            await UntilAsync(() => shell.ActiveWorkspace!.MessageComposer.Attachments.HasPendingAttachment).ConfigureAwait(true);
                             Assert.Equal(1, captureService!.CleanCaptureWindowCloakCount);
                             Assert.Equal(2, Directory.GetFiles(captureDir, "*.png").Length);
                             shell.ActiveWorkspace.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
@@ -478,6 +477,20 @@ public sealed class HeadlessWorkspaceViewTests
 
         _ = Directory.CreateDirectory(dir);
         frame.Save(Path.Combine(dir, fileName), new PngBitmapEncoderOptions());
+    }
+
+    // A screen capture writes a real file, so what it leaves behind is waited for, within a bound.
+    private static async Task UntilAsync(Func<bool> done)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        Pump(2);
+        while (!done() && waited.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            await Task.Delay(10).ConfigureAwait(true);
+            Pump(1);
+        }
+
+        Assert.True(done());
     }
 
     // A render tick alone does not run the posted layout and binding jobs.
