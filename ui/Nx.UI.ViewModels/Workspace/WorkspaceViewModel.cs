@@ -12,7 +12,6 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -22,6 +21,7 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Loading;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.SessionEvents;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -53,7 +53,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomListReloader _roomList;
     private readonly WorkspaceLoader _loader;
     private readonly ContactConversations _contactConversations;
-    private readonly Func<ConversationMemberItem, ConversationMemberItem>? _memberName;
+    private readonly RoomSessionEvents _roomEvents;
+    private readonly OmnichannelSessionEvents _omnichannelEvents;
+    private readonly CatalogSessionEvents _catalogEvents;
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
     public WorkspaceViewModel(
@@ -95,25 +97,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             _cache.Name = names.WithMemberName;
             _cache.RoomList.Name = names.WithMemberName;
-            _memberName = names.WithMemberName;
-            names.MemberNamesChanged += this.OnSessionMemberNamesChanged;
         }
 
-        _session.MessageReceived += this.OnSessionMessageReceived;
-        _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
-        _session.LabelsChanged += this.OnSessionLabelsChanged;
-        // Subscribed after the mute coordinator, so preferences are already merged when the rooms are applied.
-        _session.RoomPreferencesChanged += this.OnSessionRoomsSynced;
-        _session.RoomRemoved += this.OnSessionRoomRemoved;
-        _session.OmnichannelLabelsChanged += this.OnSessionOmnichannelLabelsChanged;
-        _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
-        _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
-        _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
-        _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
-        _session.ContactsChanged += this.OnSessionContactsChanged;
-        _session.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
-        _session.OmnichannelConversationGone += this.OnSessionOmnichannelConversationGone;
-        _session.OrganizationAdminChanged += this.OnSessionOrganizationAdminChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
 
         _labels = new(
@@ -287,6 +272,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _closer,
             this.ActionBanner,
             () => this.NewDirectChatModal.IsOpen = false);
+        _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
+        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener);
+        _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
         _connection = new WorkspaceConnection(
             _session,
             _dispatcher,
@@ -438,34 +426,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// </summary>
     public Task InitializeAsync(CancellationToken ct = default) => _loader.InitializeAsync(ct);
 
-    private void OnSessionOmnichannelConversationGone(Guid roomId)
-        => _dispatcher.Post(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _cache.RemoveRoom(roomId);
-            if (this.Room.ActiveRoomId == roomId)
-            {
-                _closer.CloseGone(roomId);
-            }
-            else
-            {
-                this.RefreshConversationList();
-            }
-        });
-
-    private void OnSessionOmnichannelMessagesCaughtUp(Guid roomId)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                _ = _opener.ShowCaughtUpAsync(roomId);
-            }
-        });
-
     /// <summary>Clears cached room timelines and performs a fresh synchronization from the active session.</summary>
     public async Task SyncWorkspaceAsync(CancellationToken ct = default)
     {
@@ -504,25 +464,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _opener.Dispose();
         _rateLimit?.Dispose();
         this.RemovedRoomNotice.Dispose();
-        _session.MessageReceived -= this.OnSessionMessageReceived;
-        _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
-        _session.LabelsChanged -= this.OnSessionLabelsChanged;
-        _session.RoomPreferencesChanged -= this.OnSessionRoomsSynced;
-        _session.RoomRemoved -= this.OnSessionRoomRemoved;
-        _session.OmnichannelLabelsChanged -= this.OnSessionOmnichannelLabelsChanged;
-        _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
-        _session.ChannelAccountNoticesChanged -= this.OnSessionChannelAccountNoticesChanged;
-        _session.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
-        _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
-        _session.ContactsChanged -= this.OnSessionContactsChanged;
-        _session.OmnichannelMessagesCaughtUp -= this.OnSessionOmnichannelMessagesCaughtUp;
-        _session.OmnichannelConversationGone -= this.OnSessionOmnichannelConversationGone;
-        _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
-        if (_session is IMemberNameWorkspaceSession names)
-        {
-            names.MemberNamesChanged -= this.OnSessionMemberNamesChanged;
-        }
-
+        _roomEvents.Dispose();
+        _omnichannelEvents.Dispose();
+        _catalogEvents.Dispose();
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Room.Presence.Dispose();
         this.Room.ReplyWindow.Dispose();
@@ -627,76 +571,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RefreshConversationList();
     }
 
-    private void OnSessionLabelsChanged(IReadOnlyList<ConversationLabelItem> labels)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                this.ConversationList.Labels.ApplyLabels(labels);
-            }
-        });
-
-    private void OnSessionRoomsSynced(IReadOnlyList<ConversationRoomItem> fresh)
-        => _dispatcher.Post(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            IReadOnlyList<(ConversationRoomItem? Before, ConversationRoomItem After)> changed = _cache.ApplySyncedRooms(fresh);
-            if (changed.Count == 0)
-            {
-                return;
-            }
-
-            _contactConversations.SyncStrangerFlags();
-            for (int i = 0; i < changed.Count; i++)
-            {
-                (ConversationRoomItem? before, ConversationRoomItem after) = changed[i];
-                if (before is not null && after.RoomId == this.Room.ActiveRoomId && _cache.FindRoom(after.RoomId) is { } open)
-                {
-                    this.Room.ShowRoomChange(before, open);
-                    if (before.HighlightAdminMessages != open.HighlightAdminMessages && _cache.HasLoadedMessages(open.RoomId))
-                    {
-                        this.MessageTimeline.RebuildTimeline(open);
-                    }
-                }
-            }
-
-            this.RefreshConversationList();
-        });
-
-    private void OnSessionRoomRemoved(Guid roomId, bool byThisDevice)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                _closer.DropRemoved(roomId, byThisDevice);
-            }
-        });
-
-    private void OnSessionOrganizationAdminChanged(bool isOrganizationAdmin)
-    {
-        _ = isOrganizationAdmin;
-        _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                this.Room.RoomActions.SharingBlocked.Refresh();
-            }
-        });
-    }
-
-    private void OnSessionOmnichannelLabelsChanged(IReadOnlyList<ConversationLabelItem> labels)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                this.ConversationList.OmnichannelLabels.ApplyLabels(labels);
-            }
-        });
-
     private void OnLocaleChanged()
     {
         this.ConversationList.Labels.NotifyLocaleChanged();
@@ -765,7 +639,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-
     private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms) { foreach (ConversationRoomItem r in rooms) { _cache.UpsertRoom(r); } this.RefreshConversationList(); }
 
     /// <summary>True exactly while the session is restoring or re-establishing its connection.</summary>
@@ -828,15 +701,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.Relationship.Refresh();
         this.NewDirectChatModal.Refresh();
     }
-
-    private void OnSessionContactsChanged()
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                _ = _loader.ReloadFromPushAsync();
-            }
-        });
 
     [RelayCommand]
     private async Task OpenMutualGroupAsync(Guid roomId)
@@ -913,58 +777,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             throw new RefusedException("The direct conversation was not opened.");
         }
     }
-
-    private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)
-        => _dispatcher.Post(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            this.CustomerInfo.NoteConversationPush(room.RoomId);
-            _cache.UpsertRoom(room);
-            this.RefreshConversationList();
-            if (room.RoomId == this.Room.ActiveRoomId)
-            {
-                this.Room.ApplyMarkers(room);
-                if (!this.CustomerInfo.IsEditingCustomerInfo)
-                {
-                    this.Room.ActiveRoomTitle = room.Title;
-                    this.Room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
-                    this.CustomerInfo.DetailsCustomerHandle = room.CustomerHandle;
-                }
-
-                this.CustomerInfo.OmnichannelAssignment.Apply(room);
-            }
-        });
-
-    private void OnSessionChannelAccountNoticesChanged(IReadOnlyList<ChannelAccountNoticeItem> notices)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                this.CustomerInfo.ApplyChannelAccountNotices(notices);
-            }
-        });
-
-    private void OnSessionQuickRepliesChanged(IReadOnlyList<QuickReplyTemplate> replies)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                this.MessageComposer.ApplyUpdatedQuickReplies(replies);
-            }
-        });
-
-    private void OnSessionOmnichannelPermissionsChanged(OmnichannelPermissionSet permissions)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                this.CustomerInfo.ApplyOmnichannelPermissions(permissions);
-            }
-        });
 
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
@@ -1070,64 +882,4 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             // Ignore cancellation during room teardown.
         }
     }
-
-    private void OnSessionMemberNamesChanged()
-        => _dispatcher.Post(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            this.ApplyNamesToOpenMembers();
-            IReadOnlyList<Guid> changed = _cache.ApplyMemberNames();
-            if (changed.Count == 0)
-            {
-                return;
-            }
-
-            if (_cache.FindRoom(this.Room.ActiveRoomId) is { } open && changed.Contains(open.RoomId))
-            {
-                this.MessageTimeline.RebuildTimeline(open);
-                this.MessageTimeline.SharedMedia.Rebuild(open.RoomId);
-                this.MessageComposer.RefreshQuoteAuthor();
-            }
-
-            this.RefreshConversationList();
-        });
-
-    // The member list that is open follows an erasure.
-    private void ApplyNamesToOpenMembers()
-    {
-        if (_memberName is not { } name)
-        {
-            return;
-        }
-
-        IReadOnlyList<ConversationMemberItem> held = _cache.ActiveMembers;
-        ConversationMemberItem[] named = [.. held.Select(name)];
-        if (named.Where((member, i) => !ReferenceEquals(member, held[i])).Any())
-        {
-            _cache.SetActiveMembers(named);
-            this.Room.RoomMembers.Rebuild(named, this.Room.CanManageActiveRoom);
-        }
-    }
-
-    private void OnSessionMessageReceived(ChatMessageItem message)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                this.MessageTimeline.AppendOrReplaceMessage(message.RoomId, message);
-            }
-        });
-
-    private void OnSessionRoomReadStateUpdated(Guid roomId, long lastReadSeq, int mentionCount)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                this.MessageTimeline.UpdateRoomReadStateLocal(roomId, lastReadSeq, mentionCount);
-            }
-        });
 }
