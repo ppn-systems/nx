@@ -205,6 +205,105 @@ public sealed class UnansweredSendTests
         Assert.False(row.IsKept);
     });
 
+    [Theory]
+    [InlineData(Kind.Text)]
+    [InlineData(Kind.CustomerMessage)]
+    public Task OpenDetails_FollowTheMessageThroughItsSend(Kind kind) => RunAsync(async h =>
+    {
+        Guid room = kind == Kind.Text ? s_internal : s_customer;
+        await h.OpenAsync(room).ConfigureAwait(true);
+        h.Lose(Loss.Timeout);
+        await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
+        MessageDetailsModalViewModel details = h.Vm.MessageTimeline.MessageDetails;
+        h.Rows.Single().ViewDetailsCommand.Execute(null);
+        Assert.Equal(s_loc.Get("DeliveryPillNotConfirmedLabel"), details.Status);
+
+        TaskCompletionSource<ChatMessageItem> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Reply = _ => answer.Task;
+        Task repeating = h.Rows.Single().SendAgainCommand!.PressAsync();
+        Assert.Equal(s_loc.DeliveryPillSendingLabel, details.Status);
+
+        // The stored message has another id than the row the details were opened on.
+        ChatMessageItem stored = h.Stored(h.TextSends[0].ClientMessageId, Guid.CreateVersion7(), seq: 2) with { RoomId = room };
+        answer.SetResult(stored);
+        await repeating.ConfigureAwait(true);
+        Assert.Equal(s_loc.DeliveryPillSentLabel, details.Status);
+        Assert.False(details.HasFailureReason);
+
+        if (kind == Kind.CustomerMessage)
+        {
+            h.Push(stored with { DeliveryState = MessageDeliveryState.Failed, FailureReason = MessageFailureReason.ReplyWindowClosed, ChangeSeq = 2 });
+
+            Assert.Equal(s_loc.Get("DeliveryPillFailedLabel"), details.Status);
+            Assert.Equal(s_loc.Get("DeliveryFailureReplyWindowClosed"), details.FailureReason);
+        }
+
+        Assert.True(details.IsOpen);
+    });
+
+    /// <summary>How the shown message leaves the member's view, or does not.</summary>
+    public enum Removal
+    {
+        HiddenById,
+        ClearedHistory,
+        ClearedAndNotHeld,
+        OtherRoom,
+        LaterThanTheClearing,
+    }
+
+    [Theory]
+    [InlineData(Removal.HiddenById, true)]
+    [InlineData(Removal.ClearedHistory, true)]
+    [InlineData(Removal.ClearedAndNotHeld, true)]
+    [InlineData(Removal.OtherRoom, false)]
+    [InlineData(Removal.LaterThanTheClearing, false)]
+    public Task OpenDetails_CloseAndEmptyWhenTheMessageLeavesTheView(Removal removal, bool closes) => RunAsync(async h =>
+    {
+        ChatMessageItem shown = h.Stored(Guid.CreateVersion7(), Guid.CreateVersion7(), seq: 5) with { Body = "nội dung riêng" };
+        MessageDetailsModalViewModel details = h.Vm.MessageTimeline.MessageDetails;
+        if (removal == Removal.ClearedAndNotHeld)
+        {
+            details.Show(shown);
+            Assert.Empty(h.Rows);
+        }
+        else
+        {
+            h.Push(shown);
+            h.Rows.Single().ViewDetailsCommand.Execute(null);
+        }
+
+        Assert.Equal("nội dung riêng", details.Body);
+        h.Hide(removal switch
+        {
+            Removal.HiddenById => new RoomHistoryRemoval(s_internal, 0, [shown.MessageId], null),
+            Removal.OtherRoom => new RoomHistoryRemoval(s_customer, 9, [], null),
+            Removal.LaterThanTheClearing => new RoomHistoryRemoval(s_internal, 4, [], null),
+            Removal.ClearedHistory or Removal.ClearedAndNotHeld => new RoomHistoryRemoval(s_internal, 5, [], null),
+            _ => throw new ArgumentOutOfRangeException(nameof(removal)),
+        });
+
+        Assert.Equal(!closes, details.IsOpen);
+        Assert.Equal(closes ? string.Empty : "nội dung riêng", details.Body);
+        Assert.Equal(closes ? string.Empty : "Tôi", details.SenderName);
+        Assert.Equal(closes, !details.HasStatus);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task OpenDetails_OfARecalledMessage_DropItsText() => RunAsync(async h =>
+    {
+        ChatMessageItem shown = h.Stored(Guid.CreateVersion7(), Guid.CreateVersion7(), seq: 2) with { Body = "nội dung riêng" };
+        h.Push(shown);
+        h.Rows.Single().ViewDetailsCommand.Execute(null);
+
+        h.Push(shown with { IsRecalled = true, Body = string.Empty, ModSeq = 3 });
+
+        MessageDetailsModalViewModel details = h.Vm.MessageTimeline.MessageDetails;
+        Assert.True(details.IsOpen);
+        Assert.Equal(s_loc.Get("MessageRecalledTombstone"), details.Body);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
     [Fact]
     public Task Remove_DropsTheRowOnThisDeviceOnly() => RunAsync(async h =>
     {
@@ -739,6 +838,8 @@ public sealed class UnansweredSendTests
         public Func<ChatMessageItem, Task<ChatMessageItem>> Reply { get; set; } = Task.FromResult;
 
         public IEnumerable<MessageEntryViewModel> Rows => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>();
+
+        public void Hide(RoomHistoryRemoval removal) => ((IRoomHistoryWorkspaceSession)this.Session).HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(removal);
 
         public Task OpenAsync(Guid roomId) => this.Vm.SelectRoomAsync(roomId);
 

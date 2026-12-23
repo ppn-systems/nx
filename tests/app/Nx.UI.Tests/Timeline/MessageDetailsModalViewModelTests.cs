@@ -30,6 +30,7 @@ public sealed class MessageDetailsModalViewModelTests
             SenderName = "An",
             Body = body,
             IsRecalled = recalled,
+            IsMine = true,
             DeliveryState = state,
             Attachment = attachment,
             CreatedAtUtc = s_sent,
@@ -49,10 +50,10 @@ public sealed class MessageDetailsModalViewModelTests
         Assert.Equal("An", vm.SenderName);
         Assert.Equal("Team", vm.RoomTitle);
         Assert.Equal(s_sent.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture), vm.SentAt);
-        Assert.Equal(loc.MessageStatusDelivered, vm.Status);
+        Assert.Equal(loc.DeliveryPillSentLabel, vm.Status);
         Assert.Equal("hello", vm.Body);
         Assert.Equal(nameof(MessageDetailsModalViewModel.IsOpen), raised[^1]);
-        Assert.Equal(5, raised.IndexOf(nameof(MessageDetailsModalViewModel.IsOpen)));
+        Assert.Single(raised, nameof(MessageDetailsModalViewModel.IsOpen));
     }
 
     [Fact]
@@ -79,7 +80,7 @@ public sealed class MessageDetailsModalViewModelTests
 
         vm.Show(Message(state: MessageDeliveryState.Seen));
 
-        Assert.Equal(loc.MessageStatusSeen, vm.Status);
+        Assert.Equal(loc.DeliveryPillSeenLabel, vm.Status);
     }
 
     [Fact]
