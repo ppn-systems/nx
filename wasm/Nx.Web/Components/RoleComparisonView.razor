@@ -14,7 +14,7 @@
             {
                 <label class="check" @key="role.Slug">
                     <input type="checkbox" checked="@comparison.IsShown(role.Slug)" @onchange="e => comparison.Show(role.Slug, e.Value is true)" />
-                    <span>@role.DisplayName</span>
+                    <span>@RoleText.Name(L, role)</span>
                 </label>
             }
         </div>
@@ -40,7 +40,7 @@
                         <th scope="col">@L["Roles_Permissions"]</th>
                         @foreach (var role in columns)
                         {
-                            <th scope="col" @key="role.Slug">@role.DisplayName</th>
+                            <th scope="col" @key="role.Slug">@RoleText.Name(L, role)</th>
                         }
                     </tr>
                 </thead>

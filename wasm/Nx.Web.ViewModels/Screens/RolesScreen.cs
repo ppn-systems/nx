@@ -162,6 +162,10 @@ public sealed class RolesScreen
     /// <summary>Gets the slug awaiting delete confirmation, or null.</summary>
     public string? PendingDeleteSlug { get; private set; }
 
+    /// <summary>Gets the role awaiting delete confirmation, or null.</summary>
+    public OrganizationRoleDefinitionWire? PendingDeleteRole
+        => _roles.FirstOrDefault(r => string.Equals(r.Slug, this.PendingDeleteSlug, StringComparison.Ordinal));
+
     /// <summary>Gets the localization key of the last delete error, or null.</summary>
     public string? DeleteErrorKey { get; private set; }
 
@@ -249,7 +253,7 @@ public sealed class RolesScreen
         RoleDraft draft = new()
         {
             Priority = (short)Math.Clamp(priority, 1, 254),
-            CopiedFrom = source.DisplayName,
+            CopiedFrom = source,
         };
         IReadOnlyDictionary<string, PermissionSource> held = RoleCompiler.Effective(source, _roles);
         foreach (PermissionGroup group in PermissionGroup.Arrange(held.Keys))
@@ -727,6 +731,12 @@ public sealed class RolesScreen
         if (string.IsNullOrWhiteSpace(draft.Slug) || string.IsNullOrWhiteSpace(draft.DisplayName))
         {
             return "Roles_Error_Name";
+        }
+
+        // Such a role could not be told from the system one anywhere roles are listed.
+        if (RoleNaming.IsSystemName(draft.DisplayName))
+        {
+            return "Roles_Error_SystemName";
         }
 
         // Saving a new role under a taken code would replace that role on the server.

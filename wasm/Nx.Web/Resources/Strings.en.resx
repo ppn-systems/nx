@@ -109,8 +109,6 @@
   <data name="Roles_Permissions" xml:space="preserve"><value>Permissions</value></data>
   <data name="Roles_Inherits" xml:space="preserve"><value>Inherited roles</value></data>
   <data name="Roles_System" xml:space="preserve"><value>System</value></data>
-  <data name="Roles_Edit" xml:space="preserve"><value>Edit</value></data>
-  <data name="Roles_Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Delete role {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>There are no roles.</value></data>
   <data name="Roles_EditorTitle" xml:space="preserve"><value>Custom role</value></data>
@@ -256,6 +254,7 @@
   <data name="Roles_Review_Members" xml:space="preserve"><value>Members affected: {0}</value></data>
   <data name="Roles_Review_MembersUnknown" xml:space="preserve"><value>The affected members cannot be counted.</value></data>
   <data name="Roles_Error_Name" xml:space="preserve"><value>Enter a role code and a name.</value></data>
+  <data name="Roles_Error_SystemName" xml:space="preserve"><value>A system role already has this name. Choose another one.</value></data>
   <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>This role code is already in use.</value></data>
   <data name="Roles_Error_Forbidden" xml:space="preserve"><value>The server refused: the role must rank below you and hold only permissions you have.</value></data>
   <data name="Roles_Error_Inherited" xml:space="preserve"><value>It cannot be deleted while another role inherits it.</value></data>
@@ -293,7 +292,6 @@
   <data name="Members_Never" xml:space="preserve"><value>Never</value></data>
   <data name="Members_Lock" xml:space="preserve"><value>Lock account</value></data>
   <data name="Members_Unlock" xml:space="preserve"><value>Unlock</value></data>
-  <data name="Members_Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Members_Reset" xml:space="preserve"><value>Reset password</value></data>
   <data name="Members_DeviceAction" xml:space="preserve"><value>Devices</value></data>
   <data name="Member_Title" xml:space="preserve"><value>Member</value></data>
@@ -597,8 +595,8 @@
   <data name="Channels_State_Unknown" xml:space="preserve"><value>Unknown</value></data>
   <data name="Channels_Reason_relogin" xml:space="preserve"><value>Zalo asked for a new login</value></data>
   <data name="Channels_Reason_disconnected" xml:space="preserve"><value>Disconnected on purpose</value></data>
-  <data name="Channels_Reason_listener_stopped" xml:space="preserve"><value>The message listener stopped</value></data>
-  <data name="Channels_Reason_listener_failed" xml:space="preserve"><value>The message listener failed</value></data>
+  <data name="Channels_Reason_listener_stopped" xml:space="preserve"><value>Stopped receiving messages</value></data>
+  <data name="Channels_Reason_listener_failed" xml:space="preserve"><value>Failed while receiving messages</value></data>
   <data name="Channels_Reason_session_unreadable" xml:space="preserve"><value>The saved session could not be read</value></data>
   <data name="Channels_Reason_session_expired" xml:space="preserve"><value>The Zalo session expired</value></data>
   <data name="Channels_Reason_connect_failed" xml:space="preserve"><value>Could not connect to Zalo</value></data>
@@ -645,7 +643,7 @@
   <data name="Routing_Mode_SelfClaim_Help" xml:space="preserve"><value>Conversations wait in a queue and agents in the pool claim them.</value></data>
   <data name="Routing_Mode_RoundRobin" xml:space="preserve"><value>Round robin</value></data>
   <data name="Routing_Mode_RoundRobin_Help" xml:space="preserve"><value>Assigned to each pool member in turn, by weight.</value></data>
-  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>By load (fewest unreplied conversations first)</value></data>
+  <data name="Routing_Mode_LoadBalanced" xml:space="preserve"><value>To whoever is least busy (fewest unreplied conversations)</value></data>
   <data name="Routing_Mode_LoadBalanced_Help" xml:space="preserve"><value>Assigned to the member with the fewest unreplied conversations.</value></data>
   <data name="Routing_OnlinePolicy" xml:space="preserve"><value>Online agents</value></data>
   <data name="Routing_Online_IgnoreOnline" xml:space="preserve"><value>Ignore online status</value></data>
@@ -683,7 +681,6 @@
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>A member can appear only once in the pool.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Routing settings saved.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>The cycle was restarted.</value></data>
-  <data name="Channels_Col_Actions" xml:space="preserve"><value>Actions</value></data>
   <data name="Channels_LastConnected" xml:space="preserve"><value>Last connected: {0}</value></data>
   <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>The code was scanned with a different Zalo account than the one to log in again. Use the right account and try again.</value></data>
   <data name="Channels_Manager_None" xml:space="preserve"><value>No manager yet</value></data>
@@ -792,7 +789,7 @@
   <data name="ErasedMemberName" xml:space="preserve"><value>Deleted user</value></data>
   <data name="Dsr_Title" xml:space="preserve"><value>Personal data requests</value></data>
   <data name="Dsr_Col_Kind" xml:space="preserve"><value>Request</value></data>
-  <data name="Dsr_Col_Subject" xml:space="preserve"><value>Data subject</value></data>
+  <data name="Dsr_Col_Subject" xml:space="preserve"><value>Data of</value></data>
   <data name="Dsr_Col_Requested" xml:space="preserve"><value>Requested at</value></data>
   <data name="Dsr_Col_Due" xml:space="preserve"><value>Due</value></data>
   <data name="Dsr_Col_Status" xml:space="preserve"><value>Status</value></data>
@@ -829,8 +826,8 @@
   <data name="Dsr_Erase_Confirm" xml:space="preserve"><value>Erase permanently</value></data>
   <data name="Dsr_Erase_Blocked_LegalHold" xml:space="preserve"><value>Cannot erase: the organization is under legal hold, or this member cannot be erased (last owner, already erased).</value></data>
   <data name="Dsr_Error_ExportGone" xml:space="preserve"><value>The export is no longer available. Create a new request.</value></data>
-  <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Export request queued.</value></data>
-  <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Erasure request queued.</value></data>
+  <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Export request recorded. Follow it on the Personal data requests page.</value></data>
+  <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Erasure request recorded. Follow it on the Personal data requests page.</value></data>
   <data name="Audit_Name_35" xml:space="preserve"><value>Data export requested</value></data>
   <data name="Audit_Sentence_35" xml:space="preserve"><value>requested a data export of {0}</value></data>
   <data name="Audit_Name_36" xml:space="preserve"><value>Data export generated</value></data>
@@ -956,7 +953,6 @@
   <data name="Tags_Count" xml:space="preserve"><value>{0} of {1} tags in use.</value></data>
   <data name="Tags_New" xml:space="preserve"><value>New tag</value></data>
   <data name="Tags_EditTitle" xml:space="preserve"><value>Edit tag</value></data>
-  <data name="Tags_Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Tags_Archive" xml:space="preserve"><value>Archive</value></data>
   <data name="Tags_Restore" xml:space="preserve"><value>Restore</value></data>
   <data name="Tags_Archived" xml:space="preserve"><value>Archived tags</value></data>
@@ -993,7 +989,6 @@
   <data name="QuickReplies_Count" xml:space="preserve"><value>{0} of {1} shared replies.</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>New quick reply</value></data>
   <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Edit quick reply</value></data>
-  <data name="QuickReplies_Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="QuickReplies_Search" xml:space="preserve"><value>Search shortcut, title or text</value></data>
   <data name="QuickReplies_Empty" xml:space="preserve"><value>No shared quick replies yet</value></data>
   <data name="QuickReplies_NoMatch" xml:space="preserve"><value>Nothing matches</value></data>
@@ -1004,7 +999,7 @@
   <data name="QuickReplies_Body" xml:space="preserve"><value>Text</value></data>
   <data name="QuickReplies_Body_Help" xml:space="preserve"><value>Up to {0} characters.</value></data>
   <data name="QuickReplies_Placeholders_Help" xml:space="preserve"><value>You can insert the placeholders below; only these names are accepted inside {{ }}. Check the text before sending.</value></data>
-  <data name="QuickReplies_Placeholders_NotFilled" xml:space="preserve"><value>The app does not fill in placeholders yet: the agent must replace them, or the customer sees them as written.</value></data>
+  <data name="QuickReplies_Placeholders_Filled" xml:space="preserve"><value>The app fills the placeholders when a reply is inserted into a conversation. A placeholder with no name to fill it stays as it is, and a reply to a customer that still holds one is not sent (internal notes are not checked).</value></data>
   <data name="QuickReplies_Placeholder_ContactName" xml:space="preserve"><value>the customer’s full name</value></data>
   <data name="QuickReplies_Placeholder_ContactFirstName" xml:space="preserve"><value>the customer’s given name (the last word of the name)</value></data>
   <data name="QuickReplies_Placeholder_AgentName" xml:space="preserve"><value>the name of the agent who sends</value></data>
@@ -1030,6 +1025,34 @@
   <data name="QuickReplies_Error_Invalid" xml:space="preserve"><value>The server refused it. Check the shortcut, title (up to 80), text (up to 4000) and the limit of 500 shared replies.</value></data>
   <data name="Toast_QuickReplySaved" xml:space="preserve"><value>Quick reply saved</value></data>
   <data name="Toast_QuickReplyDeleted" xml:space="preserve"><value>Quick reply deleted</value></data>
+  <data name="Common_Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Common_Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Role_System_owner" xml:space="preserve"><value>Owner</value></data>
+  <data name="Role_System_admin" xml:space="preserve"><value>Administrator</value></data>
+  <data name="Role_System_supervisor" xml:space="preserve"><value>Customer service supervisor</value></data>
+  <data name="Role_System_auditor" xml:space="preserve"><value>Auditor</value></data>
+  <data name="Role_System_omni-agent" xml:space="preserve"><value>Customer service agent</value></data>
+  <data name="Role_System_member" xml:space="preserve"><value>Member</value></data>
+  <data name="Role_System_read-only" xml:space="preserve"><value>Read only</value></data>
+  <data name="Role_System_guest" xml:space="preserve"><value>Guest</value></data>
+  <data name="Sessions_Revoke_Body" xml:space="preserve"><value>Sign out {0}? Using it again on that device needs a new sign-in.</value></data>
+  <data name="Sessions_Revoke_Current" xml:space="preserve"><value>This is the device you are using. Sign out now?</value></data>
+  <data name="Toast_SessionRevoked" xml:space="preserve"><value>Device signed out.</value></data>
+  <data name="Toast_SessionsEnded" xml:space="preserve"><value>Signed out of every device.</value></data>
+  <data name="Toast_MemberRolesSaved" xml:space="preserve"><value>Member roles saved.</value></data>
+  <data name="Toast_MemberLocked" xml:space="preserve"><value>Account locked.</value></data>
+  <data name="Toast_MemberUnlocked" xml:space="preserve"><value>Account unlocked.</value></data>
+  <data name="Toast_MemberSaved" xml:space="preserve"><value>Member details saved.</value></data>
+  <data name="Toast_PasswordReset" xml:space="preserve"><value>Password reset.</value></data>
+  <data name="Toast_RoleSaved" xml:space="preserve"><value>Role saved.</value></data>
+  <data name="Toast_UnitSaved" xml:space="preserve"><value>Unit saved.</value></data>
+  <data name="Toast_ChannelReconnecting" xml:space="preserve"><value>Reconnect requested.</value></data>
+  <data name="Toast_ChannelDisconnected" xml:space="preserve"><value>Account disconnected.</value></data>
+  <data name="Members_NoMatch" xml:space="preserve"><value>No member matches.</value></data>
+  <data name="Availability_NoAgents" xml:space="preserve"><value>There are no customer service agents yet.</value></data>
+  <data name="Units_NoMatch" xml:space="preserve"><value>No unit of this kind.</value></data>
+  <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>This unit has no members yet.</value></data>
+  <data name="UnitMembers_NoCandidates" xml:space="preserve"><value>There is nobody left to add.</value></data>
   <data name="Error_Stale" xml:space="preserve"><value>Someone else has just changed this, so nothing was changed.</value></data>
   <data name="Action_LoadPresent" xml:space="preserve"><value>Load the present state</value></data>
   <data name="Action_LoadPresent_Hint" xml:space="preserve"><value>Loading the present state replaces what you changed here.</value></data>

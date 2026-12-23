@@ -78,7 +78,7 @@
                                                 <td class="cell-num" data-label="@L["Import_Line"]">@line.Line</td>
                                                 <td class="cell-name">@line.Name</td>
                                                 <td class="cell-mail" data-label="@L["Members_Email"]">@line.Email</td>
-                                                <td data-label="@L["Members_RolesColumn"]">@string.Join(", ", line.RoleSlugs)</td>
+                                                <td data-label="@L["Members_RolesColumn"]">@RoleText.List(L, line.RoleSlugs, Import.Roles)</td>
                                                 <td data-label="@L["Import_Outcome"]">
                                                     @if (line.IsValid)
                                                     {
@@ -139,6 +139,8 @@
     [Parameter, EditorRequired] public AccountImport Import { get; set; } = default!;
 
     [Parameter] public EventCallback OnConfirm { get; set; }
+
+    protected override void OnParametersSet() => Import.RoleName = role => RoleText.Name(L, role);
 
     private async Task ReadAsync(InputFileChangeEventArgs e)
     {

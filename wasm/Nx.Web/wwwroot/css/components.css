@@ -315,7 +315,7 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 .bulk-bar { position: sticky; bottom: var(--space-3); z-index: 5; margin: var(--space-4) 0 0; gap: var(--space-2); box-shadow: var(--shadow-float); }
 .bulk-bar__count { margin-right: auto; }
 .bulk-list { margin: 0; padding-left: var(--space-5); overflow-wrap: anywhere; }
-.figure { margin: 0 0 var(--space-3); font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.progress-figure { margin: 0 0 var(--space-3); font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; }
 .progress { display: block; width: 100%; accent-color: var(--accent); }
 @media (max-width: 899.98px) {
     .shell--tabbed .bulk-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
@@ -359,7 +359,7 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 .badge--info { background: var(--info-soft); color: var(--info); }
 
 /* Dialog: centred panel; a bottom sheet on a phone. */
-.backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: var(--space-4); overflow: auto; background: var(--scrim); }
+.backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 6rem) var(--space-4) var(--space-4); overflow: auto; background: var(--scrim); }
 .dialog { display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; background: var(--surface-1); border-radius: var(--radius-lg); box-shadow: var(--shadow-float); animation: pop 200ms ease-out; }
 /* The dialog itself takes focus while its controls are disabled; it needs no ring. */
 .dialog:focus, .dialog:focus-visible { outline: none; box-shadow: var(--shadow-float); }
@@ -372,7 +372,7 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 .dialog__footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--space-5) var(--space-5); }
 
 @media (max-width: 699.98px) {
-    .backdrop { align-items: flex-end; padding: var(--space-6) 0 0; }
+    .backdrop { align-items: flex-end; padding: calc(env(safe-area-inset-top) + 6rem) 0 0; }
     .dialog { width: 100%; border-radius: var(--radius-lg) var(--radius-lg) 0 0; animation-name: sheet; }
     .dialog__footer { padding-bottom: max(var(--space-5), env(safe-area-inset-bottom)); }
     .dialog__footer .btn { flex: 1 1 auto; }
@@ -388,6 +388,10 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 .toast--success::before { background: var(--success); }
 .toast--error::before { background: var(--danger); }
 .toast__text { flex: 1 1 auto; margin: 0; }
+/* A dialog keeps its buttons at the bottom: while one is open only the newest message shows, at the top of the
+   window, in the room the backdrop keeps above the dialog. */
+body:has(.backdrop) .toast-region { top: calc(env(safe-area-inset-top) + var(--space-2)); bottom: auto; }
+body:has(.backdrop) .toast:not(:last-child) { display: none; }
 
 /* Pager / load more. */
 .pager { display: flex; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-4); }
@@ -439,6 +443,16 @@ textarea:focus { border-color: var(--accent); }
 
 @media (pointer: coarse) {
     textarea { font-size: var(--text-md) !important; }
+}
+
+/* A finger needs 44 px. Buttons, fields and menu items get it from --control-height; these do not use it. */
+@media (pointer: coarse) {
+    label.check { min-width: 44px; min-height: 44px; }
+    .brand, summary, .segmented button { min-height: 44px; }
+    .strip a { justify-content: center; min-width: 44px; }
+    /* A link that stands alone is a target of its own; the padding makes it tall enough without moving the line. */
+    .audit-person, .legal-links a { padding-block: 13px; }
+    .notice > a, .verdict-list a, main h2 > a, main p > a, table.grid td.cell-name > a { display: inline-block; padding-block: 12px; }
 }
 
 @media (forced-colors: active) {
