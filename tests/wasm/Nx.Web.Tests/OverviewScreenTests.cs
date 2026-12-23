@@ -17,6 +17,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
+using Nx.Socket.Storage;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -36,10 +37,11 @@ public sealed class OverviewScreenTests
             this.Time = new FakeTimeProvider(s_now);
             bool can(string node) => !this.Revoked.Contains(node) && set.Has(node);
             this.Channels = new ChannelAccountsScreen(() => this.Disconnected ? null : this.Replacement ?? this.Omni, can, this.Time);
-            this.Screen = new OverviewScreen(() => this.Offline ? null : this.Session.Compliance, () => this.Offline ? null : this.Session.Members, this.Channels, can, this.Time);
+            this.Screen = new OverviewScreen(() => this.Offline ? null : this.Session.Compliance, () => this.Offline ? null : this.Session.Members, () => this.Offline ? null : this.Session.Storage, this.Channels, can, this.Time);
             this.SetAccounts();
             this.SetMembers();
             this.SetRequests();
+            this.SetStorage(0, 0);
             _ = this.Session.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
                 .Returns(call => Task.FromResult(this.Audit(call.Arg<AuditLogFilter>())));
         }
@@ -74,6 +76,10 @@ public sealed class OverviewScreenTests
         public void SetMembers(params AdminMemberSnapshot[] members)
             => _ = this.Session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<AdminMemberSnapshot>)members)));
+
+        public void SetStorage(long used, long limit)
+            => _ = this.Session.Storage.GetStorageLevelAsync(Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new StorageLevelSnapshot(OpStatus.Ok, limit, used)));
 
         public void SetRequests(params DataSubjectRequestSnapshot[] requests)
             => _ = this.Session.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -135,6 +141,23 @@ public sealed class OverviewScreenTests
             ],
             f.Screen.Attention.Select(static i => (i.TextKey, i.Count.Text, i.Href)));
         Assert.Equal("2", f.Screen.SignIns.Data!.LockoutsSevenDays.Text);
+    }
+
+    [Theory]
+    [InlineData(79, 100, null)]
+    [InlineData(80, 100, "80")]
+    [InlineData(120, 100, "120")]
+    [InlineData(500, 0, null)]
+    public async Task Storage_IsListedFromEightyPercentOfTheLimit(long used, long limit, string? percent)
+    {
+        Fixture f = new();
+        f.SetStorage(used, limit);
+
+        await f.Screen.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(
+            percent is null ? [] : [("Overview_Item_Storage", percent, "storage")],
+            f.Screen.Attention.Select(static i => (i.TextKey, i.Count.Text, i.Href)));
     }
 
     [Fact]
@@ -518,7 +541,7 @@ public sealed class OverviewScreenTests
 
         Assert.Equal(OverviewVerdict.Checking, f.Screen.Verdict);
         Assert.NotNull(f.Screen.Members.Data);
-        Assert.Equal(3, changes);
+        Assert.Equal(4, changes);
         reply.SetResult((OpStatus.Ok, []));
         await load.ConfigureAwait(true);
         Assert.Equal(OverviewVerdict.InOrder, f.Screen.Verdict);

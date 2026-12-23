@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.Json;
+using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -22,6 +24,7 @@ public static class AuditDetail
     [
         "slug", "priority", "permissions", "inherits", "roles", "fields", "refusal", "requestId", "failure", "lockoutSeconds", "kind",
         "added", "removed", "roomAdded", "roomRemoved", "count", "fromSeq", "toSeq", "state", "owner", "closed",
+        "reason", "minPasswordLength", "sessionIdleDays", "sessionMaxDays", "maxDevices", "storageLimitBytes",
     ];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 
@@ -87,8 +90,8 @@ public static class AuditDetail
         {
             if (Array.IndexOf(s_hiddenKeys, property.Name) < 0)
             {
-                List<string> old = before.TryGetProperty(property.Name, out JsonElement value) ? Values(value) : [];
-                items.Add(new AuditDetailItem(property.Name, IsKnown(property.Name), Values(property.Value), old));
+                List<string> old = before.TryGetProperty(property.Name, out JsonElement value) ? Readable(property.Name, Values(value)) : [];
+                items.Add(new AuditDetailItem(property.Name, IsKnown(property.Name), Readable(property.Name, Values(property.Value)), old));
             }
         }
 
@@ -100,6 +103,12 @@ public static class AuditDetail
             }
         }
     }
+
+    // A byte count is read as a size; 0 means "none" and stays as written.
+    private static List<string> Readable(string key, List<string> values)
+        => key != "storageLimitBytes"
+            ? values
+            : values.ConvertAll(static v => long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out long bytes) && bytes > 0 ? ByteText.Format(bytes) : v);
 
     private static bool IsKnown(string key) => Array.IndexOf(s_knownKeys, key) >= 0;
 

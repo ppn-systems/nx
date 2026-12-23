@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using Nx.Domain.Identity;
 
 namespace Nx.Application.Identity;
 
@@ -36,6 +37,25 @@ internal static class AuditDetail
 
     /// <summary>Owner added by the operator's explicit setting: a fixed marker, no values.</summary>
     public static string OwnerAddedByOperator() => """{"via":"operatorAddOwner"}""";
+
+    /// <summary>Old and new storage limit in bytes; <c>0</c> is none.</summary>
+    public static string StorageLimit(long beforeBytes, long afterBytes)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteStartObject("before");
+            w.WriteNumber("storageLimitBytes", beforeBytes);
+            w.WriteEndObject();
+            w.WriteStartObject("after");
+            w.WriteNumber("storageLimitBytes", afterBytes);
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
 
     public static string RoleDeleted(string slug)
     {
@@ -162,6 +182,53 @@ internal static class AuditDetail
         }
 
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>Why the server ended a session by itself, as an integer only.</summary>
+    public static string SessionEnded(int reason)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("reason", reason);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>The changed sign-in rules only, each with its old and new number.</summary>
+    public static string SignInRules(SignInRules before, SignInRules after)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            WriteChanged(w, "before", before, after);
+            WriteChanged(w, "after", after, before);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    private static void WriteChanged(Utf8JsonWriter w, string name, SignInRules values, SignInRules other)
+    {
+        w.WriteStartObject(name);
+        WriteIfChanged(w, "minPasswordLength", values.MinPasswordLength, other.MinPasswordLength);
+        WriteIfChanged(w, "sessionIdleDays", values.SessionIdleDays, other.SessionIdleDays);
+        WriteIfChanged(w, "sessionMaxDays", values.SessionMaxDays, other.SessionMaxDays);
+        WriteIfChanged(w, "maxDevices", values.MaxDevices, other.MaxDevices);
+        w.WriteEndObject();
+    }
+
+    private static void WriteIfChanged(Utf8JsonWriter w, string name, int value, int other)
+    {
+        if (value != other)
+        {
+            w.WriteNumber(name, value);
+        }
     }
 
     private static void WriteStrings(Utf8JsonWriter w, string name, IReadOnlyList<string> values)

@@ -19,6 +19,7 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Contacts;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;
@@ -341,6 +342,35 @@ public sealed class ComposerRoomAttachmentTests
 
         Assert.Equal(s_customer, h.Vm.Room.ActiveRoomId);
         await h.Presence.Received(1).SendTypingAsync(s_internal, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task AStorageFullRefusal_IsSaidByTheFilesHeldBehindIt() => RunAsync(async h =>
+    {
+        ChatMessageItem refused = new()
+        {
+            MessageId = Guid.CreateVersion7(),
+            RoomId = s_internal,
+            RoomSeq = 2,
+            SenderId = Guid.CreateVersion7(),
+            SenderName = "Tôi",
+            Body = "a.pdf",
+            CreatedAtUtc = s_now,
+            DeliveryState = MessageDeliveryState.Failed,
+            IsRefusalTransient = true,
+            FailureReason = MessageFailureReason.StorageFull,
+        };
+        _ = h.Session.SendAttachmentMessageAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(refused with { ClientMessageId = call.ArgAt<Guid>(1) }));
+        await h.PickFileAsync("a.pdf").ConfigureAwait(true);
+        await h.PickFileAsync("b.pdf").ConfigureAwait(true);
+
+        await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(
+            [MessageFailureReason.StorageFull, MessageFailureReason.StorageFull],
+            h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(m => m.Message).Where(m => m.DeliveryState == MessageDeliveryState.Failed).Select(m => m.FailureReason));
     });
 
     private static async Task RunAsync(Func<Harness, Task> body)

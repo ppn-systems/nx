@@ -165,7 +165,7 @@ public sealed class OrganizationSettingsScreenTests
 
         string[] shown = [.. NavItem.For(withNode.Has).Select(i => i.Href)];
 
-        Assert.Equal(["overview", "units", "settings", "channels", "sessions"], shown);
+        Assert.Equal(["overview", "units", "settings", "storage", "channels", "sessions"], shown);
         Assert.DoesNotContain(NavItem.For(without.Has), i => i.Href == "settings");
     }
 

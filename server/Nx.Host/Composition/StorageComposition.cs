@@ -48,6 +48,7 @@ internal static class StorageComposition
             s_storageVerificationOff(logger, null);
         }
 
+        StorageQuota quota = new(stores.StorageUsage, TimeProvider.System, options.StorageCeilingBytes);
         Nx.Abstractions.Storage.IStorageService storageService = storageSigner is null
             ? new UnavailableStorageService()
             : new StorageService(
@@ -59,7 +60,8 @@ internal static class StorageComposition
                 TimeProvider.System,
                 options.SidecarPublicUrl,
                 OmnichannelComposition.CreateMediaAccess(stores.Omnichannel, stores.Routing),
-                storageInspector);
+                storageInspector,
+                quota);
         Nx.Abstractions.Storage.IStoredObjectWriter storageWriter = storageSigner is not null && !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
             ? new SidecarStoredObjectWriter(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
             : new UnavailableStoredObjectWriter();
@@ -67,6 +69,7 @@ internal static class StorageComposition
         {
             Inspector = storageInspector,
             Service = storageService,
+            Usage = new StorageUsageService(stores.StorageUsage, quota, TimeProvider.System),
             Writer = storageWriter,
         };
     }

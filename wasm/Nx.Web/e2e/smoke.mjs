@@ -130,6 +130,38 @@ function psqlScalar(pg, database, sql) {
     return run('psql', ['-h', '127.0.0.1', '-p', String(pg.port), '-U', pg.user, '-d', database, '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-c', sql]).trim();
 }
 
+// Storage use (prompt 525): stored files are written straight into the database (about 4.3 GB in all), with a public
+// room whose name the owner may read and a private one the owner is not in.
+function seedStorage(pg) {
+    psql(pg, 'nx_admin_smoke', `
+        WITH owner AS (SELECT organization_id, id FROM member WHERE email_normalized = '${OWNER_EMAIL}'),
+             room_rows AS (
+                 INSERT INTO room (organization_id, id, kind, name, created_by)
+                 SELECT organization_id, r.id::uuid, r.kind, r.name, owner.id FROM owner,
+                     (VALUES ('01930000-0000-7000-8000-0000000052a1', 2, 'Thông báo toàn trường'),
+                             ('01930000-0000-7000-8000-0000000052a2', 3, 'Họp kín ban giám hiệu')) AS r(id, kind, name)
+                 RETURNING id)
+        INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key,
+                                    original_file_name, content_type, size_bytes, status, created_at)
+        SELECT organization_id, gen_random_uuid(), CASE WHEN f.purpose = 5 THEN NULL ELSE owner.id END, f.room::uuid,
+               f.purpose, 'smoke-525/' || f.n, 'f', 'application/pdf', f.mb * 1048576::bigint, f.status,
+               now() - f.months * interval '1 month'
+        FROM owner, (VALUES
+            (1, 4, '01930000-0000-7000-8000-0000000052a1', 1900, 2, 0),
+            (2, 4, '01930000-0000-7000-8000-0000000052a2', 700, 2, 1),
+            (3, 4, NULL, 300, 2, 2),
+            (4, 5, NULL, 900, 2, 3),
+            (5, 6, NULL, 500, 2, 1),
+            (6, 1, NULL, 4, 2, 5),
+            (7, 4, NULL, 100, 3, 4)) AS f(n, purpose, room, mb, status, months)`);
+}
+
+function clearStorage(pg) {
+    psql(pg, 'nx_admin_smoke', `DELETE FROM storage_object WHERE object_key LIKE 'smoke-525/%';
+        DELETE FROM room WHERE id IN ('01930000-0000-7000-8000-0000000052a1', '01930000-0000-7000-8000-0000000052a2');
+        UPDATE organization SET storage_limit_bytes = NULL`);
+}
+
 function crc32(buffer) {
     let crc = 0xffffffff;
     for (const byte of buffer) {
@@ -2148,6 +2180,77 @@ async function main() {
             await page.waitForSelector('#settings-chat-receipts', { timeout: 60000 });
             check('the chat privacy switch keeps its new value after reload', (await page.locator('#settings-chat-receipts').isChecked()) === !before);
             await awaitOwnToast(page, () => page.locator('#settings-chat-receipts').setChecked(before));
+
+            // Sign-in rules (prompt 522): a longer password is saved at once, a device limit only after the confirmation.
+            const shootRules = async name => {
+                if (!process.env.NX_SMOKE_SHOTS) { return; }
+                mkdirSync(process.env.NX_SMOKE_SHOTS, { recursive: true });
+                for (const colorScheme of ['light', 'dark']) {
+                    for (const width of [1280, 400]) {
+                        await page.emulateMedia({ colorScheme });
+                        await page.setViewportSize({ width, height: 1400 });
+                        await sleep(300);
+                        check(`${name} ${colorScheme} ${width}px has no horizontal overflow`,
+                            await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+                        await page.screenshot({ path: join(process.env.NX_SMOKE_SHOTS, `${name}-${colorScheme}-${width}.png`) });
+                    }
+                }
+                await page.emulateMedia({ colorScheme: null });
+                await page.setViewportSize({ width: 1280, height: 800 });
+            };
+            await page.waitForSelector('#sr-password');
+            await shootRules('sign-in-rules');
+            await page.fill('#sr-password', '12');
+            await page.locator('#sr-password').blur();
+            await page.click('#sr-save');
+            await page.waitForFunction(() => document.getElementById('sr-save')?.disabled === true, null, { timeout: 15000 });
+            await page.reload();
+            await page.waitForSelector('#sr-password', { timeout: 60000 });
+            check('the changed sign-in rule is still there after reload', (await page.inputValue('#sr-password')) === '12');
+            await page.selectOption('#sr-devices', '5');
+            await page.click('#sr-save');
+            await page.waitForSelector('#sr-confirm');
+            check('a device limit is confirmed before it is saved', true);
+            await shootRules('sign-in-rules-confirm');
+            await page.click('#sr-confirm');
+            await page.waitForSelector('#sr-confirm', { state: 'detached', timeout: 15000 });
+            await page.reload();
+            await page.waitForSelector('#sr-devices', { timeout: 60000 });
+            check('the confirmed device limit is still there after reload', (await page.inputValue('#sr-devices')) === '5');
+            await page.fill('#sr-password', '8');
+            await page.locator('#sr-password').blur();
+            await page.selectOption('#sr-devices', '0');
+            await page.click('#sr-save');
+            await page.waitForFunction(() => document.getElementById('sr-save')?.disabled === true, null, { timeout: 15000 });
+            await page.click('nav a[href="members"]');
+            await page.waitForSelector('#members-table');
+        }
+
+        // ---- Storage use and limit (prompt 525).
+        {
+            seedStorage(pg);
+            await page.click('nav a[href="settings"]');
+            await page.click('.strip a[href="storage"]');
+            await page.waitForSelector('#storage-total', { timeout: 30000 });
+            const rooms = await page.locator('#storage-rooms').innerText();
+            check('storage names a public room and folds a private one the owner is not in into the other rooms',
+                rooms.includes('Thông báo toàn trường') && !(await page.content()).includes('Họp kín'), rooms);
+            check('storage shows no warning without a limit', (await page.locator('#storage-warning').count()) === 0);
+            await page.fill('#storage-limit-input', '5');
+            await page.click('#storage-limit-save');
+            await page.waitForSelector('#storage-warning', { timeout: 15000 });
+            check('a limit of 5 GB over 4,3 GB of files warns', (await page.locator('#storage-total').innerText()).includes('5 GB'));
+            await page.click('nav a[href="overview"]');
+            await page.waitForSelector('#overview-storage', { timeout: 30000 });
+            check('the overview shows the storage warning', (await page.locator('a[href="storage"]').count()) > 0);
+            await page.click('nav a[href="settings"]');
+            await page.click('.strip a[href="storage"]');
+            await page.waitForSelector('#storage-limit-input');
+            await page.fill('#storage-limit-input', '');
+            await page.click('#storage-limit-save');
+            await page.waitForSelector('#storage-warning', { state: 'detached', timeout: 15000 });
+            check('an emptied limit is no limit', true);
+            clearStorage(pg);
             await page.click('nav a[href="members"]');
             await page.waitForSelector('#members-table');
         }
@@ -2382,6 +2485,8 @@ async function main() {
             const dir = process.env.NX_SMOKE_SHOTS;
             mkdirSync(dir, { recursive: true });
             insertDevices(pg, 'smoke.member@acme.test', ['Điện thoại của Smoke', 'Máy tính phòng giáo vụ']);
+            seedStorage(pg);
+            psql(pg, 'nx_admin_smoke', `UPDATE organization SET storage_limit_bytes = 5 * 1073741824::bigint`);
             for (const scheme of ['light', 'dark']) {
                 for (const [label, width, height] of [['wide', 1280, 800], ['narrow', 400, 800], ['edge899', 899, 800], ['edge900', 900, 800], ['tiny360', 360, 700]]) {
                     const shotContext = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, viewport: { width, height } });
@@ -2399,6 +2504,13 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-availability.png`), fullPage: true });
                     const sideways = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name}: the availability page does not scroll sideways`, sideways <= 0, `${sideways}px`);
+                    await shot.click('nav a[href="settings"]');
+                    await shot.click('.strip a[href="storage"]');
+                    await shot.waitForSelector('#storage-rooms', { timeout: 30000 });
+                    await sleep(400);
+                    await shot.screenshot({ path: join(dir, `${name}-storage.png`), fullPage: true });
+                    const storageOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    check(`${name} storage: no horizontal page overflow`, storageOverflow <= 0, `overflow ${storageOverflow}px`);
                     for (const route of ['overview', 'members', 'roles', 'settings', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);

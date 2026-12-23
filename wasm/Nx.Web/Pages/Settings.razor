@@ -8,6 +8,7 @@
     <h1>@L["Settings_Title"]</h1>
 </div>
 
+<div class="stack stack--lg">
 <div class="stack">
 @if (_screen.CanManage)
 {
@@ -43,23 +44,88 @@
 </div>
 </div>
 
+<section class="card stack" aria-labelledby="sr-title">
+    <h2 id="sr-title">@L["SignInRules_Title"]</h2>
+    @if (_rules.IsLoaded)
+    {
+        <form @onsubmit="SubmitRulesAsync" @onsubmit:preventDefault novalidate>
+            <div class="field">
+                <label class="field__label" for="sr-password">@L["SignInRules_Password"]</label>
+                <input id="sr-password" type="number" inputmode="numeric" min="@SignInRulesScreen.LowestPasswordLength" max="@SignInRulesScreen.HighestPasswordLength" disabled="@(!_rules.CanManage)" @bind="_rules.MinPasswordLength" aria-describedby="sr-password-help" />
+                <p class="field__help" id="sr-password-help">@L["SignInRules_Password_Help"]</p>
+            </div>
+            <div class="field">
+                <label class="field__label" for="sr-idle">@L["SignInRules_Idle"]</label>
+                <input id="sr-idle" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestIdleDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionIdleDays" aria-describedby="sr-idle-help" />
+                <p class="field__help" id="sr-idle-help">@L["SignInRules_Idle_Help"]</p>
+            </div>
+            <div class="field">
+                <label class="field__label" for="sr-max">@L["SignInRules_Max"]</label>
+                <input id="sr-max" type="number" inputmode="numeric" min="1" max="@SignInRulesScreen.HighestMaxDays" disabled="@(!_rules.CanManage)" @bind="_rules.SessionMaxDays" aria-describedby="sr-max-help" />
+                <p class="field__help" id="sr-max-help">@L["SignInRules_Max_Help"]</p>
+            </div>
+            <div class="field">
+                <label class="field__label" for="sr-devices">@L["SignInRules_Devices"]</label>
+                <select id="sr-devices" disabled="@(!_rules.CanManage)" @bind="_rules.MaxDevices" aria-describedby="sr-devices-help">
+                    <option value="0">@L["SignInRules_Devices_NoLimit"]</option>
+                    @for (int i = 1; i <= SignInRulesScreen.HighestDevices; i++)
+                    {
+                        <option value="@i">@i</option>
+                    }
+                </select>
+                <p class="field__help" id="sr-devices-help">@L["SignInRules_Devices_Help"]</p>
+            </div>
+            @if (_rules.SaveErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_rules.SaveErrorKey]</p>
+            }
+            @if (_rules.CanManage)
+            {
+                <button id="sr-save" type="submit" class="@("btn btn--primary" + (_rules.IsBusy ? " is-loading" : string.Empty))" disabled="@(_rules.IsBusy || !_rules.IsChanged)" aria-busy="@(_rules.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            }
+        </form>
+    }
+    else
+    {
+        <ListState IsLoading="_rules.LoadErrorKey is null" SkeletonRows="3" ErrorKey="@_rules.LoadErrorKey" OnRetry="ReloadAsync" />
+    }
+</section>
+</div>
+
+@if (_rules.IsConfirming)
+{
+    <ConfirmDialog Title="@L["SignInRules_Confirm_Title"]" TitleId="sr-confirm-title" Message="@WarningText()" ConfirmId="sr-confirm"
+                   ConfirmText="@L["Common_Save"]" IsBusy="_rules.IsBusy" OnConfirm="ConfirmRulesAsync" OnCancel="_rules.Cancel" />
+}
+
 @code {
     private OrganizationSettingsScreen _screen = default!;
+    private SignInRulesScreen _rules = default!;
     private int _renderVersion;
 
     // What is typed and not yet saved; null shows the organization's current name, whoever changed it last.
     private string? _name;
 
-    protected override Task ReloadAsync() => _screen.LoadAsync();
+    // A reload would replace what was typed and not saved yet.
+    protected override bool CanReload => !_rules.IsChanged;
+
+    protected override async Task ReloadAsync()
+    {
+        await _screen.LoadAsync();
+        await _rules.LoadAsync();
+    }
 
     protected override async Task OnInitializedAsync()
     {
         _screen = new OrganizationSettingsScreen(() => Session.Settings, Session.Can, Session.ApplyOrganizationName);
+        _rules = new SignInRulesScreen(() => Session.Settings, Session.Can);
         await _screen.LoadAsync();
+        await _rules.LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("settings", _screen.IsBusy || _screen.IsRenaming || _name is not null);
+        => await Updates.SetBusyAsync("settings", _screen.IsBusy || _screen.IsRenaming || _name is not null || _rules.IsBusy || _rules.IsChanged);
+
 
     private void OnNameInput(ChangeEventArgs e) => _name = e.Value as string ?? string.Empty;
 
@@ -77,6 +143,22 @@
             Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
         }
     }
+
+
+    private async Task SubmitRulesAsync() => Saved(await _rules.SubmitAsync());
+
+    private async Task ConfirmRulesAsync() => Saved(await _rules.ConfirmAsync());
+
+    private void Saved(bool saved)
+    {
+        if (saved)
+        {
+            Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
+        }
+    }
+
+    private string WarningText() => string.Join(' ', _rules.Warnings.Select(w => string.Format(
+        System.Globalization.CultureInfo.CurrentCulture, L[w.Key].Value, w.Value)));
 
     private async Task OnChatReceiptsChanged(ChangeEventArgs e)
     {

@@ -10,6 +10,19 @@ using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Persistence.Identity;
 
+/// <summary>Outcome of <see cref="IOrganizationStore.SetSignInRulesAsync"/>.</summary>
+public enum SignInRulesWrite
+{
+    /// <summary>The rules are stored, or already were these.</summary>
+    Saved,
+
+    /// <summary>The rules changed since the caller read them.</summary>
+    Stale,
+
+    /// <summary>The organization does not exist.</summary>
+    NotFound,
+}
+
 /// <summary>
 /// Segregated persistence port for organization tenant lookup and registration.
 /// </summary>
@@ -35,6 +48,19 @@ public interface IOrganizationStore
     Task<SessionResumeSnapshot?> LoadSessionResumeSnapshotAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Stores <paramref name="rules"/> when the stored version still is <paramref name="expectedVersion"/>, and in the
+    /// same transaction moves the stored end times of the organization's sessions forward to what the rules allow and
+    /// writes <paramref name="audit"/> with the replaced and the new rules. A later, longer rule moves nothing back.
+    /// Returns <see cref="SignInRulesWrite.Stale"/> when the version differs and writes nothing.
+    /// </summary>
+    Task<SignInRulesWrite> SetSignInRulesAsync(
+        OrganizationId organizationId,
+        SignInRules rules,
+        int expectedVersion,
+        Func<SignInRules, AuditLogEntry> audit,
         CancellationToken ct = default);
 
     /// <summary>

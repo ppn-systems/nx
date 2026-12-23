@@ -75,7 +75,7 @@ public sealed class StorageAndManagementTests
             _identityStore,
             _ticketSigner,
             _time,
-            "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+            "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
 
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         RequestContext malloryCtx = CreateContext(_organizationB, _malloryB, OrganizationRole.Owner, 201);
@@ -116,7 +116,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task StorageService_RequestDownload_DataExportPurpose_IsNotFound()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         StorageObjectId id = StorageObjectId.NewVersion7();
         await _storageStore.CreatePendingObjectAsync(
@@ -144,7 +144,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task StorageService_RequestUpload_DataExportPurpose_IsInvalid()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
@@ -165,7 +165,7 @@ public sealed class StorageAndManagementTests
             _identityStore,
             _realtime,
             _time,
-            _storageStore, new InMemoryPushDeviceRegistry());
+            _storageStore, new InMemoryPushDeviceRegistry(), _identityStore);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         UpdateOwnProfileCommand cmd = new()
@@ -302,7 +302,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task MemberAccountService_RejectsOmniMediaAsAvatarOrCover()
     {
-        MemberAccountService accounts = new(_identityStore, _identityStore, _identityStore, _identityStore, _realtime, _time, _storageStore, new InMemoryPushDeviceRegistry());
+        MemberAccountService accounts = new(_identityStore, _identityStore, _identityStore, _identityStore, _realtime, _time, _storageStore, new InMemoryPushDeviceRegistry(), _identityStore);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
 
@@ -348,7 +348,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task StorageService_OmniMediaUpload_IsRefusedForEveryone()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
@@ -363,7 +363,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task StorageService_RoomlessChatAttachment_RequiresTheOmnichannelHandlePermission()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null);
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota());
         RequestObjectUploadCommand command = new() { Purpose = StorageObjectPurpose.ChatAttachment, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 };
 
         RequestObjectUploadOutcome allowed = await storage
@@ -395,7 +395,7 @@ public sealed class StorageAndManagementTests
             resetCycle: false,
             _alice).ConfigureAwait(true);
         StorageService storage = new(
-            _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, routing), null);
+            _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, routing), null, TestDependencies.Quota());
         MemberId stranger = MemberId.NewVersion7();
         this.SeedMember(_organizationA, stranger, "Stranger", OrganizationRole.Member);
 
@@ -424,7 +424,7 @@ public sealed class StorageAndManagementTests
         StorageObjectId orphan = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(orphan));
         StorageService storage = new(
-            _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni, _time)), null);
+            _storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni, _time)), null, TestDependencies.Quota());
 
         RequestObjectDownloadOutcome outcome = await storage
             .RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)

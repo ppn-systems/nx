@@ -68,6 +68,12 @@ internal sealed class HostOptions
 
     public string? StorageTicketSecret { get; init; }
 
+    /// <summary>Name of the operator's ceiling for every organization's storage.</summary>
+    internal const string StorageCeilingVariable = "NX_STORAGE_CEILING_GB";
+
+    /// <summary>Gets the operator's storage ceiling in bytes, or <see langword="null"/> when off.</summary>
+    public long? StorageCeilingBytes { get; init; }
+
     /// <summary>Base64 of the 32-byte master key protecting stored Facebook Page tokens (<c>NX_PAGE_TOKEN_KEY</c>); never logged.</summary>
     public string? PageTokenKey { get; init; }
 
@@ -148,6 +154,7 @@ internal sealed class HostOptions
             SidecarPublicUrl = ReadOptional("NX_SIDECAR_PUBLIC_URL") ?? "http://localhost:57301",
             SidecarInternalUrl = ReadOptional("NX_SIDECAR_INTERNAL_URL"),
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
+            StorageCeilingBytes = ParseStorageCeiling(ReadOptional(StorageCeilingVariable)),
             PageTokenKey = ReadOptional("NX_PAGE_TOKEN_KEY"),
             ChannelProxyKey = ReadOptional("NX_CHANNEL_PROXY_KEY"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
@@ -158,6 +165,23 @@ internal sealed class HostOptions
             ResumeMaxConcurrent = ResumeAdmissionSizing.ParseOverride(ReadOptional(ResumeAdmissionSizing.OverrideVariable)),
             Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable), ReadOptional(ThrottlingOptions.RateLimitAggregateMultiplierVariable)),
         };
+    }
+
+    /// <summary>Whole gigabytes (1 GB = 1,073,741,824 bytes); unset, empty or <c>0</c> is off.</summary>
+    /// <exception cref="InvalidOperationException">The value is not a whole number from 0 to 1,000,000,000.</exception>
+    internal static long? ParseStorageCeiling(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        if (!long.TryParse(raw.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long gigabytes) || gigabytes > 1_000_000_000)
+        {
+            throw new InvalidOperationException($"Invalid {StorageCeilingVariable}: use a whole number of gigabytes, or 0.");
+        }
+
+        return gigabytes == 0 ? null : gigabytes * (1L << 30);
     }
 
     /// <summary>Unset or empty is off.</summary>

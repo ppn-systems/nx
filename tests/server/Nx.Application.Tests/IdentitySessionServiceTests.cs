@@ -232,7 +232,7 @@ public sealed class IdentitySessionServiceTests
             10UL,
             CancellationToken.None);
 
-        OpStatus changeStatus = await harness.Accounts.ChangeOwnPasswordAsync(
+        (OpStatus changeStatus, _) = await harness.Accounts.ChangeOwnPasswordAsync(
             currentContext,
             new ChangeOwnPasswordCommand
             {
@@ -259,7 +259,7 @@ public sealed class IdentitySessionServiceTests
         TestHarness harness = new(s_now);
         RequestContext context = await DisabledMemberContextAsync(harness, "disabled-password");
 
-        OpStatus status = await harness.Accounts.ChangeOwnPasswordAsync(
+        (OpStatus status, _) = await harness.Accounts.ChangeOwnPasswordAsync(
             context,
             new ChangeOwnPasswordCommand
             {
@@ -347,7 +347,7 @@ public sealed class IdentitySessionServiceTests
             this.Time = new FakeTimeProvider(start);
             ConnectionAuthThrottle authThrottle = new();
             MemberPermissionResolver permissionResolver = new(this.Store, this.Store, this.Store, this.Realtime, this.Time);
-            this.Accounts = new MemberAccountService(this.Store, this.Store, this.Store, this.Store, this.Realtime, this.Time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+            this.Accounts = new MemberAccountService(this.Store, this.Store, this.Store, this.Store, this.Realtime, this.Time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), this.Store);
             this.Service = new IdentitySessionService(
                 this.Store,
                 this.Store,

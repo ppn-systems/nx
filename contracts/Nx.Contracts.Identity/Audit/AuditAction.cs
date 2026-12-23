@@ -194,6 +194,9 @@ public enum AuditAction : byte
     /// <summary>An administrator opened the member list of a private channel.</summary>
     PrivateRoomMembersViewed = 67,
 
+    /// <summary>The organization's storage limit was set, changed or removed.</summary>
+    StorageLimitChanged = 68,
+
     /// <summary>The organization was renamed (the row carries no name).</summary>
     OrganizationRenamed = 69,
 
@@ -208,4 +211,7 @@ public enum AuditAction : byte
 
     /// <summary>An announcement was ended or withdrawn.</summary>
     AnnouncementEnded = 73,
+
+    /// <summary>An administrator changed the organization's sign-in rules.</summary>
+    SignInRulesChanged = 74,
 }

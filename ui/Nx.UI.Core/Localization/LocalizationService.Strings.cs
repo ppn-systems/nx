@@ -2000,6 +2000,9 @@ public sealed partial class LocalizationService
     /// <summary>Gets the <c>AttachmentSaveFailedNotice</c> text.</summary>
     public string AttachmentSaveFailedNotice => this.Get(nameof(this.AttachmentSaveFailedNotice));
 
+    /// <summary>Gets the <c>DeliveryFailureStorageFull</c> text.</summary>
+    public string DeliveryFailureStorageFull => this.Get(nameof(this.DeliveryFailureStorageFull));
+
     /// <summary>Gets the <c>AttachmentOpenFailedNotice</c> text.</summary>
     public string AttachmentOpenFailedNotice => this.Get(nameof(this.AttachmentOpenFailedNotice));
 

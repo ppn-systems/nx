@@ -63,7 +63,7 @@ internal sealed class KeptMessages
         else
         {
             // Another attempt changes what became of the message, never what it says or when it was written.
-            row = _kept[idx].Row with { DeliveryState = result.DeliveryState, IsRefusalTransient = result.IsRefusalTransient };
+            row = _kept[idx].Row with { DeliveryState = result.DeliveryState, IsRefusalTransient = result.IsRefusalTransient, FailureReason = result.FailureReason };
             _kept[idx] = _kept[idx] with { Row = row };
         }
 

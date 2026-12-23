@@ -29,4 +29,7 @@ public enum MessageFailureReason
 
     /// <summary>Any other failure, or one this app does not know.</summary>
     Other = 7,
+
+    /// <summary>The upload was refused because the organization's storage limit is reached.</summary>
+    StorageFull = 8,
 }

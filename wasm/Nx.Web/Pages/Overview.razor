@@ -77,6 +77,20 @@
     </section>
 }
 
+@if (_screen.Storage.IsShown)
+{
+    <section id="overview-storage" class="card">
+        <h2><a href="storage">@L["Nav_Storage"]</a></h2>
+        @if (_screen.Storage.Data is { } storage)
+        {
+            <p>@(storage.LimitBytes > 0
+                    ? string.Format(CultureInfo.CurrentCulture, L["Storage_UsedOfLimit"].Value, ByteText.Format(storage.UsedBytes), ByteText.Format(storage.LimitBytes))
+                    : string.Format(CultureInfo.CurrentCulture, L["Storage_UsedNoLimit"].Value, ByteText.Format(storage.UsedBytes)))</p>
+        }
+        <OverviewStatus HasData="_screen.Storage.Data is not null" IsLoading="_screen.Storage.IsLoading" ErrorKey="@_screen.Storage.ErrorKey" OnRetry="() => _screen.Storage.LoadAsync()" />
+    </section>
+}
+
 @if (_screen.Members.IsShown)
 {
     <section id="overview-members" class="card">
@@ -162,7 +176,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new OverviewScreen(() => Session.Compliance, () => Session.Members, Channels, Session.Can, Time);
+        _screen = new OverviewScreen(() => Session.Compliance, () => Session.Members, () => Session.Storage, Channels, Session.Can, Time);
         _screen.Changed += OnDataChanged;
         Channels.Changed += OnDataChanged;
         Session.Changed += OnRightsMayHaveChanged;

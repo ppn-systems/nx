@@ -42,7 +42,7 @@ public interface IDeviceSessionSocketClient
         CancellationToken ct = default);
 
     /// <summary>Changes the caller's own password.</summary>
-    Task<OpStatus> ChangeOwnPasswordAsync(
+    Task<PasswordWriteSnapshot> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
         bool revokeOtherSessions = false,

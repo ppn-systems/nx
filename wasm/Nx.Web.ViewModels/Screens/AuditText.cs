@@ -69,8 +69,10 @@ public static class AuditText
         AuditAction.EgressProxyChanged,
         AuditAction.EgressProxyDeleted,
         AuditAction.ChannelAccountProxyChanged,
+        AuditAction.StorageLimitChanged,
         AuditAction.OrganizationRenamed,
         AuditAction.OrganizationLogoChanged,
+        AuditAction.SignInRulesChanged,
         AuditAction.RoomRoleChangedByAdministrator,
         AuditAction.RoomMemberAddedByAdministrator,
         AuditAction.RoomMemberRemovedByAdministrator,
@@ -85,6 +87,7 @@ public static class AuditText
     [
         AuditAction.SessionRevoked, AuditAction.TokenReuseDetected, AuditAction.PasswordChanged, AuditAction.PasswordResetByAdmin,
         AuditAction.PasswordSignInFailed, AuditAction.SignInLockedOut, AuditAction.SessionTokenReissued,
+        AuditAction.SignInRulesChanged,
     ];
 
     private static readonly AuditAction[] s_access =
@@ -109,7 +112,7 @@ public static class AuditText
         AuditAction.DataSubjectRequestBlocked, AuditAction.DataSubjectErasureRequested, AuditAction.GroupSenderErased,
         AuditAction.FriendLookupStarted, AuditAction.ChatMessageRemovedByModerator, AuditAction.TagCreated, AuditAction.TagChanged,
         AuditAction.TagArchived, AuditAction.TagRestored, AuditAction.QuickReplyCreated, AuditAction.QuickReplyChanged,
-        AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.AnnouncementCreated,
+        AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.StorageLimitChanged, AuditAction.AnnouncementCreated,
         AuditAction.AnnouncementChanged, AuditAction.AnnouncementEnded,
     ];
 
@@ -145,6 +148,8 @@ public static class AuditText
         // A role held or inherited is stored as its code; a system role has a name of its own.
         "roles" or "inherits" => RoleNaming.SystemKey(value),
         "refusal" => RefusalKey(value),
+        "reason" => value == "8" ? "Audit_SessionReason_8" : null,
+        "maxDevices" => value == "0" ? "SignInRules_Devices_NoLimit" : null,
         "failure" => FailureKey(value),
         "state" => AvailabilityKey(value),
         "owner" or "closed" => YesNoKey(value),

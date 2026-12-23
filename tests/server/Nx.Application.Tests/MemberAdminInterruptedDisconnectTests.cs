@@ -142,7 +142,7 @@ public sealed class MemberAdminInterruptedDisconnectTests
                     IdleExpiresAt = s_now.AddDays(30),
                     AbsoluteExpiresAt = s_now.AddDays(90),
                 },
-                AuditLogEntry.Create(organization, target, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: target)).ConfigureAwait(false);
+                AuditLogEntry.Create(organization, target, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: target), [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false);
 
             CommitHookStore administration = new(store);
             OneConnection realtime = new();
@@ -163,16 +163,16 @@ public sealed class MemberAdminInterruptedDisconnectTests
                     1UL,
                     CancellationToken.None),
                 _service = new MemberAdminService(
-                    store, administration, store, resolver, realtime, time, push ?? new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore()),
+                    store, administration, store, resolver, realtime, time, push ?? new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore(), store),
                 Store = administration,
                 Realtime = realtime,
             };
         }
 
-        public Task<OpStatus> ActAsync(bool disable, CancellationToken ct = default)
+        public async Task<OpStatus> ActAsync(bool disable, CancellationToken ct = default)
             => disable
-                ? _service.SetDisabledAsync(_owner, _target, true, ct)
-                : _service.ResetPasswordAsync(_owner, _target, NewPassword, ct);
+                ? await _service.SetDisabledAsync(_owner, _target, true, ct).ConfigureAwait(false)
+                : (await _service.ResetPasswordAsync(_owner, _target, NewPassword, ct).ConfigureAwait(false)).Status;
 
         public Task<IReadOnlyList<AuditLogListItem>> AuditsAsync(AuditAction action)
             => _identity.ListAuditLogAsync(_owner.OrganizationId, new AuditLogQuery { Action = action, Limit = 50 });

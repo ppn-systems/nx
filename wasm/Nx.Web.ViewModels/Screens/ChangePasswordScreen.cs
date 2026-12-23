@@ -38,6 +38,9 @@ public sealed class ChangePasswordScreen
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey { get; private set; }
 
+    /// <summary>Gets the length the last refused password needed, or <c>0</c>.</summary>
+    public int MinPasswordLength { get; private set; }
+
     /// <summary>Submits the form.</summary>
     public async Task<bool> SubmitAsync(CancellationToken ct = default)
     {
@@ -61,8 +64,10 @@ public sealed class ChangePasswordScreen
         this.Confirm = string.Empty;
         try
         {
-            OpStatus status = await _session.ChangePasswordAsync(current, next, ct).ConfigureAwait(false);
+            (OpStatus status, int minPasswordLength) = await _session.ChangePasswordAsync(current, next, ct).ConfigureAwait(false);
+            this.MinPasswordLength = minPasswordLength;
             this.ErrorKey = status == OpStatus.Ok ? null
+                : minPasswordLength > 0 ? ScreenErrors.PasswordTooShort
                 : status == OpStatus.Conflict ? "ChangePassword_Error_Conflict"
                 : ScreenErrors.ForStatus(status);
             return status == OpStatus.Ok;

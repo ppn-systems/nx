@@ -106,7 +106,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
     public async Task MustChangePassword_ThenNotice_PasswordComesFirst()
     {
         ISocketSession session = this.QueueSignIn(mustChange: true, acknowledged: 0);
-        _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new PasswordWriteSnapshot(OpStatus.Ok)));
         AdminSession admin = this.Create();
         await admin.StartAsync();
 

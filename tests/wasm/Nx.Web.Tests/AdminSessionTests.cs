@@ -252,7 +252,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     public async Task SignIn_MustChangePassword_BlocksUntilChanged()
     {
         ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
-        _ = session.DeviceSessions.ChangeOwnPasswordAsync("temp", "new-pass", false, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync("temp", "new-pass", false, Arg.Any<CancellationToken>()).Returns(Task.FromResult(new PasswordWriteSnapshot(OpStatus.Ok)));
         AdminSession admin = this.Create();
         await admin.StartAsync();
 
@@ -262,7 +262,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.Equal(AdminState.MustChangePassword, admin.State);
         Assert.Null(this._vault.Local);
 
-        OpStatus status = await admin.ChangePasswordAsync("temp", "new-pass");
+        (OpStatus status, _) = await admin.ChangePasswordAsync("temp", "new-pass");
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
@@ -611,11 +611,28 @@ public sealed class AdminSessionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ChangePassword_TooShortForTheOrganization_NamesTheNeededLength()
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new PasswordWriteSnapshot(OpStatus.Invalid, 16));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
+        ChangePasswordScreen screen = new(admin) { CurrentPassword = "temp", NewPassword = "new-pass", Confirm = "new-pass" };
+
+        bool ok = await screen.SubmitAsync();
+
+        Assert.False(ok);
+        Assert.Equal(("Error_PasswordTooShort", 16), (screen.ErrorKey, screen.MinPasswordLength));
+    }
+
+    [Fact]
     public async Task ChangePassword_Conflict_SaysItWasNotSavedAndToSignInAgain()
     {
         ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
         _ = session.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(OpStatus.Conflict);
+            .Returns(new PasswordWriteSnapshot(OpStatus.Conflict));
         AdminSession admin = this.Create();
         await admin.StartAsync();
         _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);

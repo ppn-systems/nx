@@ -149,7 +149,7 @@ public sealed partial class ProfileOwnChanges
                     (OpStatus status, Guid id) = await session.UploadProfileImageAsync(purpose, file, ct).ConfigureAwait(true);
                     objectId = id;
                     return status == OpStatus.Ok && id == Guid.Empty ? OpStatus.Fault : status;
-                })
+                }, this.UploadRefusalText)
                 .ConfigureAwait(true);
             if (!uploaded || own.IsDropped || !this.IsSignedInAs(scopeKey))
             {
@@ -190,6 +190,16 @@ public sealed partial class ProfileOwnChanges
             }
         }
     }
+
+    // Conflict is the upload request's storage-full answer.
+    private string UploadRefusalText(OpStatus status)
+        => status switch
+        {
+            OpStatus.Conflict => _dialog.L.DeliveryFailureStorageFull,
+            OpStatus.Forbidden or OpStatus.Unauthorized => _dialog.L.OmnichannelErrorNoPermission,
+            OpStatus.RateLimited => _dialog.L.RateLimitedNotice,
+            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale or _ => _dialog.L.ActionFailedNotice,
+        };
 
     // A stored change is applied whatever the dialog did meanwhile; `turn` only decides where a failure is told.
     private Task<bool> ChangeOwnProfileAsync(

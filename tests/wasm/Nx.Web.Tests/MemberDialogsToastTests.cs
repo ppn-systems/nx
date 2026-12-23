@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Socket.Identity;
 using Nx.Contracts.Common;
 using Nx.Web.Components;
 using Nx.Web.ViewModels.Screens;
@@ -36,7 +37,7 @@ public sealed class MemberDialogsToastTests
         _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Identity.Roles.RoleGrantWire[]>(), Arg.Any<Nx.Contracts.Identity.Roles.RoleGrantWire[]>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
         _ = fake.Client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
         _ = fake.Client.Members.UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
-        _ = fake.Client.Members.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
+        _ = fake.Client.Members.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new PasswordWriteSnapshot(answer)));
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
         MemberRow row = MembersFake.Row(screen, "An");
         switch (action)

@@ -109,7 +109,7 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
                 return new IdentityServices
                 {
                     Sessions = sessions,
-                    Members = new MemberAccountService(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry()),
+                    Members = new MemberAccountService(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store),
                     Rbac = new OrganizationRbacService(_store, _store, permissionResolver, realtime, _time),
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,

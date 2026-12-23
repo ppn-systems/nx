@@ -15,4 +15,6 @@ internal static class TestDependencies
         InMemoryOmnichannelStore store = new();
         return new MediaAccess(store, new InMemoryRoutingStore(store, TimeProvider.System));
     }
+
+    internal static StorageQuota Quota() => new(new InMemoryStorageUsageStore(), TimeProvider.System, ceilingBytes: null);
 }

@@ -23,7 +23,7 @@ public sealed class OpenSessionPass
 {
     /// <summary>
     /// Time between passes, and so the longest a connection outlives its session. One hour is one statement per organization
-    /// with open connections, and small beside the lifetimes of 30 and 90 days.
+    /// with open connections, and small beside lifetimes of days.
     /// </summary>
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
@@ -33,6 +33,7 @@ public sealed class OpenSessionPass
     /// </summary>
     public static readonly TimeSpan RenewAfter = TimeSpan.FromDays(1);
 
+    private readonly IOrganizationStore _organizationStore;
     private readonly IDeviceSessionStore _sessionStore;
     private readonly IOpenSessionConnections _connections;
     private readonly TimeProvider _timeProvider;
@@ -40,15 +41,18 @@ public sealed class OpenSessionPass
 
     /// <summary>Initializes a new <see cref="OpenSessionPass"/>.</summary>
     public OpenSessionPass(
+        IOrganizationStore organizationStore,
         IDeviceSessionStore sessionStore,
         IOpenSessionConnections connections,
         TimeProvider timeProvider,
         ILogger logger)
     {
+        ArgumentNullException.ThrowIfNull(organizationStore);
         ArgumentNullException.ThrowIfNull(sessionStore);
         ArgumentNullException.ThrowIfNull(connections);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
+        _organizationStore = organizationStore;
         _sessionStore = sessionStore;
         _connections = connections;
         _timeProvider = timeProvider;
@@ -79,10 +83,15 @@ public sealed class OpenSessionPass
     private async Task RunOrganizationAsync(OrganizationId organizationId, OpenSession[] sessions, CancellationToken ct)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        DateTimeOffset renewed = now + DeviceSessionRecord.IdleLifetime;
+        OrganizationRecord? record = await _organizationStore.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+        TimeSpan idle = (record?.SignInRules ?? SignInRules.Default).IdleLifetime;
+        DateTimeOffset renewed = now + idle;
+
+        // An idle rule of a day or two is written more often, so that it cannot run out between two writes.
+        TimeSpan renewAfter = idle / 2 < RenewAfter ? idle / 2 : RenewAfter;
 
         IReadOnlyList<DeviceSessionId> live = await _sessionStore
-            .RenewOpenSessionsAsync(organizationId, [.. sessions.Select(static s => s.SessionId)], now, renewed, renewed - RenewAfter, ct)
+            .RenewOpenSessionsAsync(organizationId, [.. sessions.Select(static s => s.SessionId)], now, renewed, renewed - renewAfter, ct)
             .ConfigureAwait(false);
 
         HashSet<DeviceSessionId> alive = [.. live];

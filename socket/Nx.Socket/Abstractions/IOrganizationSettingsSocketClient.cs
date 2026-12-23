@@ -5,10 +5,11 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Socket.Identity;
 
 namespace Nx.Socket.Abstractions;
 
-/// <summary>Organization chat privacy settings administration over the encrypted session.</summary>
+/// <summary>Organization settings administration over the encrypted session.</summary>
 public interface IOrganizationSettingsSocketClient
 {
     /// <summary>Reads whether typing indicators and read receipts are enabled; the flag is <see langword="false"/> on any non-<see cref="OpStatus.Ok"/> status.</summary>
@@ -16,6 +17,12 @@ public interface IOrganizationSettingsSocketClient
 
     /// <summary>Switches typing indicators and read receipts on or off for the whole organization.</summary>
     Task<OpStatus> SetChatReceiptsEnabledAsync(bool enabled, CancellationToken ct = default);
+
+    /// <summary>Reads the sign-in rules and the version a save must name; meaningful only on <see cref="OpStatus.Ok"/>.</summary>
+    Task<(OpStatus Status, SignInRulesSnapshot Rules, int Version)> GetSignInRulesAsync(CancellationToken ct = default);
+
+    /// <summary>Replaces the sign-in rules read at <paramref name="expectedVersion"/>.</summary>
+    Task<OpStatus> SetSignInRulesAsync(SignInRulesSnapshot rules, int expectedVersion, CancellationToken ct = default);
 
     /// <summary>Renames the organization. Requires <c>organization.settings.manage</c>.</summary>
     Task<OpStatus> SetOrganizationNameAsync(string name, CancellationToken ct = default);

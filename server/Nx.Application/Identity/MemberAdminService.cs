@@ -39,6 +39,7 @@ public sealed class MemberAdminService : IMemberAdminService
     private readonly TimeProvider _timeProvider;
     private readonly IPushDeviceRegistry _pushDevices;
     private readonly IDataSubjectStateReader _dataSubjects;
+    private readonly IOrganizationStore _organizations;
 
     /// <summary>Initializes a new <see cref="MemberAdminService"/>.</summary>
     public MemberAdminService(
@@ -49,8 +50,10 @@ public sealed class MemberAdminService : IMemberAdminService
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
         IPushDeviceRegistry pushDevices,
-        IDataSubjectStateReader dataSubjects)
+        IDataSubjectStateReader dataSubjects,
+        IOrganizationStore organizations)
     {
+        ArgumentNullException.ThrowIfNull(organizations);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(administrationStore);
         ArgumentNullException.ThrowIfNull(sessionStore);
@@ -68,6 +71,7 @@ public sealed class MemberAdminService : IMemberAdminService
         _timeProvider = timeProvider;
         _pushDevices = pushDevices;
         _dataSubjects = dataSubjects;
+        _organizations = organizations;
     }
 
     /// <inheritdoc />
@@ -249,7 +253,7 @@ public sealed class MemberAdminService : IMemberAdminService
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> ResetPasswordAsync(
+    public async Task<PasswordWriteOutcome> ResetPasswordAsync(
         RequestContext context,
         MemberId targetMemberId,
         string newPassword,
@@ -265,9 +269,11 @@ public sealed class MemberAdminService : IMemberAdminService
             return OpStatus.Forbidden;
         }
 
-        if (!IdentityValidationPolicy.IsValidPassword(newPassword))
+        OrganizationRecord? organization = await _organizations.GetOrganizationAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        SignInRules rules = organization?.SignInRules ?? SignInRules.Default;
+        if (!rules.AllowsPassword(newPassword))
         {
-            return OpStatus.Invalid;
+            return new PasswordWriteOutcome(OpStatus.Invalid, rules.LengthNeededFor(newPassword));
         }
 
         (OpStatus guard, MemberRecord? target) = await this.GuardTargetAsync(context, targetMemberId, ct).ConfigureAwait(false);

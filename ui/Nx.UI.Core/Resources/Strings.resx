@@ -751,7 +751,7 @@
     <value>Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.</value>
   </data>
   <data name="SettingsPasswordMinLengthError" xml:space="preserve">
-    <value>Mật khẩu mới cần có ít nhất 8 ký tự.</value>
+    <value>Mật khẩu mới cần có ít nhất {0} ký tự.</value>
   </data>
   <data name="SettingsPasswordMismatchError" xml:space="preserve">
     <value>Mật khẩu nhập lại chưa khớp với mật khẩu mới.</value>
@@ -1883,6 +1883,9 @@
   </data>
   <data name="DeliveryFailureAttachmentRefused" xml:space="preserve">
     <value>Tệp đính kèm bị từ chối. Hãy thử tệp khác.</value>
+  </data>
+  <data name="DeliveryFailureStorageFull" xml:space="preserve">
+    <value>Tổ chức đã hết dung lượng.</value>
   </data>
   <data name="DeliveryFailureOutcomeUnknown" xml:space="preserve">
     <value>Tin nhắn có thể đã đến nơi. Hãy kiểm tra trước khi gửi lại.</value>

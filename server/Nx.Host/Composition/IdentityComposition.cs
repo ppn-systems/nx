@@ -42,8 +42,13 @@ internal static class IdentityComposition
     }
 
     /// <summary>Creates the organization chat privacy settings service.</summary>
-    internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, IOrganizationRealtimeNotifier realtime, TimeProvider time)
-        => new OrganizationSettingsService(store, realtime, time);
+    internal static IOrganizationSettingsService CreateOrganizationSettingsService(
+        IOrganizationStore store,
+        IOrganizationRealtimeNotifier realtime,
+        TimeProvider time,
+        IDeviceSessionStore sessions,
+        IOpenSessionConnections connections)
+        => new OrganizationSettingsService(store, realtime, time, sessions, connections);
 
     /// <summary>Creates the announcement service.</summary>
     internal static IAnnouncementService CreateAnnouncementService(IAnnouncementStore store, IAnnouncementRealtimeNotifier realtime, TimeProvider time)
@@ -54,12 +59,14 @@ internal static class IdentityComposition
     /// <param name="authThrottle">The connection authentication throttle.</param>
     /// <param name="realtime">The realtime publisher.</param>
     /// <param name="loggerFactory">The logger factory.</param>
+    /// <param name="openSessions">The signed-in connections of this host.</param>
     /// <returns>The identity services.</returns>
     internal static IdentityServices CreateIdentityServices(
         PostgresStores stores,
         ConnectionAuthThrottle authThrottle,
         IRealtimePublisher realtime,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IOpenSessionConnections openSessions)
     {
         PostgresIdentityStores identity = stores.Identity;
         PostgresMemberDirectory store = stores.Members;
@@ -78,7 +85,8 @@ internal static class IdentityComposition
             realtime,
             TimeProvider.System,
             stores.StorageObjects,
-            stores.Push);
+            stores.Push,
+            identity.Organizations);
         IdentitySessionService service = new(
             identity.Organizations,
             store,
@@ -89,7 +97,8 @@ internal static class IdentityComposition
             TimeProvider.System,
             loggerFactory.CreateLogger<IdentitySessionService>(),
             stores.Push,
-            identity.AuditWriter);
+            identity.AuditWriter,
+            openSessions);
         return new IdentityServices
         {
             Sessions = service,
@@ -113,7 +122,8 @@ internal static class IdentityComposition
             realtime,
             TimeProvider.System,
             stores.Push,
-            identity.DataSubjects.State);
+            organizations: identity.Organizations,
+            dataSubjects: identity.DataSubjects.State);
     }
 
     /// <summary>Creates the data-subject request service.</summary>

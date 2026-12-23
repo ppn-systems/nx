@@ -1,0 +1,174 @@
+@page "/storage"
+@inherits ReconnectingPage
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Contracts.Storage
+@using Nx.Web.ViewModels.Text
+
+<div class="page-header">
+    <h1>@L["Storage_Title"]</h1>
+</div>
+
+<div class="stack">
+@if (_screen.Usage is { } usage && _screen.Level is { } level)
+{
+    @if (_screen.LoadErrorKey is not null)
+    {
+        <div class="notice notice--warning" role="alert">
+            <span>@L[_screen.LoadErrorKey]</span>
+            <button type="button" class="btn btn--secondary btn--sm act-retry" disabled="@_screen.IsLoading" @onclick="ReloadAsync">@L["State_Retry"]</button>
+        </div>
+    }
+
+    @if (level.IsFull)
+    {
+        <div id="storage-warning" class="notice notice--warning" role="alert">@L["Storage_Full"]</div>
+    }
+    else if (level.IsNearLimit)
+    {
+        <div id="storage-warning" class="notice notice--warning" role="status">@Text("Storage_NearLimit", level.Percent)</div>
+    }
+
+    <section id="storage-total" class="card">
+        <p class="figure">@ByteText.Format(usage.TotalBytes)</p>
+        @if (level.LimitBytes > 0)
+        {
+            <p>@Text("Storage_UsedOfLimit", ByteText.Format(level.UsedBytes), ByteText.Format(level.LimitBytes))</p>
+            <progress class="progress" max="100" value="@Math.Min(level.Percent, 100).ToString(CultureInfo.InvariantCulture)" aria-label="@L["Storage_Title"]"></progress>
+        }
+        else
+        {
+            <p>@L["Storage_NoLimit"]</p>
+        }
+        <dl class="facts">
+            <div><dt>@L["Storage_Waiting"]</dt><dd>@ByteText.Format(usage.WaitingBytes)</dd></div>
+            <div><dt>@L["Storage_Pending"]</dt><dd>@ByteText.Format(usage.PendingBytes)</dd></div>
+        </dl>
+        <p class="field__help">@L["Storage_Counting"]</p>
+        <p id="storage-as-of" class="field__help">@Text("Storage_AsOf", DateTimeOffset.FromUnixTimeMilliseconds(usage.AsOfUnixMs).ToLocalTime().ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture))</p>
+    </section>
+
+    <form id="storage-limit" class="card form-column" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="field @(_screen.SaveErrorKey is not null ? "field--invalid" : null)">
+            <label class="field__label" for="storage-limit-input">@L["Storage_Limit_Label"]</label>
+            <input id="storage-limit-input" type="text" inputmode="decimal" autocomplete="off" @bind="_screen.LimitInput" @bind:event="oninput" disabled="@(_screen.IsBusy || !_screen.CanManage)" aria-describedby="storage-limit-help" />
+            <p id="storage-limit-help" class="field__help">@L["Storage_Limit_Help"]</p>
+            @if (usage.CeilingBytes > 0)
+            {
+                <p id="storage-ceiling" class="field__help">@Text("Storage_Ceiling", ByteText.Format(usage.CeilingBytes))</p>
+            }
+            @if (_screen.SaveErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.SaveErrorKey]</p>
+            }
+        </div>
+        <button id="storage-limit-save" type="submit" class="btn btn--primary @(_screen.IsBusy ? "is-loading" : null)" aria-busy="@(_screen.IsBusy ? "true" : "false")" disabled="@(_screen.IsBusy || !_screen.CanManage)">@L["Storage_Limit_Save"]</button>
+    </form>
+
+    <section id="storage-purposes" class="card">
+        <h2>@L["Storage_ByPurpose"]</h2>
+        @if (usage.Purposes.Count == 0)
+        {
+            <p class="muted">@L["Storage_Empty"]</p>
+        }
+        else
+        {
+            <StorageHolderTable NameHeader="@L["Storage_Kind"]" Rows="[.. usage.Purposes.OrderByDescending(p => p.SizeBytes).Select(p => (PurposeName(p.Purpose), p.SizeBytes))]" />
+        }
+    </section>
+
+    <section id="storage-months" class="card">
+        <h2>@L["Storage_ByMonth"]</h2>
+        @if (usage.Months.Count == 0)
+        {
+            <p class="muted">@L["Storage_Empty"]</p>
+        }
+        else
+        {
+            <StorageHolderTable NameHeader="@L["Storage_Month"]" Rows='@(WithRemainder(usage.Months.Select(m => (MonthName(m.MonthStartUnixMs), m.SizeBytes)), "Storage_EarlierMonths", _screen.EarlierMonthsBytes))' />
+        }
+    </section>
+
+    <section id="storage-members" class="card">
+        <h2>@L["Storage_Members"]</h2>
+        @if (usage.Members.Count == 0 && _screen.OtherMembersBytes == 0)
+        {
+            <p class="muted">@L["Storage_Empty"]</p>
+        }
+        else
+        {
+            <StorageHolderTable NameHeader="@L["Storage_Member"]" Rows='@(WithRemainder(usage.Members.Select(m => (m.Name, m.SizeBytes)), "Storage_OtherMembers", _screen.OtherMembersBytes))' />
+        }
+    </section>
+
+    <section id="storage-rooms" class="card">
+        <h2>@L["Storage_Rooms"]</h2>
+        <StorageHolderTable NameHeader="@L["Storage_Room"]" Rows="RoomRows(usage)" />
+    </section>
+}
+else
+{
+    <div class="card">
+        <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="3" ErrorKey="@_screen.LoadErrorKey" OnRetry="ReloadAsync" />
+    </div>
+}
+</div>
+
+@code {
+    private StorageScreen _screen = default!;
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    // Loading again would replace a limit the administrator is typing.
+    protected override bool CanReload => _screen.Usage is null || !_screen.IsLimitEdited;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new StorageScreen(() => Session.Storage, Session.Can);
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("storage", _screen.IsBusy);
+
+    private async Task SaveAsync()
+    {
+        if (await _screen.SaveLimitAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
+        }
+    }
+
+    private string Text(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, L[key].Value, values);
+
+    private string PurposeName(StorageObjectPurpose purpose) => purpose switch
+    {
+        StorageObjectPurpose.UserAvatar => L["Storage_Purpose_UserAvatar"],
+        StorageObjectPurpose.UserCover => L["Storage_Purpose_UserCover"],
+        StorageObjectPurpose.RoomAvatar => L["Storage_Purpose_RoomAvatar"],
+        StorageObjectPurpose.ChatAttachment => L["Storage_Purpose_ChatAttachment"],
+        StorageObjectPurpose.OmniMedia => L["Storage_Purpose_OmniMedia"],
+        StorageObjectPurpose.DataExport => L["Storage_Purpose_DataExport"],
+        StorageObjectPurpose.OrganizationLogo => L["Storage_Purpose_OrganizationLogo"],
+        _ => L["Storage_Purpose_Other"],
+    };
+
+    private static string MonthName(long unixMs)
+        => DateTimeOffset.FromUnixTimeMilliseconds(unixMs).UtcDateTime.ToString("MM/yyyy", CultureInfo.InvariantCulture);
+
+    private IReadOnlyList<(string Name, long Bytes)> RoomRows(Nx.Socket.Storage.StorageUsageSnapshot usage)
+        => WithRemainder(
+            [
+                .. usage.Rooms.Select(r => (r.Name, r.SizeBytes)),
+                (L["Storage_OtherRooms"].Value, usage.OtherRoomBytes),
+                (L["Storage_DirectMessages"].Value, usage.DirectMessageBytes),
+            ],
+            "Storage_NoRoom",
+            _screen.NoRoomBytes);
+
+    // The row that makes a table add up to the total less what waits for deletion.
+    private IReadOnlyList<(string Name, long Bytes)> WithRemainder(IEnumerable<(string Name, long Bytes)> rows, string key, long bytes)
+        => bytes > 0 ? [.. rows, (L[key].Value, bytes)] : [.. rows];
+}

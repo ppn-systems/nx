@@ -140,7 +140,7 @@
   <data name="Perm_Name_organization_session_revoke_any" xml:space="preserve"><value>Đăng xuất thiết bị của người khác</value></data>
   <data name="Perm_Text_organization_session_revoke_any" xml:space="preserve"><value>Buộc đăng xuất thiết bị của người khác. Chỉ với thành viên cấp thấp hơn mình và chỉ có những quyền mình cũng có.</value></data>
   <data name="Perm_Name_organization_settings_manage" xml:space="preserve"><value>Đổi cài đặt tổ chức</value></data>
-  <data name="Perm_Text_organization_settings_manage" xml:space="preserve"><value>Bật hoặc tắt trạng thái đã xem tin nhắn cho cả tổ chức.</value></data>
+  <data name="Perm_Text_organization_settings_manage" xml:space="preserve"><value>Đổi trạng thái đã xem và quy tắc đăng nhập cho cả tổ chức.</value></data>
   <data name="Perm_Name_chat_direct_open" xml:space="preserve"><value>Nhắn tin riêng</value></data>
   <data name="Perm_Text_chat_direct_open" xml:space="preserve"><value>Mở cuộc trò chuyện 1-1 với người cùng tổ chức.</value></data>
   <data name="Perm_Name_chat_channel_join_public" xml:space="preserve"><value>Vào kênh công khai</value></data>
@@ -1157,6 +1157,31 @@
   <data name="Audit_Sentence_69" xml:space="preserve"><value>đã đổi tên tổ chức</value></data>
   <data name="Audit_Name_70" xml:space="preserve"><value>Đổi logo tổ chức</value></data>
   <data name="Audit_Sentence_70" xml:space="preserve"><value>đã đổi logo tổ chức</value></data>
+  <data name="SignInRules_Title" xml:space="preserve"><value>Quy tắc đăng nhập</value></data>
+  <data name="SignInRules_Password" xml:space="preserve"><value>Độ dài mật khẩu tối thiểu (8–64 ký tự)</value></data>
+  <data name="SignInRules_Password_Help" xml:space="preserve"><value>Áp dụng khi đặt mật khẩu mới. Người đang dùng mật khẩu ngắn hơn vẫn đăng nhập được.</value></data>
+  <data name="SignInRules_Idle" xml:space="preserve"><value>Đăng nhập lại sau số ngày không dùng (1–30)</value></data>
+  <data name="SignInRules_Idle_Help" xml:space="preserve"><value>Thiết bị không được dùng quá số ngày này phải đăng nhập lại.</value></data>
+  <data name="SignInRules_Max" xml:space="preserve"><value>Đăng nhập lại sau tối đa số ngày (1–90)</value></data>
+  <data name="SignInRules_Max_Help" xml:space="preserve"><value>Dù dùng hằng ngày, thiết bị vẫn phải đăng nhập lại sau số ngày này.</value></data>
+  <data name="SignInRules_Devices" xml:space="preserve"><value>Số thiết bị đăng nhập cùng lúc của mỗi người</value></data>
+  <data name="SignInRules_Devices_NoLimit" xml:space="preserve"><value>Không giới hạn</value></data>
+  <data name="SignInRules_Devices_Help" xml:space="preserve"><value>Đăng nhập thêm thiết bị quá số này sẽ đăng xuất thiết bị ít dùng nhất.</value></data>
+  <data name="SignInRules_Confirm_Title" xml:space="preserve"><value>Áp dụng quy tắc chặt hơn?</value></data>
+  <data name="SignInRules_Warn_Idle" xml:space="preserve"><value>Ai có thiết bị không dùng quá {0} ngày sẽ phải đăng nhập lại trên thiết bị đó.</value></data>
+  <data name="SignInRules_Warn_Max" xml:space="preserve"><value>Ai đã đăng nhập trên một thiết bị quá {0} ngày sẽ phải đăng nhập lại.</value></data>
+  <data name="SignInRules_Warn_Devices" xml:space="preserve"><value>Chưa ai bị đăng xuất ngay. Ở lần đăng nhập tiếp theo của mỗi người, các thiết bị ít dùng nhất vượt quá {0} sẽ bị đăng xuất.</value></data>
+  <data name="SignInRules_Error_Range" xml:space="preserve"><value>Giá trị nằm ngoài khoảng cho phép, hoặc thời hạn tối đa ngắn hơn thời gian không dùng.</value></data>
+  <data name="SignInRules_Error_Stale" xml:space="preserve"><value>Người khác vừa đổi quy tắc. Đây là quy tắc hiện tại; hãy sửa lại rồi lưu.</value></data>
+  <data name="Error_PasswordTooShort" xml:space="preserve"><value>Mật khẩu cần có ít nhất {0} ký tự.</value></data>
+  <data name="Audit_Name_74" xml:space="preserve"><value>Đổi quy tắc đăng nhập</value></data>
+  <data name="Audit_Sentence_74" xml:space="preserve"><value>đã đổi quy tắc đăng nhập của tổ chức</value></data>
+  <data name="Audit_Detail_reason" xml:space="preserve"><value>Lý do</value></data>
+  <data name="Audit_SessionReason_8" xml:space="preserve"><value>Quá số thiết bị cho phép</value></data>
+  <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Độ dài mật khẩu tối thiểu</value></data>
+  <data name="Audit_Detail_sessionIdleDays" xml:space="preserve"><value>Số ngày không dùng</value></data>
+  <data name="Audit_Detail_sessionMaxDays" xml:space="preserve"><value>Số ngày tối đa của một lần đăng nhập</value></data>
+  <data name="Audit_Detail_maxDevices" xml:space="preserve"><value>Số thiết bị mỗi người</value></data>
   <data name="Nav_Statistics" xml:space="preserve"><value>Thống kê</value></data>
   <data name="Stats_Title" xml:space="preserve"><value>Thống kê chăm sóc khách hàng</value></data>
   <data name="Stats_Help" xml:space="preserve"><value>Chỉ tính khách nhắn riêng, không tính nhóm. Thời gian chờ tính từ tin nhắn đầu tiên chưa được trả lời đến lúc trả lời. Tin trả lời gửi lỗi sau đó vẫn được tính. Tin trả lời từ điện thoại được tính vào tổng nhưng không tính cho nhân viên nào. Tin trả lời gõ thẳng trong hộp thư riêng của trang, ngoài Nx, thì Nx không thấy, nên lượt chờ đó vẫn còn mở. Số liệu được ghi từ khi có trang này và giữ 400 ngày.</value></data>
@@ -1217,6 +1242,50 @@
   <data name="Perm_Name_omnichannel_report_read" xml:space="preserve"><value>Xem thống kê chăm sóc khách hàng</value></data>
   <data name="Perm_Text_omnichannel_report_read" xml:space="preserve"><value>Xem số hội thoại, thời gian khách chờ và khối lượng trả lời của từng nhân viên.</value></data>
   <data name="Perm_Risk_omnichannel_report_read" xml:space="preserve"><value>Cho thấy số liệu làm việc của từng nhân viên.</value></data>
+  <data name="Nav_Storage" xml:space="preserve"><value>Dung lượng</value></data>
+  <data name="Storage_Title" xml:space="preserve"><value>Dung lượng</value></data>
+  <data name="Storage_UsedOfLimit" xml:space="preserve"><value>Đã dùng {0} trong giới hạn {1}.</value></data>
+  <data name="Storage_UsedNoLimit" xml:space="preserve"><value>Đã dùng {0}. Chưa đặt giới hạn.</value></data>
+  <data name="Storage_NoLimit" xml:space="preserve"><value>Chưa đặt giới hạn dung lượng.</value></data>
+  <data name="Storage_NearLimit" xml:space="preserve"><value>Đã dùng {0}% giới hạn dung lượng.</value></data>
+  <data name="Storage_Full" xml:space="preserve"><value>Tổ chức đã hết dung lượng. Thành viên không gửi thêm được tệp và ảnh.</value></data>
+  <data name="Storage_Waiting" xml:space="preserve"><value>Đang chờ xóa</value></data>
+  <data name="Storage_Pending" xml:space="preserve"><value>Đang tải lên dở</value></data>
+  <data name="Storage_Counting" xml:space="preserve"><value>Tổng gồm cả tệp đang chờ xóa và đang tải lên. Tệp được chuyển tiếp chỉ tính một lần. Các bảng bên dưới không tính tệp đang chờ xóa. Giới hạn tính tệp đã lưu; tệp đang tải lên dở chỉ tính cho chính người gửi.</value></data>
+  <data name="Storage_Limit_Label" xml:space="preserve"><value>Giới hạn dung lượng (GB)</value></data>
+  <data name="Storage_Limit_Help" xml:space="preserve"><value>Để trống là không đặt giới hạn riêng. Khi đạt giới hạn, thành viên không gửi thêm được tệp, ảnh, video và ảnh bìa; tin nhắn chữ, ảnh đại diện, logo tổ chức và tệp của khách hàng vẫn nhận. Không tệp nào bị xóa. 1 GB = 1.024 MB.</value></data>
+  <data name="Storage_Limit_Save" xml:space="preserve"><value>Lưu giới hạn</value></data>
+  <data name="Storage_Ceiling" xml:space="preserve"><value>Đơn vị vận hành giới hạn mỗi tổ chức ở {0}. Bạn chỉ đặt được mức thấp hơn hoặc bằng.</value></data>
+  <data name="Storage_Error_Number" xml:space="preserve"><value>Nhập một số GB lớn hơn 0, hoặc để trống.</value></data>
+  <data name="Storage_Error_Ceiling" xml:space="preserve"><value>Giới hạn không được cao hơn mức của đơn vị vận hành.</value></data>
+  <data name="Storage_ByPurpose" xml:space="preserve"><value>Theo loại tệp</value></data>
+  <data name="Storage_ByMonth" xml:space="preserve"><value>Theo tháng tải lên (12 tháng gần nhất)</value></data>
+  <data name="Storage_Members" xml:space="preserve"><value>Người gửi dùng nhiều nhất</value></data>
+  <data name="Storage_Rooms" xml:space="preserve"><value>Nhóm dùng nhiều nhất</value></data>
+  <data name="Storage_Kind" xml:space="preserve"><value>Loại tệp</value></data>
+  <data name="Storage_Month" xml:space="preserve"><value>Tháng</value></data>
+  <data name="Storage_Member" xml:space="preserve"><value>Người gửi</value></data>
+  <data name="Storage_Room" xml:space="preserve"><value>Nhóm</value></data>
+  <data name="Storage_Size" xml:space="preserve"><value>Dung lượng</value></data>
+  <data name="Storage_Empty" xml:space="preserve"><value>Chưa có tệp nào.</value></data>
+  <data name="Storage_AsOf" xml:space="preserve"><value>Số liệu lúc {0}.</value></data>
+  <data name="Storage_EarlierMonths" xml:space="preserve"><value>Tải lên trước đó</value></data>
+  <data name="Storage_OtherMembers" xml:space="preserve"><value>Người khác và tệp không do thành viên gửi</value></data>
+  <data name="Storage_NoRoom" xml:space="preserve"><value>Tệp không thuộc nhóm nào</value></data>
+  <data name="Storage_OtherRooms" xml:space="preserve"><value>Các nhóm khác</value></data>
+  <data name="Storage_DirectMessages" xml:space="preserve"><value>Tin nhắn riêng</value></data>
+  <data name="Storage_Purpose_UserAvatar" xml:space="preserve"><value>Ảnh đại diện</value></data>
+  <data name="Storage_Purpose_UserCover" xml:space="preserve"><value>Ảnh bìa</value></data>
+  <data name="Storage_Purpose_RoomAvatar" xml:space="preserve"><value>Ảnh nhóm</value></data>
+  <data name="Storage_Purpose_ChatAttachment" xml:space="preserve"><value>Tệp đính kèm trong tin nhắn</value></data>
+  <data name="Storage_Purpose_OmniMedia" xml:space="preserve"><value>Tệp từ khách hàng</value></data>
+  <data name="Storage_Purpose_DataExport" xml:space="preserve"><value>Tệp xuất dữ liệu cá nhân</value></data>
+  <data name="Storage_Purpose_OrganizationLogo" xml:space="preserve"><value>Logo tổ chức</value></data>
+  <data name="Storage_Purpose_Other" xml:space="preserve"><value>Loại khác</value></data>
+  <data name="Overview_Item_Storage" xml:space="preserve"><value>Đã dùng {0}% giới hạn dung lượng</value></data>
+  <data name="Audit_Name_68" xml:space="preserve"><value>Đổi giới hạn dung lượng</value></data>
+  <data name="Audit_Sentence_68" xml:space="preserve"><value>đã đổi giới hạn dung lượng của tổ chức</value></data>
+  <data name="Audit_Detail_storageLimitBytes" xml:space="preserve"><value>Giới hạn dung lượng (0 là không giới hạn)</value></data>
   <data name="Nav_Announcements" xml:space="preserve"><value>Thông báo</value></data>
   <data name="Announcements_Title" xml:space="preserve"><value>Thông báo</value></data>
   <data name="Announcements_Intro" xml:space="preserve"><value>Thông báo đến mọi thành viên trong tổ chức. Thông báo hiện ở đầu ứng dụng cho đến khi thành viên đóng lại hoặc hết hạn.</value></data>

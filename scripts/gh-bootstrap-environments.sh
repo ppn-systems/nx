@@ -73,6 +73,7 @@ CATALOG=(
   "variable|NX_RATE_LIMIT_REFILL_PER_SECOND|optional"
   "variable|NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER|optional"
   "variable|NX_RESUME_MAX_CONCURRENT|optional"
+  "variable|NX_STORAGE_CEILING_GB|optional"
   # Backup (db-backup): required on production, enforced by deploy/backup/check-config.sh; all-or-nothing on staging.
   "secret|NX_BACKUP_AGE_RECIPIENT|optional"
   "secret|NX_BACKUP_S3_ACCESS_KEY|optional"

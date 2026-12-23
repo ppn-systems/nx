@@ -43,7 +43,7 @@ public sealed class MemberAccountPushInvalidationBatchTests
     {
         Harness h = await this.ArrangeAsync(sessions: 3);
 
-        OpStatus status = await h.ChangeAsync(revokeOthers: true);
+        (OpStatus status, _) = await h.ChangeAsync(revokeOthers: true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(1, _registry.BatchCalls);
@@ -58,7 +58,7 @@ public sealed class MemberAccountPushInvalidationBatchTests
     {
         Harness h = await this.ArrangeAsync(sessions: 3);
 
-        OpStatus status = await h.ChangeAsync(revokeOthers: true);
+        (OpStatus status, _) = await h.ChangeAsync(revokeOthers: true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.DoesNotContain(h.Sessions[0].DeviceSessionId, _registry.BatchArguments[0]);
@@ -72,7 +72,7 @@ public sealed class MemberAccountPushInvalidationBatchTests
     {
         Harness h = await this.ArrangeAsync(sessions: 1);
 
-        OpStatus status = await h.ChangeAsync(revokeOthers: true);
+        (OpStatus status, _) = await h.ChangeAsync(revokeOthers: true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(0, _registry.BatchCalls);
@@ -84,7 +84,7 @@ public sealed class MemberAccountPushInvalidationBatchTests
     {
         Harness h = await this.ArrangeAsync(sessions: 3);
 
-        OpStatus status = await h.ChangeAsync(revokeOthers: false);
+        (OpStatus status, _) = await h.ChangeAsync(revokeOthers: false);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(0, _registry.BatchCalls);
@@ -133,7 +133,7 @@ public sealed class MemberAccountPushInvalidationBatchTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         InMemoryIdentityStore store = new();
         IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
-        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), _registry);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), _registry, store);
         IdentitySessionService identity = new(
             store,
             store,
@@ -200,7 +200,7 @@ public sealed class MemberAccountPushInvalidationBatchTests
     {
         public IReadOnlyList<SignInWithPasswordOutcome> Sessions { get; } = sessions;
 
-        public Task<OpStatus> ChangeAsync(bool revokeOthers)
+        public Task<PasswordWriteOutcome> ChangeAsync(bool revokeOthers)
             => accounts.ChangeOwnPasswordAsync(
                 current,
                 new ChangeOwnPasswordCommand

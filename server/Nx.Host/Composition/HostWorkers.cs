@@ -173,6 +173,7 @@ internal sealed class HostWorkers : IDisposable
 
         Task openSessionTask = new OpenSessionWorker(
             new OpenSessionPass(
+                identity.Organizations,
                 identity.Sessions,
                 new OpenSessionConnections(runtime.ConnectionRegistry),
                 TimeProvider.System,
