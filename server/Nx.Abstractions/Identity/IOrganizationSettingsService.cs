@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Identity;
 
@@ -20,6 +21,14 @@ public interface IOrganizationSettingsService
 
     /// <summary>Switches typing indicators and read receipts on or off for the caller's organization (audited when changed).</summary>
     Task<OpStatus> SetChatReceiptsEnabledAsync(RequestContext context, bool enabled, CancellationToken ct = default);
+
+    /// <summary>Reads the sign-in rules and the version a later save must name.</summary>
+    Task<(OpStatus Status, SignInRules Rules, int Version)> GetSignInRulesAsync(RequestContext context, CancellationToken ct = default);
+
+    /// <summary>
+    /// Stores new sign-in rules over the version the caller read. A shorter session rule applies to existing sessions.
+    /// </summary>
+    Task<OpStatus> SetSignInRulesAsync(RequestContext context, SignInRules rules, int expectedVersion, CancellationToken ct = default);
 
     /// <summary>
     /// Renames the caller's organization (audited when changed). The name is trimmed; an empty, too long or

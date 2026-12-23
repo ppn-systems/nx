@@ -96,12 +96,12 @@ public sealed class SessionTokenReissueStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, System.Collections.Generic.List<MemberId> members) = await _harness.SeedOrganizationAsync(slug, 1).ConfigureAwait(false);
         MemberRecord member = (await _harness.Identity.Members.GetMemberAsync(organization, members[0]).ConfigureAwait(false))!;
         (_, byte[] hash) = SessionToken.Mint();
-        DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, members[0], Guid.NewGuid(), "Phone", hash, _harness.Now);
+        DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organization, members[0], Guid.NewGuid(), "Phone", hash, _harness.Now, SignInRules.Default);
         Assert.NotNull(await _harness.Identity.Sessions.CompletePasswordSignInAsync(
             organization,
             member,
             session,
-            AuditLogEntry.Create(organization, members[0], AuditAction.PasswordSignInSucceeded, _harness.Now)).ConfigureAwait(false));
+            AuditLogEntry.Create(organization, members[0], AuditAction.PasswordSignInSucceeded, _harness.Now), [], static _ => throw new InvalidOperationException("No device limit is set.")).ConfigureAwait(false));
         return new Seeded(organization, members[0], session);
     }
 

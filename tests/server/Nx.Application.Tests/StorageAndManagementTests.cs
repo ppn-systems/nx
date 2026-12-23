@@ -165,7 +165,7 @@ public sealed class StorageAndManagementTests
             _identityStore,
             _realtime,
             _time,
-            _storageStore, new InMemoryPushDeviceRegistry());
+            _storageStore, new InMemoryPushDeviceRegistry(), _identityStore);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         UpdateOwnProfileCommand cmd = new()
@@ -302,7 +302,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task MemberAccountService_RejectsOmniMediaAsAvatarOrCover()
     {
-        MemberAccountService accounts = new(_identityStore, _identityStore, _identityStore, _identityStore, _realtime, _time, _storageStore, new InMemoryPushDeviceRegistry());
+        MemberAccountService accounts = new(_identityStore, _identityStore, _identityStore, _identityStore, _realtime, _time, _storageStore, new InMemoryPushDeviceRegistry(), _identityStore);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
 

@@ -70,7 +70,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
                 OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
@@ -135,7 +135,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 "OwnerDesktop").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, ownerSignIn.Status);
 
-            (OpStatus provStatus, Guid memberGuid) = await ownerSession.Members.ProvisionMemberAsync(
+            (OpStatus provStatus, Guid memberGuid, _) = await ownerSession.Members.ProvisionMemberAsync(
                 "alice@ppn.vn",
                 "Alice",
                 "Temp-Password-123!",
@@ -158,7 +158,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, memberSignIn.Status);
             Assert.True(memberSignIn.MustChangePassword);
 
-            OpStatus changed = await memberSession.DeviceSessions.ChangeOwnPasswordAsync(
+            (OpStatus changed, _) = await memberSession.DeviceSessions.ChangeOwnPasswordAsync(
                 "Temp-Password-123!",
                 "Alice-New-Pass-456!").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, changed);
@@ -228,7 +228,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 OpStatus.Ok,
                 await ownerSession.Roles.SetMemberRolesAsync(memberGuid, [new RoleGrantWire { Slug = "omni-derived", ExpiresAtUnixMs = expiryUnixMs }], [RoleGrantWire.Permanent("omni-derived")]).ConfigureAwait(true));
 
-            OpStatus beforeExpChange = await memberSession.DeviceSessions.ChangeOwnPasswordAsync(
+            (OpStatus beforeExpChange, _) = await memberSession.DeviceSessions.ChangeOwnPasswordAsync(
                 "Alice-New-Pass-456!",
                 "Alice-New-Pass-789!").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, beforeExpChange);
@@ -239,7 +239,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 p => expiredPushTcs.TrySetResult(([.. p.RoleSlugs], [.. p.EffectivePermissions], p.PermissionEpoch))))
             {
                 _time.Advance(TimeSpan.FromMinutes(30));
-                OpStatus afterExpChange = await memberSession.DeviceSessions.ChangeOwnPasswordAsync(
+                (OpStatus afterExpChange, _) = await memberSession.DeviceSessions.ChangeOwnPasswordAsync(
                     "Alice-New-Pass-789!",
                     "Alice-New-Pass-000!").ConfigureAwait(true);
                 Assert.Equal(OpStatus.Forbidden, afterExpChange);
@@ -276,7 +276,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 permissions: [Permissions.OrganizationRoleRead]).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, upsertStatus);
 
-            (OpStatus provStatus, Guid _) = await ownerSession.Members.ProvisionMemberAsync(
+            (OpStatus provStatus, Guid _, _) = await ownerSession.Members.ProvisionMemberAsync(
                 "bob@ppn.vn",
                 "Bob",
                 "Temp-Password-123!",

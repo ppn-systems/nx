@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,13 +16,15 @@ namespace Nx.UI.ViewModels.Settings;
 /// </summary>
 public sealed partial class PasswordChangeViewModel : ObservableObject
 {
+    private const int ShortestMinPasswordLength = 8;
+
     private readonly LocalizationService _loc;
-    private readonly Func<string, string, bool, Task<OpStatus>>? _onChangePasswordRequested;
+    private readonly Func<string, string, bool, Task<(OpStatus Status, int MinPasswordLength)>>? _onChangePasswordRequested;
 
     /// <summary>Initializes a new <see cref="PasswordChangeViewModel"/>.</summary>
     public PasswordChangeViewModel(
         LocalizationService localization,
-        Func<string, string, bool, Task<OpStatus>>? onChangePasswordRequested)
+        Func<string, string, bool, Task<(OpStatus Status, int MinPasswordLength)>>? onChangePasswordRequested)
     {
         ArgumentNullException.ThrowIfNull(localization);
 
@@ -67,6 +70,9 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
         this.IsPasswordChangeSucceeded = false;
     }
 
+    private string MinLengthError(int length)
+        => string.Format(CultureInfo.CurrentCulture, _loc.Get("SettingsPasswordMinLengthError"), length);
+
     /// <summary>Validates and submits a self-service password change for the active account.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ChangePasswordAsync()
@@ -80,10 +86,11 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
             return;
         }
 
-        if (this.NewPasswordInput.Length < 8)
+        // The shortest length any organization allows; the server answers with the organization's own length.
+        if (this.NewPasswordInput.Length < ShortestMinPasswordLength)
         {
             this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMinLengthError");
+            this.PasswordChangeFeedback = this.MinLengthError(ShortestMinPasswordLength);
             return;
         }
 
@@ -101,7 +108,7 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
             return;
         }
 
-        OpStatus status = await _onChangePasswordRequested(
+        (OpStatus status, int minPasswordLength) = await _onChangePasswordRequested(
             this.CurrentPasswordInput,
             this.NewPasswordInput,
             this.RevokeOtherSessionsOnPasswordChange).ConfigureAwait(true);
@@ -119,10 +126,10 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
             this.IsPasswordChangeSucceeded = false;
             this.PasswordChangeFeedback = _loc.Get("SettingsPasswordWrongCurrentError");
         }
-        else if (status == OpStatus.Invalid)
+        else if (status == OpStatus.Invalid && minPasswordLength > 0)
         {
             this.IsPasswordChangeSucceeded = false;
-            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMinLengthError");
+            this.PasswordChangeFeedback = this.MinLengthError(minPasswordLength);
         }
         else
         {

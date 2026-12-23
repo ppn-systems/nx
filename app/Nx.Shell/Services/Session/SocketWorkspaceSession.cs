@@ -17,6 +17,7 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
 using Nx.Shell.Services.Timeline;
+using Nx.Socket.Identity;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Sessions;
@@ -242,12 +243,17 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> ChangeOwnPasswordAsync(
+    public async Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
         bool revokeOtherSessions = false,
         CancellationToken ct = default)
-        => _socket.DeviceSessions.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct);
+    {
+        PasswordWriteSnapshot reply = await _socket.DeviceSessions
+            .ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct)
+            .ConfigureAwait(false);
+        return (reply.Status, reply.MinPasswordLength);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)

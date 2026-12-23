@@ -52,7 +52,8 @@ public sealed class RoleCatalogRaceIntegrationTests : IAsyncLifetime
             new RoleChangeHarness.RecordingRealtime(),
             _harness.Time,
             new InMemoryStorageObjectStore(),
-            new InMemoryPushDeviceRegistry());
+            new InMemoryPushDeviceRegistry(),
+            _harness.Identity.Organizations);
 
         (OrganizationId organization, List<MemberId> members) = await _harness.SeedOrganizationAsync("catalog", 3).ConfigureAwait(false);
         _target = members[2];

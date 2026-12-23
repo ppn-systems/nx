@@ -11,6 +11,9 @@ using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Persistence.Identity;
 
+/// <summary>What a password sign-in wrote: the new session, and the sessions the device limit ended for it.</summary>
+public sealed record PasswordSignInWrite(DeviceSessionRecord Session, IReadOnlyList<DeviceSessionId> EndedSessions);
+
 /// <summary>
 /// Segregated persistence port for device session authentication, token rotation, and revocation.
 /// </summary>
@@ -28,13 +31,19 @@ public interface IDeviceSessionStore
     /// <summary>
     /// Activates an invited member if needed, creates/replaces a device session, and records an audit entry, in one
     /// transaction that holds the member. Writes nothing and returns <see langword="null"/> when the member's status or
-    /// password hash is no longer the one in <paramref name="verifiedMember"/>.
+    /// password hash is no longer the one in <paramref name="verifiedMember"/>. The stored end times are never later
+    /// than the organization's sign-in rules allow. In the same transaction, when the rules limit the devices of a
+    /// member, ends the sessions over the limit: never the new one, and first those unused for longest, where the
+    /// sessions in <paramref name="openSessions"/> count as in use. <paramref name="endedAudit"/> gives the audit row
+    /// of each ended session.
     /// </summary>
-    Task<DeviceSessionRecord?> CompletePasswordSignInAsync(
+    Task<PasswordSignInWrite?> CompletePasswordSignInAsync(
         OrganizationId organizationId,
         MemberRecord verifiedMember,
         DeviceSessionRecord newSession,
         AuditLogEntry auditEntry,
+        IReadOnlyList<DeviceSessionId> openSessions,
+        Func<DeviceSessionId, AuditLogEntry> endedAudit,
         CancellationToken ct = default);
 
     /// <summary>

@@ -77,7 +77,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
                 OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
@@ -164,7 +164,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
-            (OpStatus provStatus, Guid aliceId) = await owner
+            (OpStatus provStatus, Guid aliceId, _) = await owner
                 .Members.ProvisionMemberAsync("alice@unit.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);

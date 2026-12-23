@@ -89,7 +89,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
                 realtime =>
                 {
                     MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                    MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry());
+                    MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), _store);
                     OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                     IdentitySessionService service = new(
                         _store,
@@ -120,7 +120,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
                     realtime,
                     _time,
                     new InMemoryPushDeviceRegistry(),
-                    new InMemoryDataSubjectStore()));
+                    new InMemoryDataSubjectStore(), _store));
 
             await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
             _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
@@ -336,7 +336,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
             for (int i = 0; i < count; i++)
             {
                 string email = $"member{i}@storm.vn";
-                (OpStatus provStatus, _) = await owner
+                (OpStatus provStatus, _, _) = await owner
                     .Members.ProvisionMemberAsync(email, $"Member {i}", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                     .ConfigureAwait(false);
                 Assert.Equal(OpStatus.Ok, provStatus);

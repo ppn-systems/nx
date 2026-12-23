@@ -400,16 +400,20 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
     }
 
     /// <inheritdoc />
-    public async Task<DeviceSessionRecord?> CompletePasswordSignInAsync(
+    public async Task<PasswordSignInWrite?> CompletePasswordSignInAsync(
         OrganizationId organizationId,
         MemberRecord verifiedMember,
         DeviceSessionRecord newSession,
         AuditLogEntry auditEntry,
+        IReadOnlyList<DeviceSessionId> openSessions,
+        Func<DeviceSessionId, AuditLogEntry> endedAudit,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(verifiedMember);
         ArgumentNullException.ThrowIfNull(newSession);
         ArgumentNullException.ThrowIfNull(auditEntry);
+        ArgumentNullException.ThrowIfNull(openSessions);
+        ArgumentNullException.ThrowIfNull(endedAudit);
 
         MemberStatus status = AccountAccessPolicy.RequiresActivationOnSignIn(verifiedMember.Status)
             ? MemberStatus.Active
@@ -430,10 +434,22 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
                 return null;
             }
 
-            await InsertSessionAndLookupAsync(db, organizationId, newSession, ct).ConfigureAwait(false);
+            List<DeviceSessionId> ended = await InsertSessionAndLookupAsync(db, organizationId, newSession, openSessions, ct)
+                .ConfigureAwait(false);
             await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
+            if (ended.Count > 0)
+            {
+                await DeviceSessionRevocation
+                    .DeleteTokenLookupsAsync(db, organizationId, DeviceSessionRevocation.ToGuids(ended), ct)
+                    .ConfigureAwait(false);
+                for (int i = 0; i < ended.Count; i++)
+                {
+                    await AuditLogWriter.InsertAuditLogAsync(db, organizationId, endedAudit(ended[i]), ct).ConfigureAwait(false);
+                }
+            }
+
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return newSession;
+            return new PasswordSignInWrite(newSession, ended);
         }
     }
 
@@ -472,24 +488,35 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
         return revokedIds;
     }
 
-    private static async Task InsertSessionAndLookupAsync(
+    private static async Task<List<DeviceSessionId>> InsertSessionAndLookupAsync(
         OrganizationDbSession db,
         OrganizationId organizationId,
         DeviceSessionRecord newSession,
+        IReadOnlyList<DeviceSessionId> openSessions,
         CancellationToken ct)
     {
         List<Guid> replacedIds = [];
-        using (NpgsqlCommand revokeExisting = new(DeviceSessionSql.RevokeExistingActiveDeviceSession, db.Connection, db.Transaction))
+        NpgsqlBatch replace = new(db.Connection) { Transaction = db.Transaction };
+        await using (replace.ConfigureAwait(false))
         {
+            NpgsqlBatchCommand lockSessions = new(DeviceSessionSql.LockMemberSessions);
+            _ = lockSessions.Parameters.AddWithValue(organizationId.Value);
+            _ = lockSessions.Parameters.AddWithValue(newSession.MemberId.Value);
+            replace.BatchCommands.Add(lockSessions);
+
+            NpgsqlBatchCommand revokeExisting = new(DeviceSessionSql.RevokeExistingActiveDeviceSession);
             _ = revokeExisting.Parameters.AddWithValue(organizationId.Value);
             _ = revokeExisting.Parameters.AddWithValue(newSession.MemberId.Value);
             _ = revokeExisting.Parameters.AddWithValue(newSession.DeviceId);
             _ = revokeExisting.Parameters.AddWithValue(newSession.CreatedAt);
             _ = revokeExisting.Parameters.AddWithValue((short)SessionRevokeReason.UserSignOut);
+            replace.BatchCommands.Add(revokeExisting);
 
-            NpgsqlDataReader reader = await revokeExisting.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await replace.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
+                // The first result is the lock, the second the revoked rows.
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
                     replacedIds.Add(reader.GetGuid(0));
@@ -499,26 +526,51 @@ public sealed class PostgresDeviceSessionStore : IDeviceSessionStore
 
         await DeviceSessionRevocation.DeleteTokenLookupsAsync(db, organizationId, replacedIds, ct).ConfigureAwait(false);
 
-        using (NpgsqlCommand insertCmd = new(DeviceSessionSql.InsertDeviceSession, db.Connection, db.Transaction))
+        // One batch: the insert, its token lookup and the device limit, each still its own statement.
+        NpgsqlBatch batch = new(db.Connection) { Transaction = db.Transaction };
+        await using (batch.ConfigureAwait(false))
         {
-            _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
-            _ = insertCmd.Parameters.AddWithValue(newSession.Id.Value);
-            _ = insertCmd.Parameters.AddWithValue(newSession.MemberId.Value);
-            _ = insertCmd.Parameters.AddWithValue(newSession.DeviceId);
-            _ = insertCmd.Parameters.AddWithValue(newSession.DeviceName);
-            _ = insertCmd.Parameters.AddWithValue(newSession.TokenHash);
-            _ = insertCmd.Parameters.AddWithValue(newSession.CreatedAt);
-            _ = insertCmd.Parameters.AddWithValue(newSession.LastSeenAt);
-            _ = insertCmd.Parameters.AddWithValue(newSession.IdleExpiresAt);
-            _ = insertCmd.Parameters.AddWithValue(newSession.AbsoluteExpiresAt);
-            _ = insertCmd.Parameters.AddWithValue(newSession.RevocationEpoch);
-            _ = await insertCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
+            NpgsqlBatchCommand insert = new(DeviceSessionSql.InsertDeviceSession);
+            _ = insert.Parameters.AddWithValue(organizationId.Value);
+            _ = insert.Parameters.AddWithValue(newSession.Id.Value);
+            _ = insert.Parameters.AddWithValue(newSession.MemberId.Value);
+            _ = insert.Parameters.AddWithValue(newSession.DeviceId);
+            _ = insert.Parameters.AddWithValue(newSession.DeviceName);
+            _ = insert.Parameters.AddWithValue(newSession.TokenHash);
+            _ = insert.Parameters.AddWithValue(newSession.CreatedAt);
+            _ = insert.Parameters.AddWithValue(newSession.LastSeenAt);
+            _ = insert.Parameters.AddWithValue(newSession.IdleExpiresAt);
+            _ = insert.Parameters.AddWithValue(newSession.AbsoluteExpiresAt);
+            _ = insert.Parameters.AddWithValue(newSession.RevocationEpoch);
+            batch.BatchCommands.Add(insert);
 
-        using NpgsqlCommand lookupCmd = new(DeviceSessionSql.InsertTokenLookup, db.Connection, db.Transaction);
-        _ = lookupCmd.Parameters.AddWithValue(newSession.TokenHash);
-        _ = lookupCmd.Parameters.AddWithValue(organizationId.Value);
-        _ = lookupCmd.Parameters.AddWithValue(newSession.Id.Value);
-        _ = await lookupCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand lookup = new(DeviceSessionSql.InsertTokenLookup);
+            _ = lookup.Parameters.AddWithValue(newSession.TokenHash);
+            _ = lookup.Parameters.AddWithValue(organizationId.Value);
+            _ = lookup.Parameters.AddWithValue(newSession.Id.Value);
+            batch.BatchCommands.Add(lookup);
+
+            NpgsqlBatchCommand limit = new(DeviceSessionSql.EndSessionsOverDeviceLimit);
+            _ = limit.Parameters.AddWithValue(organizationId.Value);
+            _ = limit.Parameters.AddWithValue(newSession.MemberId.Value);
+            _ = limit.Parameters.AddWithValue(newSession.Id.Value);
+            _ = limit.Parameters.AddWithValue(newSession.CreatedAt);
+            _ = limit.Parameters.AddWithValue(DeviceSessionRevocation.ToGuids(openSessions).ToArray());
+            _ = limit.Parameters.AddWithValue((short)SessionRevokeReason.DeviceLimit);
+            batch.BatchCommands.Add(limit);
+
+            List<DeviceSessionId> ended = [];
+            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                // Only the last statement returns rows, so the reader stands on its result.
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    ended.Add(new DeviceSessionId(reader.GetGuid(0)));
+                }
+            }
+
+            return ended;
+        }
     }
 }

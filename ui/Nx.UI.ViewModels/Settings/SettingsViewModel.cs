@@ -47,7 +47,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IStartupRegistrationService startupService,
         Action? onLockNowRequested = null,
         Action? onTestNotificationRequested = null,
-        Func<string, string, bool, Task<OpStatus>>? onChangePasswordRequested = null,
+        Func<string, string, bool, Task<(OpStatus Status, int MinPasswordLength)>>? onChangePasswordRequested = null,
         Action? onSwitchAccountRequested = null,
         Func<Task>? onSignOutRequested = null)
     {

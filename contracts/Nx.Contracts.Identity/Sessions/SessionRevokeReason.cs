@@ -28,4 +28,7 @@ public enum SessionRevokeReason : byte
 
     /// <summary>The member's personal data was erased.</summary>
     MemberErased = 7,
+
+    /// <summary>The member signed in on another device while at the organization's device limit.</summary>
+    DeviceLimit = 8,
 }

@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -35,20 +36,20 @@ public sealed class SignInRefusedWriteTests
     public async Task RefusedOnce_IsJudgedAgainAndSucceeds()
     {
         _ = this.Write().Returns(
-            static _ => Task.FromResult<DeviceSessionRecord?>(null),
-            static call => Task.FromResult<DeviceSessionRecord?>(call.ArgAt<DeviceSessionRecord>(2)));
+            static _ => Task.FromResult<PasswordSignInWrite?>(null),
+            static call => Task.FromResult<PasswordSignInWrite?>(new PasswordSignInWrite(call.ArgAt<DeviceSessionRecord>(2), [])));
 
         SignInWithPasswordOutcome outcome = await this.SignInAsync().ConfigureAwait(true);
 
         Assert.True(outcome.Succeeded);
         _ = await _sessions.Received(2).CompletePasswordSignInAsync(
-            Arg.Any<OrganizationId>(), Arg.Any<MemberRecord>(), Arg.Any<DeviceSessionRecord>(), Arg.Any<AuditLogEntry>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Arg.Any<OrganizationId>(), Arg.Any<MemberRecord>(), Arg.Any<DeviceSessionRecord>(), Arg.Any<AuditLogEntry>(), Arg.Any<IReadOnlyList<DeviceSessionId>>(), Arg.Any<Func<DeviceSessionId, AuditLogEntry>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task RefusedEveryTime_AsksTheCallerToTryLaterAndGivesNoToken()
     {
-        _ = this.Write().Returns(Task.FromResult<DeviceSessionRecord?>(null));
+        _ = this.Write().Returns(Task.FromResult<PasswordSignInWrite?>(null));
 
         SignInWithPasswordOutcome outcome = await this.SignInAsync().ConfigureAwait(true);
 
@@ -60,7 +61,7 @@ public sealed class SignInRefusedWriteTests
     [Fact]
     public async Task Refused_KeepsTheFailedAttemptCounters()
     {
-        _ = this.Write().Returns(Task.FromResult<DeviceSessionRecord?>(null));
+        _ = this.Write().Returns(Task.FromResult<PasswordSignInWrite?>(null));
         IdentitySessionService identity = await this.SeedAsync().ConfigureAwait(true);
         for (int i = 1; i < ConnectionAuthThrottle.MaxFailedAttemptsPerAccount; i++)
         {
@@ -75,9 +76,9 @@ public sealed class SignInRefusedWriteTests
         Assert.Contains(_store.AuditEntriesSnapshot(), static entry => entry.Action == AuditAction.SignInLockedOut);
     }
 
-    private Task<DeviceSessionRecord?> Write()
+    private Task<PasswordSignInWrite?> Write()
         => _sessions.CompletePasswordSignInAsync(
-            Arg.Any<OrganizationId>(), Arg.Any<MemberRecord>(), Arg.Any<DeviceSessionRecord>(), Arg.Any<AuditLogEntry>(), Arg.Any<CancellationToken>());
+            Arg.Any<OrganizationId>(), Arg.Any<MemberRecord>(), Arg.Any<DeviceSessionRecord>(), Arg.Any<AuditLogEntry>(), Arg.Any<IReadOnlyList<DeviceSessionId>>(), Arg.Any<Func<DeviceSessionId, AuditLogEntry>>(), Arg.Any<CancellationToken>());
 
     private async Task<SignInWithPasswordOutcome> SignInAsync()
         => await SignInAsync(await this.SeedAsync().ConfigureAwait(false), Password).ConfigureAwait(false);
