@@ -283,7 +283,7 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(organization.Role(slug), expiresAt)],
             keepsPermanentOwnerRole,
             s_now,
-            Audit(organization, member, member, AuditAction.MemberRolesUpdated));
+            Audit(organization, member, member, AuditAction.MemberRolesUpdated), basedOn: null);
 
     private async Task<Organization> SeedOrganizationAsync(string slug)
     {

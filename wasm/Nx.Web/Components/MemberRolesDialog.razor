@@ -13,6 +13,10 @@
                         <label class="check">
                             <input type="checkbox" disabled="@(!Dialog.Selected.Contains(role.Slug) && Dialog.Selected.Count >= ProvisionDraft.MaxRoleGrants)" checked="@Dialog.Selected.Contains(role.Slug)" @onchange="e => CheckboxSelection.Toggle(Dialog.Selected, role.Slug, e)" />
                             <span>@RoleText.Name(L, role)</span>
+                            @if (Dialog.ExpiresAtUnixMs(role.Slug) is > 0 and var until)
+                            {
+                                <span class="field__help role-until">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberRoles_Until"].Value, Nx.Web.ViewModels.Text.TimeText.Format(until, TimeZoneInfo.Local))</span>
+                            }
                         </label>
                     }
                 </fieldset>
@@ -20,9 +24,17 @@
                 {
                     <p class="error" role="alert">@L[Dialog.ErrorKey]</p>
                 }
+                @if (Dialog.IsStale)
+                {
+                    <p class="field__help">@L["Action_LoadPresent_Hint"]</p>
+                }
             </div>
             <div class="dialog__footer">
                 <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnCancel">@L["Common_Cancel"]</button>
+                @if (Dialog.IsStale)
+                {
+                    <button type="button" class="btn btn--secondary act-load-present" disabled="@IsBusy" @onclick="OnLoadPresent">@L["Action_LoadPresent"]</button>
+                }
                 <button class="@("btn btn--primary" + (IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")">@L["Common_Save"]</button>
             </div>
         </form>
@@ -39,4 +51,6 @@
     [Parameter] public EventCallback OnSubmit { get; set; }
 
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    [Parameter] public EventCallback OnLoadPresent { get; set; }
 }

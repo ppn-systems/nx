@@ -544,6 +544,7 @@ public sealed class StandaloneAuthAndRbacTests
         {
             Slug = "omni-base",
             DisplayName = "Omni Base Cyclic",
+            BaseRevision = await rbac.RevisionOfAsync(adminCtx, "omni-base").ConfigureAwait(true),
             Priority = 115,
             Permissions = [Permissions.OmnichannelConversationRead],
             Inherits = ["lead-agent"],
@@ -551,7 +552,7 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Equal(OpStatus.Invalid, cyclic.Status);
 
         // Cannot delete parent role while child still inherits from it (Conflict).
-        OpStatus deleteWithDependent = await rbac.DeleteOrganizationRoleAsync(adminCtx, "omni-base").ConfigureAwait(true);
+        OpStatus deleteWithDependent = await rbac.DeleteCurrentRoleAsync(adminCtx, "omni-base").ConfigureAwait(true);
         Assert.Equal(OpStatus.Conflict, deleteWithDependent);
 
         // Assign child role "lead-agent" to staff -> staff holds both omni-base & lead-agent permissions.
@@ -568,6 +569,7 @@ public sealed class StandaloneAuthAndRbacTests
         {
             Slug = "omni-base",
             DisplayName = "Omni Base+",
+            BaseRevision = await rbac.RevisionOfAsync(adminCtx, "omni-base").ConfigureAwait(true),
             Priority = 115,
             Permissions = [Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelNoteWrite],
         }).ConfigureAwait(true);
@@ -609,7 +611,7 @@ public sealed class StandaloneAuthAndRbacTests
         // #3 Live Fan-out on Delete: deleting a standalone custom role downgrades its holders to Empty.
         Assert.Equal(OpStatus.Ok, await rbac.SetMemberRolesAsync(adminCtx, staffProv.MemberId, ["lead-agent"]).ConfigureAwait(true));
         realtime.PermissionUpdates.Clear();
-        Assert.Equal(OpStatus.Ok, await rbac.DeleteOrganizationRoleAsync(adminCtx, "lead-agent").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await rbac.DeleteCurrentRoleAsync(adminCtx, "lead-agent").ConfigureAwait(true));
         _ = Assert.Single(realtime.PermissionUpdates);
         Assert.Empty(realtime.PermissionUpdates[0].Permissions.RoleSlugs);
     }

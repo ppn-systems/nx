@@ -104,7 +104,8 @@ else
 {
     <ConfirmDialog MessageId="role-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, RoleText.Name(L, pending))"
                    ErrorKey="@_screen.DeleteErrorKey" ConfirmText="@L["Common_Delete"]" IsBusy="_screen.IsBusy"
-                   OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />
+                   OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete"
+                   ReloadText="@(_screen.DeleteNeedsLoad ? L["Action_LoadPresent"].Value : null)" OnReload="() => _screen.LoadPresentForDeleteAsync()" />
 }
 
 @code {

@@ -59,6 +59,7 @@ public static class FriendRequestOutcomeText
             OpStatus.Invalid => Generic,
             OpStatus.Conflict => Generic,
             OpStatus.Fault => Generic,
+            OpStatus.Stale => Generic,
             _ => Generic,
         };
 

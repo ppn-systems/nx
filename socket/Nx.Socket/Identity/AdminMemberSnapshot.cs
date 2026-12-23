@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 
 namespace Nx.Socket.Identity;
 
@@ -16,7 +18,11 @@ public sealed record AdminMemberSnapshot(
     string Email,
     MemberStatus Status,
     bool MustChangePassword,
-    IReadOnlyList<string> RoleSlugs,
+    IReadOnlyList<RoleGrantWire> RoleGrants,
     long LastSeenAtUnixMs,
     long CreatedAtUnixMs,
-    int ActiveSessionCount);
+    int ActiveSessionCount)
+{
+    /// <summary>Gets the slugs of the assigned roles.</summary>
+    public IReadOnlyList<string> RoleSlugs => [.. this.RoleGrants.Select(static g => g.Slug)];
+}

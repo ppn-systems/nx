@@ -34,6 +34,10 @@
             </div>
             <div class="dialog__footer">
                 <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="OnCancel">@L["Common_Cancel"]</button>
+                @if (ReloadText is not null)
+                {
+                    <button type="button" class="btn btn--secondary act-load-present" disabled="@IsBusy" @onclick="OnReload">@ReloadText</button>
+                }
                 <button id="@ConfirmId" class="@ButtonClass" type="button" disabled="@IsBusy" aria-busy="@(IsBusy ? "true" : "false")" @onclick="OnConfirm">@ConfirmText</button>
             </div>
         </div>
@@ -66,6 +70,11 @@
     [Parameter] public EventCallback OnConfirm { get; set; }
 
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>With a text, an alert dialog offers to load the present state.</summary>
+    [Parameter] public string? ReloadText { get; set; }
+
+    [Parameter] public EventCallback OnReload { get; set; }
 
     private string ButtonClass => ConfirmClass + (IsBusy ? " is-loading" : string.Empty);
 }

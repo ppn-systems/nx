@@ -8,6 +8,8 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Audit.C2S;
 using Nx.Contracts.Identity.Audit.S2C;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Members.S2C;
 using Nx.Contracts.Identity.Sessions;
@@ -38,7 +40,7 @@ public sealed class SocketSessionAdminTests
                     Email = "an@acme.vn",
                     Status = MemberStatus.Disabled,
                     MustChangePassword = true,
-                    RoleSlugs = ["support"],
+                    RoleGrants = [new RoleGrantWire { Slug = "support", ExpiresAtUnixMs = 99 }],
                     LastSeenAtUnixMs = 11,
                     CreatedAtUnixMs = 7,
                     ActiveSessionCount = 2,
@@ -50,9 +52,27 @@ public sealed class SocketSessionAdminTests
         AdminMemberSnapshot[] mapped = MemberSocketClient.CopyAdminMembers(copy.Members);
 
         AdminMemberSnapshot row = Assert.Single(mapped);
-        Assert.Equal(new AdminMemberSnapshot(id, "An", "an@acme.vn", MemberStatus.Disabled, true, row.RoleSlugs, 11, 7, 2), row);
+        Assert.Equal(new AdminMemberSnapshot(id, "An", "an@acme.vn", MemberStatus.Disabled, true, row.RoleGrants, 11, 7, 2), row);
         Assert.Equal("support", Assert.Single(row.RoleSlugs));
+        Assert.Equal(99, Assert.Single(row.RoleGrants).ExpiresAtUnixMs);
         Assert.Empty(MemberSocketClient.CopyAdminMembers(null));
+    }
+
+    [Fact]
+    public void SetMemberRolesAsync_PacketCarriesTheEndDates_OfTheNewAndTheBaseRoles()
+    {
+        Guid id = Guid.CreateVersion7();
+        using SetMemberRoles request = new();
+        RoleSocketClient.PopulateSetMemberRoles(
+            request,
+            id,
+            [new RoleGrantWire { Slug = "support", ExpiresAtUnixMs = 99 }, RoleGrantWire.Permanent("teacher")],
+            [new RoleGrantWire { Slug = "support", ExpiresAtUnixMs = 99 }]);
+        using SetMemberRoles copy = SetMemberRoles.Deserialize(request.Serialize());
+
+        Assert.Equal(id, copy.TargetMemberId);
+        Assert.Equal([("support", 99L), ("teacher", 0L)], Array.ConvertAll(copy.RoleGrants, static g => (g.Slug, g.ExpiresAtUnixMs)));
+        Assert.Equal([("support", 99L)], Array.ConvertAll(copy.BaseGrants, static g => (g.Slug, g.ExpiresAtUnixMs)));
     }
 
     [Fact]

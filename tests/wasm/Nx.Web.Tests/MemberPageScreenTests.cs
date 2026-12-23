@@ -34,8 +34,8 @@ public sealed class MemberPageScreenTests
         ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> members =
         [
-            new(s_self, "Owner", "owner@acme.test", MemberStatus.Active, false, ["owner"], 1000, 1, 1),
-            new(s_other, "An", "an@acme.test", MemberStatus.Invited, true, ["support", "gone"], 2000, 5, 3),
+            new(s_self, "Owner", "owner@acme.test", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 1000, 1, 1),
+            new(s_other, "An", "an@acme.test", MemberStatus.Invited, true, [RoleGrantWire.Permanent("support"), RoleGrantWire.Permanent("gone")], 2000, 5, 3),
             new(s_erased, string.Empty, string.Empty, MemberStatus.Disabled, false, [], 0, 1, 0),
         ];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));

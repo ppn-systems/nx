@@ -76,7 +76,7 @@ public sealed class RolesScreenTests
     public async Task Delete_Ok_RemovesRoleFromList()
     {
         IRoleSocketClient client = ClientWith(Role("owner", system: true, "*"), Role("custom", system: false, "chat.message.post"));
-        _ = client.DeleteOrganizationRoleAsync("custom", Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = client.DeleteOrganizationRoleAsync("custom", Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         RolesScreen screen = new(() => client, static _ => true);
         await screen.LoadAsync();
 

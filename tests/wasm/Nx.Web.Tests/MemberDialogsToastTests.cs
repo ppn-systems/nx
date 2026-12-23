@@ -33,7 +33,7 @@ public sealed class MemberDialogsToastTests
     {
         MembersFake fake = new();
         Guid memberId = fake.Add("An", "an@acme.vn", action == "unlock" ? Nx.Contracts.Identity.Members.MemberStatus.Disabled : Nx.Contracts.Identity.Members.MemberStatus.Active);
-        _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Identity.Roles.RoleGrantWire[]>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
+        _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Identity.Roles.RoleGrantWire[]>(), Arg.Any<Nx.Contracts.Identity.Roles.RoleGrantWire[]>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
         _ = fake.Client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
         _ = fake.Client.Members.UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
         _ = fake.Client.Members.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
