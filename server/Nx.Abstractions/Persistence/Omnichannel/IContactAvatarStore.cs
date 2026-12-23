@@ -22,7 +22,10 @@ public interface IContactAvatarStore
         string providerUserId,
         CancellationToken ct = default);
 
-    /// <summary>Points a contact at its re-hosted avatar object and records the provider avatar hash.</summary>
+    /// <summary>
+    /// Points a contact at its re-hosted avatar object and records the provider avatar hash. The replaced object is queued for
+    /// deletion in the same transaction when no contact and no message references it.
+    /// </summary>
     Task<bool> SetContactAvatarAsync(
         OrganizationId organizationId,
         Guid contactId,

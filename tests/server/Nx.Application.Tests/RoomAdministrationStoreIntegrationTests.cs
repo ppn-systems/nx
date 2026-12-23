@@ -246,7 +246,7 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
         Assert.False(joined);
         Assert.Equal(MessageReactionStatus.NotReactable, reaction.Status);
         Assert.Null(pin);
-        Assert.Null(await moderation.UpdateRoomProfileAsync(organization, room, "new name", "new topic", null).ConfigureAwait(true));
+        Assert.Equal((OpStatus.NotFound, null), await moderation.UpdateRoomProfileAsync(organization, room, "new name", "new topic", null).ConfigureAwait(true));
         Assert.Null(await moderation.UpdateRoomManagementAsync(organization, room, RoomMemberPermissions.SendMessages, false, false, 0).ConfigureAwait(true));
         Assert.Null(await moderation.SetRoomSharingBlockedAsync(organization, room, true).ConfigureAwait(true));
         Assert.Empty(await moderation.DeleteRoomAsync(organization, room, _db.Now).ConfigureAwait(true));

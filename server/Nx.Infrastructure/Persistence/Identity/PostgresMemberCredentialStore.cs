@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Contracts.Common;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -129,31 +131,56 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
     }
 
     /// <inheritdoc />
-    public async Task<MemberRecord?> UpdateMemberProfileAsync(
+    public async Task<(OpStatus Status, MemberRecord? Member)> UpdateMemberProfileAsync(
         OrganizationId organizationId,
         MemberRecord updatedMember,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(updatedMember);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(MemberSql.UpdateMemberProfile);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(updatedMember.Id.Value);
-            _ = first.Parameters.AddWithValue(updatedMember.DisplayName);
-            _ = first.Parameters.AddWithValue(updatedMember.BioDescription);
-            _ = first.Parameters.AddWithValue((short)updatedMember.Gender);
-            _ = first.Parameters.AddWithValue((short)updatedMember.BirthDay);
-            _ = first.Parameters.AddWithValue((short)updatedMember.BirthMonth);
-            _ = first.Parameters.AddWithValue(updatedMember.BirthYear);
-            _ = first.Parameters.AddWithValue(updatedMember.PhoneNumber);
-            _ = first.Parameters.AddWithValue(updatedMember.AvatarObjectId is { } av ? av.Value : DBNull.Value);
-            _ = first.Parameters.AddWithValue(updatedMember.CoverObjectId is { } cv ? cv.Value : DBNull.Value);
+            Guid? avatar;
+            Guid? cover;
+            using (NpgsqlCommand read = new(MemberSql.LockMemberPictures, db.Connection, db.Transaction))
+            {
+                _ = read.Parameters.AddWithValue(organizationId.Value);
+                _ = read.Parameters.AddWithValue(updatedMember.Id.Value);
+                NpgsqlDataReader current = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (current.ConfigureAwait(false))
+                {
+                    if (!await current.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return (OpStatus.NotFound, null);
+                    }
+
+                    avatar = await current.ReadNullableGuidAsync(0, ct).ConfigureAwait(false);
+                    cover = await current.ReadNullableGuidAsync(1, ct).ConfigureAwait(false);
+                }
+            }
+
+            if (!await TryLockNewPictureAsync(db, organizationId, updatedMember.AvatarObjectId, avatar, StorageObjectPurpose.UserAvatar, ct).ConfigureAwait(false)
+                || !await TryLockNewPictureAsync(db, organizationId, updatedMember.CoverObjectId, cover, StorageObjectPurpose.UserCover, ct).ConfigureAwait(false))
+            {
+                return (OpStatus.Invalid, null);
+            }
+
+            using NpgsqlCommand update = new(MemberSql.UpdateMemberProfile, db.Connection, db.Transaction);
+            _ = update.Parameters.AddWithValue(organizationId.Value);
+            _ = update.Parameters.AddWithValue(updatedMember.Id.Value);
+            _ = update.Parameters.AddWithValue(updatedMember.DisplayName);
+            _ = update.Parameters.AddWithValue(updatedMember.BioDescription);
+            _ = update.Parameters.AddWithValue((short)updatedMember.Gender);
+            _ = update.Parameters.AddWithValue((short)updatedMember.BirthDay);
+            _ = update.Parameters.AddWithValue((short)updatedMember.BirthMonth);
+            _ = update.Parameters.AddWithValue(updatedMember.BirthYear);
+            _ = update.Parameters.AddWithValue(updatedMember.PhoneNumber);
+            _ = update.Parameters.AddWithValue(updatedMember.AvatarObjectId is { } av ? av.Value : DBNull.Value);
+            _ = update.Parameters.AddWithValue(updatedMember.CoverObjectId is { } cv ? cv.Value : DBNull.Value);
 
             MemberRecord? result = null;
-            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await update.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -163,8 +190,29 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
             }
 
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return result;
+            return result is null ? (OpStatus.NotFound, null) : (OpStatus.Ok, result);
         }
+    }
+
+    /// <summary>An id that stays or is removed needs no lock; a new one must still be a committed object of the purpose.</summary>
+    private static async Task<bool> TryLockNewPictureAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        StorageObjectId? chosen,
+        Guid? current,
+        StorageObjectPurpose purpose,
+        CancellationToken ct)
+    {
+        if (chosen is not { } id || id.Value == current)
+        {
+            return true;
+        }
+
+        using NpgsqlCommand check = new(MemberSql.LockCommittedMemberPicture, db.Connection, db.Transaction);
+        _ = check.Parameters.AddWithValue(organizationId.Value);
+        _ = check.Parameters.AddWithValue(id.Value);
+        _ = check.Parameters.AddWithValue((short)purpose);
+        return await check.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
     }
 
     private static async Task<bool> HasMemberRowAsync(OrganizationDbSession db, OrganizationId organizationId, CancellationToken ct)

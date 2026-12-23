@@ -17,7 +17,7 @@ namespace Nx.Application.Retention;
 
 /// <summary>Counts of one organization purge pass (no identifiers, no content).</summary>
 /// <param name="MessagesTombstoned">Messages whose body and attachment columns were cleared.</param>
-/// <param name="ObjectsQueued">Attachment objects queued for physical deletion.</param>
+/// <param name="ObjectsQueued">Attachment and unused profile picture objects queued for physical deletion.</param>
 /// <param name="ObjectsDeleted">Queued objects confirmed deleted (row removed).</param>
 /// <param name="ObjectsDeferred">Queued objects whose deletion failed or could not be attempted.</param>
 /// <param name="AuditRowsDeleted">Audit rows removed.</param>
@@ -37,7 +37,7 @@ public readonly record struct RetentionPassResult(
     int AnnouncementsDeleted);
 
 /// <summary>
-/// Applies the retention policy: tombstones expired and cleared messages, deletes their stored objects through a durable retry queue
+/// Applies the retention policy: tombstones expired and cleared messages, queues unused profile pictures, deletes stored objects through a durable retry queue
 /// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit and push outbox records. Organizations under legal hold
 /// are skipped. Logs carry only the organization id and counts.
 /// </summary>
@@ -63,6 +63,9 @@ public sealed class RetentionPurgeService
     /// presigned download URL a client may still hold (<c>StorageDomainPolicy.TicketLifetime</c>, 5 minutes).
     /// </summary>
     public static readonly TimeSpan RecalledAttachmentGrace = TimeSpan.FromHours(1);
+
+    /// <summary>The time between an upload and its use: a younger profile picture that nothing holds yet is kept.</summary>
+    public static readonly TimeSpan UnusedProfilePictureGrace = TimeSpan.FromHours(24);
 
     /// <summary>
     /// How long a push outbox row is kept after it was due. The push worker fails pending rows long before this, so an older row can never
@@ -241,7 +244,19 @@ public sealed class RetentionPurgeService
             }
         }
 
-        // 4. Stored objects of tombstoned and recalled messages.
+        // 3c. Profile pictures that nothing shows any more, or ever did, join the delete queue.
+        DateTimeOffset committedBefore = now - UnusedProfilePictureGrace;
+        for (int batch = 0; batch < _maxBatches; batch++)
+        {
+            int unused = await _retention.QueueUnusedProfilePicturesAsync(organizationId, committedBefore, now, _batchSize, ct).ConfigureAwait(false);
+            queued += unused;
+            if (unused < _batchSize)
+            {
+                break;
+            }
+        }
+
+        // 4. Queued stored objects.
         (int objectsDeleted, int objectsDeferred) = await this.DeleteQueuedObjectsAsync(organizationId, now, ct).ConfigureAwait(false);
 
         RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted, notificationsDeleted, careDeleted, announcementsDeleted);

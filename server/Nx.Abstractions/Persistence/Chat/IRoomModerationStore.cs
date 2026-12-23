@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -38,8 +39,12 @@ public interface IRoomModerationStore
         RoomMemberRole role,
         CancellationToken ct = default);
 
-    /// <summary>Updates room name, topic, and optional S3 avatar object identifier.</summary>
-    Task<RoomRecord?> UpdateRoomProfileAsync(
+    /// <summary>
+    /// Updates name, topic and picture of a room; a <see langword="null"/> <paramref name="avatarObjectId"/> keeps the picture.
+    /// Returns <see cref="OpStatus.Invalid"/> and changes nothing when a new picture is no longer a committed room picture, and
+    /// <see cref="OpStatus.NotFound"/> when the room cannot be edited.
+    /// </summary>
+    Task<(OpStatus Status, RoomRecord? Room)> UpdateRoomProfileAsync(
         OrganizationId organizationId,
         RoomId roomId,
         string name,

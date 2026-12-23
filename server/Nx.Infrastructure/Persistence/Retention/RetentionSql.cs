@@ -167,6 +167,49 @@ internal static class RetentionSql
         WHERE s.organization_id = $1::uuid AND s.id = d.id AND s.status = {StorageObjectStatusRecalled};
         """;
 
+    // A committed profile picture that nothing shows: no member, room or organization holds its id, whatever its purpose.
+    // $2 = committed-before cutoff. NOT IN over one list of held ids is hashed whatever the row estimates are; one NOT EXISTS
+    // per column was planned as nested loops over every member. The literals match the predicate of ix_storage_object_profile_picture.
+    private const string UnusedProfilePicture = $"""
+        s.organization_id = $1::uuid
+          AND s.status = {StorageObjectStatusCommitted}
+          AND s.purpose IN ({StorageObjectPurposeUserAvatar}, {StorageObjectPurposeUserCover}, {StorageObjectPurposeRoomAvatar}, {StorageObjectPurposeOrganizationLogo})
+          AND s.committed_at < $2::timestamptz
+          AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = s.organization_id AND o.legal_hold)
+          AND (s.room_id IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM room h WHERE h.organization_id = s.organization_id AND h.id = s.room_id AND h.legal_hold))
+          AND s.id NOT IN (
+                  SELECT a.avatar_object_id FROM member a WHERE a.organization_id = $1::uuid AND a.avatar_object_id IS NOT NULL
+                  UNION ALL
+                  SELECT c.cover_object_id FROM member c WHERE c.organization_id = $1::uuid AND c.cover_object_id IS NOT NULL
+                  UNION ALL
+                  SELECT r.avatar_object_id FROM room r WHERE r.organization_id = $1::uuid AND r.avatar_object_id IS NOT NULL
+                  UNION ALL
+                  SELECT g.logo_object_id FROM organization g WHERE g.id = $1::uuid AND g.logo_object_id IS NOT NULL)
+        """;
+
+    // First statement of the sweep. The limit counts unused rows, so pictures in use never fill a batch. $3 = limit.
+    internal const string LockUnusedProfilePictures = $"""
+        SELECT s.id
+        FROM storage_object s
+        WHERE {UnusedProfilePicture}
+        ORDER BY s.committed_at, s.id
+        LIMIT $3::integer
+        FOR UPDATE OF s SKIP LOCKED;
+        """;
+
+    // Second statement of the same transaction. It takes a new snapshot, so it sees an assignment that committed before the
+    // row was locked. $3 = now, $4 = locked ids.
+    internal const string QueueUnusedProfilePictures = $"""
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = $3::timestamptz,
+            purge_attempts = 0,
+            purge_next_attempt_at = $3::timestamptz
+        WHERE s.id = ANY($4::uuid[])
+          AND {UnusedProfilePicture};
+        """;
+
     internal const string ListClearedHistoryRooms = """
         SELECT r.id, MIN(rm.cleared_before_seq) AS min_cleared, r.purged_below_seq
         FROM room r

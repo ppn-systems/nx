@@ -792,6 +792,45 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReplacedContactAvatar_IsQueued_UnlessAContactOrAMessageStillUsesIt()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("avrep-a").ConfigureAwait(true);
+        StorageObjectId[] media = [.. Enumerable.Range(0, 4).Select(static _ => StorageObjectId.NewVersion7())];
+        foreach (StorageObjectId id in media)
+        {
+            await _stores!.Media.InsertOmniMediaObjectAsync(organization, NewMedia(organization, id, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
+        }
+
+        (StorageObjectId unused, StorageObjectId usedByContact, StorageObjectId usedByMessage, StorageObjectId last) = (media[0], media[1], media[2], media[3]);
+        _ = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-1", "user-1", "m1", "hi")).ConfigureAwait(true);
+        InboundMessageInput withPhoto = NewInbound(account, "thread-2", "user-2", "m2", string.Empty) with
+        {
+            AttachmentObjectId = usedByMessage.Value,
+            AttachmentFileName = "p.jpg",
+            AttachmentContentType = "image/jpeg",
+            AttachmentSizeBytes = 10,
+        };
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, withPhoto).ConfigureAwait(true);
+        Guid contact = (await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, "user-1").ConfigureAwait(true))!.ContactId;
+        Guid merged = (await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, "user-2").ConfigureAwait(true))!.ContactId;
+        Assert.True(await _stores.ContactAvatars.SetContactAvatarAsync(organization, merged, usedByContact.Value, "m").ConfigureAwait(true));
+        await this.ExecAsync($"UPDATE omni_contact SET merged_into_id = '{contact}' WHERE organization_id = '{organization.Value}' AND id = '{merged}';").ConfigureAwait(true);
+
+        foreach (StorageObjectId next in new[] { unused, usedByContact, usedByMessage, last })
+        {
+            Assert.True(await _stores.ContactAvatars.SetContactAvatarAsync(organization, contact, next.Value, "h").ConfigureAwait(true));
+        }
+
+        Assert.Equal((short)3, await this.StatusOfAsync(unused).ConfigureAwait(true));
+        Assert.Equal((short)2, await this.StatusOfAsync(usedByContact).ConfigureAwait(true));
+        Assert.Equal((short)2, await this.StatusOfAsync(usedByMessage).ConfigureAwait(true));
+        Assert.Equal((short)2, await this.StatusOfAsync(last).ConfigureAwait(true));
+    }
+
+    private Task<short> StatusOfAsync(StorageObjectId id)
+        => this.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{id.Value}';");
+
+    [Fact]
     public async Task GroupContactAvatar_IsStoredByTheGroupIdentityKey_AndIsOrganizationScoped()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("gavatar-a").ConfigureAwait(true);

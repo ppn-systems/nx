@@ -16,6 +16,14 @@ internal static class ContactAvatarSql
         WHERE i.organization_id = $1 AND i.channel_account_id = $2 AND i.provider_user_id = $3;
         """;
 
+    // Lock order of every writer of a picture id: the row that holds the id first, then the storage object.
+    internal const string LockContactAvatar = """
+        SELECT avatar_object_id
+        FROM omni_contact
+        WHERE organization_id = $1 AND id = $2
+        FOR NO KEY UPDATE;
+        """;
+
     internal const string SetContactAvatar = $"""
         UPDATE omni_contact AS c
         SET avatar_object_id = o.id, avatar_source_hash = $4, updated_at = now()
