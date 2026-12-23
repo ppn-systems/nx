@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -50,8 +51,12 @@ public interface IMemberCredentialStore
     /// <summary>Whether <paramref name="organizationId"/> has any member row, disabled and erased ones included.</summary>
     Task<bool> HasAnyMemberAsync(OrganizationId organizationId, CancellationToken ct = default);
 
-    /// <summary>Updates a member's profile columns inside <paramref name="organizationId"/>.</summary>
-    Task<MemberRecord?> UpdateMemberProfileAsync(
+    /// <summary>
+    /// Updates a member's profile columns inside <paramref name="organizationId"/>. Returns <see cref="OpStatus.Invalid"/> and
+    /// changes nothing when a new picture id is no longer a committed object of its purpose, and
+    /// <see cref="OpStatus.NotFound"/> when there is no such member.
+    /// </summary>
+    Task<(OpStatus Status, MemberRecord? Member)> UpdateMemberProfileAsync(
         OrganizationId organizationId,
         MemberRecord updatedMember,
         CancellationToken ct = default);

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -100,7 +101,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
     }
 
     /// <inheritdoc />
-    public async Task<RoomRecord?> UpdateRoomProfileAsync(
+    public async Task<(OpStatus Status, RoomRecord? Room)> UpdateRoomProfileAsync(
         OrganizationId organizationId,
         RoomId roomId,
         string name,
@@ -109,19 +110,50 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomModerationSql.UpdateRoomProfile);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(roomId.Value);
-            _ = first.Parameters.AddWithValue(name);
-            _ = first.Parameters.AddWithValue((object?)topic ?? DBNull.Value);
-            _ = first.Parameters.AddWithValue(avatarObjectId is { } av ? av.Value : DBNull.Value);
+            if (avatarObjectId is { } chosen)
+            {
+                Guid? current;
+                using (NpgsqlCommand read = new(RoomModerationSql.LockRoomPicture, session.Connection, session.Transaction))
+                {
+                    _ = read.Parameters.AddWithValue(organizationId.Value);
+                    _ = read.Parameters.AddWithValue(roomId.Value);
+                    NpgsqlDataReader row = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                    await using (row.ConfigureAwait(false))
+                    {
+                        if (!await row.ReadAsync(ct).ConfigureAwait(false))
+                        {
+                            return (OpStatus.NotFound, null);
+                        }
+
+                        current = await row.ReadNullableGuidAsync(0, ct).ConfigureAwait(false);
+                    }
+                }
+
+                if (chosen.Value != current)
+                {
+                    using NpgsqlCommand check = new(RoomModerationSql.LockCommittedRoomPicture, session.Connection, session.Transaction);
+                    _ = check.Parameters.AddWithValue(organizationId.Value);
+                    _ = check.Parameters.AddWithValue(chosen.Value);
+                    if (await check.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
+                    {
+                        return (OpStatus.Invalid, null);
+                    }
+                }
+            }
+
+            using NpgsqlCommand update = new(RoomModerationSql.UpdateRoomProfile, session.Connection, session.Transaction);
+            _ = update.Parameters.AddWithValue(organizationId.Value);
+            _ = update.Parameters.AddWithValue(roomId.Value);
+            _ = update.Parameters.AddWithValue(name);
+            _ = update.Parameters.AddWithValue((object?)topic ?? DBNull.Value);
+            _ = update.Parameters.AddWithValue(avatarObjectId is { } av ? av.Value : DBNull.Value);
 
             RoomRecord? updated = null;
-            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await update.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -131,7 +163,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return updated;
+            return updated is null ? (OpStatus.NotFound, null) : (OpStatus.Ok, updated);
         }
     }
 
