@@ -198,7 +198,7 @@ public sealed partial class ProfileOwnChanges
             OpStatus.Conflict => _dialog.L.DeliveryFailureStorageFull,
             OpStatus.Forbidden or OpStatus.Unauthorized => _dialog.L.OmnichannelErrorNoPermission,
             OpStatus.RateLimited => _dialog.L.RateLimitedNotice,
-            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Unavailable or OpStatus.Fault or _ => _dialog.L.ActionFailedNotice,
+            OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale or _ => _dialog.L.ActionFailedNotice,
         };
 
     // A stored change is applied whatever the dialog did meanwhile; `turn` only decides where a failure is told.

@@ -34,6 +34,7 @@ public sealed class MembersScreen
     private int _activeOwnerCount;
     private string _query = string.Empty;
     private MemberStatus? _statusFilter;
+    private MemberRow? _pinned;
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="members">Accessor of the live member client (changes after a reconnect).</param>
@@ -43,6 +44,7 @@ public sealed class MembersScreen
     /// <param name="selfId">Accessor of the signed-in member id; that member's own row has no lock, edit or reset action.</param>
     /// <param name="isOffline">Whether the session is reconnecting; a run over many accounts waits then.</param>
     /// <param name="delay">Waits between the requests of such a run.</param>
+    /// <param name="time">Time source of the typing pause; defaults to the system clock.</param>
     public MembersScreen(
         Func<IMemberSocketClient?> members,
         Func<IRoleSocketClient?> roles,
@@ -50,7 +52,8 @@ public sealed class MembersScreen
         Func<string, bool> can,
         Func<Guid>? selfId = null,
         Func<bool>? isOffline = null,
-        Func<TimeSpan, CancellationToken, Task>? delay = null)
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(roles);
@@ -62,7 +65,7 @@ public sealed class MembersScreen
         _selfId = selfId ?? (static () => Guid.Empty);
         _gate = new MemberDialogGate();
         this.Provision = new MemberProvisionDialog(_gate, members, this.LoadAsync);
-        this.RoleAssignment = new MemberRoleAssignmentDialog(_gate, roles);
+        this.RoleAssignment = new MemberRoleAssignmentDialog(_gate, roles, this.ReloadMemberAsync);
         this.Lock = new MemberLockDialog(_gate, members, this.ReplaceRow);
         this.Edit = new MemberEditDialog(_gate, members, this.ReplaceRow);
         this.Reset = new MemberPasswordResetDialog(_gate, members, this.ReplaceRow);
@@ -72,7 +75,17 @@ public sealed class MembersScreen
         Func<TimeSpan, CancellationToken, Task> wait = delay ?? (static (time, ct) => Task.Delay(time, ct));
         this.Bulk = new MemberBulk(this, members, roles, can, new BulkRunner(offline, wait));
         this.Import = new AccountImport(this, members, can, new BulkRunner(offline, wait));
+        this.Search = new MemberSearch(members, time, MemberSearchSnapshot.MaxPageSize);
+        this.Search.Changed += this.OnSearchChanged;
     }
+
+    /// <summary>Raised when a search changed what the table shows.</summary>
+    public event Action? Changed;
+
+    /// <summary>
+    /// Gets the search behind the table of a member who may not read the administrative list; closed otherwise.
+    /// </summary>
+    public MemberSearch Search { get; }
 
     /// <summary>Gets the roles a member can be given (empty when the caller cannot read roles).</summary>
     public IReadOnlyList<OrganizationRoleDefinitionWire> Roles { get; private set; } = [];
@@ -87,7 +100,14 @@ public sealed class MembersScreen
         set
         {
             _query = value ?? string.Empty;
-            this.ApplyFilter();
+            if (this.IsAdminList || !this.Search.IsOpen)
+            {
+                this.ApplyFilter();
+                return;
+            }
+
+            // The rows here are one page of the organization: only the server can say who else matches.
+            this.Search.SetQuery(_query);
         }
     }
 
@@ -101,6 +121,9 @@ public sealed class MembersScreen
             this.ApplyFilter();
         }
     }
+
+    /// <summary>Gets the text of an empty table: a search that found nobody is not an organization without members.</summary>
+    public string EmptyKey => this.Query.Trim().Length > 0 || this.StatusFilter is not null ? "Members_NoMatch" : "Members_Empty";
 
     /// <summary>Gets a value indicating whether the table has the status, roles, last seen and devices columns.</summary>
     public bool IsAdminList { get; private set; }
@@ -117,8 +140,11 @@ public sealed class MembersScreen
     /// <summary>Gets a value indicating whether the "Thêm thành viên" button is shown.</summary>
     public bool CanProvision => _can(AdminPermissions.MemberCreate);
 
-    /// <summary>Gets a value indicating whether the "Vai trò" button is shown.</summary>
-    public bool CanAssignRoles => _can(AdminPermissions.RoleAssign);
+    /// <summary>
+    /// Gets a value indicating whether the "Vai trò" button is shown. Only the administrative list carries the roles, and
+    /// a change has to name the ones it was based on.
+    /// </summary>
+    public bool CanAssignRoles => this.IsAdminList && _can(AdminPermissions.RoleAssign);
 
     /// <summary>Gets a value indicating whether a dialog request is in flight (one request at a time across all dialogs).</summary>
     public bool IsBusy => _gate.IsBusy;
@@ -180,6 +206,8 @@ public sealed class MembersScreen
             async ticket =>
             {
                 bool loaded = false;
+                // The member a page asked for alone is read again, never carried over from an earlier load.
+                _pinned = null;
                 if (_can(AdminPermissions.MemberRead))
                 {
                     // The administrative list also needs member.update or member.disable on the server;
@@ -196,8 +224,10 @@ public sealed class MembersScreen
                         if (adminStatus == OpStatus.Ok)
                         {
                             this.IsAdminList = true;
+                            this.Search.Close();
                             this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount)
                             {
+                                RoleGrants = m.RoleGrants,
                                 MustChangePassword = m.MustChangePassword,
                                 CreatedAtUnixMs = m.CreatedAtUnixMs,
                             })]);
@@ -221,23 +251,14 @@ public sealed class MembersScreen
 
                 if (!loaded)
                 {
-                    (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await client
-                        .ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+                    this.IsAdminList = false;
+                    await this.Search.OpenAsync(_query).ConfigureAwait(false);
                     if (!_loads.IsCurrent(ticket))
                     {
                         return;
                     }
 
-                    if (status == OpStatus.Ok)
-                    {
-                        this.IsAdminList = false;
-                        this.SetMembers([.. members.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0))]);
-                        this.ApplyFilter();
-                    }
-                    else
-                    {
-                        this.ListErrorKey = ScreenErrors.ForStatus(status);
-                    }
+                    this.ListErrorKey = this.Search.ErrorKey;
                 }
 
                 if (_can(AdminPermissions.RoleRead))
@@ -267,6 +288,15 @@ public sealed class MembersScreen
                 }
             },
             ct).ConfigureAwait(false);
+    }
+
+    // The present row of one member; a list that could not be read again is not the present state.
+    private async Task<(string? ErrorKey, MemberRow? Member)> ReloadMemberAsync(Guid memberId, CancellationToken ct)
+    {
+        await this.LoadAsync(ct).ConfigureAwait(false);
+        return this.ListErrorKey is { } error ? (error, null)
+            : this.Find(memberId) is { } member && this.IsAdminList ? (null, member)
+            : ("Error_NotFound", null);
     }
 
     /// <summary>What the signed-in member can expect to be allowed, from the loaded roles and its own row.</summary>
@@ -337,8 +367,80 @@ public sealed class MembersScreen
         return _activeOwnerCount <= 1;
     }
 
+    /// <summary>
+    /// Makes sure the member of a member page is among the rows: a page of the directory may not reach them, so that one
+    /// member is asked for alone.
+    /// </summary>
+    internal async Task IncludeAsync(Guid memberId, CancellationToken ct)
+    {
+        IMemberSocketClient? client = _memberClient();
+        if (client is null || this.IsAdminList || !this.HasLoaded || !this.Search.HasMore || this.Find(memberId) is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            (OpStatus status, MemberProfileSnapshot? profile) = await client.GetMemberProfileAsync(memberId, ct).ConfigureAwait(false);
+            if (status == OpStatus.Ok && profile is not null && !string.IsNullOrWhiteSpace(profile.DisplayName))
+            {
+                // The profile says nothing about a locked account. The search returns active members only, so a member
+                // it does not find stays "not found", as before.
+                string text = string.IsNullOrWhiteSpace(profile.Email) ? profile.DisplayName : profile.Email;
+                MemberSearchSnapshot found = await client
+                    .SearchOrganizationMembersAsync(text, MemberSearchSnapshot.MaxPageSize, string.Empty, Guid.Empty, ct)
+                    .ConfigureAwait(false);
+                if (found.Status != OpStatus.Ok)
+                {
+                    this.ListErrorKey = ScreenErrors.ForStatus(found.Status);
+                    return;
+                }
+
+                if (!found.Members.Any(m => m.MemberId == memberId))
+                {
+                    return;
+                }
+
+                _pinned = new MemberRow(memberId, profile.DisplayName, profile.Email, null, [], 0, 0);
+                this.SetMembers(_members);
+                this.ApplyFilter();
+            }
+            else if (status is not (OpStatus.Ok or OpStatus.NotFound))
+            {
+                this.ListErrorKey = ScreenErrors.ForStatus(status);
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            this.ListErrorKey = ScreenErrors.ForException(ex);
+        }
+    }
+
+    private void OnSearchChanged()
+    {
+        if (this.IsAdminList || !this.Search.IsOpen)
+        {
+            return;
+        }
+
+        // Before an answer the rows already shown stay.
+        if (this.Search.HasAnswer)
+        {
+            this.ListErrorKey = this.Search.ErrorKey;
+            this.SetMembers([.. this.Search.Results.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0))]);
+            this.ApplyFilter();
+        }
+
+        this.Changed?.Invoke();
+    }
+
     private void SetMembers(IReadOnlyList<MemberRow> rows)
     {
+        if (!this.IsAdminList && _pinned is { } pinned && !rows.Any(r => r.MemberId == pinned.MemberId))
+        {
+            rows = [.. rows, pinned];
+        }
+
         string[] names = new string[rows.Count];
         string[] emails = new string[rows.Count];
         int owners = 0;
@@ -379,6 +481,17 @@ public sealed class MembersScreen
         for (int i = 0; i < _members.Count; i++)
         {
             MemberRow member = _members[i];
+            if (!this.IsAdminList)
+            {
+                // Already searched by the server; the pinned row is for the member page only.
+                if (member != _pinned || foldedQuery.Length == 0)
+                {
+                    result.Add(member);
+                }
+
+                continue;
+            }
+
             if (_statusFilter is not null && member.Status != _statusFilter)
             {
                 continue;

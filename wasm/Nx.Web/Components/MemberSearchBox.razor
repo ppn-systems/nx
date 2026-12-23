@@ -1,0 +1,142 @@
+@implements IDisposable
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Identity
+
+@* js/dialog.js takes Escape for a box whose list is open, so neither a dialog around it nor the browser acts on it. *@
+<div class="field person-filter" data-list-open="@(Search.IsOpen ? "true" : "false")"
+     @onfocusin="OnFocusIn" @onfocusout="OnFocusOutAsync" @onkeydown="OnKeyDownAsync">
+    <label class="field__label" for="@Id">@Label</label>
+    @* The form attribute names no form: Enter here never submits a form around the box. *@
+    <input @ref="_input" id="@Id" type="search" autocomplete="off" form="member-search-no-form" placeholder="@L["Audit_SearchPerson"]"
+           value="@Search.Query" disabled="@Disabled" @oninput="OnInput" @onclick="Reopen" />
+    @if (Search.IsOpen)
+    {
+        IReadOnlyList<OrganizationMemberSnapshot> rows = [.. Search.Results.Where(m => Exclude?.Invoke(m.MemberId) != true)];
+        @if (rows.Count > 0)
+        {
+            <ul class="person-results">
+                @foreach (OrganizationMemberSnapshot member in rows)
+                {
+                    <li @key="member.MemberId">
+                        <button type="button" class="menu__item" @onclick="() => PickAsync(member.MemberId)">@member.DisplayName</button>
+                    </li>
+                }
+            </ul>
+        }
+        <MemberSearchStatus Search="Search" KeepFocus="FocusInputAsync" />
+    }
+</div>
+
+@code {
+    // A move from the box to a row leaves and enters again at once; closing waits long enough to see the second half.
+    private static readonly TimeSpan s_leave = TimeSpan.FromMilliseconds(200);
+
+    private int _focus;
+    private ElementReference _input;
+    // Set after Escape and after a pick: focus is back on the input, and that alone must not open the list again.
+    private bool _dismissed;
+    private MemberSearch? _subscribed;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public MemberSearch Search { get; set; } = default!;
+
+    [Parameter] public Func<Guid, bool>? Exclude { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public EventCallback<Guid> OnPick { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_subscribed, Search))
+        {
+            if (_subscribed is not null)
+            {
+                _subscribed.Changed -= OnChanged;
+            }
+
+            _subscribed = Search;
+            Search.Changed += OnChanged;
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnFocusIn()
+    {
+        _focus++;
+        if (!Search.IsOpen && !Disabled && !_dismissed)
+        {
+            _ = Search.OpenAsync();
+        }
+    }
+
+    private void Reopen()
+    {
+        _dismissed = false;
+        if (!Search.IsOpen && !Disabled)
+        {
+            _ = Search.OpenAsync();
+        }
+    }
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        string text = e.Value?.ToString() ?? string.Empty;
+        if (Search.IsOpen)
+        {
+            Search.SetQuery(text);
+            return;
+        }
+
+        _dismissed = false;
+        _ = Search.OpenAsync(text);
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && Search.IsOpen)
+        {
+            await DismissAsync();
+        }
+    }
+
+    private ValueTask FocusInputAsync() => _input.FocusAsync(preventScroll: true);
+
+    private async Task DismissAsync()
+    {
+        _dismissed = true;
+        Search.Close();
+        await FocusInputAsync();
+    }
+
+    private async Task OnFocusOutAsync()
+    {
+        int left = ++_focus;
+        await Task.Delay(s_leave, Time);
+        if (left == _focus)
+        {
+            _dismissed = false;
+            Search.Close();
+        }
+    }
+
+    private async Task PickAsync(Guid memberId)
+    {
+        await OnPick.InvokeAsync(memberId);
+        await DismissAsync();
+    }
+
+    public void Dispose()
+    {
+        _focus++;
+        if (_subscribed is not null)
+        {
+            _subscribed.Changed -= OnChanged;
+        }
+    }
+}

@@ -37,7 +37,7 @@
                             <select id="bulk-role" disabled="@Bulk.IsPreparing" @bind="Bulk.RoleSlug">
                                 @foreach (OrganizationRoleDefinitionWire role in Bulk.GivableRoles)
                                 {
-                                    <option value="@role.Slug">@role.DisplayName</option>
+                                    <option value="@role.Slug">@RoleText.Name(L, role)</option>
                                 }
                             </select>
                         </div>

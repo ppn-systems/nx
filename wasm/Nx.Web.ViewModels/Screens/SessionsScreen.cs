@@ -64,8 +64,57 @@ public sealed class SessionsScreen
     /// <summary>Gets the sessions the last <see cref="RevokeAllAsync"/> could not end.</summary>
     public IReadOnlyList<SessionRevokeFailure> Failures => _failures;
 
+    /// <summary>Gets a value indicating whether the last <see cref="RevokeAllAsync"/> left a session running.</summary>
+    public bool HasFailures => _failures.Count > 0;
+
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey { get; private set; }
+
+    /// <summary>Gets the session waiting to be confirmed for revocation, or null.</summary>
+    public DeviceSessionSnapshot? PendingRevoke { get; private set; }
+
+    /// <summary>Gets the localization key of why the confirmed revocation failed, or null.</summary>
+    public string? RevokeErrorKey { get; private set; }
+
+    /// <summary>Asks for confirmation before <paramref name="row"/> is revoked.</summary>
+    public void RequestRevoke(DeviceSessionSnapshot row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (!this.IsBusy)
+        {
+            this.RevokeErrorKey = null;
+            this.PendingRevoke = row;
+        }
+    }
+
+    /// <summary>Closes the confirmation.</summary>
+    public void CancelRevoke() => this.PendingRevoke = null;
+
+    /// <summary>Revokes the confirmed session. A failure keeps the confirmation open and says why in it.</summary>
+    public async Task<bool> ConfirmRevokeAsync(CancellationToken ct = default)
+    {
+        if (this.PendingRevoke is not { } row || this.IsBusy)
+        {
+            return false;
+        }
+
+        this.RevokeErrorKey = null;
+        if (await this.RevokeAsync(row, ct).ConfigureAwait(false))
+        {
+            this.PendingRevoke = null;
+            return true;
+        }
+
+        // The list itself loaded: the reason belongs to the question, not to the table. A question closed while the
+        // request was in flight cannot say it, so it stays over the table.
+        if (this.PendingRevoke is not null)
+        {
+            this.RevokeErrorKey = this.ErrorKey;
+            this.ErrorKey = null;
+        }
+
+        return false;
+    }
 
     /// <summary>Loads the device sessions.</summary>
     public async Task LoadAsync(CancellationToken ct = default)

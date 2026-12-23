@@ -301,8 +301,8 @@ internal sealed class SessionHarness : IAsyncDisposable
         _ = this.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));
         _ = this.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Ok, conversations));
-        _ = this.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns((OpStatus.Ok, (IReadOnlyList<OrganizationMemberSnapshot>)this.Directory));
+        _ = this.Socket.Members.DirectoryPageAsync()
+            .Returns(NameDirectory.Page((OpStatus.Ok, this.Directory)));
         _ = await this.Session.LoadRoomsAsync().ConfigureAwait(false);
     }
 

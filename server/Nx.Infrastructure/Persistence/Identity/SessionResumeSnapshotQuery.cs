@@ -91,9 +91,9 @@ internal static class SessionResumeSnapshotQuery
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
                         OrganizationRoleDefinition role = await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false);
-                        DateTimeOffset? expiresAt = await reader.IsDBNullAsync(10, ct).ConfigureAwait(false)
+                        DateTimeOffset? expiresAt = await reader.IsDBNullAsync(11, ct).ConfigureAwait(false)
                             ? null
-                            : await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false);
+                            : await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false);
                         assignments.Add(new MemberAssignedRole(role, expiresAt));
                     }
 

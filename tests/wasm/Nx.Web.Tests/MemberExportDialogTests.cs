@@ -10,6 +10,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
@@ -124,8 +125,8 @@ public sealed class MemberExportDialogTests
         ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> members =
         [
-            new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, ["owner"], 1000, 1, 1),
-            new(s_other, "An", "an@acme.vn", MemberStatus.Active, false, ["support"], 2000, 2, 3),
+            new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 1000, 1, 1),
+            new(s_other, "An", "an@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("support")], 2000, 2, 3),
         ];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         return client;

@@ -52,6 +52,12 @@ public sealed class AccountImport
         this.Runner = runner;
     }
 
+    /// <summary>Gets or sets the name the page shows a role under, which a file may use for it.</summary>
+    public Func<OrganizationRoleDefinitionWire, string>? RoleName { get; set; }
+
+    /// <summary>Gets the roles a file is checked against.</summary>
+    public IReadOnlyList<OrganizationRoleDefinitionWire> Roles => _screen.Roles;
+
     /// <summary>Gets the runner of the creation.</summary>
     public BulkRunner Runner { get; }
 
@@ -172,7 +178,8 @@ public sealed class AccountImport
             _screen.Members.Select(static m => m.Email),
             _screen.Roles,
             slug => authority.CanActOn([slug]),
-            out IReadOnlyList<AccountImportLine> lines);
+            out IReadOnlyList<AccountImportLine> lines,
+            this.RoleName);
         if (error is not null)
         {
             this.Reject(error);

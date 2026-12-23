@@ -75,6 +75,7 @@ public sealed class AvailabilityScreen : IDisposable
     private readonly HashSet<Guid> _freshLists = [];
     private readonly HashSet<Guid> _changedLists = [];
     private readonly HashSet<Guid> _askedNames = [];
+    private readonly Dictionary<Guid, string> _lookedUp = [];
     private readonly List<AvailabilityList> _lists = [];
 
     private IRoutingSocketClient? _attached;
@@ -205,6 +206,11 @@ public sealed class AvailabilityScreen : IDisposable
         }
     }
 
+    /// <summary>Gets the text of an empty table: filters that match nobody are not an organization without agents.</summary>
+    public string EmptyKey => this.Query.Trim().Length > 0 || this.StateFilter is not null || this.ListFilter is not null
+        ? "Availability_Empty"
+        : "Availability_NoAgents";
+
     /// <summary>Returns the states the member may give this agent.</summary>
     public IReadOnlyList<AgentAvailability> ChoicesFor(AvailabilityRow row)
     {
@@ -263,6 +269,7 @@ public sealed class AvailabilityScreen : IDisposable
             _freshLists.Clear();
             _listsRead = false;
             _askedNames.Clear();
+            _lookedUp.Clear();
             await this.ReadRestAsync(true, generation, ct).ConfigureAwait(false);
         }
     }
@@ -536,6 +543,11 @@ public sealed class AvailabilityScreen : IDisposable
         {
             MemberReading reading = await MemberReading.ReadAsync(members, _can, ct).ConfigureAwait(false);
             status = reading.Status;
+            if (status == OpStatus.Ok)
+            {
+                await reading.NameMissingAsync(members, [.. _agents.Keys], _lookedUp, ct).ConfigureAwait(false);
+            }
+
             if (status == OpStatus.Ok && generation == _generation)
             {
                 _directory = reading;

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members.C2S;
 
 namespace Nx.Socket.Identity;
 
@@ -16,4 +17,8 @@ public sealed record MemberSearchSnapshot(
     IReadOnlyList<OrganizationMemberSnapshot> Members,
     bool HasMore,
     string NextSortName,
-    Guid NextMemberId);
+    Guid NextMemberId)
+{
+    /// <summary>Most members one page can hold.</summary>
+    public const int MaxPageSize = SearchOrganizationMembers.MaxPageSize;
+}

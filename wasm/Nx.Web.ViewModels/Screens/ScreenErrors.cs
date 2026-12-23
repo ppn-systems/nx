@@ -30,6 +30,7 @@ public static class ScreenErrors
             OpStatus.RateLimited => "Error_RateLimited",
             OpStatus.Unavailable => "Error_Unavailable",
             OpStatus.Fault => "Error_Generic",
+            OpStatus.Stale => "Error_Stale",
             _ => "Error_Generic",
         };
 

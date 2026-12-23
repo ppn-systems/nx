@@ -34,13 +34,13 @@ public sealed class MemberPageScreenTests
         ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<AdminMemberSnapshot> members =
         [
-            new(s_self, "Owner", "owner@acme.test", MemberStatus.Active, false, ["owner"], 1000, 1, 1),
-            new(s_other, "An", "an@acme.test", MemberStatus.Invited, true, ["support", "gone"], 2000, 5, 3),
+            new(s_self, "Owner", "owner@acme.test", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 1000, 1, 1),
+            new(s_other, "An", "an@acme.test", MemberStatus.Invited, true, [RoleGrantWire.Permanent("support"), RoleGrantWire.Permanent("gone")], 2000, 5, 3),
             new(s_erased, string.Empty, string.Empty, MemberStatus.Disabled, false, [], 0, 1, 0),
         ];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         IReadOnlyList<OrganizationMemberSnapshot> basic = [new(s_other, "An", "an@acme.test")];
-        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, basic)));
+        FakeDirectory.Serve(client.Members, basic);
         _ = client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok,
             new[] { new OrganizationRoleDefinitionWire { Slug = "support", DisplayName = "Hỗ trợ" } })));
         IReadOnlyList<DeviceSessionSnapshot> sessions = devices;
@@ -51,11 +51,15 @@ public sealed class MemberPageScreenTests
         return client;
     }
 
-    private static MemberPageScreen Page(ISocketSession client, Guid memberId, Func<string, bool>? can = null)
+    private static string[] Names(MemberPageScreen page)
+        => [.. page.Member!.RoleSlugs.Select(slug => RoleNaming.Of(slug, page.Directory.Roles, static key => key))];
+
+    private static MemberPageScreen Page(ISocketSession client, Guid memberId, Func<string, bool>? can = null, Func<Task<OpStatus>>? signOutEverywhere = null)
     {
         can ??= static _ => true;
         MembersScreen directory = new(() => client.Members, () => client.Roles, () => client.Compliance, can, static () => s_self);
-        return new MemberPageScreen(directory, () => client.DeviceSessions, () => client.Compliance, can, memberId, static () => Task.CompletedTask);
+        return new MemberPageScreen(directory, () => client.DeviceSessions, () => client.Compliance, can, memberId, static () => Task.CompletedTask,
+            signOutEverywhere ?? (static () => Task.FromResult(OpStatus.Ok)));
     }
 
     private static AuditEntrySnapshot Entry(long at) => new(Guid.CreateVersion7(), at, AuditAction.MemberDisabled, s_self, "Owner", default, Guid.Empty, s_other, "An", string.Empty);
@@ -74,7 +78,7 @@ public sealed class MemberPageScreenTests
         Assert.Equal(5, page.Member!.CreatedAtUnixMs);
         Assert.True(page.Member.MustChangePassword);
         Assert.Equal(3, page.Member.ActiveSessionCount);
-        Assert.Equal(["Hỗ trợ", "gone"], page.RoleNames);
+        Assert.Equal(["Hỗ trợ", "gone"], Names(page));
         Assert.Equal([s_phone], page.Devices.Rows);
         Assert.True(page.CanEndAll);
     }
@@ -181,7 +185,7 @@ public sealed class MemberPageScreenTests
 
         await page.LoadAsync().ConfigureAwait(true);
 
-        Assert.Equal(["support", "gone"], page.RoleNames);
+        Assert.Equal(["support", "gone"], Names(page));
         _ = await client.Roles.DidNotReceive().ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -320,6 +324,89 @@ public sealed class MemberPageScreenTests
         Assert.Equal(
             [new SessionRevokeFailure("Phone", ScreenErrors.Network), new SessionRevokeFailure("Laptop", ScreenErrors.Network)],
             screen.Failures);
+    }
+
+    [Fact]
+    public async Task EndAll_OfAnotherMember_NeedsTheConfirmation_ThenReloadsWhenEverySessionEnded()
+    {
+        ISocketSession client = NewClient(s_phone);
+        MemberPageScreen page = Page(client, s_other);
+        await page.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(default, await page.EndAllAsync(new FakeTimeProvider(), static () => { }).ConfigureAwait(true));
+        _ = await client.DeviceSessions.DidNotReceive().RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        page.OpenEndAll();
+        Assert.True(page.IsConfirmingEndAll);
+        Assert.True(page.IsBusy);
+        Assert.Equal((true, true), await page.EndAllAsync(new FakeTimeProvider(), static () => { }).ConfigureAwait(true));
+        Assert.False(page.IsConfirmingEndAll);
+        Assert.False(page.IsBusy);
+        Assert.Empty(page.Devices.Rows);
+    }
+
+    [Fact]
+    public async Task EndAll_PartlyFailed_ReloadsButDoesNotClaimSuccess()
+    {
+        ISocketSession client = NewClient(s_phone);
+        _ = client.DeviceSessions.RevokeDeviceSessionAsync(s_other, s_phone.DeviceSessionId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
+        MemberPageScreen page = Page(client, s_other);
+        await page.LoadAsync().ConfigureAwait(true);
+        page.OpenEndAll();
+
+        Assert.Equal((true, false), await page.EndAllAsync(new FakeTimeProvider(), static () => { }).ConfigureAwait(true));
+        Assert.Equal([new SessionRevokeFailure("Phone", "Error_Forbidden")], page.Devices.Failures);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Ok, null)]
+    [InlineData(OpStatus.RateLimited, "Error_RateLimited")]
+    public async Task EndAll_OfTheOwnAccount_IsOneRequest_AndAFailureStaysInTheQuestion(OpStatus answer, string? expected)
+    {
+        ISocketSession client = NewClient(s_phone);
+        int asked = 0;
+        TaskCompletionSource<OpStatus> request = new();
+        MemberPageScreen page = Page(client, s_self, signOutEverywhere: () =>
+        {
+            asked++;
+            return request.Task;
+        });
+        await page.LoadAsync().ConfigureAwait(true);
+        page.OpenEndAll();
+
+        Task<(bool Reload, bool Ended)> run = page.EndAllAsync(new FakeTimeProvider(), static () => { });
+        Assert.True(page.IsEndingOwn);
+        Assert.Equal(default, await page.EndAllAsync(new FakeTimeProvider(), static () => { }).ConfigureAwait(true));
+        request.SetResult(answer);
+
+        Assert.False((await run.ConfigureAwait(true)).Reload);
+        Assert.Equal(1, asked);
+        Assert.False(page.IsEndingOwn);
+        Assert.Equal(expected, page.EndAllErrorKey);
+        Assert.True(page.IsConfirmingEndAll);
+        _ = await client.DeviceSessions.DidNotReceive().RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task EndAll_LeavingThePage_ClearsBusy_ReportsNothing_AndStillEndsEverySession()
+    {
+        ISocketSession client = NewClient(s_phone, s_laptop);
+        MemberPageScreen page = Page(client, s_other);
+        await page.LoadAsync().ConfigureAwait(true);
+        page.OpenEndAll();
+        FakeTimeProvider time = new();
+        int reported = 0;
+
+        Task<(bool Reload, bool Ended)> run = page.EndAllAsync(time, () => reported++);
+        Assert.True(page.IsBusy);
+        int before = reported;
+        page.Leave();
+        Assert.False(page.IsBusy);
+        time.Advance(SessionsScreen.RevokeSpacing);
+
+        Assert.Equal((false, false), await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true));
+        Assert.Equal(before, reported);
+        Assert.Empty(page.Devices.Rows);
     }
 
     [Fact]
