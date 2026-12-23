@@ -46,6 +46,10 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
         _session.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
         _session.OmnichannelConversationGone += this.OnSessionOmnichannelConversationGone;
+        if (session is IMemberNameWorkspaceSession names)
+        {
+            names.MemberNamesChanged += this.OnSessionMemberNamesChanged;
+        }
     }
 
     public void Dispose()
@@ -54,7 +58,20 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
         _session.OmnichannelMessagesCaughtUp -= this.OnSessionOmnichannelMessagesCaughtUp;
         _session.OmnichannelConversationGone -= this.OnSessionOmnichannelConversationGone;
+        if (_session is IMemberNameWorkspaceSession names)
+        {
+            names.MemberNamesChanged -= this.OnSessionMemberNamesChanged;
+        }
     }
+
+    private void OnSessionMemberNamesChanged()
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                _customerInfo.OmnichannelAssignment.RefreshNames();
+            }
+        });
 
     private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)
         => _dispatcher.Post(() =>

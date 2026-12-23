@@ -7,11 +7,13 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
@@ -41,14 +43,15 @@ public sealed class CreateGroupModalViewModelTests
 
         public CreateGroupModalViewModel Vm { get; }
 
+        public FakeTimeProvider Time { get; } = new();
+
         public Harness()
         {
-            _ = this.Session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(
-                [
+            DirectoryStub.Answers(this.Session, [
                     new ConversationMemberItem { MemberId = s_self, DisplayName = "Me" },
                     new ConversationMemberItem { MemberId = s_anna, DisplayName = "Anna" },
                     new ConversationMemberItem { MemberId = s_tung, DisplayName = "Nguyễn Văn Tùng" },
-                ]);
+                ], s_self);
             _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewCreated()));
             _ = this.Session.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
@@ -70,7 +73,8 @@ public sealed class CreateGroupModalViewModelTests
                     this.Events.Add(this.Vm!.IsOpen ? "open-while-still-open" : "open");
                     return Task.CompletedTask;
                 },
-                static _ => Task.CompletedTask);
+                static _ => Task.CompletedTask,
+                this.Time);
             this.Vm.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(CreateGroupModalViewModel.IsOpen) && !this.Vm.IsOpen)
@@ -140,6 +144,8 @@ public sealed class CreateGroupModalViewModelTests
         await h.OpenAsync();
 
         h.Vm.MemberSearchQuery = "tung";
+        h.Time.Advance(MemberSearch.Debounce);
+        await h.Vm.Search.Settled.ConfigureAwait(true);
 
         Assert.Equal(s_tung, Assert.Single(h.Vm.Candidates).MemberId);
     }

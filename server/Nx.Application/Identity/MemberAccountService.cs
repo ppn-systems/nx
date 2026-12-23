@@ -16,6 +16,7 @@ using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -249,6 +250,53 @@ public sealed class MemberAccountService : IMemberAccountService
             .ListActiveMembersAsync(context.OrganizationId, 200, ct)
             .ConfigureAwait(false);
         return (OpStatus.Ok, members);
+    }
+
+    /// <inheritdoc />
+    public async Task<MemberSearchOutcome> SearchOrganizationMembersAsync(
+        RequestContext context,
+        string text,
+        int pageSize,
+        MemberSearchCursor? after,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return new MemberSearchOutcome(OpStatus.Unauthorized, [], null);
+        }
+
+        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberRead))
+        {
+            return new MemberSearchOutcome(OpStatus.Forbidden, [], null);
+        }
+
+        // A cursor is both fields or neither: a name without the member it belongs to is no place in the order.
+        if (pageSize < 1
+            || pageSize > SearchOrganizationMembers.MaxPageSize
+            || (after is { } cursor && cursor.MemberId.IsEmpty))
+        {
+            return new MemberSearchOutcome(OpStatus.Invalid, [], null);
+        }
+
+        // One row more than asked says whether another page follows.
+        IReadOnlyList<MemberSearchRow> rows = await _memberDirectory
+            .SearchActiveMembersAsync(context.OrganizationId, text.Trim(), after, pageSize + 1, ct)
+            .ConfigureAwait(false);
+
+        bool hasMore = rows.Count > pageSize;
+        int count = hasMore ? pageSize : rows.Count;
+        MemberRecord[] members = new MemberRecord[count];
+        for (int i = 0; i < count; i++)
+        {
+            members[i] = rows[i].Member;
+        }
+
+        MemberSearchCursor? next = hasMore
+            ? new MemberSearchCursor(rows[count - 1].SortName, rows[count - 1].Member.Id)
+            : null;
+        return new MemberSearchOutcome(OpStatus.Ok, members, next);
     }
 
     /// <inheritdoc />

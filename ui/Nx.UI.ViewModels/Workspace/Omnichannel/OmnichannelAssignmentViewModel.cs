@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,6 +14,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Omnichannel;
@@ -32,7 +32,8 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     private readonly Action<Guid> _clearError;
     private readonly Action<Guid, OpStatus> _reportFailure;
     private readonly Action<Guid, string>? _reportThrown;
-    private readonly List<ConversationMemberItem> _directory = [];
+    private readonly Dictionary<Guid, string> _names = [];
+    private readonly HashSet<Guid> _asked = [];
 
     /// <summary>Creates the panel over the active-room context and the host callbacks.</summary>
     public OmnichannelAssignmentViewModel(
@@ -45,7 +46,8 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         Action<ConversationRoomItem> applyRoom,
         Action<Guid> clearError,
         Action<Guid, OpStatus> reportFailure,
-        Action<Guid, string>? reportThrown = null)
+        Action<Guid, string>? reportThrown = null,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -66,7 +68,15 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         _clearError = clearError;
         _reportFailure = reportFailure;
         _reportThrown = reportThrown;
+        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.OnSearchResults);
     }
+
+    /// <summary>The colleague search behind the assignee picker.</summary>
+    public MemberSearch Search { get; }
+
+    /// <summary>Completes when the names asked for last have been applied.</summary>
+    /// <remarks>Public so the test assembly can reach it without <c>InternalsVisibleTo</c>; not part of the app's API surface.</remarks>
+    public Task NamesResolved { get; private set; } = Task.CompletedTask;
 
     /// <summary>Assigned colleagues displayed in the omnichannel details drawer.</summary>
     public ObservableRangeList<OmnichannelAssignedAgentItemViewModel> AssignedAgents { get; } = [];
@@ -122,26 +132,21 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     /// <summary>Clears the panel for a room that is not an omnichannel conversation.</summary>
     public void Reset()
     {
+        this.Search.Close();
         this.AssignedAgents.Clear();
         this.Candidates.Clear();
         this.OnPropertyChanged(nameof(this.HasAssignee));
         this.NotifyAssignRightsChanged();
     }
 
-    /// <summary>Replaces the cached organization directory used to resolve and offer assignees.</summary>
-    public async Task LoadDirectoryAsync(CancellationToken ct)
-    {
-        IReadOnlyList<ConversationMemberItem> directory = await _session
-            .LoadOrganizationDirectoryAsync(ct)
-            .ConfigureAwait(true);
-        _directory.Clear();
-        _directory.AddRange(directory);
-    }
-
     /// <summary>Shows the panel for a freshly opened omnichannel room: resets the search and rebuilds the lists.</summary>
     public void Show(ConversationRoomItem room)
     {
+        this.Search.Close();
         this.SearchQuery = string.Empty;
+
+        // Every assignee is asked for again each time a room is opened: a known name may have changed or been erased.
+        _asked.Clear();
         this.Apply(room);
     }
 
@@ -151,6 +156,16 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(room);
         this.SyncAssignedAgents(room);
         this.RebuildCandidates(room.AssigneeMemberIds);
+    }
+
+    /// <summary>Asks for the assignees' names again after the session learnt, changed or erased a name.</summary>
+    public void RefreshNames()
+    {
+        if (_room.ActiveRoom is { Section: WorkspaceSection.Omnichannel } room)
+        {
+            _asked.Clear();
+            this.SyncAssignedAgents(room);
+        }
     }
 
     /// <summary>Rebuilds the lists of the active omnichannel room after a language change.</summary>
@@ -176,9 +191,50 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
 
     partial void OnSearchQueryChanged(string value)
     {
-        _ = value;
-        ConversationRoomItem? room = _room.ActiveRoom;
-        this.RebuildCandidates(room?.AssigneeMemberIds ?? []);
+        this.Search.SetQuery(value);
+        this.RebuildCandidates(_room.ActiveRoom?.AssigneeMemberIds ?? []);
+    }
+
+    [RelayCommand]
+    private Task OpenPickerAsync()
+    {
+        this.Search.Close();
+        this.SearchQuery = string.Empty;
+        return this.Search.OpenAsync();
+    }
+
+    private void OnSearchResults()
+    {
+        IReadOnlyList<ConversationMemberItem> found = this.Search.Results;
+        for (int i = 0; i < found.Count; i++)
+        {
+            _names[found[i].MemberId] = found[i].DisplayName;
+        }
+
+        this.RebuildCandidates(_room.ActiveRoom?.AssigneeMemberIds ?? []);
+    }
+
+    private async Task ResolveNamesAsync(List<Guid> memberIds)
+    {
+        IReadOnlyDictionary<Guid, string> names = await SaveCall
+            .RunAsync(
+                () => _session.ResolveMemberNamesAsync(memberIds),
+                new Dictionary<Guid, string>())
+            .ConfigureAwait(true);
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        foreach (KeyValuePair<Guid, string> pair in names)
+        {
+            _names[pair.Key] = pair.Value;
+        }
+
+        if (_room.ActiveRoom is { Section: WorkspaceSection.Omnichannel } room)
+        {
+            this.SyncAssignedAgents(room);
+        }
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -215,23 +271,27 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     {
         this.Summary = room.AssigneeName;
         List<OmnichannelAssignedAgentItemViewModel> assigned = new(room.AssigneeMemberIds.Count);
+        List<Guid> unknown = [];
         for (int i = 0; i < room.AssigneeMemberIds.Count; i++)
         {
             Guid memberId = room.AssigneeMemberIds[i];
-            ConversationMemberItem? member = this.FindDirectoryMemberOrSelf(memberId);
-            if (member is null)
+            bool isSelf = memberId == _account().MemberId;
+            string? name = isSelf ? _account().DisplayName : _names.GetValueOrDefault(memberId);
+            // The name already here stays on screen until the answer replaces it.
+            if (!isSelf && _asked.Add(memberId))
             {
-                continue;
+                unknown.Add(memberId);
             }
 
-            bool isSelf = member.MemberId == _account().MemberId;
-            bool isOnline = isSelf ? _showSelfOnlineStatus() && member.IsOnline : member.IsOnline;
+            bool isOnline = isSelf && _showSelfOnlineStatus();
             string statusText = isOnline ? _loc.OmnichannelAssigneeOnlineHint : _loc.OmnichannelAssigneeOfflineHint;
+
+            // An agent whose name is not here yet is still an assignee, and is shown as one.
             assigned.Add(new OmnichannelAssignedAgentItemViewModel(
-                member.MemberId,
-                member.DisplayName,
+                memberId,
+                name ?? _loc.AgentAvailabilityUnknownMember,
                 statusText,
-                member.AvatarColorIndex,
+                AvatarPalette.FromId(memberId),
                 isOnline,
                 this.RemoveAgentAsync));
         }
@@ -239,31 +299,10 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         this.AssignedAgents.ReplaceAll(assigned);
         this.OnPropertyChanged(nameof(this.HasAssignee));
         this.NotifyAssignRightsChanged();
-    }
-
-    private ConversationMemberItem? FindDirectoryMemberOrSelf(Guid memberId)
-    {
-        if (memberId == _account().MemberId)
+        if (unknown.Count > 0)
         {
-            return new ConversationMemberItem
-            {
-                MemberId = _account().MemberId,
-                DisplayName = _account().DisplayName,
-                RoleLabel = _loc.OmnichannelAssignToMeButton,
-                IsOnline = _showSelfOnlineStatus(),
-                AvatarColorIndex = AvatarPalette.FromId(_account().MemberId),
-            };
+            this.NamesResolved = this.ResolveNamesAsync(unknown);
         }
-
-        for (int i = 0; i < _directory.Count; i++)
-        {
-            if (_directory[i].MemberId == memberId)
-            {
-                return _directory[i];
-            }
-        }
-
-        return null;
     }
 
     private void RebuildCandidates(IReadOnlyList<Guid> assignedIds)
@@ -274,21 +313,12 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
             return;
         }
 
-        string query = (this.SearchQuery ?? string.Empty).Trim();
-        FoldedQuery foldedQuery = FoldedQuery.Create(query);
-        List<OmnichannelAssigneeOptionViewModel> items = new(_directory.Count + 1);
-        bool hasSelfInDirectory = false;
-        for (int i = 0; i < _directory.Count; i++)
-        {
-            if (_directory[i].MemberId == _account().MemberId)
-            {
-                hasSelfInDirectory = true;
-                break;
-            }
-        }
+        FoldedQuery foldedQuery = FoldedQuery.Create((this.SearchQuery ?? string.Empty).Trim());
+        IReadOnlyList<ConversationMemberItem> found = this.Search.Results;
+        List<OmnichannelAssigneeOptionViewModel> items = new(found.Count + 1);
 
-        if (!hasSelfInDirectory
-            && (string.IsNullOrEmpty(query) || foldedQuery.Matches(_account().DisplayName)))
+        // The search never returns the signed-in member, so their row is matched here.
+        if (foldedQuery.Matches(_account().DisplayName))
         {
             items.Add(new OmnichannelAssigneeOptionViewModel(
                 _account().MemberId,
@@ -301,27 +331,22 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 this.ToggleCandidateAsync));
         }
 
-        for (int i = 0; i < _directory.Count; i++)
+        for (int i = 0; i < found.Count; i++)
         {
-            ConversationMemberItem member = _directory[i];
-            if (!string.IsNullOrEmpty(query)
-                && !foldedQuery.Matches(member.DisplayName)
-                && !foldedQuery.Matches(member.RoleLabel))
+            ConversationMemberItem member = found[i];
+            if (member.MemberId == _account().MemberId)
             {
                 continue;
             }
 
-            bool isSelf = member.MemberId == _account().MemberId;
-            bool isOnline = isSelf ? _showSelfOnlineStatus() && member.IsOnline : member.IsOnline;
-            bool isSelected = ContainsGuid(assignedIds, member.MemberId);
             items.Add(new OmnichannelAssigneeOptionViewModel(
                 member.MemberId,
                 member.DisplayName,
                 member.RoleLabel,
                 member.AvatarColorIndex,
-                isOnline,
-                isSelected,
-                isSelf,
+                member.IsOnline,
+                ContainsGuid(assignedIds, member.MemberId),
+                isSelf: false,
                 this.ToggleCandidateAsync));
         }
 

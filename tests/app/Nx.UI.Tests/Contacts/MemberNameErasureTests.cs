@@ -122,9 +122,10 @@ public sealed class MemberNameErasureTests
         f.Socket.Members.ClearReceivedCalls();
         await f.RefreshAsync().ConfigureAwait(true);
 
-        Assert.Equal(10, first.Length);
-        Assert.Equal(10, f.Asked().Length);
-        Assert.Equal(f.Ids.Order(), first.Concat(f.Asked().Take(3)).Order());
+        // Seven of a refresh's ten lookups may re-check named members; the rest are kept for members without a name.
+        Assert.Equal(7, first.Length);
+        Assert.Equal(7, f.Asked().Length);
+        Assert.Equal(f.Ids.Order(), first.Concat(f.Asked().Take(6)).Order());
     }
 
     [Fact]
@@ -140,8 +141,8 @@ public sealed class MemberNameErasureTests
         HashSet<Guid> asked = [];
         Random random = new(460);
 
-        // A quarter of them can be asked per round, so four rounds would do in turn; drawn at random it takes a few more.
-        for (int round = 0; round < 40 && asked.Count < ids.Length; round++)
+        // Seven of them can be asked per round, so six rounds would do in turn; drawn at random it takes many more.
+        for (int round = 0; round < 80 && asked.Count < ids.Length; round++)
         {
             MemberDirectoryService started = new(socket.Members, new FakeWorkspaceSessionState(), store, random);
             await started.HydrateAsync().ConfigureAwait(true);

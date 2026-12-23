@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -26,8 +25,6 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     private readonly Func<Guid, (ContactRelationshipKind Kind, Guid? RequestId)> _getRelationship;
     private readonly Func<Guid, string, Task> _sendFriendRequest;
     private readonly Func<Task> _refreshContacts;
-    private readonly List<ConversationMemberItem> _allColleagues = [];
-
     /// <summary>Initializes a new <see cref="NewDirectChatModalViewModel"/>.</summary>
     /// <param name="session">Workspace session used for the directory and friend-request responses.</param>
     /// <param name="localization">Localized resource accessor.</param>
@@ -37,6 +34,7 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     /// <param name="getRelationship">Returns the contact relationship with a member.</param>
     /// <param name="sendFriendRequest">Sends a friend request with the given greeting.</param>
     /// <param name="refreshContacts">Reloads the contacts snapshot.</param>
+    /// <param name="time">Clock of the search delay; the system clock when null.</param>
     public NewDirectChatModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
@@ -44,7 +42,8 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
         Func<Guid, Func<bool>, Task<bool>> startDirectChat,
         Func<Guid, (ContactRelationshipKind Kind, Guid? RequestId)> getRelationship,
         Func<Guid, string, Task> sendFriendRequest,
-        Func<Task> refreshContacts)
+        Func<Task> refreshContacts,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -61,10 +60,14 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
         _sendFriendRequest = sendFriendRequest;
         _refreshContacts = refreshContacts;
         this.Notice = new ActionNotice(localization);
+        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.Refresh);
     }
 
     /// <summary>Why the chat was not opened or a friend request was not sent, answered or cancelled.</summary>
     public ActionNotice Notice { get; }
+
+    /// <summary>The colleague search behind the list.</summary>
+    public MemberSearch Search { get; }
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
@@ -81,28 +84,34 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     [ObservableProperty]
     public partial string Greeting { get; set; } = string.Empty;
 
-    /// <summary>True when no colleagues match <see cref="SearchQuery"/>.</summary>
-    [ObservableProperty]
-    public partial bool HasNoColleagues { get; set; }
-
     /// <summary>Colleagues matching <see cref="SearchQuery"/>.</summary>
     public ObservableRangeList<DirectoryMemberItemViewModel> Colleagues { get; } = [];
 
-    /// <summary>Rebuilds the visible colleague rows from the loaded directory, filter and current relationships.</summary>
+    /// <summary>Rebuilds the visible colleague rows from the search results and current relationships.</summary>
     public void Refresh()
     {
-        List<DirectoryMemberItemViewModel> filtered = MemberDirectoryPicker.FilterColleagues(
-            _allColleagues,
-            this.SearchQuery,
-            this.StartChatAsync,
-            _getRelationship,
-            _loc,
-            id => _sendFriendRequest(id, this.Greeting),
-            reqId => this.ChangeRequestAsync(() => _session.RespondFriendRequestAsync(reqId, true)),
-            reqId => this.ChangeRequestAsync(() => _session.CancelFriendRequestAsync(reqId)));
+        IReadOnlyList<ConversationMemberItem> found = this.Search.Results;
+        List<DirectoryMemberItemViewModel> rows = new(found.Count);
+        for (int i = 0; i < found.Count; i++)
+        {
+            ConversationMemberItem member = found[i];
+            (ContactRelationshipKind relationship, Guid? requestId) = _getRelationship(member.MemberId);
+            rows.Add(new DirectoryMemberItemViewModel(
+                member.MemberId,
+                member.DisplayName,
+                member.RoleLabel,
+                member.AvatarColorIndex,
+                member.IsOnline,
+                this.StartChatAsync,
+                relationship,
+                requestId,
+                _loc,
+                id => _sendFriendRequest(id, this.Greeting),
+                reqId => this.ChangeRequestAsync(() => _session.RespondFriendRequestAsync(reqId, true)),
+                reqId => this.ChangeRequestAsync(() => _session.CancelFriendRequestAsync(reqId))));
+        }
 
-        this.Colleagues.ReplaceAll(filtered);
-        this.HasNoColleagues = filtered.Count == 0;
+        this.Colleagues.ReplaceAll(rows);
     }
 
     private async Task StartChatAsync(Guid memberId)
@@ -132,21 +141,14 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task OpenAsync(CancellationToken ct)
+    private Task OpenAsync()
     {
+        this.Search.Close();
         this.SearchQuery = string.Empty;
         this.Greeting = _loc.Format("ContactsDefaultGreetingFormat", _account().DisplayName);
         this.Notice.Clear();
         this.IsOpen = true;
-
-        List<ConversationMemberItem> loaded = await MemberDirectoryPicker
-            .LoadColleaguesAsync(_session, _account().MemberId, ct)
-            .ConfigureAwait(true);
-
-        _allColleagues.Clear();
-        _allColleagues.AddRange(loaded);
-
-        this.Refresh();
+        return this.Search.OpenAsync();
     }
 
     [RelayCommand]
@@ -154,11 +156,8 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     {
         this.Notice.Clear();
         this.IsOpen = false;
+        this.Search.Close();
     }
 
-    partial void OnSearchQueryChanged(string value)
-    {
-        _ = value;
-        this.Refresh();
-    }
+    partial void OnSearchQueryChanged(string value) => this.Search.SetQuery(value);
 }

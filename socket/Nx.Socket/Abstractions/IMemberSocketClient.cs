@@ -28,6 +28,16 @@ public interface IMemberSocketClient
     Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListOrganizationMembersAsync(
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Searches active members by name or email, one page at a time; an empty cursor asks for the first page.
+    /// </summary>
+    Task<MemberSearchSnapshot> SearchOrganizationMembersAsync(
+        string query,
+        int pageSize,
+        string afterSortName = "",
+        Guid afterMemberId = default,
+        CancellationToken ct = default);
+
     /// <summary>Lists every member (any status) with roles, last seen and active device count.</summary>
     Task<(OpStatus Status, IReadOnlyList<AdminMemberSnapshot> Members)> ListMembersForAdminAsync(
         CancellationToken ct = default);

@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,10 +14,9 @@ using Nx.UI.ViewModels.Workspace.Conversations;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
-/// <summary>Composer-tool modal that lists organization members and posts a contact card for the chosen one.</summary>
+/// <summary>Composer-tool modal that searches organization members and posts a contact card for the chosen one.</summary>
 public sealed partial class SendContactModalViewModel : ObservableObject
 {
-    private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Func<bool> _isComposerVisible;
     private readonly Action _closeMobileTools;
@@ -30,19 +28,27 @@ public sealed partial class SendContactModalViewModel : ObservableObject
         LocalizationService localization,
         Func<bool> isComposerVisible,
         Action closeMobileTools,
-        Func<string, Task> postMessage)
+        Func<string, Task> postMessage,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(isComposerVisible);
         ArgumentNullException.ThrowIfNull(closeMobileTools);
         ArgumentNullException.ThrowIfNull(postMessage);
-        _session = session;
         _loc = localization;
         _isComposerVisible = isComposerVisible;
         _closeMobileTools = closeMobileTools;
         _postMessage = postMessage;
+        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
     }
+
+    /// <summary>The colleague search behind the list.</summary>
+    public MemberSearch Search { get; }
+
+    /// <summary>Search text inside the modal.</summary>
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; } = string.Empty;
 
     /// <summary>True while the modal is shown.</summary>
     [ObservableProperty]
@@ -51,22 +57,39 @@ public sealed partial class SendContactModalViewModel : ObservableObject
     /// <summary>Members that can be sent as a contact card.</summary>
     public ObservableRangeList<DirectoryMemberItemViewModel> Candidates { get; } = [];
 
-    /// <summary>Loads the organization directory and shows the modal.</summary>
+    /// <summary>Shows the modal and lists the first colleagues.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task OpenAsync(CancellationToken ct)
+    private Task OpenAsync()
     {
         if (!_isComposerVisible())
         {
-            return;
+            return Task.CompletedTask;
         }
 
         _closeMobileTools();
+        this.Search.Close();
+        this.SearchQuery = string.Empty;
+        this.IsOpen = true;
+        return this.Search.OpenAsync();
+    }
 
-        IReadOnlyList<ConversationMemberItem> directory = await _session.LoadOrganizationDirectoryAsync(ct).ConfigureAwait(true);
-        List<DirectoryMemberItemViewModel> candidates = new(directory.Count);
-        for (int i = 0; i < directory.Count; i++)
+    /// <summary>Hides the modal.</summary>
+    [RelayCommand]
+    private void Close()
+    {
+        this.IsOpen = false;
+        this.Search.Close();
+    }
+
+    partial void OnSearchQueryChanged(string value) => this.Search.SetQuery(value);
+
+    private void ShowCandidates()
+    {
+        IReadOnlyList<ConversationMemberItem> found = this.Search.Results;
+        List<DirectoryMemberItemViewModel> candidates = new(found.Count);
+        for (int i = 0; i < found.Count; i++)
         {
-            ConversationMemberItem m = directory[i];
+            ConversationMemberItem m = found[i];
             candidates.Add(new DirectoryMemberItemViewModel(
                 m.MemberId,
                 m.DisplayName,
@@ -77,12 +100,7 @@ public sealed partial class SendContactModalViewModel : ObservableObject
         }
 
         this.Candidates.ReplaceAll(candidates);
-        this.IsOpen = true;
     }
-
-    /// <summary>Hides the modal.</summary>
-    [RelayCommand]
-    private void Close() => this.IsOpen = false;
 
     private async Task SendCardAsync(Guid memberId)
     {
@@ -97,6 +115,7 @@ public sealed partial class SendContactModalViewModel : ObservableObject
         }
 
         this.IsOpen = false;
+        this.Search.Close();
         if (chosen is null)
         {
             return;

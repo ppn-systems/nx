@@ -5,6 +5,31 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_Title" xml:space="preserve"><value>Quản trị Nx</value></data>
+  <data name="Nav_Overview" xml:space="preserve"><value>Tổng quan</value></data>
+  <data name="Overview_Title" xml:space="preserve"><value>Tổng quan</value></data>
+  <data name="Overview_InOrder" xml:space="preserve"><value>Mọi thứ đang ổn</value></data>
+  <data name="Overview_Attention" xml:space="preserve"><value>Có việc cần bạn xem</value></data>
+  <data name="Overview_Checking" xml:space="preserve"><value>Đang kiểm tra…</value></data>
+  <data name="Overview_Incomplete" xml:space="preserve"><value>Chưa kiểm tra được hết</value></data>
+  <data name="Overview_Item_Relogin" xml:space="preserve"><value>{0} tài khoản kênh cần đăng nhập lại</value></data>
+  <data name="Overview_Item_Overdue" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đã quá hạn</value></data>
+  <data name="Overview_Item_Failed" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân xử lý không thành công</value></data>
+  <data name="Overview_Item_Blocked" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đang bị chặn</value></data>
+  <data name="Overview_Item_Lockouts" xml:space="preserve"><value>{0} lần đăng nhập bị tạm khóa trong 24 giờ qua</value></data>
+  <data name="Overview_Item_Degraded" xml:space="preserve"><value>{0} tài khoản kênh đang kết nối chập chờn</value></data>
+  <data name="Overview_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
+  <data name="Overview_Members" xml:space="preserve"><value>Thành viên</value></data>
+  <data name="Overview_NotYetIn" xml:space="preserve"><value>Chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
+  <data name="Overview_ActiveSessions" xml:space="preserve"><value>Thiết bị đang đăng nhập</value></data>
+  <data name="Overview_OpenRequests" xml:space="preserve"><value>Đang chờ xử lý</value></data>
+  <data name="Overview_SignIns" xml:space="preserve"><value>Đăng nhập trong 7 ngày qua</value></data>
+  <data name="Overview_FailedSignIns" xml:space="preserve"><value>Lần sai mật khẩu</value></data>
+  <data name="Overview_Lockouts" xml:space="preserve"><value>Lần bị tạm khóa</value></data>
+  <data name="Overview_Activity" xml:space="preserve"><value>Thao tác quản trị gần đây</value></data>
+  <data name="Overview_NoActivity" xml:space="preserve"><value>Chưa thấy thao tác quản trị nào gần đây.</value></data>
+  <data name="Overview_OlderRequests" xml:space="preserve"><value>Chưa kiểm tra các yêu cầu cũ hơn. Xem tại</value></data>
+  <data name="Overview_OlderEntries" xml:space="preserve"><value>Chỉ mới đọc các mục mới nhất trong nhật ký. Xem đầy đủ tại</value></data>
+  <data name="Overview_Nothing" xml:space="preserve"><value>Không có gì để hiển thị ở đây cho vai trò của bạn.</value></data>
   <data name="Nav_Members" xml:space="preserve"><value>Thành viên</value></data>
   <data name="Nav_Roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Layout_SignOut" xml:space="preserve"><value>Đăng xuất</value></data>
@@ -894,6 +919,36 @@
   <data name="Auth_Headline" xml:space="preserve"><value>Quản trị tổ chức của bạn</value></data>
   <data name="Auth_Subline" xml:space="preserve"><value>Tài khoản, vai trò, kênh và nhật ký hoạt động, ở cùng một nơi.</value></data>
   <data name="Audit_Sentence_49" xml:space="preserve"><value>được cấp lại mã phiên trong lúc đổi mã</value></data>
+  <data name="Audit_Detail_state" xml:space="preserve"><value>Trạng thái</value></data>
+  <data name="Audit_Name_29" xml:space="preserve"><value>Gỡ tin nhắn của người khác</value></data>
+  <data name="Audit_Sentence_29" xml:space="preserve"><value>đã gỡ một tin nhắn của {0}</value></data>
+  <data name="Audit_Name_50" xml:space="preserve"><value>Tạo nhãn</value></data>
+  <data name="Audit_Sentence_50" xml:space="preserve"><value>đã tạo nhãn {0}</value></data>
+  <data name="Audit_Name_51" xml:space="preserve"><value>Sửa nhãn</value></data>
+  <data name="Audit_Sentence_51" xml:space="preserve"><value>đã sửa nhãn {0}</value></data>
+  <data name="Audit_Name_52" xml:space="preserve"><value>Lưu trữ nhãn</value></data>
+  <data name="Audit_Sentence_52" xml:space="preserve"><value>đã lưu trữ nhãn {0}</value></data>
+  <data name="Audit_Name_53" xml:space="preserve"><value>Khôi phục nhãn</value></data>
+  <data name="Audit_Sentence_53" xml:space="preserve"><value>đã khôi phục nhãn {0}</value></data>
+  <data name="Audit_Name_54" xml:space="preserve"><value>Tạo mẫu trả lời nhanh dùng chung</value></data>
+  <data name="Audit_Sentence_54" xml:space="preserve"><value>đã tạo mẫu trả lời nhanh {0}</value></data>
+  <data name="Audit_Name_55" xml:space="preserve"><value>Sửa mẫu trả lời nhanh dùng chung</value></data>
+  <data name="Audit_Sentence_55" xml:space="preserve"><value>đã sửa mẫu trả lời nhanh {0}</value></data>
+  <data name="Audit_Name_56" xml:space="preserve"><value>Xoá mẫu trả lời nhanh dùng chung</value></data>
+  <data name="Audit_Sentence_56" xml:space="preserve"><value>đã xoá mẫu trả lời nhanh {0}</value></data>
+  <data name="Audit_Name_57" xml:space="preserve"><value>Đổi trạng thái nhận khách</value></data>
+  <data name="Audit_Sentence_57" xml:space="preserve"><value>đã đổi trạng thái nhận khách của {0}</value></data>
+  <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>đã tạo một đơn vị nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>đã đổi tên một đơn vị nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>đã xoá một đơn vị</value></data>
+  <data name="Audit_SentenceUnnamed_34" xml:space="preserve"><value>đã đổi thành viên của một đơn vị nay không còn</value></data>
+  <data name="Audit_SentenceUnnamed_50" xml:space="preserve"><value>đã tạo một nhãn</value></data>
+  <data name="Audit_SentenceUnnamed_51" xml:space="preserve"><value>đã sửa một nhãn</value></data>
+  <data name="Audit_SentenceUnnamed_52" xml:space="preserve"><value>đã lưu trữ một nhãn</value></data>
+  <data name="Audit_SentenceUnnamed_53" xml:space="preserve"><value>đã khôi phục một nhãn</value></data>
+  <data name="Audit_SentenceUnnamed_54" xml:space="preserve"><value>đã tạo một mẫu trả lời nhanh nay đã xoá</value></data>
+  <data name="Audit_SentenceUnnamed_55" xml:space="preserve"><value>đã sửa một mẫu trả lời nhanh nay đã xoá</value></data>
+  <data name="Audit_SentenceUnnamed_56" xml:space="preserve"><value>đã xoá một mẫu trả lời nhanh</value></data>
   <data name="Nav_Tags" xml:space="preserve"><value>Thẻ khách hàng</value></data>
   <data name="Nav_QuickReplies" xml:space="preserve"><value>Trả lời nhanh</value></data>
   <data name="Tags_Title" xml:space="preserve"><value>Thẻ khách hàng</value></data>
