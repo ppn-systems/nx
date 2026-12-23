@@ -212,4 +212,50 @@ public sealed class RoutingScreenTests
         screen.Mode = RoutingMode.LoadBalanced;
         Assert.True(await screen.SaveAsync());
     }
+
+    private static void Availability(IRoutingSocketClient omni, params AgentAvailabilitySnapshot[] agents)
+        => omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListAgentAvailabilityOutcome(OpStatus.Ok, agents)));
+
+    [Fact]
+    public async Task Availability_MarksWhoCannotReceive_AndWarnsWhenTheWholePoolCannot()
+    {
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
+        Availability(omni, new(s_m1, AgentAvailability.Away, true, 0), new(s_gone, AgentAvailability.Available, true, 0));
+
+        await screen.LoadAsync();
+
+        Assert.Equal(AgentBlocker.Away, screen.BlockerOf(s_m1));
+        Assert.Equal(AgentBlocker.Inactive, screen.BlockerOf(s_gone));
+        Assert.Null(screen.BlockerOf(s_m2));
+        Assert.True(screen.PoolCannotReceive);
+
+        Availability(omni, new(s_m1, AgentAvailability.Available, false, 4), new(s_gone, AgentAvailability.Available, true, 0));
+        await screen.LoadAvailabilityAsync();
+
+        // The saved list prefers online agents and allows five unanswered, so an offline agent with four still receives.
+        Assert.Equal(AgentBlocker.None, screen.BlockerOf(s_m1));
+        Assert.False(screen.PoolCannotReceive);
+    }
+
+    [Fact]
+    public async Task Availability_Refused_ShowsNothing_AndAFailureOffersARetry()
+    {
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
+        _ = omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListAgentAvailabilityOutcome(OpStatus.Forbidden, [])));
+
+        await screen.LoadAsync();
+
+        Assert.False(screen.AvailabilityFailed);
+        Assert.False(screen.PoolCannotReceive);
+        Assert.Null(screen.ErrorKey);
+
+        _ = omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ListAgentAvailabilityOutcome>(new TimeoutException()));
+        await screen.LoadAvailabilityAsync();
+
+        Assert.True(screen.AvailabilityFailed);
+        Assert.False(screen.PoolCannotReceive);
+    }
 }

@@ -88,6 +88,20 @@ else if (_screen is not null)
 
         <section class="card stack">
             <h2>@L["Routing_Pool"]</h2>
+            @if (!Session.IsOffline && _screen.PoolCannotReceive)
+            {
+                <div id="routing-nobody-warning" class="notice notice--warning" role="alert">
+                    <span>@L["Routing_NobodyCanReceive"]</span>
+                    <a href="availability">@L["Routing_SeeAvailability"]</a>
+                </div>
+            }
+            else if (!Session.IsOffline && _screen.AvailabilityFailed)
+            {
+                <div class="notice notice--info" role="status">
+                    <span>@L["Routing_AvailabilityFailed"]</span>
+                    <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.LoadAvailabilityAsync()">@L["State_Retry"]</button>
+                </div>
+            }
             @if (_screen.ShowEmptyPoolWarning)
             {
                 <div id="routing-empty-warning" class="notice notice--warning" role="status">@L["Routing_EmptyPoolWarning"]</div>
@@ -104,7 +118,13 @@ else if (_screen is not null)
                             RoutingAgentRow agent = _screen.Agents[i];
                             string? name = _screen.DisplayNameOf(agent.MemberId);
                             <tr @key="agent.MemberId">
-                                <td class="cell-name">@(name ?? L["Routing_UnknownMember"].Value)</td>
+                                <td class="cell-name">
+                                    @(name ?? L["Routing_UnknownMember"].Value)
+                                    @if (!Session.IsOffline && _screen.BlockerOf(agent.MemberId) is { } blocker && blocker != AgentBlocker.None)
+                                    {
+                                        <span class="badge badge--warning agent-blocked">@L["Availability_Blocker_" + blocker]</span>
+                                    }
+                                </td>
                                 <td data-label="@L["Routing_Pool_Weight"]"><input class="agent-weight" type="number" min="1" max="@RoutingScreen.MaxWeight" aria-label="@L["Routing_Pool_Weight"]" @bind="agent.Weight" /></td>
                                 <td class="actions">
                                     <button type="button" class="btn btn--secondary btn--sm btn--icon act-up" disabled="@(index == 0)" aria-label="@L["Routing_MoveUp"]" title="@L["Routing_MoveUp"]" @onclick="() => _screen.MoveUp(index)">&uarr;</button>

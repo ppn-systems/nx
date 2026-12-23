@@ -16,7 +16,7 @@ public sealed record NavArea(string Key, string LabelKey, IReadOnlyList<NavItem>
     private static readonly (string Key, string LabelKey, string[] Hrefs)[] s_areas =
     [
         ("people", "Nav_Area_People", ["members", "roles", "units"]),
-        ("channels", "Nav_Channels", ["channels"]),
+        ("channels", "Nav_Channels", ["channels", "availability"]),
         ("organization", "Nav_Area_Organization", ["settings"]),
         ("oversight", "Nav_Area_Oversight", ["audit", "data-requests"]),
     ];

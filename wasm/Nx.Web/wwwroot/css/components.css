@@ -273,6 +273,7 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
 .skeleton--row { height: 44px; }
 
 /* Badges: text carries the meaning, the dot and tint only reinforce it. */
+.figure { margin: 0; font-size: calc(var(--text-2xl) * 2); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; line-height: 1.6; white-space: nowrap; }
 .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .badge--neutral { background: var(--surface-2); color: var(--text-secondary); }

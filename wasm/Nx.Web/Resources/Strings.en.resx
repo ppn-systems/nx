@@ -178,6 +178,51 @@
   <data name="State_Retry" xml:space="preserve"><value>Try again</value></data>
   <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Member account created.</value></data>
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Role deleted.</value></data>
+  <data name="Nav_Availability" xml:space="preserve"><value>Availability</value></data>
+  <data name="Availability_Title" xml:space="preserve"><value>Who can receive customers</value></data>
+  <data name="Availability_NowOnly" xml:space="preserve"><value>This is how things stand now, not a duty schedule by hour or day.</value></data>
+  <data name="Availability_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Availability_ReadyLabel" xml:space="preserve"><value>can receive a new customer right now</value></data>
+  <data name="Availability_ReadyOnline" xml:space="preserve"><value>{0} of them online. Read at {1}.</value></data>
+  <data name="Availability_Nobody" xml:space="preserve"><value>Nobody can receive a new customer now. Customers who write will have to wait.</value></data>
+  <data name="Availability_Offline" xml:space="preserve"><value>Connection lost. The list below is from {0} and may be out of date.</value></data>
+  <data name="Availability_Stale" xml:space="preserve"><value>Could not update. The list below is from {0} and may be out of date.</value></data>
+  <data name="Availability_ListsIncomplete" xml:space="preserve"><value>Not every channel's agent list could be read, so the figure above may be wrong.</value></data>
+  <data name="Availability_NoLists" xml:space="preserve"><value>This figure does not consider which channel each person is assigned to.</value></data>
+  <data name="Availability_NoNames" xml:space="preserve"><value>Member names could not be read.</value></data>
+  <data name="Availability_Search" xml:space="preserve"><value>Search by name</value></data>
+  <data name="Availability_Filter_All" xml:space="preserve"><value>All</value></data>
+  <data name="Availability_Filter_List" xml:space="preserve"><value>Channel</value></data>
+  <data name="Availability_Col_Name" xml:space="preserve"><value>Agent</value></data>
+  <data name="Availability_Col_State" xml:space="preserve"><value>State</value></data>
+  <data name="Availability_Col_Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Availability_Col_Unreplied" xml:space="preserve"><value>Unanswered conversations</value></data>
+  <data name="Availability_State_Available" xml:space="preserve"><value>Available</value></data>
+  <data name="Availability_State_Away" xml:space="preserve"><value>Away</value></data>
+  <data name="Availability_State_Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Availability_Set_Available" xml:space="preserve"><value>Receive customers</value></data>
+  <data name="Availability_Set_Away" xml:space="preserve"><value>Set as away</value></data>
+  <data name="Availability_Set_Locked" xml:space="preserve"><value>Lock from receiving</value></data>
+  <data name="Availability_Blocker_Away" xml:space="preserve"><value>Away</value></data>
+  <data name="Availability_Blocker_Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Availability_Blocker_Inactive" xml:space="preserve"><value>Account no longer active</value></data>
+  <data name="Availability_Blocker_Offline" xml:space="preserve"><value>Not receiving while offline</value></data>
+  <data name="Availability_Blocker_Full" xml:space="preserve"><value>Has too many unanswered conversations</value></data>
+  <data name="Availability_LockedHint" xml:space="preserve"><value>Only a channel manager can lift this lock.</value></data>
+  <data name="Availability_LockedSelf" xml:space="preserve"><value>You cannot lift this lock yourself; ask a channel manager.</value></data>
+  <data name="Availability_Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Availability_NotOnline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Availability_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Availability_OnNoList" xml:space="preserve"><value>On no channel</value></data>
+  <data name="Availability_Unnamed" xml:space="preserve"><value>Agent {0}</value></data>
+  <data name="Availability_Empty" xml:space="preserve"><value>No agent matches.</value></data>
+  <data name="Availability_ConfirmLast" xml:space="preserve"><value>After this change nobody can receive a new customer, and customers will have to wait. Change anyway?</value></data>
+  <data name="Availability_Error_Forbidden" xml:space="preserve"><value>You may not change this state. Only a channel manager can lift a lock.</value></data>
+  <data name="Availability_Error_MemberGone" xml:space="preserve"><value>This account is no longer active.</value></data>
+  <data name="Toast_AvailabilitySaved" xml:space="preserve"><value>State changed.</value></data>
+  <data name="Routing_NobodyCanReceive" xml:space="preserve"><value>Nobody on this list can receive a new customer now.</value></data>
+  <data name="Routing_SeeAvailability" xml:space="preserve"><value>See who can receive customers</value></data>
+  <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Who can receive customers could not be read.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Channels</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Accounts that need a new login</value></data>
   <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} channel account(s) need to log in again and are not receiving messages.</value></data>
