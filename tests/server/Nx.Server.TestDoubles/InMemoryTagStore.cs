@@ -211,6 +211,11 @@ public sealed class InMemoryTagStore : ITagStore
             List<Guid> before = _attached.TryGetValue((organizationId, conversationId), out List<Guid>? found) ? found : [];
             List<Guid> after = [.. before.Where(id => distinct.Contains(id) || _tags[(organizationId, id)].Archived)];
             Guid[] added = [.. distinct.Where(id => !after.Contains(id))];
+            if (added.Any(id => _tags[(organizationId, id)].Archived))
+            {
+                return new TagAssignmentResult(TagWriteStatus.NotFound, []);
+            }
+
             bool removed = after.Count != before.Count;
             after.AddRange(added);
             if (added.Length > 0 && after.Count > maxPerConversation)
@@ -258,6 +263,11 @@ public sealed class InMemoryTagStore : ITagStore
                 List<Guid> list = _attached.TryGetValue((organizationId, conversationId), out List<Guid>? found) ? [.. found] : [];
                 bool removed = list.RemoveAll(id => removeTagIds.Contains(id)) > 0;
                 Guid[] added = [.. addTagIds.Distinct().Where(id => !list.Contains(id))];
+                if (added.Any(id => _tags[(organizationId, id)].Archived))
+                {
+                    return new TagAssignmentResult(TagWriteStatus.NotFound, []);
+                }
+
                 list.AddRange(added);
                 if (added.Length > 0 && list.Count > maxPerConversation)
                 {

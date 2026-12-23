@@ -192,7 +192,7 @@ public sealed class TagService : ITagService
             await this.PublishConversationsAsync(context.OrganizationId, result.Changed, ct).ConfigureAwait(false);
         }
 
-        return MapStatus(result.Status);
+        return await this.MapAssignmentAsync(context.OrganizationId, result.Status, tagIds, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -249,7 +249,7 @@ public sealed class TagService : ITagService
             .ConfigureAwait(false);
         if (result.Status != TagWriteStatus.Ok)
         {
-            return new BulkTagOutcome(MapStatus(result.Status), 0);
+            return new BulkTagOutcome(await this.MapAssignmentAsync(context.OrganizationId, result.Status, add, ct).ConfigureAwait(false), 0);
         }
 
         IReadOnlyList<Guid> changed = result.Changed;
@@ -267,6 +267,25 @@ public sealed class TagService : ITagService
             now,
             targetKind: AuditTargetKind.Tag,
             targetId: tagId);
+
+    // The store refuses a tag that was archived after the check above as not found. The answer is the one that check gives.
+    private async Task<OpStatus> MapAssignmentAsync(
+        OrganizationId organizationId,
+        TagWriteStatus status,
+        IReadOnlyList<Guid> added,
+        CancellationToken ct)
+    {
+        if (status == TagWriteStatus.NotFound)
+        {
+            IReadOnlyList<TagRecord> catalog = await _tags.ListAsync(organizationId, true, ct).ConfigureAwait(false);
+            if (TagRules.CheckApply(catalog, added, s_emptyAttached) == TagApplyCheck.ArchivedNotAttached)
+            {
+                return OpStatus.Invalid;
+            }
+        }
+
+        return MapStatus(status);
+    }
 
     private static OpStatus MapStatus(TagWriteStatus status) => status switch
     {
