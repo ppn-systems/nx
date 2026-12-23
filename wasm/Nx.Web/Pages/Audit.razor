@@ -66,7 +66,7 @@
                     <tr class="audit-row">
                         <td class="cell-date">@TimeText.Format(row.Entry.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
                         <td class="audit-actor cell-name">@row.Entry.ActorDisplayName</td>
-                        <td class="audit-what">@Sentence(row)</td>
+                        <td class="audit-what"><AuditSentence Row="row" /></td>
                         <td class="actions">
                             @if (row.Detail.Length > 0)
                             {
@@ -160,24 +160,6 @@
 
     private IEnumerable<string> DisplayValues(AuditDetailItem item)
         => item.Values.Select(v => AuditText.ValueKey(item.Key, v) is { } key ? L[key].Value : v);
-
-    // The target name is data: it is emitted as an escaped text node inside <strong>, never as markup.
-    private RenderFragment Sentence(AuditRow row) => builder =>
-    {
-        string template = L[row.SentenceKey].Value.Replace("{1}", row.ActionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
-        int index = template.IndexOf("{0}", StringComparison.Ordinal);
-        if (index < 0)
-        {
-            builder.AddContent(0, template);
-            return;
-        }
-
-        builder.AddContent(0, template[..index]);
-        builder.OpenElement(1, "strong");
-        builder.AddContent(2, row.Entry.TargetDisplayName);
-        builder.CloseElement();
-        builder.AddContent(3, template[(index + 3)..]);
-    };
 
     public void Dispose()
     {
