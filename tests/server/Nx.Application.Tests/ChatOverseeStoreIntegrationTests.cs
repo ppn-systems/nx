@@ -56,7 +56,7 @@ public sealed class ChatOverseeStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsh", 3).ConfigureAwait(true);
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
         ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], "kept for audit")).ConfigureAwait(true);
-        Assert.True(await new PostgresRoomPreferenceStore(_db.Runtime)
+        Assert.Equal(HistoryHideOutcome.Changed, await new PostgresRoomPreferenceStore(_db.Runtime)
             .HideMessageForMemberAsync(organization, room, members[2], sent.Message!.Id, _db.Now).ConfigureAwait(true));
 
         OverseeReadOutcome outcome = await _store

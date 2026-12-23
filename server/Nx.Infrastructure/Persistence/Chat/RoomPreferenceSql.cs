@@ -25,13 +25,35 @@ internal static class RoomPreferenceSql
         RETURNING member_id;
         """;
 
+    // The mention badge is recounted above the new cleared position in the same statement, as MarkRoomRead counts it.
     internal const string ClearRoomHistory = """
-        UPDATE room_member
-        SET cleared_before_seq = GREATEST(cleared_before_seq, $4)
-        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
-        RETURNING member_id;
+        UPDATE room_member rm
+        SET cleared_before_seq = GREATEST(rm.cleared_before_seq, $4),
+            mention_count = (
+                SELECT count(*)::integer
+                FROM message_mention mm
+                JOIN message m
+                  ON m.organization_id = mm.organization_id
+                 AND m.room_id = mm.room_id
+                 AND m.seq = mm.seq
+                WHERE mm.organization_id = rm.organization_id
+                  AND mm.room_id = rm.room_id
+                  AND mm.member_id = rm.member_id
+                  AND mm.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq, $4)
+                  AND m.recalled_at IS NULL
+                  AND (m.expires_at IS NULL OR m.expires_at > now())
+            )
+        FROM (
+            SELECT cleared_before_seq AS before_seq
+            FROM room_member
+            WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+            FOR UPDATE
+        ) prior
+        WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id = $3
+        RETURNING rm.cleared_before_seq > prior.before_seq;
         """;
 
+    // One row when the message is the member's to hide: whether this call hid it.
     internal const string HideMessageForMember = """
         WITH target AS (
             SELECT m.organization_id, m.room_id, m.id
@@ -44,8 +66,9 @@ internal static class RoomPreferenceSql
             INSERT INTO message_hidden (organization_id, room_id, message_id, member_id, hidden_at)
             SELECT organization_id, room_id, id, $3::uuid, $5::timestamptz FROM target
             ON CONFLICT DO NOTHING
+            RETURNING 1
         )
-        SELECT 1 FROM target LIMIT 1;
+        SELECT EXISTS (SELECT 1 FROM ins) FROM target LIMIT 1;
         """;
 
     internal const string ListMutualGroups = $"""

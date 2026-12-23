@@ -31,4 +31,11 @@ public sealed partial class SyncRoom : PacketBase<SyncRoom>, IPacketStaticOpcode
     /// <summary>Maximum number of messages requested (server clamps to <c>1..500</c>).</summary>
     [SerializeOrder(2)]
     public int Limit { get; set; }
+
+    /// <summary>
+    /// Lowest room sequence this client has stored for the room, or 0 when it holds nothing: the reply names the
+    /// messages hidden by the caller from there up.
+    /// </summary>
+    [SerializeOrder(3)]
+    public long LowestHeldSeq { get; set; }
 }

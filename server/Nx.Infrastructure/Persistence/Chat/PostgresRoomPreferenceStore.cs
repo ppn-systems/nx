@@ -84,7 +84,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> ClearRoomHistoryAsync(
+    public async Task<HistoryHideOutcome> ClearRoomHistoryAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -104,12 +104,12 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
 
             object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return scalar is not null;
+            return OutcomeOf(scalar);
         }
     }
 
     /// <inheritdoc />
-    public async Task<bool> HideMessageForMemberAsync(
+    public async Task<HistoryHideOutcome> HideMessageForMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -131,9 +131,15 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
 
             object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return scalar is not null;
+            return OutcomeOf(scalar);
         }
     }
+
+    // No row: nothing of the member's to change. Otherwise the row says whether this call changed it.
+    private static HistoryHideOutcome OutcomeOf(object? changed)
+        => changed is bool hid
+            ? hid ? HistoryHideOutcome.Changed : HistoryHideOutcome.Unchanged
+            : HistoryHideOutcome.NotFound;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<RoomSummaryRecord>> ListMutualGroupsAsync(

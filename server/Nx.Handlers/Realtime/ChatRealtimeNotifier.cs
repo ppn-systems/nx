@@ -104,6 +104,46 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
+        Justification = "Best-effort multi-device push; a device that misses it converges at its next SyncRoom.")]
+    public async Task PublishRoomHistoryHiddenAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        ulong excludeConnectionKey,
+        CancellationToken ct = default)
+    {
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
+        if (connections.Count == 0)
+        {
+            return;
+        }
+
+        IConnection? excluded = _hub.GetConnection(excludeConnectionKey);
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (connection.IsDisposed || ReferenceEquals(connection, excluded))
+            {
+                continue;
+            }
+
+            try
+            {
+                using PacketScope<RoomListChangedEvent> lease = PacketFactory<RoomListChangedEvent>.Acquire();
+                lease.Value.RoomId = roomId.Value;
+                lease.Value.ChangeKind = RoomListChangeKind.HistoryHidden;
+                await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _failures.Report(RealtimeOperation.RoomListChanged, organizationId, ex);
+            }
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
         Justification = "Best-effort multi-device label sync; clients converge via SyncConversationLabels.")]
     public async Task PublishConversationLabelsChangedAsync(
         OrganizationId organizationId,

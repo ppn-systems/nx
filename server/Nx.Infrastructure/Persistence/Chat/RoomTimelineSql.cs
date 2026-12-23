@@ -139,21 +139,44 @@ internal static class RoomTimelineSql
         ORDER BY rm.is_pinned DESC, coalesce(latest.created_at, rm.joined_at) DESC, rm.room_id ASC;
         """;
 
+    // One row per changed message, in the order of MessageDeltaColumns, then the member's cleared position and the ids
+    // the member hid from $6 up (bounded by $7). Without a changed message there is one row of nulls before those two
+    // columns, so both reach the client with the same round trip. A non-member gets no row at all.
     internal const string SyncRoomDelta = $"""
         WITH me AS (
             SELECT cleared_before_seq
             FROM room_member
             WHERE organization_id = $1 AND room_id = $2 AND member_id = $5::uuid
+        ),
+        gone AS (
+            SELECT ARRAY(
+                SELECT mh.message_id
+                FROM message_hidden mh
+                WHERE mh.organization_id = $1 AND mh.member_id = $5::uuid AND mh.room_id = $2
+                  AND $6::bigint > 0
+                  -- A scalar subquery, not a join: one index probe for each hidden row, never a scan of the room.
+                  AND (
+                      SELECT m.seq FROM message m
+                      WHERE m.organization_id = mh.organization_id AND m.room_id = mh.room_id AND m.id = mh.message_id
+                  ) >= GREATEST($6::bigint, me.cleared_before_seq + 1)
+                LIMIT $7::bigint
+            ) AS hidden_ids, me.cleared_before_seq AS cleared_up_to
+            FROM me
         )
-        SELECT {MessageDeltaColumns}
-        FROM message
-        WHERE organization_id = $1 AND room_id = $2
-          AND mod_seq > GREATEST($3::bigint, (SELECT cleared_before_seq FROM me))
-          AND seq > (SELECT cleared_before_seq FROM me)
-          AND (expires_at IS NULL OR expires_at > now())
-          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $5::uuid AND mh.message_id = message.id)
-        ORDER BY mod_seq ASC
-        LIMIT $4::bigint;
+        SELECT delta.*, gone.cleared_up_to, gone.hidden_ids
+        FROM gone
+        LEFT JOIN LATERAL (
+            SELECT {MessageDeltaColumns}
+            FROM message
+            WHERE organization_id = $1 AND room_id = $2
+              AND mod_seq > GREATEST($3::bigint, gone.cleared_up_to)
+              AND seq > gone.cleared_up_to
+              AND (expires_at IS NULL OR expires_at > now())
+              AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $5::uuid AND mh.message_id = message.id)
+            ORDER BY mod_seq ASC
+            LIMIT $4::bigint
+        ) delta ON true
+        ORDER BY delta.mod_seq ASC;
         """;
 
     internal const string GetNewestRoomMessages = $"""

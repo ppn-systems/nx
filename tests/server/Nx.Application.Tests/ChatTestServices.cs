@@ -161,8 +161,9 @@ internal sealed class ChatTestServices :
         RoomId roomId,
         long sinceModSeq,
         int limit,
+        long lowestHeldSeq = 0,
         CancellationToken ct = default)
-        => _sync.SyncRoomAsync(context, roomId, sinceModSeq, limit, ct);
+        => _sync.SyncRoomAsync(context, roomId, sinceModSeq, limit, lowestHeldSeq, ct);
 
     /// <inheritdoc />
     public Task<GetRoomHistoryResult> GetRoomHistoryAsync(

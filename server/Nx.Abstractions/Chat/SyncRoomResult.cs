@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -24,4 +25,10 @@ public sealed record SyncRoomResult
 
     /// <summary>Returned messages ordered by ascending <see cref="MessageRecord.RoomSeq"/>.</summary>
     public IReadOnlyList<MessageRecord> Messages { get; init; } = [];
+
+    /// <summary>The caller cleared the room's history up to this sequence; 0 when never.</summary>
+    public long ClearedUpToSeq { get; init; }
+
+    /// <summary>Messages the caller hid from the asked sequence up.</summary>
+    public IReadOnlyList<Guid> HiddenMessageIds { get; init; } = [];
 }

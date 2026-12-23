@@ -150,14 +150,15 @@ public sealed class ChatHandlers
         RoomId roomId = new(roomGuid);
         long sinceModSeq = context.Packet.SinceModSeq;
         int limit = context.Packet.Limit;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<SyncRoom, SyncRoomReply, (IRoomSyncService Sync, RoomId RoomId, Guid RoomGuid, long SinceModSeq, int Limit), (SyncRoomResult Result, Guid RoomGuid)>(
+        long lowestHeldSeq = context.Packet.LowestHeldSeq;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SyncRoom, SyncRoomReply, (IRoomSyncService Sync, RoomId RoomId, Guid RoomGuid, long SinceModSeq, int Limit, long LowestHeldSeq), (SyncRoomResult Result, Guid RoomGuid)>(
             context,
             _registry,
-            (_sync, roomId, roomGuid, sinceModSeq, limit),
+            (_sync, roomId, roomGuid, sinceModSeq, limit, lowestHeldSeq),
             static async (rc, state, ct) =>
             {
                 SyncRoomResult result = await state.Sync
-                    .SyncRoomAsync(rc, state.RoomId, state.SinceModSeq, state.Limit, ct)
+                    .SyncRoomAsync(rc, state.RoomId, state.SinceModSeq, state.Limit, state.LowestHeldSeq, ct)
                     .ConfigureAwait(false);
                 return (result, state.RoomGuid);
             },
@@ -167,6 +168,8 @@ public sealed class ChatHandlers
                 reply.RoomId = state.RoomGuid;
                 reply.HasMore = state.Result.HasMore;
                 reply.Messages = state.Result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(state.Result.Messages) : [];
+                reply.ClearedUpToSeq = state.Result.ClearedUpToSeq;
+                reply.HiddenMessageIds = [.. state.Result.HiddenMessageIds];
             },
             static (reply, state) =>
             {
@@ -174,6 +177,8 @@ public sealed class ChatHandlers
                 reply.RoomId = state.RoomGuid;
                 reply.HasMore = false;
                 reply.Messages = [];
+                reply.ClearedUpToSeq = 0;
+                reply.HiddenMessageIds = [];
             });
     }
 

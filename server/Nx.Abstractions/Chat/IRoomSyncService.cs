@@ -22,6 +22,7 @@ public interface IRoomSyncService
         RoomId roomId,
         long sinceModSeq,
         int limit,
+        long lowestHeldSeq = 0,
         CancellationToken ct = default);
 
     /// <summary>Returns an older keyset page of messages before <paramref name="beforeRoomSeq"/>.</summary>

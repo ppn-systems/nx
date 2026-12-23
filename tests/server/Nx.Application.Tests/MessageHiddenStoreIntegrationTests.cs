@@ -40,7 +40,7 @@ public sealed class MessageHiddenStoreIntegrationTests : IAsyncLifetime
         ChatStoreAppendResult target = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "needle alpha")).ConfigureAwait(true);
         MessageId hidden = target.Message!.Id;
 
-        Assert.True(await _preferences.HideMessageForMemberAsync(organization, room, members[1], hidden, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(organization, room, members[1], hidden, _db.Now).ConfigureAwait(true));
 
         foreach ((MemberId member, bool sees) in new[] { (members[1], false), (members[0], true) })
         {
@@ -62,7 +62,7 @@ public sealed class MessageHiddenStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Hide_IsIdempotent_AndNonMemberOrOtherOrganizationGetsFalse()
+    public async Task Hide_IsIdempotent_AndNonMemberOrOtherOrganizationGetsNotFound()
     {
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("hidei", 2).ConfigureAwait(true);
         (OrganizationId otherOrganization, List<MemberId> others) = await _db.SeedOrganizationAsync("hideo", 1).ConfigureAwait(true);
@@ -70,12 +70,12 @@ public sealed class MessageHiddenStoreIntegrationTests : IAsyncLifetime
         ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true);
         MessageId message = sent.Message!.Id;
 
-        Assert.True(await _preferences.HideMessageForMemberAsync(organization, room, members[0], message, _db.Now).ConfigureAwait(true));
-        Assert.True(await _preferences.HideMessageForMemberAsync(organization, room, members[0], message, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(organization, room, members[0], message, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Unchanged, await _preferences.HideMessageForMemberAsync(organization, room, members[0], message, _db.Now).ConfigureAwait(true));
         Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_hidden WHERE message_id = $1", message.Value).ConfigureAwait(true));
 
-        Assert.False(await _preferences.HideMessageForMemberAsync(organization, room, members[1], message, _db.Now).ConfigureAwait(true));
-        Assert.False(await _preferences.HideMessageForMemberAsync(otherOrganization, room, others[0], message, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.NotFound, await _preferences.HideMessageForMemberAsync(organization, room, members[1], message, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.NotFound, await _preferences.HideMessageForMemberAsync(otherOrganization, room, others[0], message, _db.Now).ConfigureAwait(true));
         Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_hidden WHERE message_id = $1", message.Value).ConfigureAwait(true));
     }
 
@@ -85,7 +85,7 @@ public sealed class MessageHiddenStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("hidec", 1).ConfigureAwait(true);
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
         ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true);
-        Assert.True(await _preferences.HideMessageForMemberAsync(organization, room, members[0], sent.Message!.Id, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(organization, room, members[0], sent.Message!.Id, _db.Now).ConfigureAwait(true));
 
         await _db.ExecAdminAsync($"DELETE FROM message WHERE id = '{sent.Message.Id.Value}'").ConfigureAwait(true);
 

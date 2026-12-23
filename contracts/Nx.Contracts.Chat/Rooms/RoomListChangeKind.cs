@@ -22,4 +22,10 @@ public enum RoomListChangeKind : byte
 
     /// <summary>Room was deleted or archived by an owner/administrator.</summary>
     RoomDeleted = 5,
+
+    /// <summary>
+    /// Another connection of the member hid a message or cleared the room's history: a device that holds rows of the
+    /// room syncs it. Only the member's own connections are told.
+    /// </summary>
+    HistoryHidden = 6,
 }

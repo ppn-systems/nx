@@ -83,7 +83,7 @@ public sealed class RoomMessageActionServiceTests
     public async Task EditAndRecall_OfAHiddenMessage_LeaveTheMemberOutOfTheEditOnly()
     {
         MessageId id = this.SeedMessage(_publicRoom, _alice, 1);
-        Assert.True(await _chat.HideMessageForMemberAsync(_organization, _publicRoom, _bob, id, _time.GetUtcNow()));
+        Assert.Equal(HistoryHideOutcome.Changed, await _chat.HideMessageForMemberAsync(_organization, _publicRoom, _bob, id, _time.GetUtcNow()));
 
         Assert.Equal(OpStatus.Ok, await _service.EditMessageAsync(this.Context(_alice), _publicRoom, id, "edited text"));
         Assert.Equal(OpStatus.Ok, await _service.RecallMessageAsync(this.Context(_alice), _publicRoom, id));

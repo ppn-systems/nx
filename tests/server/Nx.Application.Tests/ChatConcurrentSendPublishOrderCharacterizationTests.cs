@@ -184,8 +184,8 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
         public Task<IReadOnlyList<RoomSummaryRecord>> SyncRoomsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => _inner.SyncRoomsAsync(organizationId, memberId, ct);
 
-        public Task<(bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long sinceModSeq, int limit, CancellationToken ct = default)
-            => _inner.SyncRoomDeltaAsync(organizationId, roomId, memberId, sinceModSeq, limit, ct);
+        public Task<RoomDelta> SyncRoomDeltaAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long sinceModSeq, int limit, long lowestHeldSeq = 0, CancellationToken ct = default)
+            => _inner.SyncRoomDeltaAsync(organizationId, roomId, memberId, sinceModSeq, limit, lowestHeldSeq, ct);
 
         public Task<(bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryBeforeAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long beforeRoomSeq, int limit, CancellationToken ct = default)
             => _inner.GetRoomHistoryBeforeAsync(organizationId, roomId, memberId, beforeRoomSeq, limit, ct);

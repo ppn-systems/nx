@@ -55,6 +55,18 @@ public interface IChatRealtimeNotifier
         CancellationToken ct = default);
 
     /// <summary>
+    /// Tells the member's other connections that messages left their view of <paramref name="roomId"/>
+    /// (<see cref="RoomListChangeKind.HistoryHidden"/>). The connection that did it has applied it already.
+    /// </summary>
+    Task PublishRoomHistoryHiddenAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        ulong excludeConnectionKey,
+        CancellationToken ct = default)
+        => this.PublishRoomListChangedAsync(organizationId, memberId, roomId, RoomListChangeKind.HistoryHidden, ct: ct);
+
+    /// <summary>
     /// Pushes updated personal conversation labels to all live connections of <paramref name="memberId"/> in <paramref name="organizationId"/>.
     /// </summary>
     Task PublishConversationLabelsChangedAsync(

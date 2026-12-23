@@ -81,7 +81,7 @@ public sealed class RoomReactionServiceTests
     public async Task SetAndRemoveReaction_OnAHiddenMessage_LeaveTheMemberOut()
     {
         MessageId id = this.SeedMessage(_publicRoom, _alice, 1);
-        Assert.True(await _chat.HideMessageForMemberAsync(_organization, _publicRoom, _alice, id, _time.GetUtcNow()));
+        Assert.Equal(HistoryHideOutcome.Changed, await _chat.HideMessageForMemberAsync(_organization, _publicRoom, _alice, id, _time.GetUtcNow()));
 
         Assert.Equal(OpStatus.Ok, await _service.SetReactionAsync(this.Context(_bob), _publicRoom, id, Like));
         Assert.Equal(OpStatus.Ok, await _service.RemoveReactionAsync(this.Context(_bob), _publicRoom, id));
