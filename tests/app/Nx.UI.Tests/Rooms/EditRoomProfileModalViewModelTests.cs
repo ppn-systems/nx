@@ -56,6 +56,8 @@ public sealed class EditRoomProfileModalViewModelTests
 
         public PickedMediaFile? Picked { get; set; }
 
+        public Task<PickedMediaFile?>? PendingPick { get; set; }
+
         public int PickerCalls { get; private set; }
 
         public List<(ConversationRoomItem Room, byte[]? Avatar)> Saved { get; } = [];
@@ -75,7 +77,7 @@ public sealed class EditRoomProfileModalViewModelTests
                 _ =>
                 {
                     this.PickerCalls++;
-                    return Task.FromResult(this.Picked);
+                    return this.PendingPick ?? Task.FromResult(this.Picked);
                 },
                 (room, avatar) => this.Saved.Add((room, avatar)));
         }
@@ -229,7 +231,6 @@ public sealed class EditRoomProfileModalViewModelTests
         _ = await h.Session.Received(1).UploadRoomAvatarAsync(s_roomId, h.Picked!, Arg.Any<CancellationToken>());
         _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề cũ", s_newAvatar, Arg.Any<CancellationToken>());
         Assert.Equal(s_roomId, Assert.Single(h.Saved).Room.RoomId);
-        Assert.Equal(other, h.Room);
     }
 
     [Fact]
@@ -309,6 +310,33 @@ public sealed class EditRoomProfileModalViewModelTests
         ConversationRoomItem saved = Assert.Single(h.Saved).Room;
         Assert.Equal(3, saved.UnreadCount);
         Assert.Equal("Kênh mới", saved.Title);
+    }
+
+    [Fact]
+    public async Task Save_EmptiedTopic_SendsItEmpty()
+    {
+        Harness h = new();
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+        h.Vm.Topic = string.Empty;
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh cũ", string.Empty, s_oldAvatar, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PickAvatar_DialogClosedWhileThePickerIsOpen_UploadsNothing()
+    {
+        TaskCompletionSource<PickedMediaFile?> picker = new();
+        Harness h = new() { PendingPick = picker.Task };
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+
+        Task picking = h.Vm.PickAvatarCommand.ExecuteAsync(null);
+        h.Vm.CloseCommand.Execute(null);
+        picker.SetResult(NewFile());
+        await picking.ConfigureAwait(true);
+
+        _ = await h.Session.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

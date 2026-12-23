@@ -84,7 +84,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             () => cache.ActiveMembers,
             ct => this.RoomMembers.ReloadAndCountAsync(ct),
             time);
-        this.MuteModal = new MuteConversationModalViewModel(session, loc, time, this, this.ApplyRoomMuteChanged);
+        this.MuteModal = new MuteConversationModalViewModel(session, loc, time, this, cache.FindRoom, this.ApplyRoomMuteChanged);
         this.EditRoomProfileModal = new EditRoomProfileModalViewModel(session, loc, cache.FindRoom, filePicker.PickImageAsync, this.ApplyRoomProfileSaved);
         this.GroupParticipants = new GroupParticipantsViewModel(session.GroupParticipantClient, loc, () => navigation.IsCompactLayout ? navigation.IsMobileDetailsOpen : navigation.IsDetailsPaneOpen);
         this.Board = new RoomBoardViewModel(session, loc, time, this);

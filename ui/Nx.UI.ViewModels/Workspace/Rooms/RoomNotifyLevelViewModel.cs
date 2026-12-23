@@ -15,12 +15,15 @@ using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
-/// <summary>Per-room notification level modal of the active internal room.</summary>
+/// <summary>Per-room notification level modal of the internal room it was opened for.</summary>
 public sealed partial class RoomNotifyLevelViewModel : ObservableObject
 {
     private readonly IRoomPreferenceWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly IActiveRoomContext _room;
+    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
+    private Guid _roomId;
+    private ConversationKind _openedKind;
     private readonly Action<ConversationRoomItem> _applyRoom;
     private readonly Action _refreshConversationList;
 
@@ -31,23 +34,27 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
     /// <param name="session">Narrow session port used to store the level.</param>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="room">Read-only view of the active room.</param>
+    /// <param name="findRoom">The room as the host holds it now; null when it is not listed.</param>
     /// <param name="applyRoom">Invoked with the updated room after the server accepted the change.</param>
     /// <param name="refreshConversationList">Re-projects the conversation list after a change.</param>
     public RoomNotifyLevelViewModel(
         IRoomPreferenceWorkspaceSession session,
         LocalizationService localization,
         IActiveRoomContext room,
+        Func<Guid, ConversationRoomItem?> findRoom,
         Action<ConversationRoomItem> applyRoom,
         Action refreshConversationList)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(applyRoom);
         ArgumentNullException.ThrowIfNull(refreshConversationList);
         _session = session;
         _loc = localization;
         _room = room;
+        _findRoom = findRoom;
         _applyRoom = applyRoom;
         _refreshConversationList = refreshConversationList;
     }
@@ -68,7 +75,8 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
     public partial NotifyLevel SelectedLevel { get; set; }
 
     /// <summary>False for a direct room, where a mentions-only level would not be honoured.</summary>
-    public bool IsMentionsOptionVisible => _room.ActiveRoom?.Kind != ConversationKind.Direct;
+    public bool IsMentionsOptionVisible
+        => (this.IsOpen ? _openedKind : _room.ActiveRoom?.Kind) != ConversationKind.Direct;
 
     /// <summary>Localized effective level of the active room, shown as the subtitle of the notification-level row.</summary>
     public string CurrentLevelText
@@ -106,9 +114,11 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
 
         this.SaveFailed = false;
         this.SelectedLevel = Selectable(room);
-        this.OnPropertyChanged(nameof(this.IsMentionsOptionVisible));
+        _roomId = room.RoomId;
+        _openedKind = room.Kind;
         _dialog++;
         this.IsOpen = true;
+        this.OnPropertyChanged(nameof(this.IsMentionsOptionVisible));
     }
 
     // A DM treats Mentions like All and hides that option, so show All as selected.
@@ -122,6 +132,12 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
     {
         _dialog++;
         this.IsOpen = false;
+
+        // A failure of another room's dialog must not stay behind on the room that is shown.
+        if (_room.ActiveRoom?.RoomId != _roomId)
+        {
+            this.SaveFailed = false;
+        }
     }
 
     [RelayCommand]
@@ -130,9 +146,16 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync()
     {
-        ConversationRoomItem? room = _room.ActiveRoom;
+        Guid roomId = _roomId;
+        ConversationRoomItem? room = _findRoom(roomId);
         NotifyLevel level = this.SelectedLevel;
-        if (room is null || level == room.NotifyLevel)
+        if (room is null)
+        {
+            this.SaveFailed = true;
+            return;
+        }
+
+        if (level == room.NotifyLevel)
         {
             this.IsOpen = false;
             return;
@@ -141,13 +164,17 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
         int dialog = _dialog;
         this.SaveFailed = false;
         OpStatus status = await SaveCall
-            .RunAsync(() => _session.SetRoomNotifyLevelAsync(room.RoomId, level), OpStatus.Unavailable)
+            .RunAsync(() => _session.SetRoomNotifyLevelAsync(roomId, level), OpStatus.Unavailable)
             .ConfigureAwait(true);
 
-        ConversationRoomItem current = _room.ActiveRoom is { } active && active.RoomId == room.RoomId ? active : room;
+        ConversationRoomItem? current = _findRoom(roomId);
         if (status == OpStatus.Ok)
         {
-            _applyRoom(current with { NotifyLevel = level });
+            if (current is not null)
+            {
+                _applyRoom(current with { NotifyLevel = level });
+            }
+
             _refreshConversationList();
             this.Refresh();
             if (dialog == _dialog)
@@ -155,12 +182,12 @@ public sealed partial class RoomNotifyLevelViewModel : ObservableObject
                 this.IsOpen = false;
             }
         }
-        else if (_room.ActiveRoom?.RoomId == room.RoomId)
+        else if (dialog == _dialog || _room.ActiveRoom?.RoomId == roomId)
         {
             this.SaveFailed = true;
             if (dialog == _dialog)
             {
-                this.SelectedLevel = Selectable(current);
+                this.SelectedLevel = Selectable(current ?? room);
             }
         }
     }

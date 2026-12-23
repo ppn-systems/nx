@@ -204,4 +204,26 @@ public sealed class RoomDisappearingViewModelTests
         Assert.True(h.Vm.SaveFailed);
         _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default);
     }
+
+    [Fact]
+    public async Task Confirm_RoomLeftTheScreenWhileSaving_AppliesOnTheRoomAsItIsThen()
+    {
+        Harness h = new(current: 604800);
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = h.Session.UpdateRoomManagementAsync(
+                Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+        h.Vm.OpenCommand.Execute(null);
+        h.Vm.SelectCommand.Execute(86400);
+        ConversationRoomItem opened = h.Context.ActiveRoom!;
+
+        Task saving = h.Vm.ConfirmCommand.ExecuteAsync(null);
+        h.Context.Others[s_roomId] = opened with { Title = "renamed" };
+        h.Context.ActiveRoomId = Guid.CreateVersion7();
+        h.Context.ActiveRoom = opened with { RoomId = h.Context.ActiveRoomId };
+        answer.SetResult(OpStatus.Ok);
+        await saving.ConfigureAwait(true);
+
+        Assert.Equal("renamed", Assert.Single(h.Applied).Title);
+    }
 }

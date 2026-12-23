@@ -233,7 +233,8 @@ public sealed class SaveFailureTests
     public async Task Mute_ThatIsNotSaved_KeepsTheDialogOpen(bool timesOut)
     {
         List<ConversationRoomItem> applied = [];
-        MuteConversationModalViewModel vm = new(FailingSession(timesOut), new LocalizationService(), new FakeTimeProvider(), NewContext(), applied.Add);
+        FakeActiveRoomContext room = NewContext();
+        MuteConversationModalViewModel vm = new(FailingSession(timesOut), new LocalizationService(), new FakeTimeProvider(), room, room.Find, applied.Add);
         await vm.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         await vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);

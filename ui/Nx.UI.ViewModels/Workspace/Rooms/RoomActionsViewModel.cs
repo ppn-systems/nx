@@ -64,7 +64,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _historyCleared = historyCleared;
         _removeFromList = removeFromList;
         this.Notice = new ActionNotice(localization);
-        this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, applyRoom, refreshConversationList);
+        this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, findRoom, applyRoom, refreshConversationList);
         this.Disappearing = new RoomDisappearingViewModel(localization, room, findRoom, this.CommitDisappearingAsync);
         this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
     }
