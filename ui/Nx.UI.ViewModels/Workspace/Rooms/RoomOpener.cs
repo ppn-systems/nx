@@ -168,7 +168,7 @@ internal sealed class RoomOpener : IDisposable
         _composer.RefreshQuoteAuthor();
         await this.RefreshDetailsAsync(room, members, reload: false, ct).ConfigureAwait(true);
 
-        await _timeline.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
+        await _timeline.ReadMarker.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
         await _list.ClearManualUnreadOnOpenAsync(room, ct).ConfigureAwait(true);
 
         await _composer.ClipboardLink.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
@@ -195,12 +195,12 @@ internal sealed class RoomOpener : IDisposable
         }
 
         _cache.SetActiveMembers(members);
-        _timeline.ShowReloadedMessages(current, held, load.Filter(loaded), fromLocalStore: false, loadFailed);
+        _timeline.Intake.ShowReloadedMessages(current, held, load.Filter(loaded), fromLocalStore: false, loadFailed);
         await this.RefreshDetailsAsync(current, members, reload: true, ct).ConfigureAwait(true);
         // The list may count messages that the failed load did not bring.
         if (!loadFailed)
         {
-            await _timeline.MarkSeenRoomAsync(ct).ConfigureAwait(true);
+            await _timeline.ReadMarker.MarkSeenRoomAsync(ct).ConfigureAwait(true);
         }
 
         if (_openedFromCacheOnly == roomId)
@@ -235,9 +235,9 @@ internal sealed class RoomOpener : IDisposable
             return;
         }
 
-        _timeline.ShowReloadedMessages(room, held, load.Filter(stored), fromLocalStore: true, loadFailed: false);
+        _timeline.Intake.ShowReloadedMessages(room, held, load.Filter(stored), fromLocalStore: true, loadFailed: false);
         _timeline.SharedMedia.Rebuild(roomId);
-        await _timeline.MarkSeenRoomAsync().ConfigureAwait(true);
+        await _timeline.ReadMarker.MarkSeenRoomAsync().ConfigureAwait(true);
     }
 
     private async Task RefreshDetailsAsync(

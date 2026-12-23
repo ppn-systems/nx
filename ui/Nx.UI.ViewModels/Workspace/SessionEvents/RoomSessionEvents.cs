@@ -83,7 +83,7 @@ internal sealed class RoomSessionEvents : IDisposable
         {
             if (!_disposed)
             {
-                _timeline.AppendOrReplaceMessage(message.RoomId, message);
+                _timeline.Intake.AppendOrReplaceMessage(message.RoomId, message);
             }
         });
 
@@ -92,7 +92,7 @@ internal sealed class RoomSessionEvents : IDisposable
         {
             if (!_disposed)
             {
-                _timeline.UpdateRoomReadStateLocal(roomId, lastReadSeq, mentionCount);
+                _timeline.ReadMarker.UpdateRoomReadStateLocal(roomId, lastReadSeq, mentionCount);
             }
         });
 
