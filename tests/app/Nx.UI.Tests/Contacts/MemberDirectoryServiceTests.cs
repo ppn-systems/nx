@@ -31,47 +31,47 @@ public sealed class MemberDirectoryServiceTests
     public async Task GetMemberNames_AllKnown_ListsTheDirectoryOnce()
     {
         Fixture f = new();
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
 
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
         IReadOnlyDictionary<Guid, string> second = await f.Service.GetMemberNamesAsync([SessionHarness.Other, Guid.Empty], CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal("Lan", second[SessionHarness.Other]);
         Assert.Equal("Tôi", second[SessionHarness.Me]);
-        _ = await f.Socket.Members.Received(1).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Members.Received(1).DirectoryPageAsync().ConfigureAwait(true);
     }
 
     [Fact]
     public async Task GetMemberNames_UnknownId_RefreshesTheDirectory()
     {
         Fixture f = new();
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
 
         _ = await f.Service.GetMemberNamesAsync([s_stranger], CancellationToken.None).ConfigureAwait(true);
 
-        _ = await f.Socket.Members.Received(2).ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.Members.Received(2).DirectoryPageAsync().ConfigureAwait(true);
     }
 
     [Fact]
     public async Task GetMemberNames_DirectoryThrows_FallsBackToTheCachedMapOrTheAccountOnly_AndCancellationPropagates()
     {
         Fixture f = new();
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(_ => throw new InvalidOperationException("down"));
+        _ = f.Socket.Members.DirectoryPageAsync()
+            .Returns<MemberSearchSnapshot>(_ => throw new InvalidOperationException("down"));
 
         IReadOnlyDictionary<Guid, string> accountOnly = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(["Tôi"], accountOnly.Values);
 
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(_ => throw new InvalidOperationException("down"));
+        _ = f.Socket.Members.DirectoryPageAsync()
+            .Returns<MemberSearchSnapshot>(_ => throw new InvalidOperationException("down"));
         IReadOnlyDictionary<Guid, string> cached = await f.Service.GetMemberNamesAsync([s_stranger], CancellationToken.None).ConfigureAwait(true);
         Assert.Equal("Lan", cached[SessionHarness.Other]);
 
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(_ => throw new OperationCanceledException());
+        _ = f.Socket.Members.DirectoryPageAsync()
+            .Returns<MemberSearchSnapshot>(_ => throw new OperationCanceledException());
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => f.Service.GetMemberNamesAsync([s_stranger], CancellationToken.None)).ConfigureAwait(true);
     }
@@ -104,7 +104,7 @@ public sealed class MemberDirectoryServiceTests
     public async Task ResolveNames_AsksTheProfileOfAMemberTheListingDoesNotHold()
     {
         Fixture f = new();
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
         _ = f.Socket.Members.GetMemberProfileAsync(s_stranger, Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, new MemberProfileSnapshot(s_stranger, "Xa", string.Empty, string.Empty, string.Empty, default, 0, 0, 0, Guid.Empty, Guid.Empty)));
@@ -119,7 +119,7 @@ public sealed class MemberDirectoryServiceTests
     public async Task ResolveNames_AfterBrowsingManyNames_StillHasALookupForAnAssigneeWithoutOne()
     {
         Fixture f = new();
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
         f.Service.Learn([.. Enumerable.Range(0, 60).Select(static i => new ConversationMemberItem { MemberId = Guid.CreateVersion7(), DisplayName = $"Seen {i}" })]);
         _ = f.Socket.Members.GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -140,7 +140,7 @@ public sealed class MemberDirectoryServiceTests
     public async Task ResolveNames_WhenEveryIdIsNamed_DoesNotWaitForTheLookupsOfOthers()
     {
         Fixture f = new();
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
         f.Service.Learn([new ConversationMemberItem { MemberId = s_stranger, DisplayName = "Xa" }]);
         TaskCompletionSource<(OpStatus, MemberProfileSnapshot?)> never = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -163,7 +163,7 @@ public sealed class MemberDirectoryServiceTests
     {
         Fixture f = new();
         Assert.Empty(f.Service.CachedNames());
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
         f.Socket.ClearFeatureCalls();
 
@@ -179,7 +179,7 @@ public sealed class MemberDirectoryServiceTests
         Assert.Same(first, f.Service.CachedNames());
         Assert.Empty(first);
 
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Members());
+        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
 
         Assert.NotSame(first, f.Service.CachedNames());
@@ -189,8 +189,8 @@ public sealed class MemberDirectoryServiceTests
     public async Task GetMemberNames_UsesTheLiveAccount_NotACachedCopy()
     {
         Fixture f = new();
-        _ = f.Socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns<(OpStatus, IReadOnlyList<OrganizationMemberSnapshot>)>(_ => throw new InvalidOperationException("down"));
+        _ = f.Socket.Members.DirectoryPageAsync()
+            .Returns<MemberSearchSnapshot>(_ => throw new InvalidOperationException("down"));
         Assert.Equal("Tôi", (await f.Service.GetMemberNamesAsync([], CancellationToken.None).ConfigureAwait(true))[SessionHarness.Me]);
 
         f.State.Account = f.State.Account with { DisplayName = "Mới" };

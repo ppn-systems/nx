@@ -49,6 +49,8 @@ public sealed class AuditLogScreen
         _zone = zone;
         this.FromDate = this.Query.From;
         this.ToDate = this.Query.To;
+        this.ActorSearch = new MemberSearch(members, time);
+        this.TargetSearch = new MemberSearch(members, time);
     }
 
     /// <summary>Gets a value indicating whether the screen may be shown.</summary>
@@ -77,6 +79,18 @@ public sealed class AuditLogScreen
 
     /// <summary>Gets the search of the "affected member" filter.</summary>
     public AuditPersonPicker TargetPicker { get; } = new();
+
+    /// <summary>Gets the "done by" search on the server, used when <see cref="SearchesServer"/>.</summary>
+    public MemberSearch ActorSearch { get; }
+
+    /// <summary>Gets the "affected member" search on the server, used when <see cref="SearchesServer"/>.</summary>
+    public MemberSearch TargetSearch { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether people are searched for on the server: the caller may not read the
+    /// administrative list, which the two pickers otherwise search here.
+    /// </summary>
+    public bool SearchesServer { get; private set; }
 
     /// <summary>Gets a value indicating whether people can be searched for.</summary>
     public bool CanPickPeople { get; private set; }
@@ -181,9 +195,12 @@ public sealed class AuditLogScreen
         this.IsRangeInvalid = false;
         this.ActorPicker.Search(string.Empty);
         this.TargetPicker.Search(string.Empty);
+        this.CloseSearch(this.ActorSearch);
+        this.CloseSearch(this.TargetSearch);
         Task members = this.LoadMembersAsync(ct);
         await this.StartFeedAsync(ct).ConfigureAwait(false);
         await members.ConfigureAwait(false);
+        await this.NameFiltersAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>Loads the shown filters again from the newest entry, after a reconnect.</summary>
@@ -225,7 +242,14 @@ public sealed class AuditLogScreen
         _membersLoaded = true;
         try
         {
-            (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await ListPeopleAsync(directory, ct).ConfigureAwait(false);
+            (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot>? members) = await ListPeopleAsync(directory, ct).ConfigureAwait(false);
+            if (members is null)
+            {
+                this.SearchesServer = true;
+                this.CanPickPeople = true;
+                return;
+            }
+
             if (status == OpStatus.Ok)
             {
                 foreach (OrganizationMemberSnapshot member in members)
@@ -250,8 +274,8 @@ public sealed class AuditLogScreen
     }
 
     // The log is mostly about locked accounts when something went wrong, and only the administrative list has them.
-    // It needs more rights than the log, so a refusal falls back to the directory of active members.
-    private static async Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListPeopleAsync(
+    // It needs more rights than the log, so a refusal (null members) falls back to searching the active members.
+    private static async Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot>? Members)> ListPeopleAsync(
         IMemberSocketClient directory,
         CancellationToken ct)
     {
@@ -268,7 +292,50 @@ public sealed class AuditLogScreen
             // Fall back below.
         }
 
-        return await directory.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+        return (OpStatus.Ok, null);
+    }
+
+    // The names of the people picked are kept for the filter chips before the rows go.
+    private void CloseSearch(MemberSearch search)
+    {
+        foreach (OrganizationMemberSnapshot member in search.Results)
+        {
+            this.Remember(member.MemberId, member.DisplayName);
+        }
+
+        search.Close();
+    }
+
+    // An address can filter by somebody no loaded row names: that one person is asked for.
+    private async Task NameFiltersAsync(CancellationToken ct)
+    {
+        IMemberSocketClient? directory = _members();
+        if (!this.SearchesServer || directory is null)
+        {
+            return;
+        }
+
+        AuditQuery query = this.Query;
+        foreach (Guid id in new[] { query.ActorMemberId, query.TargetMemberId })
+        {
+            if (id == Guid.Empty || _names.ContainsKey(id))
+            {
+                continue;
+            }
+
+            try
+            {
+                (OpStatus status, MemberProfileSnapshot? profile) = await directory.GetMemberProfileAsync(id, ct).ConfigureAwait(false);
+                if (status == OpStatus.Ok && profile is not null)
+                {
+                    this.Remember(id, profile.DisplayName);
+                }
+            }
+            catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+            {
+                return;
+            }
+        }
     }
 
     private Task StartFeedAsync(CancellationToken ct)

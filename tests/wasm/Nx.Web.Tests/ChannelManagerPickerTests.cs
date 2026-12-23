@@ -32,9 +32,7 @@ public sealed class ChannelManagerPickerTests
             new(s_binh, "Trần Bình", "binh@example.test"),
             new(s_an, "Nguyễn Văn An", "an.nv@example.test"),
         ];
-        IReadOnlyList<OrganizationMemberSnapshot> none = [];
-        _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult((status, status == OpStatus.Ok ? members : none)));
+        FakeDirectory.Serve(identity, members, status);
         return identity;
     }
 
@@ -66,28 +64,24 @@ public sealed class ChannelManagerPickerTests
         using ChannelManagerPicker picker = new(() => Omni(), () => Identity(), counter.Reload);
         await picker.OpenAsync(Account());
 
-        picker.SetQuery("binh");
-        Assert.Equal([s_binh], [.. picker.Filtered.Select(m => m.MemberId)]);
-        picker.SetQuery(string.Empty);
+        await picker.Search.SetAndWaitAsync("binh");
+        Assert.Equal([s_binh], [.. picker.Search.Results.Select(m => m.MemberId)]);
+        await picker.Search.SetAndWaitAsync(string.Empty);
 
-        Assert.Equal(
-            [.. picker.Filtered.OrderBy(static m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase).Select(static m => m.MemberId)],
-            [.. picker.Filtered.Select(static m => m.MemberId)]);
-        Assert.Equal([s_an, s_binh], [.. picker.Filtered.Select(static m => m.MemberId)]);
-        Assert.Equal(2, picker.Filtered.Count);
+        Assert.Equal([s_an, s_binh], [.. picker.Search.Results.Select(static m => m.MemberId)]);
     }
 
     [Fact]
-    public async Task OpenAsync_BeforeMembersLoad_FiltersWithoutThrowing()
+    public async Task OpenAsync_SearchThatFails_ShowsNoRowsAndTheFailure()
     {
         Counter counter = new();
         using ChannelManagerPicker picker = new(() => Omni(), () => Identity(OpStatus.Fault), counter.Reload);
 
         await picker.OpenAsync(Account());
-        picker.SetQuery("an");
 
-        Assert.Empty(picker.Filtered);
-        Assert.True(picker.MembersUnavailable);
+        Assert.Empty(picker.Search.Results);
+        Assert.False(picker.Search.HasNoMatches);
+        Assert.Equal(ScreenErrors.ForStatus(OpStatus.Fault), picker.Search.ErrorKey);
     }
 
     [Fact]
@@ -100,7 +94,7 @@ public sealed class ChannelManagerPickerTests
 
         Assert.True(picker.IsOpen);
         Assert.Equal(s_an, picker.SelectedMemberId);
-        Assert.Equal(["Nguyễn Văn An", "Trần Bình"], picker.Filtered.Select(m => m.DisplayName));
+        Assert.Equal(["Nguyễn Văn An", "Trần Bình"], picker.Search.Results.Select(m => m.DisplayName));
         Assert.Equal("Nguyễn Văn An", picker.NameOf(s_an));
         Assert.False(picker.CanSave);
         Assert.True(picker.CanClear);
@@ -112,9 +106,9 @@ public sealed class ChannelManagerPickerTests
         using ChannelManagerPicker picker = new(() => Omni(), () => Identity(), new Counter().Reload);
         await picker.OpenAsync(Account());
 
-        picker.SetQuery("nguyen");
+        await picker.Search.SetAndWaitAsync("nguyen");
 
-        Assert.Equal("Nguyễn Văn An", Assert.Single(picker.Filtered).DisplayName);
+        Assert.Equal("Nguyễn Văn An", Assert.Single(picker.Search.Results).DisplayName);
     }
 
     [Fact]
@@ -123,9 +117,9 @@ public sealed class ChannelManagerPickerTests
         using ChannelManagerPicker picker = new(() => Omni(), () => Identity(), new Counter().Reload);
         await picker.OpenAsync(Account());
 
-        picker.SetQuery("binh@");
+        await picker.Search.SetAndWaitAsync("binh@");
 
-        Assert.Equal(s_binh, Assert.Single(picker.Filtered).MemberId);
+        Assert.Equal(s_binh, Assert.Single(picker.Search.Results).MemberId);
     }
 
     [Fact]
@@ -240,23 +234,19 @@ public sealed class ChannelManagerPickerTests
     }
 
     [Fact]
-    public async Task MembersUnavailable_DisablesSaveAndRetryReloads()
+    public async Task SearchThatFails_IsAskedAgainByRetry()
     {
         IMemberSocketClient identity = Identity(OpStatus.Unavailable);
         using ChannelManagerPicker picker = new(() => Omni(), () => identity, new Counter().Reload);
         await picker.OpenAsync(Account());
+        Assert.Equal(ScreenErrors.ForStatus(OpStatus.Unavailable), picker.Search.ErrorKey);
+
+        FakeDirectory.Serve(identity, [new(s_an, "Nguyễn Văn An", "an.nv@example.test"), new(s_binh, "Trần Bình", "binh@example.test")]);
+        await picker.Search.RetryAsync();
         picker.Select(s_an);
 
-        Assert.True(picker.MembersUnavailable);
-        Assert.False(picker.CanSave);
-
-        IMemberSocketClient healthy = Identity();
-        Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ok = healthy.ListOrganizationMembersAsync();
-        _ = identity.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(ok);
-        await picker.RetryAsync();
-
-        Assert.False(picker.MembersUnavailable);
-        Assert.Equal(2, picker.Filtered.Count);
+        Assert.Null(picker.Search.ErrorKey);
+        Assert.Equal(2, picker.Search.Results.Count);
         Assert.True(picker.CanSave);
     }
 
@@ -281,7 +271,7 @@ public sealed class ChannelManagerPickerTests
         using ChannelManagerPicker failed = new(() => Omni(), () => Identity(OpStatus.Unavailable), new Counter().Reload);
         await failed.EnsureMembersAsync();
         Assert.False(failed.HasLoadedMembers);
-        Assert.True(failed.MembersUnavailable);
+        Assert.False(failed.IsGone(s_an));
 
         using ChannelManagerPicker loaded = new(() => Omni(), () => Identity(), new Counter().Reload);
         await loaded.EnsureMembersAsync();
@@ -295,17 +285,17 @@ public sealed class ChannelManagerPickerTests
     {
         using ChannelManagerPicker picker = new(() => Omni(OpStatus.Forbidden), () => Identity(), new Counter().Reload);
         await picker.OpenAsync(Account());
-        picker.SetQuery("tran");
+        await picker.Search.SetAndWaitAsync("tran");
         picker.Select(s_an);
         _ = await picker.SaveAsync();
         Assert.NotNull(picker.ErrorKey);
 
         await picker.OpenAsync(Account(s_binh));
 
-        Assert.Equal(string.Empty, picker.Query);
+        Assert.Equal(string.Empty, picker.Search.Query);
         Assert.Null(picker.ErrorKey);
         Assert.Equal(s_binh, picker.SelectedMemberId);
-        Assert.Equal(2, picker.Filtered.Count);
+        Assert.Equal(2, picker.Search.Results.Count);
     }
 
     [Fact]

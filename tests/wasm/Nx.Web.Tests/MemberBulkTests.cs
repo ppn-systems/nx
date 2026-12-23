@@ -78,8 +78,7 @@ public sealed class MemberBulkTests
     public async Task Rights_NoAdminList_NothingIsSelectable()
     {
         MembersFake fake = new() { ListStatus = OpStatus.Forbidden };
-        _ = fake.Client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, (System.Collections.Generic.IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot>)[])));
+        FakeDirectory.Serve(fake.Client.Members, []);
 
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
 
