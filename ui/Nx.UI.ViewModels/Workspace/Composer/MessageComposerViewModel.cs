@@ -26,7 +26,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     private readonly IWorkspaceSession _session;
     private readonly RoomStateCache _cache;
     private readonly LocalizationService _loc;
-    private readonly TimeProvider _time;
     private readonly WorkspaceNavigationViewModel _navigation;
     private readonly ActiveRoomViewModel _room;
     private readonly WorkspacePreferenceState _preferences;
@@ -52,7 +51,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         _session = session;
         _cache = cache;
         _loc = loc;
-        _time = time;
         _navigation = navigation;
         _room = room;
         _preferences = preferences;
@@ -93,7 +91,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             captureScreenRequested,
             () => this.IsComposerVisible,
             () => this.ActiveComposerMode,
-            _time);
+            time);
         this.Autocomplete = new ComposerAutocompleteViewModel(
             _session,
             _cache,
@@ -125,7 +123,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.QuickBoardModal = new QuickBoardModalViewModel(
             _session,
             _loc,
-            _time,
+            time,
             _room,
             () => this.IsComposerVisible,
             () => this.Panels.IsMobileToolsOpen = false,
