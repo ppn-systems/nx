@@ -47,7 +47,7 @@
     <div class="table-wrap">
         <table class="grid" id="rooms-table">
             <thead>
-                <tr><th>@L["Rooms_Name"]</th><th>@L["Rooms_Kind"]</th><th>@L["Rooms_Members"]</th><th>@L["Rooms_Owners"]</th><th>@L["Rooms_LastActivity"]</th><th>@L["Rooms_Created"]</th><th></th></tr>
+                <tr><th>@L["Rooms_Name"]</th><th>@L["Rooms_Kind"]</th><th>@L["Rooms_Members"]</th><th>@L["Rooms_Owners"]</th><th>@L["Rooms_LastActivity"]</th><th>@L["Rooms_Created"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
             </thead>
             <tbody>
                 @foreach (AdministeredRoomSnapshot item in _screen.Rooms)
@@ -134,7 +134,7 @@ else
     <div class="table-wrap">
         <table class="grid" id="room-members">
             <thead>
-                <tr><th>@L["Rooms_MemberName"]</th><th>@L["Rooms_Role"]</th><th></th></tr>
+                <tr><th>@L["Rooms_MemberName"]</th><th>@L["Rooms_Role"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
             </thead>
             <tbody>
                 @foreach (RoomMemberSnapshot member in _screen.Members)
