@@ -49,6 +49,7 @@ public sealed class RoomJoinRaceTests : IDisposable
     private bool _holdNextRead;
     private int _idReads;
     private Exception? _idReadError;
+    private Func<Task>? _duringIdRead;
 
     public RoomJoinRaceTests()
     {
@@ -70,12 +71,17 @@ public sealed class RoomJoinRaceTests : IDisposable
 
         _ = _rooms.ListActiveMemberRoomIdsAsync(Arg.Any<OrganizationId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
             .Returns(call => this.HeldAsync(
-                () =>
+                async () =>
                 {
                     _idReads++;
+                    if (_duringIdRead is { } during)
+                    {
+                        await during().ConfigureAwait(false);
+                    }
+
                     return _idReadError is null
-                        ? _chat.ListActiveMemberRoomIdsAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<MemberId>(1))
-                        : Task.FromException<IReadOnlyList<RoomId>>(_idReadError);
+                        ? await _chat.ListActiveMemberRoomIdsAsync(call.ArgAt<OrganizationId>(0), call.ArgAt<MemberId>(1)).ConfigureAwait(false)
+                        : throw _idReadError;
                 }));
     }
 
@@ -276,6 +282,194 @@ public sealed class RoomJoinRaceTests : IDisposable
         Assert.NotEqual(_connection.Id, ownerConnection.Id);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RejoinThatStopsHalfway_LeavesARoomRemovedAfterTheRead(bool cancelled)
+    {
+        RoomId first = this.SeedRoom(_owner, _member);
+        RoomId second = this.SeedRoom(_owner, _member);
+
+        Task join = this.StartHeldJoin(sync: false);
+        await _readDone.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        // Recorded as removals, while the member still belongs: the check reads both and rejoins them.
+        await _groups.RemoveMemberFromRoomGroupAsync(_organization, _member, first).ConfigureAwait(true);
+        await _groups.RemoveMemberFromRoomGroupAsync(_organization, _member, second).ConfigureAwait(true);
+        List<RoomId> rejoined = [];
+        bool settling = false;
+        _duringIdRead = () =>
+        {
+            settling = true;
+            return Task.CompletedTask;
+        };
+        _kit.Groups.BeforeAdd = async group =>
+        {
+            if (!settling)
+            {
+                return;
+            }
+
+            if (rejoined.Count == 0)
+            {
+                // Removed before this first rejoin takes effect: the list it is made from is now stale.
+                rejoined.Add(group == RealtimeIds.Room(_organization, first) ? first : second);
+                await this.KickAsync(rejoined[0]).ConfigureAwait(false);
+                return;
+            }
+
+            settling = false;
+            throw cancelled ? new OperationCanceledException() : new InvalidOperationException("add failed");
+        };
+        _returnRead.SetResult();
+
+        _ = await Assert.ThrowsAnyAsync<Exception>(() => join).ConfigureAwait(true);
+        _ = Assert.Single(rejoined);
+        Assert.False(this.InGroup(first));
+        Assert.False(this.InGroup(second));
+    }
+
+    [Fact]
+    public async Task RemovalsThatKeepComing_StopRejoiningAndLeaveTheRoomOut()
+    {
+        RoomId room = this.SeedRoom(_owner, _member);
+        _duringIdRead = () => _idReads <= 10
+            ? _groups.RemoveMemberFromRoomGroupAsync(_organization, _member, room)
+            : Task.CompletedTask;
+
+        await new ConnectionRoomBinder(_rooms, _groups).BindConnectionRoomsAsync(this.Context(_member)).ConfigureAwait(true);
+
+        // The sign-in read and three checks.
+        Assert.Equal(4, _idReads);
+        Assert.False(this.InGroup(room));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task FinishedJoin_LeavesNoWatchOpen(bool sync, bool fails)
+    {
+        RoomId room = this.SeedRoom(_owner, _member);
+        List<IRoomGroupWatch> watches = [];
+        IRealtimeGroupManager groups = this.ForwardingGroups(watches);
+        _ = groups.JoinRoomGroupsAsync(default, default, default!, default)
+            .ReturnsForAnyArgs(_ => fails ? Task.FromException(new InvalidOperationException("join failed")) : Task.CompletedTask);
+
+        Task join = sync
+            ? this.Sync(groups).SyncRoomsAsync(this.Context(_member))
+            : new ConnectionRoomBinder(_rooms, groups).BindConnectionRoomsAsync(this.Context(_member));
+        if (fails)
+        {
+            _ = await Assert.ThrowsAsync<InvalidOperationException>(() => join).ConfigureAwait(true);
+        }
+        else
+        {
+            await join.ConfigureAwait(true);
+        }
+
+        // A watch still registered would record this removal and ask for the ids.
+        await _groups.RemoveMemberFromRoomGroupAsync(_organization, _member, room).ConfigureAwait(true);
+        bool read = false;
+        await Assert.Single(watches).SettleAsync(_ =>
+        {
+            read = true;
+            return Task.FromResult<IReadOnlyList<RoomId>>([]);
+        }).ConfigureAwait(true);
+        Assert.False(read);
+    }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("removal notification")]
+    public async Task UnitReconcileCancelledAfterTheCommit_TakesEveryRemovedMemberOut(string cancelledAt)
+    {
+        MemberId other = RealtimeIds.NewMember();
+        MemberId joining = RealtimeIds.NewMember();
+        TestConnection otherConnection = _kit.Connect(_organization, other);
+        using CancellationTokenSource request = new();
+        IRealtimeGroupManager groups = this.ForwardingGroups([]);
+        _ = groups.RemoveMemberFromRoomGroupAsync(default, default, default, default)
+            .ReturnsForAnyArgs(call => _groups.RemoveMemberFromRoomGroupAsync(
+                call.ArgAt<OrganizationId>(0), call.ArgAt<MemberId>(1), call.ArgAt<RoomId>(2), call.ArgAt<CancellationToken>(3)));
+        _ = groups.AddMemberToRoomGroupAsync(default, default, default, default)
+            .ReturnsForAnyArgs(async call =>
+            {
+                if (cancelledAt == "add" && request.Token == call.ArgAt<CancellationToken>(3))
+                {
+                    await request.CancelAsync().ConfigureAwait(false);
+                    request.Token.ThrowIfCancellationRequested();
+                }
+            });
+        (OrganizationUnitService service, Guid unitId, RoomId room) = await this.SeedUnitAsync(groups, request, cancelledAt == "removal notification").ConfigureAwait(true);
+        _ = await service.SetUnitMembersAsync(this.Context(_owner), unitId, [_member, other]).ConfigureAwait(true);
+        await _groups.AddMemberToRoomGroupAsync(_organization, _member, room).ConfigureAwait(true);
+        await _groups.AddMemberToRoomGroupAsync(_organization, other, room).ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.SetUnitMembersAsync(this.Context(_owner), unitId, [joining], request.Token)).ConfigureAwait(true);
+
+        Assert.True(request.IsCancellationRequested);
+        Assert.False(this.InGroup(room));
+        Assert.DoesNotContain(_kit.Groups.GetGroupMembers(RealtimeIds.Room(_organization, room)), c => c.ConnectionId == otherConnection.Id);
+    }
+
+    [Fact]
+    public async Task UnitDeleteCancelledWhileNotifying_TakesEveryMemberOut()
+    {
+        MemberId other = RealtimeIds.NewMember();
+        TestConnection otherConnection = _kit.Connect(_organization, other);
+        using CancellationTokenSource request = new();
+        (OrganizationUnitService service, Guid unitId, RoomId room) = await this.SeedUnitAsync(_groups, request, cancelOnRemoval: true).ConfigureAwait(true);
+        _ = await service.SetUnitMembersAsync(this.Context(_owner), unitId, [_member, other]).ConfigureAwait(true);
+        Assert.True(this.InGroup(room));
+
+        Assert.Equal(OpStatus.Ok, await service.DeleteUnitAsync(this.Context(_owner), unitId, request.Token).ConfigureAwait(true));
+
+        Assert.True(request.IsCancellationRequested);
+        Assert.False(this.InGroup(room));
+        Assert.DoesNotContain(_kit.Groups.GetGroupMembers(RealtimeIds.Room(_organization, room)), c => c.ConnectionId == otherConnection.Id);
+    }
+
+    // A unit whose notifier, when asked to, cancels the request on the first removal it announces.
+    private async Task<(OrganizationUnitService Service, Guid UnitId, RoomId RoomId)> SeedUnitAsync(
+        IRealtimeGroupManager groups,
+        CancellationTokenSource request,
+        bool cancelOnRemoval)
+    {
+        IChatRealtimeNotifier notifier = Substitute.For<IChatRealtimeNotifier>();
+        _ = notifier.PublishRoomListChangedAsync(default, default, default, default, ct: default)
+            .ReturnsForAnyArgs(async call =>
+            {
+                if (cancelOnRemoval && call.ArgAt<RoomListChangeKind>(3) != RoomListChangeKind.Joined)
+                {
+                    await request.CancelAsync().ConfigureAwait(false);
+                }
+
+                call.ArgAt<CancellationToken>(7).ThrowIfCancellationRequested();
+            });
+        InMemoryOrganizationUnitStore units = new(_chat, _directory);
+        OrganizationUnitMutationOutcome unit = await units
+            .CreateUnitAsync(_organization, _owner, OrganizationUnitKind.Team, "Team", DateTimeOffset.UtcNow)
+            .ConfigureAwait(false);
+        return (new OrganizationUnitService(units, notifier, groups, TimeProvider.System, NullLogger.Instance, _rooms), unit.UnitId, unit.RoomId);
+    }
+
+    // The real watches behind a double whose joins and removals a test decides.
+    private IRealtimeGroupManager ForwardingGroups(List<IRoomGroupWatch> watches)
+    {
+        IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
+        _ = groups.WatchMemberRooms(Arg.Any<OrganizationId>(), Arg.Any<MemberId>())
+            .Returns(call =>
+            {
+                IRoomGroupWatch watch = _groups.WatchMemberRooms(call.ArgAt<OrganizationId>(0), call.ArgAt<MemberId>(1));
+                watches.Add(watch);
+                return watch;
+            });
+        return groups;
+    }
+
     private async Task<IReadOnlyList<RoomId>> HeldAsync(Func<Task<IReadOnlyList<RoomId>>> read)
     {
         IReadOnlyList<RoomId> result = await read().ConfigureAwait(false);
@@ -301,7 +495,7 @@ public sealed class RoomJoinRaceTests : IDisposable
             : new ConnectionRoomBinder(_rooms, _groups).BindConnectionRoomsAsync(this.Context(_member));
     }
 
-    private RoomSyncService Sync()
+    private RoomSyncService Sync(IRealtimeGroupManager? groups = null)
     {
         IRoomTimelineStore timeline = Substitute.For<IRoomTimelineStore>();
         _ = timeline.SyncRoomsAsync(Arg.Any<OrganizationId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
@@ -313,7 +507,7 @@ public sealed class RoomJoinRaceTests : IDisposable
                 await this.HoldAsync().ConfigureAwait(false);
                 return result;
             });
-        return new RoomSyncService(_chat, timeline, _directory, _groups, TimeProvider.System, _rooms);
+        return new RoomSyncService(_chat, timeline, _directory, groups ?? _groups, TimeProvider.System, _rooms);
     }
 
     private RoomMembershipService Membership(IRealtimeGroupManager groups)

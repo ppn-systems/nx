@@ -76,27 +76,40 @@ internal sealed class RoomGroupWatches
                 }
 
                 // Leave before reading: an add that commits after the read joins after this, so it is not undone.
-                for (int i = 0; i < removed.Length; i++)
-                {
-                    // Not a removal of the membership: other watches must not record it.
-                    await owner._membership.LeaveRoomGroupAsync(organizationId, memberId, removed[i]).ConfigureAwait(false);
-                }
-
+                await this.LeaveAsync(removed).ConfigureAwait(false);
                 if (round == MaxRejoins)
                 {
                     return;
                 }
 
                 HashSet<RoomId> current = [.. await readMemberRoomIds(ct).ConfigureAwait(false)];
-                for (int i = 0; i < removed.Length; i++)
+                try
                 {
-                    if (current.Contains(removed[i]))
+                    for (int i = 0; i < removed.Length; i++)
                     {
-                        await owner._membership
-                            .AddMemberToRoomGroupAsync(organizationId, memberId, removed[i], ct)
-                            .ConfigureAwait(false);
+                        if (current.Contains(removed[i]))
+                        {
+                            await owner._membership
+                                .AddMemberToRoomGroupAsync(organizationId, memberId, removed[i], ct)
+                                .ConfigureAwait(false);
+                        }
                     }
                 }
+                catch
+                {
+                    // The list may be stale already, and no later round will correct what was added from it.
+                    await this.LeaveAsync([.. removed, .. this.Take()]).ConfigureAwait(false);
+                    throw;
+                }
+            }
+        }
+
+        // Not a removal of the membership: other watches must not record it.
+        private async Task LeaveAsync(RoomId[] rooms)
+        {
+            for (int i = 0; i < rooms.Length; i++)
+            {
+                await owner._membership.LeaveRoomGroupAsync(organizationId, memberId, rooms[i]).ConfigureAwait(false);
             }
         }
 
