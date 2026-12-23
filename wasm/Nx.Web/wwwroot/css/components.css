@@ -235,6 +235,24 @@ table.grid td .btn--link { margin-block: calc(var(--space-2) * -1); }
 table.grid td .badge + .badge, table.grid td.cell-name .badge { margin-left: var(--space-2); }
 table.grid tr.audit-detail td { background: var(--state-hover); }
 
+/* Audit log: filters, one heading per day, people that can be filtered by, and labelled detail. */
+.audit-filters { margin-bottom: var(--space-4); }
+.audit-filters .toolbar { margin: 0; }
+/* The people results grow downwards, so these fields line up at the top; the date row keeps its button on the inputs. */
+.audit-filters .audit-pickers { align-items: flex-start; }
+.segmented--wrap { display: flex; flex-wrap: wrap; align-self: flex-start; border-radius: var(--radius-lg); }
+.btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
+.audit-chip { max-width: 100%; overflow-wrap: anywhere; }
+.person-filter { flex: 1 1 200px; }
+.person-results { max-height: 280px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); }
+.person-filter .field__help:empty { display: none; }
+table.grid tr.audit-day th { background: var(--surface-2); color: var(--text-primary); font-size: 0.8125rem; font-weight: 600; }
+.audit-person { display: inline; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--control-border); text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
+.audit-mark { margin-right: var(--space-2); }
+.audit-values { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; overflow-wrap: anywhere; }
+.audit-values dt { color: var(--text-secondary); }
+.audit-values dd { margin: 0; }
+
 /* A narrow desktop window: headers wrap and cells close up, so the widest table (members) still fits. */
 @media (min-width: 900px) and (max-width: 1099.98px) {
     table.grid th, table.grid td { padding-left: var(--space-2); padding-right: var(--space-2); }
@@ -264,6 +282,8 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
     table.grid td.actions:empty { display: none; }
     table.grid td.actions > * { margin: 0; }
     table.grid tr.audit-detail { padding-top: 0; }
+    table.grid tbody tr.audit-day { padding: 0; }
+    table.grid tbody tr.audit-day th { display: block; }
 }
 
 /* Work on many accounts: the selection box cell, the action bar that stays in view, the progress and its big figure. */

@@ -259,6 +259,50 @@
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Inherits</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Roles</value></data>
   <data name="Audit_Detail_fields" xml:space="preserve"><value>Changed fields</value></data>
+  <data name="Audit_RangeLabel" xml:space="preserve"><value>Time range</value></data>
+  <data name="Audit_Range_Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Audit_Range_Week" xml:space="preserve"><value>Last 7 days</value></data>
+  <data name="Audit_Range_Month" xml:space="preserve"><value>Last 30 days</value></data>
+  <data name="Audit_Range_Custom" xml:space="preserve"><value>Choose dates</value></data>
+  <data name="Audit_Questions" xml:space="preserve"><value>Common questions</value></data>
+  <data name="Audit_Q_SignIns" xml:space="preserve"><value>Failed sign-ins and lockouts</value></data>
+  <data name="Audit_Q_Roles" xml:space="preserve"><value>Role and permission changes</value></data>
+  <data name="Audit_Q_Accounts" xml:space="preserve"><value>Locked and erased accounts</value></data>
+  <data name="Audit_Q_Oversee" xml:space="preserve"><value>Oversight reads</value></data>
+  <data name="Audit_Q_Channels" xml:space="preserve"><value>Channel accounts</value></data>
+  <data name="Audit_SearchPerson" xml:space="preserve"><value>Type a name</value></data>
+  <data name="Audit_NoPerson" xml:space="preserve"><value>Nobody found</value></data>
+  <data name="Audit_MorePeople" xml:space="preserve"><value>{0} more, keep typing</value></data>
+  <data name="Audit_MembersFailed" xml:space="preserve"><value>The list of people could not be loaded.</value></data>
+  <data name="Audit_Filtered" xml:space="preserve"><value>Filtered by:</value></data>
+  <data name="Audit_RemoveFilter" xml:space="preserve"><value>Remove filter {0}</value></data>
+  <data name="Audit_ClearAll" xml:space="preserve"><value>Clear all filters</value></data>
+  <data name="Audit_UnknownPerson" xml:space="preserve"><value>the chosen person</value></data>
+  <data name="Audit_NoActor" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Audit_FilterByPerson" xml:space="preserve"><value>Show only what this person did</value></data>
+  <data name="Audit_FilterByTarget" xml:space="preserve"><value>Show only what affected this person</value></data>
+  <data name="Audit_Empty_Filtered" xml:space="preserve"><value>No activity matches these filters.</value></data>
+  <data name="Audit_Empty_Month" xml:space="preserve"><value>Show the last 30 days</value></data>
+  <data name="Audit_Partial" xml:space="preserve"><value>The list is not complete. The rows shown are in order.</value></data>
+  <data name="Audit_Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Audit_Yesterday" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="Audit_Mark_Security" xml:space="preserve"><value>Security</value></data>
+  <data name="Audit_Mark_Access" xml:space="preserve"><value>Access</value></data>
+  <data name="Audit_Mark_Data" xml:space="preserve"><value>Data</value></data>
+  <data name="Audit_Name_25" xml:space="preserve"><value>Listed channels for oversight</value></data>
+  <data name="Audit_Name_26" xml:space="preserve"><value>Read a channel for oversight</value></data>
+  <data name="Audit_Sentence_25" xml:space="preserve"><value>listed channels for oversight</value></data>
+  <data name="Audit_Sentence_26" xml:space="preserve"><value>read a channel for oversight</value></data>
+  <data name="Audit_Detail_failure" xml:space="preserve"><value>Reason</value></data>
+  <data name="Audit_Detail_lockoutSeconds" xml:space="preserve"><value>Locked for (seconds)</value></data>
+  <data name="Audit_Detail_kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Audit_Detail_added" xml:space="preserve"><value>People added</value></data>
+  <data name="Audit_Detail_removed" xml:space="preserve"><value>People removed</value></data>
+  <data name="Audit_Detail_roomAdded" xml:space="preserve"><value>Added to the chat room</value></data>
+  <data name="Audit_Detail_roomRemoved" xml:space="preserve"><value>Removed from the chat room</value></data>
+  <data name="Audit_Detail_count" xml:space="preserve"><value>Count</value></data>
+  <data name="Audit_Detail_fromSeq" xml:space="preserve"><value>From message number</value></data>
+  <data name="Audit_Detail_toSeq" xml:space="preserve"><value>To message number</value></data>
   <data name="Audit_Name_3" xml:space="preserve"><value>Device signed out</value></data>
   <data name="Audit_Name_4" xml:space="preserve"><value>Session token reuse detected</value></data>
   <data name="Audit_Name_6" xml:space="preserve"><value>Sign-in</value></data>
