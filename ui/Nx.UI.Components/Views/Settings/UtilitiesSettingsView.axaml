@@ -13,7 +13,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16">
             <StackPanel Spacing="12">
                 <!-- Capture with window -->
@@ -23,7 +23,7 @@
                         <CheckBox Grid.Column="0" Content="Ctrl" IsChecked="{Binding CaptureWindowCtrl, Mode=TwoWay}" FontSize="12" />
                         <CheckBox Grid.Column="2" Content="Alt" IsChecked="{Binding CaptureWindowAlt, Mode=TwoWay}" FontSize="12" />
                         <CheckBox Grid.Column="4" Content="Shift" IsChecked="{Binding CaptureWindowShift, Mode=TwoWay}" FontSize="12" />
-                        <TextBox Grid.Column="6" Text="{Binding CaptureWindowKey, Mode=TwoWay}" MaxLength="1" Padding="10,6" CornerRadius="6" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.BorderStrong}" />
+                        <TextBox Grid.Column="6" Text="{Binding CaptureWindowKey, Mode=TwoWay}" MaxLength="1" Padding="10,6" CornerRadius="{DynamicResource Nx.Radius}" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.ControlBorder}" />
                     </Grid>
                 </StackPanel>
 
@@ -36,7 +36,7 @@
                         <CheckBox Grid.Column="0" Content="Ctrl" IsChecked="{Binding CaptureCleanCtrl, Mode=TwoWay}" FontSize="12" />
                         <CheckBox Grid.Column="2" Content="Alt" IsChecked="{Binding CaptureCleanAlt, Mode=TwoWay}" FontSize="12" />
                         <CheckBox Grid.Column="4" Content="Shift" IsChecked="{Binding CaptureCleanShift, Mode=TwoWay}" FontSize="12" />
-                        <TextBox Grid.Column="6" Text="{Binding CaptureCleanKey, Mode=TwoWay}" MaxLength="1" Padding="10,6" CornerRadius="6" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.BorderStrong}" />
+                        <TextBox Grid.Column="6" Text="{Binding CaptureCleanKey, Mode=TwoWay}" MaxLength="1" Padding="10,6" CornerRadius="{DynamicResource Nx.Radius}" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.ControlBorder}" />
                     </Grid>
                 </StackPanel>
 
@@ -49,7 +49,7 @@
                         <CheckBox Grid.Column="0" Content="Ctrl" IsChecked="{Binding QuickSearchCtrl, Mode=TwoWay}" FontSize="12" />
                         <CheckBox Grid.Column="2" Content="Alt" IsChecked="{Binding QuickSearchAlt, Mode=TwoWay}" FontSize="12" />
                         <CheckBox Grid.Column="4" Content="Shift" IsChecked="{Binding QuickSearchShift, Mode=TwoWay}" FontSize="12" />
-                        <TextBox Grid.Column="6" Text="{Binding QuickSearchKey, Mode=TwoWay}" MaxLength="1" Padding="10,6" CornerRadius="6" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.BorderStrong}" />
+                        <TextBox Grid.Column="6" Text="{Binding QuickSearchKey, Mode=TwoWay}" MaxLength="1" Padding="10,6" CornerRadius="{DynamicResource Nx.Radius}" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.ControlBorder}" />
                     </Grid>
                 </StackPanel>
             </StackPanel>
@@ -63,7 +63,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16,10">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"
@@ -86,13 +86,13 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16,8">
             <StackPanel>
                 <!-- Suggest @ mention -->
                 <Grid ColumnDefinitions="Auto,12,*,Auto" Margin="0,8">
-                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="999" Background="#E5484D">
-                        <TextBlock Text="@" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FFFFFF" />
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="@" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding L.SettingsSuggestMentionTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -105,8 +105,8 @@
 
                 <!-- Find / quick replies -->
                 <Grid ColumnDefinitions="Auto,12,*,Auto" Margin="0,8">
-                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="999" Background="#0068FF">
-                        <TextBlock Text="/" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FFFFFF" />
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}">
+                        <TextBlock Text="/" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding L.SettingsQuickReplyShortcutTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -119,8 +119,8 @@
 
                 <!-- Emoji shortcuts -->
                 <Grid ColumnDefinitions="Auto,12,*,Auto" Margin="0,8">
-                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="999" Background="#7C3AED">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Smile}" Width="18" Height="18" Foreground="#FFFFFF" />
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Smile}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding L.SettingsEmojiShortcutTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />

@@ -28,7 +28,7 @@
                                     Width="40"
                                     Height="40"
                                     Padding="0"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                                     Background="Transparent">
                                 <TextBlock Text="{Binding}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
@@ -54,7 +54,7 @@
                                     HorizontalContentAlignment="Left"
                                     Padding="10,8"
                                     Margin="0,2"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="{Binding Shortcut}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.Accent}" />

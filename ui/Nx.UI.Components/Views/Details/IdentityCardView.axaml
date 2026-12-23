@@ -31,7 +31,7 @@
                                              Width="24"
                                              Height="24"
                                              Padding="0"
-                                             CornerRadius="6"
+                                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                              Background="Transparent">
                         <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
                                   Width="12"

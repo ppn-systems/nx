@@ -18,7 +18,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="20">
             <StackPanel Orientation="Horizontal" Spacing="28">
                 <!-- Notification On Laptop Card -->
@@ -30,17 +30,17 @@
                         <StackPanel Spacing="3" HorizontalAlignment="Center">
                             <Border Width="96"
                                     Height="62"
-                                    CornerRadius="6"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     BorderThickness="2"
                                     Padding="8"
                                     Background="Transparent"
                                     Classes.selected="{Binding EnableNotifications}">
                                 <Border.Styles>
                                     <Style Selector="Border">
-                                        <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Nx.ControlBorder}" />
                                     </Style>
                                     <Style Selector="Border.selected">
-                                        <Setter Property="BorderBrush" Value="#338BFF" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
                                     </Style>
                                 </Border.Styles>
                                 <Border Width="42"
@@ -49,7 +49,7 @@
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Bottom"
                                         Background="{DynamicResource Nx.SurfacePill}"
-                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderBrush="{DynamicResource Nx.ControlBorder}"
                                         BorderThickness="1" />
                             </Border>
                             <Border Width="112"
@@ -58,16 +58,16 @@
                                     Classes.selected="{Binding EnableNotifications}">
                                 <Border.Styles>
                                     <Style Selector="Border">
-                                        <Setter Property="Background" Value="{DynamicResource Nx.BorderStrong}" />
+                                        <Setter Property="Background" Value="{DynamicResource Nx.ControlBorder}" />
                                     </Style>
                                     <Style Selector="Border.selected">
-                                        <Setter Property="Background" Value="#338BFF" />
+                                        <Setter Property="Background" Value="{DynamicResource Nx.Accent}" />
                                     </Style>
                                 </Border.Styles>
                             </Border>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-                            <Ellipse Width="12" Height="12" Stroke="#338BFF" StrokeThickness="2" IsVisible="{Binding EnableNotifications}" Fill="#338BFF" />
+                            <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.Accent}" StrokeThickness="2" IsVisible="{Binding EnableNotifications}" Fill="{DynamicResource Nx.Accent}" />
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !EnableNotifications}" />
                             <TextBlock Text="{Binding L.SettingsNotifOnLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
@@ -83,16 +83,16 @@
                         <StackPanel Spacing="3" HorizontalAlignment="Center">
                             <Border Width="96"
                                     Height="62"
-                                    CornerRadius="6"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     BorderThickness="2"
                                     Background="Transparent"
                                     Classes.selected="{Binding IsNotificationOff}">
                                 <Border.Styles>
                                     <Style Selector="Border">
-                                        <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Nx.ControlBorder}" />
                                     </Style>
                                     <Style Selector="Border.selected">
-                                        <Setter Property="BorderBrush" Value="#338BFF" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
                                     </Style>
                                 </Border.Styles>
                             </Border>
@@ -102,16 +102,16 @@
                                     Classes.selected="{Binding IsNotificationOff}">
                                 <Border.Styles>
                                     <Style Selector="Border">
-                                        <Setter Property="Background" Value="{DynamicResource Nx.BorderStrong}" />
+                                        <Setter Property="Background" Value="{DynamicResource Nx.ControlBorder}" />
                                     </Style>
                                     <Style Selector="Border.selected">
-                                        <Setter Property="Background" Value="#338BFF" />
+                                        <Setter Property="Background" Value="{DynamicResource Nx.Accent}" />
                                     </Style>
                                 </Border.Styles>
                             </Border>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-                            <Ellipse Width="12" Height="12" Stroke="#338BFF" StrokeThickness="2" IsVisible="{Binding IsNotificationOff}" Fill="#338BFF" />
+                            <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.Accent}" StrokeThickness="2" IsVisible="{Binding IsNotificationOff}" Fill="{DynamicResource Nx.Accent}" />
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsNotificationOff}" />
                             <TextBlock Text="{Binding L.SettingsNotifOffLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
@@ -129,7 +129,7 @@
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16,10">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"
@@ -149,7 +149,7 @@
                 Content="{Binding L.SettingsTestNotificationButton}"
                 HorizontalAlignment="Left"
                 Padding="14,9"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 Background="{DynamicResource Nx.SurfacePill}"
                 Foreground="{DynamicResource Nx.TextPrimary}" />
     </StackPanel>

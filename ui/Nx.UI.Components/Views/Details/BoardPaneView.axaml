@@ -10,15 +10,15 @@
         <TextBox Text="{Binding Room.Board.NewItemContent, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
         <Grid ColumnDefinitions="*,Auto">
             <CheckBox IsChecked="{Binding Room.Board.NewItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
-            <Button Grid.Column="1" Command="{Binding Room.Board.CreateCommand}" Padding="12,6" CornerRadius="6" Background="{DynamicResource Nx.Accent}">
-                <TextBlock Text="{Binding L.BoardAddNoteButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" />
+            <Button Classes="primary" Grid.Column="1" Command="{Binding Room.Board.CreateCommand}" Padding="12,6" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.Accent}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                <TextBlock Text="{Binding L.BoardAddNoteButton}" FontSize="12.5" FontWeight="SemiBold" />
             </Button>
         </Grid>
         <TextBlock Text="{Binding Room.Board.Notice.Text}" IsVisible="{Binding Room.Board.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
         <ItemsControl ItemsSource="{Binding Room.Board.Items}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="rooms:RoomBoardEntryViewModel">
-                    <Border Margin="0,4" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="1">
+                    <Border Margin="0,4" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="1">
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Spacing="3">
                                 <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />

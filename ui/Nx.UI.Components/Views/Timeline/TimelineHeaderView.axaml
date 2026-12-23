@@ -20,7 +20,7 @@
                     Height="34"
                     Margin="0,0,6,0"
                     Padding="0"
-                    CornerRadius="8"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
                     IsVisible="False"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.TextPrimary}">
@@ -56,7 +56,7 @@
                                              Width="24"
                                              Height="24"
                                              Padding="0"
-                                             CornerRadius="6"
+                                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                              Background="Transparent">
                         <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
                                   Width="12"
@@ -129,9 +129,9 @@
                             <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                                 <Border Width="210"
                                         Background="{DynamicResource Nx.SidebarBg}"
-                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderBrush="{DynamicResource Nx.Border}"
                                         BorderThickness="1"
-                                        CornerRadius="8"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Padding="6">
                                     <StackPanel Spacing="4">
                                         <ItemsControl ItemsSource="{Binding Room.QuickLabels.Items}">
@@ -141,7 +141,7 @@
                                                             HorizontalAlignment="Stretch"
                                                             HorizontalContentAlignment="Left"
                                                             Padding="8,6"
-                                                            CornerRadius="6"
+                                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                             Background="Transparent">
                                                         <Grid ColumnDefinitions="Auto,8,*,Auto">
                                                             <controls:LabelTagIconControl Grid.Column="0"
@@ -169,7 +169,7 @@
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Left"
                                                 Padding="8,6"
-                                                CornerRadius="6"
+                                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                 Background="Transparent">
                                             <TextBlock Text="{Binding ConversationList.ActiveLabels.ManageButtonLabel}"
                                                        FontSize="12.5"
@@ -193,7 +193,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.SurfacePill}"
                         Foreground="{DynamicResource Nx.TextSecondary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
@@ -205,7 +205,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.SurfacePill}"
                         Foreground="{DynamicResource Nx.TextSecondary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" />
@@ -217,7 +217,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Classes.active="{Binding Navigation.IsDetailsPaneOpen}">
                     <Button.Styles>
                         <Style Selector="Button">
@@ -239,7 +239,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="18" Height="18" />
@@ -251,7 +251,7 @@
                         Width="34"
                         Height="34"
                         Padding="0"
-                        CornerRadius="8"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
                     <PathIcon Data="{DynamicResource Nx.Icon.MenuList}" Width="19" Height="19" />

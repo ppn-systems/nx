@@ -23,10 +23,10 @@ public sealed partial class AvatarBadgeControl : UserControl
 {
     private static readonly LinearGradientBrush[] s_fallbackAvatars =
     [
-        CreateGradient("#2B6CB0", "#0D9488"),
+        CreateGradient("#2B6CB0", "#0F766E"),
         CreateGradient("#6D28D9", "#DB2777"),
-        CreateGradient("#059669", "#0D9488"),
-        CreateGradient("#D97706", "#EA580C"),
+        CreateGradient("#047857", "#0F766E"),
+        CreateGradient("#B45309", "#C2410C"),
         CreateGradient("#4338CA", "#2563EB"),
         CreateGradient("#BE123C", "#E11D48"),
     ];

@@ -10,7 +10,7 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center"
                 Padding="10,8"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Nx.RadiusPill}"
                 Background="{DynamicResource Nx.SurfacePill}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -38,7 +38,7 @@
                                 Width="26"
                                 Height="26"
                                 Padding="0"
-                                CornerRadius="6"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
                                 Background="Transparent">
                             <AutomationProperties.Name>
                                 <MultiBinding StringFormat="{}{0}: {1}">
@@ -49,18 +49,18 @@
                             <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextMuted}" />
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedRight">
-                                    <Border Width="180" Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1" CornerRadius="8" Padding="4">
+                                    <Border Width="180" Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="1" CornerRadius="{DynamicResource Nx.RadiusSmall}" Padding="4">
                                         <StackPanel Spacing="2">
-                                            <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                            <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                                                 <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionViewProfile}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             </Button>
-                                            <Button Command="{Binding PromoteAdminCommand}" IsVisible="{Binding CanPromoteToAdmin}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                            <Button Command="{Binding PromoteAdminCommand}" IsVisible="{Binding CanPromoteToAdmin}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                                                 <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionPromoteAdmin}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             </Button>
-                                            <Button Command="{Binding DemoteAdminCommand}" IsVisible="{Binding CanDemoteToMember}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                            <Button Command="{Binding DemoteAdminCommand}" IsVisible="{Binding CanDemoteToMember}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                                                 <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionDemoteAdmin}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             </Button>
-                                            <Button Command="{Binding RemoveFromRoomCommand}" IsVisible="{Binding CanManageTarget}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                            <Button Command="{Binding RemoveFromRoomCommand}" IsVisible="{Binding CanManageTarget}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                                                 <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionRemoveFromGroup}" FontSize="12.5" Foreground="{DynamicResource Nx.Danger}" />
                                             </Button>
                                         </StackPanel>
