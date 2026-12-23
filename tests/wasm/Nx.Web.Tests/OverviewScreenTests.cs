@@ -362,7 +362,11 @@ public sealed class OverviewScreenTests
         _ = f.Omni.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(reply.Task);
         Task sync = f.Channels.SyncAsync();
         f.Offline = false;
-        await f.Screen.LoadAsync().ConfigureAwait(true);
+        Task load = f.Screen.LoadAsync();
+
+        // The page must not wait for, or queue behind, the list request the shell already sent.
+        Assert.True(load.IsCompleted);
+        await load.ConfigureAwait(true);
         reply.SetResult(new ListChannelAccountsOutcome(OpStatus.Ok, [], true));
         await sync.ConfigureAwait(true);
 
