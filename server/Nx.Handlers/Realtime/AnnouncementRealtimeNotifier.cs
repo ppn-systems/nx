@@ -30,17 +30,23 @@ internal sealed class AnnouncementRealtimeNotifier : IAnnouncementRealtimeNotifi
         _failures = failures;
     }
 
+    public Task PublishAnnouncementsChangedAsync(OrganizationId organizationId, CancellationToken ct = default)
+        => this.PublishAsync(organizationId, RealtimeGroupNames.Organization(organizationId), ct);
+
+    public Task PublishAnnouncementsChangedToMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.PublishAsync(organizationId, RealtimeGroupNames.Member(organizationId, memberId), ct);
+
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort push; clients read the announcements again at their next connection.")]
-    public async Task PublishAnnouncementsChangedAsync(OrganizationId organizationId, CancellationToken ct = default)
+    private async Task PublishAsync(OrganizationId organizationId, string group, CancellationToken ct)
     {
         try
         {
             using PacketScope<AnnouncementsChangedEvent> lease = PacketFactory<AnnouncementsChangedEvent>.Acquire();
             await _broadcaster
-                .MulticastAsync(_groups, RealtimeGroupNames.Organization(organizationId), lease.Value, true, ct)
+                .MulticastAsync(_groups, group, lease.Value, true, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

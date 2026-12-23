@@ -56,9 +56,26 @@ public sealed class AnnouncementService : IAnnouncementService
 
     /// <inheritdoc />
     public async Task<OpStatus> DismissAsync(RequestContext context, Guid announcementId, CancellationToken ct = default)
-        => !Authenticated(context)
-            ? OpStatus.Unauthorized
-            : await _store.DismissAsync(context.OrganizationId, context.MemberId, announcementId, _time.GetUtcNow(), ct).ConfigureAwait(false);
+    {
+        if (!Authenticated(context))
+        {
+            return OpStatus.Unauthorized;
+        }
+
+        (OpStatus status, bool recorded) = await _store
+            .DismissAsync(context.OrganizationId, context.MemberId, announcementId, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+
+        // The member's other devices drop the banner. Only a new receipt is news, so reading again cannot echo.
+        if (recorded)
+        {
+            await _realtime
+                .PublishAnnouncementsChangedToMemberAsync(context.OrganizationId, context.MemberId, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+
+        return status;
+    }
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, ManagedAnnouncementPage? Page)> ListAsync(RequestContext context, long beforeEndsAtUnixMs, Guid beforeId, CancellationToken ct = default)
@@ -110,7 +127,7 @@ public sealed class AnnouncementService : IAnnouncementService
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> UpdateAsync(RequestContext context, Guid announcementId, AnnouncementInput input, CancellationToken ct = default)
+    public async Task<OpStatus> UpdateAsync(RequestContext context, Guid announcementId, AnnouncementInput input, long seenUpdatedAtUnixMs, CancellationToken ct = default)
     {
         OpStatus guard = Guard(context);
         if (guard != OpStatus.Ok)
@@ -119,13 +136,14 @@ public sealed class AnnouncementService : IAnnouncementService
         }
 
         DateTimeOffset now = _time.GetUtcNow();
-        if (!TryDraft(input, now, out AnnouncementDraft? draft))
+        if (seenUpdatedAtUnixMs <= 0 || seenUpdatedAtUnixMs > DateTimeOffset.MaxValue.ToUnixTimeMilliseconds()
+            || !TryDraft(input, now, out AnnouncementDraft? draft))
         {
             return OpStatus.Invalid;
         }
 
         OpStatus status = await _store
-            .UpdatePlannedAsync(context.OrganizationId, context.MemberId, announcementId, draft, now, ct)
+            .UpdatePlannedAsync(context.OrganizationId, context.MemberId, announcementId, draft, DateTimeOffset.FromUnixTimeMilliseconds(seenUpdatedAtUnixMs), now, ct)
             .ConfigureAwait(false);
         await this.AfterChangeAsync(context.OrganizationId, status, publish: false).ConfigureAwait(false);
         return status;

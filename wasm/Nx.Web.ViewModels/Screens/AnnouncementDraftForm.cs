@@ -10,7 +10,7 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class AnnouncementDraftForm
 {
     /// <summary>Gets the announcement being corrected, or null for a new one.</summary>
-    public ManagedAnnouncementSnapshot? Original { get; init; }
+    public ManagedAnnouncementSnapshot? Original { get; set; }
 
     /// <summary>Gets or sets the title.</summary>
     public string Title { get; set; } = string.Empty;

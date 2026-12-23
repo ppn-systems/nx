@@ -31,7 +31,7 @@ public interface IAnnouncementSocketClient
     Task<OpStatus> CreateAnnouncementAsync(AnnouncementText text, CancellationToken ct = default);
 
     /// <summary>Corrects a planned announcement; <see cref="OpStatus.Stale"/> once it started.</summary>
-    Task<OpStatus> UpdateAnnouncementAsync(Guid announcementId, AnnouncementText text, CancellationToken ct = default);
+    Task<OpStatus> UpdateAnnouncementAsync(Guid announcementId, AnnouncementText text, DateTimeOffset seenUpdatedAt, CancellationToken ct = default);
 
     /// <summary>Ends an active announcement now.</summary>
     Task<OpStatus> EndAnnouncementAsync(Guid announcementId, CancellationToken ct = default);

@@ -65,7 +65,7 @@
 0x1064 Nx.Contracts.Identity.Announcements.C2S.ListAnnouncements | 0:BeforeEndsAtUnixMs:Int64 | 1:BeforeAnnouncementId:Guid
 0x1065 Nx.Contracts.Identity.Announcements.S2C.ListAnnouncementsReply | 0:Status:OpStatus | 1:Announcements:AdminAnnouncementWire[] | 2:HasMore:Boolean
 0x1066 Nx.Contracts.Identity.Announcements.C2S.CreateAnnouncement | 0:Title:String | 1:Body:String | 2:Level:AnnouncementLevel | 3:StartsAtUnixMs:Int64 | 4:EndsAtUnixMs:Int64
-0x1068 Nx.Contracts.Identity.Announcements.C2S.UpdateAnnouncement | 0:AnnouncementId:Guid | 1:Title:String | 2:Body:String | 3:Level:AnnouncementLevel | 4:StartsAtUnixMs:Int64 | 5:EndsAtUnixMs:Int64
+0x1068 Nx.Contracts.Identity.Announcements.C2S.UpdateAnnouncement | 0:AnnouncementId:Guid | 1:Title:String | 2:Body:String | 3:Level:AnnouncementLevel | 4:StartsAtUnixMs:Int64 | 5:EndsAtUnixMs:Int64 | 6:SeenUpdatedAtUnixMs:Int64
 0x106A Nx.Contracts.Identity.Announcements.C2S.EndAnnouncement | 0:AnnouncementId:Guid
 0x106C Nx.Contracts.Identity.Announcements.C2S.WithdrawAnnouncement | 0:AnnouncementId:Guid
 0x1200 Nx.Contracts.Identity.Sessions.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason

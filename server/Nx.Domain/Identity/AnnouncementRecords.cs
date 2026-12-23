@@ -29,6 +29,7 @@ public sealed record MemberAnnouncement(Guid Id, AnnouncementDraft Content, bool
 /// <param name="AuthorName">The author's display name; empty when erased.</param>
 /// <param name="AuthorErased">Whether the author's personal data was erased.</param>
 /// <param name="ConfirmedCount">Members who closed or confirmed it.</param>
+/// <param name="UpdatedAt">When it was last written; a correction names the value it was made from.</param>
 public sealed record ManagedAnnouncement(
     Guid Id,
     AnnouncementDraft Content,
@@ -36,7 +37,8 @@ public sealed record ManagedAnnouncement(
     MemberId AuthorMemberId,
     string AuthorName,
     bool AuthorErased,
-    int ConfirmedCount)
+    int ConfirmedCount,
+    DateTimeOffset UpdatedAt)
 {
     /// <summary>Where the announcement is in its life at <paramref name="now"/>.</summary>
     public AnnouncementState StateAt(DateTimeOffset now)

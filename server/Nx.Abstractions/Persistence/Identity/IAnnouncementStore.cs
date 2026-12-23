@@ -24,7 +24,7 @@ public interface IAnnouncementStore
     Task<OpStatus> CreateAsync(OrganizationId organizationId, MemberId actorId, AnnouncementDraft draft, DateTimeOffset now, CancellationToken ct = default);
 
     /// <summary>Replaces a planned announcement; <see cref="OpStatus.Stale"/> once it started or was withdrawn.</summary>
-    Task<OpStatus> UpdatePlannedAsync(OrganizationId organizationId, MemberId actorId, Guid announcementId, AnnouncementDraft draft, DateTimeOffset now, CancellationToken ct = default);
+    Task<OpStatus> UpdatePlannedAsync(OrganizationId organizationId, MemberId actorId, Guid announcementId, AnnouncementDraft draft, DateTimeOffset seenUpdatedAt, DateTimeOffset now, CancellationToken ct = default);
 
     /// <summary>Ends an active announcement at <paramref name="now"/>; <see cref="OpStatus.Stale"/> when it is not active.</summary>
     Task<OpStatus> EndAsync(OrganizationId organizationId, MemberId actorId, Guid announcementId, DateTimeOffset now, CancellationToken ct = default);
@@ -33,7 +33,7 @@ public interface IAnnouncementStore
     Task<OpStatus> WithdrawAsync(OrganizationId organizationId, MemberId actorId, Guid announcementId, DateTimeOffset now, CancellationToken ct = default);
 
     /// <summary>Records that the member closed or confirmed an active announcement; repeating it changes nothing.</summary>
-    Task<OpStatus> DismissAsync(OrganizationId organizationId, MemberId memberId, Guid announcementId, DateTimeOffset now, CancellationToken ct = default);
+    Task<(OpStatus Status, bool Recorded)> DismissAsync(OrganizationId organizationId, MemberId memberId, Guid announcementId, DateTimeOffset now, CancellationToken ct = default);
 
     /// <summary>
     /// Handles every start and end reached by <paramref name="now"/> that was not handled yet, once across restarts and

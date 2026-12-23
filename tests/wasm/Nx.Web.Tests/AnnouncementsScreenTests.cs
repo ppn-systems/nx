@@ -26,7 +26,7 @@ public sealed class AnnouncementsScreenTests
 
     private static ManagedAnnouncementSnapshot Row(AnnouncementState state, int startsInDays = 0, string title = "Nghỉ lễ")
         => new(Guid.CreateVersion7(), title, "Nội dung", AnnouncementLevel.Normal, s_now.AddDays(startsInDays), s_now.AddDays(startsInDays + 3),
-            state, Guid.CreateVersion7(), "Trần Thị Bình", false, 4);
+            state, Guid.CreateVersion7(), "Trần Thị Bình", false, 4, s_now);
 
     private void Answer(bool hasMore, params ManagedAnnouncementSnapshot[] rows)
         => _client.ListAnnouncementsAsync(Arg.Any<ManagedAnnouncementSnapshot?>(), Arg.Any<CancellationToken>())
@@ -156,7 +156,7 @@ public sealed class AnnouncementsScreenTests
     {
         ManagedAnnouncementSnapshot planned = Row(AnnouncementState.Planned, 2);
         this.Answer(false, planned);
-        _ = _client.UpdateAnnouncementAsync(planned.AnnouncementId, Arg.Any<AnnouncementText>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Stale);
+        _ = _client.UpdateAnnouncementAsync(planned.AnnouncementId, Arg.Any<AnnouncementText>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Stale);
         using AnnouncementsScreen screen = this.Create();
         screen.OpenEdit(planned);
         Assert.Equal("2026-12-25T08:00", screen.Draft!.StartText);
@@ -166,6 +166,29 @@ public sealed class AnnouncementsScreenTests
 
         Assert.Equal("Announcements_Error_Stale", screen.EditorErrorKey);
         _ = await _client.Received(1).ListAnnouncementsAsync(null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Correcting_OneThatSomebodyElseCorrected_KeepsTheTypedTextAndSaysSo()
+    {
+        ManagedAnnouncementSnapshot planned = Row(AnnouncementState.Planned, 2);
+        ManagedAnnouncementSnapshot theirs = planned with { Title = "Của người khác", UpdatedAt = s_now.AddMinutes(1) };
+        this.Answer(false, theirs);
+        _ = _client.UpdateAnnouncementAsync(planned.AnnouncementId, Arg.Any<AnnouncementText>(), planned.UpdatedAt, Arg.Any<CancellationToken>()).Returns(OpStatus.Stale);
+        _ = _client.UpdateAnnouncementAsync(planned.AnnouncementId, Arg.Any<AnnouncementText>(), theirs.UpdatedAt, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        using AnnouncementsScreen screen = this.Create();
+        screen.OpenEdit(planned);
+        screen.Draft!.Title = "Của tôi";
+        Assert.True(screen.ShowPreview());
+
+        Assert.False(await screen.SendAsync());
+
+        Assert.Equal("Announcements_Error_Changed", screen.EditorErrorKey);
+        Assert.Equal("Của tôi", screen.Draft!.Title);
+        Assert.Equal("Của người khác", Assert.Single(screen.Planned).Title);
+
+        // Sending again, having been told, replaces their version.
+        Assert.True(await screen.SendAsync());
     }
 
     [Theory]

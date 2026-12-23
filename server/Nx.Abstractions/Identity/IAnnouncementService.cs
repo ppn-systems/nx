@@ -34,8 +34,8 @@ public interface IAnnouncementService
     /// <summary>Creates an announcement.</summary>
     Task<OpStatus> CreateAsync(RequestContext context, AnnouncementInput input, CancellationToken ct = default);
 
-    /// <summary>Corrects a planned announcement.</summary>
-    Task<OpStatus> UpdateAsync(RequestContext context, Guid announcementId, AnnouncementInput input, CancellationToken ct = default);
+    /// <summary>Corrects a planned announcement; <c>Stale</c> when it started or was changed since the caller read it.</summary>
+    Task<OpStatus> UpdateAsync(RequestContext context, Guid announcementId, AnnouncementInput input, long seenUpdatedAtUnixMs, CancellationToken ct = default);
 
     /// <summary>Ends an active announcement now.</summary>
     Task<OpStatus> EndAsync(RequestContext context, Guid announcementId, CancellationToken ct = default);

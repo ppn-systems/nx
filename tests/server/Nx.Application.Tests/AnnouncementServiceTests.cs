@@ -71,7 +71,7 @@ public sealed class AnnouncementServiceTests
         Guid id = (await this.MineAsync(_member).ConfigureAwait(true))[0].Id;
 
         Assert.Equal(OpStatus.Forbidden, await _service.CreateAsync(_member, Input(0, 24)).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await _service.UpdateAsync(_member, id, Input(0, 24)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await _service.UpdateAsync(_member, id, Input(0, 24), 1).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await _service.EndAsync(_member, id).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await _service.WithdrawAsync(_member, id).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, (await _service.ListAsync(_member, 0, Guid.Empty).ConfigureAwait(true)).Status);
@@ -107,9 +107,38 @@ public sealed class AnnouncementServiceTests
 
         Assert.Equal(OpStatus.Ok, await _service.WithdrawAsync(_admin, id).ConfigureAwait(true));
 
-        Assert.Equal(OpStatus.Stale, await _service.UpdateAsync(_admin, id, Input(1, 2)).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await _service.UpdateAsync(_admin, Guid.CreateVersion7(), Input(1, 2)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Stale, await _service.UpdateAsync(_admin, id, Input(1, 2), s_now.ToUnixTimeMilliseconds()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await _service.UpdateAsync(_admin, Guid.CreateVersion7(), Input(1, 2), 1).ConfigureAwait(true));
         Assert.Equal(1, _realtime.Published);
+    }
+
+    [Fact]
+    public async Task Closing_TellsOnlyThatMembersOwnDevices_AndOnlyTheFirstTime()
+    {
+        Assert.Equal(OpStatus.Ok, await _service.CreateAsync(_admin, Input(0, 24)).ConfigureAwait(true));
+        Guid id = (await this.MineAsync(_member).ConfigureAwait(true))[0].Id;
+        int toEverybody = _realtime.Published;
+
+        Assert.Equal(OpStatus.Ok, await _service.DismissAsync(_member, id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await _service.DismissAsync(_member, id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await _service.DismissAsync(_member, Guid.CreateVersion7()).ConfigureAwait(true));
+
+        Assert.Equal([(_member.OrganizationId, _member.MemberId)], _realtime.ToMembers);
+        Assert.Equal(toEverybody, _realtime.Published);
+    }
+
+    [Fact]
+    public async Task ACorrectionOfAnOlderVersion_IsStale_AndChangesNothing()
+    {
+        Assert.Equal(OpStatus.Ok, await _service.CreateAsync(_admin, Input(1, 2)).ConfigureAwait(true));
+        ManagedAnnouncement read = (await _service.ListAsync(_admin, 0, Guid.Empty).ConfigureAwait(true)).Page!.Announcements[0];
+        long seen = read.UpdatedAt.ToUnixTimeMilliseconds();
+
+        Assert.Equal(OpStatus.Ok, await _service.UpdateAsync(_admin, read.Id, Input(1, 2, "first"), seen).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Stale, await _service.UpdateAsync(_admin, read.Id, Input(1, 2, "second"), seen).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await _service.UpdateAsync(_admin, read.Id, Input(1, 2), 0).ConfigureAwait(true));
+
+        Assert.Equal("first", (await _service.ListAsync(_admin, 0, Guid.Empty).ConfigureAwait(true)).Page!.Announcements[0].Content.Title);
     }
 
     [Fact]
@@ -170,6 +199,14 @@ public sealed class AnnouncementServiceTests
         public Task PublishAnnouncementsChangedAsync(OrganizationId organizationId, CancellationToken ct = default)
         {
             this.Published++;
+            return Task.CompletedTask;
+        }
+
+        public List<(OrganizationId Organization, MemberId Member)> ToMembers { get; } = [];
+
+        public Task PublishAnnouncementsChangedToMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        {
+            this.ToMembers.Add((organizationId, memberId));
             return Task.CompletedTask;
         }
     }

@@ -80,7 +80,8 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
                         new MemberId(reader.GetGuid(7)),
                         erased ? string.Empty : reader.GetString(8),
                         erased,
-                        reader.GetInt32(10)));
+                        reader.GetInt32(10),
+                        await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false)));
                 }
             }
 
@@ -125,7 +126,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> UpdatePlannedAsync(OrganizationId organizationId, MemberId actorId, Guid announcementId, AnnouncementDraft draft, DateTimeOffset now, CancellationToken ct = default)
+    public async Task<OpStatus> UpdatePlannedAsync(OrganizationId organizationId, MemberId actorId, Guid announcementId, AnnouncementDraft draft, DateTimeOffset seenUpdatedAt, DateTimeOffset now, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
@@ -137,7 +138,10 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
                 return OpStatus.NotFound;
             }
 
-            if (times.Withdrawn || times.StartsAt <= now)
+            // The worker may have handled the start while this waited for the row, so the time alone does not tell.
+            // A different change time means that somebody else corrected it since the editor read it.
+            if (times.Withdrawn || times.Started || times.StartsAt <= now
+                || times.UpdatedAt.ToUnixTimeMilliseconds() != seenUpdatedAt.ToUnixTimeMilliseconds())
             {
                 return OpStatus.Stale;
             }
@@ -177,7 +181,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
         => this.CloseAsync(organizationId, actorId, announcementId, withdraw: true, now, ct);
 
     /// <inheritdoc />
-    public async Task<OpStatus> DismissAsync(OrganizationId organizationId, MemberId memberId, Guid announcementId, DateTimeOffset now, CancellationToken ct = default)
+    public async Task<(OpStatus Status, bool Recorded)> DismissAsync(OrganizationId organizationId, MemberId memberId, Guid announcementId, DateTimeOffset now, CancellationToken ct = default)
     {
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
@@ -186,17 +190,18 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             {
                 if (await active.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                 {
-                    return OpStatus.NotFound;
+                    return (OpStatus.NotFound, false);
                 }
             }
 
+            int recorded;
             using (NpgsqlCommand receipt = Command(db, AnnouncementSql.InsertReceipt, organizationId.Value, announcementId, memberId.Value, now.ToUniversalTime()))
             {
-                _ = await receipt.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                recorded = await receipt.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return OpStatus.Ok;
+            return (OpStatus.Ok, recorded > 0);
         }
     }
 
@@ -219,7 +224,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
                 }
             }
 
-            int finished = 0;
+            List<Guid> finished = [];
             using (NpgsqlCommand mark = Command(db, AnnouncementSql.MarkFinished, organizationId.Value, now.ToUniversalTime()))
             {
                 NpgsqlDataReader reader = await mark.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -227,9 +232,16 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        finished++;
+                        finished.Add(reader.GetGuid(0));
                     }
                 }
+            }
+
+            // What is not sent by the end is not sent at all.
+            foreach (Guid id in finished)
+            {
+                using NpgsqlCommand push = Command(db, AnnouncementSql.DeletePendingPush, organizationId.Value, id);
+                _ = await push.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             foreach ((Guid id, AnnouncementLevel level) in started)
@@ -241,7 +253,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             }
 
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return started.Count > 0 || finished > 0;
+            return started.Count > 0 || finished.Count > 0;
         }
     }
 
@@ -346,7 +358,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
         return AnnouncementPolicy.ExceedsActiveLimit(draft.StartsAt, draft.EndsAt, others);
     }
 
-    private static async Task<(DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool Withdrawn)?> ReadTimesAsync(
+    private static async Task<(DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool Withdrawn, bool Started, DateTimeOffset UpdatedAt)?> ReadTimesAsync(
         OrganizationDbSession db, OrganizationId organizationId, Guid announcementId, CancellationToken ct)
     {
         using NpgsqlCommand command = Command(db, AnnouncementSql.GetTimes, organizationId.Value, announcementId);
@@ -361,7 +373,9 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             return (
                 await reader.GetFieldValueAsync<DateTimeOffset>(0, ct).ConfigureAwait(false),
                 await reader.GetFieldValueAsync<DateTimeOffset>(1, ct).ConfigureAwait(false),
-                !await reader.IsDBNullAsync(2, ct).ConfigureAwait(false));
+                !await reader.IsDBNullAsync(2, ct).ConfigureAwait(false),
+                reader.GetBoolean(3),
+                await reader.GetFieldValueAsync<DateTimeOffset>(4, ct).ConfigureAwait(false));
         }
     }
 

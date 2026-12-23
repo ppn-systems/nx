@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 
@@ -36,6 +37,22 @@ internal static class SocketCallGuard
         catch (Exception ex) when (Nx.Socket.Connection.RequestRejectionMapper.TryMap(ex, out OpStatus status))
         {
             return refused(status);
+        }
+    }
+
+    /// <summary>
+    /// Like <see cref="RefusableAsync{T}"/>, but a call that got no answer (offline, timeout) is a result too:
+    /// <see cref="OpStatus.Unavailable"/>. Only the caller's own cancellation throws.
+    /// </summary>
+    internal static async Task<T> AnsweredAsync<T>(Func<Task<T>> call, Func<OpStatus, T> refused, CancellationToken ct)
+    {
+        try
+        {
+            return await RefusableAsync(call, refused).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+        {
+            return refused(OpStatus.Unavailable);
         }
     }
 

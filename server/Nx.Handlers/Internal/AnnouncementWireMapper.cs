@@ -50,6 +50,7 @@ internal static class AnnouncementWireMapper
                 AuthorName = row.AuthorName,
                 AuthorErased = row.AuthorErased,
                 ConfirmedCount = row.ConfirmedCount,
+                UpdatedAtUnixMs = row.UpdatedAt.ToUnixTimeMilliseconds(),
             };
         }
 

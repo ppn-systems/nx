@@ -28,7 +28,8 @@ internal static class AnnouncementSql
         SELECT a.id, a.title, a.body, a.level, a.starts_at, a.ends_at, a.withdrawn_at, a.author_member_id,
                m.display_name, m.erased_at IS NOT NULL,
                (SELECT count(*)::integer FROM announcement_receipt r
-                WHERE r.organization_id = $1 AND r.announcement_id = a.id)
+                WHERE r.organization_id = $1 AND r.announcement_id = a.id),
+               a.updated_at
         FROM announcement a
         JOIN member m ON m.organization_id = a.organization_id AND m.id = a.author_member_id
         WHERE a.organization_id = $1 AND ($2::timestamptz IS NULL OR (a.ends_at, a.id) < ($2::timestamptz, $3::uuid))
@@ -50,7 +51,7 @@ internal static class AnnouncementSql
 
     // $2 id. Read under the organization lock.
     internal const string GetTimes = """
-        SELECT starts_at, ends_at, withdrawn_at
+        SELECT starts_at, ends_at, withdrawn_at, started_at IS NOT NULL, updated_at
         FROM announcement
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;
@@ -58,7 +59,8 @@ internal static class AnnouncementSql
 
     internal const string UpdatePlanned = """
         UPDATE announcement
-        SET title = $3, body = $4, level = $5, starts_at = $6, ends_at = $7, updated_at = $8
+        SET title = $3, body = $4, level = $5, starts_at = $6, ends_at = $7,
+            updated_at = GREATEST($8, updated_at + interval '1 millisecond')
         WHERE organization_id = $1 AND id = $2;
         """;
 

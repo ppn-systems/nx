@@ -48,10 +48,10 @@ internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> UpdateAnnouncementAsync(Guid announcementId, AnnouncementText text, CancellationToken ct = default)
+    public Task<OpStatus> UpdateAnnouncementAsync(Guid announcementId, AnnouncementText text, DateTimeOffset seenUpdatedAt, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return _channel.SendMutationAsync<UpdateAnnouncement>(req => Populate(req, announcementId, text), ct);
+        return _channel.SendMutationAsync<UpdateAnnouncement>(req => Populate(req, announcementId, text, seenUpdatedAt), ct);
     }
 
     /// <inheritdoc />
@@ -85,9 +85,10 @@ internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient
         req.EndsAtUnixMs = text.EndsAt.ToUnixTimeMilliseconds();
     }
 
-    internal static void Populate(UpdateAnnouncement req, Guid announcementId, AnnouncementText text)
+    internal static void Populate(UpdateAnnouncement req, Guid announcementId, AnnouncementText text, DateTimeOffset seenUpdatedAt)
     {
         req.AnnouncementId = announcementId;
+        req.SeenUpdatedAtUnixMs = seenUpdatedAt.ToUnixTimeMilliseconds();
         req.Title = text.Title.Trim();
         req.Body = NormalizeBody(text.Body);
         req.Level = text.Level;
@@ -144,7 +145,8 @@ internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient
                     item.AuthorMemberId,
                     item.AuthorName ?? string.Empty,
                     item.AuthorErased,
-                    item.ConfirmedCount));
+                    item.ConfirmedCount,
+                    DateTimeOffset.FromUnixTimeMilliseconds(item.UpdatedAtUnixMs)));
             }
         }
 

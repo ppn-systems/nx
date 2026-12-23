@@ -14,7 +14,7 @@ public sealed class AnnouncementItemViewModel
     internal AnnouncementItemViewModel(AnnouncementItem item, string endsFormat)
     {
         this.Item = item;
-        this.Spans = MessageRichTextTokenizer.Tokenize(item.Body);
+        this.Spans = MessageRichTextTokenizer.TokenizeLinks(item.Body);
         this.EndsText = string.Format(
             CultureInfo.CurrentCulture,
             endsFormat,

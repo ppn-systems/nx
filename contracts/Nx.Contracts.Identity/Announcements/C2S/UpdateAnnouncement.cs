@@ -49,6 +49,10 @@ public sealed partial class UpdateAnnouncement : PacketBase<UpdateAnnouncement>,
     [SerializeOrder(5)]
     public long EndsAtUnixMs { get; set; }
 
+    /// <summary>The <c>UpdatedAtUnixMs</c> of the announcement as it was read; a different stored value answers <c>Stale</c>.</summary>
+    [SerializeOrder(6)]
+    public long SeenUpdatedAtUnixMs { get; set; }
+
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {

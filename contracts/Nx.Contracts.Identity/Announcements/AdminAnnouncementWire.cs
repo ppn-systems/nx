@@ -57,4 +57,8 @@ public sealed partial class AdminAnnouncementWire
     /// <summary>Members who closed or confirmed it.</summary>
     [SerializeOrder(10)]
     public int ConfirmedCount { get; set; }
+
+    /// <summary>When it was last written, Unix milliseconds; a correction sends it back.</summary>
+    [SerializeOrder(11)]
+    public long UpdatedAtUnixMs { get; set; }
 }

@@ -18,6 +18,9 @@ public sealed partial class ShowcaseWorkspaceSession
     /// <inheritdoc />
     public event Action? AnnouncementsChanged;
 
+    /// <summary>Gets or sets what both announcement calls answer instead of doing anything, as when offline.</summary>
+    public OpStatus? AnnouncementFailure { get; set; }
+
     /// <summary>Replaces the organization's running announcements, as its administrator would.</summary>
     public void SetAnnouncements(params AnnouncementItem[] announcements)
     {
@@ -27,11 +30,18 @@ public sealed partial class ShowcaseWorkspaceSession
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<AnnouncementItem> Announcements)> ListAnnouncementsAsync(CancellationToken ct = default)
-        => Task.FromResult((OpStatus.Ok, (IReadOnlyList<AnnouncementItem>)[.. _announcements]));
+        => Task.FromResult(this.AnnouncementFailure is { } failure
+            ? (failure, [])
+            : (OpStatus.Ok, (IReadOnlyList<AnnouncementItem>)[.. _announcements]));
 
     /// <inheritdoc />
     public Task<OpStatus> DismissAnnouncementAsync(Guid announcementId, CancellationToken ct = default)
     {
+        if (this.AnnouncementFailure is { } failure)
+        {
+            return Task.FromResult(failure);
+        }
+
         if (_announcements.All(a => a.AnnouncementId != announcementId))
         {
             return Task.FromResult(OpStatus.NotFound);

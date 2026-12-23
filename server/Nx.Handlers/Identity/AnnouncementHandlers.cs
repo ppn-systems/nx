@@ -152,8 +152,8 @@ public sealed class AnnouncementHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_service, id, input),
-            static (rc, state, ct) => state._service.UpdateAsync(rc, state.id, state.input, ct));
+            (_service, id, input, packet.SeenUpdatedAtUnixMs),
+            static (rc, state, ct) => state._service.UpdateAsync(rc, state.id, state.input, state.SeenUpdatedAtUnixMs, ct));
     }
 
     /// <summary>Opcode <c>0x106A</c>. Ends an active announcement.</summary>

@@ -1410,6 +1410,7 @@
   <data name="Announcements_Error_TooLong" xml:space="preserve"><value>An announcement may last at most 90 days.</value></data>
   <data name="Announcements_Error_Limit" xml:space="preserve"><value>5 announcements are already shown in that period. End one or choose another time.</value></data>
   <data name="Announcements_Error_Stale" xml:space="preserve"><value>This announcement has changed: it started, ended or was withdrawn.</value></data>
+  <data name="Announcements_Error_Changed" xml:space="preserve"><value>Somebody else changed this announcement. What you typed is still here; saving again replaces their version.</value></data>
   <data name="Toast_AnnouncementSaved" xml:space="preserve"><value>Announcement saved</value></data>
   <data name="Toast_AnnouncementEnded" xml:space="preserve"><value>Announcement ended</value></data>
   <data name="Toast_AnnouncementWithdrawn" xml:space="preserve"><value>Announcement withdrawn</value></data>

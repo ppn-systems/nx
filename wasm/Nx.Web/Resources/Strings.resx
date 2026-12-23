@@ -1410,6 +1410,7 @@
   <data name="Announcements_Error_TooLong" xml:space="preserve"><value>Thông báo không được kéo dài quá 90 ngày.</value></data>
   <data name="Announcements_Error_Limit" xml:space="preserve"><value>Đã có đủ 5 thông báo cùng hiện trong khoảng thời gian này. Hãy kết thúc một thông báo hoặc chọn thời gian khác.</value></data>
   <data name="Announcements_Error_Stale" xml:space="preserve"><value>Thông báo này đã thay đổi: đã bắt đầu, kết thúc hoặc bị thu hồi.</value></data>
+  <data name="Announcements_Error_Changed" xml:space="preserve"><value>Người khác vừa sửa thông báo này. Nội dung bạn nhập vẫn còn; lưu lần nữa sẽ thay bản của họ.</value></data>
   <data name="Toast_AnnouncementSaved" xml:space="preserve"><value>Đã lưu thông báo</value></data>
   <data name="Toast_AnnouncementEnded" xml:space="preserve"><value>Đã kết thúc thông báo</value></data>
   <data name="Toast_AnnouncementWithdrawn" xml:space="preserve"><value>Đã thu hồi thông báo</value></data>

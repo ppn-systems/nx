@@ -31,8 +31,12 @@ internal static class PushSql
     internal const string ClaimPushJobs = $"""
         WITH due AS (
             SELECT organization_id, id
-            FROM notification_outbox
-            WHERE organization_id = $1 AND state = {PushDeliveryStatePending} AND due_at <= $2
+            FROM notification_outbox p
+            WHERE p.organization_id = $1 AND p.state = {PushDeliveryStatePending} AND p.due_at <= $2
+              -- A retry or a stale claim can put a row back after its announcement was withdrawn or ended: never sent.
+              AND (p.announcement_id IS NULL OR EXISTS (
+                    SELECT 1 FROM announcement a
+                    WHERE a.organization_id = $1 AND a.id = p.announcement_id AND a.withdrawn_at IS NULL AND a.ends_at > $2))
             ORDER BY due_at, id
             LIMIT $3
             FOR UPDATE SKIP LOCKED

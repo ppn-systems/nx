@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -12,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Common;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -96,6 +98,49 @@ public sealed class AnnouncementTests
             session.SetAnnouncements();
             Assert.False(announcements.HasBanner);
             Assert.True(announcements.IsEmpty);
+        }
+    }
+
+    [Fact]
+    public async Task WithoutAnAnswer_ALoadShowsItsError_AndAClosingSaysItWasNotSaved()
+    {
+        ShowcaseWorkspaceSession session = new(_time) { AnnouncementFailure = OpStatus.Unavailable };
+        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), _time);
+        await using (workspace.ConfigureAwait(true))
+        {
+            AnnouncementsViewModel announcements = workspace.Announcements;
+            Assert.True(announcements.HasLoadError);
+            Assert.False(announcements.IsEmpty);
+
+            session.AnnouncementFailure = null;
+            session.SetAnnouncements(Item("Gấp", important: true));
+            Assert.False(announcements.HasLoadError);
+            session.AnnouncementFailure = OpStatus.Unavailable;
+
+            await announcements.DismissCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.True(announcements.HasDismissError);
+            Assert.True(announcements.HasBanner);
+        }
+    }
+
+    [Theory]
+    [InlineData("Phong 2*3*4, ma __init__")]
+    [InlineData("~~x~~ va **dam** va *nghieng*")]
+    [InlineData("Lenh `dotnet test` cho @name va @all")]
+    [InlineData("__init__ @name https://vi.du/a_b__c__ xong")]
+    public async Task TheText_IsShownExactlyAsWritten(string body)
+    {
+        ShowcaseWorkspaceSession session = new(_time);
+        session.SetAnnouncements(Item("Lịch", body: body));
+        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), _time);
+        await using (workspace.ConfigureAwait(true))
+        {
+            IReadOnlyList<MessageTextSpan> spans = workspace.Announcements.Current!.Spans;
+
+            Assert.Equal(body, string.Concat(spans.Select(static s => s.Text)));
+            Assert.All(spans, static s => Assert.Equal(MessageTextStyle.None, s.Style));
+            Assert.DoesNotContain(spans, static s => s.Kind == MessageTextSpanKind.Mention);
         }
     }
 

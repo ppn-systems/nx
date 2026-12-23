@@ -28,7 +28,8 @@ public sealed record ManagedAnnouncementSnapshot(
     Guid AuthorMemberId,
     string AuthorName,
     bool AuthorErased,
-    int ConfirmedCount);
+    int ConfirmedCount,
+    DateTimeOffset UpdatedAt);
 
 /// <summary>What an administrator wrote. A null start means now.</summary>
 public sealed record AnnouncementText(

@@ -20,7 +20,7 @@ public sealed partial class SocketWorkspaceSession : IAnnouncementWorkspaceSessi
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<AnnouncementItem> Announcements)> ListAnnouncementsAsync(CancellationToken ct = default)
-        => SocketCallGuard.RefusableAsync(
+        => SocketCallGuard.AnsweredAsync(
             async () =>
             {
                 (OpStatus status, IReadOnlyList<AnnouncementSnapshot> rows) =
@@ -40,13 +40,15 @@ public sealed partial class SocketWorkspaceSession : IAnnouncementWorkspaceSessi
 
                 return (status, (IReadOnlyList<AnnouncementItem>)items);
             },
-            static status => (status, (IReadOnlyList<AnnouncementItem>)[]));
+            static status => (status, (IReadOnlyList<AnnouncementItem>)[]),
+            ct);
 
     /// <inheritdoc />
     public Task<OpStatus> DismissAnnouncementAsync(Guid announcementId, CancellationToken ct = default)
-        => SocketCallGuard.RefusableAsync(
+        => SocketCallGuard.AnsweredAsync(
             () => _socket.Announcements.DismissAnnouncementAsync(announcementId, ct),
-            static status => status);
+            static status => status,
+            ct);
 
     private void OnAnnouncementsPush() => this.AnnouncementsChanged?.Invoke();
 }

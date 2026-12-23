@@ -12,4 +12,7 @@ public interface IAnnouncementRealtimeNotifier
 {
     /// <summary>Asks every signed-in connection of the organization to read its announcements again; carries no content.</summary>
     Task PublishAnnouncementsChangedAsync(OrganizationId organizationId, CancellationToken ct = default);
+
+    /// <summary>Asks one member's own connections to read their announcements again; carries no content.</summary>
+    Task PublishAnnouncementsChangedToMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 }

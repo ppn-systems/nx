@@ -47,7 +47,8 @@ public sealed class InMemoryAnnouncementStore : IAnnouncementStore
                     .Take(limit)
                     .Select(r => new ManagedAnnouncement(
                         r.Id, r.Content, r.WithdrawnAt, r.Author, "Author", false,
-                        _receipts.Count(c => c.OrganizationId == organizationId && c.Id == r.Id))),
+                        _receipts.Count(c => c.OrganizationId == organizationId && c.Id == r.Id),
+                        r.UpdatedAt)),
             ]);
         }
     }
@@ -64,25 +65,27 @@ public sealed class InMemoryAnnouncementStore : IAnnouncementStore
                 return Task.FromResult(OpStatus.Conflict);
             }
 
-            _rows.Add(new Row { OrganizationId = organizationId, Id = id, Author = actorId, Content = draft });
+            _rows.Add(new Row { OrganizationId = organizationId, Id = id, Author = actorId, Content = draft, UpdatedAt = now });
             return Task.FromResult(OpStatus.Ok);
         }
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> UpdatePlannedAsync(OrganizationId organizationId, MemberId actorId, Guid announcementId, AnnouncementDraft draft, DateTimeOffset now, CancellationToken ct = default)
+    public Task<OpStatus> UpdatePlannedAsync(OrganizationId organizationId, MemberId actorId, Guid announcementId, AnnouncementDraft draft, DateTimeOffset seenUpdatedAt, DateTimeOffset now, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
         lock (_gate)
         {
             Row? row = this.Find(organizationId, announcementId);
             OpStatus status = row is null ? OpStatus.NotFound
-                : row.WithdrawnAt is not null || row.Content.StartsAt <= now ? OpStatus.Stale
+                : row.WithdrawnAt is not null || row.Started || row.Content.StartsAt <= now
+                    || row.UpdatedAt.ToUnixTimeMilliseconds() != seenUpdatedAt.ToUnixTimeMilliseconds() ? OpStatus.Stale
                 : this.Exceeds(organizationId, announcementId, draft) ? OpStatus.Conflict
                 : OpStatus.Ok;
             if (status == OpStatus.Ok)
             {
                 row!.Content = draft;
+                row.UpdatedAt = now > row.UpdatedAt.AddMilliseconds(1) ? now : row.UpdatedAt.AddMilliseconds(1);
             }
 
             return Task.FromResult(status);
@@ -134,17 +137,16 @@ public sealed class InMemoryAnnouncementStore : IAnnouncementStore
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> DismissAsync(OrganizationId organizationId, MemberId memberId, Guid announcementId, DateTimeOffset now, CancellationToken ct = default)
+    public Task<(OpStatus Status, bool Recorded)> DismissAsync(OrganizationId organizationId, MemberId memberId, Guid announcementId, DateTimeOffset now, CancellationToken ct = default)
     {
         lock (_gate)
         {
             if (this.Find(organizationId, announcementId) is not { } row || !IsActive(row, now))
             {
-                return Task.FromResult(OpStatus.NotFound);
+                return Task.FromResult((OpStatus.NotFound, false));
             }
 
-            _ = _receipts.Add((organizationId, announcementId, memberId));
-            return Task.FromResult(OpStatus.Ok);
+            return Task.FromResult((OpStatus.Ok, _receipts.Add((organizationId, announcementId, memberId))));
         }
     }
 
@@ -197,5 +199,7 @@ public sealed class InMemoryAnnouncementStore : IAnnouncementStore
         public bool Started { get; set; }
 
         public bool Finished { get; set; }
+
+        public DateTimeOffset UpdatedAt { get; set; }
     }
 }

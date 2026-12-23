@@ -275,7 +275,7 @@ public sealed class AnnouncementsScreen : IDisposable
         OpStatus answered = OpStatus.Ok;
         bool sent = await _command.RunAsync(
             async () => answered = draft.Original is { } original
-                ? await client.UpdateAnnouncementAsync(original.AnnouncementId, text, ct).ConfigureAwait(false)
+                ? await client.UpdateAnnouncementAsync(original.AnnouncementId, text, original.UpdatedAt, ct).ConfigureAwait(false)
                 : await client.CreateAnnouncementAsync(text, ct).ConfigureAwait(false),
             k => this.EditorErrorKey = k,
             ct,
@@ -287,10 +287,11 @@ public sealed class AnnouncementsScreen : IDisposable
             return true;
         }
 
-        // It started or was withdrawn meanwhile: the list behind the editor must show that.
+        // It started, was withdrawn or was corrected by somebody else meanwhile: the list behind the editor must show that.
         if (answered == OpStatus.Stale)
         {
             await this.LoadAsync(ct).ConfigureAwait(false);
+            this.Rebase(draft);
         }
 
         return false;
@@ -348,6 +349,18 @@ public sealed class AnnouncementsScreen : IDisposable
         => status == OpStatus.Conflict ? "Announcements_Error_Limit"
             : status == OpStatus.Stale ? "Announcements_Error_Stale"
             : ScreenErrors.ForStatus(status);
+
+    // Still planned: somebody else corrected it. The typed text stays, and sending it again is a decision to replace theirs.
+    private void Rebase(AnnouncementDraftForm draft)
+    {
+        if (draft.Original is { } seen
+            && _items.FirstOrDefault(a => a.AnnouncementId == seen.AnnouncementId) is { State: AnnouncementState.Planned } now
+            && now.UpdatedAt != seen.UpdatedAt)
+        {
+            draft.Original = now;
+            this.EditorErrorKey = "Announcements_Error_Changed";
+        }
+    }
 
     private IReadOnlyList<ManagedAnnouncementSnapshot> In(AnnouncementState state)
         => [.. _items.Where(a => a.State == state).OrderBy(static a => a.StartsAt)];

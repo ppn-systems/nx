@@ -125,6 +125,11 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
                 this.Show();
                 _ends.Rearm();
             }
+            else
+            {
+                // Not knowing is not the same as there being none.
+                this.IsEmpty = false;
+            }
         });
     }
 
@@ -206,7 +211,7 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
         this.WaitingText = waiting.Length < 2
             ? string.Empty
             : string.Format(CultureInfo.CurrentCulture, _loc.AnnouncementMoreFormat, waiting.Length - 1);
-        this.IsEmpty = this.Items.Count == 0;
+        this.IsEmpty = this.Items.Count == 0 && !this.HasLoadError;
         this.HasDismissError = false;
     }
 }
