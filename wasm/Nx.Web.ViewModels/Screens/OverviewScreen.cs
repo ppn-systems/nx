@@ -1,0 +1,377 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.DataSubjects;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Session;
+
+namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>
+/// State of <c>/overview</c>: a verdict, figures and the latest administrative actions, built from existing list
+/// requests only. Channel accounts come from the shell's <see cref="ChannelAccountsScreen"/>. Nothing polls.
+/// </summary>
+public sealed class OverviewScreen
+{
+    /// <summary>Number of actions in the activity panel.</summary>
+    public const int ActivitySize = 10;
+
+    /// <summary>Audit pages read at most to fill the activity panel; sign-ins share the log with the actions.</summary>
+    public const int ActivityPages = 3;
+
+    /// <summary>Data-subject request pages read at most in one load.</summary>
+    public const int RequestPages = 5;
+
+    // The largest page the server answers with, for the audit log and the request list.
+    private const int PageSize = 100;
+
+    // Log entries that are not something an administrator or agent did to the organization.
+    private static readonly AuditAction[] s_routine =
+    [
+        AuditAction.PasswordSignInSucceeded,
+        AuditAction.PasswordSignInFailed,
+        AuditAction.SignInLockedOut,
+        AuditAction.PasswordChanged,
+        AuditAction.SessionTokenReissued,
+        AuditAction.ContactsMerged,
+        AuditAction.FriendLookupStarted,
+        AuditAction.FriendRequestStarted,
+        AuditAction.FriendRequestWithdrawn,
+        AuditAction.FriendAttemptRefused,
+    ];
+
+    private readonly Func<IComplianceSocketClient?> _compliance;
+    private readonly Func<IMemberSocketClient?> _members;
+    private readonly Func<string, bool> _can;
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes the screen.</summary>
+    /// <param name="compliance">Accessor of the live compliance client.</param>
+    /// <param name="members">Accessor of the live member client.</param>
+    /// <param name="channels">The shell's channel-account list.</param>
+    /// <param name="can">Permission check of the signed-in member.</param>
+    /// <param name="time">Time source for the 24-hour and seven-day windows.</param>
+    public OverviewScreen(
+        Func<IComplianceSocketClient?> compliance,
+        Func<IMemberSocketClient?> members,
+        ChannelAccountsScreen channels,
+        Func<string, bool> can,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(compliance);
+        ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(channels);
+        ArgumentNullException.ThrowIfNull(can);
+        ArgumentNullException.ThrowIfNull(time);
+        _compliance = compliance;
+        _members = members;
+        this.Channels = channels;
+        _can = can;
+        _time = time;
+
+        this.Members = new(
+            () => MemberReading.CanReadAdminList(_can),
+            ct => _members() is { } client ? LoadMembersAsync(client, ct) : null,
+            this.RaiseChanged);
+        this.Requests = new(
+            () => CanSeeRequests(_can),
+            ct => _compliance() is { } client ? LoadRequestsAsync(client, ct) : null,
+            this.RaiseChanged);
+        this.SignIns = new(
+            () => CanSeeAudit(_can),
+            ct => _compliance() is { } client ? this.LoadSignInsAsync(client, ct) : null,
+            this.RaiseChanged);
+        this.Activity = new(
+            () => CanSeeAudit(_can),
+            ct => _compliance() is { } client ? LoadActivityAsync(client, ct) : null,
+            this.RaiseChanged);
+    }
+
+    /// <summary>Returns whether the member may see at least one block; only then is the overview offered.</summary>
+    public static bool CanOpen(Func<string, bool> can)
+    {
+        ArgumentNullException.ThrowIfNull(can);
+        return MemberReading.CanReadAdminList(can) || CanSeeRequests(can) || CanSeeAudit(can) || can(AdminPermissions.ChannelAccountManage);
+    }
+
+    /// <summary>Gets a value indicating whether the channel block is on the page.</summary>
+    public bool ShowsChannels => this.Channels.CanManage && !this.Channels.IsForbidden;
+
+    /// <summary>Gets a value indicating whether the page has any block to show.</summary>
+    public bool HasBlocks
+        => this.ShowsChannels || this.Members.IsShown || this.Requests.IsShown || this.SignIns.IsShown || this.Activity.IsShown;
+
+    /// <summary>Gets a value indicating whether older data-subject requests exist that the verdict did not look at.</summary>
+    public bool OlderRequestsNotChecked => this.Requests.IsShown && this.Requests.Data is { OlderNotChecked: true };
+
+    /// <summary>Raised when a block finished a load, so each one shows without waiting for the others.</summary>
+    public event Action? Changed;
+
+    /// <summary>Gets the shell's channel-account list.</summary>
+    public ChannelAccountsScreen Channels { get; }
+
+    /// <summary>Gets the member figures.</summary>
+    public OverviewBlock<MemberFigures> Members { get; }
+
+    /// <summary>Gets the data-subject request figures.</summary>
+    public OverviewBlock<RequestFigures> Requests { get; }
+
+    /// <summary>Gets the failed sign-in and lockout figures.</summary>
+    public OverviewBlock<SignInFigures> SignIns { get; }
+
+    /// <summary>Gets the latest administrative actions.</summary>
+    public OverviewBlock<AdminActivity> Activity { get; }
+
+    /// <summary>Gets the channel accounts by state, or null until the list was loaded.</summary>
+    public ChannelFigures? ChannelFigures
+    {
+        get
+        {
+            if (!this.ShowsChannels || !this.Channels.HasLoaded)
+            {
+                return null;
+            }
+
+            int Count(ChannelAccountState state) => this.Channels.Rows.Count(r => r.State == state);
+            return new ChannelFigures(
+                Count(ChannelAccountState.Active),
+                Count(ChannelAccountState.Connecting),
+                Count(ChannelAccountState.Degraded),
+                Count(ChannelAccountState.NeedsRelogin),
+                Count(ChannelAccountState.Disabled));
+        }
+    }
+
+    /// <summary>Gets what needs attention, most urgent first. Only loaded data is listed.</summary>
+    public OverviewAttention[] Attention
+    {
+        get
+        {
+            List<OverviewAttention> items = [];
+            ChannelFigures? channels = this.ChannelFigures;
+            RequestFigures? requests = this.Requests.IsShown ? this.Requests.Data : null;
+            SignInFigures? signIns = this.SignIns.IsShown ? this.SignIns.Data : null;
+
+            Add(items, "Overview_Item_Relogin", new OverviewCount(channels?.NeedsRelogin ?? 0), "channels");
+            Add(items, "Overview_Item_Overdue", requests?.Overdue ?? default, "data-requests");
+            Add(items, "Overview_Item_Failed", requests?.Failed ?? default, "data-requests");
+            Add(items, "Overview_Item_Blocked", requests?.Blocked ?? default, "data-requests");
+            Add(items, "Overview_Item_Lockouts", signIns?.LockoutsLastDay ?? default, "audit");
+            Add(items, "Overview_Item_Degraded", new OverviewCount(channels?.Degraded ?? 0), "channels");
+            return [.. items];
+        }
+    }
+
+    /// <summary>Gets a value indicating whether a source of the verdict is being loaded.</summary>
+    public bool IsChecking
+        => (this.ShowsChannels && !this.Channels.HasLoaded && this.Channels.ErrorKey is null && this.Channels.IsFetching)
+            || (this.Requests.IsShown && this.Requests.IsLoading)
+            || (this.SignIns.IsShown && this.SignIns.IsLoading);
+
+    /// <summary>Gets a value indicating whether loading again could check something that was not checked.</summary>
+    public bool CanRetryVerdict => this.ChannelsUnchecked || HasFailed(this.Requests) || HasFailed(this.SignIns);
+
+    /// <summary>Gets a value indicating whether part of what the verdict is about was not checked.</summary>
+    public bool IsIncomplete => this.CanRetryVerdict || this.OlderRequestsNotChecked;
+
+    // A list that was never loaded and is not loading has not been checked either.
+    private bool ChannelsUnchecked
+        => this.ShowsChannels && (this.Channels.ErrorKey is not null || (!this.Channels.HasLoaded && !this.Channels.IsFetching));
+
+    /// <summary>Gets the verdict.</summary>
+    public OverviewVerdict Verdict
+    {
+        get
+        {
+            if (!this.ShowsChannels && !this.Requests.IsShown && !this.SignIns.IsShown)
+            {
+                return OverviewVerdict.None;
+            }
+
+            if (this.Attention.Length > 0)
+            {
+                return OverviewVerdict.Attention;
+            }
+
+            if (this.IsChecking)
+            {
+                return OverviewVerdict.Checking;
+            }
+
+            return this.IsIncomplete ? OverviewVerdict.Incomplete : OverviewVerdict.InOrder;
+        }
+    }
+
+    /// <summary>
+    /// Loads every block the member may see, each on its own. A channel request already running is not repeated:
+    /// the shell starts one after a reconnect.
+    /// </summary>
+    public Task LoadAsync(CancellationToken ct = default)
+        => Task.WhenAll(
+            this.Channels.CanManage ? this.Channels.RefreshAsync() : Task.CompletedTask,
+            this.Members.LoadAsync(ct),
+            this.Requests.LoadAsync(ct),
+            this.SignIns.LoadAsync(ct),
+            this.Activity.LoadAsync(ct));
+
+    /// <summary>Loads again whatever the verdict could not check.</summary>
+    public Task RetryVerdictAsync(CancellationToken ct = default)
+        => Task.WhenAll(
+            this.ChannelsUnchecked ? this.Channels.RefreshAsync() : Task.CompletedTask,
+            HasFailed(this.Requests) ? this.Requests.LoadAsync(ct) : Task.CompletedTask,
+            HasFailed(this.SignIns) ? this.SignIns.LoadAsync(ct) : Task.CompletedTask);
+
+    /// <summary>
+    /// Follows a change of the member's rights while the page is open. The shell does the same for the channel list.
+    /// </summary>
+    public Task SyncRightsAsync(CancellationToken ct = default)
+        => Task.WhenAll(
+            this.Members.SyncRightAsync(ct),
+            this.Requests.SyncRightAsync(ct),
+            this.SignIns.SyncRightAsync(ct),
+            this.Activity.SyncRightAsync(ct));
+
+    private static bool CanSeeRequests(Func<string, bool> can)
+        => can(AdminPermissions.ExportMember) || can(AdminPermissions.EraseMember);
+
+    private static bool CanSeeAudit(Func<string, bool> can) => can(AdminPermissions.AuditRead);
+
+    // A member ending their own session is a sign-out, not an administrative action.
+    private static bool IsRoutine(AuditEntrySnapshot entry)
+        => Array.IndexOf(s_routine, entry.Action) >= 0
+            || (entry.Action == AuditAction.SessionRevoked && entry.ActorMemberId == entry.TargetMemberId);
+
+    private void RaiseChanged() => this.Changed?.Invoke();
+
+    private static void Add(List<OverviewAttention> items, string textKey, OverviewCount count, string href)
+    {
+        if (count.Value > 0)
+        {
+            items.Add(new OverviewAttention(textKey, count, href));
+        }
+    }
+
+    private static bool HasFailed<T>(OverviewBlock<T> block)
+        where T : class
+        => block.IsShown && (block.ErrorKey is not null || (block.Data is null && !block.IsLoading));
+
+    private static async Task<(OpStatus Status, MemberFigures? Data)> LoadMembersAsync(IMemberSocketClient client, CancellationToken ct)
+    {
+        (OpStatus status, IReadOnlyList<AdminMemberSnapshot> members) = await client.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+        if (status != OpStatus.Ok)
+        {
+            return (status, null);
+        }
+
+        bool capped = members.Count >= MemberReading.AdminListLimit;
+        OverviewCount Count(Func<AdminMemberSnapshot, bool> match) => new(members.Count(match), capped);
+        return (status, new MemberFigures(
+            Count(static m => m.Status == MemberStatus.Active),
+            Count(static m => m.Status == MemberStatus.Invited),
+            Count(static m => m.Status == MemberStatus.Disabled),
+            Count(static m => m.Status != MemberStatus.Disabled && (m.LastSeenAtUnixMs <= 0 || m.MustChangePassword)),
+            new OverviewCount(members.Sum(static m => m.ActiveSessionCount), capped)));
+    }
+
+    private static async Task<(OpStatus Status, RequestFigures? Data)> LoadRequestsAsync(IComplianceSocketClient client, CancellationToken ct)
+    {
+        List<DataSubjectRequestSnapshot> items = [];
+        Guid before = Guid.Empty;
+        bool older = true;
+        for (int page = 0; older && page < RequestPages; page++)
+        {
+            (OpStatus status, IReadOnlyList<DataSubjectRequestSnapshot> read) = await client
+                .ListDataSubjectRequestsAsync(PageSize, before, ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                return (status, null);
+            }
+
+            items.AddRange(read);
+            older = read.Count >= PageSize;
+            before = older ? read[^1].RequestId : before;
+        }
+
+        OverviewCount Count(Func<DataSubjectRequestSnapshot, bool> match) => new(items.Count(match), older);
+        return (OpStatus.Ok, new RequestFigures(
+            Count(static i => i.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running),
+            Count(static i => i.Status == DataSubjectRequestStatus.Failed),
+            Count(static i => i.Status == DataSubjectRequestStatus.Blocked),
+            Count(static i => i.IsOverdue),
+            older));
+    }
+
+    // Two requests, not three: the 24-hour lockouts are the newest rows of the seven-day page.
+    private async Task<(OpStatus Status, SignInFigures? Data)> LoadSignInsAsync(IComplianceSocketClient client, CancellationToken ct)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        long weekAgo = now.AddDays(-7).ToUnixTimeMilliseconds();
+        long dayAgo = now.AddDays(-1).ToUnixTimeMilliseconds();
+
+        (OpStatus failedStatus, IReadOnlyList<AuditEntrySnapshot> failed, bool moreFailed) = await client
+            .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.PasswordSignInFailed, FromUnixMs = weekAgo, Limit = PageSize }, ct)
+            .ConfigureAwait(false);
+        if (failedStatus != OpStatus.Ok)
+        {
+            return (failedStatus, null);
+        }
+
+        (OpStatus lockStatus, IReadOnlyList<AuditEntrySnapshot> locked, bool moreLocked) = await client
+            .ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.SignInLockedOut, FromUnixMs = weekAgo, Limit = PageSize }, ct)
+            .ConfigureAwait(false);
+        if (lockStatus != OpStatus.Ok)
+        {
+            return (lockStatus, null);
+        }
+
+        int lastDay = locked.Count(e => e.CreatedAtUnixMs >= dayAgo);
+        return (OpStatus.Ok, new SignInFigures(
+            new OverviewCount(failed.Count, moreFailed),
+            new OverviewCount(locked.Count, moreLocked),
+            new OverviewCount(lastDay, moreLocked && lastDay == locked.Count)));
+    }
+
+    private static async Task<(OpStatus Status, AdminActivity? Data)> LoadActivityAsync(IComplianceSocketClient client, CancellationToken ct)
+    {
+        List<AuditRow> rows = [];
+        Guid before = Guid.Empty;
+        bool older = false;
+        for (int page = 0; page < ActivityPages; page++)
+        {
+            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, bool hasMore) = await client
+                .ListAuditLogAsync(new AuditLogFilter { BeforeId = before, Limit = PageSize }, ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                return (status, null);
+            }
+
+            foreach (AuditEntrySnapshot entry in entries)
+            {
+                if (rows.Count < ActivitySize && !IsRoutine(entry))
+                {
+                    rows.Add(new AuditRow(entry));
+                }
+            }
+
+            older = hasMore;
+            if (rows.Count >= ActivitySize || !hasMore || entries.Count == 0)
+            {
+                break;
+            }
+
+            before = entries[^1].Id;
+        }
+
+        return (OpStatus.Ok, new AdminActivity(rows, older && rows.Count < ActivitySize));
+    }
+}

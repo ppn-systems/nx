@@ -5,6 +5,31 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="App_Title" xml:space="preserve"><value>Quản trị Nx</value></data>
+  <data name="Nav_Overview" xml:space="preserve"><value>Tổng quan</value></data>
+  <data name="Overview_Title" xml:space="preserve"><value>Tổng quan</value></data>
+  <data name="Overview_InOrder" xml:space="preserve"><value>Mọi thứ đang ổn</value></data>
+  <data name="Overview_Attention" xml:space="preserve"><value>Có việc cần bạn xem</value></data>
+  <data name="Overview_Checking" xml:space="preserve"><value>Đang kiểm tra…</value></data>
+  <data name="Overview_Incomplete" xml:space="preserve"><value>Chưa kiểm tra được hết</value></data>
+  <data name="Overview_Item_Relogin" xml:space="preserve"><value>{0} tài khoản kênh cần đăng nhập lại</value></data>
+  <data name="Overview_Item_Overdue" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đã quá hạn</value></data>
+  <data name="Overview_Item_Failed" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân xử lý không thành công</value></data>
+  <data name="Overview_Item_Blocked" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đang bị chặn</value></data>
+  <data name="Overview_Item_Lockouts" xml:space="preserve"><value>{0} lần đăng nhập bị tạm khóa trong 24 giờ qua</value></data>
+  <data name="Overview_Item_Degraded" xml:space="preserve"><value>{0} tài khoản kênh đang kết nối chập chờn</value></data>
+  <data name="Overview_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
+  <data name="Overview_Members" xml:space="preserve"><value>Thành viên</value></data>
+  <data name="Overview_NotYetIn" xml:space="preserve"><value>Chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
+  <data name="Overview_ActiveSessions" xml:space="preserve"><value>Thiết bị đang đăng nhập</value></data>
+  <data name="Overview_OpenRequests" xml:space="preserve"><value>Đang chờ xử lý</value></data>
+  <data name="Overview_SignIns" xml:space="preserve"><value>Đăng nhập trong 7 ngày qua</value></data>
+  <data name="Overview_FailedSignIns" xml:space="preserve"><value>Lần sai mật khẩu</value></data>
+  <data name="Overview_Lockouts" xml:space="preserve"><value>Lần bị tạm khóa</value></data>
+  <data name="Overview_Activity" xml:space="preserve"><value>Thao tác quản trị gần đây</value></data>
+  <data name="Overview_NoActivity" xml:space="preserve"><value>Chưa thấy thao tác quản trị nào gần đây.</value></data>
+  <data name="Overview_OlderRequests" xml:space="preserve"><value>Chưa kiểm tra các yêu cầu cũ hơn. Xem tại</value></data>
+  <data name="Overview_OlderEntries" xml:space="preserve"><value>Chỉ mới đọc các mục mới nhất trong nhật ký. Xem đầy đủ tại</value></data>
+  <data name="Overview_Nothing" xml:space="preserve"><value>Không có gì để hiển thị ở đây cho vai trò của bạn.</value></data>
   <data name="Nav_Members" xml:space="preserve"><value>Thành viên</value></data>
   <data name="Nav_Roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Layout_SignOut" xml:space="preserve"><value>Đăng xuất</value></data>
