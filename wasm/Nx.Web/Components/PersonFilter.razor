@@ -1,5 +1,11 @@
 @inject IStringLocalizer<Strings> L
 
+@if (Search is not null)
+{
+    <MemberSearchBox Id="@Id" Label="@Label" Search="Search" OnPick="OnPick" />
+}
+else
+{
 <div class="field person-filter">
     <label class="field__label" for="@Id">@Label</label>
     <input id="@Id" type="search" autocomplete="off" placeholder="@L["Audit_SearchPerson"]" value="@Picker.Query"
@@ -26,6 +32,7 @@
         }
     </p>
 </div>
+}
 
 @code {
     [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
@@ -33,6 +40,9 @@
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public AuditPersonPicker Picker { get; set; } = default!;
+
+    /// <summary>Set when the server is searched instead of the list the picker holds.</summary>
+    [Parameter] public MemberSearch? Search { get; set; }
 
     [Parameter] public EventCallback<Guid> OnPick { get; set; }
 }

@@ -163,8 +163,9 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
             OrganizationRecord organization = (await _store.GetOrganizationBySlugAsync("rules-organization").ConfigureAwait(true))!;
             Assert.Empty(await _store.ListActiveDeviceSessionsAsync(organization.Id, new MemberId(aliceId), _time.GetUtcNow(), 10).ConfigureAwait(true));
 
-            using PacketScope<ListOrganizationMembers> request = PacketFactory<ListOrganizationMembers>.Acquire();
-            using ListOrganizationMembersReply still = await owner.RequestAsync<ListOrganizationMembersReply>(request.Value).ConfigureAwait(true);
+            using PacketScope<SearchOrganizationMembers> request = PacketFactory<SearchOrganizationMembers>.Acquire();
+            request.Value.PageSize = 1;
+            using SearchOrganizationMembersReply still = await owner.RequestAsync<SearchOrganizationMembersReply>(request.Value).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, still.Status);
         }
         finally
@@ -399,11 +400,12 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
             Assert.Equal(PermissionLevel.ESTABLISHED, takeover.Level);
             Assert.True(string.IsNullOrEmpty(takeover.UserId));
 
-            using PacketScope<ListOrganizationMembers> request = PacketFactory<ListOrganizationMembers>.Acquire();
+            using PacketScope<SearchOrganizationMembers> request = PacketFactory<SearchOrganizationMembers>.Acquire();
+            request.Value.PageSize = 1;
             RequestRejectedException refused = await Assert.ThrowsAsync<RequestRejectedException>(async () =>
             {
-                using ListOrganizationMembersReply _ = await resumed
-                    .RequestAsync<ListOrganizationMembersReply>(request.Value, RawRequest()).ConfigureAwait(true);
+                using SearchOrganizationMembersReply _ = await resumed
+                    .RequestAsync<SearchOrganizationMembersReply>(request.Value, RawRequest()).ConfigureAwait(true);
             }).ConfigureAwait(true);
             Assert.Equal(ProtocolReason.UNAUTHORIZED, refused.Reason);
         }

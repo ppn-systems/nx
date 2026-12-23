@@ -9,6 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
@@ -144,10 +145,11 @@ public sealed class ConversationLabelServiceTests
             identityStore,
             realtime,
             time, new InMemoryStorageObjectStore(), new InMemoryPushDeviceRegistry(), identityStore);
-        (OpStatus dirStatus, IReadOnlyList<MemberRecord> dirMembers) = await accountService
-            .ListOrganizationMembersAsync(ctxA)
+        MemberSearchOutcome directory = await accountService
+            .SearchOrganizationMembersAsync(ctxA, string.Empty, 50, after: null)
             .ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, dirStatus);
+        IReadOnlyList<MemberRecord> dirMembers = directory.Members;
+        Assert.Equal(OpStatus.Ok, directory.Status);
         Assert.Equal(2, dirMembers.Count);
         Assert.DoesNotContain(dirMembers, m => m.OrganizationId == organizationB);
     }

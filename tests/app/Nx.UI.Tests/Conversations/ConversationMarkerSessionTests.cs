@@ -18,6 +18,7 @@ using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Conversations;
@@ -244,8 +245,8 @@ public sealed class ConversationMarkerSessionTests
             _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
             _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => conversationCb = cb)).Returns(Substitute.For<IDisposable>());
             _ = socket.Conversations.SubscribeConversationMarkerChanges(Arg.Do<Action<ConversationMarkerSnapshot>>(cb => markerCb = cb)).Returns(Substitute.For<IDisposable>());
-            _ = socket.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
-                .Returns((OpStatus.Ok, (IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot>)[]));
+            _ = socket.Members.DirectoryPageAsync()
+                .Returns(NameDirectory.Page((OpStatus.Ok, [])));
             _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>())
                 .Returns(new SyncRoomsOutcome(OpStatus.Ok, [new ChatRoomSummarySnapshot(s_chat, RoomKind.PublicChannel, "Chat", string.Empty, Guid.Empty, 5, 1, RoomMemberRole.Member, 5, 0, 0, 0)]));
             _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())

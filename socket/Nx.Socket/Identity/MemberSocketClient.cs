@@ -49,20 +49,6 @@ internal sealed class MemberSocketClient : IMemberSocketClient
         return (reply.Status, reply.MemberId, reply.MinPasswordLength);
     }
 
-    /// <summary>Lists active members in the caller's organization.</summary>
-    public async Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListOrganizationMembersAsync(
-        CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListOrganizationMembers> lease = PacketFactory<ListOrganizationMembers>.Acquire();
-        using ListOrganizationMembersReply reply = await _channel
-            .RequestAsync<ListOrganizationMembersReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, CopyMembers(reply.Members));
-    }
-
     private static OrganizationMemberSnapshot[] CopyMembers(OrganizationMemberWire[]? members)
     {
         if (members is null || members.Length == 0)

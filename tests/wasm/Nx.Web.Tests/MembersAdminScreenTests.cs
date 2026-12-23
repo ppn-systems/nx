@@ -160,7 +160,7 @@ public sealed class MembersAdminScreenTests
     {
         ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<OrganizationMemberSnapshot> basic = [new(s_other, "An", "an@acme.vn")];
-        _ = client.Members.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, basic)));
+        FakeDirectory.Serve(client.Members, basic);
         MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static node => node != AdminPermissions.MemberRead, static () => s_self);
 
         await screen.LoadAsync();
