@@ -68,8 +68,7 @@ public static class AuditText
         AuditAction.EgressProxyCreated,
         AuditAction.EgressProxyChanged,
         AuditAction.EgressProxyDeleted,
-        AuditAction.ChannelAccountProxySet,
-        AuditAction.ChannelAccountProxyRemoved,
+        AuditAction.ChannelAccountProxyChanged,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -86,7 +85,7 @@ public static class AuditText
         AuditAction.ChannelAccountDisconnected, AuditAction.ChannelAccountRelogin, AuditAction.ChannelAccountTokenUpdated,
         AuditAction.OrganizationUnitMembersChanged, AuditAction.AgentAvailabilityChanged,
         AuditAction.EgressProxyCreated, AuditAction.EgressProxyChanged, AuditAction.EgressProxyDeleted,
-        AuditAction.ChannelAccountProxySet, AuditAction.ChannelAccountProxyRemoved,
+        AuditAction.ChannelAccountProxyChanged,
     ];
 
     private static readonly AuditAction[] s_data =

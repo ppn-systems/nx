@@ -229,11 +229,11 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
                 channelAccountId.ToString("D"),
                 "\",\"proxyId\":\"",
                 (proxyId ?? previous!.Value).ToString("D"),
-                "\"}");
+                proxyId is null ? "\",\"removed\":true}" : "\",\"removed\":false}");
             AuditLogEntry entry = AuditLogEntry.Create(
                 organizationId,
                 actorMemberId,
-                proxyId is null ? AuditAction.ChannelAccountProxyRemoved : AuditAction.ChannelAccountProxySet,
+                AuditAction.ChannelAccountProxyChanged,
                 nowUtc,
                 detailJson: detail,
                 targetKind: AuditTargetKind.ChannelAccount,

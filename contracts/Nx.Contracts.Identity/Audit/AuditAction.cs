@@ -176,9 +176,6 @@ public enum AuditAction : byte
     /// <summary>An egress proxy was deleted.</summary>
     EgressProxyDeleted = 60,
 
-    /// <summary>An egress proxy was assigned to a channel account.</summary>
-    ChannelAccountProxySet = 61,
-
-    /// <summary>The egress proxy of a channel account was removed.</summary>
-    ChannelAccountProxyRemoved = 62,
+    /// <summary>The egress proxy of a channel account was assigned or removed.</summary>
+    ChannelAccountProxyChanged = 61,
 }

@@ -942,10 +942,8 @@
   <data name="Audit_Sentence_59" xml:space="preserve"><value>changed a proxy</value></data>
   <data name="Audit_Name_60" xml:space="preserve"><value>Proxy deleted</value></data>
   <data name="Audit_Sentence_60" xml:space="preserve"><value>deleted a proxy</value></data>
-  <data name="Audit_Name_61" xml:space="preserve"><value>Proxy assigned to a channel account</value></data>
-  <data name="Audit_Sentence_61" xml:space="preserve"><value>assigned a proxy to a channel account</value></data>
-  <data name="Audit_Name_62" xml:space="preserve"><value>Proxy removed from a channel account</value></data>
-  <data name="Audit_Sentence_62" xml:space="preserve"><value>removed the proxy of a channel account</value></data>
+  <data name="Audit_Name_61" xml:space="preserve"><value>Proxy of a channel account changed</value></data>
+  <data name="Audit_Sentence_61" xml:space="preserve"><value>changed the proxy of a channel account</value></data>
   <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>created a unit that no longer exists</value></data>
   <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>renamed a unit that no longer exists</value></data>
   <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>deleted a unit</value></data>

@@ -341,7 +341,7 @@ public sealed class InMemoryOmnichannelStore :
             _audits.Add(new RecordedAudit(
                 organizationId,
                 actorMemberId,
-                proxyId is null ? AuditAction.ChannelAccountProxyRemoved : AuditAction.ChannelAccountProxySet,
+                AuditAction.ChannelAccountProxyChanged,
                 channelAccountId,
                 detail));
             return Task.FromResult(EgressProxyChange.Applied);

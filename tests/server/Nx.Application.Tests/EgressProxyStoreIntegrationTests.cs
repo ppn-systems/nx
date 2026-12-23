@@ -90,8 +90,10 @@ public sealed class EgressProxyStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(EgressProxyChange.Applied, await _proxies.SetChannelAccountProxyAsync(organization, account, null, by, s_now).ConfigureAwait(true));
         Assert.Equal(EgressProxyChange.Applied, await _proxies.DeleteEgressProxyAsync(organization, proxy.Id, by, s_now).ConfigureAwait(true));
 
-        List<string> audits = await this.TextRowsAsync("SELECT audit_log::text FROM audit_log WHERE action BETWEEN 58 AND 62").ConfigureAwait(true);
+        List<string> audits = await this.TextRowsAsync("SELECT audit_log::text FROM audit_log WHERE action BETWEEN 58 AND 61").ConfigureAwait(true);
         Assert.Equal(5, audits.Count);
+        // One action covers assignment and removal; the detail tells them apart.
+        _ = Assert.Single(audits, static row => row.Contains("removed", StringComparison.Ordinal) && row.Contains("true", StringComparison.Ordinal) && !row.Contains("false", StringComparison.Ordinal));
         Assert.All(audits, static row =>
         {
             Assert.DoesNotContain("proxy-host", row, StringComparison.Ordinal);

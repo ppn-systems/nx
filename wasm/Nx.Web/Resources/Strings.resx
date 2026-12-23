@@ -942,10 +942,8 @@
   <data name="Audit_Sentence_59" xml:space="preserve"><value>đã sửa một proxy</value></data>
   <data name="Audit_Name_60" xml:space="preserve"><value>Xóa proxy</value></data>
   <data name="Audit_Sentence_60" xml:space="preserve"><value>đã xóa một proxy</value></data>
-  <data name="Audit_Name_61" xml:space="preserve"><value>Gán proxy cho tài khoản kênh</value></data>
-  <data name="Audit_Sentence_61" xml:space="preserve"><value>đã gán proxy cho một tài khoản kênh</value></data>
-  <data name="Audit_Name_62" xml:space="preserve"><value>Gỡ proxy khỏi tài khoản kênh</value></data>
-  <data name="Audit_Sentence_62" xml:space="preserve"><value>đã gỡ proxy khỏi một tài khoản kênh</value></data>
+  <data name="Audit_Name_61" xml:space="preserve"><value>Đổi proxy của tài khoản kênh</value></data>
+  <data name="Audit_Sentence_61" xml:space="preserve"><value>đã đổi proxy của một tài khoản kênh</value></data>
   <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>đã tạo một nhóm nay không còn</value></data>
   <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>đã đổi tên một nhóm nay không còn</value></data>
   <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>đã xóa một nhóm</value></data>
