@@ -67,7 +67,7 @@ internal static class IdentityWireMapper
         return true;
     }
 
-    public static SessionPrincipalWire ToPrincipalWire(Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, EffectivePermissionSet permissions)
+    public static SessionPrincipalWire ToPrincipalWire(Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string organizationName, StorageObjectId? organizationLogoObjectId, EffectivePermissionSet permissions)
         => new()
         {
             OrganizationId = organizationId,
@@ -77,6 +77,8 @@ internal static class IdentityWireMapper
             RoleSlugs = [.. permissions.RoleSlugs],
             EffectivePermissions = [.. permissions.FlattenedPermissions],
             IsOrganizationAdmin = permissions.IsOrganizationAdminOrOwner,
+            OrganizationName = organizationName,
+            OrganizationLogoObjectId = organizationLogoObjectId?.Value ?? Guid.Empty,
         };
 
     public static OrganizationRoleDefinitionWire[] ToWireRoles(IReadOnlyList<OrganizationRoleDefinition> roles)

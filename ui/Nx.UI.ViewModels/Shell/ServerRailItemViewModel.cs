@@ -5,6 +5,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Shell;
 
@@ -34,6 +35,9 @@ public sealed partial class ServerRailItemViewModel : ObservableObject
 
     /// <summary>Organization name.</summary>
     public string OrganizationName { get; }
+
+    /// <summary>The scope's workspace, which holds the logo; initials are shown without it.</summary>
+    public WorkspaceViewModel? Workspace { get; init; }
 
     /// <summary>Whether this scope is currently active.</summary>
     [ObservableProperty]

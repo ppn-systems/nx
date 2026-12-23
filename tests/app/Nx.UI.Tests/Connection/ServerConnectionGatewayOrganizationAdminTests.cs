@@ -77,6 +77,70 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("Trường Lê Lợi", "Trường Lê Lợi")]
+    [InlineData("", "acme")]
+    public async Task SignInWithPasswordAsync_ShowsTheOrganizationName_AndTheSlugWithoutOne(string sent, string shown)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
+        ISocketSession socket = NewSocket();
+        _ = socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInWithPasswordOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "issued-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                [],
+                false,
+                string.Empty)
+            {
+                OrganizationName = sent,
+            });
+        ServerConnectionGateway gateway = new(Substitute.For<IKnownHostStore>(), (_, _) => socket, new FakeTimeProvider(), sessionVault: new InMemorySessionTokenVault());
+        PinnedServerEndpoint server = new() { HostKey = HostKey, WebSocketUrl = Url, ServerPublicKeyHex = ServerKey };
+
+        PasswordSignInOutcome outcome = await gateway.SignInWithPasswordAsync(server, "acme", "me@example.test", "pw").ConfigureAwait(true);
+
+        IWorkspaceSession session = outcome.Session!;
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.Equal(shown, session.Account.OrganizationName);
+            Assert.Equal("acme", session.Account.OrganizationSlug);
+        }
+    }
+
+    [Theory]
+    [InlineData("Trường Lê Lợi", "Trường Lê Lợi")]
+    [InlineData(null, "acme")]
+    public async Task RestoreLastSessionAsync_BeforeAnyConnection_ShowsTheStoredName_AndTheSlugForAnOlderEntry(string? stored, string shown)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        TaskCompletionSource<SessionAuthOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Guid logo = Guid.CreateVersion7();
+        IWorkspaceSession? restored = await this.RestoreAsync(gate, stored, logo).ConfigureAwait(true);
+
+        Assert.NotNull(restored);
+        await using (restored.ConfigureAwait(true))
+        {
+            Assert.Equal(shown, restored.Account.OrganizationName);
+            Assert.Equal(logo, restored.Account.OrganizationLogoObjectId);
+            _ = gate.TrySetCanceled();
+        }
+    }
+
     [Fact]
     public async Task RestoreLastSessionAsync_BeforeAuthentication_AccountIsNotOrganizationAdmin()
     {
@@ -161,7 +225,10 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         return socket;
     }
 
-    private async Task<IWorkspaceSession?> RestoreAsync(TaskCompletionSource<SessionAuthOutcome> gate)
+    private async Task<IWorkspaceSession?> RestoreAsync(
+        TaskCompletionSource<SessionAuthOutcome> gate,
+        string? organizationName = null,
+        Guid logoObjectId = default)
     {
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
         ISocketSession socket = NewSocket();
@@ -169,7 +236,11 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
             .Returns(_ => gate.Task);
         InMemorySessionTokenVault vault = new();
         SessionVaultKey key = SessionVaultKey.Create(ServerKey, "acme", s_member);
-        await vault.WriteAsync(new SessionVaultEntry(key, HostKey, Url, s_organization, "Tôi", "me@example.test", "stored-token", 1)).ConfigureAwait(true);
+        await vault.WriteAsync(new SessionVaultEntry(key, HostKey, Url, s_organization, "Tôi", "me@example.test", "stored-token", 1)
+        {
+            OrganizationName = organizationName,
+            OrganizationLogoObjectId = logoObjectId,
+        }).ConfigureAwait(true);
         IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
         _ = hosts.GetAsync(HostKey, Arg.Any<CancellationToken>())
             .Returns(new KnownHostRecord(HostKey, Url, ServerKey, DateTimeOffset.UnixEpoch));

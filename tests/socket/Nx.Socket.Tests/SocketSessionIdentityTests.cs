@@ -41,6 +41,7 @@ public sealed class SocketSessionIdentityTests
         Guid organization = Guid.NewGuid();
         Guid member = Guid.NewGuid();
         Guid device = Guid.NewGuid();
+        Guid logoObject = Guid.NewGuid();
         SessionPrincipalWire wire = new()
         {
             OrganizationId = organization,
@@ -50,10 +51,14 @@ public sealed class SocketSessionIdentityTests
             RoleSlugs = ["owner"],
             EffectivePermissions = ["a.b"],
             IsOrganizationAdmin = true,
+            OrganizationName = "Trường An",
+            OrganizationLogoObjectId = logoObject,
         };
 
-        (Guid o, Guid m, Guid d, string name, string[] roles, string[] perms, bool isAdmin) = DeviceSessionSocketClient.ReadPrincipal(wire);
+        (Guid o, Guid m, Guid d, string name, string[] roles, string[] perms, bool isAdmin, string organizationName, Guid logo) = DeviceSessionSocketClient.ReadPrincipal(wire);
         Assert.True(isAdmin);
+        Assert.Equal("Trường An", organizationName);
+        Assert.Equal(logoObject, logo);
         Assert.Equal(organization, o);
         Assert.Equal(member, m);
         Assert.Equal(device, d);
@@ -66,8 +71,10 @@ public sealed class SocketSessionIdentityTests
         Assert.Equal(["owner"], roles);
         Assert.Equal(["a.b"], perms);
 
-        (Guid o2, Guid m2, Guid d2, string name2, string[] roles2, string[] perms2, bool isAdmin2) = DeviceSessionSocketClient.ReadPrincipal(null);
+        (Guid o2, Guid m2, Guid d2, string name2, string[] roles2, string[] perms2, bool isAdmin2, string organizationName2, Guid logo2) = DeviceSessionSocketClient.ReadPrincipal(null);
         Assert.False(isAdmin2);
+        Assert.Equal(string.Empty, organizationName2);
+        Assert.Equal(Guid.Empty, logo2);
         Assert.Equal(Guid.Empty, o2);
         Assert.Equal(Guid.Empty, m2);
         Assert.Equal(Guid.Empty, d2);

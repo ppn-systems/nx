@@ -155,7 +155,7 @@ public sealed class IdentityHandlers
                 reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
                 reply.Failure = outcome.Failure;
                 reply.SessionToken = outcome.SessionToken;
-                reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
+                reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.OrganizationName, outcome.OrganizationLogoObjectId, bound.Permissions ?? EffectivePermissionSet.Empty);
                 reply.MustChangePassword = outcome.MustChangePassword;
                 reply.HomeNodeWebSocketUrl = outcome.HomeWebSocketUrl;
                 await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
@@ -269,7 +269,7 @@ public sealed class IdentityHandlers
                 reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
                 reply.Failure = outcome.Failure;
                 reply.RotatedSessionToken = rotatedToken;
-                reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, bound.Permissions ?? EffectivePermissionSet.Empty);
+                reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.OrganizationName, outcome.OrganizationLogoObjectId, bound.Permissions ?? EffectivePermissionSet.Empty);
                 await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
             }
             catch

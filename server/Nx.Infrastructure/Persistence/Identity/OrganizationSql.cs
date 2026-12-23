@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Identity;
 
 /// <summary>Organizations.</summary>
@@ -22,7 +24,7 @@ internal static class OrganizationSql
 
     public const string GetOrganizationById =
         """
-        SELECT id, slug, name, status, permission_epoch, home_websocket_url, created_at, chat_receipts_enabled
+        SELECT id, slug, name, status, permission_epoch, home_websocket_url, created_at, chat_receipts_enabled, logo_object_id
         FROM organization
         WHERE id = $1;
         """;
@@ -35,6 +37,50 @@ internal static class OrganizationSql
         RETURNING id;
         """;
 
+    public const string SetOrganizationName =
+        """
+        UPDATE organization
+        SET name = $2
+        WHERE id = $1 AND name <> $2
+        RETURNING name, logo_object_id;
+        """;
+
+    // Serializes the logo changes of one organization, so that every replaced object is queued exactly once.
+    public const string LockOrganizationProfile =
+        """
+        SELECT name, logo_object_id
+        FROM organization
+        WHERE id = $1
+        FOR NO KEY UPDATE;
+        """;
+
+    public const string SetOrganizationLogo =
+        """
+        UPDATE organization
+        SET logo_object_id = $2
+        WHERE id = $1;
+        """;
+
+    public const string LockCommittedLogoObject =
+        $"""
+        SELECT 1 FROM storage_object
+        WHERE organization_id = $1 AND id = $2
+          AND purpose = {StorageObjectPurposeOrganizationLogo} AND status = {StorageObjectStatusCommitted}
+        FOR UPDATE;
+        """;
+
+    // The replaced or removed logo goes to the physical deletion queue. $3 now.
+    public const string QueueLogoObjectDeletion =
+        $"""
+        UPDATE storage_object
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = $3,
+            purge_attempts = 0,
+            purge_next_attempt_at = $3
+        WHERE organization_id = $1 AND id = $2
+          AND purpose = {StorageObjectPurposeOrganizationLogo} AND status = {StorageObjectStatusCommitted};
+        """;
+
     public const string OrganizationExists =
         """
         SELECT 1 FROM organization WHERE id = $1;
@@ -42,7 +88,7 @@ internal static class OrganizationSql
 
     public const string GetOrganizationBySlug =
         """
-        SELECT id, slug, name, status, permission_epoch, home_websocket_url, created_at, chat_receipts_enabled
+        SELECT id, slug, name, status, permission_epoch, home_websocket_url, created_at, chat_receipts_enabled, logo_object_id
         FROM organization
         WHERE lower(slug) = lower($1)
         LIMIT 1;

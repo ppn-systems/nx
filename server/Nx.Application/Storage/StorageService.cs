@@ -101,6 +101,12 @@ public sealed class StorageService : IStorageService
             return new RequestObjectUploadOutcome { Status = OpStatus.Invalid };
         }
 
+        if (command.Purpose == StorageObjectPurpose.OrganizationLogo
+            && !context.Permissions.HasPermission(Permissions.OrganizationSettingsManage))
+        {
+            return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+        }
+
         // An omnichannel agent attaches images to customer replies without a room.
         bool roomless = command.Purpose == StorageObjectPurpose.ChatAttachment
             && (command.RoomId is null || command.RoomId.Value.IsEmpty)

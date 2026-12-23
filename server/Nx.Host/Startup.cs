@@ -48,7 +48,7 @@ internal static class Startup
         Func<IRealtimePublisher, IRoomPresenceNotifier, ChatServices>? chatFactory = null,
         Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null,
         Func<IRealtimePublisher, IOrganizationUnitService>? organizationUnitFactory = null,
-        Func<IOrganizationSettingsService>? organizationSettingsFactory = null,
+        Func<IOrganizationRealtimeNotifier, IOrganizationSettingsService>? organizationSettingsFactory = null,
         Func<IChannelFriendRequestService>? omniFriendRequestFactory = null,
         Func<IEgressProxyService>? omniProxyFactory = null,
         Action<OmnichannelNotifiers>? omniNotifiersCreated = null)
@@ -94,7 +94,7 @@ internal static class Startup
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(notifiers) : null;
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
         IOrganizationUnitService? organizationUnitService = organizationUnitFactory is not null ? organizationUnitFactory(realtimePublisher) : null;
-        IOrganizationSettingsService? organizationSettingsService = organizationSettingsFactory?.Invoke();
+        IOrganizationSettingsService? organizationSettingsService = organizationSettingsFactory?.Invoke(collaborators.Organization);
         IRoutingService? omniRoutingService = omniRoutingFactory is not null
             ? omniRoutingFactory(notifiers, new ConnectionRegistryAgentPresence(registry))
             : null;

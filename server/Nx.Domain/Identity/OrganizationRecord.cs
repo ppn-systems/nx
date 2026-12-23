@@ -39,4 +39,7 @@ public sealed record OrganizationRecord
     /// (no typing or receipt pushes, empty read-state replies). The member's own read cursor still advances.
     /// </summary>
     public bool ChatReceiptsEnabled { get; init; } = true;
+
+    /// <summary>Storage object of the organization logo, or <see langword="null"/> when there is none.</summary>
+    public StorageObjectId? LogoObjectId { get; init; }
 }
