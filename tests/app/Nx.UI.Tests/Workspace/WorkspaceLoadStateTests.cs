@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
@@ -21,8 +22,8 @@ using Xunit;
 namespace Nx.UI.Tests.Workspace;
 
 /// <summary>
-/// What the room opener and the room list loads remember between two awaits. Both need the panes of a workspace, so
-/// they are driven through one.
+/// What the parts of the workspace remember between two awaits and after dispose. They need the panes of a
+/// workspace, so they are driven through one.
 /// </summary>
 [SuppressMessage(
     "Reliability",
@@ -125,7 +126,7 @@ public sealed class WorkspaceLoadStateTests
         WorkspaceViewModel vm = this.Create(dispatcher);
         await vm.InitializeAsync().ConfigureAwait(true);
         dispatcher.RunAll();
-        ConversationRoomItem other = Room() with { RoomId = Guid.Parse("01930000-0000-7000-8000-00000000c002"), Title = "kênh hai" };
+        ConversationRoomItem other = OtherRoom();
         _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(1));
         _session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other);
         IReadOnlyList<ConversationLabelItem> labels = [new ConversationLabelItem { LabelId = Guid.Parse("01930000-0000-7000-8000-00000000d001"), Name = "nhãn" }];
@@ -139,11 +140,63 @@ public sealed class WorkspaceLoadStateTests
         Assert.Empty(vm.ConversationList.Labels.Items);
     }
 
-    private WorkspaceViewModel Create(IUIDispatcher? dispatcher = null)
+    [Fact]
+    public async Task AListAskedForAfterDispose_IsNotApplied()
+    {
+        TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> store = new();
+        _ = _session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(store.Task);
+        this.Serve([Room()]);
+        WorkspaceViewModel vm = this.Create();
+        Task loading = vm.InitializeAsync();
+
+        await vm.DisposeAsync().ConfigureAwait(true);
+        store.SetResult([]);
+        await loading.ConfigureAwait(true);
+
+        // Its token is new, so no cancellation stops it: only the closed workspace does.
+        _ = await _session.Received(1).LoadRoomsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Empty(vm.ConversationList.Conversations);
+    }
+
+    [Fact]
+    public async Task ASelectionStillQueuedAtDispose_OpensNoRoom()
+    {
+        this.Serve([Room(), OtherRoom()]);
+        QueuedUIDispatcher dispatcher = new();
+        WorkspaceViewModel vm = this.Create(dispatcher);
+        await vm.InitializeAsync().ConfigureAwait(true);
+        dispatcher.RunAll();
+        Guid open = vm.Room.ActiveRoomId;
+        vm.ConversationList.SelectedConversation = vm.ConversationList.Conversations.Single(c => c.RoomId != open);
+
+        await vm.DisposeAsync().ConfigureAwait(true);
+        dispatcher.RunAll();
+
+        Assert.Equal(open, vm.Room.ActiveRoomId);
+    }
+
+    [Fact]
+    public async Task ALanguageChangeAfterDispose_RepaintsNothing()
+    {
+        this.Serve([Room() with { Kind = ConversationKind.Direct }]);
+        LocalizationService localization = new() { Locale = AppLocale.Vietnamese };
+        WorkspaceViewModel vm = this.Create(localization: localization);
+        await vm.InitializeAsync().ConfigureAwait(true);
+        string subtitle = vm.Room.ActiveRoomSubtitle;
+        Assert.Equal(localization.Get("PresenceOffline"), subtitle);
+
+        await vm.DisposeAsync().ConfigureAwait(true);
+        localization.Locale = AppLocale.English;
+
+        Assert.NotEqual(subtitle, localization.Get("PresenceOffline"));
+        Assert.Equal(subtitle, vm.Room.ActiveRoomSubtitle);
+    }
+
+    private WorkspaceViewModel Create(IUIDispatcher? dispatcher = null, LocalizationService? localization = null)
         => new(
             _session,
             dispatcher ?? new SynchronousUIDispatcher(),
-            new LocalizationService(),
+            localization ?? new LocalizationService(),
             new InMemoryFilePickerService(),
             clipboardTextProvider: () =>
             {
@@ -166,6 +219,9 @@ public sealed class WorkspaceLoadStateTests
             Title = "kênh một",
             LastSeq = 1,
         };
+
+    private static ConversationRoomItem OtherRoom()
+        => Room() with { RoomId = Guid.Parse("01930000-0000-7000-8000-00000000c002"), Title = "kênh hai" };
 
     private static ChatMessageItem Message(long seq)
         => new()

@@ -399,8 +399,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         _disposed = true;
-        _roomList.Dispose();
         _connection.Dispose();
+        _roomList.Dispose();
         _opener.Dispose();
         _rateLimit?.Dispose();
         this.RemovedRoomNotice.Dispose();
