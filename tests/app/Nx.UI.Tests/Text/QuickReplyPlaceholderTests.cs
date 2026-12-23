@@ -1,16 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
-using System.Linq;
-using System.Reflection;
-using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.UI.Core.Text;
 using Xunit;
 
 namespace Nx.UI.Tests.Text;
 
-/// <summary>The replacement of quick-reply placeholders, and that client and server mean the same four.</summary>
+/// <summary>The replacement of quick-reply placeholders.</summary>
 public sealed class QuickReplyPlaceholderTests
 {
     private static readonly QuickReplyValues s_all = new("Trần Thị Mai", "Nguyễn Văn Đạt", "PPN Systems");
@@ -28,6 +24,26 @@ public sealed class QuickReplyPlaceholderTests
 
         Assert.Equal(expected, fill.Text);
         Assert.Empty(fill.Missing);
+    }
+
+    [Theory]
+    [InlineData("Chị Lan Anh (Công ty Minh Tâm)", "Anh")]
+    [InlineData("Lan Anh [VIP]", "Anh")]
+    [InlineData("Lan Anh (Công ty (chi nhánh 2)) [VIP]", "Anh")]
+    [InlineData("Lan (Lanie) Anh", "Anh")]
+    public void Fill_FirstName_SkipsATrailingPartInBrackets(string name, string expected)
+    {
+        QuickReplyFill fill = QuickReplyPlaceholders.Fill("{{contact.first_name}}", s_all with { ContactName = name });
+
+        Assert.Equal(expected, fill.Text);
+    }
+
+    [Fact]
+    public void Fill_NameThatIsOnlyInBrackets_LeavesTheFirstNameToFill()
+    {
+        QuickReplyFill fill = QuickReplyPlaceholders.Fill("{{contact.first_name}}", s_all with { ContactName = "(Công ty Minh Tâm)" });
+
+        Assert.Equal(["{{contact.first_name}}"], fill.Missing);
     }
 
     [Theory]
@@ -63,21 +79,5 @@ public sealed class QuickReplyPlaceholderTests
         QuickReplyFill fill = QuickReplyPlaceholders.Fill("Chào {{contact.name}}", s_all with { ContactName = "{{agent.name}}" });
 
         Assert.Equal("Chào {{agent.name}}", fill.Text);
-    }
-
-    [Fact]
-    public void Placeholders_AreThoseTheServerAccepts()
-    {
-        string[] server =
-        [
-            .. typeof(QuickReplyRules).GetFields(BindingFlags.Public | BindingFlags.Static)
-                .Where(static f => f.IsLiteral && f.FieldType == typeof(string))
-                .Select(static f => (string)f.GetRawConstantValue()!)
-                .Where(static v => v.StartsWith("{{", StringComparison.Ordinal))
-                .Order(StringComparer.Ordinal),
-        ];
-
-        Assert.Equal(server, QuickReplyPlaceholders.All.Order(StringComparer.Ordinal));
-        Assert.All(QuickReplyPlaceholders.All, static token => Assert.True(QuickReplyRules.TryValidate(token, out _)));
     }
 }

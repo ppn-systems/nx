@@ -30,7 +30,7 @@ public sealed class QuickReplyExpansionTests
         => WithCustomerAsync(async (ws, session, zalo, facebook) =>
         {
             QuickReplyEntryViewModel entry = Show(ws);
-            Assert.StartsWith("Chào Tâm),", entry.Preview, StringComparison.Ordinal);
+            Assert.StartsWith("Chào Anh,", entry.Preview, StringComparison.Ordinal);
 
             // The list stays as it was built while the agent opens another conversation.
             await ws.SelectRoomAsync(facebook).ConfigureAwait(true);

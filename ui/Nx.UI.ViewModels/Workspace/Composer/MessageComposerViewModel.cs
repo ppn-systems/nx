@@ -161,6 +161,15 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Raised while the input is still shown and about to be removed, so the View ends a composition into it.</summary>
     public event Action? ComposerClosing;
 
+    /// <summary>Raised after the composer took the text of another conversation: the input's caret goes to its end.</summary>
+    public event Action? ConversationRestored;
+
+    internal void NotifyConversationRestored()
+    {
+        this.ComposerCaretIndex = int.MaxValue;
+        this.ConversationRestored?.Invoke();
+    }
+
     /// <summary>Raised when the View should focus the composer input and move the caret to the end.</summary>
     public event Action? FocusComposerRequested;
 

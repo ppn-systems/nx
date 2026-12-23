@@ -164,6 +164,7 @@ public sealed partial class ComposerInputView : UserControl
             _attachedVm.MessageComposer.Formatting.ApplyTextFormatRequested -= this.OnApplyTextFormatRequested;
             _attachedVm.MessageComposer.TextInsertionStarting -= this.CommitComposition;
             _attachedVm.MessageComposer.TextInsertionRequested -= this.OnTextInsertionRequested;
+            _attachedVm.MessageComposer.ConversationRestored -= this.OnConversationRestored;
         }
 
         _attachedPicker?.IsComposing = false;
@@ -180,6 +181,7 @@ public sealed partial class ComposerInputView : UserControl
             _attachedVm.MessageComposer.Formatting.ApplyTextFormatRequested += this.OnApplyTextFormatRequested;
             _attachedVm.MessageComposer.TextInsertionStarting += this.CommitComposition;
             _attachedVm.MessageComposer.TextInsertionRequested += this.OnTextInsertionRequested;
+            _attachedVm.MessageComposer.ConversationRestored += this.OnConversationRestored;
         }
     }
 
@@ -189,6 +191,15 @@ public sealed partial class ComposerInputView : UserControl
             _ = ComposerInput.Focus();
             ComposerInput.CaretIndex = ComposerInput.Text?.Length ?? 0;
         }, DispatcherPriority.Input);
+
+    // The selection is collapsed too: what was marked in the other conversation's text means nothing in this one.
+    private void OnConversationRestored()
+    {
+        int end = ComposerInput.Text?.Length ?? 0;
+        ComposerInput.CaretIndex = end;
+        ComposerInput.SelectionStart = end;
+        ComposerInput.SelectionEnd = end;
+    }
 
     // Through the text box's own editing, so the caret ends up behind the text and Undo takes it out again.
     private void OnTextInsertionRequested(ComposerInsertion insertion)

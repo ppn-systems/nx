@@ -233,6 +233,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         this.QuickReplyShortcutInput = string.Empty;
         this.QuickReplyTitleInput = string.Empty;
         this.QuickReplyContentInput = string.Empty;
+        this.EditorLoaded?.Invoke();
         this.IsQuickReplyEditorOpen = true;
     }
 
@@ -316,6 +317,9 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         this.OnPropertyChanged(nameof(this.HasFilteredQuickReplies));
     }
 
+    /// <summary>Raised after the editor took another reply's text: the input's caret goes to its end.</summary>
+    public event Action? EditorLoaded;
+
     private void EditQuickReplyCore(QuickReplyTemplate template)
     {
         if (!_canHandle() || !this.CanWriteQuickReplyScope(template.Scope))
@@ -331,6 +335,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         this.QuickReplyShortcutInput = template.Shortcut;
         this.QuickReplyTitleInput = template.Title;
         this.QuickReplyContentInput = template.Content;
+        this.EditorLoaded?.Invoke();
         this.IsQuickReplyEditorOpen = true;
     }
 

@@ -27,7 +27,7 @@ public static class QuickReplyPlaceholders
     /// <summary>The customer's name.</summary>
     public const string ContactName = "{{contact.name}}";
 
-    /// <summary>The last word of the customer's name.</summary>
+    /// <summary>The last word of the customer's name, not counting a trailing part in brackets.</summary>
     public const string ContactFirstName = "{{contact.first_name}}";
 
     /// <summary>The signed-in member's name.</summary>
@@ -121,10 +121,40 @@ public static class QuickReplyPlaceholders
     private static string? ValueOf(string token, QuickReplyValues values) => token switch
     {
         ContactName => Usable(values.ContactName),
-        ContactFirstName => Usable(LastWord(Usable(values.ContactName))),
+        ContactFirstName => Usable(LastWord(WithoutTrailingBrackets(Usable(values.ContactName)))),
         AgentName => Usable(values.AgentName),
         _ => Usable(values.AccountName),
     };
+
+    // What is in brackets after a name, a company for example, is a note about the person and not part of the name.
+    private static string? WithoutTrailingBrackets(string? name)
+    {
+        string rest = name ?? string.Empty;
+        while (rest.Length > 0 && rest[^1] is ')' or ']')
+        {
+            char close = rest[^1];
+            char open = close == ')' ? '(' : '[';
+            int depth = 0;
+            int i = rest.Length - 1;
+            for (; i >= 0; i--)
+            {
+                depth += rest[i] == close ? 1 : rest[i] == open ? -1 : 0;
+                if (depth == 0)
+                {
+                    break;
+                }
+            }
+
+            if (i < 0)
+            {
+                break;
+            }
+
+            rest = rest[..i].TrimEnd();
+        }
+
+        return rest;
+    }
 
     private static string? LastWord(string? name)
     {

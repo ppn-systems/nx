@@ -89,6 +89,66 @@ public sealed class QuickReplyInsertionHeadlessTests
             return Task.CompletedTask;
         });
 
+    [Theory]
+    [InlineData(0, 8)]
+    [InlineData(30, 30)]
+    public Task ACaretLeftInAnotherConversation_DoesNotTouchTheRestoredDraft(int start, int end)
+        => RunAsync(async host =>
+        {
+            const string Draft = "Bản nháp của khách B đang viết dở";
+            WorkspaceViewModel ws = host.Workspace;
+            Guid a = ws.Room.ActiveRoomId;
+            Guid b = ws.ConversationList.Conversations.First(c => c.RoomId != a).RoomId;
+            await ws.SelectRoomAsync(b).ConfigureAwait(true);
+            _ = Type(host, Draft, 0, 0);
+            await ws.SelectRoomAsync(a).ConfigureAwait(true);
+            host.Pump();
+            _ = Type(host, "Em gửi anh bảng giá của tuần này ạ", start, end);
+            FocusElsewhere(host);
+
+            await ws.SelectRoomAsync(b).ConfigureAwait(true);
+            host.Pump();
+            Show(host, new QuickReplyTemplate("/a", "A", "[TRA LOI]")).InsertCommand.Execute(null);
+            host.Pump();
+
+            Assert.Equal(Draft + "[TRA LOI]", host.Find<TextBox>("ComposerInput").Text);
+        });
+
+    [Fact]
+    public Task ASelectionLeftInOneReply_DoesNotTouchTheNextOneEdited()
+        => RunAsync(host =>
+        {
+            QuickReplyLibraryViewModel library = host.Workspace.MessageComposer.QuickReplyLibrary;
+            library.Rebuild([new QuickReplyTemplate("/a", "A", "Câu trả lời thứ nhất"), new QuickReplyTemplate("/b", "B", "Câu trả lời thứ hai, dài hơn")]);
+            QuickReplyFlyoutView view = new() { DataContext = host.Workspace };
+            Window window = HeadlessWindows.Track(new Window { Width = 400, Height = 700, Content = view });
+            window.Show();
+            try
+            {
+                library.QuickReplyEntries[0].EditCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(static b => b.Name == "QuickReplyContentBox");
+                _ = box.Focus();
+                box.CaretIndex = 8;
+                box.SelectionStart = 0;
+                box.SelectionEnd = 8;
+
+                library.QuickReplyEntries[1].EditCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                view.GetVisualDescendants().OfType<Button>().First(static b => b.Tag is string)
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal("Câu trả lời thứ hai, dài hơn{{contact.name}}", library.QuickReplyContentInput);
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return Task.CompletedTask;
+        });
+
     [Fact]
     public Task TheEditor_InsertsAPlaceholderAtItsCaret()
         => RunAsync(host =>
