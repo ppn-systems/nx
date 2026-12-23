@@ -84,6 +84,60 @@ public sealed class UnreadCountStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Hide_WhileARecallOfTheMessageIsInFlight_DoesNotDeadlock()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("undead", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        MessageId message = await this.SendAsync(organization, room, members[0], mentions: [members[1]]).ConfigureAwait(true);
+
+        NpgsqlConnection recaller = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = recaller.ConfigureAwait(true);
+        NpgsqlTransaction recall = await recaller.BeginTransactionAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable transaction = recall.ConfigureAwait(true);
+
+        // A recall's locks in its order: the message first, the rows of the members it mentioned later.
+        await LockAsync("SELECT 1 FROM message WHERE organization_id = $1 AND id = $2 FOR UPDATE", message.Value).ConfigureAwait(true);
+
+        Task<HistoryHideOutcome> hide = Task.Run(() => _preferences.HideMessageForMemberAsync(organization, room, members[1], message, _db.Now));
+
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
+        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)
+        {
+            limit.Token.ThrowIfCancellationRequested();
+            Assert.False(hide.IsCompleted);
+            await Task.Yield();
+        }
+
+        await LockAsync("SELECT 1 FROM room_member WHERE organization_id = $1 AND member_id = $2 FOR UPDATE", members[1].Value).ConfigureAwait(true);
+        await recall.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(HistoryHideOutcome.Changed, await hide.ConfigureAwait(true));
+
+        async Task LockAsync(string sql, Guid id)
+        {
+            using NpgsqlCommand command = new(sql, recaller, recall);
+            _ = command.Parameters.AddWithValue(organization.Value);
+            _ = command.Parameters.AddWithValue(id);
+            _ = await command.ExecuteScalarAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Hide_MessageOfAnotherRoomOrByANonMember_IsNotFound()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("unfound", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        RoomId other = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0]]).ConfigureAwait(true);
+        MessageId inRoom = await this.SendAsync(organization, room, members[0]).ConfigureAwait(true);
+        MessageId elsewhere = await this.SendAsync(organization, other, members[0]).ConfigureAwait(true);
+
+        Assert.Equal(HistoryHideOutcome.NotFound, await _preferences.HideMessageForMemberAsync(organization, room, members[1], elsewhere, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.NotFound, await _preferences.HideMessageForMemberAsync(organization, other, members[1], elsewhere, _db.Now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.NotFound, await _preferences.HideMessageForMemberAsync(organization, room, MemberId.NewVersion7(), inRoom, _db.Now).ConfigureAwait(true));
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_hidden WHERE organization_id = $1", organization.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task HiddenMessages_LeaveTheListCounts_ForThatMemberOnly()
     {
         Scenario s = await this.SeedScenarioAsync("unlist").ConfigureAwait(true);

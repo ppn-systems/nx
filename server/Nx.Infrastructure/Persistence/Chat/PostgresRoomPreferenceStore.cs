@@ -96,7 +96,10 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            _ = AddLockMember(session, organizationId, roomId, memberId);
+            NpgsqlBatchCommand lockMember = session.CreateFirstCommand(RoomPreferenceSql.LockRoomMember);
+            _ = lockMember.Parameters.AddWithValue(organizationId.Value);
+            _ = lockMember.Parameters.AddWithValue(roomId.Value);
+            _ = lockMember.Parameters.AddWithValue(memberId.Value);
             NpgsqlBatchCommand clear = session.AddToFirstBatch(RoomPreferenceSql.ClearRoomHistory);
             _ = clear.Parameters.AddWithValue(organizationId.Value);
             _ = clear.Parameters.AddWithValue(roomId.Value);
@@ -137,10 +140,24 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            _ = AddLockMember(session, organizationId, roomId, memberId);
-            if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is null)
+            // The message before the member's row, the order of a recall; both locks share the first round trip.
+            NpgsqlBatchCommand lockMessage = session.CreateFirstCommand(RoomPreferenceSql.LockMessageForHide);
+            _ = lockMessage.Parameters.AddWithValue(organizationId.Value);
+            _ = lockMessage.Parameters.AddWithValue(roomId.Value);
+            _ = lockMessage.Parameters.AddWithValue(messageId.Value);
+            NpgsqlBatchCommand lockMember = session.AddToFirstBatch(RoomPreferenceSql.LockRoomMember);
+            _ = lockMember.Parameters.AddWithValue(organizationId.Value);
+            _ = lockMember.Parameters.AddWithValue(roomId.Value);
+            _ = lockMember.Parameters.AddWithValue(memberId.Value);
+
+            NpgsqlDataReader locks = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (locks.ConfigureAwait(false))
             {
-                return HistoryHideOutcome.NotFound;
+                // The member's row is the second result; without it the caller is not in the room.
+                if (!await locks.NextResultAsync(ct).ConfigureAwait(false) || !await locks.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return HistoryHideOutcome.NotFound;
+                }
             }
 
             using NpgsqlCommand hide = new(RoomPreferenceSql.HideMessageForMember, session.Connection, session.Transaction);
@@ -154,20 +171,6 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             await session.CommitAsync(ct).ConfigureAwait(false);
             return OutcomeOf(scalar);
         }
-    }
-
-    // Starts the first batch with the lock of the member's row, which returns the cleared position it holds.
-    private static NpgsqlBatchCommand AddLockMember(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        RoomId roomId,
-        MemberId memberId)
-    {
-        NpgsqlBatchCommand first = session.CreateFirstCommand(RoomPreferenceSql.LockRoomMember);
-        _ = first.Parameters.AddWithValue(organizationId.Value);
-        _ = first.Parameters.AddWithValue(roomId.Value);
-        _ = first.Parameters.AddWithValue(memberId.Value);
-        return first;
     }
 
     // No row: no such message in the room. Otherwise the row says whether this call changed something.

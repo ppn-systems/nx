@@ -29,12 +29,21 @@ internal static class RoomPreferenceSql
     // a count inside the statement that waits for this row would miss it. No row for a non-member.
     // Mark-read and clear take this row first and lock no other row after it, so they cannot deadlock with a send (room,
     // message, member rows), a recall (room, message, member rows in key order) or the retention purge (which never waits for a
-    // member row).
+    // member row). Hide also needs the message row, which the foreign key of message_hidden locks FOR KEY SHARE and a recall
+    // holds FOR UPDATE before it locks member rows; so hide takes it first (LockMessageForHide): message, then member row.
     internal const string LockRoomMember = """
         SELECT cleared_before_seq
         FROM room_member
         WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
         FOR UPDATE;
+        """;
+
+    // Run before LockRoomMember, with the lock the foreign key would take later. No row when the message is not in the room.
+    internal const string LockMessageForHide = """
+        SELECT id
+        FROM message
+        WHERE organization_id = $1 AND room_id = $2 AND id = $3
+        FOR KEY SHARE;
         """;
 
     // Run after LockRoomMember. $4 is the cleared position that is being written.
@@ -50,7 +59,7 @@ internal static class RoomPreferenceSql
         WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id = $3;
         """;
 
-    // Run after LockRoomMember. One row when the message is in the room: whether this call hid it.
+    // Run after LockMessageForHide and LockRoomMember. One row when the message is in the room: whether this call hid it.
     internal const string HideMessageForMember = $"""
         WITH target AS (
             SELECT m.organization_id, m.room_id, m.id
