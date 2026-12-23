@@ -57,6 +57,7 @@ jobs:
       FACEBOOK_APP_SECRET_PREVIOUS: ${{ secrets.FACEBOOK_APP_SECRET_PREVIOUS }}
       FACEBOOK_VERIFY_TOKEN: ${{ secrets.FACEBOOK_VERIFY_TOKEN }}
       NX_PAGE_TOKEN_KEY: ${{ secrets.NX_PAGE_TOKEN_KEY }}
+      NX_CHANNEL_PROXY_KEY: ${{ secrets.NX_CHANNEL_PROXY_KEY }}
       FCM_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON_B64 }}
       APNS_AUTH_KEY_P8_B64: ${{ secrets.APNS_AUTH_KEY_P8_B64 }}
       WNS_CLIENT_SECRET: ${{ secrets.WNS_CLIENT_SECRET }}
@@ -185,6 +186,14 @@ jobs:
               echo "::error::NX_PAGE_TOKEN_KEY is invalid"; bad=1
             elif [ -n "${NX_OMNI_SECRET_KEY:-}" ] && [ "$NX_PAGE_TOKEN_KEY" = "$NX_OMNI_SECRET_KEY" ]; then
               echo "::error::NX_PAGE_TOKEN_KEY must differ from NX_OMNI_SECRET_KEY"; bad=1
+            fi
+          fi
+          if [ -n "${NX_CHANNEL_PROXY_KEY:-}" ]; then
+            key_re='^[A-Za-z0-9+/]{43}=$'
+            if [[ $NX_CHANNEL_PROXY_KEY == *$'\n'* || $NX_CHANNEL_PROXY_KEY == *$'\r'* || ! $NX_CHANNEL_PROXY_KEY =~ $key_re ]]; then
+              echo "::error::NX_CHANNEL_PROXY_KEY is invalid"; bad=1
+            elif [ "$NX_CHANNEL_PROXY_KEY" = "${NX_OMNI_SECRET_KEY:-}" ] || [ "$NX_CHANNEL_PROXY_KEY" = "${NX_PAGE_TOKEN_KEY:-}" ]; then
+              echo "::error::NX_CHANNEL_PROXY_KEY must differ from NX_OMNI_SECRET_KEY and NX_PAGE_TOKEN_KEY"; bad=1
             fi
           fi
           exit "$bad"

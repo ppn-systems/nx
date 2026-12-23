@@ -7,7 +7,8 @@ namespace Nx.Domain.Identity;
 /// <param name="Status">
 /// <see cref="MemberMutationStatus.Applied"/> (roles, summary and audit row committed; <paramref name="PermissionEpoch"/> is the new epoch),
 /// <see cref="MemberMutationStatus.NotFound"/> (the target does not exist in the organization; nothing written),
-/// <see cref="MemberMutationStatus.Stale"/> (the stored grants are not the ones the change was based on; nothing written) or
+/// <see cref="MemberMutationStatus.Stale"/> (the stored grants are not the ones the change was based on; nothing written),
+/// <see cref="MemberMutationStatus.CatalogChanged"/> (the role catalog is not the one the change was decided on; nothing written) or
 /// <see cref="MemberMutationStatus.Conflict"/> (the change would remove the last active owner; nothing written).
 /// </param>
 /// <param name="PermissionEpoch">The new <c>permission_epoch</c> when applied; <c>0</c> otherwise.</param>

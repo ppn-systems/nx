@@ -35,6 +35,7 @@ internal static class OmnichannelComposition
         {
             Registry = new PostgresChannelRegistryStore(dataSource),
             Accounts = new PostgresChannelAccountStore(dataSource),
+            Proxies = new PostgresEgressProxyStore(dataSource),
             Commands = new PostgresConnectorCommandStore(dataSource),
             InboundEvents = new PostgresInboundEventStore(dataSource),
             InboundMessages = new PostgresInboundMessageStore(dataSource),
@@ -95,6 +96,52 @@ internal static class OmnichannelComposition
         return null;
     }
 
+    private static readonly Action<ILogger, Exception?> s_channelProxyKeyMalformed = LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(2235, "ChannelProxyKeyMalformed"),
+        "NX_CHANNEL_PROXY_KEY is set but is not the base64 of exactly 32 bytes: proxy credentials cannot be saved.");
+
+    private static readonly Action<ILogger, Exception?> s_channelProxyKeyMissing = LoggerMessage.Define(
+        LogLevel.Information,
+        new EventId(2236, "ChannelProxyKeyMissing"),
+        "NX_CHANNEL_PROXY_KEY is not set: proxy credentials cannot be saved; a proxy without credentials still works.");
+
+    /// <summary>
+    /// Builds the proxy credential protector from the base64 master key. Returns <see langword="null"/> when the key is
+    /// absent or malformed and logs that once, without the value.
+    /// </summary>
+    internal static IProxyCredentialProtector? CreateProxyCredentialProtector(string? base64Key, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        if (string.IsNullOrWhiteSpace(base64Key))
+        {
+            s_channelProxyKeyMissing(logger, null);
+            return null;
+        }
+
+        if (ChaChaProxyCredentialProtector.TryCreate(base64Key, out ChaChaProxyCredentialProtector? protector))
+        {
+            return protector;
+        }
+
+        s_channelProxyKeyMalformed(logger, null);
+        return null;
+    }
+
+    /// <summary>Creates the egress proxy service.</summary>
+    internal static EgressProxyService CreateEgressProxyService(
+        OmnichannelStores stores,
+        RoutingStores routing,
+        IMemberDirectoryReader memberDirectory,
+        IProxyCredentialProtector? protector,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(stores);
+        ArgumentNullException.ThrowIfNull(routing);
+        CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing.Settings);
+        return new EgressProxyService(stores.Proxies, stores.Accounts, protector, guard, time);
+    }
+
     /// <summary>Creates the omnichannel service facade and its injected collaborator graph from the store ports they use.</summary>
     internal static OmnichannelService CreateOmnichannelService(
         OmnichannelStores stores,
@@ -112,7 +159,7 @@ internal static class OmnichannelComposition
         CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing.Settings);
         ConversationEventPublisher publisher = new(stores.Conversations, realtime, logger);
 
-        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, tokenAccountStore);
+        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, tokenAccountStore, stores.Proxies);
         AccessTokenAccountService tokenAccounts = new(stores.Accounts, tokenAccountStore, pageTokens, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
         ConversationHistoryService history = new(stores.Conversations, stores.Messages, stores.Accounts, stores.Commands, guard, time);

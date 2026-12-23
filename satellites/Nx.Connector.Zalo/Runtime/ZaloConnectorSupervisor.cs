@@ -37,6 +37,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly ZaloCommandProcessor _commands;
     private readonly ZaloOutboundSender _sender;
     private readonly IZaloLeaseManager _leases;
+    private readonly IEgressProxyStore? _proxies;
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -60,7 +61,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         TimeProvider time,
         ILogger logger,
         ZaloConversationMarkerFlusher? markers,
-        ZaloConversationMarkerPuller? puller)
+        ZaloConversationMarkerPuller? puller,
+        IEgressProxyStore? proxies = null)
     {
         if ((markers is null) != (puller is null))
         {
@@ -74,6 +76,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _commands = commands;
         _sender = sender;
         _leases = leases;
+        _proxies = proxies;
         _sweepInterval = sweepInterval;
         _time = time;
         _logger = logger;
@@ -207,6 +210,9 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
         }
 
+        Dictionary<OrganizationId, IReadOnlyDictionary<Guid, EgressProxyBinding>> bindings = await this.ReadProxyBindingsAsync(registered, ct).ConfigureAwait(false);
+        await this.RestartChangedProxiesAsync(registered, bindings, ct).ConfigureAwait(false);
+
         if (unmanaged.Count == 0)
         {
             return;
@@ -232,7 +238,11 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
                 ChannelAccountRecord? account = outcome.Record;
                 if (account is { State: ChannelAccountState.Active or ChannelAccountState.Degraded or ChannelAccountState.Connecting })
                 {
-                    _ = await _registry.ResumeAsync(organizationId, accountId, ct).ConfigureAwait(false);
+                    EgressProxyBinding? proxy = bindings.TryGetValue(organizationId, out IReadOnlyDictionary<Guid, EgressProxyBinding>? assigned)
+                        && assigned.TryGetValue(accountId, out EgressProxyBinding binding)
+                            ? binding
+                            : null;
+                    _ = await _registry.ResumeAsync(organizationId, accountId, ct, proxy).ConfigureAwait(false);
                 }
                 else if (account is { State: ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled })
                 {
@@ -243,6 +253,66 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 _logger.SweepItemFailed("restore", ex.GetType().Name);
+            }
+        }
+    }
+
+    private async Task<Dictionary<OrganizationId, IReadOnlyDictionary<Guid, EgressProxyBinding>>> ReadProxyBindingsAsync(
+        IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered,
+        CancellationToken ct)
+    {
+        Dictionary<OrganizationId, IReadOnlyDictionary<Guid, EgressProxyBinding>> bindings = [];
+        if (_proxies is null)
+        {
+            return bindings;
+        }
+
+        foreach ((OrganizationId organizationId, _) in registered)
+        {
+            if (bindings.ContainsKey(organizationId))
+            {
+                continue;
+            }
+
+            try
+            {
+                bindings[organizationId] = await _proxies.ListProxyBindingsAsync(organizationId, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                _logger.SweepItemFailed("proxies", ex.GetType().Name);
+            }
+        }
+
+        return bindings;
+    }
+
+    // The assignment and the proxy's revision are compared, not a command: a rename or a check result changes neither.
+    private async Task RestartChangedProxiesAsync(
+        IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered,
+        Dictionary<OrganizationId, IReadOnlyDictionary<Guid, EgressProxyBinding>> bindings,
+        CancellationToken ct)
+    {
+        foreach ((OrganizationId organizationId, Guid accountId) in registered)
+        {
+            if (_registry.AppliedProxy(accountId) is not { } applied
+                || !bindings.TryGetValue(organizationId, out IReadOnlyDictionary<Guid, EgressProxyBinding>? assigned)
+                || !assigned.TryGetValue(accountId, out EgressProxyBinding current)
+                || current == applied)
+            {
+                continue;
+            }
+
+            try
+            {
+                // No job may meet the account between its two sessions: stop claiming, let the running pass finish.
+                _registry.Retire(accountId);
+                await _sender.WaitForPassAsync(accountId, ct).ConfigureAwait(false);
+                await _registry.RestartForProxyAsync(organizationId, accountId, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                _logger.SweepItemFailed("proxies", ex.GetType().Name);
             }
         }
     }

@@ -26,6 +26,7 @@ public sealed record ChannelCapabilities
     /// <param name="replyWindow">
     /// How long after the customer's last message the provider accepts a normal reply, or <see langword="null"/> when it has no such limit.
     /// </param>
+    /// <param name="egressProxy">Whether the connector of the platform can send its traffic through a proxy of the account.</param>
     /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive, or <paramref name="replyWindow"/> is.</exception>
@@ -42,7 +43,8 @@ public sealed record ChannelCapabilities
         ChannelHistoryPaging historyPaging,
         ExternalAccountIdFormat externalAccountIdFormat,
         bool unofficialInterface,
-        TimeSpan? replyWindow = null)
+        TimeSpan? replyWindow = null,
+        bool egressProxy = false)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         if (maxTextChars is int cap && cap <= 0)
@@ -83,6 +85,7 @@ public sealed record ChannelCapabilities
         this.ExternalAccountIdFormat = externalAccountIdFormat;
         this.UnofficialInterface = unofficialInterface;
         this.ReplyWindow = replyWindow;
+        this.EgressProxy = egressProxy;
     }
 
     /// <summary>Gets the platform.</summary>
@@ -125,6 +128,9 @@ public sealed record ChannelCapabilities
     /// Gets how long after the customer's last message a normal reply is accepted, or <see langword="null"/> when the platform has no such limit.
     /// </summary>
     public TimeSpan? ReplyWindow { get; }
+
+    /// <summary>Gets a value indicating whether an account of the platform may be given an egress proxy.</summary>
+    public bool EgressProxy { get; }
 
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>

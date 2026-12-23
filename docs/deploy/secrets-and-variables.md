@@ -59,6 +59,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
 | `NX_PAGE_TOKEN_KEY` | Secret | Optional (cần cho connector `messenger`) | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
+| `NX_CHANNEL_PROXY_KEY` | Secret | Optional (proxy có user và mật khẩu) | host, connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY` và `NX_PAGE_TOKEN_KEY`; đổi hoặc mất khóa thì phải nhập lại mật khẩu từng proxy | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Optional (push FCM) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Optional (push APNs) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Optional (push WNS) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -159,6 +160,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FACEBOOK_APP_SECRET_PREVIOUS` | Secret | Optional (omnichannel) | sidecar | Bí mật cũ giữ trong lúc xoay vòng; xóa sau khi Meta đã chuyển sang bí mật mới | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Optional (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
 | `NX_PAGE_TOKEN_KEY` | Secret | Optional (cần cho connector `messenger`) | host, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY`; đổi khóa thì token Page đã lưu không đọc được, phải kết nối lại từng Page | base64 44 ký tự |
+| `NX_CHANNEL_PROXY_KEY` | Secret | Optional (proxy có user và mật khẩu) | host, connector-zalo | `openssl rand -base64 32` (32 byte ngẫu nhiên); khác `NX_OMNI_SECRET_KEY` và `NX_PAGE_TOKEN_KEY`; đổi hoặc mất khóa thì phải nhập lại mật khẩu từng proxy | base64 44 ký tự |
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Optional (push FCM) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Optional (push APNs) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Optional (push WNS) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
@@ -169,6 +171,17 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_BACKUP_S3_SECRET_KEY` | Secret | Optional (khuyến nghị mạnh trên production) | db-backup | Cùng bước tạo access key sao lưu; khác `NX_S3_SECRET_KEY` | chuỗi 64 hex |
 
 > `NX_PAGE_TOKEN_KEY` được tạo một lần cho mỗi GitHub Environment (staging và production dùng khóa khác nhau) và phải được sao lưu cùng các secret khác; mất khóa thì token Page đã lưu không đọc được và phải kết nối lại từng Page.
+
+### Proxy riêng cho từng tài khoản kênh
+
+Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện chỉ Zalo cá nhân) một proxy HTTP hoặc SOCKS5. Việc đăng nhập QR và bộ lắng nghe của tài khoản đó chỉ đi qua proxy; proxy hỏng, thiếu, không đọc được hoặc phân giải ra địa chỉ nội bộ thì tài khoản chuyển sang trạng thái `proxy_unavailable` và **không bao giờ kết nối thẳng**. Địa chỉ proxy phải là địa chỉ công khai: proxy trong mạng riêng chưa được hỗ trợ.
+
+- Một lần tra DNS thất bại hoặc quá hạn khi đang chạy thì vẫn dùng địa chỉ đã kiểm tra gần nhất; hai lần liên tiếp, hoặc một địa chỉ nội bộ, thì dừng kết nối.
+- Tin nhắn gửi đi khi proxy không mở được đường tới Zalo (chưa gửi gì) được thử lại theo lịch thường; khi đường đã mở mà lỗi thì không gửi lại (`send_outcome_unknown`).
+
+- **Tải media (ảnh, video, tệp) vẫn đi thẳng từ server**, không qua proxy.
+- `NX_CHANNEL_PROXY_KEY` mã hóa user và mật khẩu proxy. Không có khóa, proxy không cần mật khẩu vẫn dùng được, còn việc lưu proxy có mật khẩu bị từ chối. Khóa thiếu hoặc sai định dạng chỉ ghi log, tiến trình vẫn khởi động.
+- Sao lưu khóa cùng các secret khác. Mất hoặc đổi khóa thì phải nhập lại mật khẩu của từng proxy.
 
 ### Variables
 

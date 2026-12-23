@@ -28,7 +28,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     [
         "relogin", "disconnected", "listener_stopped", "listener_failed", "session_unreadable",
         "session_expired", "connect_failed", "reconnecting", "duplicate_connection",
-        "auth_expired", "page_token_missing", "page_token_unreadable",
+        "auth_expired", "page_token_missing", "page_token_unreadable", "proxy_unavailable",
     ];
 
     private readonly ScreenCommand _command = new();

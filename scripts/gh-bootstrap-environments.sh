@@ -25,6 +25,7 @@ CATALOG=(
   "secret|FACEBOOK_APP_SECRET_PREVIOUS|optional"
   "secret|FACEBOOK_VERIFY_TOKEN|optional"
   "secret|NX_PAGE_TOKEN_KEY|optional"
+  "secret|NX_CHANNEL_PROXY_KEY|optional"
   "secret|FCM_SERVICE_ACCOUNT_JSON_B64|optional"
   "secret|APNS_AUTH_KEY_P8_B64|optional"
   "secret|WNS_CLIENT_SECRET|optional"

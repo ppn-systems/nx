@@ -61,7 +61,7 @@ public sealed class OmnichannelServiceTests
         RequestContext none = Ctx(s_agent);
         Guid client = Guid.CreateVersion7();
 
-        Assert.Equal(OpStatus.Forbidden, (await service.StartQrLoginAsync(none, ChannelKind.ZaloPersonal, Guid.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await service.StartQrLoginAsync(none, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await service.CancelQrLoginAsync(none, Guid.CreateVersion7()).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, (await service.ListChannelAccountsAsync(none).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await service.DisconnectChannelAccountAsync(none, s_accountId).ConfigureAwait(true));
@@ -99,7 +99,7 @@ public sealed class OmnichannelServiceTests
         RequestContext ctx = Ctx(s_inactive, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage);
 
         Assert.Equal(OpStatus.Unauthorized, (await service.SyncConversationsAsync(ctx, 10).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Unauthorized, (await service.StartQrLoginAsync(ctx, ChannelKind.ZaloPersonal, Guid.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Unauthorized, (await service.StartQrLoginAsync(ctx, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, Guid.Empty)
+            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -130,7 +130,7 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext admin = Ctx(s_admin, Permissions.OmnichannelChannelAccountManage);
         RequestContext otherAdmin = Ctx(s_otherAgent, Permissions.OmnichannelChannelAccountManage);
-        StartQrLoginResult started = await service.StartQrLoginAsync(admin, ChannelKind.ZaloPersonal, Guid.Empty).ConfigureAwait(true);
+        StartQrLoginResult started = await service.StartQrLoginAsync(admin, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, await service.CancelQrLoginAsync(otherAdmin, started.LoginId).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.CancelQrLoginAsync(admin, Guid.CreateVersion7()).ConfigureAwait(true));
@@ -147,7 +147,7 @@ public sealed class OmnichannelServiceTests
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext admin = Ctx(s_admin, Permissions.OmnichannelChannelAccountManage);
-        StartQrLoginResult started = await service.StartQrLoginAsync(admin, ChannelKind.ZaloPersonal, Guid.Empty).ConfigureAwait(true);
+        StartQrLoginResult started = await service.StartQrLoginAsync(admin, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, await service.CancelQrLoginAsync(admin, started.LoginId).ConfigureAwait(true));
 
@@ -176,7 +176,7 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, s_accountId)
+            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, s_accountId, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -192,7 +192,7 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         _ = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, Guid.Empty)
+            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Null(Assert.Single(_store.Commands).ChannelAccountId);
@@ -205,7 +205,7 @@ public sealed class OmnichannelServiceTests
         Guid target = Guid.CreateVersion7();
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target)
+            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -222,7 +222,7 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), kind, Guid.Empty)
+            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), kind, Guid.Empty, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -239,7 +239,7 @@ public sealed class OmnichannelServiceTests
         _store.SeedAccount(this.Account(s_organizationA, target, "Shop A2") with { Kind = stored });
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), requested, target)
+            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), requested, target, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -254,7 +254,7 @@ public sealed class OmnichannelServiceTests
         _store.SeedAccount(this.Account(s_organizationB, target, "Shop B2"));
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target)
+            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -802,7 +802,7 @@ public sealed class OmnichannelServiceTests
     {
         OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
 
-        StartQrLoginResult result = await service.StartQrLoginAsync(ManagerCtx(s_otherAgent), ChannelKind.ZaloPersonal, s_accountId).ConfigureAwait(true);
+        StartQrLoginResult result = await service.StartQrLoginAsync(ManagerCtx(s_otherAgent), ChannelKind.ZaloPersonal, s_accountId, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, result.Status);
         Assert.Empty(_store.Commands);

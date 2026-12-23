@@ -42,4 +42,8 @@ public sealed partial class QrLoginUpdatedEvent : PacketBase<QrLoginUpdatedEvent
     /// <summary>Account display name once connected, else empty.</summary>
     [SerializeOrder(5)]
     public string DisplayName { get; set; } = string.Empty;
+
+    /// <summary>Whether the login failed because the egress proxy could not be used.</summary>
+    [SerializeOrder(6)]
+    public bool ProxyUnavailable { get; set; }
 }
