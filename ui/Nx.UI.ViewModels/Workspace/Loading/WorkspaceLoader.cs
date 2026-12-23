@@ -179,7 +179,7 @@ internal sealed class WorkspaceLoader
         if (renderedFromCache)
         {
             // Persist the composer text, then make every other room load its changes when it is opened.
-            _composer.SaveActiveDraft();
+            _composer.Drafts.SaveActive();
             _cache.ClearMessages(_room.ActiveRoomId);
         }
 
