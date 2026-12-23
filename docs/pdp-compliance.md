@@ -49,6 +49,15 @@ Processing personal data of people in Vietnam outside Vietnam requires a transfe
 
 Self-hosting in Vietnam removes the Nx-side flows except push, Facebook and Zalo.
 
+## Figures about employees at work
+
+The customer-care figures of the portal (permission `omnichannel.report.read`: owner, administrator, supervisor) are personal data about employees: how many replies a member sent, how long customers waited for them and how many conversations they hold. The organization is the controller and should tell its staff that these figures exist, who reads them and why. Nx does not rank or rate anyone.
+
+- Stored: ids, times and counts only, no name, no text and nothing about the customer. One row per answered wait and quarter-hour counters per channel account and member.
+- Retention: 400 days, removed by the retention purge; a legal hold stops the removal.
+- Erasure: the member id stays, as it does on sent messages. The report shows an erased member without a name.
+- Export: the member's export holds `answered-waits.json` and `reply-counts.json`.
+
 ## Sensitive data
 
 Chat can contain health, biometric, children's, location, financial, political or religious data, and Nx cannot classify content. The whole platform therefore runs at sensitive-data grade: encryption at rest, audited access, minimal staff access.
