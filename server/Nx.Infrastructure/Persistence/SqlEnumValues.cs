@@ -43,6 +43,7 @@ internal static class SqlEnumValues
 
     public const string StorageObjectPurposeUserAvatar = "1";
     public const string StorageObjectPurposeUserCover = "2";
+    public const string StorageObjectPurposeRoomAvatar = "3";
     public const string StorageObjectPurposeOrganizationLogo = "7";
     public const string StorageObjectPurposeChatAttachment = "4";
     public const string StorageObjectPurposeOmniMedia = "5";

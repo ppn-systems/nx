@@ -79,6 +79,17 @@ public interface IRetentionStore
     /// </summary>
     Task<int> PurgeCareFiguresAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
 
+    /// <summary>
+    /// Queues for physical deletion up to <paramref name="limit"/> avatars, covers, room pictures and organization logos committed
+    /// before <paramref name="committedBefore"/> that no member, room or organization holds; returns the number queued.
+    /// </summary>
+    Task<int> QueueUnusedProfilePicturesAsync(
+        OrganizationId organizationId,
+        DateTimeOffset committedBefore,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct = default);
+
     /// <summary>Deletes up to <paramref name="limit"/> revoked or absolutely expired device sessions older than <paramref name="cutoff"/>.</summary>
     Task<int> PurgeDeviceSessionsAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
 

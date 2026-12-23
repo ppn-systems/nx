@@ -10,6 +10,7 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
@@ -84,7 +85,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
         MemberId id = await s.AddMemberAsync("profile@x.vn", "Before", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
         MemberRecord current = (await s.Store.Members.GetMemberAsync(s.Organization, id).ConfigureAwait(true))!;
 
-        MemberRecord? updated = await s.Store.Credentials.UpdateMemberProfileAsync(
+        (OpStatus status, MemberRecord? updated) = await s.Store.Credentials.UpdateMemberProfileAsync(
             s.Organization,
             current with
             {
@@ -99,6 +100,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
                 CoverObjectId = null,
             }).ConfigureAwait(true);
 
+        Assert.Equal(OpStatus.Ok, status);
         Assert.NotNull(updated);
         AssertProfile(updated);
         MemberRecord? reread = await s.Store.Members.GetMemberAsync(s.Organization, id).ConfigureAwait(true);
@@ -120,17 +122,18 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task UpdateMemberProfile_MemberOfAnotherOrganization_ReturnsNullAndChangesNothing()
+    public async Task UpdateMemberProfile_MemberOfAnotherOrganization_IsNotFoundAndChangesNothing()
     {
         Seeded a = await this.SeedAsync("idc-prof-a").ConfigureAwait(true);
         Seeded b = await this.SeedAsync("idc-prof-b").ConfigureAwait(true);
         MemberId victim = await b.AddMemberAsync("victim@x.vn", "Victim", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
         MemberRecord original = (await b.Store.Members.GetMemberAsync(b.Organization, victim).ConfigureAwait(true))!;
 
-        MemberRecord? result = await a.Store.Credentials.UpdateMemberProfileAsync(
+        (OpStatus status, MemberRecord? result) = await a.Store.Credentials.UpdateMemberProfileAsync(
             a.Organization,
             original with { OrganizationId = a.Organization, DisplayName = "Hijacked", PhoneNumber = "000" }).ConfigureAwait(true);
 
+        Assert.Equal(OpStatus.NotFound, status);
         Assert.Null(result);
         MemberRecord? unchanged = await b.Store.Members.GetMemberAsync(b.Organization, victim).ConfigureAwait(true);
         Assert.Equal("Victim", unchanged!.DisplayName);

@@ -8,6 +8,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Persistence.DataSubjects;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
@@ -19,11 +20,14 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
+    private readonly TimeProvider _timeProvider;
+
     /// <summary>Initializes a new <see cref="PostgresContactAvatarStore"/>.</summary>
-    public PostgresContactAvatarStore(NpgsqlDataSource dataSource)
+    public PostgresContactAvatarStore(NpgsqlDataSource dataSource, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -67,20 +71,43 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
     {
         ArgumentException.ThrowIfNullOrEmpty(sourceHash);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ContactAvatarSql.SetContactAvatar);
-            Add(first, organizationId.Value);
-            Add(first, contactId);
-            Add(first, objectId);
-            Add(first, sourceHash);
+            Guid? replaced;
+            using (NpgsqlCommand read = new(ContactAvatarSql.LockContactAvatar, session.Connection, session.Transaction))
+            {
+                _ = read.Parameters.AddWithValue(organizationId.Value);
+                _ = read.Parameters.AddWithValue(contactId);
+                replaced = await read.ExecuteScalarAsync(ct).ConfigureAwait(false) as Guid?;
+            }
 
-            bool updated = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not null;
+            using (NpgsqlCommand update = new(ContactAvatarSql.SetContactAvatar, session.Connection, session.Transaction))
+            {
+                _ = update.Parameters.AddWithValue(organizationId.Value);
+                _ = update.Parameters.AddWithValue(contactId);
+                _ = update.Parameters.AddWithValue(objectId);
+                _ = update.Parameters.AddWithValue(sourceHash);
+                if (await update.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
+                {
+                    return false;
+                }
+            }
+
+            if (replaced is { } old && old != objectId)
+            {
+                using NpgsqlCommand queue = new(DataSubjectSql.QueueUnreferencedOmniMedia, session.Connection, session.Transaction);
+                _ = queue.Parameters.AddWithValue(organizationId.Value);
+                _ = queue.Parameters.AddWithValue(new[] { old });
+                _ = queue.Parameters.AddWithValue(_timeProvider.GetUtcNow());
+                _ = await queue.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return updated;
+            return true;
         }
     }
+
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

@@ -401,7 +401,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         return revoked;
     }
 
-    public Task<MemberRecord?> UpdateMemberProfileAsync(
+    public Task<(OpStatus Status, MemberRecord? Member)> UpdateMemberProfileAsync(
         OrganizationId organizationId,
         MemberRecord updatedMember,
         CancellationToken ct = default)
@@ -412,11 +412,11 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         {
             if (!_members.ContainsKey((organizationId, updatedMember.Id)))
             {
-                return Task.FromResult<MemberRecord?>(null);
+                return Task.FromResult<(OpStatus, MemberRecord?)>((OpStatus.NotFound, null));
             }
 
             _members[(organizationId, updatedMember.Id)] = updatedMember;
-            return Task.FromResult<MemberRecord?>(updatedMember);
+            return Task.FromResult<(OpStatus, MemberRecord?)>((OpStatus.Ok, updatedMember));
         }
     }
 

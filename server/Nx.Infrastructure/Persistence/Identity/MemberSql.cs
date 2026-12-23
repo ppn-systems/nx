@@ -104,6 +104,23 @@ internal static class MemberSql
         WHERE organization_id = $1 AND id = $2 AND status = {MemberStatusActive} AND password_hash IS NOT DISTINCT FROM $5;
         """;
 
+    // Lock order of every writer of a picture id: the row that holds the id first, then the storage object.
+    public const string LockMemberPictures =
+        """
+        SELECT avatar_object_id, cover_object_id
+        FROM member
+        WHERE organization_id = $1 AND id = $2
+        FOR NO KEY UPDATE;
+        """;
+
+    // Holds the chosen object against the unused-picture sweep until the id is stored. $3 purpose.
+    public const string LockCommittedMemberPicture =
+        $"""
+        SELECT 1 FROM storage_object
+        WHERE organization_id = $1 AND id = $2 AND purpose = $3 AND status = {StorageObjectStatusCommitted}
+        FOR SHARE;
+        """;
+
     public const string UpdateMemberProfile =
         $"""
         UPDATE member

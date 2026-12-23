@@ -238,13 +238,13 @@ public sealed class RoomModerationService : IRoomModerationService
             }
         }
 
-        StorageObjectId? effectiveAvatar = avatarObjectId is { IsEmpty: false } av ? av : room.AvatarObjectId;
-        RoomRecord? updated = await _moderationStore
-            .UpdateRoomProfileAsync(context.OrganizationId, roomId, normalizedName, normalizedTopic, effectiveAvatar, ct)
+        StorageObjectId? chosenAvatar = avatarObjectId is { IsEmpty: false } av ? av : null;
+        (OpStatus status, RoomRecord? updated) = await _moderationStore
+            .UpdateRoomProfileAsync(context.OrganizationId, roomId, normalizedName, normalizedTopic, chosenAvatar, ct)
             .ConfigureAwait(false);
         if (updated is null)
         {
-            return OpStatus.NotFound;
+            return status;
         }
 
         await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, updated.MetadataVersion, ct).ConfigureAwait(false);
