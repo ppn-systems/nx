@@ -25,7 +25,7 @@ internal static class ChatRoomServiceComposer
         storageStore ??= new InMemoryStorageObjectStore();
         presence ??= new SilentPresenceNotifier();
         RoomCreationService creation = new(chatStore, memberDirectory, realtime, realtime, time, NullLogger.Instance);
-        RoomMembershipService membership = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
+        RoomMembershipService membership = new(chatStore, chatStore, memberDirectory, realtime, realtime, time);
         ConnectionRoomBinder binder = new(chatStore, realtime);
         RoomMessagingService messaging = new(chatStore, chatStore, realtime, time, NullLogger.Instance, storageStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory), presence);
         RoomSyncService sync = new(chatStore, chatStore, memberDirectory, realtime, time);
@@ -33,7 +33,7 @@ internal static class ChatRoomServiceComposer
         RoomModerationService moderation = new(chatStore, chatStore, chatStore, realtime, realtime, time, storageStore);
         RoomPreferenceService preferences = new(chatStore, chatStore, chatStore, chatStore, memberDirectory, realtime, time);
         RoomBoardService board = new(chatStore, chatStore, time);
-        RoomInvitationService invitations = new(chatStore, chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
+        RoomInvitationService invitations = new(chatStore, chatStore, chatStore, memberDirectory, realtime, realtime, time);
         ContactRelationshipService contacts = new(chatStore, chatStore, chatStore, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(chatStore, memberDirectory, time);
         RoomPresenceService roomPresence = new(chatStore, chatStore, presence);

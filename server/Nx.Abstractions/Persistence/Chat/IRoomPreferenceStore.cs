@@ -55,17 +55,6 @@ public interface IRoomPreferenceStore
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 
-    /// <summary>
-    /// Advances <c>cleared_before_seq</c> of every listed member of <paramref name="roomId"/> to at least
-    /// <paramref name="upToRoomSeq"/> in one transaction; non-members are ignored; returns the rows updated.
-    /// </summary>
-    Task<int> ClearRoomHistoryForMembersAsync(
-        OrganizationId organizationId,
-        RoomId roomId,
-        IReadOnlyList<MemberId> memberIds,
-        long upToRoomSeq,
-        CancellationToken ct = default);
-
     /// <summary>Lists active groups/channels shared by both <paramref name="callerId"/> and <paramref name="peerId"/>.</summary>
     Task<IReadOnlyList<RoomSummaryRecord>> ListMutualGroupsAsync(
         OrganizationId organizationId,

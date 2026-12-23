@@ -32,12 +32,6 @@ internal static class RoomPreferenceSql
         RETURNING member_id;
         """;
 
-    internal const string ClearRoomHistoryForMembers = """
-        UPDATE room_member
-        SET cleared_before_seq = GREATEST(cleared_before_seq, $4::bigint)
-        WHERE organization_id = $1::uuid AND room_id = $2::uuid AND member_id = ANY($3::uuid[]);
-        """;
-
     internal const string HideMessageForMember = """
         WITH target AS (
             SELECT m.organization_id, m.room_id, m.id

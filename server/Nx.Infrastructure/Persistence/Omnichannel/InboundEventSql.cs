@@ -16,48 +16,56 @@ internal static class InboundEventSql
         """;
 
     internal const string ClaimInboundEvents = $"""
-        UPDATE omni_inbound_event AS e
-        SET claimed_at = now(), attempts = e.attempts + 1
-        WHERE e.organization_id = $1
-          AND e.id IN (
-              SELECT c.id
-              FROM omni_inbound_event AS c
-              WHERE c.organization_id = $1
-                AND c.processed_at IS NULL
-                AND c.dead_lettered_at IS NULL
-                AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= now())
-                AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '5 minutes')
-                AND NOT ({AwaitsMedia}
-                         AND c.received_at > now() - interval '10 minutes')
-              ORDER BY c.received_at, c.id
-              LIMIT $2
-              FOR UPDATE SKIP LOCKED)
-        RETURNING e.organization_id, e.id, e.channel_account_id, e.provider_event_key, e.payload::text, e.received_at, e.attempts,
-            (SELECT a.channel_kind FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_kind,
-            (SELECT a.state FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_account_state;
+        WITH claimed AS (
+            UPDATE omni_inbound_event AS e
+            SET claimed_at = now(), attempts = e.attempts + 1
+            WHERE e.organization_id = $1
+              AND e.id IN (
+                  SELECT c.id
+                  FROM omni_inbound_event AS c
+                  WHERE c.organization_id = $1
+                    AND c.processed_at IS NULL
+                    AND c.dead_lettered_at IS NULL
+                    AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= now())
+                    AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '5 minutes')
+                    AND NOT ({AwaitsMedia}
+                             AND c.received_at > now() - interval '10 minutes')
+                  ORDER BY c.received_at, c.id
+                  LIMIT $2
+                  FOR UPDATE SKIP LOCKED)
+            RETURNING e.organization_id, e.id, e.channel_account_id, e.provider_event_key, e.payload::text AS payload, e.received_at, e.attempts,
+                (SELECT a.channel_kind FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_kind,
+                (SELECT a.state FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_account_state)
+        SELECT organization_id, id, channel_account_id, provider_event_key, payload, received_at, attempts, channel_kind, channel_account_state
+        FROM claimed
+        ORDER BY received_at, id;
         """;
 
     internal const string ClaimMediaEvents = $"""
-        UPDATE omni_inbound_event AS e
-        SET claimed_at = now(), attempts = e.attempts + 1
-        WHERE e.organization_id = $1
-          AND e.id IN (
-              SELECT c.id
-              FROM omni_inbound_event AS c
-              WHERE c.organization_id = $1
-                AND c.channel_account_id = $2
-                AND c.processed_at IS NULL
-                AND c.dead_lettered_at IS NULL
-                AND {AwaitsMedia}
-                AND c.received_at > now() - interval '10 minutes'
-                AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= now())
-                AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '2 minutes')
-              ORDER BY c.received_at, c.id
-              LIMIT $3
-              FOR UPDATE SKIP LOCKED)
-        RETURNING e.organization_id, e.id, e.channel_account_id, e.provider_event_key, e.payload::text, e.received_at, e.attempts,
-            (SELECT a.channel_kind FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_kind,
-            (SELECT a.state FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_account_state;
+        WITH claimed AS (
+            UPDATE omni_inbound_event AS e
+            SET claimed_at = now(), attempts = e.attempts + 1
+            WHERE e.organization_id = $1
+              AND e.id IN (
+                  SELECT c.id
+                  FROM omni_inbound_event AS c
+                  WHERE c.organization_id = $1
+                    AND c.channel_account_id = $2
+                    AND c.processed_at IS NULL
+                    AND c.dead_lettered_at IS NULL
+                    AND {AwaitsMedia}
+                    AND c.received_at > now() - interval '10 minutes'
+                    AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= now())
+                    AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '2 minutes')
+                  ORDER BY c.received_at, c.id
+                  LIMIT $3
+                  FOR UPDATE SKIP LOCKED)
+            RETURNING e.organization_id, e.id, e.channel_account_id, e.provider_event_key, e.payload::text AS payload, e.received_at, e.attempts,
+                (SELECT a.channel_kind FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_kind,
+                (SELECT a.state FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_account_state)
+        SELECT organization_id, id, channel_account_id, provider_event_key, payload, received_at, attempts, channel_kind, channel_account_state
+        FROM claimed
+        ORDER BY received_at, id;
         """;
 
     internal const string CompleteMedia = $"""
