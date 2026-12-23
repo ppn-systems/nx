@@ -39,6 +39,17 @@ public sealed class NavAreaTests
         Assert.Equal(expected, area.Href);
     }
 
+    [Theory]
+    [InlineData(AdminPermissions.RoleRead, AdminPermissions.UnitManage, "roles")]
+    [InlineData(AdminPermissions.MemberRead, AdminPermissions.RoleRead, "members")]
+    public void Href_WithSeveralPermittedPages_IsTheEarliestOne(string earlier, string later, string expected)
+    {
+        NavArea area = Assert.Single(NavArea.For(new PermissionSet([later, earlier]).Has));
+
+        Assert.Equal(2, area.Pages.Count);
+        Assert.Equal(expected, area.Href);
+    }
+
     [Fact]
     public void For_MemberWithOnlyOwnDevices_HasNoAreaAndStillAPage()
     {

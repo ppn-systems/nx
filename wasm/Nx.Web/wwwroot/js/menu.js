@@ -3,6 +3,9 @@
 (function () {
     'use strict';
 
+    // Without the popover API the style sheets show every menu's items in place, so there is nothing to do here.
+    if (!('popover' in HTMLElement.prototype)) { return; }
+
     var GAP = 6;
     var EDGE = 8;
     // Where the button was when its menu was placed.
@@ -14,6 +17,10 @@
 
     function openMenu() {
         return document.querySelector('.menu:popover-open');
+    }
+
+    function belongsTo(menu, element) {
+        return menu.contains(element) || element === invoker(menu);
     }
 
     function place(menu) {
@@ -48,9 +55,15 @@
         if (menu) { menu.hidePopover(); }
     });
 
+    // Focus that has moved elsewhere (Tab past the last item) closes the menu; left open it would cover the page.
+    document.addEventListener('focusin', function (event) {
+        var menu = openMenu();
+        if (menu && !belongsTo(menu, event.target)) { menu.hidePopover(); }
+    });
+
     document.addEventListener('keydown', function (event) {
         var menu = openMenu();
-        if (!menu || ['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(event.key) < 0) { return; }
+        if (!menu || !belongsTo(menu, event.target) || ['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(event.key) < 0) { return; }
         var items = Array.prototype.slice.call(menu.querySelectorAll('.menu__item:not(:disabled)'));
         if (items.length === 0) { return; }
         var index = items.indexOf(document.activeElement);

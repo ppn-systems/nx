@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -40,13 +41,9 @@ public sealed partial class PortalStyleTests
     [Fact]
     public void Css_EveryClassIsUsedByMarkupOrScript()
     {
-        string markup = string.Join('\n', PortalAssets.RazorFiles()
-            .Concat(PortalAssets.WwwrootFiles("*.html"))
-            .Concat(PortalAssets.WwwrootFiles("*.js"))
-            .Select(File.ReadAllText));
-        HashSet<string> words = [.. Word().Matches(markup).Select(static m => m.Value)];
+        HashSet<string> words = [.. ClassValues().SelectMany(static v => Word().Matches(v)).Select(static m => m.Value)];
         HashSet<string> suffixes = new(
-            words.Concat(PortalAssets.WasmSourceFiles().SelectMany(static f => Word().Matches(File.ReadAllText(f)).Select(static m => m.Value))),
+            PortalAssets.WasmSourceFiles().SelectMany(static f => Word().Matches(File.ReadAllText(f)).Select(static m => m.Value)),
             StringComparer.OrdinalIgnoreCase);
         // "badge badge--" + tone, "brand-mark--@Size": the modifier is composed from a stem and a value.
         string[] stems = [.. words.Where(static w => w.EndsWith("--", StringComparison.Ordinal))];
@@ -106,7 +103,7 @@ public sealed partial class PortalStyleTests
             ("accent-contrast", "accent", 4.5), ("accent-contrast", "accent-hover", 4.5),
             ("surface-1", "danger", 4.5),
             ("hero-text", "hero-bg", 4.5), ("hero-muted", "hero-bg", 4.5),
-            ("control-border", "surface-1", 3), ("control-border", "surface-page", 3),
+            ("control-border", "surface-1", 3), ("control-border", "surface-page", 3), ("control-border", "surface-2", 3),
             ("accent", "surface-1", 3), ("accent", "surface-page", 3), ("accent", "surface-2", 3),
         ]);
 
@@ -122,6 +119,76 @@ public sealed partial class PortalStyleTests
 
         Assert.Empty(failures);
     }
+
+    // What can put a class on an element: class attributes (and component parameters named ...Class), C# members
+    // named ...Class, and classList / className in scripts. A word anywhere else does not count.
+    private static IEnumerable<string> ClassValues()
+    {
+        foreach (string file in PortalAssets.RazorFiles().Concat(PortalAssets.WwwrootFiles("*.html")))
+        {
+            string text = File.ReadAllText(file);
+            foreach (Match attribute in ClassAttribute().Matches(text))
+            {
+                yield return AttributeValue(text, attribute.Index + attribute.Length);
+            }
+        }
+
+        foreach (string file in PortalAssets.WasmSourceFiles())
+        {
+            foreach (Match member in ClassMember().Matches(File.ReadAllText(file)))
+            {
+                yield return Literals(member.Groups[1].Value);
+            }
+        }
+
+        foreach (string file in PortalAssets.WwwrootFiles("*.js"))
+        {
+            foreach (Match call in ScriptClass().Matches(File.ReadAllText(file)))
+            {
+                yield return Literals(call.Value);
+            }
+        }
+    }
+
+    // The text of an attribute up to its closing quote. Of a Razor @( ... ) expression only the string literals count.
+    private static string AttributeValue(string text, int at)
+    {
+        StringBuilder value = new();
+        while (at < text.Length && text[at] != '"')
+        {
+            if (text[at] == '@' && at + 1 < text.Length && text[at + 1] == '(')
+            {
+                int start = at + 2;
+                int depth = 1;
+                bool quoted = false;
+                for (at = start; at < text.Length && depth > 0; at++)
+                {
+                    quoted ^= text[at] == '"';
+                    depth += quoted ? 0 : text[at] == '(' ? 1 : text[at] == ')' ? -1 : 0;
+                }
+
+                _ = value.Append(' ').Append(Literals(text[start..(at - 1)])).Append(' ');
+            }
+            else if (text[at] == '@')
+            {
+                // A plain @Name: the stem before it stays, the name is not a class.
+                for (at++; at < text.Length && (char.IsLetterOrDigit(text[at]) || text[at] is '_' or '.'); at++)
+                {
+                }
+
+                _ = value.Append(' ');
+            }
+            else
+            {
+                _ = value.Append(text[at++]);
+            }
+        }
+
+        return value.ToString();
+    }
+
+    private static string Literals(string code)
+        => string.Join(' ', AnyQuoted().Matches(code).Select(static m => m.Value[1..^1]));
 
     private static IEnumerable<string> ClassesOf(string css)
     {
@@ -167,7 +234,7 @@ public sealed partial class PortalStyleTests
         return (0.2126 * Channel(1)) + (0.7152 * Channel(3)) + (0.0722 * Channel(5));
     }
 
-    [GeneratedRegex(@"url\(\s*[""']?([^""')]+)[""']?\s*\)")]
+    [GeneratedRegex(@"url\(\s*[""']?([^""')]+)[""']?\s*\)", RegexOptions.IgnoreCase)]
     private static partial Regex Url();
 
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
@@ -181,6 +248,18 @@ public sealed partial class PortalStyleTests
 
     [GeneratedRegex(@"\.([A-Za-z_][A-Za-z0-9_-]*)")]
     private static partial Regex ClassName();
+
+    [GeneratedRegex(@"(?<![\w-])[\w-]*[Cc]lass=""")]
+    private static partial Regex ClassAttribute();
+
+    [GeneratedRegex(@"\b\w*Class\b(?:\s*\{[^}]*\})?\s*=>?([^;]*);")]
+    private static partial Regex ClassMember();
+
+    [GeneratedRegex(@"classList\.\w+\([^)]*\)|className\s*=[^;]*")]
+    private static partial Regex ScriptClass();
+
+    [GeneratedRegex(@"""[^""]*""|'[^']*'")]
+    private static partial Regex AnyQuoted();
 
     [GeneratedRegex(@"[A-Za-z0-9_-]+")]
     private static partial Regex Word();

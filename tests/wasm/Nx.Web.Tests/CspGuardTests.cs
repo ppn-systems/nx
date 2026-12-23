@@ -51,9 +51,9 @@ public sealed partial class CspGuardTests
         foreach (string file in PortalAssets.WwwrootFiles("*.css"))
         {
             string css = File.ReadAllText(file);
-            Assert.True(PortalAssets.FirstMatch(file, css, @"url\(\s*[""']?(https?:)?//") is null, "remote url() in " + file);
-            Assert.True(PortalAssets.FirstMatch(file, css, @"@import\s+(url\()?\s*[""']?(https?:)?//") is null, "remote @import in " + file);
-            Assert.True(PortalAssets.FirstMatch(file, css, @"url\(\s*[""']?data:") is null, "data: url in " + file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"(?i)url\(\s*[""']?(https?:)?//") is null, "remote url() in " + file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"(?i)@import\s+(url\()?\s*[""']?(https?:)?//") is null, "remote @import in " + file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"(?i)url\(\s*[""']?data:") is null, "data: url in " + file);
         }
     }
 

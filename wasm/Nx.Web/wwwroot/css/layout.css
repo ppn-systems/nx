@@ -112,3 +112,9 @@
 .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-5); margin: 0; font-size: var(--text-xs); }
 .legal-links a { color: var(--text-secondary); }
 .shell > .legal-links { padding: 0 var(--page-gutter) var(--space-5); }
+
+/* The account menu lies open in the bar (see components.css), so the bar wraps and must not stay over the page. */
+@supports not selector(:popover-open) {
+    .nav { position: static; }
+    .nav__bar { display: flex; flex-wrap: wrap; justify-content: space-between; }
+}

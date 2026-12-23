@@ -55,7 +55,7 @@
         <tbody>
             @foreach (MemberRow member in _screen.Visible)
             {
-                <tr>
+                <tr @key="member.MemberId">
                     <td class="member-name cell-name">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</td>
                     <td class="cell-mail" data-label="@L["Members_Email"]">@member.Email</td>
                     @if (_screen.IsAdminList)

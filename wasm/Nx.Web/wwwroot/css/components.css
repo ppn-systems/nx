@@ -362,3 +362,10 @@ table.grid tr.audit-detail td { background: var(--state-hover); }
     .check--switch input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; width: 18px; height: 18px; }
     .check--switch input[type="checkbox"]::before { display: none; }
 }
+
+/* No popover API (Safari 16 and older): every menu is a plain row of its items, always in view. */
+@supports not selector(:popover-open) {
+    .menu { position: static; display: flex; flex-flow: row wrap; width: auto; min-width: 0; max-width: 100%; max-height: none; box-shadow: none; visibility: visible; }
+    .menu__item { width: auto; }
+    .menu__trigger { display: none; }
+}

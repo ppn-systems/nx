@@ -603,6 +603,34 @@ async function main() {
             check('the signed-in owner row has no lock, edit or reset action',
                 (await ownerRow.locator('.act-lock, .act-edit, .act-reset').count()) === 0);
 
+            // Row menus: the keyboard, focus that leaves, and a list that changes under an open menu.
+            const openMenus = () => page.locator('.menu:popover-open').count();
+            const focused = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.className || '');
+            const trigger = memberRow.locator('.menu__trigger');
+            await trigger.press('Enter');
+            await page.waitForSelector('.menu.is-placed');
+            await page.keyboard.press('ArrowDown');
+            const onItem = (await focused()).includes('menu__item');
+            await page.keyboard.press('Escape');
+            check('a row menu opens and moves by keyboard, and Escape puts focus back on its button',
+                onItem && (await openMenus()) === 0 && (await focused()).includes('menu__trigger'), await focused());
+
+            await openRowMenu(memberRow);
+            await page.focus('#members-filter');
+            await page.keyboard.press('End');
+            check('focus that leaves an open row menu closes it and keeps its own keys',
+                (await openMenus()) === 0 && (await focused()) === 'members-filter', await focused());
+
+            await page.fill('#members-filter', memberName);
+            await ownerRow.waitFor({ state: 'detached' });
+            await openRowMenu(memberRow);
+            // Cleared without taking focus: the owner's row comes back above while the menu stays open.
+            await page.$eval('#members-filter', box => { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); });
+            await ownerRow.waitFor();
+            const menuOwner = await page.evaluate(() => document.querySelector('.menu:popover-open')?.closest('tr')?.querySelector('.member-name')?.textContent ?? null);
+            check('an open row menu stays with its member when a row appears above', menuOwner === memberName, String(menuOwner));
+            await page.keyboard.press('Escape');
+
             await openRowMenu(memberRow);
             await memberRow.locator('.act-lock').click();
             await page.click('#lock-confirm');
@@ -908,6 +936,42 @@ async function main() {
         await fresh.waitForSelector('#login-submit', { timeout: 60000 });
         check('unticked "remember": a new browser context starts at /login', fresh.url().endsWith('/login'));
         await tabContext.close();
+
+        // ---- A browser without the popover API (Safari 16 and older), imitated: the property is removed before any
+        // script runs and the style sheets' fallback blocks are switched on. Every menu entry must still be reachable.
+        {
+            const oldContext = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
+            await oldContext.addInitScript(() => { delete HTMLElement.prototype.popover; });
+            let fallbacks = 0;
+            await oldContext.route(/\/css\/(components|layout)\.css$/, async route => {
+                const response = await route.fetch();
+                const css = await response.text();
+                fallbacks += css.split('@supports not selector(:popover-open)').length - 1;
+                await route.fulfill({ response, body: css.replaceAll('@supports not selector(:popover-open)', '@supports selector(:popover-open)') });
+            });
+            const old = await oldContext.newPage();
+            const errors = [];
+            old.on('pageerror', error => errors.push(error.message));
+            await signIn(old, site.base);
+            await old.waitForSelector('td.member-name:text-is("Smoke Member")', { timeout: 60000 });
+            await old.locator('body').press('End');
+            await old.mouse.wheel(0, 200);
+            await sleep(300);
+            const reachable = await Promise.all(['#sign-out', 'a.menu__item[href="sessions"]', '#lang-switch', 'tr:has(td.member-name:text-is("Smoke Member")) .act-lock']
+                .map(selector => old.locator(selector).isVisible()));
+            check('without the popover API, sign out, my devices, language and row actions are on the page',
+                fallbacks === 2 && reachable.every(Boolean), `${fallbacks} ${JSON.stringify(reachable)}`);
+            check('without the popover API, no script throws', errors.length === 0, errors.join(' | '));
+            const overflow = await old.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            check('without the popover API, the page does not scroll sideways', overflow <= 0, `overflow ${overflow}px`);
+            if (process.env.NX_SMOKE_SHOTS) {
+                mkdirSync(process.env.NX_SMOKE_SHOTS, { recursive: true });
+                await old.screenshot({ path: join(process.env.NX_SMOKE_SHOTS, 'no-popover-members.png'), fullPage: true });
+            }
+            await old.click('#sign-out');
+            await old.waitForSelector('#login-submit');
+            await oldContext.close();
+        }
 
         // ---- Optional: NX_SMOKE_SHOTS=<dir> writes screenshots of every screen (light/dark, desktop/narrow) and checks
         // that no page scrolls horizontally. Not part of the pass criteria otherwise.
