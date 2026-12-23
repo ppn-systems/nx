@@ -509,4 +509,13 @@
   <data name="Audit_Sentence_46" xml:space="preserve"><value>đã gửi một lời mời kết bạn</value></data>
   <data name="Audit_Sentence_47" xml:space="preserve"><value>đã yêu cầu thu hồi một lời mời kết bạn</value></data>
   <data name="Audit_Sentence_48" xml:space="preserve"><value>bị từ chối một thao tác tìm người hoặc kết bạn do giới hạn</value></data>
+  <data name="Nav_Area_People" xml:space="preserve"><value>Con người</value></data>
+  <data name="Nav_Area_Organization" xml:space="preserve"><value>Tổ chức</value></data>
+  <data name="Nav_Area_Oversight" xml:space="preserve"><value>Giám sát</value></data>
+  <data name="Account_Menu" xml:space="preserve"><value>Tài khoản</value></data>
+  <data name="Action_More" xml:space="preserve"><value>Thao tác khác cho {0}</value></data>
+  <data name="Language_Vi" xml:space="preserve"><value>Tiếng Việt</value></data>
+  <data name="Language_En" xml:space="preserve"><value>English</value></data>
+  <data name="Auth_Headline" xml:space="preserve"><value>Quản trị tổ chức của bạn</value></data>
+  <data name="Auth_Subline" xml:space="preserve"><value>Tài khoản, vai trò, kênh và nhật ký hoạt động, ở cùng một nơi.</value></data>
 </root>

@@ -1,12 +1,9 @@
 @using Nx.Web.ViewModels.Session
 @inject AdminSession Session
 @inject IStringLocalizer<Strings> L
-<main class="auth">
+<AuthPage>
     <section class="card">
-        <div class="auth__brand">
-            <BrandMark Size="lg" />
-            <p class="auth__product">@L["App_Title"]</p>
-        </div>
+        <p class="auth__product">@L["App_Title"]</p>
         <h1>@L["Trust_Title"]</h1>
         @switch (Session.Trust.State)
         {
@@ -16,7 +13,7 @@
                 <p class="muted">@L["Trust_HostLabel"]</p>
                 <p><strong id="trust-host">@Session.Trust.DisplayHost</strong></p>
                 <p class="muted">@L["Trust_FingerprintLabel"]</p>
-                <p><code id="trust-fingerprint">@Session.Trust.Fingerprint</code></p>
+                <p><code id="trust-fingerprint" class="auth__fingerprint">@Session.Trust.Fingerprint</code></p>
                 <p class="muted">@L["Trust_Risk"]</p>
                 <button id="trust-confirm" type="button" class="@("btn btn--primary btn--block" + (_busy ? " is-loading" : string.Empty))" disabled="@_busy" @onclick="ConfirmAsync">@L["Trust_Confirm"]</button>
                 <button id="trust-decline" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="Decline">@L["Trust_Decline"]</button>
@@ -49,7 +46,7 @@
         <button id="trust-change-server" type="button" class="btn btn--link btn--block" disabled="@_busy" @onclick="Session.BeginChooseServer">@L["Server_Change"]</button>
     </section>
     <LegalLinks />
-</main>
+</AuthPage>
 
 @code {
     private bool _busy;

@@ -12,7 +12,9 @@
     <h1>@L["Dsr_Title"]</h1>
     @if (_screen is not null && _screen.CanView)
     {
-        <button id="gs-open" type="button" class="btn btn--secondary" @onclick="() => _screen.OpenGroupSenderAsync()">@L["Dsr_GroupSender_Open"]</button>
+        <div class="page-header__actions">
+            <button id="gs-open" type="button" class="btn btn--secondary" @onclick="() => _screen.OpenGroupSenderAsync()">@L["Dsr_GroupSender_Open"]</button>
+        </div>
     }
 </div>
 @if (_screen is not null)
@@ -40,19 +42,19 @@
                 @foreach (DataSubjectRequestSnapshot item in _screen.Items)
                 {
                     <tr>
-                        <td>@L[DataRequestsScreen.KindKey(item.Kind)]</td>
-                        <td>@(DataRequestsScreen.SubjectKey(item.Kind) is { } subjectKey ? L[subjectKey].Value : _screen.SubjectName(item) ?? L["ErasedMemberName"].Value)</td>
-                        <td>@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</td>
-                        <td>
+                        <td class="cell-name">@L[DataRequestsScreen.KindKey(item.Kind)]</td>
+                        <td data-label="@L["Dsr_Col_Subject"]">@(DataRequestsScreen.SubjectKey(item.Kind) is { } subjectKey ? L[subjectKey].Value : _screen.SubjectName(item) ?? L["ErasedMemberName"].Value)</td>
+                        <td class="cell-date" data-label="@L["Dsr_Col_Requested"]">@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</td>
+                        <td data-label="@L["Dsr_Col_Due"]">
                             @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
                             @if (item.IsOverdue)
                             {
                                 <span class="badge badge--danger dsr-overdue">@L["Dsr_Overdue"]</span>
                             }
                         </td>
-                        <td><span class="@("badge badge--" + DataRequestsScreen.StatusBadge(item.Status))">@L[DataRequestsScreen.StatusKey(item.Status)]</span></td>
-                        <td class="cell-num">@(item.ResultSizeBytes > 0 ? DataRequestsScreen.FormatSize(item.ResultSizeBytes) : "—")</td>
-                        <td>@TimeText.Format(item.ExpiresAtUnixMs, TimeZoneInfo.Local)</td>
+                        <td data-label="@L["Dsr_Col_Status"]"><span class="@("badge badge--" + DataRequestsScreen.StatusBadge(item.Status))">@L[DataRequestsScreen.StatusKey(item.Status)]</span></td>
+                        <td class="cell-num" data-label="@L["Dsr_Col_Size"]">@(item.ResultSizeBytes > 0 ? DataRequestsScreen.FormatSize(item.ResultSizeBytes) : "—")</td>
+                        <td class="cell-date" data-label="@L["Dsr_Col_Expires"]">@TimeText.Format(item.ExpiresAtUnixMs, TimeZoneInfo.Local)</td>
                         <td class="actions">
                             @if (_screen.CanDownload(item))
                             {
@@ -87,7 +89,9 @@
 
     @if (_screen.HasMore)
     {
-        <button id="dsr-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="LoadMoreAsync">@L["Audit_LoadMore"]</button>
+        <div class="pager">
+            <button id="dsr-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="LoadMoreAsync">@L["Audit_LoadMore"]</button>
+        </div>
     }
 }
 

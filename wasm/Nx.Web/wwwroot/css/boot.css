@@ -2,9 +2,9 @@
 html,
 body {
     margin: 0;
-    background: var(--boot-bg, #f4f6fa);
-    color: var(--boot-fg, #111827);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--surface-page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
 }
 
 .boot {
@@ -14,8 +14,8 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 16px;
-    padding: 16px;
+    gap: var(--space-4);
+    padding: var(--space-4);
     opacity: 0; /* revealed after 300 ms by boot.js (html.boot-visible) so a cached boot never flashes it */
 }
 
@@ -24,26 +24,25 @@ html.boot-visible .boot {
 }
 
 .boot-logo {
-    width: 64px;
-    height: 64px;
-    border-radius: 18px;
-    background: #0b1220;
-    box-shadow: 0 8px 24px rgba(11, 18, 32, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    width: 72px;
+    height: 72px;
+    border-radius: var(--radius-lg);
+    background: var(--brand-tile);
     overflow: hidden;
 }
 
 .boot-logo img {
     display: block;
-    width: 64px;
-    height: 64px;
+    width: 72px;
+    height: 72px;
 }
 
 .boot-bar {
     position: relative;
-    width: min(320px, 70vw);
-    height: 6px;
-    border-radius: 3px;
-    background: var(--boot-track, #d9dfe9);
+    width: min(240px, 70vw);
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
     overflow: hidden;
 }
 
@@ -51,7 +50,8 @@ html.boot-visible .boot {
     display: block;
     height: 100%;
     width: var(--blazor-load-percentage, 0%);
-    background: var(--boot-accent, #2563eb);
+    border-radius: var(--radius-pill);
+    background: var(--accent);
     transition: width 0.1s linear;
 }
 
@@ -64,18 +64,26 @@ html.boot-indeterminate .boot-bar > span,
 
 .boot-text {
     margin: 0;
-    font-size: 14px;
-    color: var(--boot-muted, #4b5563);
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
 }
 
 .boot-retry {
-    padding: 8px 16px;
-    border: 1px solid var(--boot-accent, #2563eb);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--boot-accent, #2563eb);
+    min-height: var(--control-height);
+    padding: 0 var(--space-5);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-pill);
+    background: var(--surface-1);
+    color: var(--text-primary);
     font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
     cursor: pointer;
+}
+
+.boot-retry:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
 }
 
 .boot-failed .boot-bar {

@@ -418,6 +418,11 @@ async function serve(root) {
 
 // ---------------------------------------------------------------------- Steps
 
+// A row's further actions and the account's own entries sit in menus.
+async function openRowMenu(row) {
+    await row.locator('.menu__trigger').click();
+}
+
 async function signIn(page, base, { remember = true } = {}) {
     await page.goto(`${base}/login`);
     await page.waitForSelector('#login-submit', { timeout: 60000 });
@@ -598,6 +603,7 @@ async function main() {
             check('the signed-in owner row has no lock, edit or reset action',
                 (await ownerRow.locator('.act-lock, .act-edit, .act-reset').count()) === 0);
 
+            await openRowMenu(memberRow);
             await memberRow.locator('.act-lock').click();
             await page.click('#lock-confirm');
             await page.waitForFunction(
@@ -617,6 +623,7 @@ async function main() {
 
             await page.click('nav a[href="members"]');
             await memberRow.waitFor({ timeout: 30000 });
+            await openRowMenu(memberRow);
             await memberRow.locator('.act-devices').click();
             await page.waitForSelector('#sessions-table');
             check('the devices button opens /members/{id}/sessions', /\/members\/[0-9a-f-]{36}\/sessions$/.test(page.url()));
@@ -728,6 +735,7 @@ async function main() {
 
             await page.click('nav a[href="members"]');
             await page.waitForSelector('#members-table');
+            await openRowMenu(page.locator('tr:has(td.member-name:text-is("Smoke Member"))'));
             await page.click('tr:has(td.member-name:text-is("Smoke Member")) .act-devices');
             await page.waitForSelector('#sessions-table');
         }
@@ -839,6 +847,7 @@ async function main() {
         watch(second);
         await second.goto(`${site.base}/`);
         await second.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+        await restored.click('#account-menu');
         await restored.click('#sign-out');
         const started = Date.now();
         await second.waitForSelector('#login-submit', { timeout: 5000 });
@@ -917,6 +926,7 @@ async function main() {
                     await signIn(shot, site.base);
                     await shot.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
                     for (const route of ['members', 'roles', 'channels', 'audit', 'sessions']) {
+                        if (route === 'sessions') { await shot.click('#account-menu'); }
                         await shot.click(`nav a[href="${route}"]`);
                         await shot.waitForSelector(route === 'audit' ? '#audit-table' : `#${route}-table`, { timeout: 30000 });
                         await sleep(400);

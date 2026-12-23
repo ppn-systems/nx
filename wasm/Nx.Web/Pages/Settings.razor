@@ -11,7 +11,7 @@
 <div class="card">
     @if (_screen.IsLoaded)
     {
-        <label class="check"><input @key="_renderVersion" type="checkbox" id="settings-chat-receipts" checked="@_screen.ChatReceiptsEnabled" disabled="@(_screen.IsBusy || !_screen.CanManage)" @onchange="OnChatReceiptsChanged" /><span>@L["Settings_ChatReceipts_Label"]</span></label>
+        <label class="check check--switch"><input @key="_renderVersion" type="checkbox" id="settings-chat-receipts" checked="@_screen.ChatReceiptsEnabled" disabled="@(_screen.IsBusy || !_screen.CanManage)" @onchange="OnChatReceiptsChanged" /><span>@L["Settings_ChatReceipts_Label"]</span></label>
         <p class="field__help">@L["Settings_ChatReceipts_Hint"]</p>
         @if (_screen.SaveErrorKey is not null)
         {

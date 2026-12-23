@@ -2,12 +2,9 @@
 @implements IDisposable
 @inject AdminSession Session
 @inject IStringLocalizer<Strings> L
-<main class="auth">
+<AuthPage>
     <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
-        <div class="auth__brand">
-            <BrandMark Size="lg" />
-            <p class="auth__product">@L["App_Title"]</p>
-        </div>
+        <p class="auth__product">@L["App_Title"]</p>
         <h1>@L["Server_Choose_Title"]</h1>
         @if (Session.Selection.HasServer)
         {
@@ -32,7 +29,7 @@
         }
     </form>
     <LegalLinks />
-</main>
+</AuthPage>
 
 @code {
     private string _input = string.Empty;

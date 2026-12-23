@@ -37,7 +37,11 @@
         <PrivacyNoticeForm />
         break;
     default:
-        <div class="shell">
+        NavArea[] areas = NavArea.For(Session.Can);
+        string relative = Nav.ToBaseRelativePath(Nav.Uri);
+        NavArea? current = NavArea.Current(areas, relative);
+        string path = relative.Split('?', '#')[0].TrimEnd('/');
+        <div class="@(areas.Length > 0 ? "shell shell--tabbed" : "shell")">
             @if (Session.IsOffline)
             {
                 <div id="offline-banner" class="banner" role="status">@L["Layout_Offline"]</div>
@@ -50,30 +54,63 @@
             {
                 <div id="session-not-saved-banner" class="banner" role="status">@L["Layout_SessionNotSaved"]</div>
             }
-            <aside class="nav">
-                <div class="brand"><BrandMark Size="sm" /><span>@L["App_Title"]</span></div>
-                <nav aria-label="@L["Nav_Label"]">
-                    @foreach (NavItem item in NavItem.For(Session.Can))
+            <header class="nav">
+                <div class="nav__bar">
+                    <a class="brand" href="@NavItem.For(Session.Can)[0].Href">
+                        <BrandMark />
+                        <span class="brand__text">
+                            <span class="brand__name">@L["App_Title"]</span>
+                            <span class="brand__host">@Session.Selection.DisplayHost</span>
+                        </span>
+                    </a>
+                    @if (areas.Length > 0)
                     {
-                        <NavLink href="@item.Href" Match="NavLinkMatch.Prefix">
-                            @L[item.LabelKey]
-                            @if (item.Href == "channels" && Channels.NeedsReloginCount > 0)
+                        <nav class="areas" aria-label="@L["Nav_Label"]">
+                            @foreach (NavArea area in areas)
                             {
-                                <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.NeedsReloginCount</span>
+                                <a class="@("area area--" + area.Key)" href="@area.Href" aria-current="@(area.Key == current?.Key ? "true" : null)">
+                                    <span class="area__glyph" aria-hidden="true"><span class="area__icon"></span></span>
+                                    <span>@L[area.LabelKey]</span>
+                                    @if (area.Key == "channels" && Channels.NeedsReloginCount > 0)
+                                    {
+                                        <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.NeedsReloginCount</span>
+                                    }
+                                </a>
                             }
-                        </NavLink>
+                        </nav>
                     }
-                </nav>
-                <div class="who">
-                    <span id="signed-in-name">@Session.DisplayName</span>
-                    <div class="who__actions">
-                        <button id="sign-out" type="button" class="btn btn--secondary btn--sm" @onclick="SignOutAsync">@L["Layout_SignOut"]</button>
-                        <button id="lang-switch" type="button" class="btn btn--link btn--sm" @onclick="SwitchLanguageAsync" title="@L["Layout_Language"]" aria-label="@L["Layout_Language"]">@(_isEnglish ? "VI" : "EN")</button>
+                    <div class="account">
+                        <button id="account-menu" type="button" class="account__trigger" popovertarget="account-popover" title="@L["Account_Menu"]">
+                            <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(Session.DisplayName)</span>
+                            <span id="signed-in-name" class="account__name">@Session.DisplayName</span>
+                        </button>
+                        <div id="account-popover" class="menu" popover>
+                            <p class="account__who">@Session.DisplayName</p>
+                            <nav aria-label="@L["Account_Menu"]">
+                                <a class="menu__item" href="sessions" aria-current="@(path == "sessions" ? "page" : null)">@L["Nav_MySessions"]</a>
+                            </nav>
+                            <div class="account__language">
+                                <span>@L["Layout_Language"]</span>
+                                <span class="segmented">
+                                    <button id="@(_isEnglish ? "lang-switch" : null)" type="button" lang="vi" aria-pressed="@(_isEnglish ? "false" : "true")" @onclick="() => SwitchLanguageAsync(false)">@L["Language_Vi"]</button>
+                                    <button id="@(_isEnglish ? null : "lang-switch")" type="button" lang="en" aria-pressed="@(_isEnglish ? "true" : "false")" @onclick="() => SwitchLanguageAsync(true)">@L["Language_En"]</button>
+                                </span>
+                            </div>
+                            <button id="sign-out" type="button" class="menu__item" @onclick="SignOutAsync">@L["Layout_SignOut"]</button>
+                        </div>
                     </div>
                 </div>
-                <LegalLinks />
-            </aside>
-            <section class="content">
+                @if (current is { Pages.Count: > 1 })
+                {
+                    <nav class="strip" aria-label="@L[current.LabelKey]">
+                        @foreach (NavItem item in current.Pages)
+                        {
+                            <a href="@item.Href" aria-current="@(path == item.Href || path.StartsWith(item.Href + "/", StringComparison.Ordinal) ? "page" : null)">@L[item.LabelKey]</a>
+                        }
+                    </nav>
+                }
+            </header>
+            <main class="content">
                 @if (Channels.CanManage && Channels.NeedsReloginCount > 0)
                 {
                     <div id="relogin-notice" class="notice notice--warning" role="alert">
@@ -82,7 +119,8 @@
                     </div>
                 }
                 @Body
-            </section>
+            </main>
+            <LegalLinks />
             <ToastHost />
         </div>
         break;
@@ -160,9 +198,14 @@
         await Session.SignOutAsync();
     }
 
-    private async Task SwitchLanguageAsync()
+    private async Task SwitchLanguageAsync(bool english)
     {
-        await Js.InvokeVoidAsync("nxSession.setLanguage", _isEnglish ? "vi" : "en");
+        if (english == _isEnglish)
+        {
+            return;
+        }
+
+        await Js.InvokeVoidAsync("nxSession.setLanguage", english ? "en" : "vi");
         await Js.InvokeVoidAsync("location.reload");
     }
 

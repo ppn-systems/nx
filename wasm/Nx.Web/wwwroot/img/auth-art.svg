@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" fill="none" stroke-width="2" stroke-linecap="round">
+  <!-- Quiet decoration for the sign-in brand half: conversations from several places meeting in one inbox. -->
+  <g stroke="#262b2e">
+    <path d="M150 86C230 86 230 178 300 178"/>
+    <path d="M118 292C210 292 220 178 300 178"/>
+    <path d="M452 66C380 66 390 178 318 178"/>
+    <path d="M470 286C390 286 396 178 318 178"/>
+  </g>
+  <g stroke="#3987e5" opacity=".85">
+    <path d="M22 52h112a16 16 0 0 1 16 16v34a16 16 0 0 1-16 16H56l-24 18v-18H22A16 16 0 0 1 6 102V68a16 16 0 0 1 16-16Z"/>
+    <path d="M34 76h86M34 94h52" opacity=".6"/>
+  </g>
+  <g stroke="#199e70" opacity=".85">
+    <path d="M16 262h86a16 16 0 0 1 16 16v28a16 16 0 0 1-16 16H44l-22 16v-16h-6a16 16 0 0 1-16-16v-28a16 16 0 0 1 16-16Z" transform="translate(2 -6)"/>
+    <path d="M24 278h68M24 294h40" opacity=".6"/>
+  </g>
+  <g stroke="#c98500" opacity=".85">
+    <path d="M468 34h70a16 16 0 0 1 16 16v30a16 16 0 0 1-16 16h-6v16l-22-16h-42a16 16 0 0 1-16-16V50a16 16 0 0 1 16-16Z"/>
+    <path d="M470 56h64M470 74h36" opacity=".6"/>
+  </g>
+  <g stroke="#9085e9" opacity=".85">
+    <path d="M486 256h54a16 16 0 0 1 16 16v28a16 16 0 0 1-16 16h-4v16l-20-16h-30a16 16 0 0 1-16-16v-28a16 16 0 0 1 16-16Z"/>
+    <path d="M488 278h48M488 294h26" opacity=".6"/>
+  </g>
+  <rect x="266" y="146" width="86" height="64" rx="20" fill="#15181a" stroke="#eceff0"/>
+  <g fill="#eceff0">
+    <circle cx="290" cy="178" r="5"/><circle cx="309" cy="178" r="5"/><circle cx="328" cy="178" r="5"/>
+  </g>
+  <circle cx="348" cy="150" r="9" fill="#4ade80" stroke="#0b0d0e" stroke-width="4"/>
+</svg>

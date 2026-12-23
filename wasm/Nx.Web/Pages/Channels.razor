@@ -29,7 +29,7 @@
 }
 
 <div class="table-wrap">
-    <table class="grid grid--compact" id="channels-table">
+    <table class="grid" id="channels-table">
         <thead>
             <tr>
                 <th>@L["Channels_Col_Name"]</th>
@@ -44,7 +44,7 @@
                 string? reasonKey = ChannelAccountsScreen.ReasonKey(row.StateReason);
                 AccessTokenTextKeys? tokenTexts = ChannelPresentationTable.For(row.Kind).AccessToken;
                 <tr @key="row.ChannelAccountId">
-                    <td class="channel-name">
+                    <td class="channel-name cell-name">
                         @row.DisplayName
                         <p class="field__help">@L[ChannelPresentationTable.For(row.Kind).KindLabelKey]</p>
                         @{
@@ -74,7 +74,7 @@
                             }
                         </div>
                     </td>
-                    <td>
+                    <td data-label="@L["Channels_Col_State"]">
                         <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
                         @if (reasonKey is not null)
                         {
@@ -87,22 +87,38 @@
                         <p class="field__help">@(row.LastConnectedAtUnixMs == 0 ? L["Channels_NeverConnected"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_LastConnected"].Value, TimeText.Format(row.LastConnectedAtUnixMs, TimeZoneInfo.Local)))</p>
                     </td>
                     <td class="actions">
+                        @{
+                            bool canReconnect = Screen.CanManage && ChannelAccountsScreen.CanReconnect(row);
+                            bool canUpdateToken = Screen.CanManage && ChannelAccountsScreen.CanUpdateToken(row) && tokenTexts is not null;
+                            // A rejected token is the row's fix, so it stays in view; otherwise replacing it is a further action.
+                            bool tokenIsUrgent = canUpdateToken && row.State == ChannelAccountState.NeedsRelogin;
+                            bool canDisconnect = Screen.CanManage && ChannelAccountsScreen.CanDisconnect(row);
+                        }
                         @if (Screen.CanManage && ChannelAccountsScreen.CanRelogin(row))
                         {
                             <button type="button" class="btn btn--primary btn--sm act-relogin" disabled="@Screen.IsBusy" @onclick="() => OpenRelogin(row)">@L["Channels_Relogin"]</button>
                         }
-                        @if (Screen.CanManage && ChannelAccountsScreen.CanReconnect(row))
+                        @if (tokenIsUrgent)
                         {
-                            <button type="button" class="btn btn--secondary btn--sm act-reconnect" disabled="@Screen.IsBusy" @onclick="() => ReconnectAsync(row)">@L["Channels_Reconnect"]</button>
-                        }
-                        @if (Screen.CanManage && ChannelAccountsScreen.CanUpdateToken(row) && tokenTexts is not null)
-                        {
-                            <button type="button" class="@((row.State == ChannelAccountState.NeedsRelogin ? "btn btn--primary" : "btn btn--secondary") + " btn--sm act-token")" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts.UpdateTokenAction]</button>
+                            <button type="button" class="btn btn--primary btn--sm act-token" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts!.UpdateTokenAction]</button>
                         }
                         <a class="btn btn--secondary btn--sm act-routing" href="@("channels/" + row.ChannelAccountId.ToString("D") + "/routing")">@L["Channels_Routing"]</a>
-                        @if (Screen.CanManage && ChannelAccountsScreen.CanDisconnect(row))
+                        @if (canReconnect || (canUpdateToken && !tokenIsUrgent) || canDisconnect)
                         {
-                            <button type="button" class="btn btn--danger btn--sm act-disconnect" disabled="@Screen.IsBusy" @onclick="() => _pendingDisconnect = row">@L["Channels_Disconnect"]</button>
+                            <ActionMenu Id="@("channel-menu-" + row.ChannelAccountId.ToString("N"))" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, row.DisplayName)">
+                                @if (canReconnect)
+                                {
+                                    <button type="button" class="menu__item act-reconnect" disabled="@Screen.IsBusy" @onclick="() => ReconnectAsync(row)">@L["Channels_Reconnect"]</button>
+                                }
+                                @if (canUpdateToken && !tokenIsUrgent)
+                                {
+                                    <button type="button" class="menu__item act-token" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts!.UpdateTokenAction]</button>
+                                }
+                                @if (canDisconnect)
+                                {
+                                    <button type="button" class="menu__item menu__item--danger act-disconnect" disabled="@Screen.IsBusy" @onclick="() => _pendingDisconnect = row">@L["Channels_Disconnect"]</button>
+                                }
+                            </ActionMenu>
                         }
                     </td>
                 </tr>

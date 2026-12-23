@@ -7,7 +7,8 @@ to add a page.
 ## Brand assets
 
 Sources (never edited): `docs/assets/logo-transparent.png` (white glyph on transparent), `docs/assets/logo.png`, `docs/assets/logo.ico`.
-The glyph is white, so it is always drawn on the dark brand tile `--brand-950` (`#0b1220`, the colour of `logo.png`'s background).
+The glyph is white, so it is always drawn on a dark ground: the `--brand-tile` ink in the portal (`.brand-mark`). The committed icon
+files (favicons, app icons) keep their own navy `#0b1220` background.
 
 Generated files are committed under `wwwroot/img/` (no runtime image processing). Tool: ImageMagick `convert` 6.9.12-98.
 
@@ -30,19 +31,34 @@ per-language variants).
 
 ## Design system
 
-Plain CSS in `wwwroot/css/`, loaded in this order by `index.html`: `boot.css` (splash), `tokens.css`, `components.css`, `layout.css`.
-System font stack only. No framework, no preprocessor, no web font, no icon font.
+The look follows the n12d console: flat panels told apart by lightness alone, one ink accent, pill buttons, large radii. Only its
+token values were taken; the CSS, markup and artwork are the portal's own.
 
-**Tokens** (`tokens.css`, custom properties on `:root`): colour (`--brand-*` scale; semantic `--bg --surface --surface-2 --fg --muted
---line --line-strong --accent --accent-hover --accent-fg --danger --warning --success --info` with `-bg` tints; `--nav-*` for the
-always-dark sidebar), spacing `--space-1..8` (4 px base), radius `--radius-sm|md|lg`, type `--text-xs..2xl`, `--font-sans`,
-`--font-mono`, elevation `--shadow-1..3`, `--focus-ring`, `--sidebar-width`, `--content-max`, motion `--duration-fast|normal`.
+Plain CSS in `wwwroot/css/`, loaded in this order by `index.html`: `fonts.css`, `boot.css` (splash), `tokens.css`,
+`components.css`, `layout.css`. `legal.css` styles the two static legal pages, which carry their own copy of the palette. No
+framework, no preprocessor, no icon font.
 
-**Light/dark:** light theme in `:root`; dark theme in `@media (prefers-color-scheme: dark) { :root { … } }`. There is no JS toggle.
-The splash tokens (`--boot-*`) point at the same variables.
+**Fonts.** IBM Plex Sans and Be Vietnam Pro (400, 500, 600), self-hosted in `wwwroot/fonts/` with their OFL texts and loaded with
+`font-display: swap`. When the page language is Vietnamese (`:root:lang(vi)`) Be Vietnam Pro comes first, for its diacritics.
 
-**Accessibility:** text >= 4.5:1, UI borders and focus >= 3:1 in both themes; `:focus-visible` ring on every interactive element;
-`prefers-reduced-motion` disables animation; `forced-colors` keeps borders on controls.
+**Tokens** (`tokens.css`, custom properties on `:root`):
+
+- Surfaces, lightness only: `--surface-page`, `--surface-1` (panels), `--surface-2`, `--state-hover`; `--border-subtle` between
+  rows, `--control-border` around anything that can be operated.
+- Text and meaning: `--text-primary`, `--text-secondary`, `--accent` (ink), `--link`, and `--success`, `--warning`, `--danger`,
+  `--info`, each with a `-soft` tint.
+- Brand and sign-in: `--brand-tile`, `--hero-*`.
+- Shape and space: `--radius-sm` 8, `--radius` 12, `--radius-lg` 20, `--radius-pill`; `--space-1..7` (4 px base);
+  `--control-height` 36 px (44 px for a coarse pointer).
+- Type and layout: `--font-sans`, `--font-mono`, `--text-xs..2xl`, `--page-gutter`, `--content-max`, `--tabbar-height`,
+  `--focus-ring`, `--duration`, `--scrim`, `--shadow-float`.
+
+**Light/dark:** light in `:root`, dark in `@media (prefers-color-scheme: dark)`. The theme follows the system; there is no switch,
+because a choice would have to be stored in the browser.
+
+**Accessibility:** text >= 4.5:1, control borders and focus >= 3:1 in both themes (`PortalStyleTests` computes the pairs);
+`:focus-visible` ring on every interactive element; `prefers-reduced-motion` stops animation; `forced-colors` keeps borders on
+controls.
 
 **CSP rule.** `wwwroot/_headers` sends
 
@@ -60,36 +76,51 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 
 | Class / component | Use | Markup |
 |:--|:--|:--|
-| `BrandMark` (Razor) | Logo on the dark tile, sizes `sm` 32 / `md` 48 / `lg` 64 px | `<BrandMark Size="lg" />` |
-| `.btn` + `--primary` `--secondary` `--danger` `--link` `--sm` `--block` | Buttons. `btn--danger btn--solid` is the filled destructive action | `<button class="btn btn--primary" type="submit">Save</button>` |
+| `BrandMark` (Razor) | Logo on the ink tile, `sm` 40 px (top bar) or `lg` 72 px (sign-in family) | `<BrandMark Size="lg" />` |
+| `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half; one column below 900 px | `<AuthPage><form class="auth__card">…</form></AuthPage>` |
+| `.btn` + `--primary` `--secondary` `--danger` `--link` `--sm` `--block` `--icon` | Buttons. `btn--danger btn--solid` is the filled destructive action; `btn--icon` is a round one-glyph button and needs an `aria-label` | `<button class="btn btn--primary" type="submit">Save</button>` |
 | `.btn.is-loading` | Spinner in place of the label, keeps width; add `aria-busy="true"` and `disabled` | `<button class="btn btn--primary is-loading" aria-busy="true" disabled>Save</button>` |
+| `ActionMenu` (Razor) | The "…" button of a row that has more than two actions. A native popover in the top layer, so no scrolling box clips it; Escape and a click outside close it; arrow keys move in it (`js/menu.js`). A bottom sheet below 700 px | `<ActionMenu Id="member-menu-…" Label="…"><button class="menu__item">…</button></ActionMenu>` |
 | `.field` | Label, control, help and error. `.field--invalid` outlines the control. Keep `role="alert"` on the error and link it with `aria-describedby` | `<div class="field"><label class="field__label" for="x">Name</label><input id="x" /><p class="field__help">…</p></div>` |
-| `label.check`, `fieldset` / `legend` | Checkbox rows and groups | `<label class="check"><input type="checkbox" /><span>Label</span></label>` |
-| `.table-wrap` > `table.grid` | Scrolls horizontally inside the wrap; sticky header; `td.actions` right-aligned buttons; `.cell-num`, `.cell-mono` | `<div class="table-wrap"><table class="grid">…</table></div>` |
+| `label.check`, `.check--switch`, `fieldset` / `legend` | Checkbox rows, an on/off setting, groups | `<label class="check check--switch"><input type="checkbox" /><span>Label</span></label>` |
+| `fieldset.choices` > `.choice` | One of several options that each need a sentence of explanation | `<fieldset class="choices"><legend>…</legend><div class="choice"><label class="check">…</label><p class="field__help">…</p></div></fieldset>` |
+| `.segmented` | A small either/or control; the current one has `aria-pressed="true"` | the language choice in the account menu |
+| `.table-wrap` > `table.grid` | `td.actions` right-aligned buttons; `.cell-name`, `.cell-date`, `.cell-mail`, `.cell-num`, `.cell-mono`. Below 900 px each row is a card: give a cell `data-label` with its column name; a cell without one spans the card | `<div class="table-wrap"><table class="grid">…</table></div>` |
 | `.state` `--empty` `--loading` `--error` | Empty, loading (with `.skeleton--row`) and error (with a retry `.btn`) blocks, placed inside `.table-wrap` or a `.card` | `<div class="state state--empty"><p class="state__title">Nothing here</p></div>` |
 | `.skeleton` `--row` | Shimmer placeholder; shown while the screen's `IsLoading` is true | `<span class="skeleton skeleton--row"></span>` |
 | `ListState` (Razor) | Loading, error (with retry) and empty state of a list, over the `.state` blocks | `<ListState IsLoading="…" ErrorKey="…" OnRetry="ReloadAsync" IsEmpty="…" EmptyText="@L["Roles_Empty"]" />` |
 | `ConfirmDialog` (Razor) | Confirm step: with `Title` a form dialog, without it an `alertdialog` labelled by the message | `<ConfirmDialog MessageId="…" Message="…" ConfirmText="…" OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />` |
 | `.badge` `--neutral` `--success` `--warning` `--danger` `--info` | Status text (the text carries the meaning) | `<span class="badge badge--success">Active</span>` |
-| `.backdrop` > `.dialog` `--sm` `--md` `--lg` | `role="dialog" aria-modal="true" aria-labelledby`; `.dialog__header` / `__body` / `__footer` | `<div class="backdrop"><form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="t">…</form></div>` |
+| `.backdrop` > `.dialog` `--sm` `--md` `--lg` | `role="dialog" aria-modal="true" aria-labelledby`; `.dialog__header` / `__body` / `__footer`. A bottom sheet below 700 px | `<div class="backdrop"><form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="t">…</form></div>` |
 | `.dialog--confirm` | Confirm variant: cancel on the left, `btn--danger btn--solid` on the right of `.dialog__footer` | `<div class="dialog dialog--sm dialog--confirm" role="alertdialog">…</div>` |
 | `ToastHost` + `ToastService` (Razor / C#) | `ToastHost` sits once in the shell. `Toasts.Show(ToastKind.Success, "Toast_Key")` (key resolved from both resx files, auto-dismiss after 5 s) | `@inject ToastService Toasts` … `Toasts.Show(ToastKind.Success, "Toast_RoleDeleted");` |
 | `.toast-region` `.toast--success\|--error\|--info` | CSS behind `ToastHost` (`aria-live="polite"`) | rendered by `ToastHost` |
 | `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
-| `.notice` `--warning` `--info` | Bordered message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
-| `.nav__badge` | Count pill at the right end of a navigation link (`aria-label` names what is counted) | `<span class="nav__badge" aria-label="…">2</span>` |
+| `.notice` `--warning` `--info` | Message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
-| `table.grid.grid--compact` | Narrow table (2–3 columns) whose action cell wraps buttons, so it fits 390 px without horizontal scroll. |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
-| `.card` | Surface panel | `<section class="card">…</section>` |
+| `.card`, `.form-column` | Surface panel; a long form kept to a readable width | `<section class="card">…</section>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
-Navigation icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected by link `href` in `layout.css` (`members`, `roles`, `settings`, `audit`, `channels`, `sessions`; `units` and `data-requests` currently render without icons). Below 900 px the sidebar becomes a top bar with a horizontally scrollable link row (below 480 px the links wrap instead, so none is cut).
+`PortalStyleTests` fails on a class that no markup or script uses, a custom property that is not both defined and used, and a
+`url(…)` that points to no file.
+
+## Navigation
+
+The top bar holds the brand, the areas and the account menu (name, own devices, language, sign out). Areas group the pages and are
+defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: people (members, roles, groups), channels, organization (settings), oversight
+(audit log, data requests). An area is shown only when the member may open one of its pages and links to the first such page. A
+strip under the bar lists the pages of the current area when there is more than one. Below 900 px the areas become a tab bar at the
+bottom of the screen, clear of the home indicator. The number of channel accounts that need a new sign-in sits on the channels area.
+
+Icons are `mask-image` files in `wwwroot/img/`, selected in `layout.css` by area class (`.area--{key}`) and by page link `href`.
 
 ## Adding a page
 
-1. Add the route page under `Pages/` and a `NavItem` in `Nx.Web.ViewModels/Screens/NavItem.cs`; add an `img/nav-<route>.svg` and a `.nav nav a[href="<route>"]` rule in `layout.css`.
-2. A page that loads data inherits `ReconnectingPage`: it reloads once after a reconnect; override `CanReload` when a reload would lose unsaved input. Build the page from the components above (`ListState`, `ConfirmDialog`, `.page-header`, `.table-wrap`, `.state`, `.badge`, `.dialog`, `ToastService`); do not write new one-off CSS for something a component covers.
+1. Add the route page under `Pages/`, a `NavItem` in `Nx.Web.ViewModels/Screens/NavItem.cs` and its route to an area in
+   `NavArea.cs`; add an `img/nav-<route>.svg` and its `a[href="<route>"]` rule in `layout.css`.
+2. A page that loads data inherits `ReconnectingPage`: it reloads once after a reconnect; override `CanReload` when a reload would lose unsaved input. Build the page from the components above (`ListState`, `ConfirmDialog`, `.page-header`, `.table-wrap`, `.state`, `.badge`, `.dialog`, `ToastService`); do not write new one-off CSS for something a component covers. Put
+   at most two buttons in a table row; the rest go in an `ActionMenu`.
 3. Every visible string, `aria-label`, `title` and `alt` is a new `Prefix_Name` key in **both** `Resources/Strings.resx` and `Resources/Strings.en.resx` (Vietnamese is the default).
 4. No `style="…"`, `<style>`, inline script or remote asset; do not touch the CSP.
 5. No new HTTP endpoint and no `HttpClient`: talk to `Nx.Host` only through the `Nx.Web.ViewModels` screens and `socket/Nx.Socket`.

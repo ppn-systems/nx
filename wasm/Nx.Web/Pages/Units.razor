@@ -36,9 +36,9 @@
             @foreach (var unit in _screen.Units)
             {
                 <tr>
-                    <td class="unit-name"><a href="units/@unit.UnitId">@unit.Name</a></td>
-                    <td><span class="badge badge--neutral">@L[unit.KindKey]</span></td>
-                    <td class="cell-num">@unit.MemberCount</td>
+                    <td class="unit-name cell-name"><a href="units/@unit.UnitId">@unit.Name</a></td>
+                    <td data-label="@L["Units_Kind"]"><span class="badge badge--neutral">@L[unit.KindKey]</span></td>
+                    <td class="cell-num" data-label="@L["Units_Members"]">@unit.MemberCount</td>
                     <td class="actions">
                         @if (_screen.CanManage)
                         {

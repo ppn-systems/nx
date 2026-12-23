@@ -1,50 +1,46 @@
-/* Design tokens. Light theme in :root, dark theme through prefers-color-scheme (no JS toggle). Plain CSS, same-origin only. */
+/* Design tokens. Light theme in :root, dark theme through prefers-color-scheme (no JS toggle). The interface is ink on
+   neutral grey; saturated colour only says a state. Surfaces are told apart by lightness, not by borders or shadows. */
 :root {
     color-scheme: light dark;
 
-    /* Brand scale: 950 is the logo tile, 600 is the interactive accent. */
-    --brand-950: #0b1220;
-    --brand-900: #111a2e;
-    --brand-700: #1d4ed8;
-    --brand-600: #2563eb;
-    --brand-300: #8bb4ff;
-    --brand-200: #6ea0ff;
-    --brand-100: #dbe7ff;
+    --surface-page: #eef0f1;
+    --surface-1: #ffffff;        /* panels, menus, dialogs */
+    --surface-2: #e4e7e9;        /* wells, table heads, tonal buttons */
+    --state-hover: #f3f5f6;
+    --border-subtle: #e3e7e9;    /* hairlines between rows */
+    --control-border: #7d878c;   /* 3:1 against both the page and a panel */
 
-    /* Semantic colour (light). */
-    --bg: #f4f6fa;
-    --surface: #ffffff;
-    --surface-2: #eef1f6;
-    --fg: #111827;
-    --muted: #4b5563;
-    --line: #d9dfe9;
-    --line-strong: #7c8798;
-    --accent: #2563eb;
-    --accent-hover: #1d4ed8;
-    --accent-fg: #ffffff;
-    --accent-bg: #e8f0fe;
-    --danger: #b42318;
-    --danger-bg: #fdecea;
-    --warning: #8a4b08;
-    --warning-bg: #fff3dc;
-    --success: #14683a;
-    --success-bg: #e3f5ea;
-    --info: #1d4ed8;
-    --info-bg: #e8f0fe;
-    --banner-bg: #8a4b08;
-    --banner-fg: #ffffff;
-    --backdrop: rgba(11, 18, 32, 0.55);
+    --text-primary: #101415;
+    --text-secondary: #4f595e;
 
-    /* Sidebar and top bar: always the dark brand surface so the white logo is never on a light background. */
-    --nav-bg: var(--brand-950);
-    --nav-fg: #d5dcea;
-    --nav-muted: #a3adc2;
-    --nav-line: #263149;
-    --nav-hover-bg: #1a2438;
-    --nav-active-bg: #2563eb;
-    --nav-active-fg: #ffffff;
+    --accent: #101415;           /* ink: primary buttons, the selected choice */
+    --accent-hover: #30383b;
+    --accent-contrast: #ffffff;
+    --link: #1f5fae;
 
-    /* Spacing (4 px base). */
+    --success: #126c34;
+    --success-soft: #e2f3e8;
+    --warning: #92440a;
+    --warning-soft: #fbeedb;
+    --danger: #b91c1c;
+    --danger-soft: #fbe6e6;
+    --info: #1f5fae;
+    --info-soft: #e3ecf7;
+
+    --brand-tile: #101415;       /* the white logo always sits on ink */
+    --hero-bg: #0b0d0e;
+    --hero-text: #eceff0;
+    --hero-muted: #a7b1b6;
+
+    --scrim: rgb(16 20 21 / 0.4);
+    --shadow-float: 0 16px 48px rgb(16 20 21 / 0.18);
+
+    --radius-sm: 8px;            /* menu items, small blocks */
+    --radius: 12px;              /* inputs, inner blocks, menus */
+    --radius-lg: 20px;           /* panels, dialogs */
+    --radius-pill: 999px;
+    --control-height: 36px;
+
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
@@ -52,76 +48,59 @@
     --space-5: 24px;
     --space-6: 32px;
     --space-7: 48px;
-    --space-8: 64px;
 
-    /* Radius. */
-    --radius-sm: 6px;
-    --radius-md: 10px;
-    --radius-lg: 16px;
-
-    /* Type: system stack only (no web fonts under the CSP). */
-    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-sans: "IBM Plex Sans", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
     --text-xs: 0.75rem;
     --text-sm: 0.875rem;
     --text-md: 1rem;
     --text-lg: 1.125rem;
-    --text-xl: 1.375rem;
-    --text-2xl: 1.75rem;
+    --text-xl: 1.5rem;
+    --text-2xl: 2rem;
 
-    /* Elevation. */
-    --shadow-1: 0 1px 2px rgba(11, 18, 32, 0.06), 0 1px 1px rgba(11, 18, 32, 0.04);
-    --shadow-2: 0 4px 12px rgba(11, 18, 32, 0.1), 0 1px 3px rgba(11, 18, 32, 0.06);
-    --shadow-3: 0 18px 48px rgba(11, 18, 32, 0.22), 0 4px 12px rgba(11, 18, 32, 0.1);
+    --page-gutter: clamp(16px, 2.6vw, 40px);
+    --content-max: 1440px;
+    --tabbar-height: 62px;
+    --focus-ring: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--accent);
+    --duration: 140ms;
+}
 
-    /* Focus, layout, motion. */
-    --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
-    --sidebar-width: 248px;
-    --content-max: 1200px;
-    --duration-fast: 120ms;
-    --duration-normal: 220ms;
-
-    /* Splash tokens follow the app tokens so the two never flash different backgrounds. */
-    --boot-bg: var(--bg);
-    --boot-fg: var(--fg);
-    --boot-muted: var(--muted);
-    --boot-accent: var(--accent);
-    --boot-track: var(--line);
+:root:lang(vi) {
+    --font-sans: "Be Vietnam Pro", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #0b1220;
-        --surface: #131b2c;
-        --surface-2: #1a2438;
-        --fg: #e8ecf4;
-        --muted: #a3adc2;
-        --line: #263149;
-        --line-strong: #6b7791;
-        --accent: #6ea0ff;
-        --accent-hover: #8bb4ff;
-        --accent-fg: #0b1220;
-        --accent-bg: #172a4d;
-        --danger: #ff9a9f;
-        --danger-bg: #3b1519;
-        --warning: #f5b24e;
-        --warning-bg: #3a2a0d;
-        --success: #66d795;
-        --success-bg: #0f3321;
-        --info: #8bb4ff;
-        --info-bg: #172a4d;
-        --banner-bg: #f5b24e;
-        --banner-fg: #1c1303;
-        --backdrop: rgba(0, 0, 0, 0.65);
+        --surface-page: #0b0d0e;
+        --surface-1: #15181a;
+        --surface-2: #23282b;
+        --state-hover: #1c2023;
+        --border-subtle: #262b2e;
+        --control-border: #69747a;
 
-        --nav-bg: #080d18;
-        --nav-line: #1c2740;
-        --nav-hover-bg: #131b2c;
-        --nav-active-bg: #6ea0ff;
-        --nav-active-fg: #0b1220;
+        --text-primary: #eceff0;
+        --text-secondary: #a7b1b6;
 
-        --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-        --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
-        --shadow-3: 0 18px 48px rgba(0, 0, 0, 0.6);
+        --accent: #eceff0;
+        --accent-hover: #ffffff;
+        --accent-contrast: #101415;
+        --link: #82b6f2;
+
+        --success: #4ade80;
+        --success-soft: #14271b;
+        --warning: #fbbf24;
+        --warning-soft: #2b2210;
+        --danger: #f87171;
+        --danger-soft: #351b1b;
+        --info: #82b6f2;
+        --info-soft: #14202e;
+
+        --brand-tile: #1c2023;
+        --scrim: rgb(0 0 0 / 0.62);
+        --shadow-float: 0 20px 56px rgb(0 0 0 / 0.6);
     }
+}
+
+@media (pointer: coarse) {
+    :root { --control-height: 44px; }
 }

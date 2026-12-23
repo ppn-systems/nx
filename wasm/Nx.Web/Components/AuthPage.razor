@@ -1,0 +1,17 @@
+@inject IStringLocalizer<Strings> L
+@* Sign-in family: the brand half and the form half; one column on a phone. *@
+<main class="auth">
+    <aside class="auth__hero">
+        <BrandMark Size="lg" />
+        <div class="auth__art" aria-hidden="true"></div>
+        <div>
+            <p class="auth__headline">@L["Auth_Headline"]</p>
+            <p class="auth__subline">@L["Auth_Subline"]</p>
+        </div>
+    </aside>
+    <div class="auth__panel">@ChildContent</div>
+</main>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

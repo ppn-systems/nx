@@ -3,8 +3,8 @@
 <img class="brand-mark brand-mark--@Size" src="img/logo.png" alt="@L["App_Title"]" width="@Pixels" height="@Pixels" />
 
 @code {
-    /// <summary>Size variant: sm (32 px), md (48 px) or lg (64 px).</summary>
-    [Parameter] public string Size { get; set; } = "md";
+    /// <summary>Size variant: sm (40 px, the top bar) or lg (the sign-in family).</summary>
+    [Parameter] public string Size { get; set; } = "sm";
 
-    private int Pixels => Size switch { "sm" => 32, "lg" => 64, _ => 48 };
+    private int Pixels => Size == "lg" ? 72 : 40;
 }

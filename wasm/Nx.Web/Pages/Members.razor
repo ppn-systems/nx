@@ -56,45 +56,53 @@
             @foreach (MemberRow member in _screen.Visible)
             {
                 <tr>
-                    <td class="member-name">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</td>
-                    <td>@member.Email</td>
+                    <td class="member-name cell-name">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</td>
+                    <td class="cell-mail" data-label="@L["Members_Email"]">@member.Email</td>
                     @if (_screen.IsAdminList)
                     {
-                        <td class="member-status">
+                        <td class="member-status" data-label="@L["Members_Status"]">
                             @if (member.StatusKey is not null)
                             {
                                 <span class="@("badge badge--" + StatusBadge(member.Status))">@L[member.StatusKey].Value</span>
                             }
                         </td>
-                        <td class="member-roles">@string.Join(", ", member.RoleSlugs)</td>
-                        <td>@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</td>
-                        <td class="cell-num">@member.ActiveSessionCount</td>
+                        <td class="member-roles" data-label="@L["Members_RolesColumn"]">@string.Join(", ", member.RoleSlugs)</td>
+                        <td class="cell-date" data-label="@L["Members_LastSeen"]">@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</td>
+                        <td class="cell-num" data-label="@L["Members_Devices"]">@member.ActiveSessionCount</td>
                     }
                     <td class="actions">
-                        @if (_screen.CanAssignRoles)
-                        {
-                            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RoleAssignment.Open(member)">@L["Members_Roles"]</button>
-                        }
                         @if (_screen.CanEdit(member))
                         {
                             <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.Edit.Open(member)">@L["Members_Edit"]</button>
-                            <button type="button" class="btn btn--secondary btn--sm act-reset" @onclick="() => _screen.Reset.Open(member)">@L["Members_Reset"]</button>
                         }
-                        @if (_screen.CanLock(member))
+                        @if (HasMoreActions(member))
                         {
-                            <button type="button" class="btn btn--secondary btn--sm act-lock" @onclick="() => _screen.Lock.Open(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
-                        }
-                        @if (_screen.CanExport(member))
-                        {
-                            <button type="button" class="btn btn--secondary btn--sm act-export" @onclick="() => _screen.Export.Open(member)">@L["Dsr_Action_Export"]</button>
-                        }
-                        @if (_screen.CanErase(member))
-                        {
-                            <button type="button" class="btn btn--secondary btn--sm act-erase" @onclick="() => _screen.Erase.Open(member)">@L["Dsr_Action_Erase"]</button>
-                        }
-                        @if (_screen.CanSeeDevices)
-                        {
-                            <button type="button" class="btn btn--secondary btn--sm act-devices" @onclick="() => OpenDevices(member)">@L["Members_DeviceAction"]</button>
+                            <ActionMenu Id="@("member-menu-" + member.MemberId.ToString("N"))" Label="@ActionsLabel(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)">
+                                @if (_screen.CanAssignRoles)
+                                {
+                                    <button type="button" class="menu__item act-roles" @onclick="() => _screen.RoleAssignment.Open(member)">@L["Members_Roles"]</button>
+                                }
+                                @if (_screen.CanSeeDevices)
+                                {
+                                    <button type="button" class="menu__item act-devices" @onclick="() => OpenDevices(member)">@L["Members_DeviceAction"]</button>
+                                }
+                                @if (_screen.CanEdit(member))
+                                {
+                                    <button type="button" class="menu__item act-reset" @onclick="() => _screen.Reset.Open(member)">@L["Members_Reset"]</button>
+                                }
+                                @if (_screen.CanExport(member))
+                                {
+                                    <button type="button" class="menu__item act-export" @onclick="() => _screen.Export.Open(member)">@L["Dsr_Action_Export"]</button>
+                                }
+                                @if (_screen.CanLock(member))
+                                {
+                                    <button type="button" class="@("menu__item act-lock" + (member.Status == MemberStatus.Disabled ? string.Empty : " menu__item--danger"))" @onclick="() => _screen.Lock.Open(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
+                                }
+                                @if (_screen.CanErase(member))
+                                {
+                                    <button type="button" class="menu__item menu__item--danger act-erase" @onclick="() => _screen.Erase.Open(member)">@L["Dsr_Action_Erase"]</button>
+                                }
+                            </ActionMenu>
                         }
                     </td>
                 </tr>
@@ -145,6 +153,11 @@
             "Disabled" => MemberStatus.Disabled,
             _ => null,
         };
+
+    private bool HasMoreActions(MemberRow member)
+        => _screen.CanAssignRoles || _screen.CanSeeDevices || _screen.CanEdit(member) || _screen.CanExport(member) || _screen.CanLock(member) || _screen.CanErase(member);
+
+    private string ActionsLabel(string name) => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, name);
 
     private void OpenDevices(MemberRow member) => Nav.NavigateTo($"members/{member.MemberId}/sessions");
 

@@ -1,17 +1,14 @@
 @inject ServerOptions Server
 @inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
-<main class="auth">
+<AuthPage>
     <section class="card" role="alert">
-        <div class="auth__brand">
-            <BrandMark Size="lg" />
-            <p class="auth__product">@L["App_Title"]</p>
-        </div>
+        <p class="auth__product">@L["App_Title"]</p>
         <h1>@L["Config_Title"]</h1>
         <p>@L[Key()]</p>
         <p class="muted">@L["Config_Hint"]</p>
     </section>
-</main>
+</AuthPage>
 
 @code {
     private string Key()

@@ -509,4 +509,13 @@
   <data name="Audit_Sentence_46" xml:space="preserve"><value>sent a friend request</value></data>
   <data name="Audit_Sentence_47" xml:space="preserve"><value>asked to withdraw a friend request</value></data>
   <data name="Audit_Sentence_48" xml:space="preserve"><value>was refused a lookup or friend action by a limit</value></data>
+  <data name="Nav_Area_People" xml:space="preserve"><value>People</value></data>
+  <data name="Nav_Area_Organization" xml:space="preserve"><value>Organization</value></data>
+  <data name="Nav_Area_Oversight" xml:space="preserve"><value>Oversight</value></data>
+  <data name="Account_Menu" xml:space="preserve"><value>Account</value></data>
+  <data name="Action_More" xml:space="preserve"><value>More actions for {0}</value></data>
+  <data name="Language_Vi" xml:space="preserve"><value>Tiếng Việt</value></data>
+  <data name="Language_En" xml:space="preserve"><value>English</value></data>
+  <data name="Auth_Headline" xml:space="preserve"><value>Run your organization</value></data>
+  <data name="Auth_Subline" xml:space="preserve"><value>Accounts, roles, channels and the audit log, in one place.</value></data>
 </root>
