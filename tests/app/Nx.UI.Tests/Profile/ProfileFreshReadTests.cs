@@ -84,6 +84,23 @@ public sealed class ProfileFreshReadTests
     }
 
     [SingleThreadFact]
+    public async Task AGenderAndBirthdayChangedElsewhere_AndANameTypedHere_AllStay()
+    {
+        Server server = await Server.StartAsync().ConfigureAwait(true);
+        ProfileModalViewModel vm = server.Dialog;
+        vm.BeginEditCommand.Execute(null);
+        server.Stored = server.Stored with { Gender = MemberGender.Female, BirthDay = 3, BirthMonth = 4, BirthYear = 1991 };
+        vm.Form.EditDisplayName = "Typed";
+
+        await vm.Changes.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(
+            ("Typed", MemberGender.Female, (byte)3, (byte)4, (short)1991),
+            (server.Stored.DisplayName, server.Stored.Gender, server.Stored.BirthDay, server.Stored.BirthMonth, server.Stored.BirthYear));
+        Assert.Equal((MemberGender.Female, "03/04/1991"), (vm.Card.Gender, vm.Card.BirthdayText));
+    }
+
+    [SingleThreadFact]
     public async Task AFieldChangedOnBothSides_StoresTheTypedOne()
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
@@ -235,6 +252,9 @@ public sealed class ProfileFreshReadTests
                         DisplayName = call.ArgAt<string>(0),
                         BioDescription = call.ArgAt<string>(1),
                         Gender = call.ArgAt<MemberGender>(2),
+                        BirthDay = call.ArgAt<byte>(3),
+                        BirthMonth = call.ArgAt<byte>(4),
+                        BirthYear = call.ArgAt<short>(5),
                         PhoneNumber = call.ArgAt<string>(6),
                         AvatarObjectId = avatar,
                         CoverObjectId = cover,
