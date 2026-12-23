@@ -14,6 +14,9 @@ internal sealed record OmnichannelStores
     /// <summary>Gets the channel account and session material store.</summary>
     public required IChannelAccountStore Accounts { get; init; }
 
+    /// <summary>Gets the egress proxy store.</summary>
+    public required IEgressProxyStore Proxies { get; init; }
+
     /// <summary>Gets the connector command store.</summary>
     public required IConnectorCommandStore Commands { get; init; }
 

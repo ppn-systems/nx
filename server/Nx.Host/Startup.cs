@@ -50,6 +50,7 @@ internal static class Startup
         Func<IRealtimePublisher, IOrganizationUnitService>? organizationUnitFactory = null,
         Func<IOrganizationSettingsService>? organizationSettingsFactory = null,
         Func<IChannelFriendRequestService>? omniFriendRequestFactory = null,
+        Func<IEgressProxyService>? omniProxyFactory = null,
         Action<OmnichannelNotifiers>? omniNotifiersCreated = null)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -101,6 +102,7 @@ internal static class Startup
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
         IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
         IChannelFriendRequestService? omniFriendRequestService = omniFriendRequestFactory?.Invoke();
+        IEgressProxyService? omniProxyService = omniProxyFactory?.Invoke();
         IDataSubjectService? dataSubjectService = dataSubjectFactory is not null ? dataSubjectFactory(realtimePublisher) : null;
 
         HostServices services = new()
@@ -114,6 +116,7 @@ internal static class Startup
             OmnichannelQuickReplies = omniQuickReplyService,
             OmnichannelInbox = omniInboxService,
             OmnichannelFriendRequests = omniFriendRequestService,
+            OmnichannelProxies = omniProxyService,
             PushDevices = pushDeviceService,
             AuditLog = auditLogService,
             MemberAdmin = memberAdminService,

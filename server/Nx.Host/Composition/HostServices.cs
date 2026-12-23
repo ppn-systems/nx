@@ -38,6 +38,9 @@ internal sealed record HostServices
     /// <summary>Gets the manual friend lookup and friend request service.</summary>
     public IChannelFriendRequestService? OmnichannelFriendRequests { get; init; }
 
+    /// <summary>Gets the egress proxy service.</summary>
+    public IEgressProxyService? OmnichannelProxies { get; init; }
+
     /// <summary>Gets the push device service.</summary>
     public IPushDeviceService? PushDevices { get; init; }
 

@@ -51,6 +51,7 @@ account="$(printf '{"client_email":"smoke@example.invalid","private_key":"%s","t
 cat >> "$work/env" <<ENV
 NX_OMNI_SECRET_KEY=$(openssl rand -base64 32)
 NX_PAGE_TOKEN_KEY=$(openssl rand -base64 32)
+NX_CHANNEL_PROXY_KEY=$(openssl rand -base64 32)
 NX_STORAGE_TICKET_SECRET=$(openssl rand -hex 32)
 NX_S3_ENDPOINT=http://object-storage.invalid:8333
 FACEBOOK_APP_SECRET=smoke-app-secret

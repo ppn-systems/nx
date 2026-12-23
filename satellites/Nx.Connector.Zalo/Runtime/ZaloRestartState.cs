@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Domain.Omnichannel;
 
 namespace Nx.Connector.Zalo.Runtime;
 
@@ -24,6 +25,20 @@ internal sealed class ZaloRestartState
 
     /// <summary>Set when only a new QR login can help; cleared once the account state is stored.</summary>
     public string? TerminalReason { get; set; }
+
+    /// <summary>The proxy assignment the last run connected with.</summary>
+    public EgressProxyBinding? Proxy { get; set; }
+
+    /// <summary>A changed proxy is a new way to connect, not a repeat of the fault: its first try does not wait.</summary>
+    public void ProxyChangedTo(EgressProxyBinding current)
+    {
+        if (this.Proxy is { } last && last != current)
+        {
+            _delay = default;
+            this.NotBefore = default;
+            this.Proxy = current;
+        }
+    }
 
     /// <summary>The next runtime fetches history to close the gap of the fault.</summary>
     public bool Backfill { get; set; }

@@ -602,6 +602,7 @@
   <data name="Channels_Reason_connect_failed" xml:space="preserve"><value>Không kết nối được tới Zalo</value></data>
   <data name="Channels_Reason_reconnecting" xml:space="preserve"><value>Đang thử kết nối lại</value></data>
   <data name="Channels_Reason_duplicate_connection" xml:space="preserve"><value>Tài khoản đang được đăng nhập ở nơi khác</value></data>
+  <data name="Channels_Reason_proxy_unavailable" xml:space="preserve"><value>Không dùng được proxy đã gán</value></data>
   <data name="Channels_Reason_Other" xml:space="preserve"><value>Lý do khác</value></data>
   <data name="Channels_Relogin" xml:space="preserve"><value>Đăng nhập lại</value></data>
   <data name="Channels_Reconnect" xml:space="preserve"><value>Kết nối lại</value></data>
@@ -932,6 +933,14 @@
   <data name="Audit_Sentence_56" xml:space="preserve"><value>đã xóa mẫu trả lời nhanh {0}</value></data>
   <data name="Audit_Name_57" xml:space="preserve"><value>Đổi trạng thái nhận khách</value></data>
   <data name="Audit_Sentence_57" xml:space="preserve"><value>đã đổi trạng thái nhận khách của {0}</value></data>
+  <data name="Audit_Name_58" xml:space="preserve"><value>Tạo proxy</value></data>
+  <data name="Audit_Sentence_58" xml:space="preserve"><value>đã tạo một proxy</value></data>
+  <data name="Audit_Name_59" xml:space="preserve"><value>Sửa proxy</value></data>
+  <data name="Audit_Sentence_59" xml:space="preserve"><value>đã sửa một proxy</value></data>
+  <data name="Audit_Name_60" xml:space="preserve"><value>Xóa proxy</value></data>
+  <data name="Audit_Sentence_60" xml:space="preserve"><value>đã xóa một proxy</value></data>
+  <data name="Audit_Name_61" xml:space="preserve"><value>Đổi proxy của tài khoản kênh</value></data>
+  <data name="Audit_Sentence_61" xml:space="preserve"><value>đã đổi proxy của một tài khoản kênh</value></data>
   <data name="Audit_SentenceUnnamed_31" xml:space="preserve"><value>đã tạo một nhóm nay không còn</value></data>
   <data name="Audit_SentenceUnnamed_32" xml:space="preserve"><value>đã đổi tên một nhóm nay không còn</value></data>
   <data name="Audit_SentenceUnnamed_33" xml:space="preserve"><value>đã xóa một nhóm</value></data>

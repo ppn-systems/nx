@@ -82,6 +82,29 @@ public sealed class OmnichannelRealtimeNotifierTests
     }
 
     [Fact]
+    public async Task PublishChannelAccountStatusChanged_NamesTheEgressProxyToAccountManagersOnly()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        Guid proxyId = Guid.NewGuid();
+        ChannelAccountRecord account = new()
+        {
+            OrganizationId = organization,
+            Id = Guid.NewGuid(),
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Account",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = RealtimeIds.NewMember(),
+            EgressProxyId = proxyId,
+        };
+
+        await this.Create().ChannelAccounts.PublishChannelAccountStatusChangedAsync(organization, account, CancellationToken.None);
+
+        Assert.Equal(
+            [Guid.Empty, proxyId],
+            _kit.Broadcaster.Multicasts.Select(static m => ChannelAccountStatusChangedEvent.Deserialize(m.Bytes).Account.EgressProxyId));
+    }
+
+    [Fact]
     public async Task PublishQuickRepliesChanged_PersonalScope_SendsOnlyToOwnerConnections_NeverMulticasts()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();

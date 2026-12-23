@@ -25,12 +25,17 @@ internal sealed class ZaloConnectorOptions
     public const string ConversationMarkerSyncVariable = "NX_ZALO_CONVERSATION_MARKER_SYNC";
     public const string HistoryLoadVariable = "NX_ZALO_HISTORY_LOAD";
 
+    public const string ProxyKeyVariable = "NX_CHANNEL_PROXY_KEY";
+
     private const int SecretKeyLength = 32;
     private const int MaxCallTimeoutSeconds = 40;
 
     public required string ConnectionString { get; init; }
 
     public required byte[] SecretKey { get; init; }
+
+    /// <summary>Base64 key of the stored proxy credentials, as written by Nx.Host; <see langword="null"/> when unset.</summary>
+    public string? ChannelProxyKey { get; init; }
 
     public string Environment { get; init; } = "production";
 
@@ -86,6 +91,7 @@ internal sealed class ZaloConnectorOptions
         {
             ConnectionString = connectionString,
             SecretKey = key,
+            ChannelProxyKey = lookup(ProxyKeyVariable) is { Length: > 0 } proxyKey ? proxyKey : null,
             Environment = lookup("NX_ENVIRONMENT") is { Length: > 0 } environment ? environment : "production",
             SweepInterval = TimeSpan.FromSeconds(reader.ReadInt("NX_ZALO_SWEEP_SECONDS", 30, 1)),
             MaxAccounts = reader.ReadInt("NX_ZALO_MAX_ACCOUNTS", 50, 1),
