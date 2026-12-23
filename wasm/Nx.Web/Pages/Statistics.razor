@@ -1,0 +1,243 @@
+@page "/statistics"
+@inherits ReconnectingPage
+@inject TimeProvider Time
+@inject IJSRuntime Js
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Socket.Omnichannel
+
+<div class="page-header">
+    <h1>@L["Stats_Title"]</h1>
+    <div class="page-header__actions">
+        @if (Allowed)
+        {
+            <button id="stats-export" type="button" class="btn btn--secondary" disabled="@(_screen.Report is null)" @onclick="ExportAsync">@L["Stats_Export"]</button>
+        }
+    </div>
+</div>
+
+@if (!Allowed)
+{
+    <p class="notice notice--info" id="stats-refused" role="status">@L["Stats_NoRight"]</p>
+}
+else
+{
+    <p class="muted" id="stats-help">@L["Stats_Help"]</p>
+
+    <div class="toolbar">
+        <div class="segmented segmented--wrap" role="group" aria-label="@L["Stats_Period"]">
+            @foreach (CarePeriodChoice choice in Enum.GetValues<CarePeriodChoice>())
+            {
+                <button type="button" class="@("act-period-" + choice)" aria-pressed="@(_screen.Period == choice ? "true" : "false")" @onclick="() => _screen.SetPeriodAsync(choice)">@L["Stats_Period_" + choice]</button>
+            }
+        </div>
+        @if (_screen.Period == CarePeriodChoice.Own)
+        {
+            <div class="field">
+                <label class="field__label" for="stats-from">@L["Stats_From"]</label>
+                <input id="stats-from" type="date" value="@Iso(_screen.OwnFrom)" @onchange="e => SetRangeAsync(e, first: true)" />
+            </div>
+            <div class="field">
+                <label class="field__label" for="stats-to">@L["Stats_To"]</label>
+                <input id="stats-to" type="date" value="@Iso(_screen.OwnTo)" @onchange="e => SetRangeAsync(e, first: false)" />
+            </div>
+        }
+        @if (_screen.Accounts.Count > 0)
+        {
+            <div class="field field--grow">
+                <label class="field__label" for="stats-account">@L["Stats_Account"]</label>
+                <select id="stats-account" @onchange="OnAccountAsync">
+                    <option value="">@L["Stats_AllAccounts"]</option>
+                    @foreach (CareAccount account in _screen.Accounts)
+                    {
+                        <option value="@account.ChannelAccountId.ToString("D")" selected="@(_screen.AccountId == account.ChannelAccountId)">@account.Name</option>
+                    }
+                </select>
+            </div>
+        }
+    </div>
+    @if (_screen.Period == CarePeriodChoice.Own && !_screen.IsRangeValid)
+    {
+        <p class="error" role="alert">@L["Stats_RangeInvalid"]</p>
+    }
+
+    @if (_screen.Report is not { } report)
+    {
+        <div class="card">
+            <ListState IsLoading="_screen.ErrorKey is null" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />
+        </div>
+    }
+    else
+    {
+        <div class="stack">
+            <section class="card" aria-labelledby="stats-now">
+                <h2 id="stats-now">@L["Stats_Now"]</h2>
+                <dl class="figures">
+                    <OverviewFigure Label="@L["Stats_Open"]" Value="@Count(report.OpenNow)" />
+                    <OverviewFigure Label="@L["Stats_Unassigned"]" Value="@Count(report.UnassignedNow)" />
+                    <OverviewFigure Label="@L["Stats_Waiting"]" Value="@Count(report.WaitingNow)" />
+                    <OverviewFigure Label="@L["Stats_Longest"]" Value="@(_screen.LongestWait is { } longest ? Duration(longest) : "—")" />
+                </dl>
+            </section>
+
+            <section class="card" aria-labelledby="stats-totals">
+                <h2 id="stats-totals">@L["Stats_InPeriod"]</h2>
+                <dl class="figures">
+                    <OverviewFigure Label="@L["Stats_NewConversations"]" Value="@Count(report.Totals.NewConversations)" />
+                    <OverviewFigure Label="@L["Stats_CustomerMessages"]" Value="@Count(report.Totals.CustomerMessages)" />
+                    <OverviewFigure Label="@L["Stats_Replies"]" Value="@Count(report.Totals.Replies)" />
+                    <OverviewFigure Label="@L["Stats_AnsweredWaits"]" Value="@Count(report.Totals.AnsweredWaits)" />
+                    <OverviewFigure Label="@L["Stats_Median"]" Value="@Wait(report.Totals, report.Totals.MedianWaitMs)" />
+                    <OverviewFigure Label="@L["Stats_P90"]" Value="@Wait(report.Totals, report.Totals.P90WaitMs)" />
+                    <OverviewFigure Label="@L["Stats_Within5"]" Value="@Share(report.Totals.Within5Minutes, report.Totals)" />
+                    <OverviewFigure Label="@L["Stats_Within15"]" Value="@Share(report.Totals.Within15Minutes, report.Totals)" />
+                    <OverviewFigure Label="@L["Stats_Within60"]" Value="@Share(report.Totals.Within60Minutes, report.Totals)" />
+                </dl>
+            </section>
+
+            <section class="card stack stack--sm" aria-labelledby="stats-days">
+                <h2 id="stats-days">@L["Stats_ByDay"]</h2>
+                <div class="field">
+                    <label class="field__label" for="stats-measure">@L["Stats_Measure"]</label>
+                    <select id="stats-measure" @onchange="OnMeasure">
+                        @foreach (CareMeasure measure in Enum.GetValues<CareMeasure>())
+                        {
+                            <option value="@measure" selected="@(_screen.Measure == measure)">@L["Stats_Measure_" + measure]</option>
+                        }
+                    </select>
+                </div>
+                <CareChart Points="Points(report)" Caption="@L["Stats_Measure_" + _screen.Measure]" />
+                <div class="visually-hidden">
+                    <table id="stats-day-table">
+                        <caption>@L["Stats_ByDay"]</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Stats_Col_Day"]</th><th scope="col">@L["Stats_NewConversations"]</th><th scope="col">@L["Stats_CustomerMessages"]</th>
+                                <th scope="col">@L["Stats_Replies"]</th><th scope="col">@L["Stats_AnsweredWaits"]</th><th scope="col">@L["Stats_Median"]</th>
+                                <th scope="col">@L["Stats_P90"]</th><th scope="col">@L["Stats_Within5"]</th><th scope="col">@L["Stats_Within15"]</th><th scope="col">@L["Stats_Within60"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (CareDaySnapshot day in report.Days)
+                            {
+                                CareFiguresSnapshot f = day.Figures;
+                                <tr>
+                                    <th scope="row">@Day(day)</th><td>@Count(f.NewConversations)</td><td>@Count(f.CustomerMessages)</td>
+                                    <td>@Count(f.Replies)</td><td>@Count(f.AnsweredWaits)</td><td>@Wait(f, f.MedianWaitMs)</td>
+                                    <td>@Wait(f, f.P90WaitMs)</td><td>@Share(f.Within5Minutes, f)</td><td>@Share(f.Within15Minutes, f)</td><td>@Share(f.Within60Minutes, f)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="stack stack--sm" aria-labelledby="stats-members-title">
+                <h2 id="stats-members-title">@L["Stats_Members"]</h2>
+                @if (report.MembersTruncated)
+                {
+                    <p class="notice notice--info" role="status">@L["Stats_Truncated"]</p>
+                }
+                <div class="table-wrap" tabindex="0">
+                    <table class="compare" id="stats-members">
+                        <thead>
+                            <tr>
+                                @foreach (CareMemberColumn column in Enum.GetValues<CareMemberColumn>())
+                                {
+                                    <th scope="col" aria-sort="@AriaSort(column)">
+                                        <button type="button" class="@("btn btn--link act-sort-" + column)" @onclick="() => _screen.Sort(column)">@L["Stats_Col_" + column]</button>
+                                    </th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (CareMemberSnapshot member in _screen.Members)
+                            {
+                                <tr @key="member.MemberId">
+                                    <th scope="row">@(member.IsErased ? L["Stats_ErasedMember"].Value : member.DisplayName)</th>
+                                    <td>@Count(member.Replies)</td>
+                                    <td>@Count(member.AnsweredWaits)</td>
+                                    <td>@(member.AnsweredWaits == 0 ? "—" : Duration(TimeSpan.FromMilliseconds(member.MedianWaitMs)))</td>
+                                    <td>@Count(member.AssignedNow)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    @if (report.Members.Count == 0)
+                    {
+                        <div class="state state--empty"><p class="state__title">@L["Stats_NoMembers"]</p></div>
+                    }
+                </div>
+            </section>
+        </div>
+    }
+}
+
+@code {
+    private CareReportScreen _screen = default!;
+
+    private bool Allowed => Session.Can(AdminPermissions.ReportRead);
+
+    protected override Task ReloadAsync() => Allowed ? _screen.LoadAsync() : Task.CompletedTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new CareReportScreen(() => Session.CareReports, () => Session.ChannelAccounts, Time);
+        _screen.Changed += OnChanged;
+        await ReloadAsync();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Count(int value) => value.ToString("N0", CultureInfo.CurrentCulture);
+
+    private string Day(CareDaySnapshot day) => _screen.DayOf(day).ToString("d", CultureInfo.CurrentCulture);
+
+    private string Duration(TimeSpan duration) => CareDurationFormat.Format(duration, key => L[key].Value);
+
+    private string Wait(CareFiguresSnapshot figures, long milliseconds)
+        => figures.AnsweredWaits == 0 ? "—" : Duration(TimeSpan.FromMilliseconds(milliseconds));
+
+    private static string Share(int within, CareFiguresSnapshot figures)
+        => figures.AnsweredWaits == 0 ? "—" : (within / (double)figures.AnsweredWaits).ToString("P0", CultureInfo.CurrentCulture);
+
+    private IReadOnlyList<CareChart.CareChartPoint> Points(CareReportSnapshot report)
+        => [.. report.Days.Select(day =>
+        {
+            long value = _screen.ValueOf(day.Figures);
+            string text = _screen.Measure == CareMeasure.MedianWait
+                ? Wait(day.Figures, value)
+                : value.ToString("N0", CultureInfo.CurrentCulture);
+            return new CareChart.CareChartPoint(Day(day), value, text);
+        })];
+
+    private string? AriaSort(CareMemberColumn column)
+        => column != _screen.SortColumn ? null : _screen.SortDescending ? "descending" : "ascending";
+
+    private void OnMeasure(ChangeEventArgs e)
+    {
+        if (Enum.TryParse(e.Value?.ToString(), out CareMeasure measure))
+        {
+            _screen.Measure = measure;
+        }
+    }
+
+    private Task OnAccountAsync(ChangeEventArgs e)
+        => _screen.SetAccountAsync(Guid.TryParse(e.Value?.ToString(), out Guid account) ? account : Guid.Empty);
+
+    private Task SetRangeAsync(ChangeEventArgs e, bool first)
+        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day)
+            ? _screen.SetOwnRangeAsync(first ? day : _screen.OwnFrom, first ? _screen.OwnTo : day)
+            : Task.CompletedTask;
+
+    private async Task ExportAsync()
+        => await Js.InvokeVoidAsync("nxFile.save", "statistics.csv", "\uFEFF" + _screen.ToCsv(key => L[key].Value));
+
+    protected override void Dispose(bool disposing)
+    {
+        _screen.Changed -= OnChanged;
+        base.Dispose(disposing);
+    }
+}

@@ -114,6 +114,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.Tags = new TagSocketClient(this);
         this.QuickReplies = new QuickReplySocketClient(this);
         this.Routing = new RoutingSocketClient(this);
+        this.CareReports = new CareReportSocketClient(this);
         this.Storage = new StorageSocketClient(this);
         this.PushDevices = new PushDeviceSocketClient(this);
     }
@@ -177,6 +178,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <inheritdoc />
     public IRoutingSocketClient Routing { get; }
+
+    /// <inheritdoc />
+    public ICareReportSocketClient CareReports { get; }
 
     /// <inheritdoc />
     public IStorageSocketClient Storage { get; }
