@@ -103,6 +103,15 @@ internal readonly record struct Rgba(byte A, byte R, byte G, byte B)
         return Math.Sqrt(Math.Pow(l1 - l2, 2) + Math.Pow(a1 - a2, 2) + Math.Pow(b1 - b2, 2));
     }
 
+    /// <summary>Angle in degrees between the CIELAB hues of two colours, however light or strong each is.</summary>
+    public static double HueDifference(Rgba first, Rgba second)
+    {
+        (_, double a1, double b1) = first.Lab();
+        (_, double a2, double b2) = second.Lab();
+        double degrees = Math.Abs(Math.Atan2(b1, a1) - Math.Atan2(b2, a2)) * 180 / Math.PI;
+        return Math.Min(degrees, 360 - degrees);
+    }
+
     private (double L, double A, double B) Lab()
     {
         // sRGB to CIE XYZ under D65, then to L*a*b*.

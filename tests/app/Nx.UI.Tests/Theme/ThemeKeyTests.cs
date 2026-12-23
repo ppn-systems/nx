@@ -78,16 +78,20 @@ public sealed partial class ThemeKeyTests
         }
     }
 
-    [Fact]
-    public void ThemePreviews_ShowTheColoursOfTheThemeTheyStandFor()
+    // The previews are drawings in fixed colours, not copies of the theme: each page and accent stays close to the
+    // theme it stands for, and the own bubble is seen on its page.
+    [Theory]
+    [InlineData("Light", "Page", "Bubble", "Mine", "Ink")]
+    [InlineData("Dark", "Page", "Bubble", "Mine", "Ink")]
+    public void ThemePreviews_StandForTheirTheme(string theme, string page, string bubble, string mine, string ink)
     {
         ThemePalette palette = ThemePalette.Instance;
-        foreach (string theme in (string[])["Light", "Dark"])
-        {
-            Assert.Equal(palette.Color(theme, "Nx.Surface"), palette.Shared[$"Nx.Preview{theme}Page"]);
-            Assert.Equal(palette.Color(theme, "Nx.BubbleMine"), palette.Shared[$"Nx.Preview{theme}Mine"]);
-            Assert.Equal(palette.Color(theme, "Nx.Accent"), palette.Shared[$"Nx.Preview{theme}Ink"]);
-        }
+        Rgba Preview(string part) => palette.Shared[$"Nx.Preview{theme}{part}"];
+
+        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.Surface"), Preview(page)) <= 8);
+        Assert.True(Rgba.HueDifference(palette.Color(theme, "Nx.Accent"), Preview(ink)) <= 25);
+        Assert.True(Rgba.Distance(Preview(page), Preview(mine)) >= 20);
+        Assert.True(Rgba.Distance(Preview(page), Preview(bubble)) >= 1);
     }
 
     // {DynamicResource Nx.Key} and {StaticResource Nx.Key}

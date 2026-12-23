@@ -43,7 +43,7 @@ public sealed partial class ClientColorGuardTests
             "#44FFFFFF"),
         ["ui/Nx.UI.Components/Controls/FileTypeBadgeControl.axaml.cs"] = (
             "file type colours, the fallback for Nx.FileBadge0..7",
-            "#087EB4 #11883D #2A78CD #39827B #4B5563 #7C3AED #B46104 #CB4B4C"),
+            "#0B7EB2 #12883E #2A78CD #3B827B #4B5563 #7C3AED #B36205 #CA4C4D"),
         ["ui/Nx.UI.Components/Controls/RichMessageTextControl.axaml.cs"] = (
             "a neutral veil behind inline code, readable on every bubble",
             "Color.FromArgb(48,128,128,128)"),

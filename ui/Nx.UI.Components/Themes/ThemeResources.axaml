@@ -13,10 +13,10 @@
             <SolidColorBrush x:Key="Nx.SidebarBg" Color="#1E2228" />
             <SolidColorBrush x:Key="Nx.Surface" Color="#14171B" />
             <SolidColorBrush x:Key="Nx.SurfaceRaised" Color="#1E2228" />
-            <SolidColorBrush x:Key="Nx.Elevated" Color="#22282F" />
-            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#23272F" />
-            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#162840" />
-            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#23272E" />
+            <SolidColorBrush x:Key="Nx.Elevated" Color="#282E37" />
+            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#262B33" />
+            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#192E4A" />
+            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#282D35" />
             <SolidColorBrush x:Key="Nx.Border" Color="#2B3038" />
             <SolidColorBrush x:Key="Nx.BorderStrong" Color="#39404A" />
             <SolidColorBrush x:Key="Nx.ControlBorder" Color="#616D7E" />
@@ -31,7 +31,7 @@
             <SolidColorBrush x:Key="Nx.PrimaryButtonBg" Color="#0068FF" />
             <SolidColorBrush x:Key="Nx.Accent" Color="#4D99FF" />
             <SolidColorBrush x:Key="Nx.AccentHover" Color="#005AE0" />
-            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#152841" />
+            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#1B3252" />
             <SolidColorBrush x:Key="Nx.TextOnAccent" Color="#FFFFFF" />
             <SolidColorBrush x:Key="Nx.Link" Color="#5EA4FF" />
             <!-- Message bubbles -->
@@ -50,7 +50,8 @@
             <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#243854" />
             <!-- Internal note, oversee, pinned, reactions -->
             <SolidColorBrush x:Key="Nx.InternalNoteBackground" Color="#2D2314" />
-            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#A86817" />
+            <SolidColorBrush x:Key="Nx.InternalNoteFill" Color="#A86817" />
+            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#C2781A" />
             <SolidColorBrush x:Key="Nx.InternalNoteText" Color="#F5DFB0" />
             <SolidColorBrush x:Key="Nx.InternalNoteAccent" Color="#F0A538" />
             <SolidColorBrush x:Key="Nx.OverseeBannerBg" Color="#1F2433" />
@@ -62,7 +63,7 @@
             <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#338BFF" />
             <!-- States -->
             <SolidColorBrush x:Key="Nx.Online" Color="#22C55E" />
-            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#D34246" />
+            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#D34247" />
             <SolidColorBrush x:Key="Nx.Danger" Color="#F87171" />
             <SolidColorBrush x:Key="Nx.DangerBg" Color="#361A1E" />
             <SolidColorBrush x:Key="Nx.TextOnDanger" Color="#FFFFFF" />
@@ -142,7 +143,8 @@
             <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#D4E4FF" />
             <!-- Internal note, oversee, pinned, reactions -->
             <SolidColorBrush x:Key="Nx.InternalNoteBackground" Color="#FFFBEB" />
-            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#A56A07" />
+            <SolidColorBrush x:Key="Nx.InternalNoteFill" Color="#A56A07" />
+            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#BD7A09" />
             <SolidColorBrush x:Key="Nx.InternalNoteText" Color="#92400E" />
             <SolidColorBrush x:Key="Nx.InternalNoteAccent" Color="#AF6005" />
             <SolidColorBrush x:Key="Nx.OverseeBannerBg" Color="#EEF2FF" />
@@ -154,7 +156,7 @@
             <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#3485FF" />
             <!-- States -->
             <SolidColorBrush x:Key="Nx.Online" Color="#1DAB52" />
-            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#D34246" />
+            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#D34247" />
             <SolidColorBrush x:Key="Nx.Danger" Color="#D02222" />
             <SolidColorBrush x:Key="Nx.DangerBg" Color="#FEF2F2" />
             <SolidColorBrush x:Key="Nx.TextOnDanger" Color="#FFFFFF" />
@@ -204,19 +206,22 @@
     <SolidColorBrush x:Key="Nx.MessengerBadge" Color="#7C3AED" />
 
     <!-- The theme choices in the settings show each look whichever theme is on -->
-    <SolidColorBrush x:Key="Nx.PreviewLightPage" Color="#EBEDF0" />
+    <SolidColorBrush x:Key="Nx.PreviewLightPage" Color="#F3F7FC" />
     <SolidColorBrush x:Key="Nx.PreviewLightBubble" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Nx.PreviewLightMine" Color="#E5EFFF" />
-    <SolidColorBrush x:Key="Nx.PreviewLightInk" Color="#0061ED" />
-    <SolidColorBrush x:Key="Nx.PreviewDarkPage" Color="#14171B" />
-    <SolidColorBrush x:Key="Nx.PreviewDarkBubble" Color="#242930" />
-    <SolidColorBrush x:Key="Nx.PreviewDarkMine" Color="#1E3A5F" />
-    <SolidColorBrush x:Key="Nx.PreviewDarkInk" Color="#4D99FF" />
+    <SolidColorBrush x:Key="Nx.PreviewLightMine" Color="#9CC4FF" />
+    <SolidColorBrush x:Key="Nx.PreviewLightInk" Color="#8DBBFF" />
+    <SolidColorBrush x:Key="Nx.PreviewDarkPage" Color="#121417" />
+    <SolidColorBrush x:Key="Nx.PreviewDarkBubble" Color="#3B3F46" />
+    <SolidColorBrush x:Key="Nx.PreviewDarkMine" Color="#5E9BFF" />
+    <SolidColorBrush x:Key="Nx.PreviewDarkInk" Color="#3B82F6" />
+    <!-- The dark half of the choice that follows the system -->
+    <SolidColorBrush x:Key="Nx.PreviewSystemPage" Color="#16191D" />
+    <SolidColorBrush x:Key="Nx.PreviewSystemBubble" Color="#6C727D" />
 
     <!-- Tiles of the tool menus, under a white icon -->
     <SolidColorBrush x:Key="Nx.ToolTile0" Color="#0068FF" />
     <SolidColorBrush x:Key="Nx.ToolTile1" Color="#0284C7" />
-    <SolidColorBrush x:Key="Nx.ToolTile2" Color="#0D9EDF" />
+    <SolidColorBrush x:Key="Nx.ToolTile2" Color="#0D9EE0" />
     <SolidColorBrush x:Key="Nx.ToolTile3" Color="#16A34A" />
     <SolidColorBrush x:Key="Nx.ToolTile4" Color="#3B5BDB" />
     <SolidColorBrush x:Key="Nx.ToolTile5" Color="#7C3AED" />
@@ -231,18 +236,18 @@
     <SolidColorBrush x:Key="Nx.LabelColor3" Color="#1C80D8" />
     <SolidColorBrush x:Key="Nx.LabelColor4" Color="#B86E00" />
     <SolidColorBrush x:Key="Nx.LabelColor5" Color="#388E3C" />
-    <SolidColorBrush x:Key="Nx.LabelColor6" Color="#D81B60" />
+    <SolidColorBrush x:Key="Nx.LabelColor6" Color="#E52B6F" />
     <SolidColorBrush x:Key="Nx.LabelColor7" Color="#7A6FE0" />
 
     <!-- File-type badge palette -->
-    <SolidColorBrush x:Key="Nx.FileBadge0" Color="#CB4B4C" />
+    <SolidColorBrush x:Key="Nx.FileBadge0" Color="#CA4C4D" />
     <SolidColorBrush x:Key="Nx.FileBadge1" Color="#2A78CD" />
-    <SolidColorBrush x:Key="Nx.FileBadge2" Color="#087EB4" />
-    <SolidColorBrush x:Key="Nx.FileBadge3" Color="#11883D" />
+    <SolidColorBrush x:Key="Nx.FileBadge2" Color="#0B7EB2" />
+    <SolidColorBrush x:Key="Nx.FileBadge3" Color="#12883E" />
     <SolidColorBrush x:Key="Nx.FileBadge4" Color="#7C3AED" />
-    <SolidColorBrush x:Key="Nx.FileBadge5" Color="#B46104" />
+    <SolidColorBrush x:Key="Nx.FileBadge5" Color="#B36205" />
     <SolidColorBrush x:Key="Nx.FileBadge6" Color="#4B5563" />
-    <SolidColorBrush x:Key="Nx.FileBadge7" Color="#39827B" />
+    <SolidColorBrush x:Key="Nx.FileBadge7" Color="#3B827B" />
 
     <!-- Soft balanced 6-color avatar gradients -->
     <LinearGradientBrush x:Key="Nx.Avatar0" StartPoint="0%,0%" EndPoint="100%,100%">

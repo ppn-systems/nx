@@ -11,7 +11,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
         </Style>
         <Style Selector="Button.send.note">
-            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBorder}" />
+            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
         </Style>
         <!-- Compact sticker and more-tools toggles -->
@@ -62,7 +62,7 @@
                             <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
                         </Style>
                         <Style Selector="Button.note">
-                            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBorder}" />
+                            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
                             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
                         </Style>
                     </Button.Styles>

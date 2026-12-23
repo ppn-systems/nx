@@ -25,7 +25,7 @@ public sealed class ThemeContrastTests
         ("RailMuted", "RailBg"),
         ("RailItemActiveFg", "RailItemActiveBg"),
         ("Accent", "Surface SidebarBg SurfaceRaised SurfacePill AccentSoft"),
-        ("TextOnAccent", "PrimaryButtonBg AccentHover InternalNoteBorder"),
+        ("TextOnAccent", "PrimaryButtonBg AccentHover InternalNoteFill"),
         ("Link", Surfaces + " BubbleOther BubbleMine QuoteBgOther QuoteBgMine PinnedBannerBg MentionRowBg"),
         ("BubbleMineText", "BubbleMine QuoteBgMine"),
         ("BubbleMineMuted", "BubbleMine QuoteBgMine AttachmentPreviewCanvasBg:light"),

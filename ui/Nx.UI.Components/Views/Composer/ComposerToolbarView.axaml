@@ -49,7 +49,7 @@
                                 <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
                             </Style>
                             <Style Selector="Button.note">
-                                <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBorder}" />
+                                <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
                                 <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
                             </Style>
                         </Button.Styles>
