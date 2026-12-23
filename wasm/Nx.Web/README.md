@@ -102,6 +102,9 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.message-preview` `--box` | Message text with its line breaks kept; `--box` sets it on a tinted block | `<div class="message-preview">…</div>` |
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
+| `.facts` > `div` > `dt` + `dd` | The facts about one thing (the member page): a label over each value, as many columns as fit. `dd.facts__figure` draws a count as a big figure | `<dl class="facts"><div><dt>Devices</dt><dd class="facts__figure">2</dd></div></dl>` |
+| `MemberDialogs` (Razor) | The dialogs of the actions on one member, shared by the member list and the member page | `<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" />` |
+| `AuditSentence` (Razor) | One audit entry as a sentence, with the target name as escaped text | `<AuditSentence Row="row" />` |
 | `.card`, `.form-column` | Surface panel; a long form kept to a readable width | `<section class="card">…</section>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 

@@ -640,6 +640,38 @@ public sealed class AdminSession : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Ends every device session of the signed-in member, this one included. Only an <see cref="OpStatus.Ok"/> answer signs
+    /// this browser out; otherwise the session stays and the status says why.
+    /// </summary>
+    public async Task<OpStatus> SignOutAllDevicesAsync(CancellationToken ct = default)
+    {
+        ISocketSession? session = _session;
+        if (session is null)
+        {
+            return OpStatus.Unavailable;
+        }
+
+        OpStatus status;
+        try
+        {
+            status = await session.DeviceSessions.SignOutSessionAsync(allDevices: true, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (SessionTransport.IsUnanswered(ex, ct))
+        {
+            status = RequestRejectionMapper.TryMap(ex, out OpStatus refused) ? refused : OpStatus.Unavailable;
+        }
+
+        if (status == OpStatus.Ok)
+        {
+            this.SignalSignOut();
+            await _vault.ClearAsync().ConfigureAwait(false);
+            this.LocalSignOut();
+        }
+
+        return status;
+    }
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
