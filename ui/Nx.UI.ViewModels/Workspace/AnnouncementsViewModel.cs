@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -25,21 +26,36 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
     // The end of an announcement can be months away; a timer is not armed that far.
     private static readonly TimeSpan s_maxWait = TimeSpan.FromHours(1);
 
+    // Every client of the organization hears of a change at once; each asks at its own moment within this.
+    private static readonly TimeSpan s_maxSpread = TimeSpan.FromSeconds(10);
+
     private readonly IAnnouncementWorkspaceSession _session;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly DeadlineTimer _ends;
+    private readonly Random _random;
+    private readonly CancellationTokenSource _stop = new();
     private IReadOnlyList<AnnouncementItem> _all = [];
     private long _loads;
+    private bool _waiting;
     private bool _disposed;
 
-    internal AnnouncementsViewModel(
+    /// <summary>Initializes the view model and asks for the list.</summary>
+    /// <remarks>Public so the test assembly can reach it without <c>InternalsVisibleTo</c>; not part of the app's API surface.</remarks>
+    public AnnouncementsViewModel(
         IAnnouncementWorkspaceSession session,
         IUIDispatcher dispatcher,
         LocalizationService localization,
-        TimeProvider time)
+        TimeProvider time,
+        Random? random = null)
     {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(time);
+
+        _random = random ?? Random.Shared;
         _session = session;
         _dispatcher = dispatcher;
         _loc = localization;
@@ -136,7 +152,14 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
     /// <inheritdoc />
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
+        _stop.Cancel();
+        _stop.Dispose();
         _session.AnnouncementsChanged -= this.OnChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         _ends.Dispose();
@@ -179,13 +202,40 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
         });
     }
 
+    // One wait at a time: the request at its end reads every change heard during it.
     private void OnChanged() => _dispatcher.Post(() =>
     {
-        if (!_disposed)
+        if (_disposed || _waiting)
         {
-            _ = this.LoadAsync();
+            return;
         }
+
+        _waiting = true;
+        _ = this.LoadLaterAsync(TimeSpan.FromTicks(_random.NextInt64(s_maxSpread.Ticks + 1)), _stop.Token);
     });
+
+    private async Task LoadLaterAsync(TimeSpan delay, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(delay, _time, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _waiting = false;
+            _ = this.LoadAsync();
+        });
+    }
 
     private void OnLocaleChanged() => this.Show();
 
