@@ -226,7 +226,11 @@ public sealed partial class InMemoryChatStore
             }
 
             long cleared = Math.Max(existing.ClearedBeforeSeq, upToRoomSeq);
-            _members[(organizationId, roomId, memberId)] = existing with { ClearedBeforeSeq = cleared };
+            RoomMemberRecord after = existing with { ClearedBeforeSeq = cleared };
+            _members[(organizationId, roomId, memberId)] = after with
+            {
+                MentionCount = this.CountOwnMentions(organizationId, _messages[(organizationId, roomId)], after, _time.GetUtcNow()),
+            };
             return Task.FromResult(cleared > existing.ClearedBeforeSeq ? HistoryHideOutcome.Changed : HistoryHideOutcome.Unchanged);
         }
     }
@@ -245,16 +249,23 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_members.ContainsKey((organizationId, roomId, memberId))
+            if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member)
                 || !_messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
                 || !msgs.Exists(m => m.Id == messageId))
             {
                 return Task.FromResult(HistoryHideOutcome.NotFound);
             }
 
-            return Task.FromResult(_hiddenMessages.Add((organizationId, memberId, messageId))
-                ? HistoryHideOutcome.Changed
-                : HistoryHideOutcome.Unchanged);
+            if (!_hiddenMessages.Add((organizationId, memberId, messageId)))
+            {
+                return Task.FromResult(HistoryHideOutcome.Unchanged);
+            }
+
+            _members[(organizationId, roomId, memberId)] = member with
+            {
+                MentionCount = this.CountOwnMentions(organizationId, msgs, member, _time.GetUtcNow()),
+            };
+            return Task.FromResult(HistoryHideOutcome.Changed);
         }
     }
 

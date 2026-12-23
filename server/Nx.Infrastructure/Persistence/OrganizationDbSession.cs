@@ -150,6 +150,23 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
         return first;
     }
 
+    /// <summary>
+    /// Adds a further command to the pending first batch, so that it shares the round trip. It still runs as its own statement,
+    /// with its own READ COMMITTED snapshot; the reader reaches its result set with <c>NextResultAsync</c>.
+    /// </summary>
+    public NpgsqlBatchCommand AddToFirstBatch(string commandText)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandText);
+        if (_contextPinned || _batch is null)
+        {
+            throw new InvalidOperationException("A command can only be added to a pending first batch.");
+        }
+
+        NpgsqlBatchCommand next = new(commandText);
+        _batch.BatchCommands.Add(next);
+        return next;
+    }
+
     /// <summary>Executes the pin and the first command; returns the reader positioned on the caller's result set.</summary>
     public async Task<NpgsqlDataReader> ExecuteFirstReaderAsync(CancellationToken ct = default)
         => await this.ExecuteFirstCoreAsync(ct).ConfigureAwait(false);

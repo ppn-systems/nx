@@ -581,6 +581,15 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    /// <summary>Mirrors <c>MentionCountSqlColumns.CountedMentions</c>. The caller holds the gate.</summary>
+    private int CountOwnMentions(OrganizationId organizationId, List<MessageRecord> messages, RoomMemberRecord member, DateTimeOffset nowUtc) =>
+        messages.Count(m =>
+            m.RoomSeq > Math.Max(member.LastReadSeq, member.ClearedBeforeSeq)
+            && m.RecalledAt is null
+            && IsVisible(m, 0L, nowUtc)
+            && !_hiddenMessages.Contains((organizationId, member.MemberId, m.Id))
+            && m.MentionIds.Contains(member.MemberId));
+
     public Task<(long LastReadSeq, int MentionCount)?> MarkRoomReadAsync(
         OrganizationId organizationId,
         RoomId roomId,
@@ -599,13 +608,8 @@ public sealed partial class InMemoryChatStore :
 
             long clamped = Math.Max(member.LastReadSeq, Math.Min(upToRoomSeq, room.LastSeq));
             List<MessageRecord> roomMessages = _messages[(organizationId, roomId)];
-            long lowerBound = Math.Max(clamped, member.ClearedBeforeSeq);
-            DateTimeOffset nowUtc = _time.GetUtcNow();
-            int remainingMentions = roomMessages.Count(m =>
-                m.RoomSeq > lowerBound
-                && m.RecalledAt is null
-                && IsVisible(m, 0L, nowUtc)
-                && m.MentionIds.Contains(memberId));
+            int remainingMentions = this.CountOwnMentions(
+                organizationId, roomMessages, member with { LastReadSeq = clamped }, _time.GetUtcNow());
 
             _members[(organizationId, roomId, memberId)] = member with
             {
@@ -664,6 +668,7 @@ public sealed partial class InMemoryChatStore :
                         m.RoomSeq > unreadFloor
                         && IsVisible(m, 0L, nowUtc)
                         && m.Kind == MessageKind.User
+                        && !_hiddenMessages.Contains((organizationId, memberId, m.Id))
                         && m.RecalledAt is null
                         && m.SenderId != memberId));
 
@@ -673,6 +678,7 @@ public sealed partial class InMemoryChatStore :
                         m.RoomSeq > unreadFloor
                         && IsVisible(m, 0L, nowUtc)
                         && m.MentionAll
+                        && !_hiddenMessages.Contains((organizationId, memberId, m.Id))
                         && m.RecalledAt is null
                         && m.SenderId != memberId));
 

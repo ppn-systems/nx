@@ -6,6 +6,33 @@ using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 
+/// <summary>
+/// The one predicate for which mentions count in <c>room_member.mention_count</c>, used by mark-read, recall, the retention purge,
+/// hide and clear. A statement writes its own <c>SELECT</c> list before it, supplies <c>rm</c> (the member's row) and
+/// <c>clock.at</c> (the instant that decides what has ended), and may narrow it with further <c>AND</c> clauses for a position
+/// or a hidden message that it is writing itself and so cannot see yet.
+/// </summary>
+internal static class MentionCountSqlColumns
+{
+    internal const string CountedMentions = """
+        FROM message_mention mm
+        JOIN message m
+          ON m.organization_id = mm.organization_id
+         AND m.room_id = mm.room_id
+         AND m.seq = mm.seq
+        WHERE mm.organization_id = rm.organization_id
+          AND mm.room_id = rm.room_id
+          AND mm.member_id = rm.member_id
+          AND mm.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+          AND m.recalled_at IS NULL
+          AND (m.expires_at IS NULL OR m.expires_at > clock.at)
+          AND NOT EXISTS (
+              SELECT 1 FROM message_hidden mh
+              WHERE mh.organization_id = m.organization_id AND mh.member_id = rm.member_id AND mh.message_id = m.id
+          )
+        """;
+}
+
 /// <summary>Edit and recall, with the cleanup a recall needs.</summary>
 internal static class MessageMutationSql
 {
@@ -72,21 +99,14 @@ internal static class MessageMutationSql
         FOR UPDATE OF rm;
         """;
 
-    // Idempotent: same predicate as MarkRoomRead (recalled and expired messages are excluded), applied to exactly the given pairs.
-    internal const string RecomputeMentionCounts = """
+    // Idempotent: the predicate of MarkRoomRead, applied to exactly the given pairs. $4 is the clock.
+    internal const string RecomputeMentionCounts = $"""
         UPDATE room_member rm
         SET mention_count = (
             SELECT count(*)::integer
-            FROM message_mention mm
-            JOIN message m
-              ON m.organization_id = mm.organization_id AND m.room_id = mm.room_id AND m.seq = mm.seq
-            WHERE mm.organization_id = rm.organization_id
-              AND mm.room_id = rm.room_id
-              AND mm.member_id = rm.member_id
-              AND mm.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
-              AND m.recalled_at IS NULL
-              AND (m.expires_at IS NULL OR m.expires_at > $4::timestamptz))
-        FROM unnest($2::uuid[], $3::uuid[]) AS t(room_id, member_id)
+            {MentionCountSqlColumns.CountedMentions})
+        FROM unnest($2::uuid[], $3::uuid[]) AS t(room_id, member_id),
+             (SELECT $4::timestamptz AS at) AS clock
         WHERE rm.organization_id = $1 AND rm.room_id = t.room_id AND rm.member_id = t.member_id;
         """;
 

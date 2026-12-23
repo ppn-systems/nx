@@ -141,6 +141,19 @@ public sealed partial class InMemoryChatStore
                 ModSeq = modSeq,
             };
             msgs[idx] = updated;
+
+            // The recalled message's mentions are gone, so the members it named are recounted.
+            foreach (MemberId mentioned in current.MentionIds)
+            {
+                if (_members.TryGetValue((organizationId, roomId, mentioned), out RoomMemberRecord? member))
+                {
+                    _members[(organizationId, roomId, mentioned)] = member with
+                    {
+                        MentionCount = this.CountOwnMentions(organizationId, msgs, member, nowUtc),
+                    };
+                }
+            }
+
             return Task.FromResult(new MessageMutationResult(MessageMutationStatus.Updated, updated, MessageHiddenMembers.Nobody));
         }
     }

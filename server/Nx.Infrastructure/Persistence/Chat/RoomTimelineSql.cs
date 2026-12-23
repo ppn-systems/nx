@@ -15,24 +15,18 @@ internal static class RoomTimelineSql
         WHERE organization_id = $1 AND sender_id = $2 AND client_msg_id = $3;
         """;
 
-    internal const string MarkRoomRead = """
+    // Run after RoomPreferenceSql.LockRoomMember, in the same transaction, so that the count's snapshot is taken after any send
+    // that mentions the member; the lock order is written there.
+    internal const string MarkRoomRead = $"""
         UPDATE room_member rm
         SET last_read_seq = GREATEST(rm.last_read_seq, LEAST($4, r.last_seq)),
             mention_count = (
                 SELECT count(*)::integer
-                FROM message_mention mm
-                JOIN message m
-                  ON m.organization_id = mm.organization_id
-                 AND m.room_id = mm.room_id
-                 AND m.seq = mm.seq
-                WHERE mm.organization_id = rm.organization_id
-                  AND mm.room_id = rm.room_id
-                  AND mm.member_id = rm.member_id
-                  AND mm.seq > GREATEST(rm.last_read_seq, LEAST($4, r.last_seq), rm.cleared_before_seq)
-                  AND m.recalled_at IS NULL
-                  AND (m.expires_at IS NULL OR m.expires_at > now())
+                {MentionCountSqlColumns.CountedMentions}
+                  AND mm.seq > LEAST($4, r.last_seq)
             )
-        FROM room r
+        FROM room r,
+             (SELECT now() AS at) AS clock
         WHERE rm.organization_id = $1
           AND rm.room_id = $2
           AND rm.member_id = $3
@@ -41,6 +35,42 @@ internal static class RoomTimelineSql
         RETURNING rm.last_read_seq, rm.mention_count;
         """;
 
+    // The messages of a room that the list counts as unread, before what the member deleted for themselves.
+    private const string UnreadCandidates = $"""
+        FROM message m
+        WHERE m.organization_id = rm.organization_id
+          AND m.room_id = rm.room_id
+          AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+          AND m.kind = {MessageKindUser}
+          AND m.recalled_at IS NULL
+          AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND m.sender_id <> rm.member_id
+        """;
+
+    private const string AllMentionCandidates = """
+        FROM message m
+        WHERE m.organization_id = rm.organization_id
+          AND m.room_id = rm.room_id
+          AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
+          AND m.mention_all
+          AND m.recalled_at IS NULL
+          AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND m.sender_id <> rm.member_id
+        """;
+
+    // Read once per statement.
+    private const string MemberHidSomething = """
+        (SELECT EXISTS (SELECT 1 FROM message_hidden WHERE organization_id = $1 AND member_id = $2))
+        """;
+
+    private const string NotHiddenByMember = """
+        AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = $1 AND mh.member_id = $2 AND mh.message_id = m.id)
+        """;
+
+    // Each of the two counts has two forms, and the CASE runs one. A member who hid nothing pays no probe per message. For one
+    // who did, the hidden rows are left out by an ordinary anti-join, which costs what the messages it passes over cost however
+    // many the member hid. NOT IN over the hidden ids would be hashed only while they fit work_mem, and scanned for every message
+    // above that.
     internal const string SyncRooms = $"""
         SELECT rm.room_id,
                r.kind,
@@ -53,34 +83,16 @@ internal static class RoomTimelineSql
                rm.role,
                rm.last_read_seq,
                rm.mention_count,
-               (
-                   SELECT count(*)::integer FROM (
-                       SELECT 1
-                       FROM message m
-                       WHERE m.organization_id = rm.organization_id
-                         AND m.room_id = rm.room_id
-                         AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
-                         AND m.kind = {MessageKindUser}
-                         AND m.recalled_at IS NULL
-                         AND (m.expires_at IS NULL OR m.expires_at > now())
-                         AND m.sender_id <> rm.member_id
-                       LIMIT 100
-                   ) unread_sub
-               ) AS unread_capped,
-               (
-                   SELECT count(*)::integer FROM (
-                       SELECT 1
-                       FROM message m
-                       WHERE m.organization_id = rm.organization_id
-                         AND m.room_id = rm.room_id
-                         AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
-                         AND m.mention_all
-                         AND m.recalled_at IS NULL
-                         AND (m.expires_at IS NULL OR m.expires_at > now())
-                         AND m.sender_id <> rm.member_id
-                       LIMIT 100
-                   ) all_sub
-               ) AS all_mentions_capped,
+               CASE WHEN {MemberHidSomething} THEN (
+                   SELECT count(*)::integer FROM (SELECT 1 {UnreadCandidates} {NotHiddenByMember} LIMIT 100) unread_sub
+               ) ELSE (
+                   SELECT count(*)::integer FROM (SELECT 1 {UnreadCandidates} LIMIT 100) unread_all_sub
+               ) END AS unread_capped,
+               CASE WHEN {MemberHidSomething} THEN (
+                   SELECT count(*)::integer FROM (SELECT 1 {AllMentionCandidates} {NotHiddenByMember} LIMIT 100) all_sub
+               ) ELSE (
+                   SELECT count(*)::integer FROM (SELECT 1 {AllMentionCandidates} LIMIT 100) all_all_sub
+               ) END AS all_mentions_capped,
                r.avatar_object_id,
                rm.is_pinned,
                rm.muted_until,

@@ -62,10 +62,11 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, (await sync.GetRoomHistoryAsync(context, room, 0, 50).ConfigureAwait(false)).Status)).ConfigureAwait(true);
         Assert.Equal((2, 4), history);
 
-        // Guard, then the cursor update.
+        // Guard, then the member-row lock and the cursor update, which share one round trip (ChatReadPathRoundTripIntegrationTests).
+        // The count needs a snapshot taken after the lock wait, so the two cannot be one statement.
         (int Transactions, int Statements) read = await this.CountAsync(async () =>
             Assert.Equal(OpStatus.Ok, await messaging.MarkRoomReadAsync(context, room, 1).ConfigureAwait(false))).ConfigureAwait(true);
-        Assert.Equal((2, 2), read);
+        Assert.Equal((2, 3), read);
 
         (int Transactions, int Statements) bind = await this.CountAsync(
             () => binder.BindConnectionRoomsAsync(context, CancellationToken.None)).ConfigureAwait(true);
