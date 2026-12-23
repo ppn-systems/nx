@@ -24,6 +24,10 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty]
     public partial byte[]? OrganizationLogoBytes { get; set; }
 
+    /// <summary>Whether the organization has a logo, loaded or not.</summary>
+    [ObservableProperty]
+    public partial bool HasOrganizationLogo { get; set; }
+
     /// <summary>Whether the member may change the logo.</summary>
     [ObservableProperty]
     public partial bool CanManageOrganizationProfile { get; set; }
@@ -39,6 +43,7 @@ public sealed partial class WorkspaceViewModel
 
         this.CanManageOrganizationProfile = _session.CanManageOrganizationProfile;
         Guid logo = this.Account.OrganizationLogoObjectId;
+        this.HasOrganizationLogo = logo != Guid.Empty;
         if (logo != _organizationLogoId)
         {
             _organizationLogoId = logo;

@@ -189,6 +189,10 @@ public sealed class OrganizationSettingsScreenTests
     [InlineData("   ", 1, "Settings_Name_Required")]
     [InlineData("a", 121, "Settings_Name_TooLong")]
     [InlineData("Trường\tA", 1, "Settings_Name_Invalid")]
+    [InlineData("Trường \u202EA", 1, "Settings_Name_Invalid")]
+    [InlineData("Trường\u2028A", 1, "Settings_Name_Invalid")]
+    [InlineData("\u200B", 1, "Settings_Name_Invalid")]
+    [InlineData("\u0301", 2, "Settings_Name_Invalid")]
     public async Task Rename_AnUnusableName_IsExplainedWithoutAsking(string text, int times, string key)
     {
         IOrganizationSettingsSocketClient client = Substitute.For<IOrganizationSettingsSocketClient>();
@@ -199,6 +203,17 @@ public sealed class OrganizationSettingsScreenTests
         Assert.False(saved);
         Assert.Equal(key, screen.NameErrorKey);
         Assert.Empty(client.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Rename_ADecomposedVietnameseName_IsSent()
+    {
+        const string Name = "Tru\u031Bo\u031B\u0300ng Le\u0302 Lo\u031B\u0323i";
+        IOrganizationSettingsSocketClient client = Substitute.For<IOrganizationSettingsSocketClient>();
+        _ = client.SetOrganizationNameAsync(Name, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        OrganizationSettingsScreen screen = new(() => client, static _ => true);
+
+        Assert.True(await screen.RenameAsync(Name));
     }
 
     [Theory]

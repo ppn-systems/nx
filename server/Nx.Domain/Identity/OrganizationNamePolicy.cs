@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Text;
 
 namespace Nx.Domain.Identity;
 
@@ -12,8 +14,9 @@ public static class OrganizationNamePolicy
     public const int MaxLength = 120;
 
     /// <summary>
-    /// Trims <paramref name="raw"/> and accepts 1 to <see cref="MaxLength"/> code units without control characters or
-    /// unpaired surrogates.
+    /// Trims <paramref name="raw"/> and accepts 1 to <see cref="MaxLength"/> code units with at least one letter, digit,
+    /// punctuation mark or symbol, and without control, format, line or paragraph separator characters or unpaired
+    /// surrogates.
     /// </summary>
     public static bool TryNormalize(string? raw, [NotNullWhen(true)] out string? name)
     {
@@ -24,26 +27,23 @@ public static class OrganizationNamePolicy
             return false;
         }
 
-        for (int i = 0; i < trimmed.Length; i++)
+        bool visible = false;
+        for (int i = 0; i < trimmed.Length;)
         {
-            char c = trimmed[i];
-            if (char.IsControl(c))
+            if (!Rune.TryGetRuneAt(trimmed, i, out Rune rune)
+                || Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control
+                    or UnicodeCategory.Format
+                    or UnicodeCategory.LineSeparator
+                    or UnicodeCategory.ParagraphSeparator)
             {
                 return false;
             }
 
-            if (char.IsSurrogate(c))
-            {
-                if (i + 1 >= trimmed.Length || !char.IsSurrogatePair(c, trimmed[i + 1]))
-                {
-                    return false;
-                }
-
-                i++;
-            }
+            visible |= Rune.IsLetterOrDigit(rune) || Rune.IsNumber(rune) || Rune.IsPunctuation(rune) || Rune.IsSymbol(rune);
+            i += rune.Utf16SequenceLength;
         }
 
-        name = trimmed;
-        return true;
+        name = visible ? trimmed : null;
+        return visible;
     }
 }

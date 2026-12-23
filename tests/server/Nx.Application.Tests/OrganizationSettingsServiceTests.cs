@@ -192,8 +192,19 @@ public sealed class OrganizationSettingsServiceTests
     [InlineData("   ")]
     [InlineData("Tr\u0001ường")]
     [InlineData("Trường\nLê Lợi")]
+    [InlineData("Trường \u202Eiợ")]
+    [InlineData("Trường\u2028Lê Lợi")]
+    [InlineData("Trường\u2029Lê Lợi")]
+    [InlineData("\u200B")]
+    [InlineData("\u0301\u0302")]
     public async Task Rename_UnusableName_IsInvalid_AndChangesNothing(string name)
         => await this.AssertRefusedRenameAsync(this.AdminA, name, OpStatus.Invalid);
+
+    [Theory]
+    [InlineData("Tru\u031Bo\u031B\u0300ng Le\u0302 Lo\u031B\u0323i")]
+    [InlineData("Trường 🏫")]
+    public async Task Rename_DecomposedVietnameseOrASymbol_IsAccepted(string name)
+        => Assert.Equal(OpStatus.Ok, await this._service.RenameAsync(this.AdminA, name));
 
     [Fact]
     public async Task Rename_OfMoreThan120Characters_IsInvalid_And120IsAccepted()

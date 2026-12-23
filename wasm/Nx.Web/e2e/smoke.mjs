@@ -1896,6 +1896,31 @@ async function main() {
             await page.waitForSelector('#settings-chat-receipts', { timeout: 60000 });
             check('the new name is there after a reload', (await header()) === 'Trường THCS Lê Lợi'
                 && (await page.inputValue('#settings-name')) === 'Trường THCS Lê Lợi', await header());
+
+            // The longest name the server takes neither pushes the page sideways nor squeezes the account button.
+            const saveName = async name => {
+                await page.fill('#settings-name', name);
+                await page.click('#settings-name-save');
+                await page.waitForFunction(v => document.getElementById('organization-name').textContent.trim() === v, name, { timeout: 15000 });
+            };
+            const desktop = page.viewportSize();
+            for (const long of ['A'.repeat(120), 'Trường Trung học cơ sở '.repeat(6).slice(0, 120).trim()]) {
+                await saveName(long);
+                for (const width of [320, 400, 768, 1280]) {
+                    await page.setViewportSize({ width, height: 800 });
+                    const fit = await page.evaluate(() => {
+                        const button = document.getElementById('account-menu').getBoundingClientRect();
+                        const inside = document.getElementById('account-menu').firstElementChild.getBoundingClientRect();
+                        const root = document.documentElement;
+                        return { overflow: root.scrollWidth - root.clientWidth, left: button.left, right: button.right,
+                            view: root.clientWidth, width: button.width, inside: inside.width };
+                    });
+                    check(`${width}px with a 120-character name: no sideways scroll and the account button is whole`,
+                        fit.overflow <= 0 && fit.left >= 0 && fit.right <= fit.view && fit.width >= fit.inside, JSON.stringify(fit));
+                }
+            }
+            await page.setViewportSize(desktop);
+            await saveName('Trường THCS Lê Lợi');
             const before = await page.locator('#settings-chat-receipts').isChecked();
             await awaitOwnToast(page, () => page.locator('#settings-chat-receipts').setChecked(!before));
             check('toggling the chat privacy switch shows the success toast', true);

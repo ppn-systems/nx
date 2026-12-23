@@ -84,9 +84,10 @@
                                 FontWeight="SemiBold"
                                 Background="{DynamicResource Nx.PrimaryButtonBg}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
-                        <Button Command="{Binding OrganizationLogo.RemoveCommand}"
+                        <Button x:Name="RemoveOrganizationLogoButton"
+                                Command="{Binding OrganizationLogo.RemoveCommand}"
                                 Content="{Binding L.OrganizationLogoRemove}"
-                                IsVisible="{Binding OrganizationLogo.Workspace.OrganizationLogoBytes, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                IsVisible="{Binding OrganizationLogo.Workspace.HasOrganizationLogo, FallbackValue=False}"
                                 Padding="14,8"
                                 CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                 FontSize="13"

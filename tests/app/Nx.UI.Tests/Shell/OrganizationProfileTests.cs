@@ -12,7 +12,9 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Settings;
+using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -153,6 +155,94 @@ public sealed class OrganizationProfileTests
 
                         Control section = window.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "OrganizationLogoSection");
                         Assert.Equal(canManage, section.IsVisible);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData("AQID", false)]
+    [InlineData("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGMQiVoFRAwQCgAcVgRhEgoBmgAAAABJRU5ErkJggg==", true)]
+    public async Task RailButton_KeepsTheInitials_UntilAPictureIsDecoded(string base64, bool decodes)
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
+                    new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+                await using (shell.ConfigureAwait(true))
+                {
+                    ShowcaseWorkspaceSession session = new(_time);
+                    session.RenameOrganization("Trường Lê Lợi");
+                    (_, Guid logo) = await session.UploadOrganizationLogoAsync(Image(Convert.FromBase64String(base64))).ConfigureAwait(true);
+                    _ = await session.SetOrganizationLogoAsync(logo).ConfigureAwait(true);
+                    await shell.AttachSessionAsync(session).ConfigureAwait(true);
+                    await shell.AttachSessionAsync(new SettingsViewModelTests.SecondScopeSession(new ShowcaseWorkspaceSession(_time))).ConfigureAwait(true);
+
+                    Window window = new() { Width = 700, Height = 900, Content = new WorkspaceRailView { DataContext = shell } };
+                    try
+                    {
+                        window.Show();
+                        Button button = window.GetVisualDescendants().OfType<Button>()
+                            .Single(b => b.DataContext is ServerRailItemViewModel item && item.ScopeKey == session.Account.ScopeKey);
+                        ServerRailItemViewModel rail = (ServerRailItemViewModel)button.DataContext!;
+                        await UntilAsync(() => rail.Workspace?.OrganizationLogoBytes is not null).ConfigureAwait(true);
+                        AvatarBadgeControl picture = button.GetVisualDescendants().OfType<AvatarBadgeControl>().Single();
+                        TextBlock initials = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "LL" && !picture.IsVisualAncestorOf(t));
+                        for (int i = 0; i < 50 && !picture.HasAvatarImage; i++)
+                        {
+                            await Task.Delay(10).ConfigureAwait(true);
+                            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        }
+
+                        Assert.Equal(decodes, picture.IsVisible);
+                        Assert.Equal(!decodes, initials.IsVisible);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task RemoveLogo_IsOfferedForALogoThatHasNotLoaded()
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
+                    new SynchronousUIDispatcher(), _time, startInWorkspace: false, localization: new LocalizationService());
+                await using (shell.ConfigureAwait(true))
+                {
+                    ShowcaseWorkspaceSession session = new(_time);
+                    session.SetCanManageOrganizationProfile(true);
+                    await shell.AttachSessionAsync(session).ConfigureAwait(true);
+                    Window window = new() { Width = 700, Height = 900, Content = new AccountSettingsView { DataContext = shell.Settings } };
+                    try
+                    {
+                        window.Show();
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Button remove = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RemoveOrganizationLogoButton");
+                        Assert.False(remove.IsVisible);
+
+                        // An object the session holds no bytes for: a logo that did not load.
+                        _ = await session.SetOrganizationLogoAsync(Guid.CreateVersion7()).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                        Assert.Null(shell.ActiveWorkspace!.OrganizationLogoBytes);
+                        Assert.True(remove.IsVisible);
                     }
                     finally
                     {

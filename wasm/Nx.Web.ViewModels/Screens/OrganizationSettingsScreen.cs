@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Globalization;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -185,14 +187,23 @@ public sealed class OrganizationSettingsScreen
             return "Settings_Name_TooLong";
         }
 
-        foreach (char c in name)
+        // The same rule as the server's: nothing that hides or reorders text, and something to see.
+        bool visible = false;
+        for (int i = 0; i < name.Length;)
         {
-            if (char.IsControl(c))
+            if (!Rune.TryGetRuneAt(name, i, out Rune rune)
+                || Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control
+                    or UnicodeCategory.Format
+                    or UnicodeCategory.LineSeparator
+                    or UnicodeCategory.ParagraphSeparator)
             {
                 return "Settings_Name_Invalid";
             }
+
+            visible |= Rune.IsLetterOrDigit(rune) || Rune.IsNumber(rune) || Rune.IsPunctuation(rune) || Rune.IsSymbol(rune);
+            i += rune.Utf16SequenceLength;
         }
 
-        return null;
+        return visible ? null : "Settings_Name_Invalid";
     }
 }
