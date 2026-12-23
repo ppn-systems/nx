@@ -34,6 +34,8 @@ internal sealed class ProfileAccount
             _ = await this.Answer.ConfigureAwait(true);
             return (this.ReadStatus, this.ReadStatus == OpStatus.Ok ? profile : null);
         });
+        // Answered at once, so that Answer holds back the change itself.
+        _ = this.Probe.Session.ReadOwnProfileAsync().ReturnsForAnyArgs((OpStatus.Ok, profile));
         _ = this.Probe.Session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
             .ReturnsForAnyArgs(async _ => (await this.Answer.ConfigureAwait(true), (MemberProfileModel?)profile));
         _ = this.Probe.Session.UploadProfileImageAsync(default, default!)

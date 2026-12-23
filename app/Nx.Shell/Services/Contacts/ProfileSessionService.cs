@@ -59,6 +59,23 @@ internal sealed class ProfileSessionService : IProfileWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
+        => SocketCallGuard.RefusableAsync(
+            () => this.ReadSnapshotAsync(ct),
+            static status => (status, (MemberProfileModel?)null));
+
+    private async Task<(OpStatus Status, MemberProfileModel? Profile)> ReadSnapshotAsync(CancellationToken ct)
+    {
+        (OpStatus status, MemberProfileSnapshot? snapshot) = await _socket
+            .GetMemberProfileAsync(Guid.Empty, ct)
+            .ConfigureAwait(false);
+
+        return status != OpStatus.Ok || snapshot is null
+            ? (status, null)
+            : (OpStatus.Ok, WorkspaceModelMapper.MapProfile(snapshot, null, null));
+    }
+
+    /// <inheritdoc />
     public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
         string displayName,
         string bioDescription,

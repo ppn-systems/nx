@@ -22,6 +22,10 @@ public sealed partial class SocketWorkspaceSession
         => _profile.GetMemberProfileAsync(targetMemberId, ct);
 
     /// <inheritdoc />
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
+        => _profile.ReadOwnProfileAsync(ct);
+
+    /// <inheritdoc />
     public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
         string displayName,
         string bioDescription,

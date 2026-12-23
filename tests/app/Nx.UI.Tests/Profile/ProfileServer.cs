@@ -34,6 +34,7 @@ internal sealed class ProfileServer
             BirthYear = birthday.Year,
         };
         _ = _session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)this.Stored)));
+        _ = _session.ReadOwnProfileAsync().ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)this.Stored)));
         _ = _session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
             .ReturnsForAnyArgs(call =>
             {
