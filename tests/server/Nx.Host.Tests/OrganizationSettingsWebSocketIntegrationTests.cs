@@ -141,7 +141,7 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
             },
-            organizationSettingsFactory: () => new OrganizationSettingsService(_identityStore, _time),
+            organizationSettingsFactory: realtime => new OrganizationSettingsService(_identityStore, realtime, _time),
             auditLogService: new AuditLogService(_identityStore),
             chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 new ChatStores
@@ -348,6 +348,73 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
         finally
         {
             await admin.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Rename_AndLogo_ArePushedToTheOrganizationOnly_AndCarriedBySignInAndResume()
+    {
+        SocketSession admin = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        SocketSession carol = this.CreateClient();
+        SocketSession later = this.CreateClient();
+        SocketSession resumed = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(admin, "admin", "admin@chata.vn", "Admin", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(carol, "carol", "carol@chatb.vn", "Carol", "chat-b").ConfigureAwait(true);
+            ConcurrentQueue<(string Name, Guid Logo)> bobSaw = new();
+            ConcurrentQueue<(string Name, Guid Logo)> carolSaw = new();
+            using IDisposable bobSub = bob.Settings.SubscribeOrganizationProfileChanged((name, logo) => bobSaw.Enqueue((name, logo)));
+            using IDisposable carolSub = carol.Settings.SubscribeOrganizationProfileChanged((name, logo) => carolSaw.Enqueue((name, logo)));
+            Guid logoObject = Guid.CreateVersion7();
+
+            Assert.Equal(OpStatus.Ok, await admin.Settings.SetOrganizationNameAsync("  Trường Lê Lợi  ").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await admin.Settings.SetOrganizationLogoAsync(logoObject).ConfigureAwait(true));
+            await SocketFence.PassAsync(bob).ConfigureAwait(true);
+            await SocketFence.PassAsync(carol).ConfigureAwait(true);
+
+            Assert.Equal([("Trường Lê Lợi", Guid.Empty), ("Trường Lê Lợi", logoObject)], bobSaw);
+            Assert.Empty(carolSaw);
+
+            _ = await later.ConnectAndNegotiateAsync().ConfigureAwait(true);
+            Guid device = Guid.NewGuid();
+            SignInWithPasswordOutcome signedIn = await later.DeviceSessions
+                .SignInWithPasswordAsync("chat-a", "alice@chata.vn", "Test-Password-123!", device, "TestDevice").ConfigureAwait(true);
+            Assert.Equal("Trường Lê Lợi", signedIn.OrganizationName);
+            Assert.Equal(logoObject, signedIn.OrganizationLogoObjectId);
+
+            _ = await resumed.ConnectAndNegotiateAsync().ConfigureAwait(true);
+            SessionAuthOutcome again = await resumed.DeviceSessions.AuthenticateSessionAsync(signedIn.SessionToken, device).ConfigureAwait(true);
+            Assert.Equal("Trường Lê Lợi", again.OrganizationName);
+            Assert.Equal(logoObject, again.OrganizationLogoObjectId);
+        }
+        finally
+        {
+            await admin.DisposeAsync().ConfigureAwait(true);
+            await bob.DisposeAsync().ConfigureAwait(true);
+            await carol.DisposeAsync().ConfigureAwait(true);
+            await later.DisposeAsync().ConfigureAwait(true);
+            await resumed.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task RenameAndLogo_WithoutSettingsManage_AreForbidden()
+    {
+        SocketSession alice = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Forbidden, await StatusOfAsync(() => alice.Settings.SetOrganizationNameAsync("Tên khác")).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Forbidden, await StatusOfAsync(() => alice.Settings.SetOrganizationLogoAsync(Guid.Empty)).ConfigureAwait(true));
+            Assert.Equal("Chat Organization A", (await _identityStore.GetOrganizationAsync(_organizationA).ConfigureAwait(true))!.Name);
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
         }
     }
 

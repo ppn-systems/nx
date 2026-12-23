@@ -1069,6 +1069,16 @@
   <data name="MemberRoles_Error_Changed" xml:space="preserve"><value>Someone else has just changed this member's roles, so nothing was saved.</value></data>
   <data name="MemberRoles_Error_LastOwner" xml:space="preserve"><value>Not possible: the organization must keep at least one owner.</value></data>
   <data name="Bulk_Reason_Changed" xml:space="preserve"><value>Changed meanwhile</value></data>
+  <data name="Settings_Name_Label" xml:space="preserve"><value>Organization name</value></data>
+  <data name="Settings_Name_Hint" xml:space="preserve"><value>Every member sees this name in the app and at the top of this portal. Up to 120 characters.</value></data>
+  <data name="Settings_Name_Required" xml:space="preserve"><value>Enter the organization name.</value></data>
+  <data name="Settings_Name_TooLong" xml:space="preserve"><value>The name is too long. Use at most 120 characters.</value></data>
+  <data name="Settings_Name_Invalid" xml:space="preserve"><value>The name has characters that cannot be used. Type it again with ordinary letters, digits and punctuation.</value></data>
+  <data name="Settings_Logo_InApp" xml:space="preserve"><value>The organization logo is changed in the Nx app, under Settings.</value></data>
+  <data name="Audit_Name_69" xml:space="preserve"><value>Organization renamed</value></data>
+  <data name="Audit_Sentence_69" xml:space="preserve"><value>renamed the organization</value></data>
+  <data name="Audit_Name_70" xml:space="preserve"><value>Organization logo changed</value></data>
+  <data name="Audit_Sentence_70" xml:space="preserve"><value>changed the organization logo</value></data>
   <data name="Nav_Statistics" xml:space="preserve"><value>Statistics</value></data>
   <data name="Stats_Title" xml:space="preserve"><value>Customer-care statistics</value></data>
   <data name="Stats_Help" xml:space="preserve"><value>Single customers only; group chats are not counted. A wait runs from the first unanswered message to the reply. A reply that later fails to be delivered is still counted. Replies sent from the phone are in the totals but count for no member. Replies typed in the page's own inbox, outside Nx, are not seen, so such a wait stays open. Figures are recorded from when this page became available and kept for 400 days.</value></data>

@@ -80,6 +80,17 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
             EffectivePermissions = new HashSet<string>(principal.EffectivePermissions, StringComparer.OrdinalIgnoreCase),
             IsOrganizationAdmin = principal.IsOrganizationAdmin,
         };
+        if (!string.IsNullOrEmpty(principal.OrganizationName))
+        {
+            this.Account = this.Account with
+            {
+                OrganizationName = principal.OrganizationName,
+                OrganizationLogoObjectId = principal.OrganizationLogoObjectId,
+            };
+        }
+
+        _canManageOrganizationProfile = GrantsOrganizationSettings(principal.EffectivePermissions);
+        this.OrganizationProfileChanged?.Invoke();
         if (previousOrganizationAdmin != principal.IsOrganizationAdmin)
         {
             this.OrganizationAdminChanged?.Invoke(principal.IsOrganizationAdmin);

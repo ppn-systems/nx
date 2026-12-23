@@ -140,11 +140,20 @@ public static class IdentityOpCode
     /// <summary>Server reply to <see cref="SetOrganizationUnitMembers"/>.</summary>
     public const ushort SetOrganizationUnitMembersReply = 0x1049;
 
+    /// <summary>Organization-admin request renaming the organization (replies with <c>MutationResult</c>).</summary>
+    public const ushort SetOrganizationName = 0x1056;
+
+    /// <summary>Organization-admin request setting, replacing or removing the organization logo (replies with <c>MutationResult</c>).</summary>
+    public const ushort SetOrganizationLogo = 0x1058;
+
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevokedEvent = 0x1200;
 
     /// <summary>Unsolicited server push updating the live connection's effective RBAC permissions.</summary>
     public const ushort MemberPermissionsChangedEvent = 0x1202;
+
+    /// <summary>Unsolicited server push carrying the organization's current name and logo after either changed.</summary>
+    public const ushort OrganizationProfileChangedEvent = 0x1204;
 
     /// <summary>Client request creating a data-subject request (member data export, member erasure or contact erasure).</summary>
     public const ushort CreateDataSubjectRequest = 0x104A;

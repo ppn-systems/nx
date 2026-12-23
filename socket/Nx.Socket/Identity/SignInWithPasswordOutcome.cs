@@ -24,4 +24,11 @@ public sealed record SignInWithPasswordOutcome(
     string[] EffectivePermissions,
     bool MustChangePassword,
     string HomeNodeWebSocketUrl,
-    bool IsOrganizationAdmin = false);
+    bool IsOrganizationAdmin = false)
+{
+    /// <summary>Gets the organization's name; empty when not known.</summary>
+    public string OrganizationName { get; init; } = string.Empty;
+
+    /// <summary>Gets the storage object of the organization's logo; empty when it has none.</summary>
+    public Guid OrganizationLogoObjectId { get; init; }
+}

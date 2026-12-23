@@ -72,7 +72,11 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
             o.RoleSlugs ?? [],
             o.EffectivePermissions ?? [],
             o.MustChangePassword,
-            o.IsOrganizationAdmin);
+            o.IsOrganizationAdmin)
+        {
+            OrganizationName = o.OrganizationName,
+            OrganizationLogoObjectId = o.OrganizationLogoObjectId,
+        };
     }
 
     public async Task<SessionAuthReply> AuthenticateAsync(string sessionToken, Guid deviceId, CancellationToken ct = default)
@@ -90,7 +94,11 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
             o.RoleSlugs ?? [],
             o.EffectivePermissions ?? [],
             false,
-            o.IsOrganizationAdmin);
+            o.IsOrganizationAdmin)
+        {
+            OrganizationName = o.OrganizationName,
+            OrganizationLogoObjectId = o.OrganizationLogoObjectId,
+        };
     }
 
     public Task<OpStatus> SignOutAsync(CancellationToken ct = default) => socket.DeviceSessions.SignOutSessionAsync(false, ct);
