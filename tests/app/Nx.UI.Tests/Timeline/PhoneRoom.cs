@@ -1,0 +1,155 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml.Styling;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Workspace;
+using SkiaSharp;
+
+namespace Nx.UI.Tests.Timeline;
+
+/// <summary>A conversation that holds one message of every kind that has to fit a phone, in both directions.</summary>
+internal static class PhoneRoom
+{
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-0000000000a1");
+    private static readonly Guid s_me = Guid.Parse("01930000-0000-7000-8000-0000000000a2");
+    private static readonly Guid s_peer = Guid.Parse("01930000-0000-7000-8000-0000000000a3");
+    private static readonly DateTimeOffset s_now = new(2026, 12, 23, 8, 0, 0, TimeSpan.Zero);
+
+    private const string Unbroken = "https://example.test/thu-muc/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string LongName = "Ke_hoach_giang_day_hoc_ky_mot_nam_hoc_2026_2027_ban_chinh_thuc_da_duyet.pdf";
+
+    private static readonly string[] s_emojis = ["👍", "❤️", "😂", "😮", "😢", "😡"];
+    private static readonly string[] s_themeFiles = ["ThemeResources", "Icons"];
+    private static readonly bool[] s_directions = [false, true];
+
+    /// <summary>The messages, oldest first. <paramref name="kinds"/> narrows them to the named ones.</summary>
+    public static IReadOnlyList<ChatMessageItem> Messages(params string[] kinds)
+    {
+        string prose = string.Concat(Enumerable.Repeat("Chiều nay cả nhóm họp ở phòng 204 nhé. ", 8));
+        List<(string Kind, ChatMessageItem Item)> all = [];
+        foreach (bool mine in s_directions)
+        {
+            all.Add(("unbroken", Message(mine) with { Body = Unbroken }));
+            all.Add(("prose", Message(mine) with { Body = prose }));
+            all.Add(("picture", Message(mine) with { Attachment = File("anh.png", "image/png", isImage: true) }));
+            all.Add(("video", Message(mine) with { Attachment = File("phim.mp4", "video/mp4", isImage: false) with { IsVideo = true } }));
+            all.Add(("file", Message(mine) with { Attachment = File(LongName, "application/pdf", isImage: false) }));
+            all.Add(("quote", Message(mine) with
+            {
+                Body = "Đồng ý",
+                QuoteReply = new QuoteReplyPreview(Guid.CreateVersion7(), "Nguyễn Thị Minh Khai — Phòng Đào tạo và Công tác sinh viên", prose),
+            }));
+            all.Add(("reactions", Message(mine) with
+            {
+                Body = "Tuyệt",
+                Reactions = [.. s_emojis.Select(static e => new ReactionSummaryItem(e, 12, false))],
+            }));
+        }
+
+        all.Add(("system", Message(mine: false) with { IsSystem = true, Body = "Nguyễn Thị Minh Khai đã thêm Trần Hoàng Phương Thảo vào phòng làm việc chung" }));
+        all.Add(("failed", Message(mine: true) with
+        {
+            Body = "Gửi giúp mình",
+            IsKept = true,
+            DeliveryState = MessageDeliveryState.Failed,
+            FailureReason = MessageFailureReason.Throttled,
+            IsRefusalTransient = true,
+        }));
+        return [.. all.Where(e => kinds.Length == 0 || kinds.Contains(e.Kind)).Select(static (e, i) => e.Item with { RoomSeq = i + 1 })];
+    }
+
+    /// <summary>A workspace that shows the room in the phone layout when <paramref name="compact"/> is set.</summary>
+    public static async Task<WorkspaceViewModel> OpenAsync(IReadOnlyList<ChatMessageItem> messages, bool compact = true)
+    {
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        _ = session.Account.Returns(new ServerAccountDescriptor
+        {
+            ScopeKey = "0123456789abcdef",
+            Server = new PinnedServerEndpoint
+            {
+                HostKey = "chat.example.test:443",
+                WebSocketUrl = "wss://chat.example.test/ws/",
+                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            },
+            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
+            OrganizationName = "Organization",
+            OrganizationSlug = "organization",
+            MemberId = s_me,
+            DisplayName = "Tôi",
+        });
+        ConversationRoomItem room = new()
+        {
+            RoomId = s_room,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PublicChannel,
+            Title = "Phòng chung",
+            LastSeq = messages.Count,
+            LastReadSeq = messages.Count,
+            LastActivityAtUtc = s_now,
+        };
+        byte[] picture = Picture();
+        _ = session.LoadCachedRoomsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
+        _ = session.LoadRoomsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        _ = session.LoadMessagesAsync(s_room, Arg.Any<System.Threading.CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. messages.Where(static m => !m.IsKept)]));
+        // A message that was not sent is held on the device, not in the history.
+        _ = session.LoadKeptMessagesAsync(Arg.Any<System.Threading.CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<KeptMessage>>(
+                [.. messages.Where(static m => m.IsKept).Select(static m => new KeptMessage(new OutgoingMessage(s_room, m.ClientMessageId, m.Body), m, 1))]));
+        _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+        _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<byte[]?>(picture));
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
+        await vm.InitializeAsync().ConfigureAwait(true);
+        vm.Navigation.IsCompactLayout = compact;
+        await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+        return vm;
+    }
+
+    /// <summary>Gives a test window the palette and icons the application shell gives the workspace.</summary>
+    public static void AddTheme(Window window)
+    {
+        foreach (string file in s_themeFiles)
+        {
+            Uri source = new($"avares://Nx.UI.Components/Themes/{file}.axaml");
+            window.Resources.MergedDictionaries.Add(new ResourceInclude(source) { Source = source });
+        }
+    }
+
+    private static ChatMessageItem Message(bool mine) => new()
+    {
+        MessageId = Guid.CreateVersion7(),
+        ClientMessageId = Guid.CreateVersion7(),
+        RoomId = s_room,
+        RoomSeq = 1,
+        SenderId = mine ? s_me : s_peer,
+        SenderName = mine ? "Tôi" : "Nguyễn Thị Minh Khai — Phòng Đào tạo và Công tác sinh viên",
+        IsMine = mine,
+        CreatedAtUtc = s_now,
+    };
+
+    private static ChatAttachmentPreview File(string name, string contentType, bool isImage)
+        => ChatAttachmentPreview.Create(Guid.CreateVersion7(), name, contentType, 12_582_912) with { IsImage = isImage };
+
+    private static byte[] Picture()
+    {
+        using SKBitmap bitmap = new(1200, 700);
+        using (SKCanvas canvas = new(bitmap))
+        {
+            canvas.Clear(SKColors.SteelBlue);
+        }
+
+        using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 90);
+        return data.ToArray();
+    }
+}

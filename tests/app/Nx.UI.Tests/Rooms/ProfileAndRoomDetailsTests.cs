@@ -271,6 +271,8 @@ public sealed class ProfileAndRoomDetailsTests
                     Styles = { new FluentTheme() },
                 };
 
+                // The label colours live in the theme only, which the application shell always gives its views.
+                Nx.UI.Tests.Timeline.PhoneRoom.AddTheme(window);
                 window.Show();
                 try
                 {

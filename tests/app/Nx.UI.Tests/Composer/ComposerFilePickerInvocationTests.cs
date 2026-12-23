@@ -171,14 +171,14 @@ public sealed class ComposerFilePickerViewTests
                     window.Show();
                     try
                     {
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
                         shell.ChooseServer.EnterShowcaseCommand.Execute(null);
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                        Pump(3);
 
                         ConversationListView list = view.GetVisualDescendants().OfType<ConversationListView>().First();
                         ListBox convListBox = list.GetVisualDescendants().OfType<ListBox>().First();
                         convListBox.SelectedIndex = 0;
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
 
                         int Click()
                         {
@@ -187,22 +187,22 @@ public sealed class ComposerFilePickerViewTests
                                 && b.Command is IAsyncRelayCommand
                                 && string.Equals(AutomationProperties_Name(b), loc.ComposerAttachImageTooltip, StringComparison.Ordinal));
                             button.Command!.Execute(null);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             return picker.PickImagesCalls;
                         }
 
                         Assert.Equal(1, Click());
 
                         window.Content = null;
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
                         window.Content = view;
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
                         Assert.Equal(2, Click());
 
                         view.DataContext = null;
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
                         view.DataContext = shell;
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
                         Assert.Equal(3, Click());
                         Assert.Equal(0, picker.PickImageCalls);
                     }
@@ -211,9 +211,19 @@ public sealed class ComposerFilePickerViewTests
                         window.Close();
                     }
                 }
+
+                return true;
             },
             System.Threading.CancellationToken.None).ConfigureAwait(true);
     }
 
     private static string? AutomationProperties_Name(Control c) => Avalonia.Automation.AutomationProperties.GetName(c);
+
+    // A render tick alone does not run the posted layout and binding jobs.
+    private static void Pump(int frames)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(frames);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
 }

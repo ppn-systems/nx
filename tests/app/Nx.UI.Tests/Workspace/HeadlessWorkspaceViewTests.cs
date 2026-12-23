@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -67,7 +68,7 @@ public sealed class HeadlessWorkspaceViewTests
                         try
                         {
                             window.Show();
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             // 1. Choose-Server Screen (Dark)
                             using WriteableBitmap? chooseFrame = window.CaptureRenderedFrame();
@@ -83,7 +84,7 @@ public sealed class HeadlessWorkspaceViewTests
                                     WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
                                     ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
                                 };
-                                AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                                Pump(2);
                                 using WriteableBitmap? tofuFrame = window.CaptureRenderedFrame();
                                 Assert.NotNull(tofuFrame);
                                 SaveScreenshotIfConfigured(tofuFrame, "01b-choose-server-tofu-dark.png");
@@ -95,7 +96,7 @@ public sealed class HeadlessWorkspaceViewTests
                                     WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
                                     ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
                                 };
-                                AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                                Pump(2);
                                 using WriteableBitmap? signInFrame = window.CaptureRenderedFrame();
                                 Assert.NotNull(signInFrame);
                                 SaveScreenshotIfConfigured(signInFrame, "01c-choose-server-signin-dark.png");
@@ -104,7 +105,7 @@ public sealed class HeadlessWorkspaceViewTests
 
                             // 2. Enter Showcase Workspace (Internal Chat Dark)
                             shell.ChooseServer.EnterShowcaseCommand.Execute(null);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                            Pump(3);
 
                             // 2.0 Verify Ctrl+Alt+S (CaptureWindow) & Ctrl+Alt+A (CaptureClean) produce real PNG snapshots.
                             WorkspaceView? workspaceView = view.GetVisualDescendants().OfType<WorkspaceView>().FirstOrDefault();
@@ -116,9 +117,8 @@ public sealed class HeadlessWorkspaceViewTests
                                 Key = Key.S,
                                 KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
                             });
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace!.MessageComposer.Attachments.HasPendingAttachment);
-                            shell.ActiveWorkspace.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
+                            await UntilAsync(() => shell.ActiveWorkspace!.MessageComposer.Attachments.HasPendingAttachment).ConfigureAwait(true);
+                            shell.ActiveWorkspace!.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
 
                             workspaceView.RaiseEvent(new KeyEventArgs
                             {
@@ -126,8 +126,7 @@ public sealed class HeadlessWorkspaceViewTests
                                 Key = Key.A,
                                 KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
                             });
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                            Assert.True(shell.ActiveWorkspace.MessageComposer.Attachments.HasPendingAttachment);
+                            await UntilAsync(() => shell.ActiveWorkspace!.MessageComposer.Attachments.HasPendingAttachment).ConfigureAwait(true);
                             Assert.Equal(1, captureService!.CleanCaptureWindowCloakCount);
                             Assert.Equal(2, Directory.GetFiles(captureDir, "*.png").Length);
                             shell.ActiveWorkspace.MessageComposer.Attachments.ClearPendingAttachmentCommand.Execute(null);
@@ -135,15 +134,15 @@ public sealed class HeadlessWorkspaceViewTests
 
                             // 2.0b Verify Lock Screen overlay & Test Notification Toast render cleanly without binding errors.
                             shell.Settings.TestNotificationCommand.Execute(null);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             Assert.True(shell.Toast.IsVisible);
                             shell.Toast.DismissCommand.Execute(null);
 
                             shell.Settings.LockNowCommand.Execute(null);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             Assert.True(shell.IsWorkspaceLocked);
                             shell.UnlockWorkspaceCommand.Execute(null);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             using WriteableBitmap? chatDarkFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(chatDarkFrame);
@@ -163,13 +162,13 @@ public sealed class HeadlessWorkspaceViewTests
                             for (int idx = 1; idx < shell.ActiveWorkspace.ConversationList.Conversations.Count; idx++)
                             {
                                 convListBox.SelectedIndex = idx;
-                                AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                                Pump(2);
                                 Assert.Equal(shell.ActiveWorkspace.ConversationList.Conversations[idx].RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
                                 Assert.Contains(shell.ActiveWorkspace.Room.ActiveRoomTitle, shell.ActiveWorkspace.MessageComposer.ComposerWatermark, StringComparison.Ordinal);
                             }
 
                             convListBox.SelectedIndex = 0;
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             Assert.Equal(firstRoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
                             Assert.Equal("Draft test", shell.ActiveWorkspace.MessageComposer.ComposerText);
                             shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
@@ -187,9 +186,9 @@ public sealed class HeadlessWorkspaceViewTests
                             Flyout flyout = Assert.IsType<Flyout>(avatarButton.Flyout);
                             Assert.NotNull(flyout.FlyoutPresenterTheme);
                             avatarButton.Flyout.ShowAt(avatarButton);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             avatarButton.Flyout.Hide();
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             ConversationListView convListView = view.GetVisualDescendants()
                                 .OfType<ConversationListView>()
@@ -214,7 +213,7 @@ public sealed class HeadlessWorkspaceViewTests
                             Assert.Equal(unfilteredCount, shell.ActiveWorkspace.ConversationList.Conversations.Count);
 
                             shell.ActiveWorkspace.ConversationList.Labels.OpenManageModalCommand.Execute(null);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             ManageLabelsModalView? manageLabelsModal = view.GetVisualDescendants()
                                 .OfType<ManageLabelsModalView>()
                                 .FirstOrDefault();
@@ -224,7 +223,7 @@ public sealed class HeadlessWorkspaceViewTests
                             await shell.ActiveWorkspace.ConversationList.Labels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
                             Assert.Contains(shell.ActiveWorkspace.ConversationList.Labels.Items, l => string.Equals(l.Name, "VIP", StringComparison.Ordinal));
                             shell.ActiveWorkspace.ConversationList.Labels.CloseModalCommand.Execute(null);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             await shell.ActiveWorkspace.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
                             Assert.True(shell.ActiveWorkspace.NewDirectChatModal.IsOpen);
@@ -233,22 +232,22 @@ public sealed class HeadlessWorkspaceViewTests
 
                             // 2a-ter. Strangers Filter Pill & Contacts 4-tab view render cleanly
                             await shell.ActiveWorkspace.OpenStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             Assert.True(shell.ActiveWorkspace.ConversationList.IsStrangersFilterActive);
                             await shell.ActiveWorkspace.ClearStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             await shell.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
                             shell.ActiveWorkspace.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.FriendsList);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             shell.ActiveWorkspace.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.JoinedGroups);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             shell.ActiveWorkspace.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.FriendRequests);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             shell.ActiveWorkspace.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.GroupInvitations);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             await shell.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             // 2b. Gear Flyout Open Above Button (Dark)
                             Button? gearButton = view.GetVisualDescendants()
@@ -257,24 +256,24 @@ public sealed class HeadlessWorkspaceViewTests
                             if (gearButton?.Flyout is not null)
                             {
                                 gearButton.Flyout.ShowAt(gearButton);
-                                AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                                Pump(2);
                                 using WriteableBitmap? flyoutFrame = window.CaptureRenderedFrame();
                                 Assert.NotNull(flyoutFrame);
                                 SaveScreenshotIfConfigured(flyoutFrame, "11-gear-flyout-open-dark.png");
                                 gearButton.Flyout.Hide();
-                                AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                                Pump(2);
                             }
 
                             // 2b. Settings Modal Screenshots (General, Storage, Theme, Notification, Utilities)
                             await shell.Settings.LoadAsync().ConfigureAwait(true);
                             shell.OpenSettingsSectionCommand.Execute(SettingsSection.General);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             using WriteableBitmap? settingsGeneral = window.CaptureRenderedFrame();
                             Assert.NotNull(settingsGeneral);
                             SaveScreenshotIfConfigured(settingsGeneral, "06-settings-general-dark.png");
 
                             shell.OpenSettingsSectionCommand.Execute(SettingsSection.AccountSecurity);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             using WriteableBitmap? settingsAccount = window.CaptureRenderedFrame();
                             Assert.NotNull(settingsAccount);
 
@@ -284,36 +283,36 @@ public sealed class HeadlessWorkspaceViewTests
                             Assert.NotNull(settingsModal);
 
                             shell.OpenSettingsSectionCommand.Execute(SettingsSection.Storage);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             using WriteableBitmap? settingsStorage = window.CaptureRenderedFrame();
                             Assert.NotNull(settingsStorage);
                             SaveScreenshotIfConfigured(settingsStorage, "07-settings-storage-dark.png");
 
                             shell.OpenSettingsSectionCommand.Execute(SettingsSection.Theme);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             using WriteableBitmap? settingsTheme = window.CaptureRenderedFrame();
                             Assert.NotNull(settingsTheme);
                             SaveScreenshotIfConfigured(settingsTheme, "08-settings-theme-dark.png");
 
                             shell.OpenSettingsSectionCommand.Execute(SettingsSection.Notification);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             using WriteableBitmap? settingsNotif = window.CaptureRenderedFrame();
                             Assert.NotNull(settingsNotif);
                             SaveScreenshotIfConfigured(settingsNotif, "09-settings-notification-dark.png");
 
                             shell.OpenSettingsSectionCommand.Execute(SettingsSection.Utilities);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
                             using WriteableBitmap? settingsUtil = window.CaptureRenderedFrame();
                             Assert.NotNull(settingsUtil);
                             SaveScreenshotIfConfigured(settingsUtil, "10-settings-utilities-dark.png");
 
                             shell.Settings.CloseCommand.Execute(null);
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             // 3. Switch to Light Theme
                             shell.ThemePreference = ThemePreference.Light;
                             window.RequestedThemeVariant = ThemeVariant.Light;
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                            Pump(3);
 
                             using WriteableBitmap? chatLightFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(chatLightFrame);
@@ -323,7 +322,7 @@ public sealed class HeadlessWorkspaceViewTests
                             await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                             shell.ActiveWorkspace.MessageComposer.SetInternalNoteModeCommand.Execute(null);
                             shell.ActiveWorkspace.MessageComposer.ComposerText = "/";
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                            Pump(3);
 
                             using WriteableBitmap? omniFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(omniFrame);
@@ -332,19 +331,19 @@ public sealed class HeadlessWorkspaceViewTests
                             // 4b. Omnichannel Dark Theme
                             shell.ThemePreference = ThemePreference.Dark;
                             window.RequestedThemeVariant = ThemeVariant.Dark;
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                            Pump(3);
                             using WriteableBitmap? omniDarkFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(omniDarkFrame);
                             SaveScreenshotIfConfigured(omniDarkFrame, "04b-omnichannel-dark.png");
                             shell.ThemePreference = ThemePreference.Light;
                             window.RequestedThemeVariant = ThemeVariant.Light;
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Pump(2);
 
                             // 5. Narrow Mobile Viewport (< 780px)
                             window.Width = 420;
                             window.Height = 840;
                             shell.ActiveWorkspace.MessageComposer.ComposerText = string.Empty;
-                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                            Pump(3);
 
                             using WriteableBitmap? mobileFrame = window.CaptureRenderedFrame();
                             Assert.NotNull(mobileFrame);
@@ -407,6 +406,8 @@ public sealed class HeadlessWorkspaceViewTests
                         Directory.Delete(captureDir, recursive: true);
                     }
                 }
+
+                return true;
             },
             System.Threading.CancellationToken.None).ConfigureAwait(true);
     }
@@ -433,18 +434,18 @@ public sealed class HeadlessWorkspaceViewTests
                     window.Show();
                     try
                     {
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
 
                         shell.ChooseServer.EnterShowcaseCommand.Execute(null);
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                        Pump(3);
 
                         ConversationListView list = view.GetVisualDescendants().OfType<ConversationListView>().First();
                         ListBox convListBox = list.GetVisualDescendants().OfType<ListBox>().First();
                         convListBox.SelectedIndex = 0;
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
 
                         shell.ActiveWorkspace!.MessageComposer.ComposerText = "Xin chao";
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Pump(2);
 
                         ShowcaseWorkspaceSession showcase = Assert.IsType<ShowcaseWorkspaceSession>(shell.ActiveWorkspace.Session);
                         Assert.True(showcase.TypingHistory[^1].IsTyping);
@@ -460,6 +461,8 @@ public sealed class HeadlessWorkspaceViewTests
                         window.Close();
                     }
                 }
+
+                return true;
             },
             System.Threading.CancellationToken.None).ConfigureAwait(true);
     }
@@ -474,5 +477,27 @@ public sealed class HeadlessWorkspaceViewTests
 
         _ = Directory.CreateDirectory(dir);
         frame.Save(Path.Combine(dir, fileName), new PngBitmapEncoderOptions());
+    }
+
+    // A screen capture writes a real file, so what it leaves behind is waited for, within a bound.
+    private static async Task UntilAsync(Func<bool> done)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        Pump(2);
+        while (!done() && waited.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            await Task.Delay(10).ConfigureAwait(true);
+            Pump(1);
+        }
+
+        Assert.True(done());
+    }
+
+    // A render tick alone does not run the posted layout and binding jobs.
+    private static void Pump(int frames)
+    {
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(frames);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 }
