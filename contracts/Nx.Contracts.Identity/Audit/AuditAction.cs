@@ -168,5 +168,5 @@ public enum AuditAction : byte
     AgentAvailabilityChanged = 57,
 
     /// <summary>An administrator changed the organization's sign-in rules.</summary>
-    SignInRulesChanged = 62,
+    SignInRulesChanged = 74,
 }

@@ -1077,8 +1077,8 @@
   <data name="SignInRules_Error_Range" xml:space="preserve"><value>Giá trị nằm ngoài khoảng cho phép, hoặc thời hạn tối đa ngắn hơn thời gian không dùng.</value></data>
   <data name="SignInRules_Error_Stale" xml:space="preserve"><value>Người khác vừa đổi quy tắc. Đây là quy tắc hiện tại; hãy sửa lại rồi lưu.</value></data>
   <data name="Error_PasswordTooShort" xml:space="preserve"><value>Mật khẩu cần có ít nhất {0} ký tự.</value></data>
-  <data name="Audit_Name_62" xml:space="preserve"><value>Đổi quy tắc đăng nhập</value></data>
-  <data name="Audit_Sentence_62" xml:space="preserve"><value>đã đổi quy tắc đăng nhập của tổ chức</value></data>
+  <data name="Audit_Name_74" xml:space="preserve"><value>Đổi quy tắc đăng nhập</value></data>
+  <data name="Audit_Sentence_74" xml:space="preserve"><value>đã đổi quy tắc đăng nhập của tổ chức</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Lý do</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Quá số thiết bị cho phép</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Độ dài mật khẩu tối thiểu</value></data>
