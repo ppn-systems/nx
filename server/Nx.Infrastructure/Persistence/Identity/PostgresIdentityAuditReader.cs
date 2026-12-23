@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -49,6 +50,10 @@ public sealed class PostgresIdentityAuditReader : IIdentityAuditReader
             _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = query.ToUtc is { } to ? to.UtcDateTime : DBNull.Value });
             _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.BeforeId is { } before ? before : DBNull.Value });
             _ = first.Parameters.AddWithValue(clampedLimit);
+            _ = first.Parameters.AddWithValue((short)AuditTargetKind.Role);
+            _ = first.Parameters.AddWithValue((short)AuditTargetKind.OrganizationUnit);
+            _ = first.Parameters.AddWithValue((short)AuditTargetKind.Tag);
+            _ = first.Parameters.AddWithValue((short)AuditTargetKind.QuickReply);
 
             List<AuditLogListItem> items = [];
             NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);

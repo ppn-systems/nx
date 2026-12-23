@@ -8,8 +8,10 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Server.TestDoubles;
@@ -21,13 +23,15 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryTagStore : ITagStore
 {
     private readonly System.Threading.Lock _gate = new();
+    private readonly IIdentityAuditWriter? _audit;
     private readonly InMemoryOmnichannelStore _conversations;
     private readonly Dictionary<(OrganizationId OrganizationId, Guid TagId), TagRecord> _tags = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId), List<Guid>> _attached = [];
 
     /// <summary>Initializes a new <see cref="InMemoryTagStore"/>.</summary>
-    public InMemoryTagStore(InMemoryOmnichannelStore conversations)
+    public InMemoryTagStore(InMemoryOmnichannelStore conversations, IIdentityAuditWriter? audit = null)
     {
+        _audit = audit;
         ArgumentNullException.ThrowIfNull(conversations);
         _conversations = conversations;
     }
@@ -71,6 +75,7 @@ public sealed class InMemoryTagStore : ITagStore
         MemberId by,
         int maxActive,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         lock (_gate)
@@ -99,6 +104,7 @@ public sealed class InMemoryTagStore : ITagStore
                     UpdatedAt = now,
                 };
                 _tags[(organizationId, created.Id)] = created;
+                this.WriteAudit(organizationId, audit, created.Id);
                 return Task.FromResult(new TagUpsertResult(TagWriteStatus.Ok, created));
             }
 
@@ -114,6 +120,11 @@ public sealed class InMemoryTagStore : ITagStore
 
             TagRecord updated = existing with { Name = name, ColorArgb = colorArgb, UpdatedAt = now };
             _tags[(organizationId, tagId)] = updated;
+            if (existing.Name != name || existing.ColorArgb != colorArgb)
+            {
+                this.WriteAudit(organizationId, audit, tagId);
+            }
+
             return Task.FromResult(new TagUpsertResult(TagWriteStatus.Ok, updated));
         }
     }
@@ -124,6 +135,7 @@ public sealed class InMemoryTagStore : ITagStore
         bool archived,
         int maxActive,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         lock (_gate)
@@ -152,6 +164,7 @@ public sealed class InMemoryTagStore : ITagStore
             }
 
             _tags[(organizationId, tagId)] = existing with { Archived = archived, UpdatedAt = now };
+            this.WriteAudit(organizationId, audit, tagId);
             return Task.FromResult(TagWriteStatus.Ok);
         }
     }
@@ -274,6 +287,14 @@ public sealed class InMemoryTagStore : ITagStore
             }
 
             return new TagAssignmentResult(TagWriteStatus.Ok, changed);
+        }
+    }
+
+    private void WriteAudit(OrganizationId organizationId, AuditLogEntry? audit, Guid tagId)
+    {
+        if (audit is not null)
+        {
+            _ = _audit?.AppendAsync(organizationId, audit with { TargetId = tagId });
         }
     }
 

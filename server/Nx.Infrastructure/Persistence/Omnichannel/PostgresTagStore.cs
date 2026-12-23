@@ -9,7 +9,9 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Tags;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
@@ -49,6 +51,7 @@ public sealed class PostgresTagStore : ITagStore
         MemberId by,
         int maxActive,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -74,10 +77,12 @@ public sealed class PostgresTagStore : ITagStore
                     Add(insert, now);
                     Add(insert, by.Value);
                     stored = (await ReadTagsAsync(insert, ct).ConfigureAwait(false))[0];
+                    await WriteAuditAsync(session, organizationId, audit, stored.Id, ct).ConfigureAwait(false);
                 }
                 else
                 {
-                    if (await GetLockedAsync(session, organizationId, tagId, ct).ConfigureAwait(false) is null)
+                    TagRecord? current = await GetLockedAsync(session, organizationId, tagId, ct).ConfigureAwait(false);
+                    if (current is null)
                     {
                         return new TagUpsertResult(TagWriteStatus.NotFound, null);
                     }
@@ -89,6 +94,10 @@ public sealed class PostgresTagStore : ITagStore
                     Add(update, (long)colorArgb);
                     Add(update, now);
                     stored = (await ReadTagsAsync(update, ct).ConfigureAwait(false))[0];
+                    if (!string.Equals(current.Name, name, StringComparison.Ordinal) || current.ColorArgb != colorArgb)
+                    {
+                        await WriteAuditAsync(session, organizationId, audit, tagId, ct).ConfigureAwait(false);
+                    }
                 }
 
                 await session.CommitAsync(ct).ConfigureAwait(false);
@@ -108,6 +117,7 @@ public sealed class PostgresTagStore : ITagStore
         bool archived,
         int maxActive,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
@@ -137,6 +147,7 @@ public sealed class PostgresTagStore : ITagStore
                 Add(cmd, archived);
                 Add(cmd, now);
                 _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await WriteAuditAsync(session, organizationId, audit, tagId, ct).ConfigureAwait(false);
                 await session.CommitAsync(ct).ConfigureAwait(false);
                 return TagWriteStatus.Ok;
             }
@@ -310,6 +321,16 @@ public sealed class PostgresTagStore : ITagStore
             return new TagAssignmentResult(TagWriteStatus.Ok, [.. changed]);
         }
     }
+
+    private static Task WriteAuditAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        AuditLogEntry? audit,
+        Guid tagId,
+        CancellationToken ct)
+        => audit is null
+            ? Task.CompletedTask
+            : AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit with { TargetId = tagId }, ct);
 
     private static void Add(NpgsqlCommand cmd, object value)
         => _ = cmd.Parameters.AddWithValue(value);

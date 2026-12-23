@@ -1,0 +1,187 @@
+@page "/overview"
+@inherits ReconnectingPage
+@inject ChannelAccountsScreen Channels
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Web.ViewModels.Text
+
+<div class="page-header">
+    <h1>@L["Overview_Title"]</h1>
+</div>
+
+<div class="stack">
+
+@if (_screen.Verdict != OverviewVerdict.None)
+{
+    <section id="overview-verdict" class="card" aria-live="polite">
+        @switch (_screen.Verdict)
+        {
+            case OverviewVerdict.InOrder:
+                <p class="verdict verdict--ok">@L["Overview_InOrder"]</p>
+                break;
+            case OverviewVerdict.Checking:
+                <p class="verdict">@L["Overview_Checking"]</p>
+                break;
+            case OverviewVerdict.Incomplete:
+                <p class="verdict">@L["Overview_Incomplete"]</p>
+                break;
+            default:
+                <p class="verdict verdict--attention">@L["Overview_Attention"]</p>
+                <ul class="verdict-list">
+                    @foreach (OverviewAttention item in _screen.Attention)
+                    {
+                        <li><a href="@item.Href">@string.Format(CultureInfo.CurrentCulture, L[item.TextKey].Value, item.Count.Text)</a></li>
+                    }
+                </ul>
+                if (_screen.CanRetryVerdict)
+                {
+                    <p class="muted">@L["Overview_Incomplete"]</p>
+                }
+
+                break;
+        }
+
+        @if (_screen.OlderRequestsNotChecked)
+        {
+            <p id="overview-older-requests" class="muted">@L["Overview_OlderRequests"] <a href="data-requests">@L["Nav_DataRequests"]</a></p>
+        }
+
+        @if (_screen.CanRetryVerdict && !_screen.IsChecking)
+        {
+            <button id="overview-verdict-retry" type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.RetryVerdictAsync()">@L["State_Retry"]</button>
+        }
+    </section>
+}
+
+@if (!_screen.HasBlocks)
+{
+    <p class="muted">@L["Overview_Nothing"]</p>
+}
+
+@if (_screen.ShowsChannels)
+{
+    <section id="overview-channels" class="card">
+        <h2><a href="channels">@L["Overview_Channels"]</a></h2>
+        @if (_screen.ChannelFigures is { } channels)
+        {
+            <dl class="figures">
+                <OverviewFigure Label="@L["Channels_State_Active"]" Value="@Number(channels.Active)" />
+                <OverviewFigure Label="@L["Channels_State_NeedsRelogin"]" Value="@Number(channels.NeedsRelogin)" />
+                <OverviewFigure Label="@L["Channels_State_Degraded"]" Value="@Number(channels.Degraded)" />
+                <OverviewFigure Label="@L["Channels_State_Connecting"]" Value="@Number(channels.Connecting)" />
+                <OverviewFigure Label="@L["Channels_State_Disabled"]" Value="@Number(channels.Disabled)" />
+            </dl>
+        }
+        <OverviewStatus HasData="Channels.HasLoaded" ErrorKey="@Channels.ErrorKey" OnRetry="() => Channels.LoadAsync()" />
+    </section>
+}
+
+@if (_screen.Members.IsShown)
+{
+    <section id="overview-members" class="card">
+        <h2><a href="members">@L["Overview_Members"]</a></h2>
+        @if (_screen.Members.Data is { } members)
+        {
+            <dl class="figures">
+                <OverviewFigure Label="@L["Members_Status_Active"]" Value="@members.Active.Text" />
+                <OverviewFigure Label="@L["Members_Status_Invited"]" Value="@members.Invited.Text" />
+                <OverviewFigure Label="@L["Members_Status_Disabled"]" Value="@members.Disabled.Text" />
+                <OverviewFigure Label="@L["Overview_NotYetIn"]" Value="@members.NotYetIn.Text" />
+                <OverviewFigure Label="@L["Overview_ActiveSessions"]" Value="@members.ActiveSessions.Text" />
+            </dl>
+        }
+        <OverviewStatus HasData="_screen.Members.Data is not null" IsLoading="_screen.Members.IsLoading" ErrorKey="@_screen.Members.ErrorKey" OnRetry="() => _screen.Members.LoadAsync()" />
+    </section>
+}
+
+@if (_screen.Requests.IsShown)
+{
+    <section id="overview-requests" class="card">
+        <h2><a href="data-requests">@L["Nav_DataRequests"]</a></h2>
+        @if (_screen.Requests.Data is { } requests)
+        {
+            <dl class="figures">
+                <OverviewFigure Label="@L["Overview_OpenRequests"]" Value="@requests.Open.Text" />
+            </dl>
+        }
+        <OverviewStatus HasData="_screen.Requests.Data is not null" IsLoading="_screen.Requests.IsLoading" ErrorKey="@_screen.Requests.ErrorKey" OnRetry="() => _screen.Requests.LoadAsync()" />
+    </section>
+}
+
+@if (_screen.SignIns.IsShown)
+{
+    <section id="overview-signins" class="card">
+        <h2><a href="audit">@L["Overview_SignIns"]</a></h2>
+        @if (_screen.SignIns.Data is { } signIns)
+        {
+            <dl class="figures">
+                <OverviewFigure Label="@L["Overview_FailedSignIns"]" Value="@signIns.FailedSevenDays.Text" />
+                <OverviewFigure Label="@L["Overview_Lockouts"]" Value="@signIns.LockoutsSevenDays.Text" />
+            </dl>
+        }
+        <OverviewStatus HasData="_screen.SignIns.Data is not null" IsLoading="_screen.SignIns.IsLoading" ErrorKey="@_screen.SignIns.ErrorKey" OnRetry="() => _screen.SignIns.LoadAsync()" />
+    </section>
+}
+
+@if (_screen.Activity.IsShown)
+{
+    <section id="overview-activity" class="card">
+        <h2><a href="audit">@L["Overview_Activity"]</a></h2>
+        @if (_screen.Activity.Data is { } activity)
+        {
+            @if (activity.Rows.Count == 0 && !activity.OlderNotRead)
+            {
+                <p class="muted">@L["Overview_NoActivity"]</p>
+            }
+            else if (activity.Rows.Count > 0)
+            {
+                <ul class="activity">
+                    @foreach (AuditRow row in activity.Rows)
+                    {
+                        <li @key="row.Entry.Id">
+                            <span class="muted">@TimeText.Format(row.Entry.CreatedAtUnixMs, TimeZoneInfo.Local)</span>
+                            <span><strong>@row.Entry.ActorDisplayName</strong> <AuditSentence Row="row" /></span>
+                        </li>
+                    }
+                </ul>
+            }
+
+            @if (activity.OlderNotRead)
+            {
+                <p id="overview-older-entries" class="muted">@L["Overview_OlderEntries"] <a href="audit">@L["Nav_Audit"]</a></p>
+            }
+        }
+        <OverviewStatus HasData="_screen.Activity.Data is not null" IsLoading="_screen.Activity.IsLoading" ErrorKey="@_screen.Activity.ErrorKey" OnRetry="() => _screen.Activity.LoadAsync()" />
+    </section>
+}
+</div>
+
+@code {
+    private OverviewScreen _screen = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new OverviewScreen(() => Session.Compliance, () => Session.Members, Channels, Session.Can, Time);
+        _screen.Changed += OnDataChanged;
+        Channels.Changed += OnDataChanged;
+        Session.Changed += OnRightsMayHaveChanged;
+        await ReloadAsync();
+    }
+
+    protected override Task ReloadAsync() => _screen.LoadAsync();
+
+    protected override void Dispose(bool disposing)
+    {
+        _screen.Changed -= OnDataChanged;
+        Channels.Changed -= OnDataChanged;
+        Session.Changed -= OnRightsMayHaveChanged;
+        base.Dispose(disposing);
+    }
+
+    private void OnRightsMayHaveChanged() => _ = InvokeAsync(() => _screen.SyncRightsAsync());
+
+    private void OnDataChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+}

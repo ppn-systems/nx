@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -10,7 +11,9 @@ using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.QuickReplies;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
@@ -60,6 +63,7 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         int maxOrganization,
         int maxPersonal,
         DateTimeOffset now,
+        AuditLogEntry? audit = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(quickReply);
@@ -70,7 +74,11 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
             try
             {
                 QuickReplyRecord? stored;
-                if (quickReply.Id == Guid.Empty || await GetInternalAsync(session, organizationId, quickReply.Id, ct).ConfigureAwait(false) is null)
+                bool changed = true;
+                QuickReplyRecord? current = quickReply.Id == Guid.Empty
+                    ? null
+                    : await GetInternalAsync(session, organizationId, quickReply.Id, ct).ConfigureAwait(false);
+                if (current is null)
                 {
                     if (quickReply.Id != Guid.Empty)
                     {
@@ -101,6 +109,7 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                 }
                 else
                 {
+                    changed = !HasSameContent(current, quickReply);
                     using NpgsqlCommand update = new(QuickReplySql.UpdateQuickReply, session.Connection, session.Transaction);
                     Add(update, organizationId.Value);
                     Add(update, quickReply.Id);
@@ -115,6 +124,11 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                     stored = (await ReadQuickRepliesAsync(update, ct).ConfigureAwait(false))[0];
                 }
 
+                if (changed && audit is not null)
+                {
+                    await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit with { TargetId = stored.Id }, ct).ConfigureAwait(false);
+                }
+
                 await session.CommitAsync(ct).ConfigureAwait(false);
                 return new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, stored);
             }
@@ -126,24 +140,26 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteAsync(OrganizationId organizationId, Guid quickReplyId, CancellationToken ct = default)
+    public async Task<bool> DeleteAsync(OrganizationId organizationId, Guid quickReplyId, AuditLogEntry? audit = null, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(QuickReplySql.DeleteQuickReply);
-            Add(first, organizationId.Value);
-            Add(first, quickReplyId);
-            int deleted = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            using NpgsqlCommand cmd = new(QuickReplySql.DeleteQuickReply, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, quickReplyId);
+            int deleted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            if (deleted > 0 && audit is not null)
+            {
+                await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit with { TargetId = quickReplyId }, ct).ConfigureAwait(false);
+            }
+
             await session.CommitAsync(ct).ConfigureAwait(false);
             return deleted > 0;
         }
     }
 
     private static void Add(NpgsqlCommand cmd, object value)
-        => _ = cmd.Parameters.AddWithValue(value);
-
-    private static void Add(NpgsqlBatchCommand cmd, object value)
         => _ = cmd.Parameters.AddWithValue(value);
 
     private static void AddNullable(NpgsqlCommand cmd, Guid? value, NpgsqlDbType type)
@@ -159,6 +175,14 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
 
         return result;
     }
+
+    private static bool HasSameContent(QuickReplyRecord current, QuickReplyRecord next)
+        => string.Equals(current.Shortcut, next.Shortcut, StringComparison.Ordinal)
+            && string.Equals(current.Title, next.Title, StringComparison.Ordinal)
+            && string.Equals(current.Body, next.Body, StringComparison.Ordinal)
+            && current.AttachmentObjectIds.SequenceEqual(next.AttachmentObjectIds)
+            && current.SendImmediately == next.SendImmediately
+            && current.SortOrder == next.SortOrder;
 
     private static async Task<long> CountScopeAsync(
         OrganizationDbSession session,

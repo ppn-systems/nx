@@ -110,6 +110,9 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `MemberDialogs` (Razor) | The dialogs of the actions on one member, shared by the member list and the member page | `<MemberDialogs Screen="_screen" OnStateChanged="StateHasChanged" />` |
 | `AuditSentence` (Razor) | One audit entry as a sentence, with the target name as escaped text | `<AuditSentence Row="row" />` |
 | `.card`, `.form-column` | Surface panel; a long form kept to a readable width | `<section class="card">…</section>` |
+| `.verdict` `--ok` `--attention`, `.verdict-list` | The one large line at the top of the overview and its linked items | `<p class="verdict verdict--ok">…</p>` |
+| `.figures` > `OverviewFigure` (`.stat`) | Large numbers with short labels, in a definition list | `<dl class="figures"><OverviewFigure Label="…" Value="12" /></dl>` |
+| `.activity` | A short list of dated sentences, such as the latest administrative actions | `<ul class="activity"><li>…</li></ul>` |
 | `PermissionLabel` (Razor), `.perm`, `.perm__name\|text\|risk\|node`, `.perm-list`, `.check--perm` | A permission: name, what it allows, why it needs care, the node in small type. A node without text shows its raw name | `<PermissionLabel Entry="@node" />` |
 | `table.compare` | Items as columns, facts as rows; the first column stays put while the rest scrolls sideways, so it keeps its shape on a phone. `.compare__group` is a heading row | `<div class="table-wrap" tabindex="0"><table class="compare">…</table></div>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
@@ -120,7 +123,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 ## Navigation
 
 The top bar holds the brand, the areas and the account menu (name, own devices, language, sign out). Areas group the pages and are
-defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: people (members, roles, groups), channels, organization (settings), oversight
+defined in `Nx.Web.ViewModels/Screens/NavArea.cs`: overview (the landing page of a member who may open an
+administration page), people (members, roles, groups), channels, organization (settings), oversight
 (audit log, data requests). An area is shown only when the member may open one of its pages and links to the first such page. A
 strip under the bar lists the pages of the current area when there is more than one. Below 900 px the areas become a tab bar at the
 bottom of the screen, clear of the home indicator. The number of channel accounts that need a new sign-in sits on the channels area.
