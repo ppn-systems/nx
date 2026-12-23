@@ -85,6 +85,12 @@ public sealed class ChannelAccountsScreen : IDisposable
     /// <summary>Gets a value indicating whether a command is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
+    /// <summary>Gets a value indicating whether <see cref="Rows"/> came from the server over the current connection.</summary>
+    public bool HasLoaded { get; private set; }
+
+    /// <summary>Gets a value indicating whether a list request is running.</summary>
+    public bool IsFetching => _loading;
+
     /// <summary>Gets the localization key of the last error, or null.</summary>
     public string? ErrorKey { get; private set; }
 
@@ -182,6 +188,7 @@ public sealed class ChannelAccountsScreen : IDisposable
                 this.QrLogin.OnConnectionReplaced();
                 this.TokenConnect.OnConnectionReplaced();
                 this.Rows = [];
+                this.HasLoaded = false;
                 this.NeedsReloginCount = 0;
                 this.IsForbidden = false;
                 this.ErrorKey = null;
@@ -198,6 +205,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         }
 
         this.Detach();
+        // What the old connection listed is not yet confirmed by the new one.
+        this.HasLoaded = false;
         _attached = client;
         _generation++;
         _subscription = client.SubscribeChannelAccountStatusChanges(this.OnStatusChanged);
@@ -214,6 +223,9 @@ public sealed class ChannelAccountsScreen : IDisposable
         ct.ThrowIfCancellationRequested();
         return this.LoadCoreAsync(this.Rows.Count == 0, ct, explicitLoad: true);
     }
+
+    /// <summary>Loads the account list unless a load is already running; the overview calls this when it opens.</summary>
+    public Task RefreshAsync() => this.LoadCoreAsync(showSkeleton: false, CancellationToken.None, explicitLoad: false);
 
     /// <summary>Disconnects <paramref name="row"/>; the new state arrives from the server.</summary>
     public Task<bool> DisconnectAsync(ChannelAccountSnapshot row)
@@ -356,6 +368,7 @@ public sealed class ChannelAccountsScreen : IDisposable
             if (outcome.IsOk)
             {
                 this.SetRows(this.MergeWithPushes(outcome.Accounts, started));
+                this.HasLoaded = true;
                 this.PrunePushes(started);
             }
             else

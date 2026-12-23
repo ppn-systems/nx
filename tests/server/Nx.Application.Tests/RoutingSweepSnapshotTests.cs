@@ -564,8 +564,8 @@ public sealed class RoutingSweepSnapshotTests
         public Task<AgentAvailability> GetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => _inner.GetAvailabilityAsync(organizationId, memberId, ct);
 
-        public Task SetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, AgentAvailability availability, MemberId updatedBy, CancellationToken ct = default)
-            => _inner.SetAvailabilityAsync(organizationId, memberId, availability, updatedBy, ct);
+        public Task SetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, AgentAvailability availability, MemberId updatedBy, AuditLogEntry? audit = null, CancellationToken ct = default)
+            => _inner.SetAvailabilityAsync(organizationId, memberId, availability, updatedBy, audit, ct);
 
         public Task<IReadOnlyList<AgentStatus>> ListAvailabilityAsync(OrganizationId organizationId, CancellationToken ct = default)
         {

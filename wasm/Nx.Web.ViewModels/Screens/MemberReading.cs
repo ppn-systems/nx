@@ -77,6 +77,16 @@ public sealed class MemberReading
         => this.Status == OpStatus.Ok && (_inactive.Contains(memberId) || (_complete && !_names.ContainsKey(memberId)));
 
     /// <summary>
+    /// Returns whether the member may read the administration list: the server wants an administration right on top of
+    /// the directory right.
+    /// </summary>
+    public static bool CanReadAdminList(Func<string, bool> can)
+    {
+        ArgumentNullException.ThrowIfNull(can);
+        return can(AdminPermissions.MemberRead) && (can(AdminPermissions.MemberUpdate) || can(AdminPermissions.MemberDisable));
+    }
+
+    /// <summary>
     /// Sends one request: the administration list, which carries the status, when the member may read it, otherwise the
     /// basic list of active members.
     /// </summary>
@@ -84,7 +94,7 @@ public sealed class MemberReading
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
-        if (can(AdminPermissions.MemberRead) && (can(AdminPermissions.MemberUpdate) || can(AdminPermissions.MemberDisable)))
+        if (CanReadAdminList(can))
         {
             (OpStatus status, IReadOnlyList<AdminMemberSnapshot> all) = await client.ListMembersForAdminAsync(ct).ConfigureAwait(false);
             if (status == OpStatus.Ok)

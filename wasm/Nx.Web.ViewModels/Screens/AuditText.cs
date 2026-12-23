@@ -37,6 +37,7 @@ public static class AuditText
         AuditAction.ChatOverseeRoomsListed,
         AuditAction.ChatOverseeRoomRead,
         AuditAction.ContactsMerged,
+        AuditAction.ChatMessageRemovedByModerator,
         AuditAction.OrganizationUnitCreated,
         AuditAction.OrganizationUnitUpdated,
         AuditAction.OrganizationUnitDeleted,
@@ -56,6 +57,14 @@ public static class AuditText
         AuditAction.FriendRequestWithdrawn,
         AuditAction.FriendAttemptRefused,
         AuditAction.SessionTokenReissued,
+        AuditAction.TagCreated,
+        AuditAction.TagChanged,
+        AuditAction.TagArchived,
+        AuditAction.TagRestored,
+        AuditAction.QuickReplyCreated,
+        AuditAction.QuickReplyChanged,
+        AuditAction.QuickReplyDeleted,
+        AuditAction.AgentAvailabilityChanged,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -70,7 +79,7 @@ public static class AuditText
         AuditAction.OrganizationBootstrapped, AuditAction.MemberDisabled, AuditAction.MemberEnabled,
         AuditAction.ChannelAccountManagerSet, AuditAction.ChannelAccountManagerCleared, AuditAction.ChannelAccountConnected,
         AuditAction.ChannelAccountDisconnected, AuditAction.ChannelAccountRelogin, AuditAction.ChannelAccountTokenUpdated,
-        AuditAction.OrganizationUnitMembersChanged,
+        AuditAction.OrganizationUnitMembersChanged, AuditAction.AgentAvailabilityChanged,
     ];
 
     private static readonly AuditAction[] s_data =
@@ -79,12 +88,24 @@ public static class AuditText
         AuditAction.ContactsMerged, AuditAction.DataSubjectExportRequested, AuditAction.DataSubjectExportGenerated,
         AuditAction.DataSubjectExportDownloaded, AuditAction.MemberErased, AuditAction.ContactErased,
         AuditAction.DataSubjectRequestBlocked, AuditAction.DataSubjectErasureRequested, AuditAction.GroupSenderErased,
-        AuditAction.FriendLookupStarted,
+        AuditAction.FriendLookupStarted, AuditAction.ChatMessageRemovedByModerator, AuditAction.TagCreated, AuditAction.TagChanged,
+        AuditAction.TagArchived, AuditAction.TagRestored, AuditAction.QuickReplyCreated, AuditAction.QuickReplyChanged,
+        AuditAction.QuickReplyDeleted,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
     public static string SentenceKey(AuditAction action)
         => IsKnown(action) ? $"Audit_Sentence_{(byte)action}" : "Audit_Sentence_Unknown";
+
+    /// <summary>
+    /// Resource key of the sentence used when the non-member target of <paramref name="action"/> has no name (it is gone, for
+    /// example), or <see langword="null"/> when the action has no such sentence.
+    /// </summary>
+    public static string? UnnamedSentenceKey(AuditAction action)
+        => action is (>= AuditAction.OrganizationUnitCreated and <= AuditAction.OrganizationUnitMembersChanged)
+            or (>= AuditAction.TagCreated and <= AuditAction.QuickReplyDeleted)
+            ? $"Audit_SentenceUnnamed_{(byte)action}"
+            : null;
 
     /// <summary>Resource key of the dropdown label of a known action.</summary>
     public static string NameKey(AuditAction action) => $"Audit_Name_{(byte)action}";
@@ -103,6 +124,7 @@ public static class AuditText
     {
         "refusal" => RefusalKey(value),
         "failure" => FailureKey(value),
+        "state" => AvailabilityKey(value),
         "kind" => action is AuditAction.OrganizationUnitCreated or AuditAction.OrganizationUnitUpdated or AuditAction.OrganizationUnitDeleted
             ? UnitKindKey(value)
             : RequestKindKey(value),
@@ -115,6 +137,14 @@ public static class AuditText
             : System.Array.IndexOf(s_access, action) >= 0 ? AuditCategory.Access
             : System.Array.IndexOf(s_data, action) >= 0 ? AuditCategory.Data
             : AuditCategory.None;
+
+    private static string? AvailabilityKey(string code) => code switch
+    {
+        "1" => "Availability_State_Available",
+        "2" => "Availability_State_Away",
+        "3" => "Availability_State_Locked",
+        _ => null,
+    };
 
     private static string? FailureKey(string code) => code switch
     {

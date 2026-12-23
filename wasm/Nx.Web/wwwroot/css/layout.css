@@ -31,12 +31,15 @@
 .strip a[aria-current] { border-bottom-color: var(--accent); color: var(--text-primary); font-weight: 600; }
 .strip a::before, .area__icon { width: 20px; height: 20px; flex: none; background: currentColor; -webkit-mask: var(--nav-icon) center / contain no-repeat; mask: var(--nav-icon) center / contain no-repeat; }
 .strip a::before { content: ""; }
+.area--overview { --nav-icon: url(../img/nav-overview.svg); }
 .strip a[href="members"], .area--people { --nav-icon: url(../img/nav-members.svg); }
 .strip a[href="roles"] { --nav-icon: url(../img/nav-roles.svg); }
 .strip a[href="units"] { --nav-icon: url(../img/nav-units.svg); }
 .strip a[href="settings"], .area--organization { --nav-icon: url(../img/nav-settings.svg); }
 .strip a[href="channels"], .area--channels { --nav-icon: url(../img/nav-channels.svg); }
 .strip a[href="availability"] { --nav-icon: url(../img/nav-availability.svg); }
+.strip a[href="tags"] { --nav-icon: url(../img/nav-tags.svg); }
+.strip a[href="quick-replies"] { --nav-icon: url(../img/nav-quick-replies.svg); }
 .strip a[href="audit"], .area--oversight { --nav-icon: url(../img/nav-audit.svg); }
 .strip a[href="data-requests"] { --nav-icon: url(../img/nav-data-requests.svg); }
 

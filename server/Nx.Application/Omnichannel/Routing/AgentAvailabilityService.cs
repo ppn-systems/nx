@@ -9,7 +9,9 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Identity;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
@@ -31,6 +33,8 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
     private readonly RoutingAccessGuard _guard;
     private readonly RoutingEventPublisher _events;
 
+    private readonly TimeProvider _time;
+
     /// <summary>Initializes a new <see cref="AgentAvailabilityService"/>.</summary>
     public AgentAvailabilityService(
         IChannelAccountStore accounts,
@@ -40,7 +44,8 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
         IAgentPresence presence,
         IRoutingEngine engine,
         RoutingAccessGuard guard,
-        RoutingEventPublisher events)
+        RoutingEventPublisher events,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(settings);
@@ -59,6 +64,7 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
         _engine = engine;
         _guard = guard;
         _events = events;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -161,7 +167,17 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
             }
         }
 
-        await _availability.SetAvailabilityAsync(context.OrganizationId, target, availability, context.MemberId, ct).ConfigureAwait(false);
+        // A member's own status is daily work, not administration.
+        AuditLogEntry? audit = isSelf
+            ? null
+            : AuditLogEntry.Create(
+                context.OrganizationId,
+                context.MemberId,
+                AuditAction.AgentAvailabilityChanged,
+                _time.GetUtcNow(),
+                targetMemberId: target,
+                detailJson: AuditDetail.AvailabilityState((int)availability));
+        await _availability.SetAvailabilityAsync(context.OrganizationId, target, availability, context.MemberId, audit, ct).ConfigureAwait(false);
 
         IReadOnlyList<AgentLoad> loads = await _availability.GetLoadsAsync(context.OrganizationId, [target.Value], ct).ConfigureAwait(false);
         Dictionary<Guid, AgentAvailability> statuses = new() { [target.Value] = availability };

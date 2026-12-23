@@ -16,8 +16,8 @@ public sealed class NavAreaTests
     {
         NavArea[] areas = NavArea.For(new PermissionSet(["*"]).Has);
 
-        Assert.Equal(["people", "channels", "organization", "oversight"], areas.Select(static a => a.Key));
-        Assert.Equal(["members", "roles", "units", "channels", "availability", "settings", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
+        Assert.Equal(["overview", "people", "channels", "organization", "oversight"], areas.Select(static a => a.Key));
+        Assert.Equal(["overview", "members", "roles", "units", "channels", "availability", "tags", "quick-replies", "settings", "audit", "data-requests"], areas.SelectMany(static a => a.Pages).Select(static p => p.Href));
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class NavAreaTests
     [InlineData(AdminPermissions.ConversationRead, "availability")]
     public void Href_IsTheFirstPermittedPageOfTheArea(string permission, string expected)
     {
-        NavArea area = Assert.Single(NavArea.For(new PermissionSet([permission]).Has));
+        NavArea area = Assert.Single(NavArea.For(new PermissionSet([permission]).Has), static a => a.Key != "overview");
 
         Assert.Equal(expected, area.Href);
     }
@@ -45,7 +45,7 @@ public sealed class NavAreaTests
     [InlineData(AdminPermissions.MemberRead, AdminPermissions.RoleRead, "members")]
     public void Href_WithSeveralPermittedPages_IsTheEarliestOne(string earlier, string later, string expected)
     {
-        NavArea area = Assert.Single(NavArea.For(new PermissionSet([later, earlier]).Has));
+        NavArea area = Assert.Single(NavArea.For(new PermissionSet([later, earlier]).Has), static a => a.Key != "overview");
 
         Assert.Equal(2, area.Pages.Count);
         Assert.Equal(expected, area.Href);
@@ -61,6 +61,32 @@ public sealed class NavAreaTests
     }
 
     [Theory]
+    [InlineData(AdminPermissions.ChannelAccountManage)]
+    [InlineData(AdminPermissions.AuditRead)]
+    [InlineData(AdminPermissions.EraseMember)]
+    public void For_MemberWithAnAdministrationPage_LandsOnTheOverview(string permission)
+    {
+        PermissionSet set = new([permission]);
+
+        Assert.Equal("overview", NavItem.For(set.Has)[0].Href);
+        Assert.Equal("overview", NavArea.For(set.Has)[0].Href);
+    }
+
+    [Theory]
+    [InlineData(AdminPermissions.MemberRead, "members")]
+    [InlineData(AdminPermissions.RoleRead, "roles")]
+    [InlineData(AdminPermissions.UnitManage, "units")]
+    [InlineData(AdminPermissions.SettingsManage, "settings")]
+    public void For_MemberWithNothingOnTheOverview_KeepsTheFirstOtherPage(string permission, string page)
+    {
+        NavItem[] items = NavItem.For(new PermissionSet([permission]).Has);
+
+        Assert.Equal(page, items[0].Href);
+        Assert.DoesNotContain(items, static i => i.Href == "overview");
+    }
+
+    [Theory]
+    [InlineData("overview", "overview")]
     [InlineData("members", "people")]
     [InlineData("units/0198c0de-0000-7000-8000-000000000001", "people")]
     [InlineData("members/0198c0de-0000-7000-8000-000000000001/sessions", "people")]
@@ -70,4 +96,24 @@ public sealed class NavAreaTests
     [InlineData("", null)]
     public void Current_IsTheAreaOfThePage(string path, string? expected)
         => Assert.Equal(expected, NavArea.Current(NavArea.For(new PermissionSet(["*"]).Has), path)?.Key);
+
+    [Theory]
+    [InlineData(AdminPermissions.ConversationRead, true)]
+    [InlineData(AdminPermissions.ConversationAssign, false)]
+    [InlineData(AdminPermissions.QuickReplyManage, false)]
+    [InlineData(AdminPermissions.ChannelAccountManage, false)]
+    public void CatalogPages_AppearOnlyWithTheReadRight(string permission, bool shown)
+    {
+        string[] pages = [.. NavItem.For(new PermissionSet([permission]).Has).Select(static item => item.Href)];
+
+        Assert.Equal(shown, pages.Contains("tags"));
+        Assert.Equal(shown, pages.Contains("quick-replies"));
+    }
+
+    [Theory]
+    [InlineData(AdminPermissions.ConversationAssign, true)]
+    [InlineData(AdminPermissions.QuickReplyManage, true)]
+    [InlineData(AdminPermissions.ConversationRead, false)]
+    public void PortalEntry_TakesACatalogChangeRightButNotTheInboxReadRight(string permission, bool admitted)
+        => Assert.Equal(admitted, new PermissionSet([permission]).HasAdminAccess());
 }
