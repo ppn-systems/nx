@@ -29,11 +29,15 @@ internal sealed class SignalingTimeProvider : FakeTimeProvider
 
     public int TimersCreated => _timers.Count;
 
+    /// <summary>The wait of every timer, in the order they were created.</summary>
+    public List<TimeSpan> Waits { get; } = [];
+
     public Task WaitForTimersAsync(int count) => _timers.WaitAsync(count);
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         ITimer timer = base.CreateTimer(callback, state, dueTime, period);
+        this.Waits.Add(dueTime);
         _timers.Increment();
         return timer;
     }
@@ -125,7 +129,7 @@ public sealed class RoomMuteCoordinatorTests
             return changed;
         }
 
-        public DateTimeOffset? NextMuteExpiry(DateTimeOffset nowUtc)
+        public DateTimeOffset? NextMuteExpiry()
             => this.Deadlines.Count == 0 ? null : this.Deadlines.Min();
     }
 
@@ -165,6 +169,32 @@ public sealed class RoomMuteCoordinatorTests
         r.Time.Advance(TimeSpan.FromMinutes(10));
         await r.Changed.WaitAsync(2).ConfigureAwait(true);
         Assert.Equal(2, r.Store.Expire.Count);
+    }
+
+    [Fact]
+    public async Task Tick_WithTwoEnds_HandlesTheSecondAtItsTime_AndStopsTicking()
+    {
+        using Rig r = new();
+        r.Store.Deadlines.AddRange([s_now.AddMinutes(10), s_now.AddMinutes(20)]);
+        r.Coordinator.Rearm();
+
+        // The tick arms before it expires, so the ended mute costs one wait of a second, which then arms the second end.
+        r.Time.Advance(TimeSpan.FromMinutes(10));
+        await r.Time.WaitForTimersAsync(2).ConfigureAwait(true);
+        await r.Store.Expire.WaitAsync(1).ConfigureAwait(true);
+        r.Time.Advance(TimeSpan.FromSeconds(1));
+        await r.Time.WaitForTimersAsync(3).ConfigureAwait(true);
+        await r.Store.Expire.WaitAsync(2).ConfigureAwait(true);
+
+        r.Time.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(1));
+        await r.Changed.WaitAsync(2).ConfigureAwait(true);
+        await r.Time.WaitForTimersAsync(4).ConfigureAwait(true);
+        r.Time.Advance(TimeSpan.FromSeconds(1));
+        await r.Store.Expire.WaitAsync(4).ConfigureAwait(true);
+
+        TimeSpan second = TimeSpan.FromSeconds(1);
+        Assert.Equal([TimeSpan.FromMinutes(10), second, TimeSpan.FromMinutes(10) - second, second], r.Time.Waits);
+        Assert.Empty(r.Store.Deadlines);
     }
 
     [Fact]

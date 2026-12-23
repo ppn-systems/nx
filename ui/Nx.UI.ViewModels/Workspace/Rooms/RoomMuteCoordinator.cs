@@ -43,7 +43,7 @@ public sealed class RoomMuteCoordinator : IDisposable
         _time = time;
         _post = post;
         _onChanged = onChanged;
-        _timer = new DeadlineTimer(_time, _post, () => _store.NextMuteExpiry(_time.GetUtcNow()), this.Expire, s_maxDelay);
+        _timer = new DeadlineTimer(_time, _post, _store.NextMuteExpiry, this.Expire, s_maxDelay);
         _session.RoomPreferencesChanged += this.OnPreferencesChanged;
     }
 

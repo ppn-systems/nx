@@ -17,5 +17,5 @@ public interface IRoomMuteStore
     bool ExpireMutes(DateTimeOffset nowUtc);
 
     /// <summary>Earliest timed (non-indefinite) mute deadline among muted rooms, or <see langword="null"/> when there is none.</summary>
-    DateTimeOffset? NextMuteExpiry(DateTimeOffset nowUtc);
+    DateTimeOffset? NextMuteExpiry();
 }
