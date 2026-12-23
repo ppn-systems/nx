@@ -101,8 +101,22 @@ public interface IChatWorkspaceSession : IAsyncDisposable
         IReadOnlyList<Guid>? initialMemberIds = null,
         CancellationToken ct = default);
 
-    /// <summary>Loads active colleagues in the caller's organization directory.</summary>
-    Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default);
+    /// <summary>
+    /// Returns one page of active colleagues whose name or email matches <paramref name="query"/>, ignoring case and
+    /// accents; an empty query matches everyone, and no cursor asks for the first page.
+    /// </summary>
+    Task<MemberSearchPage> SearchOrganizationMembersAsync(
+        string query,
+        MemberSearchCursor? after = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns the names of <paramref name="memberIds"/>, asking the server for the ones not known yet. A member that
+    /// could not be named is absent from the result.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
+        IReadOnlyList<Guid> memberIds,
+        CancellationToken ct = default);
 
     /// <summary>Opens or lazily creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
     Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default);

@@ -52,6 +52,8 @@
 0x1050 Nx.Contracts.Identity.Settings.C2S.GetOrganizationChatSettings | 
 0x1051 Nx.Contracts.Identity.Settings.S2C.GetOrganizationChatSettingsReply | 0:Status:OpStatus | 1:ChatReceiptsEnabled:Boolean
 0x1052 Nx.Contracts.Identity.Settings.C2S.SetChatReceiptsEnabled | 0:Enabled:Boolean
+0x1054 Nx.Contracts.Identity.Members.C2S.SearchOrganizationMembers | 0:Query:String | 1:PageSize:Int32 | 2:AfterSortName:String | 3:AfterMemberId:Guid
+0x1055 Nx.Contracts.Identity.Members.S2C.SearchOrganizationMembersReply | 0:Status:OpStatus | 1:Members:OrganizationMemberWire[] | 2:HasMore:Boolean | 3:NextSortName:String | 4:NextMemberId:Guid
 0x1200 Nx.Contracts.Identity.Sessions.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32 | 3:IsOrganizationAdmin:Boolean
 0x2000 Nx.Contracts.Chat.Rooms.C2S.OpenDirectRoom | 0:PeerMemberId:Guid

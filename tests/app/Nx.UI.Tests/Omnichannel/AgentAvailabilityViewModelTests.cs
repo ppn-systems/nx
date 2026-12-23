@@ -114,7 +114,7 @@ public sealed class AgentAvailabilityViewModelTests
             _ = this.Session.Account.Returns(SessionHarness.NewAccount());
             _ = this.Session.OmnichannelPermissions.Returns(_ => this.Permissions);
             _ = this.Session.AgentAvailabilityClient.Returns(withClient ? this.Client : null);
-            _ = this.Session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<ConversationMemberItem>>(this.Directory));
+            DirectoryStub.Answers(this.Session, this.Directory);
             this.Vm = new AgentAvailabilityViewModel(this.Session, dispatcher ?? new SyncDispatcher());
         }
 
@@ -274,7 +274,7 @@ public sealed class AgentAvailabilityViewModelTests
         Assert.False(h.Vm.CanViewTeam);
         Assert.Empty(h.Vm.Team);
         Assert.Equal(AgentAvailability.Available, h.Vm.OwnAvailability);
-        _ = await h.Session.DidNotReceive().LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.DidNotReceive().ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
