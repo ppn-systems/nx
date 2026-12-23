@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -117,38 +119,51 @@ public sealed partial class MessageListView : UserControl
             return;
         }
 
-        Guid anchor = Guid.Empty;
-        double anchorTop = 0;
+        // The messages in view, top first, the one asked for before them: the first still there afterwards is held.
+        List<(Guid MessageId, double Top)> inView = [];
         foreach (Control container in TimelineListBox.GetRealizedContainers())
         {
             if (container.DataContext is MessageEntryViewModel message
                 && this.TopOf(container) is { } top
                 && top < _scrollViewer.Viewport.Height
-                && top + container.Bounds.Height > 0
-                && (message.MessageId == preferred || anchor == Guid.Empty || top < anchorTop))
+                && top + container.Bounds.Height > 0)
             {
-                anchor = message.MessageId;
-                anchorTop = top;
-                if (anchor == preferred)
-                {
-                    break;
-                }
+                inView.Add((message.MessageId, top));
             }
         }
 
+        inView.Sort((a, b) => (a.MessageId == preferred, b.MessageId == preferred) switch
+        {
+            (true, false) => -1,
+            (false, true) => 1,
+            _ => a.Top.CompareTo(b.Top),
+        });
+
+        bool gone = false;
         _keepingPlace = true;
         try
         {
             _smoothScroll?.Cancel();
             change();
-            if (anchor != Guid.Empty)
+            HashSet<Guid> shown = [.. _attachedVm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.MessageId)];
+            int held = inView.FindIndex(row => shown.Contains(row.MessageId));
+            if (held >= 0)
             {
-                this.PutBack(anchor, anchorTop);
+                this.PutBack(inView[held].MessageId, inView[held].Top);
             }
+
+            gone = held < 0 && inView.Count > 0;
         }
         finally
         {
             _keepingPlace = false;
+        }
+
+        // Everything the reader saw was older than what is left: the oldest of that is the nearest place, and from
+        // there the messages before it load again.
+        if (gone)
+        {
+            _scrollViewer.Offset = _scrollViewer.Offset.WithY(0);
         }
     }
 

@@ -45,6 +45,12 @@ internal sealed class TimelineRowIntake(
     /// </summary>
     internal async Task<bool> LoadMessageWindowAsync(Guid roomId, long roomSeq)
     {
+        // An overseen room keeps its own audited read and asks for nothing more.
+        if (cache.FindRoom(roomId) is { IsOverseeReadOnly: true })
+        {
+            return false;
+        }
+
         using RoomLoad load = cache.BeginLoad(roomId);
         long before = roomSeq + WindowLookahead;
         RoomHistoryPage page = await session.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
@@ -71,12 +77,17 @@ internal sealed class TimelineRowIntake(
     /// Takes in a page of history and keeps the reader where they are. <paramref name="anchor"/> names the message
     /// next to which the rows go; <see cref="Guid.Empty"/> for the first one in view.
     /// </summary>
-    internal void ApplyHistory(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before, Guid anchor)
+    /// <returns><see langword="true"/> when the reader has a message to see that was not shown before.</returns>
+    internal bool ApplyHistory(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before, Guid anchor)
     {
-        if (cache.AddHistory(roomId, rows, from, before))
+        if (!cache.AddHistory(roomId, rows, from, before))
         {
-            this.ShowKeepingPlace(roomId, anchor);
+            return false;
         }
+
+        HashSet<object> shown = [.. entries.Select(static e => e.RowKey)];
+        this.ShowKeepingPlace(roomId, anchor);
+        return entries.Any(e => e is MessageEntryViewModel or SystemEventEntryViewModel && !shown.Contains(e.RowKey));
     }
 
     /// <summary>Records that nothing older than the held rows exists, and shows it.</summary>
@@ -193,7 +204,8 @@ internal sealed class TimelineRowIntake(
             photoViewer.PageLoaded(room.RoomId, loaded);
         }
 
-        rebuild(room);
+        // Rows above the reader can go: what they are reading stays where it is.
+        keepPlace(Guid.Empty, () => rebuild(room));
         for (int i = 0; i < arrived; i++)
         {
             _ = arrivals.Arrive(isMine: false);

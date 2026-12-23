@@ -2,11 +2,13 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
@@ -56,6 +58,71 @@ public sealed class OlderMessagesHeadlessTests
             Assert.InRange(topAfter - top, -1, 1);
             Assert.True(scroll.Offset.Y > 300);
             return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AReloadThatDropsWhatTheReaderSaw_PutsThemAtTheOldestRowLeft()
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await vm.MessageTimeline.History.LoadNearTopAsync().ConfigureAwait(true);
+        _ = server.Session.SyncedChanges(HistoryServerDouble.Room).Returns((IReadOnlyList<ChatMessageItem>?)null);
+
+        await ConversationViewHost.RunAsync(vm, async host =>
+        {
+            ListBox list = host.Find<ListBox>("TimelineListBox");
+            ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            vm.MessageTimeline.ScrollToBottomCommand.Execute(null);
+            host.Pump();
+            list.ScrollIntoView(20);
+            host.Pump();
+            Assert.False(vm.MessageTimeline.IsAtBottom);
+            // Coming this far up can load the page before; wait for the place to be read after it.
+            (Guid seen, _) = FirstVisible(list, scroll);
+            Assert.DoesNotContain(seen, server.Ids(250, 450));
+            // What loads by itself once the reader is at the top stays out of this test.
+            server.Next.Enqueue(new TaskCompletionSource<RoomHistoryPage>().Task);
+
+            await vm.SyncWorkspaceAsync().ConfigureAwait(true);
+            host.Pump();
+
+            Assert.Equal(server.Ids(250, 450), HistoryServerDouble.Rows(vm));
+            Assert.Equal(server.All[250].MessageId, FirstVisible(list, scroll).Id);
+            Assert.False(vm.MessageTimeline.IsAtBottom);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AReloadThatDropsOnlyRowsAbove_KeepsTheReadersPlace()
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await vm.MessageTimeline.History.LoadNearTopAsync().ConfigureAwait(true);
+        _ = server.Session.SyncedChanges(HistoryServerDouble.Room).Returns((IReadOnlyList<ChatMessageItem>?)null);
+
+        await ConversationViewHost.RunAsync(vm, async host =>
+        {
+            ListBox list = host.Find<ListBox>("TimelineListBox");
+            ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            vm.MessageTimeline.ScrollToBottomCommand.Execute(null);
+            host.Pump();
+            for (int i = 0; i < 8; i++)
+            {
+                scroll.Offset = scroll.Offset.WithY(scroll.Offset.Y - 250);
+                host.Pump();
+            }
+
+            (Guid id, double top) = FirstVisible(list, scroll);
+            Assert.Contains(id, server.Ids(250, 450));
+
+            await vm.SyncWorkspaceAsync().ConfigureAwait(true);
+            host.Pump();
+
+            Assert.Equal(server.Ids(250, 450), HistoryServerDouble.Rows(vm));
+            (Guid idAfter, double topAfter) = FirstVisible(list, scroll);
+            Assert.Equal(id, idAfter);
+            Assert.InRange(topAfter - top, -1, 1);
         }).ConfigureAwait(true);
     }
 

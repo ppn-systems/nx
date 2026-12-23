@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 
 namespace Nx.UI.ViewModels.Workspace.State;
@@ -29,11 +30,18 @@ internal sealed class RoomCoverage
     /// <summary>Rows older than the first page were brought.</summary>
     public bool Paged { get; set; }
 
+    /// <summary>
+    /// The lowest sequence any page reached. It can be below every held row, when the last pages held nothing to show:
+    /// the next older page is asked below it.
+    /// </summary>
+    public long LowestCovered { get; private set; } = long.MaxValue;
+
     public bool IsInGap(long roomSeq) => _gaps.Exists(g => roomSeq >= g.Low && roomSeq < g.High);
 
     /// <summary>Takes in that everything from <paramref name="from"/> up to, not including, <paramref name="before"/> is held.</summary>
     public void Cover(long from, long before)
     {
+        this.LowestCovered = Math.Min(this.LowestCovered, from);
         for (int i = _gaps.Count - 1; i >= 0; i--)
         {
             SeqGap gap = _gaps[i];

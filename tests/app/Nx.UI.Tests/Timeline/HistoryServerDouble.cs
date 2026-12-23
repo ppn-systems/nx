@@ -30,11 +30,11 @@ internal sealed class HistoryServerDouble
     public static readonly Guid Room = Guid.Parse("01930000-0000-7000-8000-00000000d479");
     public static readonly Guid OtherRoom = Guid.Parse("01930000-0000-7000-8000-00000000d480");
 
-    public HistoryServerDouble(ConversationKind kind = ConversationKind.Direct)
+    public HistoryServerDouble(ConversationKind kind = ConversationKind.Direct, bool oversee = false)
     {
         this.All = [.. Enumerable.Range(0, Count).Select(static i => Message(Room, i))];
         this.Session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
-        IReadOnlyList<ConversationRoomItem> rooms = [RoomItem(Room, kind), RoomItem(OtherRoom, kind)];
+        IReadOnlyList<ConversationRoomItem> rooms = [RoomItem(Room, kind) with { IsOverseeReadOnly = oversee }, RoomItem(OtherRoom, kind)];
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = this.Session.LoadMessagesAsync(Room, Arg.Any<CancellationToken>())

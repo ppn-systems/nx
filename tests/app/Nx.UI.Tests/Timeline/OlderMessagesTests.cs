@@ -282,6 +282,150 @@ public sealed class OlderMessagesTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARecallArrivingWhileAnOlderPageLoads_WinsOverThePage(bool channelRow)
+    {
+        HistoryServerDouble server = new();
+        TaskCompletionSource<RoomHistoryPage> answer = new();
+        server.Next.Enqueue(answer.Task);
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        Task load = vm.MessageTimeline.History.LoadNearTopAsync();
+
+        server.Session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(Recalled(server.All[230], channelRow));
+        answer.SetResult(new RoomHistoryPage(OpStatus.Ok, true, server.All.GetRange(200, 50)));
+        await load.ConfigureAwait(true);
+
+        Assert.True(Entry(vm, server.All[230].MessageId).IsRecalled);
+        Assert.False(Entry(vm, server.All[229].MessageId).IsRecalled);
+    }
+
+    [Fact]
+    public async Task ARecallArrivingWhileAJumpLoads_WinsOverTheWindow()
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        TaskCompletionSource<RoomHistoryPage> window = new();
+        server.Next.Enqueue(window.Task);
+        Task shown = await server.JumpAsync(vm, 60).ConfigureAwait(true);
+
+        server.Session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(Recalled(server.All[50], channelRow: false));
+        window.SetResult(new RoomHistoryPage(OpStatus.Ok, true, server.All.GetRange(30, 37)));
+        await shown.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.True(Entry(vm, server.All[50].MessageId).IsRecalled);
+    }
+
+    [Fact]
+    public async Task ARecallArrivingWhileAGapLoads_WinsOverThePage()
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        await (await server.JumpAsync(vm, 60).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        TaskCompletionSource<RoomHistoryPage> answer = new();
+        server.Next.Enqueue(answer.Task);
+        Task load = vm.MessageTimeline.History.LoadGapAsync(Gaps(vm)[0], forward: false);
+
+        server.Session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(Recalled(server.All[220], channelRow: false));
+        answer.SetResult(new RoomHistoryPage(OpStatus.Ok, true, server.All.GetRange(200, 50)));
+        await load.ConfigureAwait(true);
+
+        Assert.True(Entry(vm, server.All[220].MessageId).IsRecalled);
+    }
+
+    [Fact]
+    public async Task AnOverseenRoom_SendsNoOlderOrJumpRequest()
+    {
+        HistoryServerDouble server = new(oversee: true);
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+
+        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
+        _ = await server.JumpAsync(vm, 60).ConfigureAwait(true);
+
+        Assert.Empty(server.Asked);
+    }
+
+    [Fact]
+    public async Task AnOverseenRoom_SendsNoGapRequest()
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        await (await server.JumpAsync(vm, 60).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        HistoryGapEntryViewModel gap = Gaps(vm)[0];
+        server.Asked.Clear();
+
+        // The same room, now read under oversight: the gap row on screen is not a way to ask.
+        vm.MessageTimeline.History.SetRoom(HistoryServerDouble.RoomItem(HistoryServerDouble.Room, ConversationKind.Direct) with { IsOverseeReadOnly = true });
+        await vm.MessageTimeline.History.LoadGapAsync(gap, forward: true).ConfigureAwait(true);
+
+        Assert.Empty(server.Asked);
+    }
+
+    [Fact]
+    public async Task AnOlderPageWithNothingToShow_IsFollowedByTheNextOne()
+    {
+        HistoryServerDouble server = new();
+        server.Next.Enqueue(Nothing());
+        server.Next.Enqueue(Nothing());
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+
+        await vm.MessageTimeline.History.LoadNearTopAsync().ConfigureAwait(true);
+
+        Assert.Equal([753L, 703L, 653L], server.Asked);
+        Assert.True(HistoryServerDouble.Rows(vm).Length > 200);
+        Assert.False(vm.MessageTimeline.History.IsVisible);
+    }
+
+    [Fact]
+    public async Task PagesThatKeepShowingNothing_StopAfterTheLimit_AndTheButtonGoesOn()
+    {
+        HistoryServerDouble server = new();
+        for (int i = 0; i < ConversationHistoryViewModel.EmptyPageLimit; i++)
+        {
+            server.Next.Enqueue(Nothing());
+        }
+
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        ConversationHistoryViewModel history = vm.MessageTimeline.History;
+
+        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
+        Assert.Equal(ConversationHistoryViewModel.EmptyPageLimit, server.Asked.Count);
+        Assert.True(history.IsVisible);
+        Assert.True(history.ShowAction);
+        Assert.True(history.CanLoad);
+
+        await history.LoadOlderCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(ConversationHistoryViewModel.EmptyPageLimit + 1, server.Asked.Count);
+        Assert.True(HistoryServerDouble.Rows(vm).Length > 200);
+        Assert.False(history.IsVisible);
+    }
+
+    [Fact]
+    public async Task AGapPageWithNothingToShow_IsFollowedByTheNextOne()
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        await (await server.JumpAsync(vm, 60).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        int rows = HistoryServerDouble.Rows(vm).Length;
+        server.Asked.Clear();
+        server.Next.Enqueue(Nothing());
+
+        await vm.MessageTimeline.History.LoadGapAsync(Gaps(vm)[0], forward: true).ConfigureAwait(true);
+
+        Assert.Equal(2, server.Asked.Count);
+        Assert.True(HistoryServerDouble.Rows(vm).Length > rows);
+    }
+
     [Fact]
     public async Task Messenger_LoadsTheStoredRows_ThenShowsTheStart()
     {
@@ -330,6 +474,17 @@ public sealed class OlderMessagesTests
 
     private static Task<ConversationHistoryPage> Page(ConversationHistoryLoadState state, params ChatMessageItem[] rows)
         => Task.FromResult(new ConversationHistoryPage(OpStatus.Ok, state, rows, Task.FromResult(ConversationHistoryFetchOutcome.Loaded)));
+
+    private static Task<RoomHistoryPage> Nothing() => Task.FromResult(new RoomHistoryPage(OpStatus.Ok, true, []));
+
+    // An internal row carries the change in ModSeq, a channel row in ChangeSeq.
+    private static ChatMessageItem Recalled(ChatMessageItem message, bool channelRow) => message with
+    {
+        Body = string.Empty,
+        IsRecalled = true,
+        ModSeq = channelRow ? 0 : 5000,
+        ChangeSeq = channelRow ? 5000 : 0,
+    };
 
     private static List<HistoryGapEntryViewModel> Gaps(WorkspaceViewModel vm)
         => [.. vm.MessageTimeline.TimelineEntries.OfType<HistoryGapEntryViewModel>()];

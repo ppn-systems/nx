@@ -40,13 +40,17 @@ public enum ConversationHistoryStripState
     Unavailable,
 }
 
-/// <summary>Takes in a page of history: every row from <paramref name="from"/> up to <paramref name="before"/>.</summary>
-internal delegate void ApplyHistoryPage(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before, Guid anchor);
+/// <summary>
+/// Takes in a page of history: every row from <paramref name="from"/> up to <paramref name="before"/>. Answers whether
+/// it put a message on screen that was not there.
+/// </summary>
+internal delegate bool ApplyHistoryPage(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before, Guid anchor);
 
 /// <summary>
 /// Loading of older messages in the active conversation, one request at a time. Where a request can only read what is
 /// stored (internal rooms, and platforms that cannot be asked for history) pages load as the reader comes near them,
-/// and the strip shows only a failure. Where the request may make the provider fetch history, one user action is one
+/// and the strip shows only a failure. A page with nothing new to show is followed by the next one, up to
+/// <see cref="EmptyPageLimit"/> per action; after that the button stays until one brings a message. Where the request may make the provider fetch history, one user action is one
 /// request (plus at most <see cref="LoadedRecheckAttempts"/> rechecks of stored rows after a reported load). Holds
 /// ids and states only, never message text.
 /// </summary>
@@ -54,6 +58,9 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
 {
     /// <summary>Messages requested per user action.</summary>
     public const int PageLimit = 50;
+
+    /// <summary>How many stored pages one action reads at most while none of them shows a message.</summary>
+    public const int EmptyPageLimit = 5;
 
     /// <summary>How many times stored rows are re-read after the provider reported a load.</summary>
     public const int LoadedRecheckAttempts = 3;
@@ -74,6 +81,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     private readonly Func<Guid, RoomLoad>? _beginLoad;
     private readonly Func<Guid, RoomCoverage?>? _coverage;
     private bool _retrying;
+    private bool _stalled;
     private readonly HashSet<Guid> _exhausted = [];
     private ConversationRoomItem? _room;
     private CancellationTokenSource? _loadCts;
@@ -120,7 +128,11 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     private static ApplyHistoryPage Adapt(Action<Guid, IReadOnlyList<ChatMessageItem>> applyOlder)
     {
         ArgumentNullException.ThrowIfNull(applyOlder);
-        return (roomId, rows, _, _, _) => applyOlder(roomId, rows);
+        return (roomId, rows, _, _, _) =>
+        {
+            applyOlder(roomId, rows);
+            return true;
+        };
     }
 
     // A request of such a conversation may make the provider fetch history, so only the button sends one (D16).
@@ -139,7 +151,8 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     /// <summary>Gets a value indicating whether the strip applies to the active conversation.</summary>
     public bool IsVisible => (_client is not null && this.MayFetch)
         || (this.ReadsStored
-            && (this.State is ConversationHistoryStripState.Failed or ConversationHistoryStripState.Throttled
+            && (_stalled
+                || this.State is ConversationHistoryStripState.Failed or ConversationHistoryStripState.Throttled
                 || (_retrying && this.State == ConversationHistoryStripState.Loading)));
 
     /// <summary>Gets a value indicating whether a load is running.</summary>
@@ -181,6 +194,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
         _room = room;
         _cooling = false;
         _retrying = false;
+        _stalled = false;
         this.State = room is not null && _exhausted.Contains(room.RoomId) ? ConversationHistoryStripState.NothingMore : ConversationHistoryStripState.Idle;
         this.RaiseDerived();
     }
@@ -301,6 +315,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
         => _room is { } room
             && this.ReadsStored
             && this.State == ConversationHistoryStripState.Idle
+            && !_stalled
             && !_cooling
             && _loadCts is null
             && _coverage?.Invoke(room.RoomId)?.ReachedStart != true
@@ -319,37 +334,22 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     private async Task LoadStoredAsync(ConversationRoomItem room, HistoryGapEntryViewModel? gap, bool forward)
     {
         Guid roomId = room.RoomId;
-        long low = 0;
-        long high;
-        if (gap is null)
+        if (gap is null ? _oldestSequencedSeq(roomId) is null : this.FindGap(roomId, gap) is null)
         {
-            if (_oldestSequencedSeq(roomId) is not { } oldest)
-            {
-                return;
-            }
-
-            // An internal room starts at sequence one: nothing is below it.
-            if (room.ExternalChannel is null && oldest <= 1)
-            {
-                _reachStart?.Invoke(roomId);
-                return;
-            }
-
-            high = oldest;
+            return;
         }
-        else
-        {
-            if (_coverage?.Invoke(roomId)?.Gaps.FirstOrDefault(g => g.Id == gap.GapId) is not { } missing)
-            {
-                return;
-            }
 
-            (low, high) = (missing.Low, missing.High);
+        // An internal room starts at sequence one: nothing is below it.
+        if (gap is null && room.ExternalChannel is null && this.OlderThan(roomId) <= 1)
+        {
+            _stalled = false;
+            _reachStart?.Invoke(roomId);
+            this.RaiseDerived();
+            return;
         }
 
         CancellationTokenSource cts = new();
         _loadCts = cts;
-        using RoomLoad? load = _beginLoad?.Invoke(roomId);
         ConversationHistoryStripState before = this.State;
         if (gap is null)
         {
@@ -360,62 +360,14 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
             (gap.IsLoading, gap.HasFailed) = (true, false);
         }
 
-        ConversationHistoryStripState failure = ConversationHistoryStripState.Failed;
-        bool failed = true;
+        StoredStep step = StoredStep.Nothing;
         try
         {
-            if (room.ExternalChannel is null)
+            // A page can hold nothing to show (rows gone, or held already): then the reader has no way to ask for
+            // the next one by scrolling, so it is read at once, a few times at most.
+            for (int i = 0; i < EmptyPageLimit && step == StoredStep.Nothing; i++)
             {
-                // Going forward, a page ending this far above what is held reaches down to it: a page of so many
-                // rows cannot fit in the sequences between.
-                long ask = gap is not null && forward ? Math.Min(low + PageLimit, high) : high;
-                RoomHistoryPage page = await _roomHistory!(roomId, ask, PageLimit, cts.Token).ConfigureAwait(true);
-                if (this.IsStale(roomId, cts))
-                {
-                    return;
-                }
-
-                if (page.Status == OpStatus.RateLimited)
-                {
-                    failure = ConversationHistoryStripState.Throttled;
-                }
-                else if (page.Status == OpStatus.Ok)
-                {
-                    IReadOnlyList<ChatMessageItem> rows = load?.Filter(page.Messages) ?? page.Messages;
-                    // A page whose rows are all gone (cleared, expired) still covers as many sequences as it asked for.
-                    long from = !page.HasMore ? long.MinValue
-                        : page.Messages.Count > 0 ? page.Messages.Min(static m => m.RoomSeq)
-                        : ask - PageLimit;
-                    failed = false;
-                    Guid anchor = gap is null ? Guid.Empty : forward ? gap.MessageAbove : gap.MessageBelow;
-                    _applyOlder(roomId, rows, from, ask, anchor);
-                }
-            }
-            else
-            {
-                ConversationHistoryPage page = await _client!.LoadOlderAsync(roomId, high, PageLimit, cts.Token).ConfigureAwait(true);
-                if (this.IsStale(roomId, cts))
-                {
-                    return;
-                }
-
-                if (page.Status == OpStatus.RateLimited || (page.Status == OpStatus.Ok && page.State == ConversationHistoryLoadState.Throttled))
-                {
-                    failure = ConversationHistoryStripState.Throttled;
-                }
-                else if (page.Status == OpStatus.Ok)
-                {
-                    failed = false;
-                    if (page.State == ConversationHistoryLoadState.Messages && page.Messages.Count > 0)
-                    {
-                        _applyOlder(roomId, load?.Filter(page.Messages) ?? page.Messages, page.Messages.Min(static m => m.RoomSeq), high, Guid.Empty);
-                    }
-                    else
-                    {
-                        // Nothing older is stored and this platform cannot be asked: this is the start.
-                        _reachStart?.Invoke(roomId);
-                    }
-                }
+                step = await this.ReadStoredPageAsync(room, gap, forward, cts).ConfigureAwait(true);
             }
         }
         catch (OperationCanceledException)
@@ -425,10 +377,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (this.IsStale(roomId, cts))
-            {
-                return;
-            }
+            step = StoredStep.Failed;
         }
         finally
         {
@@ -441,9 +390,24 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
             gap?.IsLoading = false;
         }
 
+        if (step == StoredStep.Stale || _room?.RoomId != roomId)
+        {
+            return;
+        }
+
+        bool failed = step is StoredStep.Failed or StoredStep.Throttled;
         if (gap is null)
         {
-            this.Finish(failed ? failure : ConversationHistoryStripState.Idle, failed);
+            // Nothing to show after all those pages: the button stays, and only it goes on.
+            _stalled = step == StoredStep.Nothing;
+            this.Finish(
+                step switch
+                {
+                    StoredStep.Failed => ConversationHistoryStripState.Failed,
+                    StoredStep.Throttled => ConversationHistoryStripState.Throttled,
+                    StoredStep.Done or StoredStep.Nothing or StoredStep.Stale or _ => ConversationHistoryStripState.Idle,
+                },
+                failed);
         }
         else if (failed)
         {
@@ -455,6 +419,92 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
         {
             this.State = before;
         }
+    }
+
+    private SeqGap? FindGap(Guid roomId, HistoryGapEntryViewModel gap)
+        => _coverage?.Invoke(roomId)?.Gaps.FirstOrDefault(g => g.Id == gap.GapId);
+
+    // The next older page ends below the oldest held row, or lower, where the pages before showed nothing.
+    private long OlderThan(Guid roomId)
+        => Math.Min(_oldestSequencedSeq(roomId) ?? long.MaxValue, _coverage?.Invoke(roomId)?.LowestCovered ?? long.MaxValue);
+
+    private async Task<StoredStep> ReadStoredPageAsync(
+        ConversationRoomItem room, HistoryGapEntryViewModel? gap, bool forward, CancellationTokenSource cts)
+    {
+        Guid roomId = room.RoomId;
+        long low = 0;
+        long high;
+        if (gap is null)
+        {
+            high = this.OlderThan(roomId);
+            if (room.ExternalChannel is null && high <= 1)
+            {
+                _reachStart?.Invoke(roomId);
+                return StoredStep.Done;
+            }
+        }
+        else if (this.FindGap(roomId, gap) is { } missing)
+        {
+            (low, high) = (missing.Low, missing.High);
+        }
+        else
+        {
+            return StoredStep.Done;
+        }
+
+        using RoomLoad? load = _beginLoad?.Invoke(roomId);
+        if (room.ExternalChannel is null)
+        {
+            // Going forward, a page ending this far above what is held reaches down to it: a page of so many rows
+            // cannot fit in the sequences between.
+            long ask = gap is not null && forward ? Math.Min(low + PageLimit, high) : high;
+            RoomHistoryPage page = await _roomHistory!(roomId, ask, PageLimit, cts.Token).ConfigureAwait(true);
+            if (this.IsStale(roomId, cts))
+            {
+                return StoredStep.Stale;
+            }
+
+            if (page.Status != OpStatus.Ok)
+            {
+                return page.Status == OpStatus.RateLimited ? StoredStep.Throttled : StoredStep.Failed;
+            }
+
+            // A page whose rows are all gone (cleared, expired) still covers as many sequences as it asked for.
+            long from = !page.HasMore ? long.MinValue
+                : page.Messages.Count > 0 ? page.Messages.Min(static m => m.RoomSeq)
+                : ask - PageLimit;
+            Guid anchor = gap is null ? Guid.Empty : forward ? gap.MessageAbove : gap.MessageBelow;
+            bool shown = _applyOlder(roomId, load?.Filter(page.Messages) ?? page.Messages, from, ask, anchor);
+            bool ended = gap is null ? !page.HasMore : this.FindGap(roomId, gap) is null;
+            return shown || ended ? StoredStep.Done : StoredStep.Nothing;
+        }
+
+        ConversationHistoryPage stored = await _client!.LoadOlderAsync(roomId, high, PageLimit, cts.Token).ConfigureAwait(true);
+        if (this.IsStale(roomId, cts))
+        {
+            return StoredStep.Stale;
+        }
+
+        if (stored.Status == OpStatus.RateLimited || (stored.Status == OpStatus.Ok && stored.State == ConversationHistoryLoadState.Throttled))
+        {
+            return StoredStep.Throttled;
+        }
+
+        if (stored.Status != OpStatus.Ok)
+        {
+            return StoredStep.Failed;
+        }
+
+        if (stored.State != ConversationHistoryLoadState.Messages || stored.Messages.Count == 0)
+        {
+            // Nothing older is stored and this platform cannot be asked: this is the start.
+            _reachStart?.Invoke(roomId);
+            return StoredStep.Done;
+        }
+
+        return _applyOlder(roomId, load?.Filter(stored.Messages) ?? stored.Messages, stored.Messages.Min(static m => m.RoomSeq), high, Guid.Empty)
+            ? StoredStep.Done
+            : StoredStep.Nothing;
     }
 
     private async Task OnFetchFinishedAsync(Guid roomId, long beforeSeq, ConversationHistoryFetchOutcome outcome, RoomLoad? load, CancellationTokenSource cts)
@@ -502,7 +552,7 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
     {
         if (page.Messages.Count > 0)
         {
-            _applyOlder(roomId, load?.Filter(page.Messages) ?? page.Messages, page.Messages.Min(static m => m.RoomSeq), beforeSeq, Guid.Empty);
+            _ = _applyOlder(roomId, load?.Filter(page.Messages) ?? page.Messages, page.Messages.Min(static m => m.RoomSeq), beforeSeq, Guid.Empty);
         }
 
         this.Finish(ConversationHistoryStripState.Idle, false);
@@ -567,5 +617,21 @@ public sealed partial class ConversationHistoryViewModel : ObservableObject, IDi
         this.OnPropertyChanged(nameof(this.CanLoad));
         this.OnPropertyChanged(nameof(this.StatusText));
         this.LoadOlderCommand.NotifyCanExecuteChanged();
+    }
+
+    private enum StoredStep
+    {
+        /// <summary>A message came into view, or there is nothing more to read.</summary>
+        Done,
+
+        /// <summary>The page showed nothing new, and more may follow.</summary>
+        Nothing,
+
+        Failed,
+
+        Throttled,
+
+        /// <summary>The reader is elsewhere.</summary>
+        Stale,
     }
 }

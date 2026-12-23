@@ -44,9 +44,9 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     bool LastMessageLoadFailed(Guid roomId);
 
     /// <summary>
-    /// The rows the latest <see cref="LoadMessagesAsync"/> of an internal room reported as changed, those below the
-    /// newest page included. <see langword="null"/> when the server answered with the newest page only, so that
-    /// what changed further back is not known.
+    /// The rows the latest <see cref="LoadMessagesAsync"/> of a room reported as changed, those below the
+    /// newest page included. <see langword="null"/> when what changed further back is not known: the server answered
+    /// with the newest page only, or the room is a channel conversation.
     /// </summary>
     IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId);
 

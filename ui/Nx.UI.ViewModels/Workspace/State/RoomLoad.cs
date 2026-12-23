@@ -7,10 +7,12 @@ using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Workspace.State;
 
-/// <summary>One load of a room on its way, and what was taken from the room meanwhile.</summary>
+/// <summary>One load of a room on its way, and what happened to the room meanwhile that its answer may not show.</summary>
 internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open) : IDisposable
 {
     private readonly List<RoomLoad> _open = open;
+
+    private readonly Dictionary<Guid, ChatMessageItem> _changed = [];
 
     public Guid RoomId { get; } = roomId;
 
@@ -21,7 +23,23 @@ internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open) : IDisposable
     public bool IsCleared { get; set; }
 
     /// <summary>
-    /// What the load returned, without what was removed or cleared while it was on its way: the answer can be older
+    /// Whether <paramref name="row"/> is a later version of the message than <paramref name="other"/>. Internal rows
+    /// carry the change in <see cref="ChatMessageItem.ModSeq"/>, channel rows in <see cref="ChatMessageItem.ChangeSeq"/>.
+    /// </summary>
+    public static bool IsNewer(ChatMessageItem row, ChatMessageItem other)
+        => row.ModSeq > other.ModSeq || row.ChangeSeq > other.ChangeSeq;
+
+    /// <summary>Records a change of a message the room does not hold, which therefore has no row to go to.</summary>
+    public void Record(ChatMessageItem changed)
+    {
+        if (!_changed.TryGetValue(changed.MessageId, out ChatMessageItem? earlier) || IsNewer(changed, earlier))
+        {
+            _changed[changed.MessageId] = changed;
+        }
+    }
+
+    /// <summary>
+    /// What the load returned, with the later versions that arrived meanwhile, and without what was removed or cleared while it was on its way: the answer can be older
     /// than that.
     /// </summary>
     public IReadOnlyList<ChatMessageItem> Filter(IReadOnlyList<ChatMessageItem> loaded)
@@ -31,7 +49,9 @@ internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open) : IDisposable
         {
             if (!this.Removed.Contains(loaded[i].MessageId))
             {
-                page.Add(loaded[i]);
+                page.Add(_changed.TryGetValue(loaded[i].MessageId, out ChatMessageItem? changed) && IsNewer(changed, loaded[i])
+                    ? changed
+                    : loaded[i]);
             }
         }
 

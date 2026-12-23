@@ -446,7 +446,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
             return false;
         }
 
-        if (row.ModSeq > next[index].ModSeq || row.ChangeSeq > next[index].ChangeSeq)
+        if (RoomLoad.IsNewer(row, next[index]))
         {
             next[index] = row;
         }
@@ -493,6 +493,17 @@ internal sealed class RoomTimelines(KeptMessages kept)
             if (!this.IsOutsideHeld(roomId, message.RoomSeq))
             {
                 InsertBySeq(list, message);
+            }
+            else
+            {
+                // A load on its way can have read the message before this change.
+                foreach (RoomLoad load in _loads)
+                {
+                    if (load.RoomId == roomId)
+                    {
+                        load.Record(message);
+                    }
+                }
             }
         }
         else if (list[existingIdx].RoomSeq == 0 && message.RoomSeq > 0)
