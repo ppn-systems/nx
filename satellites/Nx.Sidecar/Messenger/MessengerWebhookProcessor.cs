@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -109,10 +110,23 @@ internal sealed class MessengerRoleGate : IMessengerRoleGate
 }
 
 /// <summary>
-/// Turns a signature-verified Messenger webhook body into normalized <c>omni_inbound_event</c> rows keyed by <c>mid</c>.
+/// Turns a signature-verified Messenger webhook body into normalized <c>omni_inbound_event</c> rows, one per attachment of a
+/// message (one row for a message without any). The first row is keyed by <c>mid</c> and carries the text and the quote;
+/// each further row is keyed by <c>mid</c>, <see cref="DerivedIdSeparator"/> and the 1-based position Meta sent the
+/// attachment at, so a redelivery derives the same keys. A derived id is not a Messenger message id and must never be sent
+/// to the Graph API.
 /// </summary>
 internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
 {
+    /// <summary>
+    /// Most events one message creates. Each event is its own transaction and its own inbox message, so this bounds what one
+    /// webhook item can make Nx write and notify; it is meant to sit above the number of photos a person sends at once.
+    /// </summary>
+    internal const int MaxEventsPerMessage = 30;
+
+    /// <summary>Joins a <c>mid</c> and a position; the space keeps a derived id apart from every <c>mid</c>, which is one token.</summary>
+    private const string DerivedIdSeparator = " #";
+
     private readonly IExternalChannelAccountResolver _resolver;
     private readonly IInboundEventStore _store;
     private readonly ILogger _logger;
@@ -129,7 +143,7 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
 
     /// <summary>
     /// Stages every customer message of <paramref name="verifiedBody"/>. Staging is one transaction per event (the store's
-    /// contract), not one per request: every insert is <c>ON CONFLICT DO NOTHING</c> on <c>mid</c>, so a mid-batch database
+    /// contract), not one per request: every insert is <c>ON CONFLICT DO NOTHING</c> on the event key, so a mid-batch database
     /// failure propagates (the endpoint answers 503) and Meta's retry safely re-sends the whole batch.
     /// </summary>
     public async Task<MessengerWebhookResult> ProcessAsync(ReadOnlyMemory<byte> verifiedBody, CancellationToken ct)
@@ -153,6 +167,7 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
         int duplicate = 0;
         int skipped = 0;
         int unknownPage = 0;
+        int overLimit = 0;
 
         foreach (MessengerWebhookEntry entry in envelope.Entry ?? [])
         {
@@ -181,45 +196,57 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
                     continue;
                 }
 
-                List<InboundEventAttachment> attachments = [];
+                List<(int Position, InboundEventAttachment Value)> attachments = [];
+                int position = 0;
                 foreach (MessengerWebhookAttachment attachment in message.Attachments ?? [])
                 {
+                    position++;
                     if (!string.IsNullOrEmpty(attachment.Payload?.Url))
                     {
-                        attachments.Add(new InboundEventAttachment(attachment.Type ?? string.Empty, SourceUrl: attachment.Payload.Url));
+                        attachments.Add((position, new InboundEventAttachment(attachment.Type ?? string.Empty, SourceUrl: attachment.Payload.Url)));
                     }
                 }
 
-                string placeholder = attachments switch
-                {
-                    [] => "[message]",
-                    [{ Type.Length: 0 }, ..] => "[attachment]",
-                    _ => string.Concat("[", attachments[0].Type, "]"),
-                };
-                InboundEventPayload payload = new(
-                    InboundEventPayload.CurrentVersion,
-                    psid,
-                    message.Mid,
-                    QuotedMessageId: message.ReplyTo?.Mid ?? string.Empty,
-                    TimestampMs: item.Timestamp,
-                    Text: message.Text,
-                    Placeholder: placeholder,
-                    Attachments: attachments);
-                string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
+                overLimit += Math.Max(0, attachments.Count - MaxEventsPerMessage);
 
-                bool inserted = await _store.TryEnqueueInboundEventAsync(
-                    account.Value.OrganizationId,
-                    account.Value.ChannelAccountId,
-                    message.Mid,
-                    json,
-                    ct).ConfigureAwait(false);
-                if (inserted)
+                // Inserted in Meta's order: the claim order, and so the inbox order, follows the time of insertion.
+                for (int i = 0; i < Math.Clamp(attachments.Count, 1, MaxEventsPerMessage); i++)
                 {
-                    staged++;
-                }
-                else
-                {
-                    duplicate++;
+                    string messageId = i == 0
+                        ? message.Mid
+                        : string.Concat(message.Mid, DerivedIdSeparator, attachments[i].Position.ToString(CultureInfo.InvariantCulture));
+                    List<InboundEventAttachment> own = attachments.Count == 0 ? [] : [attachments[i].Value];
+                    string placeholder = own switch
+                    {
+                        [] => "[message]",
+                        [{ Type.Length: 0 }] => "[attachment]",
+                        _ => string.Concat("[", own[0].Type, "]"),
+                    };
+                    InboundEventPayload payload = new(
+                        InboundEventPayload.CurrentVersion,
+                        psid,
+                        messageId,
+                        QuotedMessageId: i == 0 ? message.ReplyTo?.Mid ?? string.Empty : string.Empty,
+                        TimestampMs: item.Timestamp,
+                        Text: i == 0 ? message.Text : null,
+                        Placeholder: placeholder,
+                        Attachments: own);
+                    string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
+
+                    bool inserted = await _store.TryEnqueueInboundEventAsync(
+                        account.Value.OrganizationId,
+                        account.Value.ChannelAccountId,
+                        messageId,
+                        json,
+                        ct).ConfigureAwait(false);
+                    if (inserted)
+                    {
+                        staged++;
+                    }
+                    else
+                    {
+                        duplicate++;
+                    }
                 }
             }
         }
@@ -227,6 +254,11 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
         if (unknownPage > 0)
         {
             _logger.MessengerWebhookUnknownPage(unknownPage);
+        }
+
+        if (overLimit > 0)
+        {
+            _logger.MessengerWebhookAttachmentsOverLimit(overLimit);
         }
 
         return new MessengerWebhookResult(staged, duplicate, skipped, unknownPage, false);
