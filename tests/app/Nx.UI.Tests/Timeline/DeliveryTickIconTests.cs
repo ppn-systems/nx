@@ -13,6 +13,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.LogicalTree;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -251,6 +252,27 @@ public sealed class DeliveryTickIconTests
 
         Assert.Equal(2, drawn.Length);
         Assert.All(drawn, d => Assert.Equal((loc.DeliveryPillWaitingLabel, true, false), d));
+    }
+
+    [Fact]
+    public async Task TickControl_TheWaitingIconIsTheClock()
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        _ = await headless.Dispatch(
+            () =>
+            {
+                DeliveryTickIconControl control = new() { Kind = DeliveryTickKind.Waiting };
+                Window window = HeadlessWindows.Track(new Window { Width = 100, Height = 100, Content = control });
+                Uri icons = new("avares://Nx.UI.Components/Themes/Icons.axaml");
+                window.Resources.MergedDictionaries.Add(new ResourceInclude(icons) { Source = icons });
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.True(window.TryFindResource("Nx.Icon.Clock", out object? clock));
+                Assert.Same(clock, control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "WaitingIcon").Data);
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
     }
 
     private static string IconData(string icons, string key)

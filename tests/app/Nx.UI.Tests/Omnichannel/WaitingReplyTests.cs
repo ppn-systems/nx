@@ -181,6 +181,67 @@ public sealed class WaitingReplyTests
     }
 
     [Theory]
+    [InlineData(DeliveryState.Sent, DeliveryTickKind.Sent)]
+    [InlineData(DeliveryState.Failed, DeliveryTickKind.Alert)]
+    public async Task ChangeThatArrivesBeforeTheReplyOfAPictureSend_KeepsThePictureJustSent(DeliveryState state, DeliveryTickKind tick)
+    {
+        Workspace w = await Workspace.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable wScope = w.ConfigureAwait(true);
+        TaskCompletionSource<SendChannelMessageOutcome> reply = w.ServerHoldsFile();
+        PickedMediaFile picture = ContactAndManagementBehaviourTests.File("a.png", "image/png");
+        w.Picker.NextImages.Add(picture);
+        await w.Vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Task send = w.SendAsync(string.Empty);
+        await w.ReplyAsked.ConfigureAwait(true);
+        w.Push(w.LastSent(state, modSeq: 9) with
+        {
+            Body = string.Empty,
+            AttachmentObjectId = w.UploadedObjectId,
+            AttachmentFileName = "a.png",
+            AttachmentContentType = "image/png",
+            AttachmentSizeBytes = picture.Data.LongLength,
+        });
+        reply.SetResult(w.Answer);
+        await send.ConfigureAwait(true);
+
+        Assert.Same(picture.Data, w.Row.AttachmentImageBytes);
+        Assert.Equal(tick, w.Row.DeliveryTick);
+        Assert.False(w.Row.Message.IsAwaitingPlatform);
+        Assert.Equal(s_message, w.Row.MessageId);
+        Assert.Equal(9, w.Row.Message.ChangeSeq);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CachedRowOfASend_WaitsUnlessTheChangeCameFirst(bool file, bool changeFirst)
+    {
+        Workspace w = await Workspace.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable wScope = w.ConfigureAwait(true);
+        TaskCompletionSource<SendChannelMessageOutcome> reply = file ? w.ServerHoldsFile() : w.ServerHoldsText(s_omni);
+        Guid clientMessageId = Guid.CreateVersion7();
+        Task<ChatMessageItem> send = file
+            ? w.Harness.Session.SendAttachmentMessageAsync(s_omni, clientMessageId, ContactAndManagementBehaviourTests.File("a.pdf", "application/pdf"), string.Empty, null)
+            : w.Harness.Session.SendMessageAsync(s_omni, clientMessageId, "trả lời", null, false, [], false, []);
+
+        await w.ReplyAsked.ConfigureAwait(true);
+        if (changeFirst)
+        {
+            w.Push(w.LastSent(DeliveryState.Failed, modSeq: 9));
+        }
+
+        reply.SetResult(w.Answer);
+        _ = await send.ConfigureAwait(true);
+
+        ChatMessageItem cached = Assert.Single(await w.Harness.Session.LoadCachedMessagesAsync(s_omni).ConfigureAwait(true));
+        Assert.Equal(!changeFirst, cached.IsAwaitingPlatform);
+        Assert.Equal(changeFirst ? MessageDeliveryState.Failed : MessageDeliveryState.Sent, cached.DeliveryState);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task CachedRow_SaysWhatTheCacheKnows(bool waiting)
@@ -303,6 +364,7 @@ public sealed class WaitingReplyTests
     private sealed class Workspace : IAsyncDisposable
     {
         private readonly HttpClient _http;
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private Guid _clientMessageId;
 
         private Workspace(HttpClient http)
@@ -312,6 +374,9 @@ public sealed class WaitingReplyTests
         }
 
         public SessionHarness Harness { get; }
+
+        /// <summary>Completes when the reply reached the server.</summary>
+        public Task ReplyAsked => _asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         public InMemoryFilePickerService Picker { get; } = new();
 
@@ -348,20 +413,30 @@ public sealed class WaitingReplyTests
         {
             TaskCompletionSource<SendChannelMessageOutcome> reply = new();
             _ = this.Harness.Socket.ChannelMessages.SendChannelMessageAsync(
-                    roomId, Arg.Do<Guid>(id => _clientMessageId = id), Arg.Any<string>(), Arg.Any<Guid?>(),
+                    roomId, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(),
                     Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
-                .Returns(reply.Task);
+                .Returns(call =>
+                {
+                    _clientMessageId = call.ArgAt<Guid>(1);
+                    _ = _asked.TrySetResult();
+                    return reply.Task;
+                });
             return reply;
         }
 
+        public Guid UploadedObjectId { get; } = Guid.CreateVersion7();
+
         public void ServerTakesFile()
+            => this.ServerHoldsFile().SetResult(this.Answer);
+
+        public TaskCompletionSource<SendChannelMessageOutcome> ServerHoldsFile()
         {
-            Guid objectId = Guid.CreateVersion7();
+            Guid objectId = this.UploadedObjectId;
             _ = this.Harness.Socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
             _ = this.Harness.Socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            this.ServerTakesText(s_omni);
+            return this.ServerHoldsText(s_omni);
         }
 
         public ChannelMessageSnapshot LastSent(DeliveryState state, long modSeq)
