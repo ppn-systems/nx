@@ -84,6 +84,16 @@
                         </StackPanel>
                     </Grid>
 
+                    <CheckBox x:Name="PublicGroupChoice"
+                              IsChecked="{Binding IsPublic, Mode=TwoWay}"
+                              IsVisible="{Binding CanCreatePublic}"
+                              AutomationProperties.Name="{Binding L.PublicGroupChoice}">
+                        <TextBlock Text="{Binding L.PublicGroupChoice}"
+                                   TextWrapping="Wrap"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </CheckBox>
+
                     <TextBlock Text="{Binding L.CreateGroupSelectMembersHeader}"
                                FontSize="12.5"
                                FontWeight="SemiBold"

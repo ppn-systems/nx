@@ -15,6 +15,29 @@ internal static class RoomSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    // $1 organization, $2 caller, $3 name part, $4 cursor room (null = first page), $5 limit. The cursor is looked up among
+    // the public channels only, so no other room's name can be probed; a closed one still resolves. Walks
+    // ix_room_organization_channel_name.
+    internal const string ListPublicChannels = $"""
+        SELECT r.id,
+               coalesce(r.name, ''),
+               coalesce(r.topic, ''),
+               r.member_count,
+               EXISTS (SELECT 1 FROM room_member me WHERE me.organization_id = r.organization_id AND me.room_id = r.id AND me.member_id = $2)
+        FROM room r
+        WHERE r.organization_id = $1
+          AND r.kind = {RoomKindPublicChannel}
+          AND r.archived_at IS NULL
+          AND r.closed_at IS NULL
+          AND ($3 = '' OR lower(nx_unaccent(coalesce(r.name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($3)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+          AND ($4::uuid IS NULL OR (lower(nx_unaccent(coalesce(r.name, ''))), r.id) > (
+                SELECT lower(nx_unaccent(coalesce(c.name, ''))), c.id
+                FROM room c
+                WHERE c.organization_id = $1 AND c.id = $4 AND c.kind = {RoomKindPublicChannel}))
+        ORDER BY lower(nx_unaccent(coalesce(r.name, ''))), r.id
+        LIMIT $5;
+        """;
+
     internal const string TryInsertDirectRoom = $"""
         INSERT INTO room (organization_id, id, kind, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, legal_hold, created_by, created_at)
         VALUES ($1, $2, {RoomKindDirect}, $3, $4, 0, 1, 2, {RoomPostPolicyAllMembers}, false, $5, $6)

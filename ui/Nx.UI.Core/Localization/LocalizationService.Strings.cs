@@ -2122,4 +2122,34 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized <c>MemberSearchPlaceholder</c>.</summary>
     public string MemberSearchPlaceholder => this.Get(nameof(this.MemberSearchPlaceholder));
+
+    /// <summary>Localized <c>BrowseGroupsTooltip</c>.</summary>
+    public string BrowseGroupsTooltip => this.Get(nameof(this.BrowseGroupsTooltip));
+
+    /// <summary>Localized <c>BrowseGroupsTitle</c>.</summary>
+    public string BrowseGroupsTitle => this.Get(nameof(this.BrowseGroupsTitle));
+
+    /// <summary>Localized <c>BrowseGroupsSearchPlaceholder</c>.</summary>
+    public string BrowseGroupsSearchPlaceholder => this.Get(nameof(this.BrowseGroupsSearchPlaceholder));
+
+    /// <summary>Localized <c>BrowseGroupsLoading</c>.</summary>
+    public string BrowseGroupsLoading => this.Get(nameof(this.BrowseGroupsLoading));
+
+    /// <summary>Localized <c>BrowseGroupsEmpty</c>.</summary>
+    public string BrowseGroupsEmpty => this.Get(nameof(this.BrowseGroupsEmpty));
+
+    /// <summary>Localized <c>BrowseGroupsFailed</c>.</summary>
+    public string BrowseGroupsFailed => this.Get(nameof(this.BrowseGroupsFailed));
+
+    /// <summary>Localized <c>BrowseGroupsOpen</c>.</summary>
+    public string BrowseGroupsOpen => this.Get(nameof(this.BrowseGroupsOpen));
+
+    /// <summary>Localized <c>BrowseGroupsJoin</c>.</summary>
+    public string BrowseGroupsJoin => this.Get(nameof(this.BrowseGroupsJoin));
+
+    /// <summary>Localized <c>BrowseGroupsJoinRefused</c>.</summary>
+    public string BrowseGroupsJoinRefused => this.Get(nameof(this.BrowseGroupsJoinRefused));
+
+    /// <summary>Localized <c>PublicGroupChoice</c>.</summary>
+    public string PublicGroupChoice => this.Get(nameof(this.PublicGroupChoice));
 }

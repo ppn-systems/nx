@@ -308,6 +308,43 @@ public sealed partial class InMemoryChatStore :
     private long ClearedOnJoin(RoomRecord room)
         => Math.Max(_historyFloors.GetValueOrDefault((room.OrganizationId, room.Id)), room.AllowNewMemberHistory ? 0 : room.LastSeq);
 
+    public Task<IReadOnlyList<PublicChannelRecord>> ListPublicChannelsAsync(
+        OrganizationId organizationId,
+        MemberId callerId,
+        string nameQuery,
+        RoomId afterRoomId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IEnumerable<RoomRecord> channels = _rooms.Values
+                .Where(r => r.OrganizationId == organizationId && r.Kind == RoomKind.PublicChannel)
+                .OrderBy(static r => Fold(r.Name), StringComparer.Ordinal)
+                .ThenBy(static r => r.Id.Value);
+            if (!afterRoomId.IsEmpty)
+            {
+                // The cursor is found among all public channels, closed ones included; any other id gives nothing.
+                channels = channels.SkipWhile(r => r.Id != afterRoomId).Skip(1);
+            }
+
+            IReadOnlyList<PublicChannelRecord> page =
+            [
+                .. channels
+                    .Where(r => r.ArchivedAt is null && r.ClosedAt is null && Fold(r.Name).Contains(Fold(nameQuery), StringComparison.Ordinal))
+                    .Take(limit)
+                    .Select(r => new PublicChannelRecord(
+                        r.Id,
+                        r.Name ?? string.Empty,
+                        r.Topic ?? string.Empty,
+                        r.MemberCount,
+                        _members.ContainsKey((organizationId, r.Id, callerId)))),
+            ];
+            return Task.FromResult(page);
+        }
+    }
+
     public Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
         OrganizationId organizationId,
         RoomId roomId,

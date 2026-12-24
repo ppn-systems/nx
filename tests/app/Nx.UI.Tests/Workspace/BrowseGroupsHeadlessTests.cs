@@ -1,0 +1,122 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Views;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests.Workspace;
+
+[Collection("Headless")]
+public sealed class BrowseGroupsHeadlessTests
+{
+    private static readonly Guid s_club = Guid.Parse("01930000-0000-7000-8000-000000007001");
+
+    [Theory]
+    [InlineData(1200)]
+    [InlineData(390)]
+    public async Task EntryPoint_FollowsThePermission_AlsoWhenItArrivesLater(int width)
+    {
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+
+        _ = await session.Dispatch(
+            async () =>
+            {
+                bool phone = width < 600;
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+                AppShellView view = new();
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+                await using (shell.ConfigureAwait(true))
+                {
+                    view.DataContext = shell;
+                    Window window = HeadlessWindows.Track(new Window { Width = width, Height = 844, Content = view });
+                    window.Show();
+                    try
+                    {
+                        Dispatcher.UIThread.RunJobs();
+                        WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+                        workspace.BackToConversationListCommand.Execute(null);
+                        ShowcaseWorkspaceSession showcase = (ShowcaseWorkspaceSession)workspace.Session;
+                        showcase.SetCanJoinPublicChannels(false);
+                        Dispatcher.UIThread.RunJobs();
+                        Button plus = view.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "MobileListPlusButton");
+                        Button desktop = view.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "BrowseGroupsButton");
+
+                        Button? item = null;
+                        if (phone)
+                        {
+                            plus.Flyout!.ShowAt(plus);
+                            Dispatcher.UIThread.RunJobs();
+                            item = ((Control)((Flyout)plus.Flyout).Content!).GetLogicalDescendants().OfType<Button>()
+                                .First(static b => b.Name == "MobileBrowseGroupsItem");
+                        }
+
+                        Button entry = item ?? desktop;
+                        Assert.False(entry.IsVisible);
+                        Assert.False(desktop.IsVisible);
+
+                        showcase.SetCanJoinPublicChannels(true);
+                        Dispatcher.UIThread.RunJobs();
+
+                        Assert.True(entry.IsVisible);
+                        Assert.Equal(!phone, desktop.IsVisible);
+
+                        entry.Command!.Execute(entry.CommandParameter);
+                        Dispatcher.UIThread.RunJobs();
+
+                        Border overlay = view.GetVisualDescendants().OfType<Border>().First(static b => b.Name == "BrowseGroupsOverlay");
+                        Assert.True(overlay.IsVisible);
+                        Assert.False(((Flyout)plus.Flyout!).IsOpen);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task JoiningFromTheDialog_OpensTheGroupInTheWorkspace()
+    {
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+
+        _ = await session.Dispatch(
+            async () =>
+            {
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher());
+                await using (shell.ConfigureAwait(true))
+                {
+                    WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+                    await workspace.BrowseGroupsModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                    await workspace.BrowseGroupsModal.SelectCommand
+                        .ExecuteAsync(workspace.BrowseGroupsModal.Groups.Single(g => g.RoomId == s_club))
+                        .ConfigureAwait(true);
+
+                    Assert.False(workspace.BrowseGroupsModal.IsOpen);
+                    Assert.Equal(s_club, workspace.Room.ActiveRoomId);
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+}

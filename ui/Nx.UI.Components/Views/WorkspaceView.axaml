@@ -65,6 +65,8 @@
         <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->
         <parts:CreateGroupDialogView />
 
+        <parts:BrowseGroupsDialogView />
+
         <!-- New 1-1 Direct Chat Colleague Picker Modal Overlay -->
         <parts:NewDirectChatDialogView />
 

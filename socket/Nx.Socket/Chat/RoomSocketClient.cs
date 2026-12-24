@@ -77,6 +77,40 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             reply.LastSeq);
     }
 
+    /// <summary>Lists one page of the public channels that can be joined.</summary>
+    public Task<PublicChannelsOutcome> ListPublicChannelsAsync(
+        string query,
+        Guid afterRoomId,
+        int limit = 50,
+        CancellationToken ct = default)
+        => _channel.RequestPooledAsync<ListPublicChannels, ListPublicChannelsReply, PublicChannelsOutcome>(
+            packet =>
+            {
+                packet.Query = query ?? string.Empty;
+                packet.AfterRoomId = afterRoomId;
+                packet.Limit = limit;
+            },
+            static reply => new PublicChannelsOutcome(reply.Status, CopyPublicChannels(reply.Channels), reply.HasMore),
+            ct,
+            RequestRetryMode.Idempotent);
+
+    private static PublicChannelSnapshot[] CopyPublicChannels(PublicChannelWire[]? wires)
+    {
+        if (wires is null || wires.Length == 0)
+        {
+            return [];
+        }
+
+        PublicChannelSnapshot[] channels = new PublicChannelSnapshot[wires.Length];
+        for (int i = 0; i < wires.Length; i++)
+        {
+            PublicChannelWire w = wires[i];
+            channels[i] = new PublicChannelSnapshot(w.RoomId, w.Name ?? string.Empty, w.Topic ?? string.Empty, w.MemberCount, w.IsJoined);
+        }
+
+        return channels;
+    }
+
     /// <summary>Joins a public channel in the authenticated member's organization.</summary>
     public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
         => _channel.SendMutationAsync<JoinPublicChannel>(

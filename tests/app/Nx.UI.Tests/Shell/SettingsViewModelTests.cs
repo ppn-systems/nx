@@ -548,6 +548,12 @@ public sealed class SettingsViewModelTests
 
         public bool CanManageOrganizationProfile => _inner.CanManageOrganizationProfile;
 
+        public Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct = default)
+            => _inner.ListPublicChannelsAsync(query, afterRoomId, ct);
+
+        public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.JoinPublicChannelAsync(roomId, ct);
+
         public Task<(OpStatus Status, Guid ObjectId)> UploadOrganizationLogoAsync(PickedMediaFile file, CancellationToken ct = default)
             => _inner.UploadOrganizationLogoAsync(file, ct);
 

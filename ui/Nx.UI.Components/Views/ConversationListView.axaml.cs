@@ -20,6 +20,7 @@ public sealed partial class ConversationListView : UserControl
 {
     private WorkspaceViewModel? _workspace;
     private ConversationLabelManagerViewModel? _labels;
+    private BrowseGroupsModalViewModel? _browse;
     private SmoothWheelScrollBehavior? _smoothScroll;
 
     /// <summary>Initializes a new <see cref="ConversationListView"/>.</summary>
@@ -56,6 +57,19 @@ public sealed partial class ConversationListView : UserControl
         _workspace = this.DataContext as WorkspaceViewModel;
         _labels = _workspace?.ConversationList.Labels;
         _labels?.PropertyChanged += this.OnLabelsPropertyChanged;
+
+        _browse?.PropertyChanged -= this.OnBrowsePropertyChanged;
+        _browse = _workspace?.BrowseGroupsModal;
+        _browse?.PropertyChanged += this.OnBrowsePropertyChanged;
+    }
+
+    private void OnBrowsePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(BrowseGroupsModalViewModel.IsOpen), StringComparison.Ordinal)
+            && _browse?.IsOpen == true)
+        {
+            MobileListPlusButton.Flyout?.Hide();
+        }
     }
 
     private void OnLabelsPropertyChanged(object? sender, PropertyChangedEventArgs e)

@@ -2691,4 +2691,34 @@
   <data name="SettingsNavAnnouncements" xml:space="preserve">
     <value>Thông báo chung</value>
   </data>
+  <data name="BrowseGroupsTooltip" xml:space="preserve">
+    <value>Tìm nhóm công khai</value>
+  </data>
+  <data name="BrowseGroupsTitle" xml:space="preserve">
+    <value>Nhóm công khai</value>
+  </data>
+  <data name="BrowseGroupsSearchPlaceholder" xml:space="preserve">
+    <value>Tìm theo tên nhóm</value>
+  </data>
+  <data name="BrowseGroupsLoading" xml:space="preserve">
+    <value>Đang tải danh sách nhóm…</value>
+  </data>
+  <data name="BrowseGroupsEmpty" xml:space="preserve">
+    <value>Không có nhóm công khai nào phù hợp.</value>
+  </data>
+  <data name="BrowseGroupsFailed" xml:space="preserve">
+    <value>Không tải được danh sách nhóm.</value>
+  </data>
+  <data name="BrowseGroupsOpen" xml:space="preserve">
+    <value>Mở</value>
+  </data>
+  <data name="BrowseGroupsJoin" xml:space="preserve">
+    <value>Tham gia</value>
+  </data>
+  <data name="BrowseGroupsJoinRefused" xml:space="preserve">
+    <value>Không tham gia được nhóm này.</value>
+  </data>
+  <data name="PublicGroupChoice" xml:space="preserve">
+    <value>Công khai: mọi người trong tổ chức đều tìm thấy và tham gia được</value>
+  </data>
 </root>

@@ -286,6 +286,9 @@ public sealed class RoomAccessLookupCountTests
         public Task<RoomRecord> CreateChannelAsync(OrganizationId organizationId, RoomRecord room, IReadOnlyList<RoomMemberRecord> initialMembers, CancellationToken ct = default)
             => _inner.CreateChannelAsync(organizationId, room, initialMembers, ct);
 
+        public Task<IReadOnlyList<PublicChannelRecord>> ListPublicChannelsAsync(OrganizationId organizationId, MemberId callerId, string nameQuery, RoomId afterRoomId, int limit, CancellationToken ct = default)
+            => _inner.ListPublicChannelsAsync(organizationId, callerId, nameQuery, afterRoomId, limit, ct);
+
         public Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
             => _inner.JoinPublicChannelAsync(organizationId, roomId, memberId, nowUtc, ct);
 

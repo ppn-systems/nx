@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
@@ -97,6 +98,40 @@ public sealed class ChatRoomHandlers
             _registry,
             (_membership, roomId),
             static (rc, state, ct) => state._membership.JoinPublicChannelAsync(rc, state.roomId, ct));
+    }
+
+    /// <summary>Opcode <c>0x20AC</c>. Lists the public channels of the caller's organization that can be joined.</summary>
+    [PacketOpcode(ChatOpCode.ListPublicChannels)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.ChatChannelJoinPublic)]
+    public ValueTask HandleListPublicChannelsAsync(IPacketContext<ListPublicChannels> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        ListPublicChannels packet = context.Packet;
+        string query = packet.Query;
+        RoomId afterRoomId = new(packet.AfterRoomId);
+        int limit = packet.Limit;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListPublicChannels, ListPublicChannelsReply, (IRoomMembershipService Membership, string Query, RoomId AfterRoomId, int Limit), (OpStatus Status, IReadOnlyList<PublicChannelRecord> Channels, bool HasMore)>(
+            context,
+            _registry,
+            (_membership, query, afterRoomId, limit),
+            static (rc, state, ct) => state.Membership.ListPublicChannelsAsync(rc, state.Query, state.AfterRoomId, state.Limit, ct),
+            static (reply, result) =>
+            {
+                reply.Status = result.Status;
+                reply.Channels = ChatWireMapper.ToWirePublicChannels(result.Channels);
+                reply.HasMore = result.HasMore;
+            },
+            static (reply, _) =>
+            {
+                reply.Status = OpStatus.Unauthorized;
+                reply.Channels = [];
+                reply.HasMore = false;
+            });
     }
 
     /// <summary>Opcode <c>0x2006</c>. Adds organization members to a channel.</summary>

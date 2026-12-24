@@ -874,6 +874,34 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PublicChannels_AreListedAndJoined_AndAreNotSeenByAnotherOrganization()
+    {
+        await using SocketSession alice = this.CreateClient();
+        await using SocketSession bob = this.CreateClient();
+        await using SocketSession mallory = this.CreateClient();
+        _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+        _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+        _ = await this.SignInAsync(mallory, "mallory", "mallory@chatb.vn", "Mallory", "chat-b").ConfigureAwait(true);
+        OpenRoomOutcome open = await alice.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "Đào tạo", "lich hoc").ConfigureAwait(true);
+        OpenRoomOutcome hidden = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "Đào tạo kín").ConfigureAwait(true);
+        Assert.True(open.IsOk);
+        Assert.True(hidden.IsOk);
+
+        PublicChannelsOutcome before = await bob.Rooms.ListPublicChannelsAsync("dao tao", Guid.Empty).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, before.Status);
+        Assert.False(before.HasMore);
+        Assert.Equal(new PublicChannelSnapshot(open.RoomId, "Đào tạo", "lich hoc", 1, false), Assert.Single(before.Channels));
+
+        Assert.Equal(OpStatus.Ok, await bob.Rooms.JoinPublicChannelAsync(open.RoomId).ConfigureAwait(true));
+        PublicChannelsOutcome after = await bob.Rooms.ListPublicChannelsAsync("dao tao", Guid.Empty).ConfigureAwait(true);
+        Assert.Equal(new PublicChannelSnapshot(open.RoomId, "Đào tạo", "lich hoc", 2, true), Assert.Single(after.Channels));
+
+        PublicChannelsOutcome foreign = await mallory.Rooms.ListPublicChannelsAsync(string.Empty, Guid.Empty).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, foreign.Status);
+        Assert.Empty(foreign.Channels);
+    }
+
+    [Fact]
     public async Task SendFriendRequest_ProfileSource_RoundTripsToTheRecipient()
     {
         string? source = await this.SendRequestWithSourceAsync("profile").ConfigureAwait(true);

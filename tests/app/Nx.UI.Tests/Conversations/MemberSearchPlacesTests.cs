@@ -44,6 +44,7 @@ public sealed class MemberSearchPlacesTests
         public Place(PlaceKind kind, IReadOnlyList<Guid>? assigned = null)
         {
             this.Directory = new PagedDirectory(this.Session);
+            _ = this.Session.Account.Returns(Account());
             LocalizationService loc = new();
             switch (kind)
             {
