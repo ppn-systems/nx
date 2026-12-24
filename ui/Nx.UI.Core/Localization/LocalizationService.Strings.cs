@@ -1586,6 +1586,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>SearchMinLengthHint</c>.</summary>
     public string SearchMinLengthHint => this.Get(nameof(this.SearchMinLengthHint));
 
+    /// <summary>Localized string <c>SearchShortTextLeftOutHint</c>.</summary>
+    public string SearchShortTextLeftOutHint => this.Get(nameof(this.SearchShortTextLeftOutHint));
+
+    /// <summary>Localized string <c>SearchByFiltersHint</c>.</summary>
+    public string SearchByFiltersHint => this.Get(nameof(this.SearchByFiltersHint));
+
     /// <summary>Localized string <c>SearchMessageUnavailable</c>.</summary>
     public string SearchMessageUnavailable => this.Get(nameof(this.SearchMessageUnavailable));
 

@@ -123,7 +123,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         {
             BeginJump = this.BeginJump,
             WatchJump = this.WatchJump,
-        });
+        }, () => _cache.ActiveMembers);
         this.WatchForLeaving();
         _room.DetailsDrawer.PropertyChanged += (_, e) =>
         {

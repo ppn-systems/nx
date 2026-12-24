@@ -3,22 +3,28 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
-/// <summary>Message search of the details drawer: explicit (Enter / button) search, keyset paging and jump-to-message.</summary>
+/// <summary>
+/// Message search of the details drawer: explicit (Enter / button) search by words, sender and time, keyset paging and
+/// jump-to-message.
+/// </summary>
 public sealed partial class RoomInChatSearchViewModel : ObservableObject
 {
     /// <summary>Hits requested per page.</summary>
@@ -30,14 +36,17 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     /// <summary>Maximum query length sent to the server (mirrors the server cap).</summary>
     public const int MaxQueryLength = 200;
 
+    // The name ChatAttachmentPreview.Create gives an attachment that has none.
+    private const string UnnamedAttachment = "attachment";
+
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
     private readonly MessageJumpCoordinator _jump;
+    private readonly Func<IReadOnlyList<ConversationMemberItem>> _members;
     private CancellationTokenSource? _inFlight;
-    private string _lastQuery = string.Empty;
-    private Guid _lastRoomId;
+    private SearchRequest _last;
 
     /// <summary>Creates the search over the active-room context.</summary>
     public RoomInChatSearchViewModel(
@@ -45,19 +54,27 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         LocalizationService localization,
         TimeProvider time,
         IActiveRoomContext room,
-        MessageJumpCoordinator jump)
+        MessageJumpCoordinator jump,
+        Func<IReadOnlyList<ConversationMemberItem>> members)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(jump);
+        ArgumentNullException.ThrowIfNull(members);
         _session = session;
         _loc = localization;
         _time = time;
         _room = room;
         _jump = jump;
+        _members = members;
+        this.Filters = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
+        this.Filters.PropertyChanged += this.OnFiltersChanged;
     }
+
+    /// <summary>The sender and time choices, the same as those of the media storage panel.</summary>
+    public SharedMediaTabViewModel Filters { get; }
 
     /// <summary>Raised when the shown hits changed.</summary>
     internal event Action? ResultsChanged;
@@ -116,36 +133,103 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial string Notice { get; set; } = string.Empty;
 
-    /// <summary>True when the hint about the minimum query length should be shown.</summary>
-    public bool ShowMinLengthHint => !this.IsSearching && !this.HasNoResults && this.Results.Count == 0;
+    /// <summary>True when <see cref="HintText"/> should be shown: before a search, or while a short text is left out.</summary>
+    public bool ShowHint => !this.IsSearching && (this.LeavesTextOut || (!this.HasNoResults && this.Results.Count == 0));
 
-    /// <summary>Clears the results and the keyword and cancels any in-flight search.</summary>
+    /// <summary>What a search needs, or what it will leave out.</summary>
+    public string HintText
+        => this.LeavesTextOut
+            ? _loc.SearchShortTextLeftOutHint
+            : this.Filters.IsFiltered ? _loc.SearchByFiltersHint : _loc.SearchMinLengthHint;
+
+    private bool LeavesTextOut
+        => this.Filters.IsFiltered && NormalizeQuery(this.Query).Length is > 0 and < MinQueryLength;
+
+    /// <summary>Offers the signed-in member and the members of the open room as senders.</summary>
+    public void RefreshSenders()
+    {
+        Guid selfId = _session.Account.MemberId;
+        ConversationMemberItem? self = null;
+        List<SharedMediaSenderOption> others = [];
+        foreach (ConversationMemberItem member in _members())
+        {
+            if (member.MemberId == selfId)
+            {
+                self = member;
+                continue;
+            }
+
+            others.Add(new SharedMediaSenderOption(
+                member.MemberId,
+                member.DisplayName,
+                false,
+                VietnameseTextFolder.ExtractInitials(member.DisplayName),
+                member.AvatarColorIndex));
+        }
+
+        SharedMediaSenderOption mine = new(
+            selfId,
+            _loc.MediaStorageSenderYouOption,
+            true,
+            VietnameseTextFolder.ExtractInitials(self?.DisplayName ?? _session.Account.DisplayName),
+            self?.AvatarColorIndex ?? AvatarPalette.FromId(selfId));
+        this.Filters.SetSenders(mine, others);
+    }
+
+    /// <summary>Clears the results, the keyword and the filters and cancels any in-flight search.</summary>
     public void Reset()
     {
         this.CancelInFlight();
         this.ClearResults();
         this.Query = string.Empty;
+        this.Filters.ClearFiltersCommand.Execute(null);
+        this.Filters.SetSenders(null, []);
     }
 
     partial void OnIsSearchingChanged(bool value)
     {
         _ = value;
-        this.OnPropertyChanged(nameof(this.ShowMinLengthHint));
+        this.OnPropertyChanged(nameof(this.ShowHint));
     }
 
     partial void OnHasNoResultsChanged(bool value)
     {
         _ = value;
-        this.OnPropertyChanged(nameof(this.ShowMinLengthHint));
+        this.OnPropertyChanged(nameof(this.ShowHint));
     }
 
-    /// <summary>Searches for <see cref="Query"/> in the active room, replacing the results.</summary>
+    partial void OnQueryChanged(string value)
+    {
+        _ = value;
+        this.NotifyHint();
+    }
+
+    private void OnFiltersChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SharedMediaTabViewModel.IsFiltered))
+        {
+            this.NotifyHint();
+        }
+    }
+
+    private void NotifyHint()
+    {
+        this.OnPropertyChanged(nameof(this.ShowHint));
+        this.OnPropertyChanged(nameof(this.HintText));
+    }
+
+    /// <summary>Searches the active room for <see cref="Query"/> and the filters, replacing the results.</summary>
     [RelayCommand]
     private async Task ExecuteAsync()
     {
         string query = NormalizeQuery(this.Query);
-        this.Notice = string.Empty;
         if (query.Length < MinQueryLength)
+        {
+            query = string.Empty;
+        }
+
+        this.Notice = string.Empty;
+        if (query.Length == 0 && !this.Filters.IsFiltered)
         {
             this.CancelInFlight();
             this.ClearResults();
@@ -158,9 +242,9 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
             return;
         }
 
-        _lastQuery = query;
-        _lastRoomId = roomId;
-        await this.RunAsync(roomId, query, before: null, append: false).ConfigureAwait(true);
+        (DateTimeOffset? fromUtc, DateTimeOffset? toUtc) = this.Filters.TimeWindow();
+        _last = new SearchRequest(roomId, query, this.Filters.SelectedSender.SenderId, fromUtc, toUtc);
+        await this.RunAsync(_last, before: null, append: false).ConfigureAwait(true);
     }
 
     /// <summary>Loads the next page after the last hit.</summary>
@@ -173,7 +257,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         }
 
         RoomSearchHitViewModel last = this.Results[^1];
-        await this.RunAsync(_lastRoomId, _lastQuery, new MessageSearchCursor(last.CreatedAtUtc, last.MessageId), append: true).ConfigureAwait(true);
+        await this.RunAsync(_last, new MessageSearchCursor(last.CreatedAtUtc, last.MessageId), append: true).ConfigureAwait(true);
     }
 
     private static string NormalizeQuery(string? raw)
@@ -182,7 +266,26 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         return trimmed.Length > MaxQueryLength ? trimmed[..MaxQueryLength] : trimmed;
     }
 
-    private async Task RunAsync(Guid roomId, string query, MessageSearchCursor? before, bool append)
+    // The words of a hit; without any, the file it carries, or the word for its kind.
+    private string Snippet(ChatMessageItem hit)
+    {
+        if (!string.IsNullOrWhiteSpace(hit.Body) || hit.Attachment is not { } attachment)
+        {
+            return MessageBodyDisplay.Resolve(hit.Body, _room.ActiveRoom?.ExternalChannel, _loc);
+        }
+
+        if (!string.Equals(attachment.FileName, UnnamedAttachment, StringComparison.Ordinal))
+        {
+            return attachment.FileName;
+        }
+
+        LastMessageAttachmentKind kind = attachment.IsImage
+            ? LastMessageAttachmentKind.Image
+            : attachment.IsVideo ? LastMessageAttachmentKind.Video : LastMessageAttachmentKind.File;
+        return RoomPreviewText.Body(false, null, kind, null, _loc);
+    }
+
+    private async Task RunAsync(SearchRequest request, MessageSearchCursor? before, bool append)
     {
         this.CancelInFlight();
         CancellationTokenSource cts = new();
@@ -191,7 +294,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         try
         {
             IReadOnlyList<ChatMessageItem> hits = await _session
-                .SearchRoomMessagesAsync(roomId, query, null, null, null, PageSize, before, cts.Token)
+                .SearchRoomMessagesAsync(request.RoomId, request.Query, request.SenderId, request.FromUtc, request.ToUtc, PageSize, before, cts.Token)
                 .ConfigureAwait(true);
             if (cts.IsCancellationRequested || !ReferenceEquals(_inFlight, cts))
             {
@@ -213,7 +316,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
                     hit.MessageId,
                     hit.RoomSeq,
                     hit.SenderName,
-                    MessageBodyDisplay.Resolve(hit.Body, _room.ActiveRoom?.ExternalChannel, _loc),
+                    this.Snippet(hit),
                     RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
                     this.OnJump)
                 {
@@ -277,6 +380,9 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         this.CanLoadMore = false;
         this.HasNoResults = false;
         this.Notice = string.Empty;
-        _lastQuery = string.Empty;
+        _last = default;
     }
+
+    // What a search asked for, so that a further page asks for the same, whatever the controls say by then.
+    private readonly record struct SearchRequest(Guid RoomId, string Query, Guid? SenderId, DateTimeOffset? FromUtc, DateTimeOffset? ToUtc);
 }
