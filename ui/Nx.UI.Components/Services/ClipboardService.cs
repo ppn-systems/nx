@@ -110,25 +110,10 @@ public sealed class ClipboardService : IClipboardService
         }
 
         IStorageItem[]? storageItems = await topLevel.Clipboard.TryGetFilesAsync().ConfigureAwait(true);
+        // Files that were all refused are said; the picture of their icon or preview is not attached in their place.
         if (storageItems is { Length: > 0 })
         {
-            List<PickedMediaFile> files = [];
-            for (int i = 0; i < storageItems.Length; i++)
-            {
-                if (storageItems[i] is IStorageFile storageFile)
-                {
-                    PickedMediaFile? read = await ReadClipboardStorageFileAsync(storageFile, ct).ConfigureAwait(true);
-                    if (read is not null)
-                    {
-                        files.Add(read);
-                    }
-                }
-            }
-
-            if (files.Count > 0)
-            {
-                return files;
-            }
+            return await StorageItemReader.ReadForAttachingAsync(storageItems, ct).ConfigureAwait(true);
         }
 
         Bitmap? bitmap = await topLevel.Clipboard.TryGetBitmapAsync().ConfigureAwait(true);
@@ -156,67 +141,5 @@ public sealed class ClipboardService : IClipboardService
         }
 
         return [];
-    }
-
-    private static async Task<PickedMediaFile?> ReadClipboardStorageFileAsync(
-        IStorageFile file,
-        CancellationToken ct)
-    {
-        Stream stream = await file.OpenReadAsync().ConfigureAwait(false);
-        byte[] bytes;
-        await using (stream.ConfigureAwait(false))
-        {
-            using MemoryStream ms = new();
-            await stream.CopyToAsync(ms, ct).ConfigureAwait(false);
-            bytes = ms.ToArray();
-        }
-
-        string fileName = file.Name;
-        string contentType = InferMimeType(fileName);
-        int width = 0;
-        int height = 0;
-
-        if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                using MemoryStream imgStream = new(bytes, writable: false);
-                using Bitmap bmp = new(imgStream);
-                width = bmp.PixelSize.Width;
-                height = bmp.PixelSize.Height;
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
-        }
-
-        return new PickedMediaFile
-        {
-            FileName = fileName,
-            ContentType = contentType,
-            Data = bytes,
-            ImageWidth = width,
-            ImageHeight = height,
-        };
-    }
-
-    private static string InferMimeType(string fileName)
-    {
-        string ext = Path.GetExtension(fileName).ToLowerInvariant();
-        return ext switch
-        {
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".webp" => "image/webp",
-            ".bmp" => "image/bmp",
-            ".gif" => "image/gif",
-            ".pdf" => "application/pdf",
-            ".txt" => "text/plain",
-            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".zip" => "application/zip",
-            _ => "application/octet-stream",
-        };
     }
 }

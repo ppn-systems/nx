@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -112,7 +113,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             this.InsertEmojiIntoComposer);
         this.PollModal = new CreatePollModalViewModel(
             _loc,
-            () => this.BindDialogSend(tellRefusal: true));
+            time,
+            this.BindPollSend);
         this.QuickReplyLibrary = new QuickReplyLibraryViewModel(
             _session,
             () => _cache.QuickReplies,
@@ -396,6 +398,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 this.DialogSendRefused?.Invoke(_loc.ActionFailedNotice);
             }
         };
+    }
+
+    // As above for the room. The dialog stays open and says itself that nothing was made.
+    private Func<Guid, NewPoll, Task<OpStatus>> BindPollSend()
+    {
+        Guid roomId = _room.ActiveRoomId;
+        return (clientMessageId, poll) => _sender.CreatePollAsync(roomId, clientMessageId, poll);
     }
 
     /// <summary>Stops the typing indicator and keeps the draft of the room that is about to be left.</summary>

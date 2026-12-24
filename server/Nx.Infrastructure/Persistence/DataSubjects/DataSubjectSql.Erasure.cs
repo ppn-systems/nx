@@ -293,4 +293,11 @@ internal static partial class DataSubjectSql
         WHERE organization_id = $1
           AND ctid IN (SELECT ctid FROM message_reaction WHERE organization_id = $1 AND member_id = $2 LIMIT $3);
         """;
+
+    // The options the member wrote stay with their message; only their choices go.
+    internal const string DeleteMemberPollVotes = """
+        DELETE FROM poll_vote
+        WHERE organization_id = $1
+          AND ctid IN (SELECT ctid FROM poll_vote WHERE organization_id = $1 AND member_id = $2 LIMIT $3);
+        """;
 }

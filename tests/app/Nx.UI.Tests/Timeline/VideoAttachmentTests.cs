@@ -305,8 +305,8 @@ public sealed class VideoAttachmentTests
         IStorageFile ok = FakeFile("ok.mp4", ChatAttachmentPreview.MaxChatAttachmentBytes);
         List<string> rejected = [];
 
-        IReadOnlyList<PickedMediaFile> result = await DesktopFilePickerService
-            .ReadMultipleStorageFilesAsync([big, ok], isImage: false, rejected.Add, "too large", CancellationToken.None)
+        IReadOnlyList<PickedMediaFile> result = await new DesktopFilePickerService(() => null, rejected.Add, () => "too large")
+            .ReadPickedAsync([big, ok], isImage: false, CancellationToken.None)
             .ConfigureAwait(true);
 
         _ = Assert.Single(rejected);

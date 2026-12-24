@@ -25,7 +25,7 @@ public interface IDataSubjectErasureStore
     /// </summary>
     Task<DataSubjectMemberScrub> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default);
 
-    /// <summary>Phase 2: deletes up to <paramref name="limit"/> relation rows (friendships, requests, invitations, labels, notification outbox, reactions); returns the number deleted.</summary>
+    /// <summary>Phase 2: deletes up to <paramref name="limit"/> relation rows (friendships, requests, invitations, labels, notification outbox, reactions, poll votes); returns the number deleted.</summary>
     Task<int> DeleteMemberRelationsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default);
 
     /// <summary>

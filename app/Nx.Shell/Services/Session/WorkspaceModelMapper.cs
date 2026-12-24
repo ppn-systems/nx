@@ -69,6 +69,7 @@ internal static class WorkspaceModelMapper
             ModSeq = s.ModSeq,
             IsRecalled = s.IsRecalled,
             IsPinned = s.IsPinned,
+            Poll = s.IsRecalled || s.Poll is null ? null : MapPoll(s.Poll),
             Attachment = s.AttachmentObjectId == Guid.Empty || s.IsRecalled
                 ? null
                 : ChatAttachmentPreview.Create(
@@ -98,6 +99,20 @@ internal static class WorkspaceModelMapper
         RoomSystemEventCodes.ReminderDue => "SystemEventReminderDue",
         _ => "SystemEventRoomChanged",
     });
+
+    public static PollItem MapPoll(ChatPollSnapshot s)
+        => new()
+        {
+            Options = s.Options,
+            Counts = s.Counts,
+            VoterCount = s.VoterCount,
+            Multiple = s.Multiple,
+            Anonymous = s.Anonymous,
+            ClosesAtUtc = s.ClosesAtUnixMs == 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(s.ClosesAtUnixMs),
+            ClosedAtUtc = s.ClosedAtUnixMs == 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(s.ClosedAtUnixMs),
+            Version = s.Version,
+            ViewerMask = s.ViewerMask,
+        };
 
     private static List<ReactionSummaryItem> MapReactions(IReadOnlyList<ChatReactionSnapshot>? reactions, Guid currentMemberId)
     {

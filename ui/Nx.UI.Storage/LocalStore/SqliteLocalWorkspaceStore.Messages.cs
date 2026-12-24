@@ -396,6 +396,11 @@ public sealed partial class SqliteLocalWorkspaceStore
         foreach (StoredMessage stored in messages)
         {
             ChatMessageItem item = stored.Message;
+            if (item.Poll is not null)
+            {
+                item = item.KeepingPoll(await this.ReadMessageAsync(item.MessageId, tx, ct).ConfigureAwait(false));
+            }
+
             message.Value = Id(item.MessageId);
             seq.Value = item.RoomSeq;
             mod.Value = stored.ModSeq;
@@ -405,6 +410,38 @@ public sealed partial class SqliteLocalWorkspaceStore
         }
 
         await this.ScrubRoomAsync(roomId, tx, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(poll);
+        return _queue.RunAsync<bool>(async workerCt =>
+        {
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            ChatMessageItem? stored = await this.ReadMessageAsync(messageId, tx, workerCt).ConfigureAwait(false);
+            if (stored is not { IsRecalled: false, Poll: { } held } || stored.RoomId != roomId)
+            {
+                return false;
+            }
+
+            using SqliteCommand cmd = this.Command("UPDATE messages SET payload = $payload WHERE message_id = $message", tx);
+            _ = cmd.Parameters.AddWithValue("$message", Id(messageId));
+            _ = cmd.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(stored with { Poll = PollItem.Merge(held, poll) }, LocalStoreJsonContext.Default.ChatMessageItem));
+            _ = await cmd.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            return true;
+        }, ct);
+    }
+
+    private async Task<ChatMessageItem?> ReadMessageAsync(Guid messageId, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand cmd = this.Command("SELECT payload FROM messages WHERE message_id = $message", tx);
+        _ = cmd.Parameters.AddWithValue("$message", Id(messageId));
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string json
+            ? JsonSerializer.Deserialize(json, LocalStoreJsonContext.Default.ChatMessageItem)
+            : null;
     }
 
     internal static ChatMessageItem StripBytes(ChatMessageItem item)

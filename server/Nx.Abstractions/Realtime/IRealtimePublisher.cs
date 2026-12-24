@@ -10,6 +10,7 @@ namespace Nx.Abstractions.Realtime;
 public interface IRealtimePublisher
     : IRealtimeGroupManager,
       IChatRealtimeNotifier,
-      ISessionRealtimeControl
+      ISessionRealtimeControl,
+      IPollRealtimeNotifier
 {
 }

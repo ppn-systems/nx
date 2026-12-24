@@ -205,6 +205,12 @@ public sealed class ConversationLabelServiceTests
 
     private sealed class StubRealtimePublisher : IRealtimePublisher
     {
+        public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, MessageHiddenMembers hiddenFrom, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishOwnPollVoteAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, MessageId messageId, PollRecord poll, ulong excludeConnectionKey, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
         public List<(OrganizationId OrganizationId, MemberId MemberId, IReadOnlyList<ConversationLabelRecord> Labels)> LabelPushes { get; } = [];

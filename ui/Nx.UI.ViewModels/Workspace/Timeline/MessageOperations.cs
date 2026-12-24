@@ -97,6 +97,45 @@ internal sealed class MessageOperations(
         }
     }
 
+    /// <summary>Sends the member's choice. The card changes when the server's state arrives.</summary>
+    internal Task VotePollAsync(Guid roomId, Guid messageId, int optionMask)
+        => this.ChangePollAsync(roomId, messageId, () => session.VotePollAsync(roomId, messageId, optionMask));
+
+    /// <summary>Closes a poll.</summary>
+    internal Task ClosePollAsync(Guid roomId, Guid messageId)
+        => this.ChangePollAsync(roomId, messageId, () => session.ClosePollAsync(roomId, messageId));
+
+    /// <summary>A page of who voted; <see langword="null"/> when it could not be read, which the banner says.</summary>
+    internal async Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?> ListPollVotersAsync(Guid roomId, Guid messageId, int option, Guid afterMemberId)
+    {
+        (bool done, (OpStatus Status, IReadOnlyList<PollVoterItem> Voters, bool HasMore) answer) = await actionBanner
+            .RunAsync(() => session.ListPollVotersAsync(roomId, messageId, option, afterMemberId), static a => a.Status)
+            .ConfigureAwait(true);
+        return done ? (answer.Voters, answer.HasMore) : null;
+    }
+
+    private async Task ChangePollAsync(Guid roomId, Guid messageId, Func<Task<OpStatus>> change)
+    {
+        if (!await actionBanner.RunAsync(change).ConfigureAwait(true))
+        {
+            // The state on screen was behind: a poll closed or recalled meanwhile.
+            await this.RefreshPollsAsync(roomId, [messageId]).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Asks again for the state of polls; a failure leaves what is shown until the next ask.</summary>
+    internal async Task RefreshPollsAsync(Guid roomId, IReadOnlyList<Guid> messageIds)
+    {
+        try
+        {
+            await session.RefreshPollsAsync(roomId, messageIds).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Offline or too many requests.
+        }
+    }
+
     /// <summary>Adds or takes back the member's reaction.</summary>
     internal async Task ToggleReactionAsync(Guid roomId, Guid messageId, string emoji)
     {

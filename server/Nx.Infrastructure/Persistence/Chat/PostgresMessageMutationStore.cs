@@ -182,6 +182,13 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 _ = delReactions.Parameters.AddWithValue(messageId.Value);
                 batch.BatchCommands.Add(delReactions);
 
+                // Deleting the row takes the votes with it, and a vote that waits for the row then finds none.
+                NpgsqlBatchCommand delPoll = new(PollSql.DeletePollOfRecalledMessage);
+                _ = delPoll.Parameters.AddWithValue(organizationId.Value);
+                _ = delPoll.Parameters.AddWithValue(roomId.Value);
+                _ = delPoll.Parameters.AddWithValue(messageId.Value);
+                batch.BatchCommands.Add(delPoll);
+
                 NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
@@ -280,7 +287,8 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             locked.RecalledAt,
             locked.ExpiresAt,
             locked.AttachmentObjectId is not null,
-            locked.Body);
+            locked.Body,
+            locked.HasPoll);
 
     private static async Task<LockedMessage?> LockMessageAsync(
         OrganizationDbSession session,
@@ -381,7 +389,8 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             await reader.ReadNullableDateTimeOffsetAsync(4, ct).ConfigureAwait(false),
             await reader.ReadNullableDateTimeOffsetAsync(5, ct).ConfigureAwait(false),
             await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
-            await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false));
+            await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
+            reader.GetBoolean(8));
     }
 
     private sealed record LockedMessage(
@@ -392,5 +401,6 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
         DateTimeOffset? RecalledAt,
         DateTimeOffset? ExpiresAt,
         DateTimeOffset CreatedAt,
-        Guid? AttachmentObjectId);
+        Guid? AttachmentObjectId,
+        bool HasPoll);
 }
