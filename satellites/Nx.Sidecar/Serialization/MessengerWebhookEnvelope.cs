@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Nx.Sidecar.Serialization;
@@ -25,6 +26,7 @@ internal sealed record MessengerWebhookMessage(
     string? Mid,
     string? Text,
     [property: JsonPropertyName("is_echo")] bool IsEcho,
+    [property: JsonPropertyName("app_id")] JsonElement AppId,
     List<MessengerWebhookAttachment>? Attachments,
     [property: JsonPropertyName("reply_to")] MessengerWebhookReplyTo? ReplyTo);
 

@@ -8,6 +8,7 @@ using Android.OS;
 using Avalonia.Android;
 using Nx.Android.Push;
 using Nx.Android.Security;
+using Nx.Shell;
 using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Push;
 
@@ -33,6 +34,9 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         base.OnResume();
         Resumed = this;
+
+        // An activity that is created again gets no "activated" from Avalonia for its first start.
+        (Avalonia.Application.Current as ShellApplication)?.SetAppInFront(true);
     }
 
     /// <inheritdoc />

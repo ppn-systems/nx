@@ -55,11 +55,12 @@ internal sealed class RoomReadMarker : IDisposable
     public void Dispose() => _disposed = true;
 
     /// <summary>
-    /// The one rule of what the member can see, and so of what counts as read: the room is open, its timeline is
-    /// on screen (a phone showing the list or the details is not) and at its end.
+    /// The one rule of what the member can see, and so of what counts as read: the app is in front, the room is open,
+    /// its timeline is on screen (a phone showing the list or the details is not) and at its end.
     /// </summary>
     internal bool IsSeen(Guid roomId)
-        => roomId == _activeRoom.ActiveRoomId
+        => _navigation.IsAppInFront
+            && roomId == _activeRoom.ActiveRoomId
             && _arrivals.IsAtBottom
             && _navigation.ActiveSection is WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel
             && (!_navigation.IsCompactLayout || (_navigation.IsMobileConversationOpen && !_navigation.IsMobileDetailsOpen));
