@@ -585,6 +585,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.DropPushTargetOnSignOut();
+
+        // Before the sign-out, which takes its time: the app may be ended meanwhile.
+        _ = this.ActiveWorkspace.StoreDraftAsync();
         await this.RemoveScopeAsync(this.ActiveWorkspace.Account.ScopeKey, signOut: true, endedByServer: false).ConfigureAwait(true);
     }
 
@@ -711,6 +714,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Says that the server refused the last action: the member is not allowed to do it.</summary>
     public void NotifyNotAllowed()
         => _toasts.ShowFailure("OmnichannelErrorNoPermission", "ToastUnexpectedFailureSubtitle");
+
+    /// <summary>Keeps what every composer holds; ends when it is stored. For an app that is about to end.</summary>
+    public Task StoreDraftsAsync()
+        => Task.WhenAll([.. _scopes.Values.Select(static workspace => workspace.StoreDraftAsync())]);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
