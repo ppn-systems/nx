@@ -12,6 +12,10 @@ using Xunit;
 
 namespace Nx.UI.Tests.Platform;
 
+// A second start waits 3 s at most, and both ends of the pipe need the thread pool: beside the parallel tests, which
+// hold its threads, the listener can get none in time. So these run alone.
+[CollectionDefinition(nameof(SingleInstanceTests), DisableParallelization = true)]
+[Collection(nameof(SingleInstanceTests))]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "A refused start gives no instance.")]
 public sealed class SingleInstanceTests : IDisposable
 {
@@ -91,6 +95,42 @@ public sealed class SingleInstanceTests : IDisposable
         // Without a second request the listener is still waiting for one here.
         limit.CancelAfter(TimeSpan.FromSeconds(5));
         await listener.ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASecondStart_KeepsAsking_WhileNothingListensAtThePath(bool isBoundSocket)
+    {
+        // Only Unix has a socket file.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        _ = Directory.CreateDirectory(_directory);
+        using FileStream held = new(Path.Combine(_directory, "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        string name = SingleInstance.PipeName(Environment.UserName, _directory);
+        string path = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name);
+        using System.Net.Sockets.Socket notListening = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        if (isBoundSocket)
+        {
+            notListening.Bind(new UnixDomainSocketEndPoint(path));
+        }
+        else
+        {
+            await File.WriteAllBytesAsync(path, []).ConfigureAwait(true);
+        }
+
+        Task caller = Task.Run(() => SingleInstance.TryStart(_directory, isShowcase: false, out _));
+        await Task.Delay(TimeSpan.FromMilliseconds(500)).ConfigureAwait(true);
+        Assert.False(caller.IsCompleted);
+
+        notListening.Dispose();
+        File.Delete(path);
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(5));
+        await AnswerOneAsync(Listen(name), limit.Token).ConfigureAwait(true);
+        await caller.ConfigureAwait(true);
     }
 
     [Fact]
@@ -237,7 +277,12 @@ public sealed class SingleInstanceTests : IDisposable
             }
         }
 
-        NamedPipeServerStream answering = Listen(name);
+        await AnswerOneAsync(Listen(name), limit).ConfigureAwait(false);
+    }
+
+    private static async Task AnswerOneAsync(NamedPipeServerStream answering, CancellationToken limit)
+    {
+        byte[] message = new byte[1];
         await using (answering.ConfigureAwait(false))
         {
             await answering.WaitForConnectionAsync(limit).ConfigureAwait(false);
