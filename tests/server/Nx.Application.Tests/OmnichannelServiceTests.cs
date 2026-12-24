@@ -693,6 +693,73 @@ public sealed class OmnichannelServiceTests
         _ = Assert.Single(_realtime.Conversations);
     }
 
+    private static readonly MemberId s_invited = new(Guid.Parse("01930000-0000-7000-8000-00000000c105"));
+    private static readonly MemberId s_inactiveToo = new(Guid.Parse("01930000-0000-7000-8000-00000000c106"));
+
+    [Theory]
+    [InlineData(MemberStatus.Disabled)]
+    [InlineData(MemberStatus.Invited)]
+    public async Task SetAssignees_PresentInactiveAssignee_IsDroppedAndTheAdditionIsStored(MemberStatus status)
+    {
+        MemberId stale = status == MemberStatus.Invited ? s_invited : s_inactive;
+        OmnichannelService service = await this.CreateWithAssigneesAsync(s_agent, stale).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(Supervisor(), s_conversationId, [s_agent.Value, stale.Value, s_otherAgent.Value]).ConfigureAwait(true));
+
+        Assert.Equal([s_agent.Value, s_otherAgent.Value], await this.AssigneesAsync().ConfigureAwait(true));
+        _ = Assert.Single(_realtime.Conversations);
+    }
+
+    [Fact]
+    public async Task SetAssignees_TwoInactiveAssigneesWithOneRemoved_StoresNeither()
+    {
+        OmnichannelService service = await this.CreateWithAssigneesAsync(s_agent, s_inactive, s_inactiveToo).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(Supervisor(), s_conversationId, [s_agent.Value, s_inactive.Value]).ConfigureAwait(true));
+
+        Assert.Equal([s_agent.Value], await this.AssigneesAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetAssignees_OnlyPresentInactiveAssignees_LeavesTheConversationUnassigned()
+    {
+        OmnichannelService service = await this.CreateWithAssigneesAsync(s_inactive, s_inactiveToo).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(Supervisor(), s_conversationId, [s_inactive.Value, s_inactiveToo.Value]).ConfigureAwait(true));
+
+        Assert.Empty(await this.AssigneesAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetAssignees_BesideAPresentInactiveAssignee_StillRefusesEveryOtherTarget()
+    {
+        OmnichannelService service = await this.CreateWithAssigneesAsync(s_inactive).ConfigureAwait(true);
+        _store.SeedConversation(this.Conversation(s_organizationA, s_otherAccountConversationId, s_accountId, [s_inactiveToo.Value]), "Khách A2");
+        RequestContext supervisor = Supervisor();
+
+        // Present on another conversation only, so new to this one.
+        Assert.Equal(OpStatus.Invalid, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, s_inactiveToo.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, Guid.CreateVersion7()]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, s_outsider.Value]).ConfigureAwait(true));
+
+        Assert.Equal([s_inactive.Value], await this.AssigneesAsync().ConfigureAwait(true));
+        Assert.Empty(_realtime.Conversations);
+    }
+
+    private static RequestContext Supervisor() => Ctx(s_admin, Permissions.OmnichannelConversationAssign);
+
+    private async Task<OmnichannelService> CreateWithAssigneesAsync(params MemberId[] assignees)
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationA, s_invited, MemberStatus.Invited).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organizationA, s_inactiveToo, MemberStatus.Disabled).ConfigureAwait(false);
+        _store.SeedConversation(this.Conversation(s_organizationA, s_conversationId, s_accountId, [.. assignees.Select(static a => a.Value)]), "Khách A");
+        return service;
+    }
+
+    private async Task<IReadOnlyList<Guid>> AssigneesAsync()
+        => (await _store.GetConversationAsync(s_organizationA, s_conversationId).ConfigureAwait(false))!.AssigneeMemberIds;
+
     private static readonly Guid s_otherAccountId = Guid.Parse("01930000-0000-7000-8000-00000000c202");
     private static readonly Guid s_otherAccountConversationId = Guid.Parse("01930000-0000-7000-8000-00000000c302");
 

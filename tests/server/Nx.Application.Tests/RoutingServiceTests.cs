@@ -37,6 +37,8 @@ public sealed class RoutingServiceTests
     private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000e102"));
     private static readonly MemberId s_a3 = new(Guid.Parse("01930000-0000-7000-8000-00000000e103"));
     private static readonly MemberId s_disabled = new(Guid.Parse("01930000-0000-7000-8000-00000000e104"));
+    private static readonly MemberId s_invited = new(Guid.Parse("01930000-0000-7000-8000-00000000e105"));
+    private static readonly MemberId s_disabledToo = new(Guid.Parse("01930000-0000-7000-8000-00000000e106"));
     private static readonly MemberId s_foreign = new(Guid.Parse("01930000-0000-7000-8000-00000000f101"));
     private static readonly Guid s_account = Guid.Parse("01930000-0000-7000-8000-00000000e201");
 
@@ -96,6 +98,74 @@ public sealed class RoutingServiceTests
         Assert.Equal(RoutingMode.RoundRobin, read.Settings.Mode);
         Assert.Equal(5, Assert.Single(read.Agents).Weight);
         _ = Assert.Single(_realtime.RoutingSettingsChanges);
+    }
+
+    [Theory]
+    [InlineData(MemberStatus.Disabled)]
+    [InlineData(MemberStatus.Invited)]
+    public async Task SetSettings_PresentInactiveAgent_IsKeptWithTheSentValuesBesideAnAddition(MemberStatus status)
+    {
+        MemberId stale = status == MemberStatus.Invited ? s_invited : s_disabled;
+        RoutingService service = await this.CreateWithPoolAsync(s_a1, stale).ConfigureAwait(true);
+        RoutingAgent[] sent = [new(stale.Value, 7, 0), new(s_a1.Value, 2, 1), new(s_a2.Value, 3, 2)];
+
+        Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, sent)).ConfigureAwait(true));
+
+        Assert.Equal(sent, await _routing.GetAgentsAsync(s_organization, s_account).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetSettings_TwoInactiveAgentsWithOneRemoved_KeepsOnlyTheOneSent()
+    {
+        RoutingService service = await this.CreateWithPoolAsync(s_disabled, s_disabledToo).ConfigureAwait(true);
+        RoutingAgent[] sent = [new(s_disabled.Value, 4, 0)];
+
+        Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, sent)).ConfigureAwait(true));
+
+        Assert.Equal(sent, await _routing.GetAgentsAsync(s_organization, s_account).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetSettings_OnlyPresentInactiveAgents_AreSaved()
+    {
+        RoutingService service = await this.CreateWithPoolAsync(s_disabled, s_disabledToo).ConfigureAwait(true);
+        RoutingAgent[] sent = [new(s_disabled.Value, 4, 0), new(s_disabledToo.Value, 5, 1)];
+
+        Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.LoadBalanced, sent)).ConfigureAwait(true));
+
+        Assert.Equal(sent, await _routing.GetAgentsAsync(s_organization, s_account).ConfigureAwait(true));
+        Assert.Equal(RoutingMode.LoadBalanced, (await _routing.GetSettingsAsync(s_organization, s_account).ConfigureAwait(true)).Mode);
+    }
+
+    [Fact]
+    public async Task SetSettings_BesideAPresentInactiveAgent_StillRefusesEveryOtherTarget()
+    {
+        RoutingService service = await this.CreateWithPoolAsync(s_disabled).ConfigureAwait(true);
+        RoutingSettings elsewhere = RoutingSettings.CreateDefault(Guid.CreateVersion7());
+        _ = await _routing.SaveSettingsAsync(s_organization, elsewhere, [new RoutingAgent(s_disabledToo.Value, 1, 0)], false, s_admin).ConfigureAwait(true);
+        IReadOnlyList<RoutingAgent> before = await _routing.GetAgentsAsync(s_organization, s_account).ConfigureAwait(true);
+        async Task<OpStatus> AddAsync(Guid member) => await service
+            .SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_disabled.Value, 9, 0), new RoutingAgent(member, 1, 1)]))
+            .ConfigureAwait(true);
+
+        // Present in the pool of another account only, so new to this one.
+        Assert.Equal(OpStatus.Invalid, await AddAsync(s_disabledToo.Value).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await AddAsync(Guid.CreateVersion7()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await AddAsync(s_foreign.Value).ConfigureAwait(true));
+
+        Assert.Equal(before, await _routing.GetAgentsAsync(s_organization, s_account).ConfigureAwait(true));
+        Assert.Empty(_realtime.RoutingSettingsChanges);
+    }
+
+    private async Task<RoutingService> CreateWithPoolAsync(params MemberId[] members)
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_invited, MemberStatus.Invited).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_disabledToo, MemberStatus.Disabled).ConfigureAwait(false);
+        _ = await _routing
+            .SaveSettingsAsync(s_organization, RoutingSettings.CreateDefault(s_account), [.. members.Select(static (m, i) => new RoutingAgent(m.Value, 1, i))], false, s_admin)
+            .ConfigureAwait(false);
+        return service;
     }
 
     [Fact]
