@@ -204,13 +204,13 @@ public sealed class RoomMessageActionServiceTests
     }
 
     [Fact]
-    public async Task EditMessage_InArchivedRoom_ReturnsForbidden()
+    public async Task EditMessage_InArchivedRoom_ReturnsNotFound()
     {
         MessageId id = this.SeedMessage(_archivedRoom, _alice, 1);
 
         OpStatus status = await _service.EditMessageAsync(this.Context(_alice), _archivedRoom, id, "edit");
 
-        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(_notifier.Changed);
     }
 

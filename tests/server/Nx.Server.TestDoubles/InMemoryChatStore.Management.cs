@@ -197,7 +197,8 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? existing))
+            if (this.IsDeletedRoomLocked(organizationId, roomId)
+                || !_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? existing))
             {
                 return Task.FromResult(false);
             }
@@ -223,7 +224,8 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? existing))
+            if (this.IsDeletedRoomLocked(organizationId, roomId)
+                || !_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? existing))
             {
                 return Task.FromResult(HistoryHideOutcome.NotFound);
             }
@@ -252,7 +254,8 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member)
+            if (this.IsDeletedRoomLocked(organizationId, roomId)
+                || !_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member)
                 || !_messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
                 || !msgs.Exists(m => m.Id == messageId))
             {
@@ -352,7 +355,7 @@ public sealed partial class InMemoryChatStore
             List<MessageRecord> all = [];
             foreach (((OrganizationId organization, RoomId room, MemberId member), RoomMemberRecord membership) in _members)
             {
-                if (organization != organizationId || member != memberId || !_messages.TryGetValue((organization, room), out List<MessageRecord>? msgs))
+                if (organization != organizationId || member != memberId || this.IsDeletedRoomLocked(organization, room) || !_messages.TryGetValue((organization, room), out List<MessageRecord>? msgs))
                 {
                     continue;
                 }

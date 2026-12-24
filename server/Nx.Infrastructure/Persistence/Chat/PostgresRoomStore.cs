@@ -57,18 +57,34 @@ public sealed class PostgresRoomStore : IRoomStore
     }
 
     /// <inheritdoc />
-    public async Task<RoomMemberRecord?> GetRoomMemberAsync(
+    public Task<RoomMemberRecord?> GetRoomMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
         CancellationToken ct = default)
+        => this.ReadRoomMemberAsync(RoomMembershipSql.GetRoomMember, organizationId, roomId, memberId, ct);
+
+    /// <inheritdoc />
+    public Task<RoomMemberRecord?> GetLiveRoomMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default)
+        => this.ReadRoomMemberAsync(RoomMembershipSql.GetLiveRoomMember, organizationId, roomId, memberId, ct);
+
+    private async Task<RoomMemberRecord?> ReadRoomMemberAsync(
+        string sql,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
             .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.GetRoomMember);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);

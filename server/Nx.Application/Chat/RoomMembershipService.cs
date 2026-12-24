@@ -115,7 +115,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
         }
 
         RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null || room.Kind == RoomKind.PrivateChannel)
+        if (room is null || room.ArchivedAt is not null || room.Kind == RoomKind.PrivateChannel)
         {
             return OpStatus.NotFound;
         }
@@ -125,7 +125,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Invalid;
         }
 
-        if (room.ArchivedAt is not null || room.ClosedAt is not null)
+        if (room.ClosedAt is not null)
         {
             return OpStatus.Forbidden;
         }

@@ -185,24 +185,24 @@ public sealed class RoomReactionServiceTests
     }
 
     [Fact]
-    public async Task SetReaction_InArchivedRoom_ReturnsForbidden()
+    public async Task SetReaction_InArchivedRoom_ReturnsNotFound()
     {
         MessageId id = this.SeedMessage(_archivedRoom, _alice, 1);
 
         OpStatus status = await _service.SetReactionAsync(this.Context(_alice), _archivedRoom, id, Like);
 
-        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(_notifier.Changed);
     }
 
     [Fact]
-    public async Task RemoveReaction_InArchivedRoom_ReturnsForbidden()
+    public async Task RemoveReaction_InArchivedRoom_ReturnsNotFound()
     {
         MessageId id = this.SeedMessage(_archivedRoom, _alice, 1);
 
         OpStatus status = await _service.RemoveReactionAsync(this.Context(_alice), _archivedRoom, id);
 
-        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(_notifier.Changed);
     }
 

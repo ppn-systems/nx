@@ -1,0 +1,235 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Application.Chat;
+using Nx.Application.Storage;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Contracts.Storage;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Storage;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Storage;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>
+/// Real-PostgreSQL evidence that the statements with no access guard before them leave a deleted room out, run as the
+/// runtime role under row-level security.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
+{
+    private SendPathHarness _db = null!;
+    private PostgresRoomPreferenceStore _preferences = null!;
+    private PostgresConversationLabelStore _labels = null!;
+    private PostgresStorageObjectStore _objects = null!;
+
+    public async Task InitializeAsync()
+    {
+        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _preferences = new PostgresRoomPreferenceStore(_db.Runtime);
+        _labels = new PostgresConversationLabelStore(_db.Runtime);
+        _objects = new PostgresStorageObjectStore(_db.Runtime);
+    }
+
+    public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
+
+    [Fact]
+    public async Task SearchAllRooms_LeavesOutADeletedRoom_EvenWithMoreThanAPageOfNewerHits()
+    {
+        Seeded a = await this.SeedAsync("srcha").ConfigureAwait(true);
+        Seeded b = await this.SeedAsync("srchb").ConfigureAwait(true);
+        PostgresMessageSearchStore search = new(_db.Runtime);
+        for (int i = 0; i < 4; i++)
+        {
+            _ = await this.AppendAsync(a, a.Deleted, $"report newer {i}").ConfigureAwait(true);
+        }
+
+        await this.DeleteAsync(a).ConfigureAwait(true);
+
+        IReadOnlyList<MessageRecord> hits = await search.SearchMessagesAllRoomsAsync(a.Organization, a.Member, "report", null, null, null, 3).ConfigureAwait(true);
+        Assert.Equal([a.LiveMessage], hits.Select(m => m.Id));
+        // The other organization's rooms of the same shape are untouched.
+        IReadOnlyList<MessageRecord> other = await search.SearchMessagesAllRoomsAsync(b.Organization, b.Member, "report", null, null, null, 30).ConfigureAwait(true);
+        Assert.Equal([b.DeletedMessage, b.LiveMessage], other.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task Download_OfAFileOfADeletedRoom_IsRefused()
+    {
+        Seeded a = await this.SeedAsync("dla").ConfigureAwait(true);
+        Seeded b = await this.SeedAsync("dlb").ConfigureAwait(true);
+        StorageObjectId deleted = await this.CommitFileAsync(a, a.Deleted, StorageObjectPurpose.ChatAttachment).ConfigureAwait(true);
+        StorageObjectId avatar = await this.CommitFileAsync(a, a.Deleted, StorageObjectPurpose.RoomAvatar).ConfigureAwait(true);
+        StorageObjectId live = await this.CommitFileAsync(a, a.Live, StorageObjectPurpose.ChatAttachment).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await this.DownloadAsync(a.Organization, a.Member, deleted).ConfigureAwait(true));
+
+        await this.DeleteAsync(a).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, await this.DownloadAsync(a.Organization, a.Member, deleted).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await this.DownloadAsync(a.Organization, a.Member, avatar).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await this.DownloadAsync(a.Organization, a.Member, live).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await this.DownloadAsync(b.Organization, b.Member, live).ConfigureAwait(true));
+        Assert.Null(await _db.Rooms.GetLiveRoomMemberAsync(b.Organization, a.Live, a.Member).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task PreferencesAndHistory_OfADeletedRoom_AreNotWritten()
+    {
+        Seeded a = await this.SeedAsync("pref").ConfigureAwait(true);
+        await this.DeleteAsync(a).ConfigureAwait(true);
+        DateTimeOffset now = _db.Now;
+
+        Assert.False(await _preferences.SetRoomPreferenceAsync(a.Organization, a.Deleted, a.Member, true, now, null, true).ConfigureAwait(true));
+        Assert.False(await _preferences.SetRoomNotifyLevelAsync(a.Organization, a.Deleted, a.Member, NotifyLevel.None).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.NotFound, await _preferences.ClearRoomHistoryAsync(a.Organization, a.Deleted, a.Member, 1).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.NotFound, await _preferences.HideMessageForMemberAsync(a.Organization, a.Deleted, a.Member, a.DeletedMessage, now).ConfigureAwait(true));
+        Assert.Equal(
+            0L,
+            await _db.AdminScalarAsync<long>(
+                "SELECT count(*) FROM room_member WHERE room_id = $1 AND (is_pinned OR is_hidden OR notify_level <> 0 OR cleared_before_seq <> 0)",
+                a.Deleted.Value).ConfigureAwait(true));
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_hidden WHERE room_id = $1", a.Deleted.Value).ConfigureAwait(true));
+
+        // The same writes reach a live room.
+        Assert.True(await _preferences.SetRoomPreferenceAsync(a.Organization, a.Live, a.Member, true, now, null, false).ConfigureAwait(true));
+        Assert.True(await _preferences.SetRoomNotifyLevelAsync(a.Organization, a.Live, a.Member, NotifyLevel.None).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.HideMessageForMemberAsync(a.Organization, a.Live, a.Member, a.LiveMessage, now).ConfigureAwait(true));
+        Assert.Equal(HistoryHideOutcome.Changed, await _preferences.ClearRoomHistoryAsync(a.Organization, a.Live, a.Member, 1).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task LabelsAndRoomBinding_LeaveOutADeletedRoom()
+    {
+        Seeded a = await this.SeedAsync("lbla").ConfigureAwait(true);
+        LabelId label = LabelId.NewVersion7();
+        ConversationLabelRecord record = new()
+        {
+            OrganizationId = a.Organization,
+            MemberId = a.Member,
+            Id = label,
+            Name = "work",
+            RoomIds = [a.Live, a.Deleted],
+            UpdatedAt = _db.Now,
+        };
+        Assert.Equal(OpStatus.Ok, (await _labels.UpsertMemberLabelAsync(record, isCreate: true).ConfigureAwait(true)).Status);
+
+        await this.DeleteAsync(a).ConfigureAwait(true);
+
+        Assert.Equal([a.Live], Assert.Single(await _labels.ListMemberLabelsAsync(a.Organization, a.Member).ConfigureAwait(true)).RoomIds);
+        Assert.Equal(OpStatus.NotFound, await _labels.SetRoomMemberLabelsAsync(a.Organization, a.Member, a.Deleted, [label]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await _labels.SetRoomMemberLabelsAsync(a.Organization, a.Member, a.Live, [label]).ConfigureAwait(true));
+        Assert.Equal([a.Live], await _db.Rooms.ListActiveMemberRoomIdsAsync(a.Organization, a.Member).ConfigureAwait(true));
+
+        // Saving the label again drops the deleted room.
+        Assert.Equal(OpStatus.Ok, (await _labels.UpsertMemberLabelAsync(record, isCreate: false).ConfigureAwait(true)).Status);
+        List<object?[]> rows = await _db.AdminRowsAsync("SELECT room_id FROM conversation_room_label WHERE label_id = $1", label.Value).ConfigureAwait(true);
+        Assert.Equal([a.Live.Value], rows.Select(row => (Guid)row[0]!));
+    }
+
+    [Fact]
+    public async Task Guard_AnswersNotFoundFromTheStoredRoom_AndOverseeStillReadsIt()
+    {
+        Seeded a = await this.SeedAsync("guard").ConfigureAwait(true);
+        RequestContext context = _db.Context(a.Organization, a.Member);
+        Assert.Equal(OpStatus.Ok, (await CallerRoomAccessGuard.RequireRoomMemberAsync(_db.RoomAccess, context, a.Deleted).ConfigureAwait(true)).Status);
+
+        await this.DeleteAsync(a).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, (await CallerRoomAccessGuard.RequireRoomMemberAsync(_db.RoomAccess, context, a.Deleted).ConfigureAwait(true)).Status);
+        OverseeReadOutcome oversee = await new PostgresRoomOverseeStore(_db.Runtime)
+            .ReadOverseeHistoryAsync(a.Organization, a.Outsider, a.Deleted, long.MaxValue, 50, _db.Now)
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, oversee.Status);
+        Assert.Equal([a.DeletedMessage], oversee.Messages.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task ClosedRoom_StillSearchesAndDownloads()
+    {
+        Seeded a = await this.SeedAsync("closed").ConfigureAwait(true);
+        StorageObjectId file = await this.CommitFileAsync(a, a.Live, StorageObjectPurpose.ChatAttachment).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE room SET closed_at = now() WHERE id = '{a.Live.Value}'").ConfigureAwait(true);
+
+        IReadOnlyList<MessageRecord> hits = await new PostgresMessageSearchStore(_db.Runtime)
+            .SearchMessagesAllRoomsAsync(a.Organization, a.Member, "report", null, null, null, 30)
+            .ConfigureAwait(true);
+        Assert.Contains(hits, m => m.Id == a.LiveMessage);
+        Assert.Equal(OpStatus.Ok, await this.DownloadAsync(a.Organization, a.Member, file).ConfigureAwait(true));
+        Assert.Equal([a.Live, a.Deleted], (await _db.Rooms.ListActiveMemberRoomIdsAsync(a.Organization, a.Member).ConfigureAwait(true)).Order(Comparer<RoomId>.Create((x, y) => x.Value.CompareTo(y.Value))));
+    }
+
+    private sealed record Seeded(OrganizationId Organization, MemberId Owner, MemberId Member, MemberId Outsider, RoomId Live, MessageId LiveMessage, RoomId Deleted, MessageId DeletedMessage);
+
+    // Two public channels with the same two members and one hit each, and one outsider; the one named Deleted is deleted by the test.
+    private async Task<Seeded> SeedAsync(string slug)
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync(slug, 3).ConfigureAwait(true);
+        RoomId live = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
+        RoomId deleted = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
+        Seeded seeded = new(organization, members[0], members[1], members[2], live, default, deleted, default);
+        MessageId liveMessage = await this.AppendAsync(seeded, live, "report live").ConfigureAwait(true);
+        MessageId deletedMessage = await this.AppendAsync(seeded, deleted, "report deleted").ConfigureAwait(true);
+        return seeded with { LiveMessage = liveMessage, DeletedMessage = deletedMessage };
+    }
+
+    private async Task<MessageId> AppendAsync(Seeded seeded, RoomId room, string body)
+    {
+        ChatStoreAppendResult result = await _db.Timeline
+            .AppendMessageAsync(seeded.Organization, _db.Request(room, seeded.Owner, body: body))
+            .ConfigureAwait(true);
+        Assert.Equal(ChatStoreAppendStatus.Appended, result.Status);
+        return result.Message!.Id;
+    }
+
+    private async Task DeleteAsync(Seeded seeded)
+        => Assert.NotEmpty(await _db.Moderation.DeleteRoomAsync(seeded.Organization, seeded.Deleted, _db.Now).ConfigureAwait(true));
+
+    private async Task<StorageObjectId> CommitFileAsync(Seeded seeded, RoomId room, StorageObjectPurpose purpose)
+    {
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        await _objects.CreatePendingObjectAsync(seeded.Organization, new StorageObjectRecord
+        {
+            OrganizationId = seeded.Organization,
+            Id = id,
+            UploaderId = seeded.Owner,
+            RoomId = room,
+            Purpose = purpose,
+            ObjectKey = $"key/{id.Value:N}",
+            OriginalFileName = "a.png",
+            ContentType = "image/png",
+            SizeBytes = 3,
+            Status = StorageObjectStatus.Pending,
+            CreatedAt = _db.Now,
+        }).ConfigureAwait(true);
+        Assert.True(await _objects.CommitObjectAsync(seeded.Organization, id, seeded.Owner, _db.Now).ConfigureAwait(true));
+        return id;
+    }
+
+    private async Task<OpStatus> DownloadAsync(OrganizationId organization, MemberId member, StorageObjectId id)
+    {
+        StorageService service = new(
+            _objects,
+            _db.Rooms,
+            _db.RoomAccess,
+            new PostgresMemberDirectory(_db.Runtime),
+            new HmacKeccakStorageTicketSigner("deleted-room-test-storage-secret-2026"),
+            TimeProvider.System,
+            "http://127.0.0.1:8080",
+            TestDependencies.MediaAccess(),
+            null,
+            TestDependencies.Quota());
+        return (await service.RequestDownloadAsync(_db.Context(organization, member), id).ConfigureAwait(true)).Status;
+    }
+}

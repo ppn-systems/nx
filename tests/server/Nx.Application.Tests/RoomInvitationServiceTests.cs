@@ -66,11 +66,11 @@ public sealed class RoomInvitationServiceTests
     }
 
     [Fact]
-    public async Task Send_ArchivedRoom_ReturnsForbidden()
+    public async Task Send_ArchivedRoom_ReturnsNotFound()
     {
         Fixture f = await Fixture.CreateAsync();
 
-        Assert.Equal(OpStatus.Forbidden, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomArchived, s_carol).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomArchived, s_carol).ConfigureAwait(true));
     }
 
     [Fact]

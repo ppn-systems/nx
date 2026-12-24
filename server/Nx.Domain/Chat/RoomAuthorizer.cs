@@ -147,7 +147,7 @@ public static class RoomAuthorizer
             return OpStatus.Invalid;
         }
 
-        if (room.ArchivedAt is not null || room.ClosedAt is not null)
+        if (room.ClosedAt is not null)
         {
             return OpStatus.Forbidden;
         }
