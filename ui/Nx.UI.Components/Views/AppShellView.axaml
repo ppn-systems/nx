@@ -47,6 +47,8 @@
                 </Border>
                 <Button Grid.Column="2"
                         Command="{Binding Toast.OpenCommand}"
+                        AutomationProperties.Name="{Binding Toast.AccessibleName}"
+                        AutomationProperties.LiveSetting="Polite"
                         Background="Transparent"
                         BorderThickness="0"
                         Padding="0"

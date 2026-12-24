@@ -49,11 +49,16 @@ public sealed partial class NotificationToastViewModel : ObservableObject
 
     /// <summary>Title displayed in the active in-app toast banner.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     public partial string Title { get; set; } = string.Empty;
 
     /// <summary>Subtitle displayed in the active in-app toast banner.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     public partial string Subtitle { get; set; } = string.Empty;
+
+    /// <summary>What a screen reader says for the toast: its title and subtitle.</summary>
+    public string AccessibleName => this.Title + ". " + this.Subtitle;
 
     /// <summary>True while the toast shows the standing notice, whose text is wrapped and never cut.</summary>
     [ObservableProperty]
@@ -119,6 +124,33 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     {
         _standing = new StandingNotice(title, subtitle, isPinned, open, closed);
         this.PresentStanding(_standing);
+    }
+
+    /// <summary>Words the standing notice anew, without bringing it over a toast that covers it.</summary>
+    /// <param name="title">Toast title.</param>
+    /// <param name="subtitle">Toast subtitle.</param>
+    internal void RewordStanding(string title, string subtitle)
+    {
+        if (_standing is null)
+        {
+            return;
+        }
+
+        _standing = _standing with { Title = title, Subtitle = subtitle };
+        if (this.IsStandingNotice)
+        {
+            this.PresentStanding(_standing);
+        }
+    }
+
+    /// <summary>Hides whatever toast is up, but never the standing notice, which only its user takes away.</summary>
+    internal void HideAllButStanding()
+    {
+        if (!this.IsStandingNotice)
+        {
+            this.IsVisible = false;
+            this.RestoreStanding();
+        }
     }
 
     /// <summary>Takes the standing notice away, if there is one.</summary>

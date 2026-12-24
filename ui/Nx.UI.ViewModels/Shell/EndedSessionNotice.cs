@@ -67,6 +67,20 @@ internal sealed class EndedSessionNotice
         }
     }
 
+    /// <summary>Words the notice in the language now chosen.</summary>
+    public void Relocalize()
+    {
+        if (this.IsUp)
+        {
+            (string title, string subtitle) = this.Word();
+            _toast.RewordStanding(title, subtitle);
+        }
+    }
+
+    private (string Title, string Subtitle) Word()
+        => (_loc.Get("SessionEndedTitle"),
+            _loc.Format("SessionEndedToastSubtitleFormat", string.Join(", ", _ended.Select(static ended => ended.OrganizationName))));
+
     private static bool IsOf(Ended ended, string scopeKey)
         => string.Equals(ended.Account.ScopeKey, scopeKey, StringComparison.Ordinal);
 
@@ -74,9 +88,10 @@ internal sealed class EndedSessionNotice
     {
         // The account the user was looking at is the one to sign in to first.
         ServerAccountDescriptor target = (_ended.Find(static ended => ended.WasOnScreen) ?? _ended[0]).Account;
+        (string title, string subtitle) = this.Word();
         _toast.ShowStanding(
-            _loc.Get("SessionEndedTitle"),
-            _loc.Format("SessionEndedToastSubtitleFormat", string.Join(", ", _ended.Select(static ended => ended.OrganizationName))),
+            title,
+            subtitle,
             _ended.Exists(static ended => ended.WasOnScreen),
             () =>
             {

@@ -657,7 +657,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
                 this.Settings.Close();
             }
 
-            if (anotherRemains || _endedSessions.IsUp)
+            // A newer sign-in of the account that is still loading has taken it over.
+            if ((anotherRemains || _endedSessions.IsUp) && !_scopes.Contains(scopeKey))
             {
                 _endedSessions.Add(ended.Account, ended.OrganizationName, removed.WasActive);
             }
@@ -668,8 +669,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _scopes.RebuildServerRail(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty);
             _scopes.RefreshRailBadges();
 
-            // A sign-in or restore the server ended before it was shown: say so on the screen that is still up.
-            if (endedByServer && removed.WasLoading && this.IsShowingChooseServer)
+            // A sign-in or restore the server ended before it was shown: say so on the screen that is still up. So too for
+            // the last account, ended while the sign-out of the shown one still waits: that screen comes next.
+            if (endedByServer && (removed.NextScopeKey is null || (removed.WasLoading && this.IsShowingChooseServer)))
             {
                 this.ChooseServer.ShowSessionEndedNotice();
             }
@@ -678,7 +680,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.ActiveWorkspace = null;
-        this.IsWorkspaceLocked = false;
+
+        // Whoever locked the app did not unlock it: the account that takes an ended one's place stays behind the lock.
+        this.IsWorkspaceLocked = this.IsWorkspaceLocked && endedByServer && removed.NextScopeKey is not null;
         if (removed.NextScopeKey is { } nextScopeKey)
         {
             _scopes.RebuildServerRail(nextScopeKey);
@@ -689,13 +693,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _scopes.ClearServerRail();
             this.ChooseServer.CanCancel = false;
             UserPreferences prefs = this.Settings.ToPreferences();
+
+            // Cleared first, remembered or not: a pinned server or a typed password on the screen is another account's.
+            this.ChooseServer.ClearRememberedAccount();
             if (prefs.RememberLastSignIn)
             {
                 this.ChooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
-            }
-            else
-            {
-                this.ChooseServer.ClearRememberedAccount();
             }
 
             this.IsShowingChooseServer = true;
@@ -925,7 +928,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         => _showcaseSessionFactory is null ? Task.CompletedTask : this.AttachSessionAsync(_showcaseSessionFactory());
 
     private void OnLocaleChanged()
-        => this.OnPropertyChanged(nameof(this.LocaleDisplayName));
+    {
+        this.OnPropertyChanged(nameof(this.LocaleDisplayName));
+        _endedSessions.Relocalize();
+    }
 
     private void OnOwnProfileUpdated(MemberProfileModel profile)
     {

@@ -2,10 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
@@ -16,6 +18,7 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Core.Services;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
@@ -29,6 +32,14 @@ namespace Nx.UI.Tests.Shell;
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]
 public sealed class EndedSessionNoticeTests
 {
+    /// <summary>What a held probe answers.</summary>
+    public enum Probe
+    {
+        Pinned,
+        AsksForTrust,
+        Fails,
+    }
+
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
     private readonly INotificationService _sound = Substitute.For<INotificationService>();
     private readonly IServerConnectionGateway _gateway = Substitute.For<IServerConnectionGateway>();
@@ -448,6 +459,277 @@ public sealed class EndedSessionNoticeTests
         }
     }
 
+    [Theory]
+    [InlineData(Probe.Pinned)]
+    [InlineData(Probe.AsksForTrust)]
+    [InlineData(Probe.Fails)]
+    public async Task AProbeThatReturnsAfterTheNoticeWasClicked_ChangesNothing(Probe answer)
+    {
+        TaskCompletionSource<ServerConnectionOutcome> held = new();
+        _ = _gateway.ProbeServerAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(held.Task);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            shell.ShowAddServerCommand.Execute(null);
+            shell.ChooseServer.ServerUrlInput = "other.example.test";
+            Task probe = shell.ChooseServer.ProbeServerCommand.ExecuteAsync(null);
+            End(_alpha.Session);
+
+            await shell.Toast.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            // Busy until the old call returns, and free after it.
+            Assert.True(shell.ChooseServer.IsBusy);
+            PinnedServerEndpoint other = this.OtherServer();
+            bool pinned = answer == Probe.Pinned;
+            held.SetResult(new ServerConnectionOutcome(
+                pinned,
+                pinned ? ServerProbeStatus.TrustedPinned : ServerProbeStatus.TofuConfirmationRequired,
+                pinned ? other : null,
+                answer == Probe.AsksForTrust ? other : null));
+            await probe.ConfigureAwait(true);
+
+            this.AssertFormOfAlpha(shell);
+        }
+    }
+
+    [Fact]
+    public async Task AKeyConfirmationThatReturnsAfterTheNoticeWasClicked_ChangesNothing()
+    {
+        PinnedServerEndpoint other = this.OtherServer();
+        TaskCompletionSource<PinnedServerEndpoint> held = new();
+        _ = _gateway.ProbeServerAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ServerConnectionOutcome(false, ServerProbeStatus.TofuConfirmationRequired, null, other)));
+        _ = _gateway.TrustAndPinHostAsync(other, Arg.Any<CancellationToken>()).Returns(held.Task);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            shell.ShowAddServerCommand.Execute(null);
+            await shell.ChooseServer.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Task confirm = shell.ChooseServer.AcceptTofuCommand.ExecuteAsync(null);
+            End(_alpha.Session);
+            await shell.Toast.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            held.SetResult(other);
+            await confirm.ConfigureAwait(true);
+
+            this.AssertFormOfAlpha(shell);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task ASignInThatReturnsAfterTheNoticeWasClicked_LeavesTheNewForm(bool succeeds, bool remember)
+    {
+        DesktopAccount late = Account("scope-late", "Late", 6);
+        TaskCompletionSource<PasswordSignInOutcome> held = new();
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            shell.Settings.RememberLastSignIn = remember;
+            Task signIn = this.SignInAsync(shell, late.Session, held);
+            End(_alpha.Session);
+            await shell.Toast.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            shell.ChooseServer.PasswordInput = "typed-for-alpha";
+
+            held.SetResult(succeeds
+                ? new PasswordSignInOutcome(true, IdentityAuthFailure.None, late.Session)
+                : new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidCredentials, null));
+            await signIn.ConfigureAwait(true);
+
+            Assert.Equal("typed-for-alpha", shell.ChooseServer.PasswordInput);
+            Assert.False(shell.ChooseServer.IsBusy);
+            Assert.Null(shell.ChooseServer.PinnedServer);
+            Assert.Equal(shell.L.SessionEndedTitle, shell.ChooseServer.ErrorTitle);
+            Assert.Equal(succeeds ? "scope-late" : "scope-beta", shell.ActiveWorkspace?.Account.ScopeKey);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheLastAccountEnding_LeavesNothingOfAnotherServerOnTheForm(bool remember)
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _alpha).ConfigureAwait(true);
+            shell.Settings.RememberLastSignIn = remember;
+            shell.ShowAddServerCommand.Execute(null);
+            shell.ChooseServer.PinnedServer = this.OtherServer();
+            shell.ChooseServer.PasswordInput = "typed-for-another";
+
+            End(_alpha.Session);
+
+            Assert.Null(shell.ChooseServer.PinnedServer);
+            Assert.Equal(string.Empty, shell.ChooseServer.PasswordInput);
+            Assert.Equal(remember ? "alpha@example.test" : string.Empty, shell.ChooseServer.EmailInput);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APreferenceChange_LeavesThePinnedNotice(bool turnedOffAfterwards)
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            shell.Settings.EnableNotifications = turnedOffAfterwards;
+            End(_alpha.Session);
+
+            if (turnedOffAfterwards)
+            {
+                shell.Settings.EnableNotifications = false;
+            }
+            else
+            {
+                shell.Settings.Theme = ThemePreference.Light;
+            }
+
+            AssertNotice(shell, "Alpha");
+        }
+    }
+
+    [Fact]
+    public async Task APreferenceChange_WithNotificationsOff_ClosesTheToastOverTheNotice()
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            End(_alpha.Session);
+            shell.NotifyFileRejected("quá lớn");
+
+            shell.Settings.EnableNotifications = false;
+
+            AssertNotice(shell, "Alpha");
+        }
+    }
+
+    [Fact]
+    public async Task ALockedApp_StaysLockedOnTheAccountThatTakesTheEndedOnesPlace()
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            shell.IsWorkspaceLocked = true;
+
+            End(_alpha.Session);
+
+            Assert.True(shell.IsWorkspaceLocked);
+            Assert.Equal("scope-beta", shell.ActiveWorkspace?.Account.ScopeKey);
+            shell.UnlockWorkspaceCommand.Execute(null);
+            AssertNotice(shell, "Alpha");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALockedApp_IsUnlockedByTheUsersSignOut_AndByTheLastAccountEnding(bool signOut)
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, signOut ? [_beta, _alpha] : [_alpha]).ConfigureAwait(true);
+            shell.IsWorkspaceLocked = true;
+
+            if (signOut)
+            {
+                await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+            else
+            {
+                End(_alpha.Session);
+            }
+
+            Assert.False(shell.IsWorkspaceLocked);
+        }
+    }
+
+    [Fact]
+    public async Task AnAccountBeingTakenOverByASignInStillLoading_IsNotNamed()
+    {
+        TaskCompletionSource closing = new();
+        TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> loading = new();
+#pragma warning disable CA2012 // NSubstitute only; each call hands out its own ValueTask.
+        _ = _alpha.Session.DisposeAsync().Returns(_ => new ValueTask(closing.Task));
+#pragma warning restore CA2012
+        DesktopAccount newer = Account("scope-alpha", "Alpha", 1);
+        _ = newer.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(loading.Task);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            End(_alpha.Session);
+            Task attach = shell.AttachSessionAsync(newer.Session);
+
+            closing.SetResult();
+
+            Assert.False(attach.IsCompleted);
+            Assert.False(shell.Toast.IsVisible);
+            loading.SetResult([]);
+            await attach.ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task TheOtherAccountEndingWhileTheUserSignsOut_IsSaidOnTheSignInScreen()
+    {
+        TaskCompletionSource signingOut = new();
+        _ = ((ISessionConnectionWorkspaceSession)_alpha.Session).SignOutAsync(Arg.Any<CancellationToken>()).Returns(signingOut.Task);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            Task signOut = shell.SignOutActiveScopeCommand.ExecuteAsync(null);
+
+            End(_beta.Session);
+            signingOut.SetResult();
+            await signOut.ConfigureAwait(true);
+
+            Assert.True(shell.IsShowingChooseServer);
+            Assert.Null(shell.ActiveWorkspace);
+            Assert.Equal(shell.L.SessionEndedTitle, shell.ChooseServer.ErrorTitle);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AChangeOfLanguage_WordsTheNoticeAnew(bool covered)
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await AttachAsync(shell, _beta, _alpha).ConfigureAwait(true);
+            End(_alpha.Session);
+            string vietnamese = shell.Toast.Subtitle;
+            if (covered)
+            {
+                shell.NotifyFileRejected("quá lớn");
+            }
+
+            shell.ToggleLocaleCommand.Execute(null);
+
+            if (covered)
+            {
+                Assert.False(shell.Toast.IsStandingNotice);
+                shell.Toast.Dismiss();
+            }
+
+            Assert.NotEqual(vietnamese, shell.Toast.Subtitle);
+            AssertNotice(shell, "Alpha");
+        }
+    }
+
     [Fact]
     public async Task ALongOrganizationName_IsWrappedInTheToast_NotCut()
     {
@@ -473,6 +755,10 @@ public sealed class EndedSessionNoticeTests
                     Assert.True(subtitle.TextLayout.TextLines.Count > 1);
                     Assert.DoesNotContain(subtitle.TextLayout.TextLines, line => line.HasCollapsed);
                     Assert.InRange(subtitle.Bounds.Width, 1, 360);
+
+                    Button toast = subtitle.FindAncestorOfType<Button>()!;
+                    Assert.Equal(shell.Toast.Title + ". " + shell.Toast.Subtitle, AutomationProperties.GetName(toast));
+                    Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(toast));
 
                     // Any other toast keeps its single line.
                     shell.Toast.Dismiss();
@@ -546,13 +832,16 @@ public sealed class EndedSessionNoticeTests
         }
     }
 
-    private async Task SignInAsync(AppShellViewModel shell, IWorkspaceSession session)
+    private async Task SignInAsync(
+        AppShellViewModel shell,
+        IWorkspaceSession session,
+        TaskCompletionSource<PasswordSignInOutcome>? held = null)
     {
         PinnedServerEndpoint server = _alpha.Session.Account.Server;
         _ = _gateway.ProbeServerAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new ServerConnectionOutcome(true, ServerProbeStatus.TrustedPinned, server, null)));
         _ = _gateway.SignInWithPasswordAsync(server, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new PasswordSignInOutcome(true, IdentityAuthFailure.None, session)));
+            .Returns(held?.Task ?? Task.FromResult(new PasswordSignInOutcome(true, IdentityAuthFailure.None, session)));
         shell.ShowAddServerCommand.Execute(null);
         shell.ChooseServer.ServerUrlInput = "chat.example.test";
         await shell.ChooseServer.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -560,6 +849,19 @@ public sealed class EndedSessionNoticeTests
         shell.ChooseServer.EmailInput = "member@example.test";
         shell.ChooseServer.PasswordInput = "temporary-password";
         await shell.ChooseServer.SignInPasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+    }
+
+    private PinnedServerEndpoint OtherServer()
+        => _alpha.Session.Account.Server with { HostKey = "other.example.test:443" };
+
+    private void AssertFormOfAlpha(AppShellViewModel shell)
+    {
+        Assert.Equal("chat.example.test", shell.ChooseServer.ServerUrlInput);
+        Assert.Equal("alpha@example.test", shell.ChooseServer.EmailInput);
+        Assert.Null(shell.ChooseServer.PinnedServer);
+        Assert.Null(shell.ChooseServer.PendingTofuServer);
+        Assert.Equal(shell.L.SessionEndedMessage, shell.ChooseServer.ErrorMessage);
+        Assert.False(shell.ChooseServer.IsBusy);
     }
 
     private AppShellViewModel CreateShell()

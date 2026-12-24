@@ -26,6 +26,9 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     private readonly Func<Task>? _onShowcaseRequested;
     private readonly Action _onCancelRequested;
 
+    // Counts the times the form was cleared: what still runs for an earlier form changes nothing on the screen.
+    private int _form;
+
     /// <summary>Initializes a new <see cref="ChooseServerViewModel"/>.</summary>
     public ChooseServerViewModel(
         IServerConnectionGateway gateway,
@@ -167,12 +170,18 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         this.PinnedServer = null;
         this.PendingTofuServer = null;
 
+        int form = _form;
         this.IsBusy = true;
         try
         {
             ServerConnectionOutcome outcome = await _gateway
                 .ProbeServerAsync(this.ServerUrlInput, ct)
                 .ConfigureAwait(true);
+
+            if (form != _form)
+            {
+                return;
+            }
 
             if (outcome.Succeeded && outcome.PinnedServer is not null)
             {
@@ -207,6 +216,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         }
 
         PinnedServerEndpoint pending = this.PendingTofuServer;
+        int form = _form;
         this.IsBusy = true;
         try
         {
@@ -214,8 +224,11 @@ public sealed partial class ChooseServerViewModel : ObservableObject
                 .TrustAndPinHostAsync(pending, ct)
                 .ConfigureAwait(true);
 
-            this.PendingTofuServer = null;
-            this.PinnedServer = pinned;
+            if (form == _form)
+            {
+                this.PendingTofuServer = null;
+                this.PinnedServer = pinned;
+            }
         }
         finally
         {
@@ -241,6 +254,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         }
 
         this.ClearError();
+        int form = _form;
         this.IsBusy = true;
         try
         {
@@ -255,8 +269,18 @@ public sealed partial class ChooseServerViewModel : ObservableObject
 
             if (outcome.Succeeded && outcome.Session is not null)
             {
-                this.PasswordInput = string.Empty;
+                // A late success still signs in; a password typed since belongs to another form.
+                if (form == _form)
+                {
+                    this.PasswordInput = string.Empty;
+                }
+
                 await _onSessionSignedIn(outcome.Session).ConfigureAwait(true);
+                return;
+            }
+
+            if (form != _form)
+            {
                 return;
             }
 
@@ -302,6 +326,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Clears remembered onboarding inputs and pending credentials.</summary>
     public void ClearRememberedAccount()
     {
+        _form++;
         this.ServerUrlInput = string.Empty;
         this.OrganizationSlugInput = string.Empty;
         this.EmailInput = string.Empty;
