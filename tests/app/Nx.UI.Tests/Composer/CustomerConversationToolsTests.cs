@@ -1,0 +1,163 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Omnichannel;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Xunit;
+
+namespace Nx.UI.Tests.Composer;
+
+/// <summary>A customer conversation offers no internal-chat tool and receives no colleague's contact card.</summary>
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles hold no unmanaged resources; the view model is disposed via await using.")]
+public sealed class CustomerConversationToolsTests
+{
+    private static readonly Guid s_group = Guid.Parse("01930000-0000-7000-8000-00000000fb01");
+    private static readonly Guid s_colleague = Guid.Parse("01930000-0000-7000-8000-00000000fb02");
+
+    private static IWorkspaceSession CreateSession()
+    {
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(new HashSet<string>
+        {
+            "omnichannel.conversation.read",
+            "omnichannel.conversation.handle",
+            "omnichannel.note.write",
+        }));
+        IReadOnlyList<ConversationRoomItem> rooms =
+        [
+            new ConversationRoomItem
+            {
+                RoomId = ChannelVmFixture.Room,
+                Section = WorkspaceSection.Omnichannel,
+                Kind = ConversationKind.ExternalCustomer,
+                ExternalChannel = ChannelKind.ZaloPersonal,
+                Title = "Lan",
+                ChannelContactId = ChannelVmFixture.Contact,
+                LastSeq = 1,
+                LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
+            },
+            new ConversationRoomItem
+            {
+                RoomId = s_group,
+                Section = WorkspaceSection.InternalChat,
+                Kind = ConversationKind.PrivateChannel,
+                Title = "Nhóm A",
+                MyRole = RoomMemberRole.Owner,
+                MemberPermissions = RoomMemberPermissions.All,
+                LastSeq = 1,
+                LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero),
+            },
+        ];
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
+        _ = session.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>([]));
+        DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Anna", RoleLabel = "anna@truong.example" }]);
+        _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!)
+            .ReturnsForAnyArgs(call => Task.FromResult(new ChatMessageItem
+            {
+                MessageId = Guid.NewGuid(),
+                RoomId = call.ArgAt<Guid>(0),
+                RoomSeq = 2,
+                SenderId = ChannelSessionFixture.Me,
+                SenderName = "Tôi",
+                ClientMessageId = call.ArgAt<Guid>(1),
+                Body = call.ArgAt<string>(2),
+                IsMine = true,
+                DeliveryState = MessageDeliveryState.Sent,
+            }));
+        return session;
+    }
+
+    private static async Task OpenAllAsync(MessageComposerViewModel composer)
+    {
+        composer.OpenCreatePollCommand.Execute(null);
+        composer.QuickBoardModal.OpenReminderCommand.Execute(null);
+        composer.QuickBoardModal.OpenNoteCommand.Execute(null);
+        await composer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task OpenCommands_InACustomerConversation_OpenOnlyTheContactCardOfAnInternalNote()
+    {
+        IWorkspaceSession session = CreateSession();
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            MessageComposerViewModel composer = vm.MessageComposer;
+
+            await OpenAllAsync(composer).ConfigureAwait(true);
+
+            Assert.False(composer.PollModal.IsOpen);
+            Assert.False(composer.QuickBoardModal.IsOpen);
+            Assert.False(composer.SendContactModal.IsOpen);
+            _ = await session.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
+
+            composer.SetInternalNoteModeCommand.Execute(null);
+            await OpenAllAsync(composer).ConfigureAwait(true);
+
+            Assert.False(composer.PollModal.IsOpen);
+            Assert.False(composer.QuickBoardModal.IsOpen);
+            Assert.True(composer.SendContactModal.IsOpen);
+            await composer.SendContactModal.Candidates.Single().StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            object?[] sent = Assert.Single(
+                session.ReceivedCalls(),
+                static c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.SendMessageAsync)).GetArguments();
+            Assert.Equal(ChannelVmFixture.Room, sent[0]);
+            Assert.Equal(true, sent[4]);
+        }
+    }
+
+    [Fact]
+    public async Task OpenCommands_InAnInternalRoom_OpenAllFour()
+    {
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(CreateSession(), new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.SelectRoomAsync(s_group).ConfigureAwait(true);
+            MessageComposerViewModel composer = vm.MessageComposer;
+
+            composer.OpenCreatePollCommand.Execute(null);
+            Assert.True(composer.PollModal.IsOpen);
+            composer.QuickBoardModal.OpenReminderCommand.Execute(null);
+            Assert.True(composer.QuickBoardModal.IsOpen);
+            composer.QuickBoardModal.CloseCommand.Execute(null);
+            composer.QuickBoardModal.OpenNoteCommand.Execute(null);
+            Assert.True(composer.QuickBoardModal.IsOpen);
+            await composer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(composer.SendContactModal.IsOpen);
+        }
+    }
+
+    [Fact]
+    public async Task BoardForm_InACustomerConversation_StoresNothing()
+    {
+        IWorkspaceSession session = CreateSession();
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.Room.Board.NewItemTitle = "Nhắc";
+
+            await vm.Room.Board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.DidNotReceiveWithAnyArgs().UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ConfigureAwait(true);
+        }
+    }
+}

@@ -12,14 +12,12 @@ using NSubstitute;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
-using Nx.UI.Tests.Omnichannel;
+using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -41,49 +39,6 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
 
     private static ConversationListItemViewModel[] Groups(WorkspaceViewModel vm)
         => [.. vm.ConversationList.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
-
-    private static IWorkspaceSession CreateBlockedSession(bool sendUnavailable)
-    {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(
-            new HashSet<string> { "omnichannel.conversation.read", "omnichannel.conversation.handle", "omnichannel.note.write" }));
-        ConversationRoomItem room = new()
-        {
-            RoomId = ChannelVmFixture.Room,
-            Section = WorkspaceSection.Omnichannel,
-            Kind = ConversationKind.ExternalCustomer,
-            ExternalChannel = ChannelKind.ZaloPersonal,
-            Title = "Lan",
-            ChannelContactId = ChannelVmFixture.Contact,
-            ChannelAccountId = Guid.Parse("01930000-0000-7000-8000-00000000e601"),
-            IsExternalSendUnavailable = sendUnavailable,
-            LastSeq = 1,
-            LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
-        };
-        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
-        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
-        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
-        _ = session.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>([]));
-        _ = session.UpsertRoomBoardItemAsync(
-                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<RoomBoardItemKind>(), Arg.Any<string>(), Arg.Any<string>(),
-                Arg.Any<DateTimeOffset?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((
-                OpStatus.Ok,
-                new RoomBoardEntryItem { ItemId = Guid.NewGuid(), RoomId = ChannelVmFixture.Room, AuthorId = Guid.NewGuid(), AuthorName = "A", Title = "t" })));
-        _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult(new ChatMessageItem
-            {
-                MessageId = Guid.NewGuid(),
-                RoomId = call.ArgAt<Guid>(0),
-                RoomSeq = 2,
-                SenderId = Guid.NewGuid(),
-                SenderName = "Tôi",
-                ClientMessageId = call.ArgAt<Guid>(1),
-                Body = call.ArgAt<string>(2),
-                IsMine = true,
-                DeliveryState = MessageDeliveryState.Sent,
-            }));
-        return session;
-    }
 
     private static async Task RunShowcaseAsync(Func<WorkspaceViewModel, ShowcaseWorkspaceSession, LocalizationService, Task> body)
     {
@@ -112,27 +67,59 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     [Fact]
     public async Task QuickBoardModal_Confirm_PostsTheSummaryThroughTheFacadeSendGuard()
     {
-        IWorkspaceSession session = CreateBlockedSession(sendUnavailable: true);
-        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+        IWorkspaceSession session = scene.Session;
+        bool takeTheRightWhileStoring = false;
+        _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
+            .ReturnsForAnyArgs(_ =>
+            {
+                if (takeTheRightWhileStoring)
+                {
+                    scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
+                }
+
+                return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((
+                    OpStatus.Ok,
+                    new RoomBoardEntryItem { ItemId = Guid.NewGuid(), RoomId = PostingRestrictionScene.RoomId, AuthorId = Guid.NewGuid(), AuthorName = "A", Title = "t" }));
+            });
+        _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!)
+            .ReturnsForAnyArgs(call => Task.FromResult(new ChatMessageItem
+            {
+                MessageId = Guid.NewGuid(),
+                RoomId = call.ArgAt<Guid>(0),
+                RoomSeq = 2,
+                SenderId = Guid.NewGuid(),
+                SenderName = "Tôi",
+                ClientMessageId = call.ArgAt<Guid>(1),
+                Body = call.ArgAt<string>(2),
+                IsMine = true,
+                DeliveryState = MessageDeliveryState.Sent,
+            }));
+        WorkspaceViewModel vm = scene.Vm;
         await using (vm.ConfigureAwait(true))
         {
-            Assert.True(vm.MessageComposer.IsSendBlocked);
             vm.MessageComposer.QuickBoardModal.OpenNoteCommand.Execute(null);
             Assert.True(vm.MessageComposer.QuickBoardModal.IsOpen);
             vm.MessageComposer.QuickBoardModal.Title = "Nhắc";
             await vm.MessageComposer.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1).UpsertRoomBoardItemAsync(
-                Guid.Empty, ChannelVmFixture.Room, RoomBoardItemKind.Note, "Nhắc", string.Empty, null, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
+                Guid.Empty, PostingRestrictionScene.RoomId, RoomBoardItemKind.Note, "Nhắc", string.Empty, null, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            object?[] announced = Assert.Single(
+                session.ReceivedCalls(),
+                static c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.SendMessageAsync)).GetArguments();
+            Assert.Equal(PostingRestrictionScene.RoomId, announced[0]);
+            Assert.Equal("Nhắc", announced[2]);
+            Assert.Equal(false, announced[4]);
 
-            vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+            takeTheRightWhileStoring = true;
+            session.ClearReceivedCalls();
             vm.MessageComposer.QuickBoardModal.OpenNoteCommand.Execute(null);
             vm.MessageComposer.QuickBoardModal.Title = "Ghi chú";
             await vm.MessageComposer.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).SendMessageAsync(
-                ChannelVmFixture.Room, Arg.Any<Guid>(), "Ghi chú", Arg.Any<QuoteReplyPreview?>(), true, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.ReceivedWithAnyArgs(1).UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ConfigureAwait(true);
+            _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         }
     }
 
@@ -140,17 +127,19 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     public async Task SendContactModal_Pick_PostsTheCardThroughTheFacadeSendGuard()
     {
         Guid colleague = Guid.Parse("01930000-0000-7000-8000-00000000e701");
-        IWorkspaceSession blocked = CreateBlockedSession(sendUnavailable: true);
-        DirectoryStub.Answers(blocked, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Tùng", RoleLabel = "Agent" }]);
-        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(blocked, new LocalizationService()).ConfigureAwait(true);
+        PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
+        DirectoryStub.Answers(scene.Session, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Tùng", RoleLabel = "Agent" }]);
+        WorkspaceViewModel vm = scene.Vm;
         await using (vm.ConfigureAwait(true))
         {
             await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(vm.MessageComposer.SendContactModal.IsOpen);
-            await vm.MessageComposer.SendContactModal.Candidates[0].StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
+            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactModal.Candidates[0];
+            scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
+            await card.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.False(vm.MessageComposer.SendContactModal.IsOpen);
-            _ = await blocked.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
+            _ = await scene.Session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         }
 
         await RunShowcaseAsync(async (chat, _, loc) =>

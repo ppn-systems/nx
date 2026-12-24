@@ -159,18 +159,17 @@ internal sealed class MessageForwarder : IDisposable
         IReadOnlyList<Guid> targetRoomIds,
         string descriptionText)
     {
-        // Checked before anything goes out: no customer gets a quick-reply placeholder.
+        // Checked before anything goes out: no customer gets an internal note, a colleague's card or a placeholder.
         bool toCustomer = false;
         for (int i = 0; i < targetRoomIds.Count; i++)
         {
-            toCustomer |= _cache.FindRoom(targetRoomIds[i]) is { ExternalChannel: not null };
+            toCustomer |= _cache.FindRoom(targetRoomIds[i]) is { Section: WorkspaceSection.Omnichannel };
         }
 
-        if (toCustomer
-            && (QuickReplyPlaceholders.Find(descriptionText).Length > 0 || QuickReplyPlaceholders.Find(this.Current(sourceMessage)?.Body).Length > 0))
+        if (toCustomer && this.CustomerRefusalKey(sourceMessage, descriptionText) is { } refusal)
         {
             this.Modal.KeepOpen();
-            _notice.Show(_loc.Get("QuickReplyPlaceholderForwardStopped"));
+            _notice.Show(_loc.Get(refusal));
             return;
         }
 
@@ -218,6 +217,25 @@ internal sealed class MessageForwarder : IDisposable
                 _ = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), descriptionText), held).ConfigureAwait(true);
             }
         }
+    }
+
+    // Why a customer must not get this; null when nothing stands against it.
+    private string? CustomerRefusalKey(ChatMessageItem opened, string descriptionText)
+    {
+        ChatMessageItem? current = this.Current(opened);
+        if (current is { IsInternalNote: true })
+        {
+            return "InternalNoteForwardStopped";
+        }
+
+        if (_loc.StartsWithInAnyLanguage(current?.Body, nameof(LocalizationService.ContactCardPrefix)))
+        {
+            return "ContactCardForwardStopped";
+        }
+
+        return QuickReplyPlaceholders.Find(descriptionText).Length > 0 || QuickReplyPlaceholders.Find(current?.Body).Length > 0
+            ? "QuickReplyPlaceholderForwardStopped"
+            : null;
     }
 
     // A message that follows one held on this device is held unsent too. True when this one is held.
