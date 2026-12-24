@@ -149,6 +149,23 @@ public sealed partial class DeploymentConfigParityTests
         Assert.DoesNotContain(Name, Read(".github/workflows/deploy.yml"), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TrustedProxyDefault_IsThePinnedTunnelAddress()
+    {
+        string compose = Read("deploy/docker-compose.yml");
+
+        // One pinned address in the whole file: the tunnel's.
+        string pinned = Assert.Single(PinnedAddress().Matches(compose)).Groups[1].Value;
+        string trusted = Assert.Single(TrustedProxyDefault().Matches(compose)).Groups[1].Value;
+        Assert.Equal(pinned + "/32", trusted);
+    }
+
+    [GeneratedRegex(@"^\s+ipv4_address:\s*([0-9.]+)\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex PinnedAddress();
+
+    [GeneratedRegex(@"\$\{NX_TRUSTED_PROXIES:-([^}]*)\}", RegexOptions.CultureInvariant)]
+    private static partial Regex TrustedProxyDefault();
+
     [Theory]
     [InlineData("NX_ZALO_HISTORY_LOAD")]
     [InlineData("NX_ZALO_CONVERSATION_MARKER_SYNC")]

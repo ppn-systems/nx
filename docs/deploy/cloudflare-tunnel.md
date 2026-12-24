@@ -20,15 +20,16 @@ Service `cloudflared` thuộc compose profile `tunnel`. `remote-deploy.sh` tự 
 
 - Tunnel `Healthy` trong dashboard.
 - Sau deploy: `curl -fsS https://files.<domain>/healthz` trả 200.
-- Sau deploy, kiểm tra IP thật của client (xem mục 4): mở WebSocket từ hai mạng khác nhau; host không còn thấy một địa chỉ duy nhất. Nếu kết nối từ nhiều người dùng vẫn bị giới hạn như một peer, kiểm tra địa chỉ container `cloudflared` có đúng `172.30.77.2` không (`docker inspect`).
+- Sau deploy, kiểm tra IP thật của client (xem mục 4): mở WebSocket từ hai mạng khác nhau; host không còn thấy một địa chỉ duy nhất. Nếu kết nối từ nhiều người dùng vẫn bị giới hạn như một peer, kiểm tra địa chỉ container `cloudflared` có đúng `172.30.77.250` không (`docker inspect`).
 
 ## 4. IP thật của client
 
 Toàn bộ lưu lượng công khai đi vào qua container `cloudflared`, nên nếu không cấu hình gì thì `Nx.Host` chỉ thấy một địa chỉ (của `cloudflared`) và các giới hạn theo IP của Nalix (số kết nối mỗi IP, tốc độ kết nối) áp dụng chung cho mọi người dùng.
 
-- Compose ghim mạng dự án `nx_default` vào subnet `172.30.77.0/24` và gán `cloudflared` địa chỉ cố định `172.30.77.2`.
-- `Nx.Host` chỉ tin header `CF-Connecting-IP` khi peer TCP nằm trong `NX_TRUSTED_PROXIES` (mặc định compose: `172.30.77.2/32`). Header đến từ peer khác sẽ bị từ chối ngay ở bước nâng cấp WebSocket (`RequireTrustedProxy = true`). Không chấp nhận CIDR quá rộng: prefix tối thiểu `/8` (IPv4) và `/16` (IPv6).
+- Compose ghim mạng dự án `nx_default` vào subnet `172.30.77.0/24` và gán `cloudflared` địa chỉ cố định `172.30.77.250`. Địa chỉ nằm cao trong subnet vì Docker cấp cho các container khác địa chỉ trống thấp nhất và `cloudflared` khởi động sau cùng.
+- `Nx.Host` chỉ tin header `CF-Connecting-IP` khi peer TCP nằm trong `NX_TRUSTED_PROXIES` (mặc định compose: `172.30.77.250/32`). Header đến từ peer khác sẽ bị từ chối ngay ở bước nâng cấp WebSocket (`RequireTrustedProxy = true`). Không chấp nhận CIDR quá rộng: prefix tối thiểu `/8` (IPv4) và `/16` (IPv6).
 - Đổi địa chỉ proxy: sửa **đồng thời** `NX_TRUSTED_PROXIES` và `ipv4_address` của `cloudflared` trong `deploy/docker-compose.yml` (cùng nằm trong subnet đã ghim).
+- Nếu `NX_TRUSTED_PROXIES` đã được đặt tay (GitHub Variable hoặc `.env`) bằng địa chỉ mặc định của `cloudflared` ở bản trước, hãy **xoá giá trị đó** (để dùng mặc định) hoặc đổi thành `172.30.77.250/32`; nếu không, host từ chối mọi kết nối đi qua tunnel.
 - Self-host sau proxy khác: đặt `NX_TRUSTED_PROXIES` là địa chỉ/CIDR của proxy đó và `NX_CLIENT_IP_HEADER` là `XForwardedFor` hoặc `XRealIp` (mặc định `CfConnectingIp`; `Auto` cũng được).
 - Danh sách được ghi vào `nx_trusted_proxies.txt` trong thư mục cấu hình Nalix (`/tmp/nx-nalix/config`, theo `NALIX_BASE_PATH=/tmp/nx-nalix` trong compose) mỗi lần host khởi động; khi `NX_TRUSTED_PROXIES` rỗng file được ghi rỗng.
 - **Lần deploy đầu tiên** sau thay đổi này: Docker tạo lại mạng `nx_default` vì subnet được ghim, các container khởi động lại ngắn.
