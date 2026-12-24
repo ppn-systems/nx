@@ -447,6 +447,18 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
                 ("mở https://intranet.example.test/tai-lieu", "example"),
                 ("thư an.nguyen@example.test", "nguyen"),
                 ("thư an.nguyen@example.test", "example.te"),
+                ("gọi 0912345678", "gọi 0912-345-678"),
+                ("số 0912345678 của lan", "số 0912.345.678"),
+                ("giá 1500000 đồng", "giá 1.500.000"),
+                ("nghỉ 2412", "nghỉ 24/12"),
+                ("mật khẩu wifi mới", "wi-fi"),
+                ("gửi email cho tôi", "e-mail"),
+                ("văn phòng TPHCM", "TP.HCM"),
+                ("tôi dont biết", "don't"),
+                ("lớp 10a1 nghỉ", "10-a1"),
+                ("tiếng Việt", "Vi\u200Bệt"),
+                ("giá 1,500,000", "1500000"),
+                ("số 0912345678", "0912 / 345, 678"),
             ]).ConfigureAwait(true);
     }
 
@@ -476,6 +488,20 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
         {
             Assert.Empty(await this.InRoomAsync(organization, room, members[1], query).ConfigureAwait(true));
             Assert.Empty(await _search.SearchMessagesAllRoomsAsync(organization, members[1], query, null, null, null, 50).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task Search_OddQueriesUpToTheLengthBound_ThrowNothing()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedAsync("long", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(organization, room, members[0], "a and b").ConfigureAwait(true);
+
+        foreach (string unit in new[] { "a-", "1-", "ab.", "1e5.", "x'", "(a)", "é\u200B", "\U0001F600-", "a & " })
+        {
+            string query = string.Concat(Enumerable.Repeat(unit, ChatDomainPolicy.MaxSearchQueryLength))[..ChatDomainPolicy.MaxSearchQueryLength];
+            _ = await this.InRoomAsync(organization, room, members[1], query).ConfigureAwait(true);
+            _ = await _search.SearchMessagesAllRoomsAsync(organization, members[1], query, null, null, null, 50).ConfigureAwait(true);
         }
     }
 

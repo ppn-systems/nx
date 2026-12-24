@@ -9,20 +9,23 @@ CREATE OR REPLACE FUNCTION nx_search_fold(text) RETURNS text
     LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
     RETURN btrim(regexp_replace(nx_unaccent($1), '[^[:alnum:]]+', ' ', 'g'));
 
--- The parts of one typed word follow each other, the last one as a prefix; all words must match. A number typed with
--- separators also matches its joined form. Only letters and digits reach to_tsquery; without any the result is NULL.
+-- The parts of one typed word follow each other, the last one as a prefix, or the word is written without its punctuation
+-- ("e-mail" finds "email"); all words must match. A number typed with separators also matches its joined form. Only letters
+-- and digits reach to_tsquery; without any the result is NULL.
 CREATE OR REPLACE FUNCTION nx_search_query(text) RETURNS tsquery
     LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
     RETURN (
         SELECT to_tsquery('nx_vi'::regconfig,
                    CASE
                        WHEN nx_unaccent($1) ~ '^\s*\+?[0-9]+([ .,/-]+[0-9]+)+\s*$'
-                       THEN '(' || string_agg('(' || replace(w.folded, ' ', ' <-> ') || ':*)', ' & ') || ') | '
-                            || regexp_replace(nx_unaccent($1), '[^0-9]+', '', 'g') || ':*'
-                       ELSE string_agg('(' || replace(w.folded, ' ', ' <-> ') || ':*)', ' & ')
+                       THEN '(' || string_agg(w.term, ' & ') || ') | ' || regexp_replace(nx_unaccent($1), '[^0-9]+', '', 'g') || ':*'
+                       ELSE string_agg(w.term, ' & ')
                    END)
-        FROM (SELECT nx_search_fold(raw.part) AS folded FROM regexp_split_to_table($1, '\s+') AS raw(part)) w
-        WHERE w.folded <> '');
+        FROM (SELECT '(' || replace(f.folded, ' ', ' <-> ') || ':*'
+                         || CASE WHEN strpos(f.folded, ' ') > 0 THEN ' | ' || replace(f.folded, ' ', '') || ':*' ELSE '' END
+                         || ')' AS term
+              FROM (SELECT nx_search_fold(raw.part) AS folded FROM regexp_split_to_table($1, '\s+') AS raw(part)) f
+              WHERE f.folded <> '') w);
 
 GRANT EXECUTE ON FUNCTION nx_search_fold(text) TO nx_app;
 GRANT EXECUTE ON FUNCTION nx_search_query(text) TO nx_app;

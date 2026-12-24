@@ -10,7 +10,7 @@ internal static class MessageSearchSql
 {
     // Prefix-aware search. The caller query is always a bound parameter and nx_search_query (migration 0051) builds the
     // tsquery from it with the same folding as the indexed body: the parts of one typed word must follow each other, the last
-    // one as a prefix, and all words must match; a number typed with separators also matches its joined form. A query without
+    // one as a prefix, or be written together, and all words must match; a number typed with separators also matches its joined form. A query without
     // a letter or digit yields a NULL tsquery and so no rows.
     // Keyset paging is newest first on (created_at truncated to milliseconds, id); the wire cursor is millisecond precision.
     internal const string SearchRoomMessages = $"""
