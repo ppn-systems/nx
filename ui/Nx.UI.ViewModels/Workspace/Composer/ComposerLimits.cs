@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Board.C2S;
 using Nx.Contracts.Chat.Contacts.C2S;
@@ -10,11 +11,14 @@ using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Sessions.C2S;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Tags.C2S;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
@@ -137,20 +141,71 @@ public static class ComposerLimits
     /// <returns><see langword="true"/> when within <see cref="EditBodyUtf8Bytes"/> UTF-8 bytes.</returns>
     public static bool EditBodyFits(string? body) => WireBounds.WithinUtf8Bytes(body ?? string.Empty, EditBodyUtf8Bytes);
 
+    /// <summary>
+    /// Returns the longest text, in characters, of a reply or note in a customer conversation: the platform's own cap where
+    /// it has one, never for an internal note, which does not leave for the platform.
+    /// </summary>
+    /// <param name="channel">The platform of the conversation.</param>
+    /// <param name="isInternalNote">True when the composer is in internal-note mode.</param>
+    /// <returns>The limit.</returns>
+    public static int CustomerTextLimit(ChannelKind? channel, bool isInternalNote)
+    {
+        if (isInternalNote)
+        {
+            return NoteBodyLength;
+        }
+
+        return channel is ChannelKind kind && ChannelCapabilitiesTable.For(kind).MaxTextChars is int max
+            ? Math.Min(max, ChannelBodyLength)
+            : ChannelBodyLength;
+    }
+
+    /// <summary>The smallest limit of a reply on any platform: what a customer whose platform is not known is held to.</summary>
+    public static int SmallestCustomerTextLimit
+    {
+        get
+        {
+            int smallest = ChannelBodyLength;
+            for (int i = 0; i < ChannelCapabilitiesTable.All.Count; i++)
+            {
+                smallest = Math.Min(smallest, CustomerTextLimit(ChannelCapabilitiesTable.All[i].Kind, isInternalNote: false));
+            }
+
+            return smallest;
+        }
+    }
+
+    /// <summary>
+    /// Returns <paramref name="text"/> in the form it leaves in and is counted in: trimmed and composed, which an input
+    /// method does not always deliver. The server and the connectors count its UTF-16 code units.
+    /// </summary>
+    /// <param name="text">Candidate text.</param>
+    /// <returns>The text to send.</returns>
+    public static string SentForm(string? text)
+    {
+        try
+        {
+            return VietnameseTextFolder.NormalizeForSend(text);
+        }
+        catch (ArgumentException)
+        {
+            // Half of a surrogate pair, while it is typed: it cannot be composed yet.
+            return text?.Trim() ?? string.Empty;
+        }
+    }
+
     /// <summary>Returns whether a composer body fits the limit of the destination kind.</summary>
     /// <param name="body">Candidate text.</param>
     /// <param name="isOmnichannelRoom">True for an omnichannel conversation.</param>
     /// <param name="isInternalNote">True when the composer is in internal-note mode.</param>
+    /// <param name="channel">The platform of the conversation, or <see langword="null"/> for internal chat.</param>
     /// <returns><see langword="true"/> when the body can be sent.</returns>
-    public static bool BodyFits(string? body, bool isOmnichannelRoom, bool isInternalNote)
+    public static bool BodyFits(string? body, bool isOmnichannelRoom, bool isInternalNote, ChannelKind? channel)
     {
         string text = body ?? string.Empty;
-        if (isInternalNote)
-        {
-            return text.Trim().Length <= NoteBodyLength;
-        }
-
-        return isOmnichannelRoom ? text.Trim().Length <= ChannelBodyLength : ChatBodyFits(text);
+        return isOmnichannelRoom || isInternalNote
+            ? SentForm(text).Length <= CustomerTextLimit(channel, isInternalNote)
+            : ChatBodyFits(text);
     }
 
     /// <summary>Returns whether a selection of <paramref name="count"/> items is within <paramref name="max"/>.</summary>
@@ -167,7 +222,8 @@ public static class ComposerLimits
     /// <param name="original">Body before shortcut expansion.</param>
     /// <param name="isOmnichannelRoom">True for an omnichannel conversation.</param>
     /// <param name="isInternalNote">True when the composer is in internal-note mode.</param>
+    /// <param name="channel">The platform of the conversation, or <see langword="null"/> for internal chat.</param>
     /// <returns>The body to send.</returns>
-    public static string PreferIfFits(string expanded, string original, bool isOmnichannelRoom, bool isInternalNote)
-        => BodyFits(expanded, isOmnichannelRoom, isInternalNote) ? expanded : original;
+    public static string PreferIfFits(string expanded, string original, bool isOmnichannelRoom, bool isInternalNote, ChannelKind? channel)
+        => BodyFits(expanded, isOmnichannelRoom, isInternalNote, channel) ? expanded : original;
 }

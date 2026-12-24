@@ -65,7 +65,8 @@ internal sealed class ComposerSender
     /// </summary>
     public Task SendComposerAsync()
     {
-        if (!_composer.CanSendMessage || !ComposerLimits.BodyFits(_composer.ComposerText, _room.IsOmnichannelRoom, _composer.IsInternalNoteMode))
+        // CanSendMessage includes the length, for the platform of this conversation.
+        if (!_composer.CanSendMessage)
         {
             return Task.CompletedTask;
         }
@@ -86,7 +87,7 @@ internal sealed class ComposerSender
 
         if (_preferences.Current.EnableEmojiShortcuts)
         {
-            normalizedBody = ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, _room.IsOmnichannelRoom, _composer.IsInternalNoteMode);
+            normalizedBody = ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, _room.IsOmnichannelRoom, _composer.IsInternalNoteMode, room.ExternalChannel);
         }
 
         if (_composer.StopSendWithPlaceholders(normalizedBody))
