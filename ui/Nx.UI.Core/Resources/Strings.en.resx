@@ -1722,6 +1722,12 @@
   <data name="OmnichannelCustomerHandlePlaceholder" xml:space="preserve">
     <value>Phone number</value>
   </data>
+  <data name="OmnichannelCustomerDetailsLoadFailed" xml:space="preserve">
+    <value>Couldn't load the customer's details, so they can't be saved yet.</value>
+  </data>
+  <data name="OmnichannelCustomerDetailsRetry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
   <data name="OmnichannelAddQuickReplyTooltip" xml:space="preserve">
     <value>Add quick reply</value>
   </data>
@@ -2095,7 +2101,7 @@
     <value>One of the selected customers was not found.</value>
   </data>
   <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
-    <value>There is no valid customer to merge (at most 10 customers).</value>
+    <value>There is no valid customer to merge (at most 10 customers). A customer with a group chat can't be merged.</value>
   </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Oversee (read-only)</value>

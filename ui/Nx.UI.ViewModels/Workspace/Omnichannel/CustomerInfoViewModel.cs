@@ -34,6 +34,14 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     private readonly ActionNotice _actionBanner;
     private readonly Dictionary<Guid, int> _conversationPushes = [];
     private readonly Dictionary<Guid, string> _loadedPhones = [];
+    private readonly Dictionary<Guid, Task> _contactLoads = [];
+
+    // Conversations whose latest load of the customer's details succeeded. Only their editor may save.
+    private readonly HashSet<Guid> _detailsLoaded = [];
+
+    // What the editor itself put into its inputs; an input that differs was typed by the member.
+    private string _filledName = string.Empty;
+    private string _filledHandle = string.Empty;
 
     internal CustomerInfoViewModel(
         IWorkspaceSession session,
@@ -55,7 +63,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _actionBanner = actionBanner;
         _channelPermissions = session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
         this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => this.ShowError(OmnichannelAction.Assignment, roomId, message), time);
-        this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => _channelPermissions.CanHandle, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
+        this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => this.CanMergeCustomer, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
         room.PropertyChanged += this.OnRoomPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
@@ -303,12 +311,19 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>True when the open customer may be offered a merge: the member handles conversations and it is no group.</summary>
     public bool CanMergeCustomer => this.CanEditCustomerInfo && this.OmnichannelMerge.OffersOpenCustomer;
 
+    /// <summary>For the editor: the open customer's details are not loaded and no request for them is running.</summary>
+    public bool HasCustomerDetailsLoadFailed
+        => !_detailsLoaded.Contains(_room.ActiveRoomId)
+            && !_contactLoads.ContainsKey(_room.ActiveRoomId);
+
     /// <summary>
-    /// True when the inline customer info editor can be saved. A name may stay empty only when the contact has none,
-    /// so that its phone can be saved; a name it has cannot be cleared here.
+    /// True when the inline customer info editor can be saved: the customer's details are loaded, because a save
+    /// sends the phone and an empty one deletes it. A name may stay empty only when the contact has none, so that its
+    /// phone can be saved; a name it has cannot be cleared here.
     /// </summary>
     public bool CanSaveCustomerInfo
         => this.CanEditCustomerInfo
+            && _detailsLoaded.Contains(_room.ActiveRoomId)
             && (!string.IsNullOrWhiteSpace(this.EditCustomerNameInput)
                 || _cache.FindRoom(_room.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel, ContactName.Length: 0 });
 
@@ -342,12 +357,110 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _navigation.IsDetailsPaneOpen = true;
         _room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         // Not the title: without a name the title is a generated one, which must not be saved as the name.
-        this.EditCustomerNameInput = room.ContactName;
-        this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
-        this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
-        this.EditCustomerHandleInput = room.CustomerHandle;
+        this.EditCustomerNameInput = _filledName = room.ContactName;
+        this.EditCustomerHandleInput = _filledHandle = room.CustomerHandle;
         this.ClearError(OmnichannelAction.Contact, room.RoomId);
         this.IsEditingCustomerInfo = true;
+        if (!_detailsLoaded.Contains(room.RoomId))
+        {
+            _ = this.LoadContactAsync(room);
+        }
+
+        this.NotifyDetailsLoad();
+    }
+
+    [RelayCommand]
+    private Task RetryCustomerDetailsAsync()
+        => _cache.FindRoom(_room.ActiveRoomId) is { } room ? this.LoadContactAsync(room) : Task.CompletedTask;
+
+    // One request at a time for a conversation: a second caller waits for the one that is running.
+    private Task LoadContactAsync(ConversationRoomItem room)
+    {
+        if (_contactLoads.TryGetValue(room.RoomId, out Task? running))
+        {
+            return running;
+        }
+
+        _ = _detailsLoaded.Remove(room.RoomId);
+        Task load = this.ReadContactAsync(room);
+        if (!load.IsCompleted)
+        {
+            _contactLoads[room.RoomId] = load;
+        }
+
+        this.NotifyDetailsLoad();
+        return load;
+    }
+
+    private async Task ReadContactAsync(ConversationRoomItem room)
+    {
+        try
+        {
+            (OpStatus status, string? phone) = await _session
+                .LoadOmnichannelContactAsync(room.RoomId)
+                .ConfigureAwait(true);
+            if (status == OpStatus.Ok && phone is not null)
+            {
+                this.ApplyLoadedPhone(room, phone);
+            }
+        }
+        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        {
+            // The details stay not loaded; the editor says so and offers to try again.
+        }
+        finally
+        {
+            _ = _contactLoads.Remove(room.RoomId);
+            this.NotifyDetailsLoad();
+        }
+    }
+
+    private void ApplyLoadedPhone(ConversationRoomItem room, string phone)
+    {
+        _ = _detailsLoaded.Add(room.RoomId);
+        _loadedPhones[room.RoomId] = phone;
+        ConversationRoomItem held = _cache.FindRoom(room.RoomId) ?? room;
+        if (!string.Equals(held.CustomerHandle, phone, StringComparison.Ordinal))
+        {
+            _cache.UpdateRoom(held with { CustomerHandle = phone });
+        }
+
+        if (_room.ActiveRoomId != room.RoomId)
+        {
+            return;
+        }
+
+        this.DetailsCustomerHandle = phone;
+        this.FollowHandle(phone);
+    }
+
+    /// <summary>
+    /// The server sent the open conversation: an input the member has not typed in takes the new value, so that a
+    /// save does not put the old one, or an empty one, over it.
+    /// </summary>
+    internal void FollowPushedCustomer(ConversationRoomItem room)
+    {
+        if (string.Equals(this.EditCustomerNameInput, _filledName, StringComparison.Ordinal))
+        {
+            this.EditCustomerNameInput = _filledName = room.ContactName;
+        }
+
+        this.FollowHandle(room.CustomerHandle);
+    }
+
+    private void FollowHandle(string phone)
+    {
+        if (string.Equals(this.EditCustomerHandleInput, _filledHandle, StringComparison.Ordinal))
+        {
+            this.EditCustomerHandleInput = _filledHandle = phone;
+        }
+    }
+
+    private void NotifyDetailsLoad()
+    {
+        this.OnPropertyChanged(nameof(this.HasCustomerDetailsLoadFailed));
+        this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
+        this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -460,23 +573,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             return;
         }
 
-        (OpStatus contactStatus, string? phone) = await _session
-            .LoadOmnichannelContactAsync(room.RoomId, ct)
-            .ConfigureAwait(true);
-        if (contactStatus == OpStatus.Ok && phone is not null)
-        {
-            _loadedPhones[room.RoomId] = phone;
-            ConversationRoomItem withPhone = _cache.FindRoom(room.RoomId) ?? room;
-            if (!string.Equals(withPhone.CustomerHandle, phone, StringComparison.Ordinal))
-            {
-                _cache.UpdateRoom(withPhone with { CustomerHandle = phone });
-            }
-
-            if (_room.ActiveRoomId == room.RoomId && !this.IsEditingCustomerInfo)
-            {
-                this.DetailsCustomerHandle = phone;
-            }
-        }
+        await this.LoadContactAsync(room).WaitAsync(ct).ConfigureAwait(true);
 
         // The details of a conversation that is no longer on screen do not fill the panel of the one that is.
         if (_room.ActiveRoomId == room.RoomId)

@@ -1333,6 +1333,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized placeholder for editing customer handle.</summary>
     public string OmnichannelCustomerHandlePlaceholder => this.Get(nameof(this.OmnichannelCustomerHandlePlaceholder));
 
+    /// <summary>Localized line shown when the customer details could not be loaded.</summary>
+    public string OmnichannelCustomerDetailsLoadFailed => this.Get(nameof(this.OmnichannelCustomerDetailsLoadFailed));
+
+    /// <summary>Localized button that loads the customer details again.</summary>
+    public string OmnichannelCustomerDetailsRetry => this.Get(nameof(this.OmnichannelCustomerDetailsRetry));
+
     /// <summary>Localized tooltip for adding a quick reply template.</summary>
     public string OmnichannelAddQuickReplyTooltip => this.Get(nameof(this.OmnichannelAddQuickReplyTooltip));
 
