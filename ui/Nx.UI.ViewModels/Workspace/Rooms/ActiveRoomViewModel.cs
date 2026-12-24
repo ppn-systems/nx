@@ -170,6 +170,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>The clock of the room, for what waits before it reads again.</summary>
     internal TimeProvider Time => _time;
 
+    /// <summary>
+    /// Where the random part of the wait before the members are read again comes from, a value in [0, 1]. It keeps the
+    /// apps that have one room open from reading it at the same moment.
+    /// </summary>
+    public Func<double> ReloadJitter { get; set; } = Random.Shared.NextDouble;
+
     /// <summary>Shows the identity of <paramref name="room"/> in the header; the first part of opening it.</summary>
     internal void ShowIdentity(ConversationRoomItem room)
     {

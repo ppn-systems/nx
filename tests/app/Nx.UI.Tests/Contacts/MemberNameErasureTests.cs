@@ -224,13 +224,15 @@ public sealed class MemberNameErasureTests
         ListingWithoutLan(h);
         TaskCompletionSource<(OpStatus, MemberProfileSnapshot?)> profile = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>()).Returns(profile.Task);
+        _ = h.Socket.Rooms.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, [new RoomMemberSnapshot(s_lan, "Lan", RoomMemberRole.Member, Guid.Empty)]));
         Online(h);
         QueuedUIDispatcher ui = new();
         WorkspaceViewModel vm = ViewModel(h.Session, ui);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
         ui.RunAll();
-        await vm.Room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true);
+        _ = await vm.Room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true);
         ui.RunAll();
         Assert.Equal("Lan", Assert.Single(vm.Room.RoomMembers.Entries).DisplayName);
 

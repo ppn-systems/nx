@@ -53,6 +53,7 @@ internal sealed class RoomSessionEvents : IDisposable
         _closer = closer;
         _contacts = contacts;
         _members = new RoomMembersRefresh(room, this.ReloadOpenMembersAsync);
+        room.RoomMembers.Counted += this.OnMembersCounted;
 
         if (session is IRoomMembersWorkspaceSession memberships)
         {
@@ -82,6 +83,7 @@ internal sealed class RoomSessionEvents : IDisposable
     {
         _disposed = true;
         _members.Dispose();
+        _room.RoomMembers.Counted -= this.OnMembersCounted;
         if (_session is IRoomMembersWorkspaceSession memberships)
         {
             memberships.RoomMembersChanged -= this.OnSessionRoomMembersChanged;
@@ -119,15 +121,9 @@ internal sealed class RoomSessionEvents : IDisposable
             }
 
             // A room event says that somebody else changed who is in the room or who leads it.
-            if (message.IsSystem && message.RoomId == _room.ActiveRoomId)
+            if (message.IsSystem)
             {
-                _ = SaveCall.RunAsync(
-                    async () =>
-                    {
-                        await _room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true);
-                        return true;
-                    },
-                    false);
+                _members.Request(message.RoomId);
             }
         });
 
@@ -140,26 +136,33 @@ internal sealed class RoomSessionEvents : IDisposable
             }
         });
 
-    // The count, the rows, the mention list and the rows that depend on who leads the room follow the new list.
+    // The header and the sidebar record follow every read of the members that counted them.
+    private void OnMembersCounted(Guid roomId, int count)
+    {
+        if (_disposed || _cache.FindRoom(roomId) is not { } room || room.MemberCount == count)
+        {
+            return;
+        }
+
+        room = room with { MemberCount = count };
+        _cache.UpdateRoom(room);
+        _room.ShowPinnedAndSubtitle(room);
+        _list.RefreshConversationList();
+    }
+
+    // The rows, the mention list and the rows that depend on who leads the room follow the new list.
     private async Task ReloadOpenMembersAsync(Guid roomId)
     {
         // Taken now: the cache changes its member list in place.
         HashSet<Guid> leaders = Leaders(_cache.ActiveMembers);
-        await _room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true);
-        if (_disposed || _room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } room)
+        if (!await _room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true)
+            || _disposed
+            || _cache.FindRoom(roomId) is not { } room)
         {
             return;
         }
 
         IReadOnlyList<ConversationMemberItem> after = _cache.ActiveMembers;
-        if (room.MemberCount != after.Count)
-        {
-            room = room with { MemberCount = after.Count };
-            _cache.UpdateRoom(room);
-            _room.ShowPinnedAndSubtitle(room);
-            _list.RefreshConversationList();
-        }
-
         _composer.Autocomplete.RefreshMembers();
         if (room.HighlightAdminMessages && !leaders.SetEquals(Leaders(after)) && _cache.HasLoadedMessages(roomId))
         {

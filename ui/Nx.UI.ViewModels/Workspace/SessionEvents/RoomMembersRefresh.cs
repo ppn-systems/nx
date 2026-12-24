@@ -9,18 +9,27 @@ using Nx.UI.ViewModels.Workspace.Rooms;
 namespace Nx.UI.ViewModels.Workspace.SessionEvents;
 
 /// <summary>
-/// Reads the members of the open room again after the server said that they changed. It waits first, so that a burst of
-/// changes makes one read, and reads once more when a change arrives during a read. Called on the UI thread only.
+/// Reads the members of the open room again after they were said to have changed. It waits first, so that a burst of
+/// changes makes one read, leaves a gap between two reads of a room, and reads once more when a change arrives during a
+/// read, so the last change is never lost. Called on the UI thread only.
 /// </summary>
 internal sealed class RoomMembersRefresh : IDisposable
 {
     /// <summary>Quiet window after the first change before the members are read.</summary>
     internal static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>The longest random wait added to <see cref="Delay"/>.</summary>
+    internal static readonly TimeSpan Spread = TimeSpan.FromMilliseconds(700);
+
+    /// <summary>The shortest time from the end of one read of a room to the start of the next.</summary>
+    internal static readonly TimeSpan Gap = TimeSpan.FromSeconds(5);
+
     private readonly ActiveRoomViewModel _room;
     private readonly Func<Guid, Task> _reload;
     private readonly CancellationTokenSource _cts = new();
     private Guid _pending;
+    private Guid _readRoom;
+    private long _readAt;
     private bool _running;
 
     public RoomMembersRefresh(ActiveRoomViewModel room, Func<Guid, Task> reload)
@@ -50,6 +59,18 @@ internal sealed class RoomMembersRefresh : IDisposable
         _cts.Dispose();
     }
 
+    private TimeSpan Wait(Guid roomId)
+    {
+        TimeSpan wait = Delay + (Spread * _room.ReloadJitter());
+        if (roomId != _readRoom)
+        {
+            return wait;
+        }
+
+        TimeSpan rest = Gap - _room.Time.GetElapsedTime(_readAt);
+        return rest > wait ? rest : wait;
+    }
+
     private async Task RunAsync(CancellationToken ct)
     {
         _running = true;
@@ -57,7 +78,7 @@ internal sealed class RoomMembersRefresh : IDisposable
         {
             while (_pending != Guid.Empty)
             {
-                await Task.Delay(Delay, _room.Time, ct).ConfigureAwait(true);
+                await Task.Delay(this.Wait(_pending), _room.Time, ct).ConfigureAwait(true);
                 Guid roomId = _pending;
                 _pending = Guid.Empty;
                 if (roomId == _room.ActiveRoomId)
@@ -72,6 +93,8 @@ internal sealed class RoomMembersRefresh : IDisposable
                             },
                             false)
                         .ConfigureAwait(true);
+                    _readRoom = roomId;
+                    _readAt = _room.Time.GetTimestamp();
                 }
             }
         }

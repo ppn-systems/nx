@@ -298,17 +298,23 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+        => (await this.ReloadMembersAsync(roomId, ct).ConfigureAwait(false)).Members;
+
+    /// <inheritdoc />
+    public Task<(bool Answered, IReadOnlyList<ConversationMemberItem> Members)> ReloadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
         _omnichannelRooms.NoteOpened(roomId);
-        return this.Oversee.Contains(roomId) ? Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]) : this.LoadRoomMembersAsync(roomId, ct);
+        return this.Oversee.Contains(roomId)
+            ? Task.FromResult<(bool, IReadOnlyList<ConversationMemberItem>)>((false, []))
+            : this.LoadRoomMembersAsync(roomId, ct);
     }
 
-    private async Task<IReadOnlyList<ConversationMemberItem>> LoadRoomMembersAsync(Guid roomId, CancellationToken ct)
+    private async Task<(bool Answered, IReadOnlyList<ConversationMemberItem> Members)> LoadRoomMembersAsync(Guid roomId, CancellationToken ct)
     {
-        IReadOnlyList<ConversationMemberItem> members = await _roomSync.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+        (bool answered, IReadOnlyList<ConversationMemberItem> members) = await _roomSync.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
         _memberDirectory.Learn(members, onlyMissing: true);
-        return [.. members.Select(this.WithMemberName)];
+        return (answered, [.. members.Select(this.WithMemberName)]);
     }
 
     /// <inheritdoc />

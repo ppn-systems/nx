@@ -226,11 +226,22 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
     {
         SocketSession owner = this.CreateClient();
         SocketSession alice = this.CreateClient();
+        SocketSession carol = this.CreateClient();
+        SocketSession dave = this.CreateClient();
+        SocketSession mallory = this.CreateClient();
         try
         {
             await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
-            Guid[] members = new Guid[3];
-            string[] emails = ["alice@unit.vn", "bob@unit.vn", "carol@unit.vn"];
+            _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
+            {
+                OrganizationSlug = "other-organization",
+                OrganizationName = "Other Organization",
+                OwnerEmail = "mallory@other.vn",
+                OwnerDisplayName = "Mallory",
+                OwnerPassword = "Owner-Password-123!",
+            }).ConfigureAwait(true);
+            Guid[] members = new Guid[4];
+            string[] emails = ["alice@unit.vn", "bob@unit.vn", "carol@unit.vn", "dave@unit.vn"];
             for (int i = 0; i < emails.Length; i++)
             {
                 (OpStatus status, members[i], _) = await owner.Members
@@ -240,6 +251,17 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             }
 
             await SignInAsync(alice, "alice@unit.vn", "Temp-Password-123!").ConfigureAwait(true);
+            await SignInAsync(carol, "carol@unit.vn", "Temp-Password-123!").ConfigureAwait(true);
+            await SignInAsync(dave, "dave@unit.vn", "Temp-Password-123!").ConfigureAwait(true);
+            await SignInAsync(mallory, "mallory@other.vn", "Owner-Password-123!", "other-organization").ConfigureAwait(true);
+            // Each of the two is in a room of their own, so their silence is about this room.
+            Assert.True((await dave.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "another-room").ConfigureAwait(true)).IsOk);
+            Assert.True((await mallory.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "foreign-room").ConfigureAwait(true)).IsOk);
+            ConcurrentQueue<Guid> carols = new();
+            ConcurrentQueue<Guid> others = new();
+            using IDisposable carolSubscription = carol.Rooms.SubscribeRoomMembersChanges(carols.Enqueue);
+            using IDisposable daveSubscription = dave.Rooms.SubscribeRoomMembersChanges(others.Enqueue);
+            using IDisposable mallorySubscription = mallory.Rooms.SubscribeRoomMembersChanges(others.Enqueue);
             ConcurrentQueue<Guid> events = new();
             using IDisposable subscription = alice.Rooms.SubscribeRoomMembersChanges(events.Enqueue);
             (_, Guid unitId, Guid roomId) = await owner.Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Events").ConfigureAwait(true);
@@ -252,6 +274,8 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             await SocketFence.PassAsync(alice).ConfigureAwait(true);
             Assert.Equal([roomId], events);
             events.Clear();
+            await SocketFence.PassAsync(carol).ConfigureAwait(true);
+            carols.Clear();
 
             Assert.Equal((OpStatus.Ok, 0, 0), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [members[1]], []).ConfigureAwait(true));
             await SocketFence.PassAsync(alice).ConfigureAwait(true);
@@ -260,11 +284,19 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal((OpStatus.Ok, 0, 1), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [], [members[2]]).ConfigureAwait(true));
             await SocketFence.PassAsync(alice).ConfigureAwait(true);
             Assert.Equal([roomId], events);
+            await SocketFence.PassAsync(carol).ConfigureAwait(true);
+            await SocketFence.PassAsync(dave).ConfigureAwait(true);
+            await SocketFence.PassAsync(mallory).ConfigureAwait(true);
+            Assert.Empty(carols);
+            Assert.Empty(others);
         }
         finally
         {
             await owner.DisposeAsync().ConfigureAwait(true);
             await alice.DisposeAsync().ConfigureAwait(true);
+            await carol.DisposeAsync().ConfigureAwait(true);
+            await dave.DisposeAsync().ConfigureAwait(true);
+            await mallory.DisposeAsync().ConfigureAwait(true);
         }
     }
 
@@ -398,11 +430,11 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         return false;
     }
 
-    private static async Task SignInAsync(SocketSession session, string email, string password)
+    private static async Task SignInAsync(SocketSession session, string email, string password, string organizationSlug = "unit-organization")
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
         Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session
-            .DeviceSessions.SignInWithPasswordAsync("unit-organization", email, password, Guid.NewGuid(), "Desktop")
+            .DeviceSessions.SignInWithPasswordAsync(organizationSlug, email, password, Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
     }

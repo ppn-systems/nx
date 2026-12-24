@@ -154,6 +154,13 @@ public sealed class RoomMembersLiveUpdateTests
             Assert.Equal(2, scene.Vm.Room.RoomMembers.Entries.Count);
             Assert.Equal(count, scene.Vm.Room.RoomMembers.CountText);
             Assert.Equal(subtitle, scene.Vm.Room.ActiveRoomSubtitle);
+
+            // The room that was left, before its members are read again, still says what it said.
+            TaskCompletionSource reading = scene.HoldNextLoad();
+            Task opening = scene.Vm.SelectRoomAsync(s_room);
+            Assert.Contains(new LocalizationService().FormatMemberCount(3), scene.Vm.Room.ActiveRoomSubtitle, StringComparison.Ordinal);
+            reading.SetResult();
+            await opening.ConfigureAwait(true);
         }
     }
 
@@ -206,6 +213,150 @@ public sealed class RoomMembersLiveUpdateTests
     }
 
     [SingleThreadFact]
+    public async Task AReadTheServerDidNotAnswer_ChangesNeitherTheCountNorTheRows()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = scene.Vm;
+            vm.MessageComposer.ComposerText = "@";
+            scene.MemberCount = 10;
+            await scene.PushMyRoomAsync().ConfigureAwait(true);
+            Guid?[] mentions = [.. vm.MessageComposer.Autocomplete.Suggestions.Select(s => s.TargetMemberId)];
+
+            // Refused, then not answered at all: the session has the stored copy both times.
+            foreach (bool throws in new[] { false, true })
+            {
+                scene.Refuse(throws);
+                int loads = scene.Loads;
+                scene.Push(s_room);
+                await scene.ElapseAsync().ConfigureAwait(true);
+
+                Assert.Equal(loads + 1, scene.Loads);
+                Assert.Equal(new LocalizationService().FormatMemberCount(10), vm.Room.RoomMembers.CountText);
+                Assert.Contains(new LocalizationService().FormatMemberCount(10), vm.Room.ActiveRoomSubtitle, StringComparison.Ordinal);
+                Assert.Equal(3, vm.Room.RoomMembers.Entries.Count);
+                Assert.Equal(mentions, vm.MessageComposer.Autocomplete.Suggestions.Select(s => s.TargetMemberId));
+            }
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AReadTheServerDidNotAnswer_WithNothingStored_DoesNotShowAnEmptyGroup()
+    {
+        Scene scene = await Scene.OpenAsync(refused: true).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Push(s_room);
+            await scene.ElapseAsync().ConfigureAwait(true);
+
+            Assert.Equal(new LocalizationService().FormatMemberCount(3), scene.Vm.Room.RoomMembers.CountText);
+            Assert.Contains(new LocalizationService().FormatMemberCount(3), scene.Vm.Room.ActiveRoomSubtitle, StringComparison.Ordinal);
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(0d, 300)]
+    [InlineData(0.5d, 650)]
+    [InlineData(1d, 1000)]
+    public async Task TheFirstReadWaitsTheQuietWindowAndARandomPart(double jitter, int milliseconds)
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Vm.Room.ReloadJitter = () => jitter;
+            int before = scene.Loads;
+
+            scene.Push(s_room);
+            await scene.ElapseAsync(TimeSpan.FromMilliseconds(milliseconds - 1)).ConfigureAwait(true);
+            Assert.Equal(before, scene.Loads);
+            await scene.ElapseAsync(TimeSpan.FromMilliseconds(1)).ConfigureAwait(true);
+
+            Assert.Equal(before + 1, scene.Loads);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task TheNextReadOfARoomStartsNoSoonerThanFiveSecondsAfterTheLastEnded()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            int before = scene.Loads;
+            TaskCompletionSource held = scene.HoldNextLoad();
+            scene.Members = [scene.Me(RoomMemberRole.Member), Owner, Lan, Minh];
+            scene.Push(s_room);
+            await scene.ElapseAsync(TimeSpan.FromMilliseconds(300)).ConfigureAwait(true);
+            // Slow: the gap counts from its end.
+            await scene.ElapseAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            scene.Push(s_room);
+            held.SetResult();
+            // The read has ended once its rows are on screen; no time passes while that is waited for.
+            await scene.ElapseUntilAsync(() => scene.Vm.Room.RoomMembers.Entries.Count == 4, TimeSpan.Zero).ConfigureAwait(true);
+            await scene.ElapseAsync(TimeSpan.FromMilliseconds(4999)).ConfigureAwait(true);
+            Assert.Equal(before + 1, scene.Loads);
+
+            await scene.ElapseUntilAsync(() => scene.Loads == before + 2, TimeSpan.FromMilliseconds(1)).ConfigureAwait(true);
+
+            // Another room has had no read, so it does not wait for this one's gap.
+            await scene.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            int other = scene.Loads;
+            scene.Push(s_other);
+            await scene.ElapseAsync(TimeSpan.FromMilliseconds(300)).ConfigureAwait(true);
+            Assert.Equal(other + 1, scene.Loads);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task ARoomEvent_FollowsTheSamePath_AndMakesOneReadWithTheMembersEvent()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Receive(s_lan);
+            MessageEntryViewModel Row() => scene.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First();
+            Assert.False(Row().ShowAdminKeyBadge);
+            int before = scene.Loads;
+
+            // The portal appoints an owner: it says so with a room event alone.
+            scene.Members = [scene.Me(RoomMemberRole.Member), Owner, Lan with { Role = RoomMemberRole.Owner }];
+            scene.Receive(s_owner, MessageKind.System);
+            await scene.ElapseUntilAsync(() => Row().ShowAdminKeyBadge).ConfigureAwait(true);
+            await scene.ElapseAsync().ConfigureAwait(true);
+            Assert.Equal(before + 1, scene.Loads);
+
+            scene.Receive(s_owner, MessageKind.System);
+            scene.Push(s_room);
+            await scene.ElapseAsync().ConfigureAwait(true);
+            await scene.ElapseAsync().ConfigureAwait(true);
+
+            Assert.Equal(before + 2, scene.Loads);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task TheMembersOwnChange_TheHeaderAndTheSidebarFollowTheSameRead()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Members = [scene.Me(RoomMemberRole.Member), Owner];
+
+            // What adding and removing people call once the server has done it.
+            Assert.True(await scene.Vm.Room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true));
+
+            Assert.Contains(new LocalizationService().FormatMemberCount(2), scene.Vm.Room.ActiveRoomSubtitle, StringComparison.Ordinal);
+            // The room's record follows too: it is what a reopening shows before anything is read.
+            await scene.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            TaskCompletionSource reading = scene.HoldNextLoad();
+            Task opening = scene.Vm.SelectRoomAsync(s_room);
+            Assert.Contains(new LocalizationService().FormatMemberCount(2), scene.Vm.Room.ActiveRoomSubtitle, StringComparison.Ordinal);
+            reading.SetResult();
+            await opening.ConfigureAwait(true);
+        }
+    }
+
+    [SingleThreadFact]
     public async Task ASyncedRoomWithFewerMembers_ShowsTheNewCount_NotTheOldListsLength()
     {
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
@@ -230,6 +381,9 @@ public sealed class RoomMembersLiveUpdateTests
         private readonly SessionHarness _harness = new([]);
         private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 3, 0, 0, TimeSpan.Zero));
         private TaskCompletionSource? _hold;
+        private bool _refused;
+        private bool _throws;
+        private int _seq;
         private TaskCompletionSource _roomsApplied = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public WorkspaceViewModel Vm { get; private set; } = null!;
@@ -244,9 +398,12 @@ public sealed class RoomMembersLiveUpdateTests
 
         public RoomMemberSnapshot Me(RoomMemberRole role) => new(SessionHarness.Me, "Tôi", role, Guid.Empty);
 
-        public static async Task<Scene> OpenAsync()
+        // The next reads are refused, or end in an error: the session then has only the stored copy.
+        public void Refuse(bool throws) => (_refused, _throws) = (true, throws);
+
+        public static async Task<Scene> OpenAsync(bool refused = false)
         {
-            Scene scene = new();
+            Scene scene = new() { _refused = refused };
             scene.Members = [scene.Me(RoomMemberRole.Member), Owner, Lan];
             _ = scene._harness.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => scene.Rooms());
             _ = scene._harness.Socket.Rooms.ListRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => scene.ListAsync());
@@ -265,38 +422,39 @@ public sealed class RoomMembersLiveUpdateTests
                 scene._time);
             await scene.Vm.InitializeAsync().ConfigureAwait(true);
             await scene.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
-            Assert.Equal(3, scene.Vm.Room.RoomMembers.Entries.Count);
+            Assert.Equal(refused ? 0 : 3, scene.Vm.Room.RoomMembers.Entries.Count);
+            scene.Vm.Room.ReloadJitter = static () => 0d;
             scene._harness.Session.RoomPreferencesChanged += _ => scene._roomsApplied.TrySetResult();
             return scene;
         }
 
         public void Push(Guid roomId) => _harness.PushRoomMembersChanged(roomId);
 
-        public void Receive(Guid senderId)
+        public void Receive(Guid senderId, MessageKind kind = MessageKind.User)
             => _harness.PushTimeline(new ChatTimelinePush(
                 s_room,
-                2,
+                ++_seq + 1,
                 RoomTimelineEventKind.MessageCreated,
-                new ChatMessageSnapshot(Guid.CreateVersion7(), s_room, 2, 2, senderId, Guid.CreateVersion7(), MessageKind.User, Guid.Empty, "chào", [], false, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, false)));
+                new ChatMessageSnapshot(Guid.CreateVersion7(), s_room, _seq + 1, _seq + 1, senderId, Guid.CreateVersion7(), kind, Guid.Empty, "chào", [], false, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, false)));
 
         public TaskCompletionSource HoldNextLoad() => _hold = new TaskCompletionSource();
 
-        // Past the quiet window, and whatever the reload posted to this thread has run.
-        public async Task ElapseAsync()
+        // By default past the quiet window and the gap; then whatever the reload posted to this thread has run.
+        public async Task ElapseAsync(TimeSpan? by = null)
         {
-            _time.Advance(TimeSpan.FromMilliseconds(300));
+            _time.Advance(by ?? TimeSpan.FromSeconds(5));
             for (int i = 0; i < 20; i++)
             {
                 await Task.Yield();
             }
         }
 
-        public async Task ElapseUntilAsync(Func<bool> done)
+        public async Task ElapseUntilAsync(Func<bool> done, TimeSpan? by = null)
         {
             using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
             while (!done())
             {
-                await this.ElapseAsync().ConfigureAwait(true);
+                await this.ElapseAsync(by).ConfigureAwait(true);
                 await Task.Delay(10, limit.Token).ConfigureAwait(true);
             }
         }
@@ -319,6 +477,11 @@ public sealed class RoomMembersLiveUpdateTests
         {
             this.Loads++;
             RoomMemberSnapshot[] answer = this.Members;
+            if (_refused)
+            {
+                return _throws ? throw new TimeoutException() : (OpStatus.RateLimited, []);
+            }
+
             if (_hold is { } hold)
             {
                 _hold = null;
