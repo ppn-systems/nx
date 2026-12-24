@@ -90,7 +90,6 @@
                                                                 <controls:AvatarBadgeControl Grid.Column="0"
                                                                                              Initials="{Binding Initials}"
                                                                                              ColorIndex="{Binding ColorIndex}"
-                                                                                             IsOnline="{Binding IsOnline}"
                                                                                              AvatarSize="28"
                                                                                              InitialsFontSize="10" />
                                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
@@ -170,7 +169,6 @@
                                     <controls:AvatarBadgeControl Grid.Column="0"
                                                                  Initials="{Binding Initials}"
                                                                  ColorIndex="{Binding ColorIndex}"
-                                                                 IsOnline="{Binding IsOnline}"
                                                                  AvatarSize="30"
                                                                  InitialsFontSize="11" />
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
@@ -179,9 +177,6 @@
                                                    FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis"
                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                                        <TextBlock Text="{Binding StatusOrRoleText}"
-                                                   FontSize="11"
-                                                   Foreground="{DynamicResource Nx.TextMuted}" />
                                     </StackPanel>
                                     <Button Grid.Column="3"
                                             Command="{Binding RemoveCommand}"

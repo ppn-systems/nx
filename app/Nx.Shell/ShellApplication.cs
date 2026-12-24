@@ -50,6 +50,9 @@ public sealed class ShellApplication : Application
     /// <summary>The exception boundary of the process, installed by <see cref="Initialize"/>.</summary>
     internal UIFaultBoundary? FaultBoundary { get; private set; }
 
+    /// <summary>Tells the shell whether the app is in front.</summary>
+    public void SetAppInFront(bool isInFront) => _shellViewModel?.SetAppInFront(isInFront);
+
     /// <inheritdoc />
     public override void Initialize()
     {
@@ -147,6 +150,7 @@ public sealed class ShellApplication : Application
             };
             desktop.MainWindow = _mainWindow;
             _mainWindow.Opened += (_, _) => ContentProtectionHost.Reapply();
+            AppForegroundBinder.BindWindow(_mainWindow, this.SetAppInFront);
             if (!ContentProtectionHost.IsInstalled)
             {
                 IContentProtectionService desktopService = DesktopContentProtectionService.CreateForCurrentOs(() => _mainWindow);
@@ -163,6 +167,10 @@ public sealed class ShellApplication : Application
             _shellViewModel.ActiveWorkspace?.BackToConversationListCommand.Execute(null);
             _rootView.FontFamily = defaultFont;
             singleView.MainView = _rootView;
+            if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
+            {
+                AppForegroundBinder.BindLifetime(activatable, this.SetAppInFront);
+            }
         }
 
         // Lives for the whole process lifetime: the shell view model holds its subscription.

@@ -107,7 +107,6 @@
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
                         <controls:AvatarBadgeControl Initials="{Binding ActiveAccountInitials}"
                                                      ColorIndex="0"
-                                                     IsOnline="False"
                                                      AvatarSize="36"
                                                      InitialsFontSize="13" />
                         <StackPanel VerticalAlignment="Center" Spacing="1">

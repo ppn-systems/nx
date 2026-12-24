@@ -18,20 +18,6 @@
             <StackPanel>
                 <Grid ColumnDefinitions="*,Auto" Margin="0,8">
                     <TextBlock Grid.Column="0"
-                               Text="{Binding L.SettingsShowOnlineLabel}"
-                               FontSize="13.5"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsShowOnlineLabel}" Grid.Column="1"
-                                  IsChecked="{Binding ShowOnlineStatus, Mode=TwoWay}"
-                                  OnContent=""
-                                  OffContent="" />
-                </Grid>
-
-                <Border Height="1" Background="{DynamicResource Nx.Border}" />
-
-                <Grid ColumnDefinitions="*,Auto" Margin="0,8">
-                    <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsTypingIndicatorLabel}"
                                FontSize="13.5"
                                VerticalAlignment="Center"

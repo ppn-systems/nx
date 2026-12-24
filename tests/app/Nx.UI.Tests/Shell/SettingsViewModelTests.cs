@@ -41,7 +41,6 @@ public sealed class SettingsViewModelTests
             (nameof(SettingsViewModel.StartOnSystemStartup), s => s.StartOnSystemStartup = true),
             (nameof(SettingsViewModel.RememberLastSignIn), s => s.RememberLastSignIn = false),
             (nameof(SettingsViewModel.LockOnIdle), s => s.LockOnIdle = true),
-            (nameof(SettingsViewModel.ShowOnlineStatus), s => s.ShowOnlineStatus = false),
             (nameof(SettingsViewModel.SendTypingIndicator), s => s.SendTypingIndicator = false),
             (nameof(SettingsViewModel.AutoPreloadMediaOnSync), s => s.AutoPreloadMediaOnSync = false),
             (nameof(SettingsViewModel.Theme), s => s.Theme = ThemePreference.Light),
@@ -384,14 +383,9 @@ public sealed class SettingsViewModelTests
                 await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(shell.Settings.Password.IsPasswordChangeSucceeded);
 
-                // 3. Privacy: ShowOnlineStatus, SendTypingIndicator.
-                Assert.True(shell.ShowSelfOnlineStatus);
-                shell.Settings.ShowOnlineStatus = false;
-                Assert.False(shell.ShowSelfOnlineStatus);
-                Assert.Contains(shell.ActiveWorkspace!.Room.RoomMembers.Entries, static m => !m.IsOnline);
-
+                // 3. Privacy: SendTypingIndicator.
                 shell.Settings.SendTypingIndicator = true;
-                shell.ActiveWorkspace.MessageComposer.ComposerText = "Xin chao";
+                shell.ActiveWorkspace!.MessageComposer.ComposerText = "Xin chao";
                 Assert.True(activeSession.TypingHistory[^1].IsTyping);
 
                 shell.Settings.SendTypingIndicator = false;

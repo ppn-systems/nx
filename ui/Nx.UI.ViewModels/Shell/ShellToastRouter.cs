@@ -66,8 +66,7 @@ public sealed class ShellToastRouter
             && !_isChoosingServer()
             && active is not null
             && string.Equals(active.Account.ScopeKey, scopeKey, StringComparison.Ordinal)
-            && active.Room.ActiveRoomId == roomId
-            && active.MessageTimeline.IsAtBottom;
+            && active.MessageTimeline.ReadMarker.IsSeen(roomId);
 
         if (viewingActiveRoomBottom)
         {

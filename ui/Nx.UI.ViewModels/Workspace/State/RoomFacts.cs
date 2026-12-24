@@ -22,7 +22,6 @@ internal static class RoomFacts
         Of(static r => r.ContactName, static (r, v) => r with { ContactName = v }),
         Of(static r => r.Topic, static (r, v) => r with { Topic = v }),
         Of(static r => r.AvatarColorIndex, static (r, v) => r with { AvatarColorIndex = v }),
-        Of(static r => r.IsOnline, static (r, v) => r with { IsOnline = v }),
         Of(static r => r.IsPinned, static (r, v) => r with { IsPinned = v }),
         Of(static r => r.IsMuted, static (r, v) => r with { IsMuted = v }),
         Of(static r => r.IsMarkedUnread, static (r, v) => r with { IsMarkedUnread = v }),

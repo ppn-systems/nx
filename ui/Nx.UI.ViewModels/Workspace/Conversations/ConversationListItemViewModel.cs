@@ -23,7 +23,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         string title,
         string avatarInitials,
         int avatarColorIndex,
-        bool isOnline,
         bool isPinned,
         bool isOverseeReadOnly,
         string timestampText,
@@ -40,7 +39,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         this.AvatarColorIndex = avatarColorIndex;
         this.IsPrivateChannel = kind == ConversationKind.PrivateChannel;
         this.ChannelBadgeText = ChannelBadge(externalChannel);
-        this.IsOnline = isOnline;
         this.IsPinned = isPinned;
         this.IsOverseeReadOnly = isOverseeReadOnly;
         this.TimestampText = timestampText;
@@ -84,9 +82,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
 
     /// <summary>True when the room is the managed room of an organization unit.</summary>
     public bool HasUnitBadge => this.UnitBadgeText.Length > 0;
-
-    /// <summary>Whether the peer/customer is online.</summary>
-    public bool IsOnline { get; }
 
     /// <summary>Whether this conversation is pinned.</summary>
     public bool IsPinned { get; }
@@ -170,7 +165,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         return this.Kind == room.Kind
             && string.Equals(this.Title, room.Title, StringComparison.Ordinal)
             && this.AvatarColorIndex == room.AvatarColorIndex
-            && this.IsOnline == room.IsOnline
             && this.IsPinned == room.IsPinned
             && this.IsOverseeReadOnly == room.IsOverseeReadOnly
             && this.IsGroup == room.IsGroup

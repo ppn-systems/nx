@@ -21,18 +21,6 @@
             </Grid>
         </Border>
 
-        <!-- Online presence dot -->
-        <Border x:Name="OnlineDot"
-                Width="11"
-                Height="11"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Bottom"
-                Background="{DynamicResource Nx.Online}"
-                BorderBrush="{DynamicResource Nx.SidebarBg}"
-                BorderThickness="2"
-                IsVisible="False" />
-
         <!-- Channel identity badge (official channel logo) -->
         <Border x:Name="ChannelBadgeHost"
                 Width="19"

@@ -21,7 +21,6 @@ using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
-using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 using Nx.UI.Tests.Fixtures;
@@ -262,24 +261,6 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
 
             Assert.Empty(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
             Assert.False(vm.MessageTimeline.SharedMedia.HasPhotosVideos);
-        }).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task RoomMembers_ShowSelfOnlineStatusChange_RebuildsTheEntries()
-    {
-        await RunShowcaseAsync((vm, _, _) =>
-        {
-            Guid me = vm.Account.MemberId;
-            RoomMemberEntryViewModel self = vm.Room.RoomMembers.Entries.First(m => m.MemberId == me);
-            Assert.True(self.IsOnline);
-
-            vm.ApplyPreferences(new UserPreferences { ShowOnlineStatus = false });
-
-            RoomMemberEntryViewModel rebuilt = vm.Room.RoomMembers.Entries.First(m => m.MemberId == me);
-            Assert.NotSame(self, rebuilt);
-            Assert.False(rebuilt.IsOnline);
-            return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
 

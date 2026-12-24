@@ -9,6 +9,12 @@ Scope: messages on Facebook Pages only. No comments, no Instagram (D14).
 - An event for an unknown Page stages nothing and is still answered with success, so that Meta does not retry forever.
 - The Sidecar only stages. The connector `Nx.Connector.Messenger` sends outbound messages, re-hosts inbound media and decrypts the Page token.
 
+## Echoes (`message_echoes`)
+
+An echo is staged only when its `app_id` is one of the two ids Meta publishes for its own Page inbox (constants in `MessengerWebhookProcessor`): the reply a person typed there. It goes to the recipient's thread with `IsSelf` set, so it ends a wait, extends no reply window and is never auto-distributed. Every other echo is skipped: Nx's own sends, other apps, automations, an echo without `app_id`.
+
+Do not replace this with a `metadata` filter (every echo except those whose metadata starts with `nx:`): that counts automations and other bots as answers, and trusts Meta to return the metadata of every upload. The `app_id` rule depends neither on the metadata, nor on the stored `mid`, nor on which of the echo and the send response arrives first.
+
 ## Identity
 
 - A PSID is scoped to one Page. Never use it as an identity across Pages or organizations.

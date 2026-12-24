@@ -149,7 +149,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _scopes,
             () => this.ThemePreference,
             theme => this.ThemePreference = theme,
-            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)),
             this.Settings);
 
         this.Profile = new ProfileModalViewModel(
@@ -216,7 +215,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [NotifyPropertyChangedFor(nameof(ActiveAccountInitials))]
     [NotifyPropertyChangedFor(nameof(ActiveAccountColorIndex))]
     [NotifyPropertyChangedFor(nameof(ActiveOrganizationName))]
-    [NotifyPropertyChangedFor(nameof(ShowSelfOnlineStatus))]
     public partial WorkspaceViewModel? ActiveWorkspace { get; set; }
 
     /// <summary>True when showing the Choose-Server onboarding screen.</summary>
@@ -239,6 +237,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty]
     public partial bool IsCompactLayout { get; set; }
 
+    /// <summary>False while nobody can see the app; see <see cref="SetAppInFront"/>.</summary>
+    public bool IsAppInFront { get; private set; } = true;
+
     /// <summary>Optional desktop shutdown callback invoked by <see cref="QuitApplicationCommand"/>.</summary>
     public Action? QuitRequested { get; set; }
 
@@ -259,9 +260,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         => this.ActiveWorkspace is null
             ? 0
             : AvatarPalette.FromId(this.ActiveWorkspace.Account.MemberId);
-
-    /// <summary>Whether the signed-in user's online presence indicator is enabled in privacy settings.</summary>
-    public bool ShowSelfOnlineStatus => this.Settings.ShowOnlineStatus;
 
     /// <summary>True when two or more server/organization scopes are active and the server switcher rail should be shown.</summary>
     public bool HasMultipleServers => this.Servers.Count > 1;
@@ -338,6 +336,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
+        workspace.Navigation.IsAppInFront = this.IsAppInFront;
         workspace.OrganizationProfileApplied += this.OnOrganizationProfileApplied;
         WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected);
         _scopes.Set(scope);
@@ -465,6 +464,16 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         foreach (WorkspaceViewModel workspace in _scopes.Values)
         {
             workspace.SetCompactLayout(isCompact);
+        }
+    }
+
+    /// <summary>Tells every workspace whether the app is in front; until a head says otherwise it is.</summary>
+    public void SetAppInFront(bool isInFront)
+    {
+        this.IsAppInFront = isInFront;
+        foreach (WorkspaceViewModel workspace in _scopes.Values)
+        {
+            workspace.Navigation.IsAppInFront = isInFront;
         }
     }
 

@@ -64,7 +64,6 @@
                                                          Initials="{Binding ActiveAccountInitials}"
                                                          ColorIndex="{Binding ActiveAccountColorIndex}"
                                                          ImageBytes="{Binding ActiveAccountAvatarBytes}"
-                                                         IsOnline="{Binding ShowSelfOnlineStatus}"
                                                          AvatarSize="54"
                                                          InitialsFontSize="18" />
 

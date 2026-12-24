@@ -273,10 +273,8 @@ public sealed class DialogConversationTests
             _ = await session.Received(1).RemoveRoomMemberAsync(s_groupA, s_member, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         });
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task MemberRows_RedrawnWhileTheNextRoomLoads_DoNotTakeItsMembers(bool nameChanged)
+    [Fact]
+    public Task MemberRows_RedrawnWhileTheNextRoomLoads_DoNotTakeItsMembers()
         => RunAsync(s_customerA, async (vm, session) =>
         {
             // The next room has cached messages and members, and its load has not answered.
@@ -292,17 +290,10 @@ public sealed class DialogConversationTests
             await vm.SelectRoomAsync(s_groupA).ConfigureAwait(true);
             Task selecting = vm.SelectRoomAsync(s_groupB);
 
-            if (nameChanged)
-            {
-                IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
-                _ = names.WithMemberName(Arg.Any<ConversationMemberItem>())
-                    .Returns(static call => call.Arg<ConversationMemberItem>() with { DisplayName = "Đã xoá" });
-                names.MemberNamesChanged += Raise.Event<Action>();
-            }
-            else
-            {
-                vm.ApplyPreferences(new UserPreferences { ShowOnlineStatus = false });
-            }
+            IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
+            _ = names.WithMemberName(Arg.Any<ConversationMemberItem>())
+                .Returns(static call => call.Arg<ConversationMemberItem>() with { DisplayName = "Đã xoá" });
+            names.MemberNamesChanged += Raise.Event<Action>();
 
             Assert.DoesNotContain(vm.Room.RoomMembers.Entries, e => e.MemberId == onlyInNext);
 

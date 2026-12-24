@@ -27,7 +27,6 @@
                                                      Initials="{Binding Initials}"
                                                      ColorIndex="{Binding ColorIndex}"
                                                      ImageBytes="{Binding AvatarBytes}"
-                                                     IsOnline="{Binding IsOnline}"
                                                      AvatarSize="36"
                                                      InitialsFontSize="12" />
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">

@@ -22,7 +22,6 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly IActiveRoomContext _room;
     private readonly Func<Guid> _selfMemberId;
-    private readonly Func<bool> _showSelfOnlineStatus;
     private readonly Func<bool> _canManage;
     private readonly Func<Guid, Task> _openProfile;
     private readonly Func<Guid, byte[]?> _tryGetAvatar;
@@ -38,7 +37,6 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         LocalizationService localization,
         IActiveRoomContext room,
         Func<Guid> selfMemberId,
-        Func<bool> showSelfOnlineStatus,
         Func<bool> canManage,
         Func<Guid, Task> openProfile,
         Func<Guid, byte[]?> tryGetAvatar,
@@ -49,7 +47,6 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(selfMemberId);
-        ArgumentNullException.ThrowIfNull(showSelfOnlineStatus);
         ArgumentNullException.ThrowIfNull(canManage);
         ArgumentNullException.ThrowIfNull(openProfile);
         ArgumentNullException.ThrowIfNull(tryGetAvatar);
@@ -59,7 +56,6 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         _loc = localization;
         _room = room;
         _selfMemberId = selfMemberId;
-        _showSelfOnlineStatus = showSelfOnlineStatus;
         _canManage = canManage;
         _openProfile = openProfile;
         _tryGetAvatar = tryGetAvatar;
@@ -114,13 +110,11 @@ public sealed partial class RoomMembersViewModel : ObservableObject
             };
 
             bool isSelf = m.MemberId == _selfMemberId();
-            bool isOnline = isSelf ? _showSelfOnlineStatus() && m.IsOnline : m.IsOnline;
             RoomMemberEntryViewModel entry = new(
                 m.MemberId,
                 m.DisplayName,
                 m.Role,
                 badge,
-                isOnline,
                 isSelf,
                 callerIsAdmin,
                 _openProfile,

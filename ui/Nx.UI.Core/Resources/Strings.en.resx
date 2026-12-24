@@ -561,12 +561,6 @@
   <data name="OverseeRoomSubtitle" xml:space="preserve">
     <value>Read-only review · Activity recorded</value>
   </data>
-  <data name="PresenceOnline" xml:space="preserve">
-    <value>Online</value>
-  </data>
-  <data name="PresenceOffline" xml:space="preserve">
-    <value>Offline</value>
-  </data>
   <data name="QuoteReplyTooltip" xml:space="preserve">
     <value>Quote reply</value>
   </data>
@@ -766,10 +760,7 @@
     <value>Your password has been updated.</value>
   </data>
   <data name="SettingsPrivacyActivityHeader" xml:space="preserve">
-    <value>Activity &amp; read status</value>
-  </data>
-  <data name="SettingsShowOnlineLabel" xml:space="preserve">
-    <value>Show online status</value>
+    <value>Typing &amp; messages from strangers</value>
   </data>
   <data name="SettingsTypingIndicatorLabel" xml:space="preserve">
     <value>Show typing indicator</value>
@@ -1668,12 +1659,6 @@
   <data name="OmnichannelAssigneeSearchPlaceholder" xml:space="preserve">
     <value>Search colleague...</value>
   </data>
-  <data name="OmnichannelAssigneeOnlineHint" xml:space="preserve">
-    <value>Online</value>
-  </data>
-  <data name="OmnichannelAssigneeOfflineHint" xml:space="preserve">
-    <value>Offline</value>
-  </data>
   <data name="OmnichannelCopyHandleTooltip" xml:space="preserve">
     <value>Copy contact handle</value>
   </data>
@@ -1771,7 +1756,7 @@
     <value>Change password and lock protection</value>
   </data>
   <data name="MobileMePrivacySubtitle" xml:space="preserve">
-    <value>Active status and messaging permissions</value>
+    <value>Typing status and messages from strangers</value>
   </data>
   <data name="MobileSettingsSwitchAccount" xml:space="preserve">
     <value>Switch account</value>

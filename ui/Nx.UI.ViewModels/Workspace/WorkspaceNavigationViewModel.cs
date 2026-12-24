@@ -40,6 +40,10 @@ public sealed partial class WorkspaceNavigationViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
     public partial bool IsMobileDetailsOpen { get; set; }
 
+    /// <summary>False while nobody can see the app: its window is not in front, or a phone has it in the background.</summary>
+    [ObservableProperty]
+    public partial bool IsAppInFront { get; set; } = true;
+
     /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.InternalChat"/>.</summary>
     public bool IsInternalChatSection => this.ActiveSection == WorkspaceSection.InternalChat;
 

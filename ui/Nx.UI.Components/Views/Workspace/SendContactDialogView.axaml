@@ -39,7 +39,7 @@
                             <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
                                 <Button Command="{Binding StartChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,2" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="Transparent">
                                     <Grid ColumnDefinitions="Auto,10,*">
-                                        <controls:AvatarBadgeControl Grid.Column="0" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" IsOnline="{Binding IsOnline}" AvatarSize="36" InitialsFontSize="12" />
+                                        <controls:AvatarBadgeControl Grid.Column="0" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" AvatarSize="36" InitialsFontSize="12" />
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                                             <TextBlock Text="{Binding DisplayName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />

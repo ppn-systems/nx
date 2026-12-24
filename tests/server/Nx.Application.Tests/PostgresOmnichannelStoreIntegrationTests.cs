@@ -291,6 +291,14 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(DeliveryState.Sent, message.DeliveryState);
         ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(organization, result.ConversationId).ConfigureAwait(true);
         Assert.Null(conversation!.LastInboundAt);
+        Assert.True(result.FromAccount);
+        ApplyInboundResult replay = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, input).ConfigureAwait(true);
+        Assert.True(replay.FromAccount);
+        ApplyInboundResult older = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, input with { ProviderMessageId = "self-0", SentAt = input.SentAt.AddHours(-1) }).ConfigureAwait(true);
+        Assert.Equal(InboundPlacement.Prepended, older.Placement);
+        Assert.True(older.FromAccount);
+        ApplyInboundResult customer = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "hi") with { SentAt = input.SentAt.AddHours(1) }).ConfigureAwait(true);
+        Assert.False(customer.FromAccount);
     }
 
     [Fact]

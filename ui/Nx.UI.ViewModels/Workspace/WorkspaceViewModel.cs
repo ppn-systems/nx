@@ -163,7 +163,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _time,
             this.Navigation,
             this.Room,
-            _preferences,
             clipboardTextWriter,
             this.ActionBanner);
         this.CustomerInfo.ListInvalidated += this.RefreshConversationList;
@@ -346,18 +345,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         WorkspacePreferences previous = _preferences.Current;
         WorkspacePreferences next = WorkspacePreferences.From(preferences);
-        bool onlineStatusChanged = previous.ShowOnlineStatus != next.ShowOnlineStatus;
         bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
 
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
         _preferences.Current = next;
 
         this.MessageComposer.ApplyPreferences(previous, preferences.SendOnEnter);
-
-        if (onlineStatusChanged && _cache.ActiveMembers.Count > 0)
-        {
-            this.Room.RoomMembers.Rebuild(_cache.ActiveMembers, this.Room.CanManageActiveRoom);
-        }
 
         if (preloadChanged)
         {

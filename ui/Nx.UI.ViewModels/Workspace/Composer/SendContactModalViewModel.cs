@@ -97,7 +97,6 @@ public sealed partial class SendContactModalViewModel : ObservableObject
                 m.DisplayName,
                 m.RoleLabel,
                 m.AvatarColorIndex,
-                m.IsOnline,
                 this.SendCardAsync));
         }
 

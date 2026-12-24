@@ -561,12 +561,6 @@
   <data name="OverseeRoomSubtitle" xml:space="preserve">
     <value>Chế độ chỉ đọc · Có lưu lịch sử xem</value>
   </data>
-  <data name="PresenceOnline" xml:space="preserve">
-    <value>Đang hoạt động</value>
-  </data>
-  <data name="PresenceOffline" xml:space="preserve">
-    <value>Ngoại tuyến</value>
-  </data>
   <data name="QuoteReplyTooltip" xml:space="preserve">
     <value>Trả lời trích dẫn</value>
   </data>
@@ -766,10 +760,7 @@
     <value>Đã cập nhật mật khẩu thành công.</value>
   </data>
   <data name="SettingsPrivacyActivityHeader" xml:space="preserve">
-    <value>Trạng thái hoạt động &amp; đã xem</value>
-  </data>
-  <data name="SettingsShowOnlineLabel" xml:space="preserve">
-    <value>Hiển thị trạng thái Đang hoạt động</value>
+    <value>Đang nhập &amp; tin nhắn từ người lạ</value>
   </data>
   <data name="SettingsTypingIndicatorLabel" xml:space="preserve">
     <value>Hiển thị trạng thái Đang soạn tin nhắn</value>
@@ -1668,12 +1659,6 @@
   <data name="OmnichannelAssigneeSearchPlaceholder" xml:space="preserve">
     <value>Tìm đồng nghiệp phụ trách...</value>
   </data>
-  <data name="OmnichannelAssigneeOnlineHint" xml:space="preserve">
-    <value>Đang trực tuyến</value>
-  </data>
-  <data name="OmnichannelAssigneeOfflineHint" xml:space="preserve">
-    <value>Ngoại tuyến</value>
-  </data>
   <data name="OmnichannelCopyHandleTooltip" xml:space="preserve">
     <value>Sao chép thông tin liên hệ</value>
   </data>
@@ -1771,7 +1756,7 @@
     <value>Đổi mật khẩu và khóa bảo vệ ứng dụng</value>
   </data>
   <data name="MobileMePrivacySubtitle" xml:space="preserve">
-    <value>Trạng thái hoạt động và quyền nhận tin nhắn</value>
+    <value>Trạng thái đang nhập và tin nhắn từ người lạ</value>
   </data>
   <data name="MobileSettingsSwitchAccount" xml:space="preserve">
     <value>Chuyển tài khoản</value>
