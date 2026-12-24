@@ -842,6 +842,60 @@ public sealed class CustomerAccessTests
         return vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null);
     }
 
+    [SingleThreadFact]
+    public async Task DraftOfATakenAwayConversation_KeepsItsTextAndNeverTheQuoteAgain()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            // The screen hears of the loss only when the queue is run, so the room stays open behind the removal.
+            QueuedUIDispatcher dispatcher = new();
+            FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero));
+            WorkspaceViewModel vm = new(h.Session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                async Task PassThePauseAsync()
+                {
+                    time.Advance(TimeSpan.FromSeconds(1));
+                    await Task.Yield();
+                    await Task.Yield();
+                }
+
+                async Task<RoomDraftState> StoredAsync() => (await store.LoadDraftsAsync().ConfigureAwait(true))[s_customer];
+
+                await vm.InitializeAsync().ConfigureAwait(true);
+                dispatcher.RunAll();
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+                dispatcher.RunAll();
+                vm.MessageComposer.ActiveQuoteReply = new QuoteReplyPreview(Guid.NewGuid(), "Khách", "lời khách");
+                vm.MessageComposer.ComposerText = "nháp";
+                await PassThePauseAsync().ConfigureAwait(true);
+                Assert.NotNull((await StoredAsync().ConfigureAwait(true)).QuoteReply);
+
+                vm.MessageComposer.ComposerText = "nháp nữa";
+                h.PushMemberPermissions();
+                await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+                await PassThePauseAsync().ConfigureAwait(true);
+
+                Assert.Equal(s_customer, vm.Room.ActiveRoomId);
+                Assert.Equal("nháp nữa", (await StoredAsync().ConfigureAwait(true)).Text);
+                Assert.Null((await StoredAsync().ConfigureAwait(true)).QuoteReply);
+
+                vm.Navigation.IsInView = false;
+                Assert.Null((await StoredAsync().ConfigureAwait(true)).QuoteReply);
+
+                dispatcher.RunAll();
+                await PassThePauseAsync().ConfigureAwait(true);
+
+                Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
+                Assert.Equal("nháp nữa", (await StoredAsync().ConfigureAwait(true)).Text);
+                Assert.Null((await StoredAsync().ConfigureAwait(true)).QuoteReply);
+            }
+        }
+    }
+
     private static async Task<WorkspaceViewModel> OpenCustomerAsync(SessionHarness h)
     {
         WorkspaceViewModel vm = await OpenAsync(h, compact: false).ConfigureAwait(true);
