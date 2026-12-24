@@ -278,6 +278,155 @@ public sealed class BackHeadlessTests
         });
 
     [Fact]
+    public Task BackOnTheStrangersList_ShowsTheMainList_AndOpensNoChat()
+        => RunAsync(Phone, scene =>
+        {
+            Guid before = scene.Vm.Room.ActiveRoomId;
+            scene.OpenStrangers();
+
+            Assert.True(scene.Vm.ConversationList.IsStrangersFilterActive);
+            scene.AssertNoChatOpen();
+            Assert.Equal(before, scene.Vm.Room.ActiveRoomId);
+            ConversationListItemViewModel stranger = scene.Vm.ConversationList.Conversations[0];
+            int unread = stranger.UnreadCount;
+            Assert.True(unread > 0);
+
+            Assert.True(scene.Back());
+            Assert.False(scene.Vm.ConversationList.IsStrangersFilterActive);
+            scene.AssertNoChatOpen();
+            Assert.Equal(before, scene.Vm.Room.ActiveRoomId);
+            Assert.Equal(unread, stranger.UnreadCount);
+            Assert.False(scene.Back());
+        });
+
+    [Fact]
+    public Task AStrangersChat_GoesBackToTheStrangers_ThenToTheMainList()
+        => RunAsync(Phone, scene =>
+        {
+            scene.OpenStrangers();
+            scene.OpenConversation();
+            Assert.True(scene.Vm.Navigation.IsMobileConversationOpen);
+
+            Assert.True(scene.Back());
+            Assert.True(scene.Vm.ConversationList.IsStrangersFilterActive);
+            scene.AssertNoChatOpen();
+
+            Assert.True(scene.Back());
+            Assert.False(scene.Vm.ConversationList.IsStrangersFilterActive);
+            scene.AssertNoChatOpen();
+            Assert.False(scene.Back());
+        });
+
+    [Fact]
+    public Task OpeningTheStrangers_ClosesWhatLiesOverTheList()
+        => RunAsync(Phone, scene =>
+        {
+            scene.OpenConversation();
+            scene.Vm.ToggleDetailsPaneCommand.Execute(null);
+            scene.Vm.MessageComposer.Panels.IsMobileToolsOpen = true;
+
+            scene.OpenStrangers();
+
+            scene.AssertNoChatOpen();
+            Assert.False(scene.Vm.Navigation.IsMobileDetailsOpen);
+            Assert.False(scene.Vm.MessageComposer.Panels.IsMobileToolsOpen);
+        });
+
+    [Fact]
+    public Task InTheWideLayout_TheStrangersFilterStillOpensAChat()
+        => RunAsync(Wide, scene =>
+        {
+            scene.OpenStrangers();
+            Guid stranger = scene.Vm.ConversationList.Conversations[0].RoomId;
+            Assert.Equal(stranger, scene.Vm.Room.ActiveRoomId);
+
+            Assert.True(scene.Back());
+            Assert.NotEqual(stranger, scene.Vm.Room.ActiveRoomId);
+            Assert.Equal(scene.Vm.ConversationList.Conversations[0].RoomId, scene.Vm.Room.ActiveRoomId);
+        });
+
+    [Fact]
+    public Task OfTwoPopups_TheOneOnTopClosesFirst()
+        => RunAsync(Phone, scene =>
+        {
+            Button plus = scene.View.GetVisualDescendants().OfType<Button>().First(b => b.Name == "MobileListPlusButton");
+            plus.Flyout!.ShowAt(plus);
+            scene.Pump();
+            Popup lower = Assert.Single(scene.Popups());
+            Control row = scene.View.GetVisualDescendants().OfType<Border>()
+                .First(border => border.ContextMenu is not null && border.IsEffectivelyVisible);
+            row.ContextMenu!.Open(row);
+            scene.Pump();
+            Assert.Equal(2, scene.Popups().Length);
+
+            Assert.True(scene.Back());
+            Assert.Same(lower, Assert.Single(scene.Popups()));
+            Assert.True(scene.Back());
+            Assert.Empty(scene.Popups());
+        });
+
+    [Fact]
+    public Task TheTrustQuestion_IsRejectedBeforeTheServerScreenIsLeft()
+        => RunAsync(Phone, scene =>
+        {
+            scene.Shell.ShowAddServerCommand.Execute(null);
+            scene.Shell.ChooseServer.PendingTofuServer = new()
+            {
+                HostKey = "chat.example.test:443",
+                WebSocketUrl = "wss://chat.example.test/ws/",
+                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            };
+            scene.Pump();
+
+            Assert.True(scene.Back());
+            Assert.Null(scene.Shell.ChooseServer.PendingTofuServer);
+            Assert.True(scene.Shell.IsShowingChooseServer);
+        });
+
+    [Fact]
+    public Task ASubPageOfTheChats_IsNoLayerOnAnotherTab()
+        => RunAsync(Wide, scene =>
+        {
+            scene.OpenConversation();
+            scene.Vm.Room.DetailsDrawer.SubPane = DetailsSubPane.Members;
+            scene.SwitchTo(WorkspaceSection.Contacts);
+
+            Assert.True(scene.Back());
+            Assert.Equal(WorkspaceSection.InternalChat, scene.Vm.Navigation.ActiveSection);
+        });
+
+    [Fact]
+    public Task AFilterOfTheChats_IsNoLayerOnAnotherTab()
+        => RunAsync(Phone, scene =>
+        {
+            foreach (WorkspaceSection tab in (WorkspaceSection[])[WorkspaceSection.Contacts, WorkspaceSection.PersonalMe])
+            {
+                scene.Vm.ConversationList.SearchQuery = "an";
+                scene.SwitchTo(tab);
+
+                Assert.True(scene.Back());
+                Assert.Equal(WorkspaceSection.InternalChat, scene.Vm.Navigation.ActiveSection);
+                Assert.Equal("an", scene.Vm.ConversationList.SearchQuery);
+            }
+        });
+
+    [Fact]
+    public Task AContactsSearch_IsNoLayerOnAnotherTab_NorOnAnotherSubTab()
+        => RunAsync(Phone, scene =>
+        {
+            scene.Vm.Contacts.Friends.FriendsSearchQuery = "an";
+            Assert.False(scene.Back());
+            Assert.Equal("an", scene.Vm.Contacts.Friends.FriendsSearchQuery);
+
+            scene.SwitchTo(WorkspaceSection.Contacts);
+            scene.Vm.Contacts.Friends.FriendsSearchQuery = string.Empty;
+            scene.Vm.Contacts.Groups.GroupsSearchQuery = "an";
+            Assert.True(scene.Back());
+            Assert.Equal(WorkspaceSection.InternalChat, scene.Vm.Navigation.ActiveSection);
+            Assert.Equal("an", scene.Vm.Contacts.Groups.GroupsSearchQuery);
+        });
+
+    [Fact]
     public Task AContactsSearch_IsClearedBeforeTheTabIsLeft()
         => RunAsync(Phone, scene =>
         {
@@ -543,6 +692,18 @@ public sealed class BackHeadlessTests
         {
             this.Vm.ConversationList.SelectedConversation = this.Vm.ConversationList.Conversations[0];
             this.Pump();
+        }
+
+        public void OpenStrangers()
+        {
+            this.Vm.OpenStrangersFilterCommand.Execute(null);
+            this.Pump();
+        }
+
+        public void AssertNoChatOpen()
+        {
+            Assert.False(this.Vm.Navigation.IsMobileConversationOpen);
+            Assert.Null(this.Vm.ConversationList.SelectedConversation);
         }
 
         public void SwitchTo(WorkspaceSection section)
