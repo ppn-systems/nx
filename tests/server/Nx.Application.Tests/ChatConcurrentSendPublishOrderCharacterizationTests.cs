@@ -196,6 +196,9 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
 
     private sealed class RecordingChatNotifier : IChatRealtimeNotifier
     {
+        public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public List<long> PublishedSeqs { get; } = [];
 
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;

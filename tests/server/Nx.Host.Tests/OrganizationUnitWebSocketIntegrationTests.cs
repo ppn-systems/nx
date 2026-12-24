@@ -103,7 +103,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             organizationUnitFactory: realtime =>
             {
                 _units = new CountingOrganizationUnitStore(new InMemoryOrganizationUnitStore(_chat, _store));
-                return new OrganizationUnitService(_units, realtime, realtime, _time, NullLogger.Instance, NSubstitute.Substitute.For<Nx.Abstractions.Persistence.Chat.IRoomStore>());
+                return new OrganizationUnitService(_units, realtime, realtime, _time, NullLogger.Instance, _chat);
             },
             chatFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 new ChatStores
@@ -213,6 +213,53 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
 
             SyncRoomsOutcome after = await alice.Rooms.SyncRoomsAsync().ConfigureAwait(true);
             Assert.DoesNotContain(after.Rooms, r => r.RoomId == roomId);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await alice.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ChangeUnitMembers_TellsTheManagedRoomOnce_AndNothingWhenNobodyMoved()
+    {
+        SocketSession owner = this.CreateClient();
+        SocketSession alice = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
+            Guid[] members = new Guid[3];
+            string[] emails = ["alice@unit.vn", "bob@unit.vn", "carol@unit.vn"];
+            for (int i = 0; i < emails.Length; i++)
+            {
+                (OpStatus status, members[i], _) = await owner.Members
+                    .ProvisionMemberAsync(emails[i], "Member " + i, "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                    .ConfigureAwait(true);
+                Assert.Equal(OpStatus.Ok, status);
+            }
+
+            await SignInAsync(alice, "alice@unit.vn", "Temp-Password-123!").ConfigureAwait(true);
+            ConcurrentQueue<Guid> events = new();
+            using IDisposable subscription = alice.Rooms.SubscribeRoomMembersChanges(events.Enqueue);
+            (_, Guid unitId, Guid roomId) = await owner.Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Events").ConfigureAwait(true);
+            Assert.Equal((OpStatus.Ok, 1, 0), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [members[0]], []).ConfigureAwait(true));
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
+            events.Clear();
+
+            // Two join in one command: one event.
+            Assert.Equal((OpStatus.Ok, 2, 0), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [members[1], members[2]], []).ConfigureAwait(true));
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
+            Assert.Equal([roomId], events);
+            events.Clear();
+
+            Assert.Equal((OpStatus.Ok, 0, 0), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [members[1]], []).ConfigureAwait(true));
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
+            Assert.Empty(events);
+
+            Assert.Equal((OpStatus.Ok, 0, 1), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [], [members[2]]).ConfigureAwait(true));
+            await SocketFence.PassAsync(alice).ConfigureAwait(true);
+            Assert.Equal([roomId], events);
         }
         finally
         {

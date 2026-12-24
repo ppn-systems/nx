@@ -57,6 +57,9 @@ public interface IRoomSocketClient
     /// <summary>Subscribes to unsolicited room-list and read-state pushes.</summary>
     IDisposable SubscribeRoomListChanges(Action<ChatRoomListPush> callback);
 
+    /// <summary>Subscribes to the pushes that say who is in a room, or a role in it, changed; the callback gets the room id.</summary>
+    IDisposable SubscribeRoomMembersChanges(Action<Guid> callback);
+
     /// <summary>Lists members of a room.</summary>
     Task<(OpStatus Status, IReadOnlyList<RoomMemberSnapshot> Members)> ListRoomMembersAsync(
         Guid roomId,

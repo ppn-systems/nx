@@ -38,6 +38,7 @@ internal enum RealtimeOperation
     OrganizationProfileChanged,
     AnnouncementsChanged,
     PasswordGateReleased,
+    RoomMembersChanged,
 }
 
 /// <summary>

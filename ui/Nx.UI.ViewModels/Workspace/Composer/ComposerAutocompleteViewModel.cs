@@ -127,6 +127,17 @@ public sealed partial class ComposerAutocompleteViewModel : ObservableObject, ID
         this.HasSuggestions = true;
     }
 
+    // An open list follows who is in the room now; a closed one reads it at the next keystroke.
+    internal void RefreshMembers()
+    {
+        if (this.HasSuggestions)
+        {
+            this.Update(_text());
+        }
+
+        this.OnPropertyChanged(nameof(this.MentionLimitText));
+    }
+
     internal void Pick(Guid memberId, string token) => _mentions.Pick(memberId, token);
 
     internal ComposerMentionTracker.MentionResolution ResolveMentions(string body)

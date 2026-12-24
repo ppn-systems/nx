@@ -177,6 +177,14 @@ internal sealed class RoomSocketClient : IRoomSocketClient
                 pkt.MetadataVersion)));
     }
 
+    /// <inheritdoc />
+    public IDisposable SubscribeRoomMembersChanges(Action<Guid> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        return _channel.Subscribe<RoomMembersChangedEvent>(pkt => callback(pkt.RoomId));
+    }
+
     internal static ChatRoomSummarySnapshot CopyRoomSummary(RoomSummaryWire w)
         => new(
             w.RoomId,

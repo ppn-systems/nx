@@ -377,6 +377,9 @@ public sealed class DeletedRoomAccessTests
 
     private sealed class NoopRealtime : IRealtimePublisher
     {
+        public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, Nx.Abstractions.Persistence.Chat.MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludedConnectionKey, CancellationToken ct = default) => Task.CompletedTask;

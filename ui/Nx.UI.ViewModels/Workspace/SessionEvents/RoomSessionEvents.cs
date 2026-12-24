@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -27,6 +29,7 @@ internal sealed class RoomSessionEvents : IDisposable
     private readonly RoomCloser _closer;
     private readonly ContactConversations _contacts;
     private readonly Func<ConversationMemberItem, ConversationMemberItem>? _memberName;
+    private readonly RoomMembersRefresh _members;
     private bool _disposed;
 
     public RoomSessionEvents(
@@ -49,6 +52,12 @@ internal sealed class RoomSessionEvents : IDisposable
         _list = list;
         _closer = closer;
         _contacts = contacts;
+        _members = new RoomMembersRefresh(room, this.ReloadOpenMembersAsync);
+
+        if (session is IRoomMembersWorkspaceSession memberships)
+        {
+            memberships.RoomMembersChanged += this.OnSessionRoomMembersChanged;
+        }
 
         if (session is IMemberNameWorkspaceSession names)
         {
@@ -72,6 +81,12 @@ internal sealed class RoomSessionEvents : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _members.Dispose();
+        if (_session is IRoomMembersWorkspaceSession memberships)
+        {
+            memberships.RoomMembersChanged -= this.OnSessionRoomMembersChanged;
+        }
+
         _session.MessageReceived -= this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
         _session.RoomPreferencesChanged -= this.OnSessionRoomsSynced;
@@ -115,6 +130,45 @@ internal sealed class RoomSessionEvents : IDisposable
                     false);
             }
         });
+
+    private void OnSessionRoomMembersChanged(Guid roomId)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                _members.Request(roomId);
+            }
+        });
+
+    // The count, the rows, the mention list and the rows that depend on who leads the room follow the new list.
+    private async Task ReloadOpenMembersAsync(Guid roomId)
+    {
+        // Taken now: the cache changes its member list in place.
+        HashSet<Guid> leaders = Leaders(_cache.ActiveMembers);
+        await _room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true);
+        if (_disposed || _room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } room)
+        {
+            return;
+        }
+
+        IReadOnlyList<ConversationMemberItem> after = _cache.ActiveMembers;
+        if (room.MemberCount != after.Count)
+        {
+            room = room with { MemberCount = after.Count };
+            _cache.UpdateRoom(room);
+            _room.ShowPinnedAndSubtitle(room);
+            _list.RefreshConversationList();
+        }
+
+        _composer.Autocomplete.RefreshMembers();
+        if (room.HighlightAdminMessages && !leaders.SetEquals(Leaders(after)) && _cache.HasLoadedMessages(roomId))
+        {
+            _timeline.RebuildTimeline(room);
+        }
+
+        static HashSet<Guid> Leaders(IReadOnlyList<ConversationMemberItem> members)
+            => [.. members.Where(static m => m.Role is RoomMemberRole.Owner or RoomMemberRole.Moderator).Select(static m => m.MemberId)];
+    }
 
     private void OnSessionRoomReadStateUpdated(Guid roomId, long lastReadSeq, int mentionCount)
         => _dispatcher.Post(() =>

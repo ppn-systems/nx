@@ -477,6 +477,9 @@ public sealed class RoomMessageActionServiceTests
 
     private sealed class RecordingNotifier : IChatRealtimeNotifier
     {
+        public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public List<MessageHiddenMembers> HiddenFrom { get; } = [];
 
         public List<(RoomTimelineEventKind Kind, MessageRecord Message, ulong? Excluded)> Changed { get; } = [];

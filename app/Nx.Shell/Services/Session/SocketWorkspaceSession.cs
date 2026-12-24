@@ -30,7 +30,7 @@ namespace Nx.Shell.Services.Session;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession, IRoomHistoryWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession, IRoomHistoryWorkspaceSession, IRoomMembersWorkspaceSession
 {
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;
@@ -116,6 +116,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             _hiddenHistory.OnPush(push);
             _roomList.OnPush(push);
         }).OnPush));
+        _subscriptions.Add(_socket.Rooms.SubscribeRoomMembersChanges(roomId => this.RoomMembersChanged?.Invoke(roomId)));
         _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
         _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnPush));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
@@ -181,6 +182,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public event Action<Guid, long, int>? RoomReadStateUpdated;
+
+    /// <inheritdoc />
+    public event Action<Guid>? RoomMembersChanged;
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;

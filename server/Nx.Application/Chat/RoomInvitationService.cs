@@ -181,6 +181,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
                 RoomListChangeKind.Joined,
                 metadataVersion: result.RoomMetadataVersion,
                 ct: ct).ConfigureAwait(false);
+            await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
         }
         else
         {
