@@ -182,7 +182,12 @@ public sealed class MemberAccountService : IMemberAccountService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (!context.Permissions.HasPermission(Permissions.PasswordChangeOwn))
+        MemberRecord? member = await _memberDirectory
+            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
+            .ConfigureAwait(false);
+
+        // Whatever the roles of the member grant, a temporary password can be changed.
+        if (member is not { MustChangePassword: true } && !context.Permissions.HasPermission(Permissions.PasswordChangeOwn))
         {
             return OpStatus.Forbidden;
         }
@@ -193,9 +198,6 @@ public sealed class MemberAccountService : IMemberAccountService
             return new PasswordWriteOutcome(OpStatus.Invalid, rules.LengthNeededFor(command.NewPassword));
         }
 
-        MemberRecord? member = await _memberDirectory
-            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
-            .ConfigureAwait(false);
         if (member is null || !AccountAccessPolicy.CanActAsSelf(member.Status))
         {
             return OpStatus.NotFound;
@@ -206,6 +208,14 @@ public sealed class MemberAccountService : IMemberAccountService
                 || !Pbkdf2.Encoded.Verify(command.CurrentPassword, member.PasswordHash)))
         {
             return OpStatus.Forbidden;
+        }
+
+        // The temporary password was given out by someone else: keeping it is not a change.
+        if (member.MustChangePassword
+            && !string.IsNullOrWhiteSpace(member.PasswordHash)
+            && Pbkdf2.Encoded.Verify(command.NewPassword, member.PasswordHash))
+        {
+            return new PasswordWriteOutcome(OpStatus.Invalid, 0);
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();

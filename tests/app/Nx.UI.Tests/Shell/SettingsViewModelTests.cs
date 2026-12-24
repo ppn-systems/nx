@@ -522,6 +522,14 @@ public sealed class SettingsViewModelTests
 
         public ServerAccountDescriptor Account { get; }
 
+        public bool IsPasswordChangeRequired => false;
+
+        public event Action? PasswordChangeRequirementEnded
+        {
+            add => _inner.PasswordChangeRequirementEnded += value;
+            remove => _inner.PasswordChangeRequirementEnded -= value;
+        }
+
         public IChannelFriendRequestClient? FriendRequestClient => null;
 
         public IGroupParticipantClient? GroupParticipantClient => null;

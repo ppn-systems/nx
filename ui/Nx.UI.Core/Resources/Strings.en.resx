@@ -2727,4 +2727,19 @@
   <data name="PublicGroupChoice" xml:space="preserve">
     <value>Public: anyone in the organization can find and join it</value>
   </data>
+  <data name="RequiredPasswordTitle" xml:space="preserve">
+    <value>Change your temporary password</value>
+  </data>
+  <data name="RequiredPasswordBody" xml:space="preserve">
+    <value>You are using a temporary password. Set a new password to continue.</value>
+  </data>
+  <data name="RequiredPasswordCurrentLabel" xml:space="preserve">
+    <value>Temporary password</value>
+  </data>
+  <data name="RequiredPasswordSameError" xml:space="preserve">
+    <value>The new password must be different from the temporary one.</value>
+  </data>
+  <data name="RequiredPasswordSignOut" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
 </root>

@@ -19,6 +19,7 @@ using Nalix.Runtime.Groups;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
 using NSubstitute;
 
@@ -292,6 +293,9 @@ internal sealed class RealtimeTestKit
     public RecordingGroupRegistry Groups { get; }
 
     public RecordingBroadcaster Broadcaster { get; }
+
+    /// <summary>Gets a publisher over the recording doubles.</summary>
+    public RealtimePublisher Publisher => new(this.Hub, this.Broadcaster, this.Groups, this.Registry);
 
     /// <summary>Gets the ordered log of "send:&lt;connection&gt;:&lt;opcode&gt;" and "disconnect:&lt;connection&gt;:&lt;reason&gt;" events.</summary>
     public IReadOnlyList<string> Log

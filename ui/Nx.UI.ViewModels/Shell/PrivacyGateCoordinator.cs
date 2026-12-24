@@ -20,7 +20,7 @@ namespace Nx.UI.ViewModels.Shell;
     "Design",
     "CA1001:Types that own disposable fields should be disposable",
     Justification = "A CancellationTokenSource without a timer or a wait handle holds nothing to release.")]
-internal sealed class PrivacyGateCoordinator
+internal sealed partial class PrivacyGateCoordinator
 {
     private static readonly TimeSpan s_connectWait = TimeSpan.FromSeconds(15);
 
@@ -49,7 +49,10 @@ internal sealed class PrivacyGateCoordinator
         Action<bool> setShowingChooseServer,
         Func<bool> hasActiveWorkspace,
         Action declined,
-        Action<IWorkspaceSession> released)
+        Action<IWorkspaceSession> released,
+        RequiredPasswordViewModel password,
+        IUIDispatcher dispatcher,
+        Action sessionEnded)
     {
         _gate = gate;
         _time = time;
@@ -60,12 +63,16 @@ internal sealed class PrivacyGateCoordinator
         _hasActiveWorkspace = hasActiveWorkspace;
         _declined = declined;
         _released = released;
+        _password = password;
+        _dispatcher = dispatcher;
+        _sessionEnded = sessionEnded;
 
+        _password.SignOutRequested = () => _ = this.SignOutFromPasswordScreenAsync();
         _gate.Cleared += this.OnPrivacyNoticeCleared;
         _gate.SignOutRequested = () => _ = this.SignOutFromPrivacyGateAsync();
     }
 
-    /// <summary>Whether a session waits for its notice.</summary>
+    /// <summary>Whether a session waits for its notice or for a new password.</summary>
     public bool IsHolding => _held is not null;
 
     /// <summary>Creates the gate view model; without a store and a client source the gate is disabled and always lets the workspace through.</summary>
@@ -80,6 +87,13 @@ internal sealed class PrivacyGateCoordinator
 
         // A new sign-in supersedes the held session. It goes first: the notice of the new one waits while the gate shows another.
         this.DiscardHeld();
+
+        // The temporary password comes first: the server answers nothing else, the notice neither.
+        if (session.IsPasswordChangeRequired)
+        {
+            await this.HoldForPasswordAsync(session, isRestored: false).ConfigureAwait(true);
+            return;
+        }
 
         bool mayShow;
         try
@@ -109,6 +123,21 @@ internal sealed class PrivacyGateCoordinator
     /// <param name="isSuperseded">Asked after that look-up; when true, the session is released instead.</param>
     public async Task AttachOrHoldRestoredAsync(IWorkspaceSession session, CancellationToken ct, Func<bool>? isSuperseded = null)
     {
+        // A temporary password comes first: a notice acknowledged on this device does not skip it.
+        if (session.IsPasswordChangeRequired)
+        {
+            if (isSuperseded?.Invoke() == true)
+            {
+                await this.ReleaseAsync(session).ConfigureAwait(true);
+            }
+            else
+            {
+                await this.HoldForPasswordAsync(session, isRestored: true).ConfigureAwait(true);
+            }
+
+            return;
+        }
+
         string restoredScope = session.Account.ScopeKey;
         bool mayShow;
         try
@@ -220,6 +249,7 @@ internal sealed class PrivacyGateCoordinator
     {
         IWorkspaceSession? held = _held;
         _held = null;
+        this.LeavePasswordScreen();
         _heldEvaluation?.Cancel();
         _heldEvaluation?.Dispose();
         _heldEvaluation = null;
@@ -288,7 +318,8 @@ internal sealed class PrivacyGateCoordinator
 
     private void OnPrivacyNoticeCleared(string scopeKey)
     {
-        if (_held is null || !string.Equals(_held.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
+        // A notice cleared for an account of the same scope says nothing about the held password.
+        if (_held is null || _leavePasswordScreen is not null || !string.Equals(_held.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
         {
             return;
         }

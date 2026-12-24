@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Roles.S2C;
 using Nx.Contracts.Identity.Sessions;
@@ -53,8 +55,42 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         CancellationToken ct = default)
     {
         _registry.RecordRevocation(organizationId, memberId, DeviceSessionId.Empty, reason);
-        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
+        IReadOnlyList<IConnection> connections = _registry.FindAllConnectionsByMember(organizationId, memberId);
         return this.NotifyAndDisconnectAsync(organizationId, connections, DeviceSessionId.Empty, reason, ct);
+    }
+
+    /// <summary>
+    /// Ends the password gate of the member's connections and gives them the groups and rooms a sign-in gives. The change
+    /// has committed, so no cancellation of its request stops this.
+    /// </summary>
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "The password is changed; a connection that misses a group joins its rooms at its next sync.")]
+    public async Task ReleasePasswordGateAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        IConnectionRoomBinder? roomBinder)
+    {
+        IReadOnlyList<IConnection> connections = _registry.ReleasePasswordGate(organizationId, memberId);
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            try
+            {
+                await _membership
+                    .JoinAuthenticatedGroupsAsync(connection.ConnectionId, organizationId, memberId, CancellationToken.None)
+                    .ConfigureAwait(false);
+                if (roomBinder is not null && _registry.TryBuildRequestContext(connection, CancellationToken.None, out RequestContext context))
+                {
+                    await roomBinder.BindConnectionRoomsAsync(context, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _failures.Report(RealtimeOperation.PasswordGateReleased, organizationId, ex);
+            }
+        }
     }
 
     public async Task NotifyMemberPermissionsChangedAsync(

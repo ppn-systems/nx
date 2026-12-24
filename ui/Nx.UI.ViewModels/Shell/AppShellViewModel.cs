@@ -98,6 +98,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         // Without a store and a client source the gate is disabled: it always lets the workspace through.
         this.PrivacyNotice = PrivacyGateCoordinator.CreateGate(_loc, privacyAckStore, privacyNoticeClients, _time, privacyNoticeVersion);
+        this.RequiredPassword = new RequiredPasswordViewModel(_loc);
         _privacyGate = new PrivacyGateCoordinator(
             this.PrivacyNotice,
             _time,
@@ -107,7 +108,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             value => this.IsShowingChooseServer = value,
             () => this.ActiveWorkspace is not null,
             this.DropPushTargetOnSignOut,
-            this.ForgetRestoredForPushTarget);
+            this.ForgetRestoredForPushTarget,
+            this.RequiredPassword,
+            _dispatcher,
+            this.OnHeldSessionEnded);
         this.PrivacyNotice.PropertyChanged += this.OnPrivacyNoticeChanged;
 
         this.ChooseServer = new ChooseServerViewModel(
@@ -199,6 +203,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Blocking privacy notice acknowledgement gate shown before a workspace is attached.</summary>
     public PrivacyNoticeGateViewModel PrivacyNotice { get; }
+
+    /// <summary>The screen that holds an account with a temporary password before its workspace is attached.</summary>
+    public RequiredPasswordViewModel RequiredPassword { get; }
 
     /// <summary>In-app notification toast banner.</summary>
     public NotificationToastViewModel Toast { get; }
@@ -743,6 +750,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.Settings.OrganizationName = workspace.OrganizationName;
         }
     }
+
+    private void OnHeldSessionEnded() => this.ChooseServer.ShowSessionEndedNotice();
 
     private void OnPrivacyNoticeChanged(object? sender, PropertyChangedEventArgs e)
     {

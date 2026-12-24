@@ -78,11 +78,15 @@ internal sealed class AuthenticationJournal
     public void RecordPermissions(OrganizationId organizationId, MemberId memberId, EffectivePermissionSet permissions, int permissionEpoch)
         => this.Record(organizationId, new Entry(0, 0, memberId, DeviceSessionId.Empty, default, permissions, permissionEpoch));
 
+    public void RecordPasswordChanged(OrganizationId organizationId, MemberId memberId)
+        => this.Record(organizationId, new Entry(0, 0, memberId, DeviceSessionId.Empty, default, null, 0) { PasswordChanged = true });
+
     /// <summary>What has happened to the session since <paramref name="pending"/> began.</summary>
     public AuthenticationCheck Check(PendingAuthentication pending, OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId)
     {
         ArgumentNullException.ThrowIfNull(pending);
         EffectivePermissionSet? permissions = null;
+        bool passwordChanged = false;
         int epoch = int.MinValue;
         bool lost = _time.GetElapsedTime(pending.StartedAt) > MaxAge;
         if (_organizations.TryGetValue(organizationId, out OrganizationEntries? organization))
@@ -95,7 +99,11 @@ internal sealed class AuthenticationJournal
                     continue;
                 }
 
-                if (entry.Permissions is null)
+                if (entry.PasswordChanged)
+                {
+                    passwordChanged = true;
+                }
+                else if (entry.Permissions is null)
                 {
                     // An empty session id revokes every session of the member.
                     if (entry.SessionId.IsEmpty || entry.SessionId == sessionId)
@@ -111,7 +119,10 @@ internal sealed class AuthenticationJournal
             }
         }
 
-        return new AuthenticationCheck(lost ? AuthenticationVerdict.Unknown : AuthenticationVerdict.Live, default, default, permissions);
+        return new AuthenticationCheck(lost ? AuthenticationVerdict.Unknown : AuthenticationVerdict.Live, default, default, permissions)
+        {
+            PasswordChanged = passwordChanged,
+        };
     }
 
     /// <summary>Whether a refusal for <paramref name="organizationId"/> is to be logged: once per <see cref="MaxAge"/>.</summary>
@@ -187,7 +198,10 @@ internal sealed class AuthenticationJournal
         DeviceSessionId SessionId,
         SessionRevokeReason Reason,
         EffectivePermissionSet? Permissions,
-        int PermissionEpoch);
+        int PermissionEpoch)
+    {
+        public bool PasswordChanged { get; init; }
+    }
 
     private sealed class OrganizationEntries
     {
@@ -229,4 +243,8 @@ internal readonly record struct AuthenticationCheck(
     AuthenticationVerdict Verdict,
     DeviceSessionId RevokedSessionId,
     SessionRevokeReason Reason,
-    EffectivePermissionSet? Permissions);
+    EffectivePermissionSet? Permissions)
+{
+    /// <summary>Whether the member changed the password while the authentication ran.</summary>
+    public bool PasswordChanged { get; init; }
+}

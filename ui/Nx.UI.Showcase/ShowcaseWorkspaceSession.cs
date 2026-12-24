@@ -481,6 +481,20 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         return this.BuildShowcaseDirectory().FirstOrDefault(m => m.MemberId == memberId);
     }
 
+    /// <inheritdoc />
+    public bool IsPasswordChangeRequired { get; private set; }
+
+    /// <inheritdoc />
+    public event Action? PasswordChangeRequirementEnded;
+
+    /// <summary>Gives the account a temporary password, for a test of the screen that holds it.</summary>
+    /// <param name="temporaryPassword">The password a change has to name as the current one.</param>
+    public void RequirePasswordChange(string temporaryPassword)
+    {
+        _showcasePassword = temporaryPassword;
+        this.IsPasswordChangeRequired = true;
+    }
+
     /// <summary>True if the most recent showcase password change requested revoking other sessions.</summary>
     public bool LastPasswordChangeRevokedOthers { get; private set; }
 
@@ -506,6 +520,12 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
 
         _showcasePassword = newPassword;
         this.LastPasswordChangeRevokedOthers = revokeOtherSessions;
+        if (this.IsPasswordChangeRequired)
+        {
+            this.IsPasswordChangeRequired = false;
+            this.PasswordChangeRequirementEnded?.Invoke();
+        }
+
         return Task.FromResult((OpStatus.Ok, 0));
     }
 
