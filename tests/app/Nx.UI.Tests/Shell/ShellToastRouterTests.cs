@@ -22,17 +22,17 @@ public sealed class ShellToastRouterTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
 
     [Theory]
-    [InlineData(true, false, false, true)]
-    [InlineData(false, false, false, false)]
-    [InlineData(true, true, false, false)]
-    public async Task IncomingMessage_IsAnnounced_UnlessTurnedOffOrLocked(bool enabled, bool locked, bool choosing, bool shown)
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    public async Task IncomingMessage_IsAnnounced_UnlessTurnedOffOrLocked(bool enabled, bool locked, bool shown)
     {
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
             shell.Settings.EnableNotifications = enabled;
             NotificationToastViewModel toast = CreateToast();
-            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => null, () => locked, () => choosing);
+            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => null, () => locked);
 
             router.NotifyIncomingMessage(Scope, Guid.CreateVersion7(), "Phòng A", "Lan");
 
@@ -47,7 +47,7 @@ public sealed class ShellToastRouterTests
         await using (shell.ConfigureAwait(true))
         {
             NotificationToastViewModel toast = CreateToast();
-            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => shell.ActiveWorkspace, () => false, () => false);
+            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => shell.ActiveWorkspace, () => false);
             Assert.NotNull(shell.ActiveWorkspace);
             string scope = shell.ActiveWorkspace.Account.ScopeKey;
             Guid room = shell.ActiveWorkspace.Room.ActiveRoomId;
@@ -70,9 +70,10 @@ public sealed class ShellToastRouterTests
         await using (shell.ConfigureAwait(true))
         {
             NotificationToastViewModel toast = CreateToast();
-            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => shell.ActiveWorkspace, () => false, () => true);
+            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => shell.ActiveWorkspace, () => false);
             Assert.NotNull(shell.ActiveWorkspace);
             shell.ActiveWorkspace.MessageTimeline.IsAtBottom = true;
+            shell.IsShowingChooseServer = true;
 
             router.NotifyIncomingMessage(shell.ActiveWorkspace.Account.ScopeKey, shell.ActiveWorkspace.Room.ActiveRoomId, "Phòng A", "Lan");
 
@@ -90,7 +91,7 @@ public sealed class ShellToastRouterTests
         await using (shell.ConfigureAwait(true))
         {
             NotificationToastViewModel toast = CreateToast();
-            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => shell.ActiveWorkspace, () => false, () => false);
+            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => shell.ActiveWorkspace, () => false);
             Assert.NotNull(shell.ActiveWorkspace);
             shell.ActiveWorkspace.MessageTimeline.IsAtBottom = true;
             shell.ActiveWorkspace.Navigation.ActiveSection = section;
@@ -114,11 +115,11 @@ public sealed class ShellToastRouterTests
             await shell.AttachSessionAsync(new ShowcaseWorkspaceSession(_time)).ConfigureAwait(true);
 
             Assert.NotNull(shell.ActiveWorkspace);
-            Assert.False(shell.ActiveWorkspace.Navigation.IsAppInFront);
+            Assert.False(shell.ActiveWorkspace.Navigation.IsInView);
 
             shell.SetAppInFront(true);
 
-            Assert.True(shell.ActiveWorkspace.Navigation.IsAppInFront);
+            Assert.True(shell.ActiveWorkspace.Navigation.IsInView);
         }
     }
 

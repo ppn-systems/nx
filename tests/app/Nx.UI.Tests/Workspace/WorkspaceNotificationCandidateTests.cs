@@ -33,10 +33,10 @@ internal sealed class NotifyLevelWorkspaceHarness
     public static readonly Guid Me = Guid.Parse("01930000-0000-7000-8000-00000000f0aa");
     public static readonly DateTimeOffset Now = new(2026, 12, 19, 9, 0, 0, TimeSpan.Zero);
 
-    public NotifyLevelWorkspaceHarness(IReadOnlyList<ConversationRoomItem> rooms, IUIDispatcher? dispatcher = null)
+    public NotifyLevelWorkspaceHarness(IReadOnlyList<ConversationRoomItem> rooms, IUIDispatcher? dispatcher = null, IWorkspaceSession? session = null, FakeTimeProvider? time = null)
     {
-        this.Time = new FakeTimeProvider(Now);
-        this.Session = CreateSession(rooms);
+        this.Time = time ?? new FakeTimeProvider(Now);
+        this.Session = CreateSession(rooms, session);
         this.Vm = new WorkspaceViewModel(
             this.Session,
             dispatcher ?? new SynchronousUIDispatcher(),
@@ -93,9 +93,14 @@ internal sealed class NotifyLevelWorkspaceHarness
 
     public void Push(ChatMessageItem message) => this.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
 
-    private static IWorkspaceSession CreateSession(IReadOnlyList<ConversationRoomItem> rooms)
+    internal static IWorkspaceSession CreateSession(IReadOnlyList<ConversationRoomItem> rooms, IWorkspaceSession? substitute = null)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = substitute ?? Substitute.For<IWorkspaceSession>();
+        if (session is ISessionConnectionWorkspaceSession connection)
+        {
+            _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        }
+
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
             ScopeKey = "0123456789abcdef",

@@ -30,14 +30,14 @@ public sealed class WorkspaceAppInFrontTests
             Assert.True(h.Vm.MessageTimeline.IsAtBottom);
             h.Session.ClearReceivedCalls();
 
-            h.Vm.Navigation.IsAppInFront = false;
+            h.Vm.Navigation.IsInView = false;
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_active, 2));
 
             Assert.Equal(1, h.Vm.ConversationList.Conversations.Single(c => c.RoomId == s_active).UnreadCount);
             Assert.Equal([s_active], h.Candidates);
             _ = await h.Session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-            h.Vm.Navigation.IsAppInFront = true;
+            h.Vm.Navigation.IsInView = true;
 
             _ = await h.Session.Received(1).MarkReadAsync(s_active, 2, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
