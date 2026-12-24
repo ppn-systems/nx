@@ -10,7 +10,7 @@
 
 <div class="page-header">
     <h1>@L["Dsr_Title"]</h1>
-    @if (_screen is not null && _screen.CanView)
+    @if (_screen is not null && _screen.CanRequestForCustomer)
     {
         <div class="page-header__actions">
             <button id="gs-open" type="button" class="btn btn--secondary" @onclick="() => _screen.OpenGroupSenderAsync()">@L["Dsr_GroupSender_Open"]</button>
@@ -43,7 +43,7 @@
                 {
                     <tr>
                         <td class="cell-name">@L[DataRequestsScreen.KindKey(item.Kind)]</td>
-                        <td data-label="@L["Dsr_Col_Subject"]">@(DataRequestsScreen.SubjectKey(item.Kind) is { } subjectKey ? L[subjectKey].Value : _screen.SubjectName(item) ?? L["ErasedMemberName"].Value)</td>
+                        <td data-label="@L["Dsr_Col_Subject"]">@(DataRequestsScreen.SubjectKey(item.Kind) is { } subjectKey ? L[subjectKey].Value : SubjectText(item))</td>
                         <td class="cell-date" data-label="@L["Dsr_Col_Requested"]">@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</td>
                         <td class="cell-date" data-label="@L["Dsr_Col_Due"]">
                             @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
@@ -82,12 +82,25 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new DataRequestsScreen(() => Session.Compliance, () => Session.Members, () => Session.ChannelAccounts, Session.Can, Time);
+        _screen = new DataRequestsScreen(() => Session.Compliance, () => Session.Members, () => Session.ChannelAccounts, Session.Can, Time, SubjectProfiles.Of(Session));
         _screen.Changed += OnChanged;
         await _screen.LoadAsync();
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private string SubjectText(DataSubjectRequestSnapshot item)
+    {
+        SubjectLabel label = _screen!.Subject(item);
+        return label.State switch
+        {
+            SubjectState.Named => label.Name,
+            SubjectState.Erased => L["ErasedMemberName"].Value,
+            SubjectState.Unavailable => L["Dsr_Subject_NameUnavailable"].Value,
+            SubjectState.Loading => string.Empty,
+            _ => string.Empty,
+        };
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
         => await Updates.SetBusyAsync("data-requests", _screen?.GroupSender is { IsOpen: true } or { IsBusy: true });
