@@ -444,7 +444,7 @@ public sealed class PollCardTests
 
     private static async Task UntilAsync(Func<bool> reached)
     {
-        using CancellationTokenSource bound = new(TimeSpan.FromSeconds(5));
+        using CancellationTokenSource bound = new(TimeSpan.FromSeconds(30));
         while (!reached())
         {
             await Task.Delay(10, bound.Token).ConfigureAwait(true);

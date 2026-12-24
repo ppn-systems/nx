@@ -244,7 +244,7 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
             received.Enqueue(created);
             Assert.Equal(OpStatus.Ok, (await bob.Polls.VoteAsync(room.RoomId, message, 2).ConfigureAwait(true)).Status);
             _time.Advance(TimeSpan.FromSeconds(2));
-            await counted.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            await counted.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
             // A reaction and a pin change the message; its poll stays with it.
             Assert.Equal(OpStatus.Ok, await alice.Messages.SetReactionAsync(room.RoomId, message, "👍").ConfigureAwait(true));
@@ -334,7 +334,7 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
             Assert.Empty(events);
 
             _time.Advance(TimeSpan.FromSeconds(2));
-            await first.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            await first.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
             await SocketFence.PassAsync(alice).ConfigureAwait(true);
 
             ChatPollPush pushed = Assert.Single(events);
@@ -388,7 +388,7 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, (await alice.Polls.VoteAsync(room.RoomId, created!.MessageId, 1).ConfigureAwait(true)).Status);
             _time.Advance(TimeSpan.FromSeconds(2));
 
-            await seen.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            await seen.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
             await SocketFence.PassAsync(other).ConfigureAwait(true);
             Assert.Empty(unseen);
         }

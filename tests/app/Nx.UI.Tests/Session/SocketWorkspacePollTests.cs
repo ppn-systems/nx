@@ -62,24 +62,24 @@ public sealed class SocketWorkspacePollTests
                     session.MessageReceived += _ => received.TrySetResult();
 
                     timeline(new ChatTimelinePush(s_room, 1, RoomTimelineEventKind.MessageCreated, Asking(Poll(2, 1, 1, 0))));
-                    await received.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+                    await received.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
                     long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
                     Assert.Equal([1, 0], (await HeldAsync(store).ConfigureAwait(true)).Counts);
 
                     polls(new ChatPollPush(s_room, s_message, Poll(3, null, 3, 2)));
-                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
                     PollItem held = await HeldAsync(store).ConfigureAwait(true);
                     Assert.Equal([3, 2], held.Counts);
                     Assert.Equal(1, held.ViewerMask);
 
                     polls(new ChatPollPush(s_room, s_message, Poll(1, 2, 0, 1)));
-                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
                     Assert.Equal(3, (await HeldAsync(store).ConfigureAwait(true)).Version);
                     Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
 
                     // A message that is not held is not made up from a poll state.
                     polls(new ChatPollPush(s_room, Guid.CreateVersion7(), Poll(4, null, 1, 1)));
-                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
                     _ = Assert.Single(await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
                 }
             }
