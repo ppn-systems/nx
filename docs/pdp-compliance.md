@@ -42,7 +42,7 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Retention:** kept until somebody deletes it in the room. The retention purge does not touch it, and deleting the room keeps it stored.
 - **Erasure and export:** an erased member's items stay, without the author's name. A member's export holds the items they created, those of deleted rooms included, with the text as it is now, which may be someone else's edit.
 
-## What a member's export holds beside their messages
+## Added sections of a member's export
 
 - `board-items.json`: the board items above.
 - `friend-requests.json`: requests sent and received. The other person appears by id only, and the greeting and where the request came from only on requests the member sent.
@@ -53,6 +53,8 @@ Left out on purpose:
 
 - Internal notes on customer conversations and replies to customers: they can hold data of customers, and an administrator downloads the file. The manifest says so. The owner has been asked whether to add them.
 - Votes in anonymous polls (see Polls).
+- Names and topics of rooms the member created or changed: the room records only who created it, so a later edit cannot be attributed.
+- Which conversations the member filed under each private label: the file holds the labels only.
 
 ## Residual data, for counsel to confirm
 

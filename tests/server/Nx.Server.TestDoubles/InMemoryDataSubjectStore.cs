@@ -671,6 +671,9 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         }
     }
 
+    /// <summary>Gets or sets the list handed out as the reactions, as it is, so that a test can watch it being read.</summary>
+    public IReadOnlyList<DataSubjectExportReaction>? ReactionsAsGiven { get; set; }
+
     /// <summary>Gets which of the four lists of the member's own writing were read, by manifest section name.</summary>
     public IReadOnlyList<string> WrittenSectionReads
     {
@@ -759,7 +762,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         {
             _writtenSectionReads.Add("reactions");
             return Task.FromResult<IReadOnlyList<DataSubjectExportReaction>>(
-                [.. _reactions.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+                this.ReactionsAsGiven ?? [.. _reactions.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
         }
     }
 

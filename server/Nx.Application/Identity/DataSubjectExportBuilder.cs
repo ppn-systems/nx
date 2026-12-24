@@ -39,13 +39,16 @@ public sealed class DataSubjectExportBuilder
         "Votes in anonymous polls are not included, because an administrator downloads this file.";
 
     // Said in every export, so that the file is not read as everything the member ever wrote.
-    private const string OmnichannelNote =
-        "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file.";
+    private const string LeftOutNote =
+        "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file. "
+        + "Names and topics of rooms, and which conversations carry which private label, are not included either.";
 
     /// <summary>Maximum message objects per <c>messages-NNNN.json</c> file.</summary>
     public const int MessagesPerFile = 5000;
 
     private const int ReadBatch = 2000;
+
+    private const int FlushThreshold = 64 * 1024;
 
     private readonly IDataSubjectExportReader _reader;
     private readonly TimeProvider _timeProvider;
@@ -234,7 +237,7 @@ public sealed class DataSubjectExportBuilder
                     w.WriteString("requestId", request.Id.ToString("N", CultureInfo.InvariantCulture));
                     w.WriteString("memberId", member.Value.ToString("N", CultureInfo.InvariantCulture));
                     w.WriteString("generatedAt", Iso(generatedAt));
-                    w.WriteString("note", OmnichannelNote);
+                    w.WriteString("note", LeftOutNote);
                     w.WriteStartObject("sections");
                     WriteSection(w, "profile", profile is null ? 0 : 1, null);
                     WriteSection(w, "memberships", memberships.Count, null);
@@ -372,6 +375,16 @@ public sealed class DataSubjectExportBuilder
         w.WriteEndObject();
     }
 
+    // The writer holds what it has not flushed, so a long list is handed to the archive as it grows and not built whole.
+    private static void EndRow(Utf8JsonWriter w)
+    {
+        w.WriteEndObject();
+        if (w.BytesPending >= FlushThreshold)
+        {
+            w.Flush();
+        }
+    }
+
     private static void WriteMemberships(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportMembership> rows)
     {
         w.WriteStartArray();
@@ -385,7 +398,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteString("joinedAt", Iso(r.JoinedAt));
             w.WriteNumber("lastReadSeq", r.LastReadSeq);
             w.WriteNumber("clearedBeforeSeq", r.ClearedBeforeSeq);
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -404,7 +417,7 @@ public sealed class DataSubjectExportBuilder
         WriteNullableGuid(w, "replyToMessageId", m.ReplyToMessageId);
         w.WriteString("body", m.Body);
         WriteNullableGuid(w, "attachmentObjectId", m.AttachmentObjectId);
-        w.WriteEndObject();
+        EndRow(w);
     }
 
     private static void WriteAttachments(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAttachment> rows)
@@ -421,7 +434,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteNumber("sizeBytes", r.SizeBytes);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             WriteNullableDate(w, "committedAt", r.CommittedAt);
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -442,7 +455,7 @@ public sealed class DataSubjectExportBuilder
             WriteNullableGuid(w, "actorMemberId", r.ActorMemberId);
             WriteNullableGuid(w, "targetMemberId", r.TargetMemberId);
             w.WriteString("detailJson", r.DetailJson);
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -456,7 +469,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteStartObject();
             w.WriteNumber("noticeVersion", rows[i].NoticeVersion);
             w.WriteString("acknowledgedAt", Iso(rows[i].AcknowledgedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -473,7 +486,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteString("messageId", vote.MessageId);
             WriteStrings(w, "chosenOptions", vote.ChosenOptions);
             w.WriteString("votedAt", Iso(vote.VotedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -488,7 +501,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteString("roomId", rows[i].RoomId);
             w.WriteString("messageId", rows[i].MessageId);
             WriteStrings(w, "options", rows[i].Options);
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -510,7 +523,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteBoolean("pinned", r.IsPinned);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -535,7 +548,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteNumber("status", r.Status);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -553,7 +566,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteNumber("colorIndex", r.ColorIndex);
             w.WriteNumber("sortOrder", r.SortOrder);
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -569,7 +582,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteString("messageId", rows[i].MessageId);
             w.WriteString("emoji", rows[i].Emoji);
             w.WriteString("reactedAt", Iso(rows[i].CreatedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -608,7 +621,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteNumber("sortOrder", r.SortOrder);
             w.WriteString("createdAt", Iso(r.CreatedAt));
             w.WriteString("updatedAt", Iso(r.UpdatedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -623,7 +636,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteString("conversationId", rows[i].ConversationId);
             w.WriteString("startedAt", Iso(rows[i].StartedAt));
             w.WriteString("endedAt", Iso(rows[i].EndedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -638,7 +651,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteString("quarterHourStart", Iso(rows[i].QuarterHourStart));
             w.WriteString("channelAccountId", rows[i].ChannelAccountId);
             w.WriteNumber("replies", rows[i].Replies);
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -659,7 +672,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteString("endsAt", Iso(r.EndsAt));
             WriteNullableDate(w, "withdrawnAt", r.WithdrawnAt);
             w.WriteString("createdAt", Iso(r.CreatedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -673,7 +686,7 @@ public sealed class DataSubjectExportBuilder
             w.WriteStartObject();
             w.WriteString("announcementId", rows[i].AnnouncementId);
             w.WriteString("confirmedAt", Iso(rows[i].CreatedAt));
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();
@@ -700,7 +713,7 @@ public sealed class DataSubjectExportBuilder
                 w.WriteNull("revokeReason");
             }
 
-            w.WriteEndObject();
+            EndRow(w);
         }
 
         w.WriteEndArray();

@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -85,7 +86,7 @@ public sealed class DataSubjectExportBuilderTests
 
         using JsonDocument manifest = JsonDocument.Parse(entries["manifest.json"]);
         Assert.Equal(
-            "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file.",
+            "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file. Names and topics of rooms, and which conversations carry which private label, are not included either.",
             manifest.RootElement.GetProperty("note").GetString());
         AssertSection(entries, manifest, "boardItems", "board-items.json", 1);
         AssertSection(entries, manifest, "friendRequests", "friend-requests.json", 2);
@@ -137,6 +138,59 @@ public sealed class DataSubjectExportBuilderTests
 
         Assert.Contains(oversized, f.Store.WrittenSectionReads);
         Assert.DoesNotContain(next, f.Store.WrittenSectionReads);
+    }
+
+    // Without a flush the writer keeps the whole list, and nothing of it reaches the archive until the last row is written.
+    [Fact]
+    public async Task Export_LongList_ReachesTheArchiveWhileItIsWritten()
+    {
+        Fixture f = new();
+        using MemoryStream buffer = new();
+        MeasuredReactions rows = new(5000, buffer);
+        f.Store.ReactionsAsGiven = rows;
+
+        _ = await f.Builder.BuildAsync(f.Request, buffer, DataSubjectPolicy.DefaultExportMaxBytes, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.True(rows.LengthAtLastRow > rows.LengthAtFirstRow + 20_000, $"{rows.LengthAtFirstRow} to {rows.LengthAtLastRow}");
+        buffer.Position = 0;
+        using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
+        Stream entry = await zip.GetEntry("reactions.json")!.OpenAsync().ConfigureAwait(true);
+        await using (entry.ConfigureAwait(true))
+        {
+            using JsonDocument written = await JsonDocument.ParseAsync(entry).ConfigureAwait(true);
+            Assert.Equal(5000, written.RootElement.GetArrayLength());
+        }
+    }
+
+    // Notes how long the archive is when the builder takes the first and the last row.
+    private sealed class MeasuredReactions(int count, Stream archive) : IReadOnlyList<DataSubjectExportReaction>
+    {
+        public long LengthAtFirstRow { get; private set; }
+
+        public long LengthAtLastRow { get; private set; }
+
+        public int Count => count;
+
+        public DataSubjectExportReaction this[int index]
+        {
+            get
+            {
+                if (index == 0)
+                {
+                    this.LengthAtFirstRow = archive.Length;
+                }
+                else if (index == count - 1)
+                {
+                    this.LengthAtLastRow = archive.Length;
+                }
+
+                return new DataSubjectExportReaction(Guid.NewGuid(), Guid.NewGuid(), "x", s_now);
+            }
+        }
+
+        public IEnumerator<DataSubjectExportReaction> GetEnumerator() => Enumerable.Range(0, count).Select(i => this[i]).GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => this.GetEnumerator();
     }
 
     private static DataSubjectExportBoardItem BoardItem(string content)
