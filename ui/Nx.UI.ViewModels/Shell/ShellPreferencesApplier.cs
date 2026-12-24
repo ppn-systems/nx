@@ -56,7 +56,7 @@ internal sealed class ShellPreferencesApplier
 
         if (!prefs.EnableNotifications)
         {
-            _toast.IsVisible = false;
+            _toast.HideAllButStanding();
         }
 
         if (prefs.RememberLastSignIn)
@@ -67,8 +67,9 @@ internal sealed class ShellPreferencesApplier
                 _chooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
             }
         }
-        else
+        else if (string.IsNullOrEmpty(_chooseServer.PasswordInput))
         {
+            // A password on the screen is being typed: a sign-in that succeeds late records itself and must not erase it.
             _chooseServer.ClearRememberedAccount();
         }
 
