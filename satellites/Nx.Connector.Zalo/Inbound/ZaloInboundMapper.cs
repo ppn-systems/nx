@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,6 +36,7 @@ internal enum InboundOutcome
 internal sealed class ZaloInboundMapper
 {
     private readonly IInboundEventStore _inboundEvents;
+    private readonly ILogger _logger;
     private readonly ZaloMediaRehoster? _media;
     private readonly ZaloAvatarRefresher? _avatars;
     private readonly ZaloContentShapeLog? _shapeLog;
@@ -50,6 +53,7 @@ internal sealed class ZaloInboundMapper
         ArgumentNullException.ThrowIfNull(inboundEvents);
         ArgumentNullException.ThrowIfNull(logger);
         _inboundEvents = inboundEvents;
+        _logger = logger;
         _media = media;
         _avatars = avatars;
         _shapeLog = shapeLog;
@@ -154,10 +158,10 @@ internal sealed class ZaloInboundMapper
 
         // Media work happens before the event insert, so a replayed message is turned away here instead of being downloaded
         // and stored again. The insert still decides: only two copies arriving at once can leave an orphan object, which is
-        // acceptable. A failure of this question ends the message as a failure of the insert does.
+        // acceptable. A question that fails counts as "not stored": it must not lose a message that the insert could keep.
         string providerEventKey = ProviderEventKey(message);
         if (_media is not null && classified.Attachments is { Count: > 0 }
-            && await _inboundEvents.InboundEventExistsAsync(organizationId, channelAccountId, providerEventKey, ct).ConfigureAwait(false))
+            && await this.IsStoredAsync(organizationId, channelAccountId, providerEventKey, ct).ConfigureAwait(false))
         {
             return InboundOutcome.Duplicate;
         }
@@ -200,5 +204,19 @@ internal sealed class ZaloInboundMapper
         }
 
         return InboundOutcome.Duplicate;
+    }
+
+    // Tolerates the failures that the media insert tolerates; a cancellation by the caller gets out.
+    private async Task<bool> IsStoredAsync(OrganizationId organizationId, Guid channelAccountId, string providerEventKey, CancellationToken ct)
+    {
+        try
+        {
+            return await _inboundEvents.InboundEventExistsAsync(organizationId, channelAccountId, providerEventKey, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is DbException or TimeoutException or IOException or OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            _logger.InboundFailed(ErrorDescription.Of(ex), channelAccountId);
+            return false;
+        }
     }
 }

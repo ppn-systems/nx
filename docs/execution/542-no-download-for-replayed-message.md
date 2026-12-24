@@ -21,7 +21,7 @@
 
 1. A read on `IInboundEventStore` that says whether a provider key of an account is already there, scoped like every other query of that store.
 2. `HandleAsync` asks it only when there is media to download, right after classification, and returns `Duplicate` when the key exists: no download, no stored object, no group lookup. A message without media keeps its single statement.
-3. When the question itself fails, the outcome is the same as when the insert fails today. State in the PR what that is.
+3. A failed question must not lose a message (changed after the review of PR #710). When it fails for a reason other than cancellation, with a kind of failure the media insert tolerates, treat the message as not stored and go on: the insert decides. Log ids and the error description only. A cancellation still propagates.
 4. The comment about the orphan object says what is still true: only two copies arriving at once can leave one.
 
 ## Definition of done
