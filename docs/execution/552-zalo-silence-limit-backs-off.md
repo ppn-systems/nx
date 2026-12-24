@@ -19,7 +19,7 @@
 
 ## Tasks
 
-1. Keep the limit for the next connection per account in `ZaloRestartState`, so that it outlives a run: it starts at 3 minutes; at each loss, a connection that lasted no longer than twice the limit in force doubles it, up to 30 minutes, and one that lasted longer sets it back to 3 minutes. Name the numbers as constants and say in the summary why (a cut for silence comes at about the limit plus the first syncs, so a repeat of it is short; 30 minutes still finds a path that is really dead).
+1. Keep the limit for the next connection per account in `ZaloRestartState`, so that it outlives a run: it starts at 3 minutes; at each loss, a connection that lasted 2 hours or less doubles it, up to 30 minutes, and only one that lasted longer than a fixed 2 hours (its own constant, separate from `StableRun`) sets it back to 3 minutes. Name the numbers as constants and say in the summary why (a cut for silence can then repeat quickly only while the limit climbs; a message that arrives now and then on a quiet account must not set it back; 30 minutes still finds a path that is really dead). Changed after the review of #722: the first rule, short meaning no longer than twice the limit in force, did not back off when anything arrived after the first syncs.
 2. Give the client that limit when it is created and at each loss, before the library connects again. `OnStatus` runs on the listener thread while the library waits for it, so setting it there is in time; do no I/O there. State which threads read and write the value and make that safe.
 3. A person's start (`AllowNow`) and a changed proxy set the limit back to 3 minutes, like the restart delay.
 4. Correct the comment above `TrackConnection`: a stop for the proxy does count as a loss; only a stop, a lost lease and a terminal status do not.
@@ -27,12 +27,12 @@
 ## Definition of done
 
 - [ ] A test drives losses at about the limit plus 100 s and sees 3, 6, 12, 24, 30, 30 minutes given to the client, each before the next `Connected`.
-- [ ] A test shows a loss after a long connection sets it back to 3 minutes, and one shows the value survives a new runtime object for the same account.
+- [ ] Tests show that connections of 400 s each climb to 30 minutes and stay, that a loss after 61 minutes with 30 in force stays at 30, and both sides of the 2-hour boundary; one shows the value survives a new runtime object for the same account.
 - [ ] A test shows a manual start and a changed proxy set it back.
 - [ ] A test on the real `ZaloWebClient` (no network) shows the factory's seam sets `SilenceTimeout`.
 - [ ] A test covers the loss logged when the proxy ends the run (missing since #721).
 - [ ] Each new test fails when its change is reverted.
-- [ ] The PR text says how many logins a day the worst case of finding 1 now gives.
+- [ ] The PR text says, with the calculation, the highest number of logins a day that cuts for silence alone can cause over any mix of connection lengths, and that losses of a broken network are not bounded by this.
 
 ## Constraints
 

@@ -14,9 +14,10 @@ namespace Nx.Connector.Zalo.Runtime;
 /// </summary>
 /// <remarks>
 /// The library cuts a connection that receives nothing within the silence timeout and logs in again, which records no
-/// fault. A healthy account that Zalo stopped answering would be cut again and again. Such a cut comes at about the
-/// timeout plus the first syncs, so a repeat of it is short: a connection that lasted no longer than twice the timeout
-/// doubles it, one that lasted longer sets it back. <see cref="MaxSilenceTimeout"/> still finds a path that is really dead.
+/// fault. A healthy account that Zalo stopped answering would be cut again and again, so every loss of a connection that
+/// lasted no longer than <see cref="HealthySilenceRun"/> doubles the timeout, and only a longer one sets it back. A
+/// message that arrives now and then on a quiet account makes a connection last longer, not healthy: it must not set the
+/// timeout back. <see cref="MaxSilenceTimeout"/> still finds a path that is really dead.
 /// </remarks>
 internal sealed class ZaloRestartState
 {
@@ -30,6 +31,9 @@ internal sealed class ZaloRestartState
     public static readonly TimeSpan FirstSilenceTimeout = TimeSpan.FromMinutes(3);
 
     public static readonly TimeSpan MaxSilenceTimeout = TimeSpan.FromMinutes(30);
+
+    /// <summary>A connection that lasted longer than this sets the silence timeout back to <see cref="FirstSilenceTimeout"/>.</summary>
+    public static readonly TimeSpan HealthySilenceRun = TimeSpan.FromHours(2);
 
     private TimeSpan _delay;
 
@@ -55,7 +59,7 @@ internal sealed class ZaloRestartState
     {
         lock (_silenceGate)
         {
-            TimeSpan next = lasted <= _silenceTimeout * 2 ? _silenceTimeout * 2 : FirstSilenceTimeout;
+            TimeSpan next = lasted <= HealthySilenceRun ? _silenceTimeout * 2 : FirstSilenceTimeout;
             return _silenceTimeout = next > MaxSilenceTimeout ? MaxSilenceTimeout : next;
         }
     }

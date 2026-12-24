@@ -286,13 +286,41 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         Assert.Equal(Minutes(3, 6, 12, 24, 30, 30), _timeouts);
     }
 
+    // Longer than twice the first timeouts: something arrived after the first syncs, which says nothing about health.
     [Fact]
-    public async Task ConnectionThatOutlastsTwiceTheTimeout_SetsItBack()
+    public async Task ConnectionsOfAFewMinutes_KeepTheTimeoutClimbing()
     {
         _ = await this.StartAsync().ConfigureAwait(true);
 
-        this.Lose(after: TimeSpan.FromMinutes(6));
-        this.Lose(after: TimeSpan.FromMinutes(12) + TimeSpan.FromSeconds(1));
+        for (int loss = 0; loss < 6; loss++)
+        {
+            this.Lose(after: TimeSpan.FromSeconds(400));
+        }
+
+        Assert.Equal(Minutes(3, 6, 12, 24, 30, 30, 30), _timeouts);
+    }
+
+    [Fact]
+    public async Task LongerThanTwiceTheLargestTimeout_ButUnderTwoHours_StaysAtTheLargest()
+    {
+        _ = await this.StartAsync().ConfigureAwait(true);
+        for (int loss = 0; loss < 4; loss++)
+        {
+            this.Lose(after: TimeSpan.FromMinutes(5));
+        }
+
+        this.Lose(after: TimeSpan.FromMinutes(61));
+
+        Assert.Equal(Minutes(3, 6, 12, 24, 30, 30), _timeouts);
+    }
+
+    [Fact]
+    public async Task OnlyAConnectionOfMoreThanTwoHours_SetsTheTimeoutBack()
+    {
+        _ = await this.StartAsync().ConfigureAwait(true);
+
+        this.Lose(after: TimeSpan.FromHours(2));
+        this.Lose(after: TimeSpan.FromHours(2) + TimeSpan.FromSeconds(1));
 
         Assert.Equal(Minutes(3, 6, 3), _timeouts);
     }
