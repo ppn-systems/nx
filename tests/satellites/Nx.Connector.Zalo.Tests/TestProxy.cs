@@ -25,6 +25,7 @@ internal sealed class TestProxy : IAsyncDisposable
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentQueue<string> _requests = new();
+    private readonly ConcurrentQueue<Task> _serving = new();
     private readonly bool _socks;
     private readonly string? _userName;
     private readonly string? _password;
@@ -47,6 +48,12 @@ internal sealed class TestProxy : IAsyncDisposable
     /// <summary>The status of a tunnel request: an HTTP status, or for SOCKS5 a reply code where 200 means success.</summary>
     public int TunnelStatus { get; set; } = 200;
 
+    /// <summary>One task for each accepted connection.</summary>
+    public IReadOnlyCollection<Task> Connections => _serving;
+
+    /// <summary>Awaited when the proxy is done with a connection, so that a test can hold that connection's task open.</summary>
+    public Func<Task>? Closing { get; set; }
+
     public static TestProxy Start(bool socks, string? userName = null, string? password = null) => new(socks, userName, password);
 
     public async ValueTask DisposeAsync()
@@ -60,6 +67,9 @@ internal sealed class TestProxy : IAsyncDisposable
         await _stop.CancelAsync().ConfigureAwait(false);
         _listener.Stop();
         await _accepting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        // Nothing is added once the accept loop has ended. Every connection reads _stop, so it must end first.
+        await Task.WhenAll(_serving).ConfigureAwait(false);
         _listener.Dispose();
         _stop.Dispose();
     }
@@ -69,7 +79,7 @@ internal sealed class TestProxy : IAsyncDisposable
         while (!_stop.IsCancellationRequested)
         {
             TcpClient client = await _listener.AcceptTcpClientAsync(_stop.Token).ConfigureAwait(false);
-            _ = this.ServeAsync(client);
+            _serving.Enqueue(this.ServeAsync(client));
         }
     }
 
@@ -92,6 +102,11 @@ internal sealed class TestProxy : IAsyncDisposable
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or EndOfStreamException)
             {
                 // The other side went away.
+            }
+
+            if (this.Closing is { } closing)
+            {
+                await closing().ConfigureAwait(false);
             }
         }
     }
