@@ -51,7 +51,7 @@ internal static class MessageSearchSql
             ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $2
         WHERE m.organization_id = $1
           -- A deleted room. A correlated read by key, so that the join above keeps its plan.
-          AND (SELECT r.archived_at FROM room r WHERE r.organization_id = m.organization_id AND r.id = m.room_id) IS NULL
+          AND (SELECT r.archived_at FROM room r WHERE r.organization_id = rm.organization_id AND r.id = rm.room_id) IS NULL
           AND m.recalled_at IS NULL
           AND m.kind = {MessageKindUser}
           AND m.seq > rm.cleared_before_seq

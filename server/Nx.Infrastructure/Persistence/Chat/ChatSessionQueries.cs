@@ -49,7 +49,7 @@ internal static class ChatSessionQueries
         return reader.FieldCount > 0;
     }
 
-    internal static async Task<(long LastSeq, int MetadataVersion, bool IsClosed)?> LockRoomForMembershipChangeAsync(
+    internal static async Task<(long LastSeq, int MetadataVersion, bool TakesNoNewcomer)?> LockRoomForMembershipChangeAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         RoomId roomId,

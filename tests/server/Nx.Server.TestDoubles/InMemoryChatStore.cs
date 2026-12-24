@@ -378,7 +378,7 @@ public sealed partial class InMemoryChatStore :
                 return Task.FromResult((false, 0, RoomInvitationId.Empty));
             }
 
-            if (room.ClosedAt is not null || _members.ContainsKey((organizationId, roomId, memberId)))
+            if (room.ClosedAt is not null || room.ArchivedAt is not null || _members.ContainsKey((organizationId, roomId, memberId)))
             {
                 return Task.FromResult((false, room.MetadataVersion, RoomInvitationId.Empty));
             }
@@ -410,7 +410,7 @@ public sealed partial class InMemoryChatStore :
         _ = ct;
         lock (_gate)
         {
-            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ClosedAt is not null)
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ClosedAt is not null || room.ArchivedAt is not null)
             {
                 return Task.FromResult<(IReadOnlyList<MemberId>, IReadOnlyList<ClosedRoomInvitation>)>(([], []));
             }

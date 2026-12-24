@@ -4,9 +4,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using NSubstitute;
+using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Storage;
 using Nx.Contracts.Chat.Rooms;
@@ -14,6 +18,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
@@ -168,6 +173,82 @@ public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
         Assert.Contains(hits, m => m.Id == a.LiveMessage);
         Assert.Equal(OpStatus.Ok, await this.DownloadAsync(a.Organization, a.Member, file).ConfigureAwait(true));
         Assert.Equal([a.Live, a.Deleted], (await _db.Rooms.ListActiveMemberRoomIdsAsync(a.Organization, a.Member).ConfigureAwait(true)).Order(Comparer<RoomId>.Create((x, y) => x.Value.CompareTo(y.Value))));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task JoinOrAdd_RacingTheDeletion_WritesNoMemberUnderADeletedRoom(bool add, bool deletionFirst)
+    {
+        Seeded a = await this.SeedAsync("race").ConfigureAwait(true);
+        IChatRealtimeNotifier notifier = Substitute.For<IChatRealtimeNotifier>();
+        RoomMembershipService service = new(
+            _db.Rooms,
+            _db.RoomAccess,
+            new PostgresMemberDirectory(_db.Runtime),
+            Substitute.For<IRealtimeGroupManager>(),
+            notifier,
+            _db.Time);
+        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(SystemRoleCatalog.CreateSystemRoles(a.Organization, _db.Now));
+        RequestContext context = new() { OrganizationId = a.Organization, MemberId = add ? a.Owner : a.Outsider, Permissions = permissions };
+        Task<OpStatus> Enter() => add
+            ? service.AddRoomMembersAsync(context, a.Deleted, [a.Outsider])
+            : service.JoinPublicChannelAsync(context, a.Deleted);
+
+        // The room row is held on a connection of its own while both writers queue for it. The queue is first come, first
+        // served, so the order they are started in is the order they commit in.
+        Task delete;
+        Task<OpStatus> enter;
+        NpgsqlConnection holder = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
+        await using (holder.ConfigureAwait(true))
+        {
+            NpgsqlTransaction tx = await holder.BeginTransactionAsync().ConfigureAwait(true);
+            await using (tx.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand hold = new($"SELECT 1 FROM room WHERE id = '{a.Deleted.Value}' FOR UPDATE", holder, tx))
+                {
+                    _ = await hold.ExecuteNonQueryAsync().ConfigureAwait(true);
+                }
+
+                if (deletionFirst)
+                {
+                    delete = this.DeleteAsync(a);
+                    await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                    enter = Enter();
+                }
+                else
+                {
+                    enter = Enter();
+                    await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                    delete = this.DeleteAsync(a);
+                }
+
+                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await tx.CommitAsync().ConfigureAwait(true);
+            }
+        }
+
+        await Task.WhenAll(delete, enter).WaitAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+
+        // The deletion keeps the member rows, so a newcomer who got in first keeps theirs.
+        Assert.Equal(deletionFirst ? OpStatus.NotFound : OpStatus.Ok, await enter.ConfigureAwait(true));
+        Assert.Equal(deletionFirst ? 0L : 1L, await _db.AdminScalarAsync<long>(
+            "SELECT count(*) FROM room_member WHERE room_id = $1 AND member_id = $2", a.Deleted.Value, a.Outsider.Value).ConfigureAwait(true));
+        Assert.Equal(deletionFirst ? 2 : 3, await _db.AdminScalarAsync<int>(
+            "SELECT member_count FROM room WHERE id = $1", a.Deleted.Value).ConfigureAwait(true));
+        Assert.Equal(deletionFirst ? 0 : 1, notifier.ReceivedCalls().Count());
+    }
+
+    private async Task WaitForLockWaitersAsync(int count)
+    {
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(60));
+        while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND usename = 'nx_runtime'").ConfigureAwait(true) < count)
+        {
+            cts.Token.ThrowIfCancellationRequested();
+            await Task.Yield();
+        }
     }
 
     private sealed record Seeded(OrganizationId Organization, MemberId Owner, MemberId Member, MemberId Outsider, RoomId Live, MessageId LiveMessage, RoomId Deleted, MessageId DeletedMessage);
