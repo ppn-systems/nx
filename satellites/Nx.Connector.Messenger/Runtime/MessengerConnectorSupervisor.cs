@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -110,6 +111,16 @@ internal sealed class MessengerConnectorSupervisor
                 static a => a.Id,
                 ct)
             .ConfigureAwait(false);
+
+        // Before any account is handled: this process serves every account it read that is not Disabled.
+        await ServedAccountStamp.RunAsync(
+            outcomes
+                .Where(static o => o.Record is not null and not { State: ChannelAccountState.Disabled })
+                .Select(static o => (o.OrganizationId, o.AccountId)),
+            _accounts.MarkChannelAccountsServedAsync,
+            ex => _logger.SweepItemFailed("served", ex.GetType().Name),
+            ct).ConfigureAwait(false);
+
         foreach (AccountReadOutcome<OrganizationId, ChannelAccountRecord> outcome in outcomes)
         {
             OrganizationId organizationId = outcome.OrganizationId;

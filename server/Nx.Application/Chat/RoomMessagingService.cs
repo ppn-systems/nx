@@ -113,8 +113,9 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
+        // The send reads its room itself, not through the access guard: a deleted room does not exist here either.
         RoomRecord? room = precheck.Room;
-        if (room is null)
+        if (room is null || room.ArchivedAt is not null)
         {
             return new SendMessageResult { Status = OpStatus.NotFound };
         }
@@ -125,7 +126,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return new SendMessageResult { Status = ChatDomainPolicy.ResolveNonMemberStatus(room.Kind) };
         }
 
-        if (room.ArchivedAt is not null || room.ClosedAt is not null)
+        if (room.ClosedAt is not null)
         {
             return new SendMessageResult { Status = OpStatus.Forbidden };
         }

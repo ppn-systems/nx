@@ -57,4 +57,23 @@ public sealed class SocketSessionChannelAccountManagerTests
 
         Assert.Equal(Guid.Empty, ChannelAccountSocketClient.CopyChannelAccount(wire).ManagerMemberId);
     }
+
+    [Fact]
+    public void CopyChannelAccount_HealthFields_AreMapped()
+    {
+        ChannelAccountWire wire = new()
+        {
+            ChannelAccountId = Guid.CreateVersion7(),
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Shop",
+            State = ChannelAccountState.Active,
+            DownSinceUnixMs = 1_798_000_000_000,
+            IsUnserved = true,
+        };
+
+        ChannelAccountSnapshot copy = ChannelAccountSocketClient.CopyChannelAccount(wire);
+
+        Assert.Equal(1_798_000_000_000, copy.DownSinceUnixMs);
+        Assert.True(copy.IsUnserved);
+    }
 }

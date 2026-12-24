@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
-using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
@@ -125,7 +124,7 @@ internal sealed class ChannelAccountRegistry
         return
         [
             .. _accounts
-                .Where(static a => ChannelCapabilitiesTable.For(a.Value.Kind).Linking == AccountLinking.QrLogin && a.Value.State == ChannelAccountState.NeedsRelogin)
+                .Where(static a => a.Value.State == ChannelAccountState.NeedsRelogin)
                 .Select(static a => new ChannelAccountNoticeItem(a.Key, a.Value.DisplayName))
                 .OrderBy(static n => n.DisplayName, StringComparer.OrdinalIgnoreCase),
         ];

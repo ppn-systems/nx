@@ -55,6 +55,35 @@ public sealed class OmnichannelRealtimeNotifierTests
         Assert.Equal("reason-code", ChannelAccountStatusChangedEvent.Deserialize(_kit.Broadcaster.Multicasts[1].Bytes).Account.StateReason);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishChannelAccountStatusChanged_HealthFields_ReachOnlyAccountManagers(bool unserved)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        DateTimeOffset since = new(2026, 12, 24, 3, 0, 0, TimeSpan.Zero);
+        ChannelAccountRecord account = new()
+        {
+            OrganizationId = organization,
+            Id = Guid.NewGuid(),
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Account",
+            State = unserved ? ChannelAccountState.Active : ChannelAccountState.Degraded,
+            DownSince = unserved ? null : since,
+            UnservedSince = unserved ? since : null,
+            CreatedByMemberId = RealtimeIds.NewMember(),
+        };
+
+        await this.Create().ChannelAccounts.PublishChannelAccountStatusChangedAsync(organization, account, CancellationToken.None);
+
+        ChannelAccountWire reader = ChannelAccountStatusChangedEvent.Deserialize(_kit.Broadcaster.Multicasts[0].Bytes).Account;
+        Assert.Equal(0, reader.DownSinceUnixMs);
+        Assert.False(reader.IsUnserved);
+        ChannelAccountWire manager = ChannelAccountStatusChangedEvent.Deserialize(_kit.Broadcaster.Multicasts[1].Bytes).Account;
+        Assert.Equal(since.ToUnixTimeMilliseconds(), manager.DownSinceUnixMs);
+        Assert.Equal(unserved, manager.IsUnserved);
+    }
+
     [Fact]
     public async Task PublishChannelAccountStatusChanged_ConnectionWithoutManagerAccess_GetsOnlyTheRedactedStatus()
     {

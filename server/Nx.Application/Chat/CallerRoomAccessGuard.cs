@@ -31,7 +31,7 @@ internal readonly record struct RoomAccessCheck(
 }
 
 /// <summary>
-/// Shared guard consolidating active-caller, room existence, membership, and archival checks across services.
+/// Shared guard consolidating active-caller, room existence (a deleted room does not exist), and membership checks across services.
 /// </summary>
 internal static class CallerRoomAccessGuard
 {
@@ -53,6 +53,7 @@ internal static class CallerRoomAccessGuard
 
     /// <summary>
     /// Resolves the active caller, the room, and the caller's membership (which may be <see langword="null"/>).
+    /// A deleted (archived) room answers <see cref="OpStatus.NotFound"/>, like one that does not exist, to members and others alike.
     /// A missing membership is not mapped to a status so callers such as organization Admin/Owner can still be authorized.
     /// </summary>
     public static async Task<RoomAccessCheck> RequireRoomActorAsync(
@@ -80,7 +81,7 @@ internal static class CallerRoomAccessGuard
         }
 
         RoomCaller caller = new(context.MemberId, read.CallerDisplayName);
-        return read.Room is null
+        return read.Room is null || read.Room.Room.ArchivedAt is not null
             ? new RoomAccessCheck(OpStatus.NotFound, caller, null, null)
             : new RoomAccessCheck(OpStatus.Ok, caller, read.Room.Room, read.Room.Membership, read.ChatReceiptsEnabled);
     }
@@ -89,7 +90,6 @@ internal static class CallerRoomAccessGuard
         IRoomAccessStore roomAccessStore,
         RequestContext context,
         RoomId roomId,
-        bool requireActiveRoom = false,
         CancellationToken ct = default)
     {
         RoomAccessCheck actor = await RequireRoomActorAsync(roomAccessStore, context, roomId, ct)
@@ -99,17 +99,8 @@ internal static class CallerRoomAccessGuard
             return actor;
         }
 
-        RoomRecord room = actor.Room!;
-        if (actor.Membership is null)
-        {
-            return actor with { Status = ChatDomainPolicy.ResolveNonMemberStatus(room.Kind) };
-        }
-
-        if (requireActiveRoom && room.ArchivedAt is not null)
-        {
-            return actor with { Status = OpStatus.Forbidden };
-        }
-
-        return actor;
+        return actor.Membership is null
+            ? actor with { Status = ChatDomainPolicy.ResolveNonMemberStatus(actor.Room!.Kind) }
+            : actor;
     }
 }

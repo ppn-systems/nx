@@ -42,18 +42,6 @@
             </StackPanel>
         </Button>
 
-        <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
-                Width="68"
-                Padding="4,4"
-                Background="Transparent">
-            <StackPanel Spacing="5" HorizontalAlignment="Center">
-                <Border Width="34" Height="34" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
-                    <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
-                </Border>
-                <TextBlock Text="{Binding L.QuickActionSearchMessagesLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-            </StackPanel>
-        </Button>
-
         <Button Command="{Binding CustomerInfo.ChannelFriendRequestModal.OpenCommand}"
                 IsVisible="{Binding CustomerInfo.ChannelFriendRequestModal.CanOpen}"
                 Width="68"

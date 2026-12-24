@@ -135,7 +135,7 @@ public sealed class StorageService : IStorageService
         if (roomScoped)
         {
             RoomAccessCheck access = await CallerRoomAccessGuard
-                .RequireRoomMemberAsync(_roomAccessStore, context, command.RoomId ?? default, requireActiveRoom: true, ct)
+                .RequireRoomMemberAsync(_roomAccessStore, context, command.RoomId ?? default, ct)
                 .ConfigureAwait(false);
             if (!access.IsOk || access.Room is null)
             {
@@ -352,8 +352,9 @@ public sealed class StorageService : IStorageService
         if (record.Purpose is StorageObjectPurpose.ChatAttachment or StorageObjectPurpose.RoomAvatar
             && record.RoomId is { } roomId)
         {
+            // One read for the membership and the room: the files of a deleted room are gone for its former members too.
             RoomMemberRecord? membership = await _roomStore
-                .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
+                .GetLiveRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
                 .ConfigureAwait(false);
 
             if (membership is null)

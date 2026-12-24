@@ -24,6 +24,7 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class ChannelAccountsScreen : IDisposable
 {
     private static readonly TimeSpan s_poll = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan s_degradedPatience = TimeSpan.FromMinutes(10);
     private static readonly string[] s_knownReasons =
     [
         "relogin", "disconnected", "listener_stopped", "listener_failed", "session_unreadable",
@@ -86,7 +87,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     /// <summary>Gets the change-proxy dialog state.</summary>
     public AccountProxyFlow ProxyChange { get; }
 
-    /// <summary>Gets the accounts, accounts that need a new login first.</summary>
+    /// <summary>Gets the accounts, those that need attention first.</summary>
     public IReadOnlyList<ChannelAccountSnapshot> Rows { get; private set; } = [];
 
     /// <summary>Gets a value indicating whether the first load is running.</summary>
@@ -110,8 +111,46 @@ public sealed class ChannelAccountsScreen : IDisposable
     /// <summary>Gets a value indicating whether the member may manage channel accounts.</summary>
     public bool CanManage => _can(AdminPermissions.ChannelAccountManage);
 
-    /// <summary>Gets the number of accounts that need a new login.</summary>
-    public int NeedsReloginCount { get; private set; }
+    /// <summary>Gets the number of accounts that need attention now; read it again as time passes.</summary>
+    public int AttentionCount => this.Rows.Count(this.NeedsAttention);
+
+    /// <summary>
+    /// The one rule for an account that needs attention: it needs a new login, no connector serves it, or it has been
+    /// degraded for ten minutes. The navigation badge, the shell banner, the sort order and the overview all use it.
+    /// </summary>
+    public bool NeedsAttention(ChannelAccountSnapshot row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.State == ChannelAccountState.NeedsRelogin
+            || row.IsUnserved
+            || (row.State == ChannelAccountState.Degraded
+                && row.DownSinceUnixMs != 0
+                && _time.GetUtcNow() - DateTimeOffset.FromUnixTimeMilliseconds(row.DownSinceUnixMs) >= s_degradedPatience);
+    }
+
+    /// <summary>Maps a row to its badge: an account that no connector serves says so in place of its state.</summary>
+    public static (string CssModifier, string LabelKey) RowBadge(ChannelAccountSnapshot row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.IsUnserved ? ("danger", "Channels_State_Unserved") : StateBadge(row.State);
+    }
+
+    /// <summary>
+    /// The line under the state: since when the account is down, otherwise when it last connected. The time is 0 when the
+    /// text has none.
+    /// </summary>
+    public static (string LabelKey, long UnixMs) ConnectionLine(ChannelAccountSnapshot row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (row.DownSinceUnixMs != 0)
+        {
+            return ("Channels_DownSince", row.DownSinceUnixMs);
+        }
+
+        return row.LastConnectedAtUnixMs == 0
+            ? ("Channels_NeverConnected", 0)
+            : ("Channels_LastConnected", row.LastConnectedAtUnixMs);
+    }
 
     /// <summary>Maps a state to the badge modifier and label key.</summary>
     public static (string CssModifier, string LabelKey) StateBadge(ChannelAccountState state)
@@ -199,7 +238,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         IChannelAccountSocketClient? client = _client();
         if (client is null || !this.CanManage)
         {
-            if (_attached is not null || this.Rows.Count > 0 || this.NeedsReloginCount > 0)
+            if (_attached is not null || this.Rows.Count > 0)
             {
                 this.Detach();
                 this.QrLogin.OnConnectionReplaced();
@@ -208,7 +247,6 @@ public sealed class ChannelAccountsScreen : IDisposable
                 this.Proxies.Clear();
                 this.Rows = [];
                 this.HasLoaded = false;
-                this.NeedsReloginCount = 0;
                 this.IsForbidden = false;
                 this.ErrorKey = null;
                 this.IsLoading = false;
@@ -516,9 +554,8 @@ public sealed class ChannelAccountsScreen : IDisposable
     private void SetRows(IReadOnlyList<ChannelAccountSnapshot> rows)
     {
         this.Rows = [.. rows
-            .OrderBy(static r => r.State == ChannelAccountState.NeedsRelogin ? 0 : 1)
+            .OrderBy(r => this.NeedsAttention(r) ? 0 : 1)
             .ThenBy(static r => r.DisplayName, StringComparer.OrdinalIgnoreCase)];
-        this.NeedsReloginCount = this.Rows.Count(static r => r.State == ChannelAccountState.NeedsRelogin);
     }
 
     private void Detach()

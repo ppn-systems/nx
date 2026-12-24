@@ -1095,7 +1095,7 @@ public sealed class SocketWorkspaceOmnichannelTests
     }
 
     [Fact]
-    public async Task Notices_CallerCanManage_ListZaloAccountsInNeedsRelogin()
+    public async Task Notices_CallerCanManage_ListEveryAccountInNeedsRelogin()
     {
         ISocketSession socket = CreateSocket(out _, out _);
         Action<ChannelAccountSnapshot> push = CaptureAccountPush(socket);
@@ -1117,11 +1117,11 @@ public sealed class SocketWorkspaceOmnichannelTests
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
 
             IReadOnlyList<ChannelAccountNoticeItem> notices = await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true);
-            Assert.Equal(["Alpha", "Beta"], [.. notices.Select(n => n.DisplayName)]);
+            Assert.Equal(["Alpha", "Beta", "Page"], [.. notices.Select(n => n.DisplayName)]);
             Assert.NotEmpty(raised);
 
             push(Account(s_accountB, "Beta", ChannelAccountState.Active));
-            Assert.Equal("Alpha", Assert.Single(await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true)).DisplayName);
+            Assert.Equal(["Alpha", "Page"], [.. (await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true)).Select(n => n.DisplayName)]);
         }
     }
 

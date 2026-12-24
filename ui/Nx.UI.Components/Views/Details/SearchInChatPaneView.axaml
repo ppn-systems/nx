@@ -3,6 +3,7 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Details.SearchInChatPaneView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="10" Margin="14,12">
@@ -23,8 +24,14 @@
                 <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" />
             </Button>
         </Grid>
-        <TextBlock Text="{Binding L.SearchMinLengthHint}"
-                   IsVisible="{Binding MessageTimeline.InChatSearch.ShowMinLengthHint}"
+        <controls:SharedMediaFilterBar x:Name="InChatSearchFilters"
+                                       DataContext="{Binding MessageTimeline.InChatSearch.Filters}"
+                                       SenderLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageSenderFilterLabel}"
+                                       TimeLabel="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageTimeFilterLabel}"
+                                       ClearFiltersText="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MediaStorageClearFiltersButton}" />
+        <TextBlock x:Name="InChatSearchHint"
+                   Text="{Binding MessageTimeline.InChatSearch.HintText}"
+                   IsVisible="{Binding MessageTimeline.InChatSearch.ShowHint}"
                    FontSize="12"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource Nx.TextMuted}" />

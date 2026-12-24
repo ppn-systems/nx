@@ -248,6 +248,54 @@ public sealed class MessengerConnectorSupervisorTests
         _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, active, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task Sweep_StampsTheAccountsItHandles_OncePerOrganization_AndNotADisabledOne()
+    {
+        Guid active = this.Register(ChannelAccountState.Active);
+        Guid relogin = this.Register(ChannelAccountState.NeedsRelogin);
+        Guid disabled = this.Register(ChannelAccountState.Disabled);
+        List<(OrganizationId Organization, Guid[] Ids)> stamps = this.RecordStamps();
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+
+        (OrganizationId organization, Guid[] ids) = Assert.Single(stamps);
+        Assert.Equal(_organization, organization);
+        Assert.Equal([active, relogin], ids);
+        Assert.DoesNotContain(disabled, ids);
+    }
+
+    [Fact]
+    public async Task Sweep_FailingStamp_StampsTheOtherOrganizations_AndStillHandlesTheAccounts()
+    {
+        Guid mine = this.Register(ChannelAccountState.Active);
+        OrganizationId other = OrganizationId.NewVersion7();
+        Guid theirs = Guid.CreateVersion7();
+        _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>())
+            .Returns([(_organization, mine), (other, theirs)]);
+        _ = _accounts.ListChannelAccountsAsync(other, Arg.Any<CancellationToken>()).Returns([TestData.Account(other, theirs)]);
+        _ = _accounts.MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("boom"));
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _accounts.Received(1).MarkChannelAccountsServedAsync(other, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == theirs), Arg.Any<CancellationToken>());
+        _mediaSignal.Received(1).Signal(_organization, mine, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, mine, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    private List<(OrganizationId Organization, Guid[] Ids)> RecordStamps()
+    {
+        List<(OrganizationId Organization, Guid[] Ids)> stamps = [];
+        _ = _accounts.MarkChannelAccountsServedAsync(Arg.Any<OrganizationId>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                stamps.Add((call.Arg<OrganizationId>(), [.. call.Arg<IReadOnlyList<Guid>>()]));
+                return Task.CompletedTask;
+            });
+        return stamps;
+    }
+
     private Guid Register(ChannelAccountState state)
     {
         Guid id = Guid.CreateVersion7();

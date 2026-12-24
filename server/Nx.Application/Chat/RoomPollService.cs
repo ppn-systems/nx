@@ -100,7 +100,7 @@ public sealed class RoomPollService : IRoomPollService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, requireActiveRoom: false, ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
@@ -132,7 +132,7 @@ public sealed class RoomPollService : IRoomPollService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, requireActiveRoom: false, ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
@@ -168,7 +168,7 @@ public sealed class RoomPollService : IRoomPollService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, requireActiveRoom: true, ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
@@ -197,7 +197,7 @@ public sealed class RoomPollService : IRoomPollService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, requireActiveRoom: true, ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
