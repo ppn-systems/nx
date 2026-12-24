@@ -11,8 +11,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
+using Nalix.SDK.Options;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -213,16 +215,15 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetStatus_MemberWithMustChangePassword_StillReturnsOk()
+    public async Task GetStatus_MemberWithMustChangePassword_IsRefused()
     {
         SocketSession session = await this.SignInAsync("pn-organization-a", "temp@pn.vn", expectMustChangePassword: true).ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
+            RequestRejectedException refused = await Assert.ThrowsAsync<RequestRejectedException>(
+                () => session.Compliance.GetPrivacyNoticeStatusAsync()).ConfigureAwait(true);
 
-            PrivacyNoticeStatusSnapshot? status = await session.Compliance.GetPrivacyNoticeStatusAsync().ConfigureAwait(true);
-
-            Assert.NotNull(status);
-            Assert.True(status.NeedsAcknowledgement);
+            Assert.Equal(ProtocolReason.UNAUTHORIZED, refused.Reason);
         }
     }
 

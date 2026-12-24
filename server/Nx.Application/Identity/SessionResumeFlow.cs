@@ -209,5 +209,6 @@ internal sealed class SessionResumeFlow
             Capabilities = permissions.ToSummaryCapabilities(),
             Permissions = permissions,
             RevocationEpoch = session.RevocationEpoch,
+            MustChangePassword = member.MustChangePassword,
         };
 }

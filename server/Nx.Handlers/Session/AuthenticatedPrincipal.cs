@@ -16,4 +16,5 @@ internal sealed record AuthenticatedPrincipal(
     OrganizationRole Role,
     OrganizationCapabilities Capabilities,
     EffectivePermissionSet Permissions,
-    int RevocationEpoch);
+    int RevocationEpoch,
+    bool MustChangePassword = false);

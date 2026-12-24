@@ -56,6 +56,12 @@ public sealed class ChangePasswordScreen
             return false;
         }
 
+        if (string.Equals(this.NewPassword, this.CurrentPassword, StringComparison.Ordinal))
+        {
+            this.ErrorKey = "ChangePassword_Error_Same";
+            return false;
+        }
+
         this.IsBusy = true;
         string current = this.CurrentPassword;
         string next = this.NewPassword;

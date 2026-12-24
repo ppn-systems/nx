@@ -48,6 +48,12 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
 
     private static ConnectionRegistry NewRegistry() => new RealtimeTestKit().Registry;
 
+    private static MemberAccountHandlers NewMemberAccountHandlers(IMemberAccountService members)
+    {
+        RealtimeTestKit kit = new();
+        return new MemberAccountHandlers(members, kit.Registry, kit.Publisher);
+    }
+
     private static async Task<TOut> RunAsync<TRequest, TReply, TOut>(
         Action<TRequest> configure,
         Func<IPacketContext<TRequest>, ValueTask> handle,
@@ -164,7 +170,7 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
     public async Task HandleProvisionMember_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IMemberAccountService svc = Substitute.For<IMemberAccountService>();
-        MemberAccountHandlers handlers = new(svc, NewRegistry());
+        MemberAccountHandlers handlers = NewMemberAccountHandlers(svc);
 
         (OpStatus status, Guid memberId) = await RunAsync<ProvisionMember, ProvisionMemberReply, (OpStatus, Guid)>(
             static p =>
@@ -187,7 +193,7 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
         RealtimeTestKit kit = new();
         TestConnection caller = kit.Connect(RealtimeIds.NewOrganization(), RealtimeIds.NewMember());
         IMemberAccountService svc = Substitute.For<IMemberAccountService>();
-        MemberAccountHandlers handlers = new(svc, kit.Registry);
+        MemberAccountHandlers handlers = new(svc, kit.Registry, kit.Publisher);
 
         (OpStatus status, Guid memberId) = await RunAsync<ProvisionMember, ProvisionMemberReply, (OpStatus, Guid)>(
             static p =>
@@ -210,7 +216,7 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
     public async Task HandleSearchOrganizationMembers_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IMemberAccountService svc = Substitute.For<IMemberAccountService>();
-        MemberAccountHandlers handlers = new(svc, NewRegistry());
+        MemberAccountHandlers handlers = NewMemberAccountHandlers(svc);
 
         (OpStatus status, int members) = await RunAsync<SearchOrganizationMembers, SearchOrganizationMembersReply, (OpStatus, int)>(
             static _ => { }, handlers.HandleSearchOrganizationMembersAsync,
@@ -225,7 +231,7 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
     public async Task HandleGetMemberProfile_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IMemberAccountService svc = Substitute.For<IMemberAccountService>();
-        MemberAccountHandlers handlers = new(svc, NewRegistry());
+        MemberAccountHandlers handlers = NewMemberAccountHandlers(svc);
 
         (OpStatus status, bool hasProfile) = await RunAsync<GetMemberProfile, GetMemberProfileReply, (OpStatus, bool)>(
             static p => p.TargetMemberId = Guid.CreateVersion7(), handlers.HandleGetMemberProfileAsync,
@@ -240,7 +246,7 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
     public async Task HandleUpdateOwnProfile_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IMemberAccountService svc = Substitute.For<IMemberAccountService>();
-        MemberAccountHandlers handlers = new(svc, NewRegistry());
+        MemberAccountHandlers handlers = NewMemberAccountHandlers(svc);
 
         (OpStatus status, bool hasProfile) = await RunAsync<UpdateOwnProfile, UpdateOwnProfileReply, (OpStatus, bool)>(
             static _ => { }, handlers.HandleUpdateOwnProfileAsync,

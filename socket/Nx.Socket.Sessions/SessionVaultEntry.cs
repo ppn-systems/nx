@@ -40,6 +40,12 @@ public sealed record SessionVaultEntry(
     /// <summary>The storage object of the organization's logo; empty when it has none.</summary>
     public Guid OrganizationLogoObjectId { get; init; }
 
+    /// <summary>
+    /// Whether the member must change the password before anything else, as the server last said, so that it is known
+    /// before the first connection.
+    /// </summary>
+    public bool MustChangePassword { get; init; }
+
     /// <summary>Never contains the token.</summary>
     public override string ToString()
         => string.Create(CultureInfo.InvariantCulture, $"{nameof(SessionVaultEntry)} {{ MemberId = {this.Key.MemberId} }}");

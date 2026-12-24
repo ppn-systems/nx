@@ -20,6 +20,18 @@ public interface IAccountWorkspaceSession
     event Action<bool>? OrganizationAdminChanged;
 
     /// <summary>
+    /// Whether the member still has a temporary password. While true the server answers the change of the password and the
+    /// sign-out only, so the account is not opened.
+    /// </summary>
+    bool IsPasswordChangeRequired { get; }
+
+    /// <summary>
+    /// Raised once when <see cref="IsPasswordChangeRequired"/> turns false, after a change or a resume that no longer asks
+    /// for one. It may be raised on any thread.
+    /// </summary>
+    event Action? PasswordChangeRequirementEnded;
+
+    /// <summary>
     /// Changes the signed-in member's own password and optionally revokes other device sessions. A password refused as too
     /// short comes with the length the organization asks for.
     /// </summary>

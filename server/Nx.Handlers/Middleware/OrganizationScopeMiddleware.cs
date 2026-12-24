@@ -12,6 +12,8 @@ using Nalix.Abstractions.Security;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Protocol;
 using Nx.Handlers.Security;
@@ -96,8 +98,10 @@ internal sealed class OrganizationScopeMiddleware(
             }
         }
 
-        if (requireAttr is not null
-            && !principal.Permissions.HasPermission(requireAttr.Permission))
+        bool allowed = principal.MustChangePassword
+            ? IsAllowedWithTemporaryPassword(context.Packet, principal) && HoldsPermission(principal, opCode, requireAttr)
+            : HoldsPermission(principal, opCode, requireAttr);
+        if (!allowed)
         {
             _logger.PermissionDenied(principal.OrganizationId.Value, principal.MemberId.Value, opCode);
             await RefuseAsync(context, ProtocolReason.UNAUTHORIZED).ConfigureAwait(false);
@@ -106,6 +110,22 @@ internal sealed class OrganizationScopeMiddleware(
 
         await next(context.CancellationToken).ConfigureAwait(false);
     }
+
+    // A list of what a member with a temporary password may send; whatever is not on it, a new packet too, is refused.
+    private static bool IsAllowedWithTemporaryPassword(IPacket packet, AuthenticatedPrincipal principal)
+        => packet switch
+        {
+            ChangeOwnPassword or SignOutSession => true,
+            RevokeDeviceSession revoke => revoke.TargetDeviceSessionId == principal.DeviceSessionId.Value
+                && (revoke.TargetMemberId == Guid.Empty || revoke.TargetMemberId == principal.MemberId.Value),
+            _ => false,
+        };
+
+    // Whatever the roles of the member grant, a temporary password can be changed.
+    private static bool HoldsPermission(AuthenticatedPrincipal principal, ushort opCode, RequirePermissionAttribute? required)
+        => required is null
+            || (principal.MustChangePassword && opCode == IdentityOpCode.ChangeOwnPassword)
+            || principal.Permissions.HasPermission(required.Permission);
 
     // A FAIL directive with the request's sequence id, as Nalix PermissionMiddleware refuses a level: it ends a waiting
     // call whatever reply type it waits for, while a MutationResult is ignored by a typed request. No ADVICE to retry,

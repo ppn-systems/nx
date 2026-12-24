@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
+using Nx.Abstractions.Chat;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Common;
@@ -18,6 +19,7 @@ using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Realtime;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -32,10 +34,21 @@ public sealed class MemberAccountHandlers
     private readonly IMemberAccountService _members;
     private readonly ConnectionRegistry _registry;
 
-    internal MemberAccountHandlers(IMemberAccountService members, ConnectionRegistry registry)
+    private readonly RealtimePublisher _realtime;
+    private readonly IConnectionRoomBinder? _roomBinder;
+
+    internal MemberAccountHandlers(
+        IMemberAccountService members,
+        ConnectionRegistry registry,
+        RealtimePublisher realtime,
+        IConnectionRoomBinder? roomBinder = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(realtime);
+
+        _realtime = realtime;
+        _roomBinder = roomBinder;
 
         _members = members;
         _registry = registry;
@@ -95,11 +108,23 @@ public sealed class MemberAccountHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         ChangeOwnPasswordCommand command = BuildChangePasswordCommand(context.Packet);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ChangeOwnPassword, ChangeOwnPasswordReply, (IMemberAccountService Members, ChangeOwnPasswordCommand Command), PasswordWriteOutcome>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ChangeOwnPassword, ChangeOwnPasswordReply, (IMemberAccountService _members, ChangeOwnPasswordCommand command, RealtimePublisher _realtime, IConnectionRoomBinder? _roomBinder), PasswordWriteOutcome>(
             context,
             _registry,
-            (_members, command),
-            static (rc, state, ct) => state.Members.ChangeOwnPasswordAsync(rc, state.Command, ct),
+            (_members, command, _realtime, _roomBinder),
+            static async (rc, state, ct) =>
+            {
+                PasswordWriteOutcome outcome = await state._members.ChangeOwnPasswordAsync(rc, state.command, ct).ConfigureAwait(false);
+                if (outcome.Status == OpStatus.Ok)
+                {
+                    // Before the reply: what the client sends on reading it must pass.
+                    await state._realtime
+                        .ReleasePasswordGateAsync(rc.OrganizationId, rc.MemberId, state._roomBinder)
+                        .ConfigureAwait(false);
+                }
+
+                return outcome;
+            },
             static (reply, res) =>
             {
                 reply.Status = res.Status;

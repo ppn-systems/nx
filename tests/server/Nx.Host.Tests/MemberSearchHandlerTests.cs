@@ -98,7 +98,7 @@ public sealed class MemberSearchHandlerTests
     private async Task<Seen> SendAsync(string query, int pageSize, string afterSortName, Guid afterMemberId)
     {
         TestConnection connection = _kit.Connect(s_organization, s_caller, Permissions.OrganizationMemberRead);
-        MemberAccountHandlers handlers = new(_service, _kit.Registry);
+        MemberAccountHandlers handlers = new(_service, _kit.Registry, _kit.Publisher);
         using SearchOrganizationMembers packet = new()
         {
             Query = query,

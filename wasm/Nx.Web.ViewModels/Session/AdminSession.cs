@@ -190,7 +190,10 @@ public sealed class AdminSession : IAsyncDisposable
     public IStorageSocketClient? Storage => _session?.Storage;
 
     /// <summary>Gets the channel-account client of the live connection, or null when not connected.</summary>
-    public IChannelAccountSocketClient? ChannelAccounts => _session?.ChannelAccounts;
+    // The layout lists these in every state, and a temporary password is answered the change and the sign-out only. Null
+    // until then, so that the list is read once the password is changed.
+    public IChannelAccountSocketClient? ChannelAccounts
+        => this.State == AdminState.MustChangePassword ? null : _session?.ChannelAccounts;
 
     /// <summary>Gets the routing client of the live connection, or null when not connected.</summary>
     public IRoutingSocketClient? Routing => _session?.Routing;

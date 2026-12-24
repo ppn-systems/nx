@@ -290,6 +290,65 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task SignInWithPasswordAsync_WithATemporaryPassword_GivesASessionThatMustChangeIt()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
+        ISocketSession socket = NewSocket();
+        _ = socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInWithPasswordOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "issued-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                [],
+                true,
+                string.Empty));
+        ServerConnectionGateway gateway = new(Substitute.For<IKnownHostStore>(), (_, _) => socket, new FakeTimeProvider(), sessionVault: new InMemorySessionTokenVault());
+        PinnedServerEndpoint server = new() { HostKey = HostKey, WebSocketUrl = Url, ServerPublicKeyHex = ServerKey };
+
+        PasswordSignInOutcome outcome = await gateway.SignInWithPasswordAsync(server, "acme", "me@example.test", "pw").ConfigureAwait(true);
+
+        IWorkspaceSession session = outcome.Session!;
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.True(session.IsPasswordChangeRequired);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RestoreLastSessionAsync_BeforeAnyConnection_KeepsTheStoredPasswordRequirement(bool mustChangePassword)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        TaskCompletionSource<SessionAuthOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IWorkspaceSession? restored = await this.RestoreAsync(gate, mustChangePassword: mustChangePassword).ConfigureAwait(true);
+
+        Assert.NotNull(restored);
+        await using (restored.ConfigureAwait(true))
+        {
+            bool required = restored.IsPasswordChangeRequired;
+
+            // Closing waits for the sign-in that resumes, so it has to end before anything can fail.
+            _ = gate.TrySetCanceled();
+            Assert.Equal(mustChangePassword, required);
+        }
+    }
+
     private static SessionVaultEntry StoredEntry(string slug, Guid organizationId, long lastUsed)
         => new(SessionVaultKey.Create(ServerKey, slug, s_member), HostKey, Url, organizationId, "Tôi", "me@example.test", "stored-token", lastUsed);
 
@@ -332,7 +391,8 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
     private async Task<IWorkspaceSession?> RestoreAsync(
         TaskCompletionSource<SessionAuthOutcome> gate,
         string? organizationName = null,
-        Guid logoObjectId = default)
+        Guid logoObjectId = default,
+        bool mustChangePassword = false)
     {
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
         ISocketSession socket = NewSocket();
@@ -344,6 +404,7 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         {
             OrganizationName = organizationName,
             OrganizationLogoObjectId = logoObjectId,
+            MustChangePassword = mustChangePassword,
         }).ConfigureAwait(true);
         IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
         _ = hosts.GetAsync(HostKey, Arg.Any<CancellationToken>())

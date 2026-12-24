@@ -132,7 +132,8 @@ internal sealed class ConnectionRegistry : IDisposable
             check = _journal.Check(pending, principal.OrganizationId, principal.MemberId, principal.DeviceSessionId);
             if (check.Verdict == AuthenticationVerdict.Live)
             {
-                this.BindPrincipal(connection, check.Permissions is { } changed ? WithPermissions(principal, changed) : principal);
+                AuthenticatedPrincipal bound = check.Permissions is { } changed ? WithPermissions(principal, changed) : principal;
+                this.BindPrincipal(connection, check.PasswordChanged ? bound with { MustChangePassword = false } : bound);
             }
             else if (check.Verdict == AuthenticationVerdict.Unknown)
             {
@@ -171,6 +172,40 @@ internal sealed class ConnectionRegistry : IDisposable
 
             connection.Level = LevelOf(principal.Permissions);
             connection.UserId = principal.MemberId.Value.ToString("N");
+        }
+    }
+
+    /// <summary>
+    /// Ends the password gate on every connection of the member, and on a sign-in that is still running, and returns the
+    /// connections it held.
+    /// </summary>
+    public IReadOnlyList<IConnection> ReleasePasswordGate(OrganizationId organizationId, MemberId memberId)
+    {
+        lock (this._indexGate)
+        {
+            _journal.RecordPasswordChanged(organizationId, memberId);
+            MemberKey key = new(organizationId, memberId);
+            if (!this._byMember.TryGetValue(key, out MemberConnections? member))
+            {
+                return s_noConnections;
+            }
+
+            List<IConnection> released = [];
+            foreach (ConnectionState state in member.States)
+            {
+                if (state.Principal is { MustChangePassword: true } principal)
+                {
+                    state.Principal = principal with { MustChangePassword = false };
+                    released.Add(state.Connection);
+                }
+            }
+
+            if (released.Count > 0)
+            {
+                this._byMember[key] = MemberConnections.Of(member.States, member.Connections);
+            }
+
+            return released;
         }
     }
 
@@ -383,7 +418,22 @@ internal sealed class ConnectionRegistry : IDisposable
     }
 
     /// <summary>
-    /// Returns the live connections of one member of one organization. The result is an immutable snapshot that is
+    /// Returns every live connection of one member of one organization, those held by the password gate too. Only for
+    /// ending them: whatever is pushed to a member goes to <see cref="FindConnectionsByMember"/>.
+    /// </summary>
+    public IReadOnlyList<IConnection> FindAllConnectionsByMember(OrganizationId organizationId, MemberId memberId)
+    {
+        lock (this._indexGate)
+        {
+            return this._byMember.TryGetValue(new MemberKey(organizationId, memberId), out MemberConnections? member)
+                ? member.Connections
+                : s_noConnections;
+        }
+    }
+
+    /// <summary>
+    /// Returns the live connections of one member of one organization, without those that still have to change the
+    /// password. The result is an immutable snapshot that is
     /// shared between callers and must be treated as read-only. Costs one dictionary lookup and no allocation.
     /// </summary>
     public IReadOnlyList<IConnection> FindConnectionsByMember(
@@ -393,7 +443,7 @@ internal sealed class ConnectionRegistry : IDisposable
         lock (this._indexGate)
         {
             return this._byMember.TryGetValue(new MemberKey(organizationId, memberId), out MemberConnections? member)
-                ? member.Connections
+                ? member.Open
                 : s_noConnections;
         }
     }
@@ -446,7 +496,7 @@ internal sealed class ConnectionRegistry : IDisposable
     {
         if (!this._byMember.TryGetValue(key, out MemberConnections? existing))
         {
-            this._byMember[key] = new MemberConnections([state], [state.Connection]);
+            this._byMember[key] = MemberConnections.Of([state], [state.Connection]);
             return;
         }
 
@@ -457,7 +507,7 @@ internal sealed class ConnectionRegistry : IDisposable
         Array.Copy(existing.Connections, connections, length);
         states[length] = state;
         connections[length] = state.Connection;
-        this._byMember[key] = new MemberConnections(states, connections);
+        this._byMember[key] = MemberConnections.Of(states, connections);
     }
 
     // Callers hold _indexGate.
@@ -487,15 +537,41 @@ internal sealed class ConnectionRegistry : IDisposable
         Array.Copy(existing.States, index + 1, states, index, length - index - 1);
         Array.Copy(existing.Connections, 0, connections, 0, index);
         Array.Copy(existing.Connections, index + 1, connections, index, length - index - 1);
-        this._byMember[key] = new MemberConnections(states, connections);
+        this._byMember[key] = MemberConnections.Of(states, connections);
     }
 
     private readonly record struct MemberKey(OrganizationId OrganizationId, MemberId MemberId);
 
-    private sealed class MemberConnections(ConnectionState[] states, IConnection[] connections)
+    private sealed class MemberConnections(ConnectionState[] states, IConnection[] connections, IConnection[] open)
     {
         public ConnectionState[] States { get; } = states;
 
         public IConnection[] Connections { get; } = connections;
+
+        // Connections without those the password gate holds. The same array as Connections when it holds none.
+        public IConnection[] Open { get; } = open;
+
+        // Callers hold _indexGate. A principal gains the flag only when it is bound, which rebuilds the entry.
+        public static MemberConnections Of(ConnectionState[] states, IConnection[] connections)
+        {
+            foreach (ConnectionState state in states)
+            {
+                if (state.Principal is { MustChangePassword: true })
+                {
+                    List<IConnection> open = [];
+                    foreach (ConnectionState candidate in states)
+                    {
+                        if (candidate.Principal is not { MustChangePassword: true })
+                        {
+                            open.Add(candidate.Connection);
+                        }
+                    }
+
+                    return new MemberConnections(states, connections, [.. open]);
+                }
+            }
+
+            return new MemberConnections(states, connections, connections);
+        }
     }
 }

@@ -2194,4 +2194,19 @@ public sealed partial class LocalizationService
 
     /// <summary>Button that saves an edited board item.</summary>
     public string BoardSaveItemButton => this.Get(nameof(this.BoardSaveItemButton));
+
+    /// <summary>Title of the screen that holds an account with a temporary password.</summary>
+    public string RequiredPasswordTitle => this.Get(nameof(this.RequiredPasswordTitle));
+
+    /// <summary>Explains why the account is held.</summary>
+    public string RequiredPasswordBody => this.Get(nameof(this.RequiredPasswordBody));
+
+    /// <summary>Label of the temporary password input.</summary>
+    public string RequiredPasswordCurrentLabel => this.Get(nameof(this.RequiredPasswordCurrentLabel));
+
+    /// <summary>The temporary password was entered as the new one.</summary>
+    public string RequiredPasswordSameError => this.Get(nameof(this.RequiredPasswordSameError));
+
+    /// <summary>Sign-out button of the temporary password screen.</summary>
+    public string RequiredPasswordSignOut => this.Get(nameof(this.RequiredPasswordSignOut));
 }

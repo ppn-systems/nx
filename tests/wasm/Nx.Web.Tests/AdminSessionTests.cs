@@ -15,6 +15,7 @@ using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.SDK.Options;
 using NSubstitute;
@@ -267,6 +268,42 @@ public sealed class AdminSessionTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(AdminState.SignedIn, admin.State);
         Assert.Equal("nxs_signin", this._vault.Local!.Token);
+    }
+
+    [Fact]
+    public async Task MustChangePassword_ListsNoChannelAccount_UntilThePasswordIsChanged()
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
+        _ = session.DeviceSessions.ChangeOwnPasswordAsync("temp", "new-pass", false, Arg.Any<CancellationToken>()).Returns(Task.FromResult(new PasswordWriteSnapshot(OpStatus.Ok)));
+        _ = session.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Ok, [], false)));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
+        using ChannelAccountsScreen screen = new(() => admin.ChannelAccounts, admin.Can, this._time);
+
+        await screen.SyncAsync();
+        _ = session.ChannelAccounts.DidNotReceive().ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+
+        _ = await admin.ChangePasswordAsync("temp", "new-pass");
+        await screen.SyncAsync();
+
+        _ = session.ChannelAccounts.Received(1).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangePasswordScreen_NamesTheTemporaryPasswordAsTheNewOne_AndSendsNothing()
+    {
+        ISocketSession session = this.QueueSignIn(["*"], mustChange: true);
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "temp", remember: true);
+        ChangePasswordScreen screen = new(admin) { CurrentPassword = "temp", NewPassword = "temp", Confirm = "temp" };
+
+        Assert.False(await screen.SubmitAsync());
+
+        Assert.Equal("ChangePassword_Error_Same", screen.ErrorKey);
+        _ = session.DeviceSessions.DidNotReceiveWithAnyArgs().ChangeOwnPasswordAsync(string.Empty, string.Empty);
     }
 
     [Fact]

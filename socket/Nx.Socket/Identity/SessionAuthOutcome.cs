@@ -30,4 +30,7 @@ public readonly record struct SessionAuthOutcome(
 
     /// <summary>Gets the storage object of the organization's logo; empty when it has none.</summary>
     public Guid OrganizationLogoObjectId { get; init; }
+
+    /// <summary>Gets whether the member must change the password before anything else.</summary>
+    public bool MustChangePassword { get; init; }
 }

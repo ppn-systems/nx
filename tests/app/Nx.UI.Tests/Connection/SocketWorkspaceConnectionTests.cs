@@ -147,6 +147,71 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         return new SessionVaultEntry(f.Key, string.Empty, string.Empty, Guid.Empty, string.Empty, string.Empty, string.Empty, 0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reauthenticated_EndsThePasswordRequirement_OnlyWhenTheServerNoLongerAsks(bool stillAsks)
+    {
+        Fixture f = new(mustChangePassword: true);
+        _ = f.Socket.DeviceSessions.AuthenticateSessionAsync("stored-token", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SessionAuthOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "rotated-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                []) with
+            { MustChangePassword = stillAsks });
+        SessionVaultEntry stored = f.Entry("stored-token") with { MustChangePassword = true };
+        await f.Vault.WriteAsync(stored).ConfigureAwait(true);
+        await using (f.Session.ConfigureAwait(true))
+        {
+            int ended = 0;
+            f.Session.PasswordChangeRequirementEnded += () => ended++;
+            TaskCompletionSource authenticated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Lifecycle.Authenticated += _ => authenticated.TrySetResult();
+
+            f.Lifecycle.Resume(stored);
+            await authenticated.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.Equal(stillAsks, f.Session.IsPasswordChangeRequired);
+            Assert.Equal(stillAsks ? 0 : 1, ended);
+        }
+    }
+
+    [Fact]
+    public async Task ChangingTheTemporaryPassword_ClearsTheStoredRequirement()
+    {
+        Fixture f = new(mustChangePassword: true);
+        _ = f.Socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInWithPasswordOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "issued-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                [],
+                true,
+                string.Empty));
+        _ = f.Socket.DeviceSessions.ChangeOwnPasswordAsync("temporary", "chosen-password", false, Arg.Any<CancellationToken>())
+            .Returns(new PasswordWriteSnapshot(OpStatus.Ok, 0));
+        await f.SignInAsync().ConfigureAwait(true);
+        await using (f.Session.ConfigureAwait(true))
+        {
+            Assert.True((await f.Vault.ReadAsync(f.Key).ConfigureAwait(true))!.MustChangePassword);
+
+            _ = await f.Session.ChangeOwnPasswordAsync("temporary", "chosen-password").ConfigureAwait(true);
+
+            Assert.False((await f.Vault.ReadAsync(f.Key).ConfigureAwait(true))!.MustChangePassword);
+        }
+    }
+
     [Fact]
     public async Task Reauthenticated_UpdatesOmnichannelPermissions()
     {
@@ -488,7 +553,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         private Action<bool>? _organizationAdmin;
         private Action<string, Guid>? _organizationProfile;
 
-        public Fixture()
+        public Fixture(bool mustChangePassword = false)
         {
             this.Socket = Substitute.For<ISocketSession>();
             _ = this.Socket.IsNegotiated.Returns(true);
@@ -527,7 +592,8 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 Account(),
                 this.Socket,
                 localStore: new InMemoryLocalWorkspaceStore(ScopeKey),
-                lifecycle: this.Lifecycle);
+                lifecycle: this.Lifecycle,
+                mustChangePassword: mustChangePassword);
         }
 
         public ISocketSession Socket { get; }
