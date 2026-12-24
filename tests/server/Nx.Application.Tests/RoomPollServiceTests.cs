@@ -290,6 +290,26 @@ public sealed class RoomPollServiceTests
         Assert.Equal([2, 0], _notifier.Pushed[^1].Counts);
     }
 
+    [Fact]
+    public async Task AVoteAndItsPush_LogNoOptionAndNoMember()
+    {
+        AccessTokenAccountServiceTests.RecordingLogger log = new();
+        RoomPollService service = new(_messaging, _chat, _chat, _notifier, _notifier, _time, log);
+        MessageId id = await this.PollAsync();
+        _notifier.OnPush = static () => throw new InvalidOperationException("Phở");
+
+        Assert.Equal(OpStatus.Ok, (await service.VoteAsync(this.Context(_member), _room, id, 1)).Status);
+        _time.Advance(TimeSpan.FromSeconds(2));
+
+        Assert.True(log.Messages.Count >= 2);
+        Assert.All(log.Messages, message =>
+        {
+            Assert.DoesNotContain("Phở", message, StringComparison.Ordinal);
+            Assert.DoesNotContain("Lunch", message, StringComparison.Ordinal);
+            Assert.DoesNotContain(_member.Value.ToString(), message, StringComparison.OrdinalIgnoreCase);
+        });
+    }
+
     private async Task<MessageId> PollAsync(bool multiple = false, bool anonymous = false, TimeSpan? closesIn = null)
     {
         SendMessageResult result = await this.CreateAsync(
