@@ -144,6 +144,8 @@
 0x20A6 Nx.Contracts.Chat.Administration.C2S.AddAdministeredRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
 0x20A8 Nx.Contracts.Chat.Administration.C2S.RemoveAdministeredRoomMember | 0:RoomId:Guid | 1:MemberId:Guid
 0x20AA Nx.Contracts.Chat.Administration.C2S.SetRoomClosed | 0:RoomId:Guid | 1:IsClosed:Boolean
+0x20AC Nx.Contracts.Chat.Rooms.C2S.ListPublicChannels | 0:Query:String | 1:AfterRoomId:Guid | 2:Limit:Int32
+0x20AD Nx.Contracts.Chat.Rooms.S2C.ListPublicChannelsReply | 0:Status:OpStatus | 1:Channels:PublicChannelWire[] | 2:HasMore:Boolean
 0x2800 Nx.Contracts.Chat.Messages.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKind | 3:Message:MessageWire
 0x2801 Nx.Contracts.Chat.Rooms.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x2802 Nx.Contracts.Chat.Labels.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]

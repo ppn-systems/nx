@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -279,6 +280,47 @@ public sealed class PostgresRoomStore : IRoomStore
 
             await session.CommitAsync(ct).ConfigureAwait(false);
             return created;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PublicChannelRecord>> ListPublicChannelsAsync(
+        OrganizationId organizationId,
+        MemberId callerId,
+        string nameQuery,
+        RoomId afterRoomId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(nameQuery);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomSql.ListPublicChannels);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(callerId.Value);
+            _ = first.Parameters.AddWithValue(nameQuery);
+            _ = first.Parameters.Add(new NpgsqlParameter
+            {
+                NpgsqlDbType = NpgsqlDbType.Uuid,
+                Value = afterRoomId.IsEmpty ? DBNull.Value : afterRoomId.Value,
+            });
+            _ = first.Parameters.AddWithValue((long)limit);
+
+            List<PublicChannelRecord> channels = [];
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    channels.Add(ChatDataReaderMapper.ReadPublicChannel(reader));
+                }
+            }
+
+            return channels;
         }
     }
 

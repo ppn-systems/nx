@@ -59,6 +59,19 @@ public interface IRoomStore
         IReadOnlyList<RoomMemberRecord> initialMembers,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Lists the open public channels of <paramref name="organizationId"/> whose name holds <paramref name="nameQuery"/>,
+    /// ignoring accents, ordered by folded name then id.
+    /// </summary>
+    /// <remarks>A cursor that is not a public channel of the organization gives an empty page.</remarks>
+    Task<IReadOnlyList<PublicChannelRecord>> ListPublicChannelsAsync(
+        OrganizationId organizationId,
+        MemberId callerId,
+        string nameQuery,
+        RoomId afterRoomId,
+        int limit,
+        CancellationToken ct = default);
+
     /// <summary>Adds <paramref name="memberId"/> to a public channel if not already a member.</summary>
     /// <remarks>Joining settles the member's pending invitation to the room as accepted, in the same transaction; its id is returned, else empty.</remarks>
     Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(

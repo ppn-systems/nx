@@ -15,6 +15,7 @@ Nx.Contracts.Chat.Rooms.C2S.AddRoomMembers.MemberIds | array | const=200
 Nx.Contracts.Chat.Rooms.C2S.CreateChannel.InitialMemberIds | array | const=200
 Nx.Contracts.Chat.Rooms.C2S.CreateChannel.Name | chars | const=184
 Nx.Contracts.Chat.Rooms.C2S.CreateChannel.Topic | chars | const=564
+Nx.Contracts.Chat.Rooms.C2S.ListPublicChannels.Query | chars | const=128
 Nx.Contracts.Chat.Rooms.C2S.UpdateRoomProfile.Name | chars | const=184
 Nx.Contracts.Chat.Rooms.C2S.UpdateRoomProfile.Topic | chars | const=564
 Nx.Contracts.Common.Wire.C2S.WireHello.Build | chars | const=64

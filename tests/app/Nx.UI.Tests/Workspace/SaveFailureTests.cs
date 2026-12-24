@@ -19,6 +19,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Showcase;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -343,6 +344,7 @@ public sealed class SaveFailureTests
             DirectoryStub.Answers(this.Session, []);
             _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewRoom()));
+            _ = this.Session.Account.Returns(new ShowcaseWorkspaceSession().Account);
             this.Vm = new CreateGroupModalViewModel(
                 this.Session,
                 new LocalizationService(),

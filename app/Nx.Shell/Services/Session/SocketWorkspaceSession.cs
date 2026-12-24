@@ -333,6 +333,14 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         => _roomSync.CreateChannelAsync(name, topic, isPrivate, initialMemberIds, ct);
 
     /// <inheritdoc />
+    public Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct = default)
+        => _roomSync.ListPublicChannelsAsync(query, afterRoomId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
+        => _roomSync.JoinPublicChannelAsync(roomId, ct);
+
+    /// <inheritdoc />
     public Task<MemberSearchPage> SearchOrganizationMembersAsync(
         string query,
         MemberSearchCursor? after = null,

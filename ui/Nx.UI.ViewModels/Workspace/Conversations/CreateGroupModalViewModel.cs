@@ -18,9 +18,11 @@ using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
 
-/// <summary>Create Group modal: invite-only group with selected colleagues and optional avatar.</summary>
+/// <summary>Create Group modal: a group with selected colleagues, an optional avatar and, with the right, open to all.</summary>
 public sealed partial class CreateGroupModalViewModel : ObservableObject
 {
+    private const string CreatePublicPermission = "chat.channel.create_public";
+
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Func<Guid> _selfMemberId;
@@ -110,6 +112,14 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     [ObservableProperty]
     public partial string Topic { get; set; } = string.Empty;
 
+    /// <summary>True when anyone in the organization can find and join the new group.</summary>
+    [ObservableProperty]
+    public partial bool IsPublic { get; set; }
+
+    /// <summary>True when the member may create such a group, as of the opening of the dialog.</summary>
+    [ObservableProperty]
+    public partial bool CanCreatePublic { get; set; }
+
     /// <summary>Selected preview image bytes for the new group avatar.</summary>
     [ObservableProperty]
     public partial byte[]? AvatarBytes { get; set; }
@@ -147,6 +157,8 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     {
         this.Name = string.Empty;
         this.Topic = string.Empty;
+        this.IsPublic = false;
+        this.CanCreatePublic = _session.Account.EffectivePermissions.Contains(CreatePublicPermission);
         this.AvatarBytes = null;
         _avatarFile = null;
         this.Search.Close();
@@ -306,7 +318,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         try
         {
             created = await _session
-                .CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: true, initialMemberIds, ct)
+                .CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: !(this.IsPublic && this.CanCreatePublic), initialMemberIds, ct)
                 .ConfigureAwait(true);
         }
         catch (Exception ex) when (SaveCall.IsFailure(ex))

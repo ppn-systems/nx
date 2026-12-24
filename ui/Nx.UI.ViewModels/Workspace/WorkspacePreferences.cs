@@ -30,7 +30,7 @@ public sealed record WorkspacePreferences
     /// <summary>True when emoji shortcuts are expanded in the composer.</summary>
     public bool EnableEmojiShortcuts { get; init; } = true;
 
-    /// <summary>Copies the eight workspace flags from <paramref name="preferences"/>.</summary>
+    /// <summary>Copies the seven workspace flags from <paramref name="preferences"/>.</summary>
     /// <param name="preferences">Live user preferences.</param>
     /// <returns>The immutable snapshot.</returns>
     public static WorkspacePreferences From(UserPreferences preferences)

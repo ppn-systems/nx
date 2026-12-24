@@ -280,6 +280,29 @@ internal sealed class RoomSyncSessionService(
         };
     }
 
+    /// <summary>Reads one page of the public groups; nothing of it is stored.</summary>
+    public async Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct)
+    {
+        PublicChannelsOutcome outcome = await SocketCallGuard
+            .RefusableAsync(
+                () => roomClient.ListPublicChannelsAsync(query, afterRoomId, ct: ct),
+                static status => new PublicChannelsOutcome(status, [], false))
+            .ConfigureAwait(false);
+        if (outcome.Status != OpStatus.Ok)
+        {
+            return new PublicChannelPage(outcome.Status, [], false);
+        }
+
+        return new PublicChannelPage(
+            outcome.Status,
+            [.. outcome.Channels.Select(static c => new PublicChannelItem(c.RoomId, c.Name, c.Topic, c.MemberCount, c.IsJoined))],
+            outcome.HasMore);
+    }
+
+    /// <summary>Joins a public group; a refusal is its status.</summary>
+    public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct)
+        => SocketCallGuard.RefusableAsync(() => roomClient.JoinPublicChannelAsync(roomId, ct), static status => status);
+
     /// <summary>Opens (or creates) the direct room with a peer; returns null when the server refuses.</summary>
     public async Task<ConversationRoomItem?> OpenDirectAsync(Guid peerMemberId, CancellationToken ct)
     {

@@ -2697,4 +2697,34 @@
   <data name="SettingsNavAnnouncements" xml:space="preserve">
     <value>Announcements</value>
   </data>
+  <data name="BrowseGroupsTooltip" xml:space="preserve">
+    <value>Find public groups</value>
+  </data>
+  <data name="BrowseGroupsTitle" xml:space="preserve">
+    <value>Public groups</value>
+  </data>
+  <data name="BrowseGroupsSearchPlaceholder" xml:space="preserve">
+    <value>Search by group name</value>
+  </data>
+  <data name="BrowseGroupsLoading" xml:space="preserve">
+    <value>Loading groups…</value>
+  </data>
+  <data name="BrowseGroupsEmpty" xml:space="preserve">
+    <value>No public group matches.</value>
+  </data>
+  <data name="BrowseGroupsFailed" xml:space="preserve">
+    <value>The groups could not be loaded.</value>
+  </data>
+  <data name="BrowseGroupsOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="BrowseGroupsJoin" xml:space="preserve">
+    <value>Join</value>
+  </data>
+  <data name="BrowseGroupsJoinRefused" xml:space="preserve">
+    <value>You could not join this group.</value>
+  </data>
+  <data name="PublicGroupChoice" xml:space="preserve">
+    <value>Public: anyone in the organization can find and join it</value>
+  </data>
 </root>

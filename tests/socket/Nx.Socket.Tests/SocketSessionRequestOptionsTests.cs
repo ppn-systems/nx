@@ -52,6 +52,7 @@ public sealed class SocketSessionRequestOptionsTests
             s => s.Messages.SyncRoomAsync(id, 0),
             s => s.Rooms.SyncRoomsAsync(),
             s => s.Messages.GetRoomHistoryAsync(id, 10),
+            s => s.Rooms.ListPublicChannelsAsync("a", id),
             s => s.Messages.SendMessageAsync(id, Guid.CreateVersion7(), "x"),
         ];
 

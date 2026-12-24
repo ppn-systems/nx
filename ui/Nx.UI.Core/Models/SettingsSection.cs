@@ -14,7 +14,7 @@ public enum SettingsSection
     /// <summary>Signed-in account and session security.</summary>
     AccountSecurity = 1,
 
-    /// <summary>Online status, read receipts, and typing indicator privacy.</summary>
+    /// <summary>Read receipts and typing indicator privacy.</summary>
     Privacy = 2,
 
     /// <summary>Cross-device conversation sync and media preload.</summary>

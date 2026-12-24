@@ -102,6 +102,15 @@ public interface IChatWorkspaceSession : IAsyncDisposable
         CancellationToken ct = default);
 
     /// <summary>
+    /// Returns one page of the public groups whose name holds <paramref name="query"/>, ignoring accents; an empty cursor
+    /// asks for the first page. A refusal is its status, and a call that got no answer throws.
+    /// </summary>
+    Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct = default);
+
+    /// <summary>Joins a public group. A refusal is its status, and a call that got no answer throws.</summary>
+    Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>
     /// Returns one page of active colleagues whose name or email matches <paramref name="query"/>, ignoring case and
     /// accents; an empty query matches everyone, and no cursor asks for the first page.
     /// </summary>

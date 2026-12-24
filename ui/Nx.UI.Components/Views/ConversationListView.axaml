@@ -9,7 +9,7 @@
              Background="{DynamicResource Nx.SidebarBg}">
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <!-- Search Box + Desktop New Chat/Group OR Mobile Unified + Menu -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,6,Auto,4,Auto,Auto" Margin="12,12,12,8">
+        <Grid Grid.Row="0" ColumnDefinitions="*,6,Auto,4,Auto,Auto,Auto" Margin="12,12,12,8">
             <Border Grid.Column="0"
                     Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
@@ -67,8 +67,31 @@
                 <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="17" Height="17" />
             </Button>
 
-            <Button x:Name="MobileListPlusButton"
+            <Button x:Name="BrowseGroupsButton"
                     Grid.Column="5"
+                    Command="{Binding BrowseGroupsModal.OpenCommand}"
+                    AutomationProperties.Name="{Binding L.BrowseGroupsTooltip}"
+                    ToolTip.Tip="{Binding L.BrowseGroupsTooltip}"
+                    Margin="4,0,0,0"
+                    Width="30"
+                    Height="30"
+                    Padding="0"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.TextSecondary}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="CanBrowseGroups" />
+                        <Binding Path="!Navigation.IsCompactLayout" />
+                    </MultiBinding>
+                </Button.IsVisible>
+                <PathIcon Data="{DynamicResource Nx.Icon.Globe}" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="MobileListPlusButton"
+                    Grid.Column="6"
                     IsVisible="{Binding Navigation.IsCompactLayout}"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                     Width="32"
@@ -113,6 +136,19 @@
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
                                         <TextBlock Text="{Binding L.CreateChannelTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="MobileBrowseGroupsItem"
+                                        Command="{Binding BrowseGroupsModal.OpenCommand}"
+                                        IsVisible="{Binding CanBrowseGroups}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,9"
+                                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                        Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Globe}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Text="{Binding L.BrowseGroupsTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
                                 </Button>
                                 <Button Command="{Binding Oversee.OpenCommand}"
