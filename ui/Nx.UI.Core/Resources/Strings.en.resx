@@ -2286,6 +2286,9 @@
   <data name="SidebarSearchMessagesHeader" xml:space="preserve">
     <value>Messages</value>
   </data>
+  <data name="SidebarSearchCustomerNotSearched" xml:space="preserve">
+    <value>Messages with customers can't be searched. Only names and titles are.</value>
+  </data>
   <data name="SidebarSearchNoMessages" xml:space="preserve">
     <value>No messages found</value>
   </data>

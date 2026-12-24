@@ -29,6 +29,8 @@ public sealed class DetailsDrawerViewModelTests
 
         public bool CanManage { get; set; }
 
+        public bool Oversee { get; set; }
+
         /// <summary>Ordered record of the host callbacks and of the sub-pane changes.</summary>
         public List<string> Calls { get; } = [];
 
@@ -42,6 +44,7 @@ public sealed class DetailsDrawerViewModelTests
                 () => this.Compact,
                 () => this.Direct,
                 () => this.CanManage,
+                () => this.Oversee,
                 () => this.Calls.Add("showPane"),
                 open => this.Calls.Add(open ? "mobile:true" : "mobile:false"));
             this.Vm.PropertyChanged += (_, e) =>
@@ -223,6 +226,31 @@ public sealed class DetailsDrawerViewModelTests
         h.Vm.NotifyRoomKindChanged();
 
         Assert.Equal(["HeaderTitle"], names);
+    }
+
+    [Fact]
+    public void Oversee_OffersNoSearch_AndTheCommandOpensNothing()
+    {
+        Harness h = new() { Oversee = true, Compact = true };
+
+        Assert.False(h.Vm.OpenSearchInChatCommand.CanExecute(null));
+        h.Vm.OpenSearchInChatCommand.Execute(null);
+
+        Assert.Equal(DetailsSubPane.Overview, h.Vm.SubPane);
+        Assert.Empty(h.Calls);
+    }
+
+    [Fact]
+    public void Oversee_ReachedWithTheSearchOpen_ClosesIt()
+    {
+        Harness h = new();
+        h.Vm.OpenSearchInChatCommand.Execute(null);
+        Assert.True(h.Vm.IsSearchInChat);
+
+        h.Oversee = true;
+        h.Vm.NotifyRoomKindChanged();
+
+        Assert.Equal(DetailsSubPane.Overview, h.Vm.SubPane);
     }
 
     [Fact]

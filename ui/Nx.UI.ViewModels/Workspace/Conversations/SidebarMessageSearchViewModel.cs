@@ -74,6 +74,10 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasNoResults { get; set; }
 
+    /// <summary>True when the query is long enough but the section on screen has no message search.</summary>
+    [ObservableProperty]
+    public partial bool IsNotSearched { get; set; }
+
     /// <summary>Inline notice shown when a hit could not be opened.</summary>
     [ObservableProperty]
     public partial string Notice { get; set; } = string.Empty;
@@ -105,6 +109,17 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         this.IsActive = true;
         this.HasNoResults = false;
         this.Notice = string.Empty;
+
+        // The server searches internal messages only, so a customer section is not asked: "nothing found" would be untrue.
+        this.IsNotSearched = _activeSection() == WorkspaceSection.Omnichannel;
+        if (this.IsNotSearched)
+        {
+            this.Results.Clear();
+            this.IsSearching = false;
+            this.Settled = Task.CompletedTask;
+            return;
+        }
+
         this.IsSearching = true;
         CancellationTokenSource cts = new();
         _inFlight = cts;
@@ -201,6 +216,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         this.IsActive = false;
         this.IsSearching = false;
         this.HasNoResults = false;
+        this.IsNotSearched = false;
         this.Notice = string.Empty;
         this.Settled = Task.CompletedTask;
     }

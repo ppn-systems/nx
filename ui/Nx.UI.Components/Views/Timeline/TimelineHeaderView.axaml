@@ -213,10 +213,11 @@
                         Background="{DynamicResource Nx.SurfacePill}"
                         Foreground="{DynamicResource Nx.TextSecondary}">
                     <Button.IsVisible>
-                        <!-- A customer conversation has no search: the server searches internal messages only. -->
+                        <!-- No search in a customer conversation or in oversee mode: the server searches neither. -->
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="!Navigation.IsCompactLayout" />
                             <Binding Path="!Room.IsOmnichannelRoom" />
+                            <Binding Path="!Room.IsOverseeReadOnly" />
                         </MultiBinding>
                     </Button.IsVisible>
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" />
@@ -253,10 +254,11 @@
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
                     <Button.IsVisible>
-                        <!-- A customer conversation has no search: the server searches internal messages only. -->
+                        <!-- No search in a customer conversation or in oversee mode: the server searches neither. -->
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="Navigation.IsCompactLayout" />
                             <Binding Path="!Room.IsOmnichannelRoom" />
+                            <Binding Path="!Room.IsOverseeReadOnly" />
                         </MultiBinding>
                     </Button.IsVisible>
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="18" Height="18" />

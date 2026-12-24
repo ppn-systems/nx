@@ -43,6 +43,8 @@ public sealed class SidebarMessageSearchViewModelTests
 
         public bool HighlightResult { get; set; } = true;
 
+        public WorkspaceSection Section { get; set; } = WorkspaceSection.InternalChat;
+
         public SidebarMessageSearchViewModel Vm { get; }
 
         public Harness()
@@ -69,7 +71,7 @@ public sealed class SidebarMessageSearchViewModelTests
                 this.Time,
                 jump,
                 id => rooms.GetValueOrDefault(id),
-                () => WorkspaceSection.InternalChat);
+                () => this.Section);
         }
 
         public void Returns(string query, params ChatMessageItem[] hits)
@@ -237,6 +239,73 @@ public sealed class SidebarMessageSearchViewModelTests
 
         Assert.Empty(h.Vm.Results);
         Assert.True(h.Vm.HasNoResults);
+    }
+
+    [Fact]
+    public async Task CustomerSection_SendsNoSearch_AndSaysSoInsteadOfNothingFound()
+    {
+        Harness h = new();
+        h.Returns("báo cáo", Hit("báo cáo", s_roomA));
+        h.Vm.SetQuery("báo cáo");
+        h.Time.Advance(SidebarMessageSearchViewModel.Debounce);
+        await h.Vm.Settled.ConfigureAwait(true);
+        _ = Assert.Single(h.Vm.Results);
+
+        h.Section = WorkspaceSection.Omnichannel;
+        h.Vm.SetQuery("báo cáo");
+        h.Time.Advance(SidebarMessageSearchViewModel.Debounce);
+        await h.Vm.Settled.ConfigureAwait(true);
+
+        await Count(h, 1).ConfigureAwait(true);
+        Assert.True(h.Vm.IsActive);
+        Assert.True(h.Vm.IsNotSearched);
+        Assert.False(h.Vm.IsSearching);
+        Assert.False(h.Vm.HasNoResults);
+        Assert.Empty(h.Vm.Results);
+    }
+
+    [Fact]
+    public async Task CustomerSection_ShortQueryOrReset_ShowsNoLine()
+    {
+        Harness h = new() { Section = WorkspaceSection.Omnichannel };
+
+        h.Vm.SetQuery("báo cáo");
+        Assert.True(h.Vm.IsNotSearched);
+        h.Vm.SetQuery("b");
+        Assert.False(h.Vm.IsNotSearched);
+
+        h.Vm.SetQuery("báo cáo");
+        h.Vm.Reset();
+        Assert.False(h.Vm.IsNotSearched);
+
+        await h.Vm.Settled.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task CustomerSection_EnteredWhileASearchRuns_CancelsItAndStopsSearching()
+    {
+        Harness h = new();
+        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> answer = new();
+        CancellationToken token = default;
+        _ = h.Session.SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                token = call.Arg<CancellationToken>();
+                return answer.Task;
+            });
+        h.Vm.SetQuery("báo cáo");
+        h.Time.Advance(SidebarMessageSearchViewModel.Debounce);
+        await Task.Yield();
+        Task run = h.Vm.Settled;
+
+        h.Section = WorkspaceSection.Omnichannel;
+        h.Vm.SetQuery("báo cáo");
+        Assert.True(token.IsCancellationRequested);
+        answer.SetResult([Hit("báo cáo", s_roomA)]);
+        await run.ConfigureAwait(true);
+
+        Assert.False(h.Vm.IsSearching);
+        Assert.Empty(h.Vm.Results);
     }
 
     [Fact]

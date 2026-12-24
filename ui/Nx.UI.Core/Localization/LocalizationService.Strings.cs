@@ -1850,6 +1850,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>SidebarSearchMessagesHeader</c>.</summary>
     public string SidebarSearchMessagesHeader => this.Get(nameof(this.SidebarSearchMessagesHeader));
 
+    /// <summary>Localized string <c>SidebarSearchCustomerNotSearched</c>.</summary>
+    public string SidebarSearchCustomerNotSearched => this.Get(nameof(this.SidebarSearchCustomerNotSearched));
+
     /// <summary>Localized string <c>SidebarSearchNoMessages</c>.</summary>
     public string SidebarSearchNoMessages => this.Get(nameof(this.SidebarSearchNoMessages));
 
