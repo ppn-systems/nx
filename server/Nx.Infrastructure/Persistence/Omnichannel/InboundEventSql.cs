@@ -122,6 +122,27 @@ internal static class InboundEventSql
               FOR UPDATE SKIP LOCKED);
         """;
 
+    // A dead-lettered event is never processed, and its content exists nowhere else: a legal hold on the organization keeps it.
+    // The first two predicates are those of ix_omni_inbound_event_dead. The pick is materialized so that the limit is read once.
+    internal const string RedactDeadLetteredInboundEventPayloads = """
+        WITH due AS MATERIALIZED (
+            SELECT c.id
+            FROM omni_inbound_event AS c
+            WHERE c.organization_id = $1
+              AND c.dead_lettered_at IS NOT NULL
+              AND c.processed_at IS NULL
+              AND c.dead_lettered_at < $2
+              AND c.payload <> '{}'::jsonb
+              AND NOT EXISTS (SELECT 1 FROM organization AS o WHERE o.id = c.organization_id AND o.legal_hold)
+            ORDER BY c.dead_lettered_at, c.id
+            LIMIT $3
+            FOR UPDATE OF c SKIP LOCKED)
+        UPDATE omni_inbound_event AS e
+        SET payload = '{}'::jsonb
+        FROM due
+        WHERE e.organization_id = $1 AND e.id = due.id;
+        """;
+
     internal const string ReleaseInboundEvent = """
         UPDATE omni_inbound_event
         SET claimed_at = NULL, last_error = $3, next_attempt_at = now() + make_interval(secs => $4)

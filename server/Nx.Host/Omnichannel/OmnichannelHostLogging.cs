@@ -63,6 +63,11 @@ internal static class OmnichannelHostLogging
         new EventId(3110, nameof(InboundPayloadsRedacted)),
         "Redacted processed inbound event payloads: organization {OrganizationId}, count {Count}.");
 
+    private static readonly Action<ILogger, Guid, int, Exception?> s_deadLetteredPayloadsRedacted = LoggerMessage.Define<Guid, int>(
+        LogLevel.Information,
+        new EventId(3113, nameof(DeadLetteredPayloadsRedacted)),
+        "Redacted dead-lettered inbound event payloads: organization {OrganizationId}, count {Count}.");
+
     private static readonly Action<ILogger, Guid, Exception?> s_inboundMediaHoldExpired = LoggerMessage.Define<Guid>(
         LogLevel.Warning,
         new EventId(3111, nameof(InboundMediaHoldExpired)),
@@ -81,6 +86,9 @@ internal static class OmnichannelHostLogging
 
     public static void InboundPayloadsRedacted(this ILogger logger, Guid organizationId, int count)
         => s_inboundPayloadsRedacted(logger, organizationId, count, null);
+
+    public static void DeadLetteredPayloadsRedacted(this ILogger logger, Guid organizationId, int count)
+        => s_deadLetteredPayloadsRedacted(logger, organizationId, count, null);
 
     public static void InboundEventDropped(this ILogger logger, Guid eventId, Guid channelAccountId)
         => s_inboundEventDropped(logger, eventId, channelAccountId, null);

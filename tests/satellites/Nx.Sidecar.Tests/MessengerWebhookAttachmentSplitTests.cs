@@ -198,5 +198,8 @@ public sealed class MessengerWebhookAttachmentSplitTests
 
         public Task<int> RedactProcessedInboundPayloadsAsync(OrganizationId organizationId, DateTimeOffset processedBefore, int limit, CancellationToken ct = default)
             => throw new NotSupportedException();
+
+        public Task<int> RedactDeadLetteredInboundPayloadsAsync(OrganizationId organizationId, DateTimeOffset deadLetteredBefore, int limit, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 }
