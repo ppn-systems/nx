@@ -163,7 +163,7 @@ internal sealed class MessageForwarder : IDisposable
         bool toCustomer = false;
         for (int i = 0; i < targetRoomIds.Count; i++)
         {
-            toCustomer |= _cache.FindRoom(targetRoomIds[i]) is { Section: WorkspaceSection.Omnichannel };
+            toCustomer |= this.CountsAsCustomer(targetRoomIds[i]);
         }
 
         if (toCustomer && this.CustomerRefusalKey(sourceMessage, descriptionText) is { } refusal)
@@ -186,6 +186,13 @@ internal sealed class MessageForwarder : IDisposable
             if (this.Current(sourceMessage) is not { } current)
             {
                 _notice.Show(_loc.Get(started ? "ForwardStoppedNotice" : "ForwardSourceGoneNotice"));
+                return;
+            }
+
+            // Asked again before each customer: an edit during an earlier send changes what would go out.
+            if (this.CountsAsCustomer(targetRoomIds[i]) && this.CustomerRefusalKey(sourceMessage, descriptionText) is { } stopped)
+            {
+                _notice.Show(_loc.Get(stopped));
                 return;
             }
 
@@ -218,6 +225,10 @@ internal sealed class MessageForwarder : IDisposable
             }
         }
     }
+
+    // A target that is no longer in the cache cannot be told apart from a customer.
+    private bool CountsAsCustomer(Guid roomId)
+        => _cache.FindRoom(roomId) is not { Section: WorkspaceSection.InternalChat };
 
     // Why a customer must not get this; null when nothing stands against it.
     private string? CustomerRefusalKey(ChatMessageItem opened, string descriptionText)

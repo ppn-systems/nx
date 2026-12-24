@@ -31,7 +31,7 @@ public sealed class CustomerConversationToolsTests
     private static readonly Guid s_group = Guid.Parse("01930000-0000-7000-8000-00000000fb01");
     private static readonly Guid s_colleague = Guid.Parse("01930000-0000-7000-8000-00000000fb02");
 
-    private static IWorkspaceSession CreateSession()
+    private static IWorkspaceSession CreateSession(bool sendUnavailable = false, DateTimeOffset? replyDeadline = null)
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(new HashSet<string>
         {
@@ -49,6 +49,8 @@ public sealed class CustomerConversationToolsTests
                 ExternalChannel = ChannelKind.ZaloPersonal,
                 Title = "Lan",
                 ChannelContactId = ChannelVmFixture.Contact,
+                IsExternalSendUnavailable = sendUnavailable,
+                ReplyDeadlineUtc = replyDeadline,
                 LastSeq = 1,
                 LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
             },
@@ -143,6 +145,23 @@ public sealed class CustomerConversationToolsTests
             Assert.True(composer.QuickBoardModal.IsOpen);
             await composer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(composer.SendContactModal.IsOpen);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, 1)]
+    [InlineData(true, false, 0)]
+    [InlineData(false, true, 0)]
+    public async Task Sticker_AsAPublicReply_IsSentOnlyWhereTheCustomerCanBeReached(bool sendUnavailable, bool windowClosed, int sends)
+    {
+        DateTimeOffset deadline = new(2026, 12, windowClosed ? 18 : 19, 13, 0, 0, TimeSpan.Zero);
+        IWorkspaceSession session = CreateSession(sendUnavailable, deadline);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.MessageComposer.StickerEmojiPicker.FilteredStickers[0].SelectCommand.Execute(null);
+
+            Assert.Equal(sends, session.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.SendMessageAsync)));
         }
     }
 

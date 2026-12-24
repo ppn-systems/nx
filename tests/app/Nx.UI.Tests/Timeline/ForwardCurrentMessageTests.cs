@@ -297,6 +297,43 @@ public sealed class ForwardCurrentMessageTests
         }
     }
 
+    [Fact]
+    public async Task ContactCard_ForATargetThatLeftTheCache_SendsNothingAndSaysWhy()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(body: Card(AppLocale.Vietnamese)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Remove(s_first);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.Equal("Chưa chuyển tiếp được vì danh thiếp đồng nghiệp không gửi cho khách hàng.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task EditedIntoACardBetweenTargets_StopsBeforeTheCustomer()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(s_customer);
+            h.AfterFirstSend = () => h.Push(h.Source with { Body = Card(AppLocale.Vietnamese), IsEdited = true, ModSeq = 2 });
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal([(s_first, "original")], h.Sent);
+            Assert.Equal("Chưa chuyển tiếp được vì danh thiếp đồng nghiệp không gửi cho khách hàng.", h.Vm.ActionBanner.Text);
+        }
+    }
+
     private static string Card(AppLocale language)
         => new LocalizationService { Locale = language }.ContactCardPrefix + " Tùng (tung@truong.example)";
 
@@ -348,6 +385,8 @@ public sealed class ForwardCurrentMessageTests
         public void Select(Guid roomId) => this.Modal.FilteredTargets.Single(t => t.RoomId == roomId).IsSelected = true;
 
         public Task ConfirmAsync(CancellationToken ct) => this.Modal.ConfirmShareCommand.ExecuteAsync(null).WaitAsync(ct);
+
+        public void Remove(Guid roomId) => _session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
 
         public void Push(ChatMessageItem message) => _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
 
