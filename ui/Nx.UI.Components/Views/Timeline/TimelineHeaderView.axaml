@@ -204,7 +204,6 @@
                     <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
                 </Button>
                 <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
-                        IsVisible="{Binding !Navigation.IsCompactLayout}"
                         AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                         ToolTip.Tip="{Binding L.HeaderSearchInChatTooltip}"
                         Width="34"
@@ -213,6 +212,13 @@
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="{DynamicResource Nx.SurfacePill}"
                         Foreground="{DynamicResource Nx.TextSecondary}">
+                    <Button.IsVisible>
+                        <!-- A customer conversation has no search: the server searches internal messages only. -->
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="!Navigation.IsCompactLayout" />
+                            <Binding Path="!Room.IsOmnichannelRoom" />
+                        </MultiBinding>
+                    </Button.IsVisible>
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" />
                 </Button>
                 <Button Command="{Binding ToggleDetailsPaneCommand}"
@@ -239,7 +245,6 @@
 
                 <!-- Mobile Header Buttons (Search + List Info) -->
                 <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
-                        IsVisible="{Binding Navigation.IsCompactLayout}"
                         AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                         Width="34"
                         Height="34"
@@ -247,6 +252,13 @@
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
+                    <Button.IsVisible>
+                        <!-- A customer conversation has no search: the server searches internal messages only. -->
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Navigation.IsCompactLayout" />
+                            <Binding Path="!Room.IsOmnichannelRoom" />
+                        </MultiBinding>
+                    </Button.IsVisible>
                     <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="18" Height="18" />
                 </Button>
                 <Button x:Name="MobileInfoButton"
