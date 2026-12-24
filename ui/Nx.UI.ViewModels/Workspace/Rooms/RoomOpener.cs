@@ -53,6 +53,9 @@ internal sealed class RoomOpener : IDisposable
 
     public void Dispose() => _disposed = true;
 
+    /// <inheritdoc cref="RoomReadMarker.AsWatched" />
+    public ConversationRoomItem AsWatched(ConversationRoomItem pushed) => _timeline.ReadMarker.AsWatched(pushed);
+
     // Only the first load chooses a room, and only where the timeline shows beside the list.
     public Task OpenFirstAsync(bool cacheOnly, CancellationToken ct)
         => !_firstLoadDone

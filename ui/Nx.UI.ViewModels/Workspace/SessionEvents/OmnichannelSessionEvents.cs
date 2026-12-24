@@ -82,6 +82,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
             }
 
             _customerInfo.NoteConversationPush(room.RoomId);
+            room = _opener.AsWatched(room);
             _cache.UpsertRoom(room);
             _list.RefreshConversationList();
             if (room.RoomId == _room.ActiveRoomId)

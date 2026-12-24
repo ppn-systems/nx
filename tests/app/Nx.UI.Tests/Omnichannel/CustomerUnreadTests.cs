@@ -292,6 +292,88 @@ public sealed class CustomerUnreadTests
         }
     }
 
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMessageIntoTheSeenConversation_IsMarked_AndTheRowStaysReadWhileTheReplyIsOut(bool conversationFirst)
+    {
+        Workspace w = await Workspace.OpenAsync(Conversation(5, 5)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            TaskCompletionSource<OpStatus> answer = new();
+            _ = w.Harness.Socket.Conversations.MarkConversationReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+                .Returns(answer.Task);
+
+            w.Arrive(6, conversationFirst);
+
+            _ = await w.Harness.Socket.Conversations.Received(1).MarkConversationReadAsync(s_room, 6, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(0, w.RowUnread);
+            answer.SetResult(OpStatus.Ok);
+            await Task.Yield();
+            Assert.Equal(0, w.RowUnread);
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheSeenConversation_StaysReadWhileAPositionWaits_AlsoAfterAnOwnReply(bool conversationFirst)
+    {
+        Workspace w = await Workspace.OpenAsync(Conversation(5, 5)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            w.Arrive(6, conversationFirst);
+            w.Arrive(7, conversationFirst);
+
+            Assert.Equal(0, w.RowUnread);
+            _ = await w.Harness.Socket.Conversations.DidNotReceive().MarkConversationReadAsync(s_room, 7, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            w.Arrive(8, conversationFirst, Author.Me);
+
+            Assert.Equal(0, w.RowUnread);
+            w.Time.Advance(TimeSpan.FromSeconds(6));
+            _ = await w.Harness.Socket.Conversations.Received(1).MarkConversationReadAsync(s_room, 7, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AConversationOpenedWithUnreadWhoseMarkFailed_StaysUnread()
+    {
+        Workspace w = await Workspace.StartAsync(Conversation(5, 4, 1)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            _ = w.Harness.Socket.Conversations.MarkConversationReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(OpStatus.Unavailable));
+            await w.OpenRoomAsync().ConfigureAwait(true);
+
+            w.Arrive(6, conversationFirst: false);
+
+            Assert.Equal(1, w.RowUnread);
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AReplyBelowTheHead_LeavesTheCustomersUnseenMessage(bool conversationFirst)
+    {
+        Workspace w = await Workspace.OpenAsync(Conversation(5, 5)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            w.Arrive(6, conversationFirst);
+            w.Arrive(7, conversationFirst);
+            w.LeaveRoom();
+            w.Arrive(8, conversationFirst);
+            Assert.Equal(1, w.RowUnread);
+
+            w.Time.Advance(TimeSpan.FromSeconds(6));
+            await Task.Yield();
+
+            _ = await w.Harness.Socket.Conversations.Received(1).MarkConversationReadAsync(s_room, 7, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(1, w.RowUnread);
+        }
+    }
+
     private static ConversationSnapshot Conversation(long lastSeq, long lastReadSeq = 0, int unread = 0)
         => new(s_room, Guid.Empty, ChannelKind.ZaloPersonal, s_contact, "Khách", Guid.Empty, lastSeq, lastReadSeq, unread, SentAtUnixMs, "preview", [], []);
 
@@ -335,6 +417,37 @@ public sealed class CustomerUnreadTests
 
         public SessionHarness Harness { get; }
 
+        public FakeTimeProvider Time { get; } = new();
+
+        public int RowUnread => _vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).UnreadCount;
+
+        public static async Task<Workspace> OpenAsync(params ConversationSnapshot[] conversations)
+        {
+            Workspace w = await StartAsync(conversations).ConfigureAwait(true);
+            await w.OpenRoomAsync().ConfigureAwait(true);
+            return w;
+        }
+
+        public Task OpenRoomAsync() => _vm.SelectRoomAsync(s_room);
+
+        public void LeaveRoom() => _vm.BackToConversationListCommand.Execute(null);
+
+        /// <summary>A message and its conversation push, which the session counts until a mark is answered.</summary>
+        public void Arrive(long seq, bool conversationFirst, Author author = Author.Customer)
+        {
+            if (conversationFirst)
+            {
+                this.Harness.PushConversation(Conversation(seq));
+                this.Harness.PushChannelMessage(Message(seq, author));
+                this.Harness.PushConversation(Conversation(seq));
+            }
+            else
+            {
+                this.Harness.PushChannelMessage(Message(seq, author));
+                this.Harness.PushConversation(Conversation(seq));
+            }
+        }
+
         public List<(Guid RoomId, string SenderName)> Candidates { get; } = [];
 
         public static async Task<Workspace> StartAsync(params ConversationSnapshot[] conversations)
@@ -354,7 +467,7 @@ public sealed class CustomerUnreadTests
                 new SynchronousUIDispatcher(),
                 new LocalizationService(),
                 new InMemoryFilePickerService(),
-                new FakeTimeProvider(),
+                w.Time,
                 onIncomingNotificationCandidate: (room, _, sender) => w.Candidates.Add((room, sender)));
             await w._vm.InitializeAsync().ConfigureAwait(true);
             w._vm.SetCompactLayout(true);
