@@ -749,7 +749,7 @@ public sealed class InMemoryOmnichannelStore :
             for (int i = 0; i < _inboundEvents.Count; i++)
             {
                 (InboundEventRecord record, DateTimeOffset? processedAt) = _inboundEvents[i];
-                if (record.OrganizationId == organizationId && record.Id == eventId && processedAt is null && AwaitsMedia(record.PayloadJson))
+                if (record.OrganizationId == organizationId && record.Id == eventId && processedAt is null && !_inboundDeadLetteredAt.ContainsKey(eventId) && AwaitsMedia(record.PayloadJson))
                 {
                     _inboundEvents[i] = (record with { PayloadJson = rewrittenPayloadJson, Attempts = 0 }, null);
                     return Task.FromResult(true);
@@ -766,7 +766,8 @@ public sealed class InMemoryOmnichannelStore :
         ArgumentOutOfRangeException.ThrowIfLessThan(retryDelay, TimeSpan.Zero);
         lock (_gate)
         {
-            return Task.FromResult(_inboundEvents.Any(e => e.Event.OrganizationId == organizationId && e.Event.Id == eventId && e.ProcessedAt is null && AwaitsMedia(e.Event.PayloadJson)));
+            return Task.FromResult(!_inboundDeadLetteredAt.ContainsKey(eventId)
+                && _inboundEvents.Any(e => e.Event.OrganizationId == organizationId && e.Event.Id == eventId && e.ProcessedAt is null && AwaitsMedia(e.Event.PayloadJson)));
         }
     }
 
