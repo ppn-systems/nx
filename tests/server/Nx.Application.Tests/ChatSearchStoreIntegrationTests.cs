@@ -416,7 +416,6 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
             "found",
             true,
             [
-                // Written forms, searched as written.
                 ("gọi 0912-345-678 nhé", "0912-345-678"),
                 ("giá 1.500.000 đồng", "1.500.000"),
                 ("hạn 24/12", "24/12"),
@@ -426,7 +425,6 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
                 ("ca COVID-19 mới", "covid-19"),
                 ("gửi e-mail", "e-mail"),
 
-                // One number, written differently.
                 ("số 0912.345.678", "0912345678"),
                 ("số 0912345678", "0912 345 678"),
                 ("số 0912345678", "0912 - 345 - 678"),
@@ -437,14 +435,12 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
                 ("số 0912\u2013345\u2013678", "0912345678"),
                 ("số 0912345678", "0912\u2013345\u2013678"),
 
-                // Accented words with digits, both directions.
                 ("lên tầng3", "tầng3"),
                 ("lên tầng3", "tang3"),
                 ("lên tang3", "tầng3"),
                 ("giờ họp2", "hop2"),
                 ("Lớp10Đ nghỉ", "lop10d"),
 
-                // A part of a file name, a host and an address.
                 ("xem bao-cao_thang.pdf", "thang.pdf"),
                 ("xem bao-cao_thang.pdf", "cao"),
                 ("mở https://intranet.example.test/tai-lieu", "intranet.example.test"),
@@ -454,6 +450,7 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
             ]).ConfigureAwait(true);
     }
 
+    // Parts in the wrong order or apart, also across the two indexed vectors; only the last part of a word is a prefix.
     [Fact]
     public async Task Search_PartsOfOneWord_MustFollowEachOther()
     {
@@ -462,8 +459,8 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
             false,
             [
                 ("covid tăng thêm 19 ca", "covid-19"),
-                ("19 người mắc covid", "covid-19"), // Not from the end of the first vector into the start of the second.
-                ("ca COVID-19 mới", "cov-19"), // Only the last part is a prefix.
+                ("19 người mắc covid", "covid-19"),
+                ("ca COVID-19 mới", "cov-19"),
                 ("ca COVID-19 mới", "covid-19 khác"),
                 ("gọi 678 rồi 0912", "0912-678"),
             ]).ConfigureAwait(true);
