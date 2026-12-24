@@ -2101,7 +2101,7 @@
     <value>One of the selected customers was not found.</value>
   </data>
   <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
-    <value>There is no valid customer to merge (at most 10 customers).</value>
+    <value>There is no valid customer to merge (at most 10 customers). A customer with a group chat can't be merged.</value>
   </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Oversee (read-only)</value>

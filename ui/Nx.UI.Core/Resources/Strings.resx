@@ -2101,7 +2101,7 @@
     <value>Không tìm thấy một trong các khách hàng đã chọn.</value>
   </data>
   <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
-    <value>Chưa có khách hàng hợp lệ để gộp (tối đa 10 khách hàng).</value>
+    <value>Chưa có khách hàng hợp lệ để gộp (tối đa 10 khách hàng). Khách hàng có trò chuyện nhóm không gộp được.</value>
   </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Tra cứu (chỉ đọc)</value>
