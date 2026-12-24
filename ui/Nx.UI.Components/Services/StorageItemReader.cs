@@ -16,7 +16,11 @@ namespace Nx.UI.Components.Services;
 
 /// <summary>
 /// Reads the storage items that were picked, pasted or dropped. A file above
-/// <see cref="ChatAttachmentPreview.MaxChatAttachmentBytes"/> is never held in memory.
+/// <see cref="ChatAttachmentPreview.MaxChatAttachmentBytes"/> is never held in memory. A file that holds no bytes is refused
+/// after it was read, never by its told size: some platforms tell 0 for a size they do not know.
+/// One call takes at most <see cref="AttachmentBatch.MaxFiles"/> files of <see cref="AttachmentBatch.MaxBytes"/> together,
+/// in the order given; a file that would break the total is skipped, and later ones that still fit are taken.
+/// A file whose size the platform tells is not opened when it is refused for its size or for a limit.
 /// </summary>
 public static class StorageItemReader
 {
@@ -38,8 +42,9 @@ public static class StorageItemReader
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(imageSize);
 
-        List<PickedMediaFile> files = new(items.Count);
+        List<PickedMediaFile> files = new(Math.Min(items.Count, AttachmentBatch.MaxFiles));
         AttachmentRefusals refusals = AttachmentRefusals.None;
+        long total = 0;
         for (int i = 0; i < items.Count; i++)
         {
             if (items[i] is not IStorageFile file)
@@ -48,9 +53,21 @@ public static class StorageItemReader
                 continue;
             }
 
+            if (files.Count >= AttachmentBatch.MaxFiles)
+            {
+                refusals |= AttachmentRefusals.OverLimit;
+                continue;
+            }
+
             try
             {
                 StorageItemProperties properties = await file.GetBasicPropertiesAsync().ConfigureAwait(false);
+                if (properties.Size is { } told && told <= ChatAttachmentPreview.MaxChatAttachmentBytes && total + (long)told > AttachmentBatch.MaxBytes)
+                {
+                    refusals |= AttachmentRefusals.OverLimit;
+                    continue;
+                }
+
                 byte[]? bytes = null;
                 if (properties.Size is not { } size || size <= ChatAttachmentPreview.MaxChatAttachmentBytes)
                 {
@@ -67,6 +84,20 @@ public static class StorageItemReader
                     continue;
                 }
 
+                if (bytes.Length == 0)
+                {
+                    refusals |= AttachmentRefusals.Empty;
+                    continue;
+                }
+
+                // What the platform told or what was read, whichever is more: neither a low nor an unknown size passes.
+                long counted = Math.Max(bytes.LongLength, (long)(properties.Size ?? 0));
+                if (total + counted > AttachmentBatch.MaxBytes)
+                {
+                    refusals |= AttachmentRefusals.OverLimit;
+                    continue;
+                }
+
                 string contentType = ContentTypeOf(file.Name, preferImage);
                 PixelSize pixels = default;
                 if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
@@ -80,6 +111,7 @@ public static class StorageItemReader
                     pixels = read;
                 }
 
+                total += counted;
                 files.Add(new PickedMediaFile
                 {
                     FileName = file.Name,

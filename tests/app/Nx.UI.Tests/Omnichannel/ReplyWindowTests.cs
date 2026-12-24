@@ -173,6 +173,27 @@ public sealed class ReplyWindowTests
     }
 
     [Fact]
+    public async Task LateRefusal_OfAFullTray_PutsEveryFileBack()
+    {
+        ConversationRoomItem room = Room(s_now.AddHours(5));
+        IWorkspaceSession session = CreateSession(room);
+        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default).ReturnsForAnyArgs(call =>
+            Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), string.Empty)));
+        InMemoryFilePickerService picker = new();
+        string[] names = [.. Enumerable.Range(1, AttachmentBatch.MaxFiles).Select(static i => $"{i}.png")];
+        picker.NextImages.AddRange(names.Select(static name => new PickedMediaFile { FileName = name, ContentType = "image/png", Data = new byte[16], ImageWidth = 10, ImageHeight = 10 }));
+        WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now), picker: picker).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(names, vm.MessageComposer.Attachments.PendingAttachments.Select(static a => a.FileName));
+        }
+    }
+
+    [Fact]
     public async Task LateRefusal_AfterLeavingTheRoom_KeepsTextAndQuoteInThatRoomsDraft()
     {
         ConversationRoomItem room = Room(s_now.AddHours(5));

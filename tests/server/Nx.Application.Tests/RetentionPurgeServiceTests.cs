@@ -116,6 +116,22 @@ public sealed class RetentionPurgeServiceTests
     }
 
     [Fact]
+    public async Task PurgeOrganization_DeletesConnectorCommandsADayAfterTheyExpired_AndLogsAPassThatDidOnlyThat()
+    {
+        DateTimeOffset cutoff = _time.GetUtcNow() - TimeSpan.FromHours(24);
+        _ = _retention.PurgeConnectorCommandsAsync(_organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>())
+            .Returns(RetentionPurgeService.RecordBatchSize, 3);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(RetentionPurgeService.RecordBatchSize + 3, result.ConnectorCommandsDeleted);
+        _ = await _retention.Received(2).PurgeConnectorCommandsAsync(
+            _organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        string completed = Assert.Single(_logger.Messages);
+        Assert.Contains("ConnectorCommandsDeleted=1003.", completed, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Pass_StopsBatchingWhenBatchIsShort()
     {
         _ = _retention.TombstoneExpiredMessagesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>())
@@ -387,6 +403,7 @@ public sealed class RetentionPurgeServiceTests
         "AuditLog",
         "Announcements",
         "NotificationOutbox",
+        "ConnectorCommands",
         "CareFigures",
         "RecalledAttachments",
         "UnusedProfilePictures",
@@ -520,6 +537,7 @@ public sealed class RetentionPurgeServiceTests
         nameof(IRetentionStore.PurgeAuditLogAsync),
         nameof(IRetentionStore.PurgeAnnouncementsAsync),
         nameof(IRetentionStore.PurgeNotificationOutboxAsync),
+        nameof(IRetentionStore.PurgeConnectorCommandsAsync),
         nameof(IRetentionStore.PurgeCareFiguresAsync),
         nameof(IRetentionStore.QueueRecalledAttachmentsAsync),
         nameof(IRetentionStore.QueueUnusedProfilePicturesAsync),
@@ -564,6 +582,9 @@ public sealed class RetentionPurgeServiceTests
                 break;
             case "NotificationOutbox":
                 _ = _retention.PurgeNotificationOutboxAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "ConnectorCommands":
+                _ = _retention.PurgeConnectorCommandsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
                 break;
             case "CareFigures":
                 _ = _retention.PurgeCareFiguresAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);

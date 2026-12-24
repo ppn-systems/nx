@@ -22,11 +22,23 @@ public enum AttachmentRefusals
 
     /// <summary>A file could not be read, or a picture could not be decoded.</summary>
     Unreadable = 4,
+
+    /// <summary>A file holds no bytes; the server takes no empty file.</summary>
+    Empty = 8,
+
+    /// <summary>A file is beyond <see cref="AttachmentBatch.MaxFiles"/> or <see cref="AttachmentBatch.MaxBytes"/>.</summary>
+    OverLimit = 16,
 }
 
 /// <summary>The files of one add action, in the order they were given, and what was refused.</summary>
 public sealed class AttachmentBatch : IReadOnlyList<PickedMediaFile>
 {
+    /// <summary>Files one add action takes, and files the tray of one room holds.</summary>
+    public const int MaxFiles = 30;
+
+    /// <summary>Bytes the files of one add action hold together.</summary>
+    public const long MaxBytes = 200L * 1024L * 1024L;
+
     private readonly IReadOnlyList<PickedMediaFile> _files;
 
     /// <summary>Initializes a new <see cref="AttachmentBatch"/>.</summary>

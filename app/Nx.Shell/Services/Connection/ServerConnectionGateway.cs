@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Shell.Platform;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
@@ -184,7 +185,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time);
 
             SessionSignInResult result = await lifecycle
-                .SignInAsync(organizationSlug, email, password, Environment.MachineName, ct)
+                .SignInAsync(organizationSlug, email, password, PhoneDeviceNameHost.Name ?? Environment.MachineName, ct)
                 .ConfigureAwait(false);
 
             if (result.Status == SessionSignInStatus.Rejected)

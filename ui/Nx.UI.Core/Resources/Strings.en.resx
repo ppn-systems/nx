@@ -2052,6 +2052,12 @@
   <data name="AttachmentUnreadable" xml:space="preserve">
     <value>The file could not be read, so it was not attached.</value>
   </data>
+  <data name="AttachmentEmpty" xml:space="preserve">
+    <value>The file is empty, so it was not attached.</value>
+  </data>
+  <data name="AttachmentAddLimit" xml:space="preserve">
+    <value>Each add takes at most {0} files, {1} MB together. The other files were not attached.</value>
+  </data>
   <data name="ComposerDropFilesHintFormat" xml:space="preserve">
     <value>Drop files to attach to {0}</value>
   </data>
@@ -2285,6 +2291,9 @@
   </data>
   <data name="SidebarSearchMessagesHeader" xml:space="preserve">
     <value>Messages</value>
+  </data>
+  <data name="SidebarSearchCustomerNotSearched" xml:space="preserve">
+    <value>Messages with customers can't be searched. Only names and titles are.</value>
   </data>
   <data name="SidebarSearchNoMessages" xml:space="preserve">
     <value>No messages found</value>

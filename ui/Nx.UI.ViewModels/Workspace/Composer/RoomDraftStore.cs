@@ -52,6 +52,10 @@ internal sealed class RoomDraftStore
     public IReadOnlyList<PendingAttachmentItemViewModel> TakeAttachments(Guid roomId)
         => _attachments.Remove(roomId, out List<PendingAttachmentItemViewModel>? items) ? items : [];
 
+    /// <summary>The number of files waiting for a room whose tray is not shown.</summary>
+    public int AttachmentCount(Guid roomId)
+        => _attachments.TryGetValue(roomId, out List<PendingAttachmentItemViewModel>? items) ? items.Count : 0;
+
     public void Load(IReadOnlyDictionary<Guid, RoomDraftState> drafts)
     {
         ArgumentNullException.ThrowIfNull(drafts);
