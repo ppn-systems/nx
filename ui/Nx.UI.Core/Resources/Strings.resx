@@ -2925,4 +2925,31 @@
   <data name="SettingsDevicesRetry" xml:space="preserve">
     <value>Thử lại</value>
   </data>
+  <data name="ConversationListLoading" xml:space="preserve">
+    <value>Đang tải hội thoại…</value>
+  </data>
+  <data name="ConversationListLoadFailed" xml:space="preserve">
+    <value>Không tải được danh sách hội thoại.</value>
+  </data>
+  <data name="ConversationListRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
+  <data name="ConversationListNothingMatches" xml:space="preserve">
+    <value>Không có hội thoại nào khớp.</value>
+  </data>
+  <data name="ConversationListClearFilter" xml:space="preserve">
+    <value>Xóa bộ lọc</value>
+  </data>
+  <data name="ConversationListNoChats" xml:space="preserve">
+    <value>Bạn chưa có hội thoại nào.</value>
+  </data>
+  <data name="ConversationListStartChat" xml:space="preserve">
+    <value>Nhắn tin cho đồng nghiệp</value>
+  </data>
+  <data name="ConversationListBrowseGroups" xml:space="preserve">
+    <value>Xem nhóm công khai</value>
+  </data>
+  <data name="ConversationListNoCustomerMessages" xml:space="preserve">
+    <value>Tin nhắn của khách hàng sẽ hiện ở đây.</value>
+  </data>
 </root>

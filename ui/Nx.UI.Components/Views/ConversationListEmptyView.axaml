@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.ConversationListEmptyView"
+             x:DataType="vm:WorkspaceViewModel">
+    <!-- What the list says when it has no conversation to show: one state at a time -->
+    <StackPanel Margin="20,28,20,12" Spacing="10">
+        <TextBlock x:Name="EmptyListLoading"
+                   Text="{Binding L.ConversationListLoading}"
+                   IsVisible="{Binding ConversationList.IsFirstLoadRunning}"
+                   AutomationProperties.LiveSetting="Polite"
+                   FontSize="13"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <TextBlock x:Name="EmptyListLoadFailed"
+                   Text="{Binding L.ConversationListLoadFailed}"
+                   IsVisible="{Binding ConversationList.HasFirstLoadFailed}"
+                   AutomationProperties.LiveSetting="Polite"
+                   FontSize="13"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <Button x:Name="EmptyListRetryButton"
+                Command="{Binding ConversationList.RetryLoadCommand}"
+                Content="{Binding L.ConversationListRetry}"
+                IsVisible="{Binding ConversationList.HasFirstLoadFailed}"
+                HorizontalAlignment="Center"
+                Padding="14,7"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                FontSize="12.5"
+                Background="{DynamicResource Nx.SurfacePill}"
+                Foreground="{DynamicResource Nx.TextPrimary}" />
+        <TextBlock x:Name="EmptyListNothingMatches"
+                   Text="{Binding L.ConversationListNothingMatches}"
+                   IsVisible="{Binding ConversationList.IsEverythingFiltered}"
+                   AutomationProperties.LiveSetting="Polite"
+                   FontSize="13"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <Button x:Name="EmptyListClearFilterButton"
+                Command="{Binding ConversationList.ClearListFiltersCommand}"
+                Content="{Binding L.ConversationListClearFilter}"
+                IsVisible="{Binding ConversationList.IsEverythingFiltered}"
+                HorizontalAlignment="Center"
+                Padding="14,7"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                FontSize="12.5"
+                Background="{DynamicResource Nx.SurfacePill}"
+                Foreground="{DynamicResource Nx.TextPrimary}" />
+        <TextBlock x:Name="EmptyListNoChats"
+                   Text="{Binding L.ConversationListNoChats}"
+                   IsVisible="{Binding ConversationList.HasNoChats}"
+                   AutomationProperties.LiveSetting="Polite"
+                   FontSize="13"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+        <Button x:Name="EmptyListStartChatButton"
+                Command="{Binding NewDirectChatModal.OpenCommand}"
+                Content="{Binding L.ConversationListStartChat}"
+                IsVisible="{Binding ConversationList.HasNoChats}"
+                HorizontalAlignment="Center"
+                Padding="14,7"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                FontSize="12.5"
+                Background="{DynamicResource Nx.SurfacePill}"
+                Foreground="{DynamicResource Nx.TextPrimary}" />
+        <Button x:Name="EmptyListBrowseGroupsButton"
+                Command="{Binding BrowseGroupsModal.OpenCommand}"
+                Content="{Binding L.ConversationListBrowseGroups}"
+                HorizontalAlignment="Center"
+                Padding="14,7"
+                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                FontSize="12.5"
+                Background="{DynamicResource Nx.SurfacePill}"
+                Foreground="{DynamicResource Nx.TextPrimary}">
+            <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="ConversationList.HasNoChats" />
+                    <Binding Path="CanBrowseGroups" />
+                </MultiBinding>
+            </Button.IsVisible>
+        </Button>
+        <TextBlock x:Name="EmptyListNoCustomerMessages"
+                   Text="{Binding L.ConversationListNoCustomerMessages}"
+                   IsVisible="{Binding ConversationList.HasNoCustomerMessages}"
+                   AutomationProperties.LiveSetting="Polite"
+                   FontSize="13"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
+    </StackPanel>
+</UserControl>

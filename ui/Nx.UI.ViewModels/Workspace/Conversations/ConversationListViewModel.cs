@@ -321,6 +321,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
         _ = value;
         this.RefreshConversationList();
         this.MessageSearch.SetQuery(value);
+        this.RefreshEmptyState();
     }
 
     internal void RebuildFilterTabs()
@@ -476,6 +477,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
             _suppressSelectionCallback = false;
         }
 
+        this.RefreshEmptyState();
         this.Refreshed?.Invoke();
     }
 
