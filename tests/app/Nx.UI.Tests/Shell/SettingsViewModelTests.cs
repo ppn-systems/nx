@@ -852,7 +852,7 @@ public sealed class SettingsViewModelTests
         public Task<ChannelRecallResult> RecallChannelMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
             => Task.FromResult(new ChannelRecallResult(OpStatus.Forbidden, Task.FromResult(false)));
 
-        public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
+        public Task<MessageSearchPage> SearchRoomMessagesAsync(
             Guid roomId,
             string query,
             Guid? senderMemberId = null,

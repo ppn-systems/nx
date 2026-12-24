@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
@@ -124,7 +125,7 @@ public sealed class HeadlessChatSearchFilterTests
                 _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
                 _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
                 _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
-                    .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([hit]));
+                    .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [hit])));
 
                 WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(now));
                 await using (vm.ConfigureAwait(true))

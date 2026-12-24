@@ -68,6 +68,12 @@ public sealed record ChatMessageItem
     /// </summary>
     public bool IsKept { get; init; }
 
+    /// <summary>
+    /// Says that a send stored nothing and put its text back into the composer: the row has left the held rows. No
+    /// row that is shown carries it.
+    /// </summary>
+    public bool IsWithdrawn { get; init; }
+
     /// <summary>Message body text (empty when recalled).</summary>
     public string Body { get; init; } = string.Empty;
 

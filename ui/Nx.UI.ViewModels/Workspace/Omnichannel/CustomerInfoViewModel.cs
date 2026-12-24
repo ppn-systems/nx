@@ -39,7 +39,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     // Conversations whose latest load of the customer's details succeeded. Only their editor may save.
     private readonly HashSet<Guid> _detailsLoaded = [];
 
-    // What the editor itself put into the phone input; an input that differs was typed by the member.
+    // What the editor itself put into its inputs; an input that differs was typed by the member.
+    private string _filledName = string.Empty;
     private string _filledHandle = string.Empty;
 
     internal CustomerInfoViewModel(
@@ -62,7 +63,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _actionBanner = actionBanner;
         _channelPermissions = session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
         this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => this.ShowError(OmnichannelAction.Assignment, roomId, message), time);
-        this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => _channelPermissions.CanHandle, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
+        this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => this.CanMergeCustomer, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
         room.PropertyChanged += this.OnRoomPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
@@ -108,6 +109,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.DetailsCustomerHandle = room.CustomerHandle;
         this.IsEditingCustomerInfo = false;
         this.IsCustomerHandleCopied = false;
+        this.OnPropertyChanged(nameof(this.CanMergeCustomer));
     }
 
     /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
@@ -306,6 +308,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>True when the member may edit the customer name and phone.</summary>
     public bool CanEditCustomerInfo => _channelPermissions.CanHandle;
 
+    /// <summary>True when the open customer may be offered a merge: the member handles conversations and it is no group.</summary>
+    public bool CanMergeCustomer => this.CanEditCustomerInfo && this.OmnichannelMerge.OffersOpenCustomer;
+
     /// <summary>For the editor: the open customer's details are not loaded and no request for them is running.</summary>
     public bool HasCustomerDetailsLoadFailed
         => !_detailsLoaded.Contains(_room.ActiveRoomId)
@@ -352,7 +357,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _navigation.IsDetailsPaneOpen = true;
         _room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         // Not the title: without a name the title is a generated one, which must not be saved as the name.
-        this.EditCustomerNameInput = room.ContactName;
+        this.EditCustomerNameInput = _filledName = room.ContactName;
         this.EditCustomerHandleInput = _filledHandle = room.CustomerHandle;
         this.ClearError(OmnichannelAction.Contact, room.RoomId);
         this.IsEditingCustomerInfo = true;
@@ -426,6 +431,25 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         }
 
         this.DetailsCustomerHandle = phone;
+        this.FollowHandle(phone);
+    }
+
+    /// <summary>
+    /// The server sent the open conversation: an input the member has not typed in takes the new value, so that a
+    /// save does not put the old one, or an empty one, over it.
+    /// </summary>
+    internal void FollowPushedCustomer(ConversationRoomItem room)
+    {
+        if (string.Equals(this.EditCustomerNameInput, _filledName, StringComparison.Ordinal))
+        {
+            this.EditCustomerNameInput = _filledName = room.ContactName;
+        }
+
+        this.FollowHandle(room.CustomerHandle);
+    }
+
+    private void FollowHandle(string phone)
+    {
         if (string.Equals(this.EditCustomerHandleInput, _filledHandle, StringComparison.Ordinal))
         {
             this.EditCustomerHandleInput = _filledHandle = phone;
@@ -575,6 +599,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));
         this.OnPropertyChanged(nameof(this.CanManageSharedQuickReplies));
         this.OnPropertyChanged(nameof(this.CanEditCustomerInfo));
+        this.OnPropertyChanged(nameof(this.CanMergeCustomer));
         this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
         this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
         this.PermissionsChanged?.Invoke();

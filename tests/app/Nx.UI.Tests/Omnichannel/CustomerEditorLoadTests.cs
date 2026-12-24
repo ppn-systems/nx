@@ -283,6 +283,45 @@ public sealed class CustomerEditorLoadTests
         }
     }
 
+    [Theory]
+    [InlineData(null, null, "Mai Anh", Phone)]
+    [InlineData("Lan Anh", null, "Lan Anh", Phone)]
+    [InlineData(null, Typed, "Mai Anh", Typed)]
+    public async Task PushIntoAnOpenEditor_FillsOnlyUntouchedInputs(string? typedName, string? typedPhone, string name, string phone)
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.OpenOtherAsync(string.Empty).ConfigureAwait(true);
+            h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+            h.Vm.CustomerInfo.EditCustomerNameInput = typedName ?? h.Vm.CustomerInfo.EditCustomerNameInput;
+            h.Vm.CustomerInfo.EditCustomerHandleInput = typedPhone ?? h.Vm.CustomerInfo.EditCustomerHandleInput;
+
+            // Twice: an input that followed one push still counts as untouched for the next.
+            h.Push(s_other, "Mai An", OtherPhone);
+            h.Push(s_other, "Mai Anh", Phone);
+            await h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal((s_other, name, phone), Assert.Single(h.Saved));
+        }
+    }
+
+    [Fact]
+    public async Task PushOfAnotherConversation_LeavesTheOpenEditor()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.OpenOtherAsync(Phone).ConfigureAwait(true);
+            h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+
+            h.Push(ChannelVmFixture.Room, "Lan Anh", OtherPhone);
+            await h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal((s_other, "Mai", Phone), Assert.Single(h.Saved));
+        }
+    }
+
     [Fact]
     public async Task CancellingAfterTheLoadEnded_ShowsTheLoadedNumber()
     {
@@ -377,6 +416,8 @@ public sealed class CustomerEditorLoadTests
     {
         public WorkspaceViewModel Vm { get; private set; } = null!;
 
+        private IWorkspaceSession Session { get; set; } = null!;
+
         public bool Hold { get; set; }
 
         public int Loads { get; private set; }
@@ -386,6 +427,8 @@ public sealed class CustomerEditorLoadTests
         public List<(Guid Room, string Name, string Phone)> Saved { get; } = [];
 
         private string _otherPhone = Phone;
+
+        private ConversationRoomItem[] _rooms = [];
 
         private TaskCompletionSource? _started;
 
@@ -408,6 +451,8 @@ public sealed class CustomerEditorLoadTests
                     h.Saved.Add((call.ArgAt<Guid>(0), call.ArgAt<string>(1), call.ArgAt<string>(2)));
                     return Task.FromResult(OpStatus.Ok);
                 });
+            h.Session = session;
+            h._rooms = [first, second];
             h.Vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
             return h;
         }
@@ -421,6 +466,11 @@ public sealed class CustomerEditorLoadTests
             await started.ConfigureAwait(true);
             return new Held(open);
         }
+
+        // What a changed contact does: the session raises the conversation with its new values.
+        public void Push(Guid roomId, string name, string phone)
+            => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+                _rooms.Single(r => r.RoomId == roomId) with { Title = name, ContactName = name, CustomerHandle = phone });
 
         public Task NextLoadAsync()
         {
