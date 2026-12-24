@@ -2646,6 +2646,12 @@
   <data name="QuickReplyPlaceholderForwardStopped" xml:space="preserve">
     <value>Not forwarded because the text for a customer still has a name to fill in.</value>
   </data>
+  <data name="ContactCardForwardStopped" xml:space="preserve">
+    <value>Not forwarded because a colleague's contact card is not sent to customers.</value>
+  </data>
+  <data name="InternalNoteForwardStopped" xml:space="preserve">
+    <value>Not forwarded because an internal note is not sent to customers.</value>
+  </data>
   <data name="QuickReplyPlaceholderListTitle" xml:space="preserve">
     <value>Click to insert a name that is filled in when the reply is used:</value>
   </data>

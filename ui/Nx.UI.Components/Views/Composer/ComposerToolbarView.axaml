@@ -146,6 +146,7 @@
 
                 <!-- 4. Send Contact Card -->
                 <Button Command="{Binding MessageComposer.SendContactModal.OpenCommand}"
+                        IsVisible="{Binding MessageComposer.OffersContactCard}"
                         ToolTip.Tip="{Binding L.ComposerSendContactTooltip}"
                         AutomationProperties.Name="{Binding L.ComposerSendContactTooltip}"
                         Width="32"
@@ -264,6 +265,7 @@
 
                 <!-- 8. More Composer Tools (Poll, Reminder, Note) -->
                 <Button ToolTip.Tip="{Binding L.ComposerMoreToolsTooltip}"
+                        IsVisible="{Binding !Room.IsOmnichannelRoom}"
                         AutomationProperties.Name="{Binding L.ComposerMoreToolsTooltip}"
                         Width="32"
                         Height="30"

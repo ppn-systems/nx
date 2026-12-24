@@ -138,7 +138,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.SendContactModal = new SendContactModalViewModel(
             _session,
             _loc,
-            () => this.IsComposerVisible,
+            () => this.IsComposerVisible && this.OffersContactCard,
             () => this.Panels.IsMobileToolsOpen = false,
             () => this.BindDialogSend(tellRefusal: true),
             time);
@@ -247,6 +247,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Current omnichannel composer mode (<c>PublicReply</c> vs <c>InternalNote</c>).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInternalNoteMode))]
+    [NotifyPropertyChangedFor(nameof(OffersContactCard))]
     [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
     [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
@@ -280,6 +281,9 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     /// <summary>True when sending an omnichannel internal note.</summary>
     public bool IsInternalNoteMode => _room.IsOmnichannelRoom && this.ActiveComposerMode == ComposerMode.InternalNote;
+
+    /// <summary>True where a colleague's contact card may be sent: a customer conversation takes it only as an internal note.</summary>
+    public bool OffersContactCard => !_room.IsOmnichannelRoom || this.IsInternalNoteMode;
 
     /// <summary>True when an inline quote-reply target is attached to the composer.</summary>
     public bool HasActiveQuoteReply => this.ActiveQuoteReply is not null;
@@ -484,6 +488,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 this.OnPropertyChanged(nameof(this.IsComposerVisible));
                 this.OnPropertyChanged(nameof(this.ComposerWatermark));
                 this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
+                this.OnPropertyChanged(nameof(this.OffersContactCard));
                 this.OnPropertyChanged(nameof(this.SendButtonLabel));
                 this.OnPropertyChanged(nameof(this.IsSendBlocked));
                 this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
@@ -610,7 +615,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [RelayCommand]
     private void OpenCreatePoll()
     {
-        if (this.IsComposerVisible)
+        if (this.IsComposerVisible && !_room.IsOmnichannelRoom)
         {
             this.Panels.IsMobileToolsOpen = false;
             this.PollModal.Open();
