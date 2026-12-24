@@ -78,6 +78,15 @@
                                                              IsOutgoing="False"
                                                              IsVisible="{Binding HasVisibleBodyText}" />
 
+                            <!-- The poll the message asks; the body above is its question. -->
+                            <ContentControl Content="{Binding Poll}" IsVisible="{Binding HasPoll}" HorizontalAlignment="Stretch">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate DataType="timeline:PollCardViewModel">
+                                        <parts:PollCardView />
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
+
                             <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
                             <controls:AttachmentPreviewControl IsVisible="{Binding HasAttachment}" />
 

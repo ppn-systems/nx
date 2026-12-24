@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Labels.C2S;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Rooms.C2S;
@@ -42,6 +43,8 @@ public sealed class ClientGuardCoverageTests
     /// <summary>Contract bound ("Type.MaxProperty") to the <see cref="ComposerLimits"/> constant the client guards with.</summary>
     private static readonly Dictionary<string, string> s_clientLimits = new(StringComparer.Ordinal)
     {
+        [$"{nameof(CreatePoll)}.{nameof(CreatePoll.MaxOptions)}"] = nameof(ComposerLimits.MaxPollOptions),
+        [$"{nameof(GetPolls)}.{nameof(GetPolls.MaxMessageIds)}"] = nameof(ComposerLimits.MaxPollsPerRead),
         [$"{nameof(SendMessage)}.{nameof(SendMessage.MaxMentionIds)}"] = nameof(ComposerLimits.MaxMentions),
         [$"{nameof(SendChannelMessage)}.{nameof(SendChannelMessage.MaxMentions)}"] = nameof(ComposerLimits.MaxChannelMentions),
         [$"{nameof(AddRoomMembers)}.{nameof(AddRoomMembers.MaxMemberIds)}"] = nameof(ComposerLimits.MaxMembersPerRequest),

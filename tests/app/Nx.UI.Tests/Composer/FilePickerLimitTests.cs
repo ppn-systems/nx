@@ -12,6 +12,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using NSubstitute;
 using Nx.Shell.Platform;
+using Nx.UI.Components.Services;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
@@ -36,15 +37,31 @@ public sealed class FilePickerLimitTests : IDisposable
     {
         List<string> rejected = [];
 
-        IReadOnlyList<PickedMediaFile> result = await DesktopFilePickerService
-            .ReadMultipleStorageFilesAsync(
-                [UnsizedFile("big.bin", Limit + 1), UnsizedFile("ok.bin", Limit)], isImage: false, rejected.Add, "too large", CancellationToken.None)
+        IReadOnlyList<PickedMediaFile> result = await new DesktopFilePickerService(() => null, rejected.Add, () => "too large")
+            .ReadPickedAsync([UnsizedFile("big.bin", Limit + 1), UnsizedFile("ok.bin", Limit)], isImage: false, CancellationToken.None)
             .ConfigureAwait(true);
 
         Assert.Equal(["too large"], rejected);
         PickedMediaFile file = Assert.Single(result);
         Assert.Equal("ok.bin", file.FileName);
         Assert.Equal(Limit, file.Data.Length);
+    }
+
+    [Fact]
+    public async Task AFileThatCannotBeRead_IsSaid_AndTheOthersArePicked()
+    {
+        List<string> rejected = [];
+        IStorageFile locked = Substitute.For<IStorageFile>();
+        _ = locked.Name.Returns("locked.bin");
+        _ = locked.GetBasicPropertiesAsync().Returns(Task.FromResult(new StorageItemProperties(1, null, null)));
+        _ = locked.OpenReadAsync().Returns(Task.FromException<Stream>(new UnauthorizedAccessException()));
+
+        IReadOnlyList<PickedMediaFile> result = await new DesktopFilePickerService(() => null, rejected.Add, () => "too large", unreadableMessage: () => "unreadable")
+            .ReadPickedAsync([locked, UnsizedFile("ok.bin", 3)], isImage: false, CancellationToken.None)
+            .ConfigureAwait(true);
+
+        Assert.Equal(["unreadable"], rejected);
+        Assert.Equal("ok.bin", Assert.Single(result).FileName);
     }
 
     [Theory]
@@ -59,7 +76,7 @@ public sealed class FilePickerLimitTests : IDisposable
         new Random(7).NextBytes(content);
         using MemoryStream source = new(content);
 
-        byte[]? read = await FilePickerReader.ReadAsync(source, reported, content.Length, CancellationToken.None).ConfigureAwait(true);
+        byte[]? read = await BoundedStreamReader.ReadAsync(source, reported, content.Length, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(content, read);
     }
@@ -72,7 +89,7 @@ public sealed class FilePickerLimitTests : IDisposable
     {
         using MemoryStream source = new(new byte[11]);
 
-        Assert.Null(await FilePickerReader.ReadAsync(source, reported, 10, CancellationToken.None).ConfigureAwait(true));
+        Assert.Null(await BoundedStreamReader.ReadAsync(source, reported, 10, CancellationToken.None).ConfigureAwait(true));
     }
 
     [Fact]
@@ -236,7 +253,7 @@ public sealed class FilePickerLimitTests : IDisposable
         _ = file.Name.Returns(name);
         _ = file.GetBasicPropertiesAsync().Returns(Task.FromResult(new StorageItemProperties((ulong)content.Length, null, null)));
         _ = file.OpenReadAsync().Returns(_ => Task.FromResult<Stream>(new MemoryStream(content)));
-        return DesktopFilePickerService.ReadMultipleStorageFilesAsync([file], isImage: true, onRejected: null, string.Empty, CancellationToken.None);
+        return new DesktopFilePickerService(() => null).ReadPickedAsync([file], isImage: true, CancellationToken.None);
     }
 
     /// <summary>A JPEG with an EXIF segment that states <paramref name="orientation"/> (6 is a photo taken with the phone upright).</summary>

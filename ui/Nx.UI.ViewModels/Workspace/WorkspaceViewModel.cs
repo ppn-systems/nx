@@ -278,7 +278,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _session,
             _dispatcher,
             reconnecting => this.IsReconnecting = reconnecting,
-            _roomList.Abandon,
+            () =>
+            {
+                _roomList.Abandon();
+                this.MessageTimeline.ShowPollsOffline();
+            },
             ct => _loader.LoadNetworkAsync(true, ct));
         _ = this.RateLimit;
         _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;

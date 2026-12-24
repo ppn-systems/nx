@@ -390,6 +390,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default) => _inner.UpsertPushedMessageAsync(roomId, message, ct);
 
+    public Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default) => _inner.UpdatePollAsync(roomId, messageId, poll, ct);
+
     public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default) => _inner.GetHighestModSeqAsync(roomId, ct);
 
     public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => _inner.LoadMembersAsync(roomId, ct);

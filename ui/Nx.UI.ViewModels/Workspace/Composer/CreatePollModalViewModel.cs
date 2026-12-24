@@ -2,34 +2,48 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Globalization;
-using System.Text;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
 /// <summary>
-/// ViewModel for the Create Poll modal launched from the composer <c>...</c> menu.
+/// ViewModel for the Create Poll modal launched from the composer <c>...</c> menu. It stays open until the server
+/// accepted the poll, so nothing typed is lost and nothing is queued.
 /// </summary>
 public sealed partial class CreatePollModalViewModel : ObservableObject
 {
-    private const int MaxOptions = 8;
+    // Indexed by SelectedEndIndex.
+    private static readonly TimeSpan?[] s_endsIn = [null, TimeSpan.FromHours(1), TimeSpan.FromDays(1), TimeSpan.FromDays(7)];
     private readonly LocalizationService _loc;
-    private readonly Func<Func<string, Task>> _bindSubmit;
-    private Func<string, Task>? _submit;
+    private readonly TimeProvider _time;
+    private readonly Func<Func<Guid, NewPoll, Task<OpStatus>>> _bindSubmit;
+    private Func<Guid, NewPoll, Task<OpStatus>>? _submit;
+
+    // One per opening, so a retry after an unanswered request cannot make a second poll.
+    private Guid _clientMessageId;
+
+    // What was sent under that id. An edited form is another poll, so it is sent under a new one.
+    private string? _sentContent;
 
     /// <summary>Initializes a new <see cref="CreatePollModalViewModel"/>.</summary>
     public CreatePollModalViewModel(
         LocalizationService localization,
-        Func<Func<string, Task>> bindSubmit)
+        TimeProvider time,
+        Func<Func<Guid, NewPoll, Task<OpStatus>>> bindSubmit)
     {
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(bindSubmit);
         _loc = localization;
+        _time = time;
         _bindSubmit = bindSubmit;
     }
 
@@ -38,6 +52,9 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
 
     /// <summary>Editable poll answer choices.</summary>
     public ObservableRangeList<PollOptionInputViewModel> Options { get; } = [];
+
+    /// <summary>The end times offered, in the active language.</summary>
+    public IReadOnlyList<string> EndChoices { get; private set; } = [];
 
     /// <summary>True when the Create Poll modal is visible.</summary>
     [ObservableProperty]
@@ -48,29 +65,38 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanCreate))]
     public partial string Question { get; set; } = string.Empty;
 
-    /// <summary>True when fewer than <see cref="MaxOptions"/> options exist.</summary>
-    public bool CanAddOption => this.Options.Count < MaxOptions;
+    /// <summary>Whether more than one option may be picked.</summary>
+    [ObservableProperty]
+    public partial bool IsMultiple { get; set; }
 
-    /// <summary>True when a question and at least 2 non-empty options are filled.</summary>
+    /// <summary>Whether nobody can see who voted.</summary>
+    [ObservableProperty]
+    public partial bool IsAnonymous { get; set; }
+
+    /// <summary>Position in <see cref="EndChoices"/>.</summary>
+    [ObservableProperty]
+    public partial int SelectedEndIndex { get; set; }
+
+    /// <summary>Why the poll was not created.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string ErrorText { get; set; } = string.Empty;
+
+    /// <summary>Whether <see cref="ErrorText"/> says anything.</summary>
+    public bool HasError => this.ErrorText.Length > 0;
+
+    /// <summary>True when fewer than <see cref="ComposerLimits.MaxPollOptions"/> options exist.</summary>
+    public bool CanAddOption => this.Options.Count < ComposerLimits.MaxPollOptions;
+
+    /// <summary>True when a question and at least 2 non-empty, different options are filled.</summary>
     public bool CanCreate
     {
         get
         {
-            if (string.IsNullOrWhiteSpace(this.Question))
-            {
-                return false;
-            }
-
-            int validOptions = 0;
-            for (int i = 0; i < this.Options.Count; i++)
-            {
-                if (!string.IsNullOrWhiteSpace(this.Options[i].Text))
-                {
-                    validOptions++;
-                }
-            }
-
-            return validOptions >= 2;
+            List<string> options = this.FilledOptions();
+            return !string.IsNullOrWhiteSpace(this.Question)
+                && options.Count >= 2
+                && options.Distinct(StringComparer.OrdinalIgnoreCase).Count() == options.Count;
         }
     }
 
@@ -83,8 +109,16 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
             new PollOptionInputViewModel(_loc.Format("PollOptionPlaceholderFormat", 1), false, this.NotifyValidity, this.RemoveOption),
             new PollOptionInputViewModel(_loc.Format("PollOptionPlaceholderFormat", 2), false, this.NotifyValidity, this.RemoveOption),
         ]);
+        this.EndChoices = [_loc.PollEndNever, _loc.PollEndInHour, _loc.PollEndInDay, _loc.PollEndInWeek];
+        this.OnPropertyChanged(nameof(this.EndChoices));
+        this.SelectedEndIndex = 0;
+        this.IsMultiple = false;
+        this.IsAnonymous = false;
+        this.ErrorText = string.Empty;
         this.OnPropertyChanged(nameof(this.CanAddOption));
         this.OnPropertyChanged(nameof(this.CanCreate));
+        _clientMessageId = Guid.CreateVersion7();
+        _sentContent = null;
         _submit = _bindSubmit();
         this.IsOpen = true;
     }
@@ -95,7 +129,7 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
     [RelayCommand]
     private void AddOption()
     {
-        if (this.Options.Count >= MaxOptions)
+        if (this.Options.Count >= ComposerLimits.MaxPollOptions)
         {
             return;
         }
@@ -118,29 +152,40 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
             return;
         }
 
-        StringBuilder sb = new();
-        _ = sb.Append(_loc.PollMessagePrefix).Append(' ').AppendLine(this.Question.Trim());
-        int index = 1;
-        for (int i = 0; i < this.Options.Count; i++)
+        // A line break cannot be typed into a question or an option, so it keeps the parts apart.
+        string content = string.Join('\n', [this.Question.Trim(), .. this.FilledOptions(), $"{this.IsMultiple} {this.IsAnonymous} {this.SelectedEndIndex}"]);
+        if (_sentContent is not null && !string.Equals(_sentContent, content, StringComparison.Ordinal))
         {
-            string opt = (this.Options[i].Text ?? string.Empty).Trim();
-            if (string.IsNullOrEmpty(opt))
-            {
-                continue;
-            }
-
-            _ = sb.Append(CultureInfo.InvariantCulture, $"{index}. {opt}");
-            if (i + 1 < this.Options.Count)
-            {
-                _ = sb.AppendLine();
-            }
-
-            index++;
+            _clientMessageId = Guid.CreateVersion7();
         }
 
-        this.IsOpen = false;
-        await submit(sb.ToString().TrimEnd()).ConfigureAwait(true);
+        _sentContent = content;
+        Guid clientMessageId = _clientMessageId;
+        this.ErrorText = string.Empty;
+        TimeSpan? endsIn = s_endsIn[Math.Clamp(this.SelectedEndIndex, 0, s_endsIn.Length - 1)];
+        OpStatus status = await submit(
+            clientMessageId,
+            new NewPoll(this.Question.Trim(), this.FilledOptions(), this.IsMultiple, this.IsAnonymous, _time.GetUtcNow() + endsIn))
+            .ConfigureAwait(true);
+
+        // The answer of an earlier opening says nothing about the form on screen.
+        if (clientMessageId != _clientMessageId)
+        {
+            return;
+        }
+
+        if (status == OpStatus.Ok)
+        {
+            this.IsOpen = false;
+        }
+        else
+        {
+            this.ErrorText = _loc.PollCreateFailed;
+        }
     }
+
+    private List<string> FilledOptions()
+        => [.. this.Options.Select(static o => (o.Text ?? string.Empty).Trim()).Where(static t => t.Length > 0)];
 
     private void RemoveOption(PollOptionInputViewModel option)
     {

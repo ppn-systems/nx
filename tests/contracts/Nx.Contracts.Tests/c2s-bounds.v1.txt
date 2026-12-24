@@ -11,6 +11,9 @@ Nx.Contracts.Chat.Messages.C2S.SearchRoomMessages.Query | chars | const=264
 Nx.Contracts.Chat.Messages.C2S.SendMessage.Body | utf8bytes | const=8192
 Nx.Contracts.Chat.Messages.C2S.SendMessage.MentionIds | array | const=50
 Nx.Contracts.Chat.Messages.C2S.SetReaction.Emoji | chars | const=16
+Nx.Contracts.Chat.Polls.C2S.CreatePoll.Options | items | const=10 | itemConst=184
+Nx.Contracts.Chat.Polls.C2S.CreatePoll.Question | chars | const=364
+Nx.Contracts.Chat.Polls.C2S.GetPolls.MessageIds | array | const=50
 Nx.Contracts.Chat.Rooms.C2S.AddRoomMembers.MemberIds | array | const=200
 Nx.Contracts.Chat.Rooms.C2S.CreateChannel.InitialMemberIds | array | const=200
 Nx.Contracts.Chat.Rooms.C2S.CreateChannel.Name | chars | const=184

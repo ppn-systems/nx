@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Messages;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.Chat;
@@ -63,4 +64,7 @@ public sealed record ChatStoreAppendRequest
 
     /// <summary>Attachment image pixel height.</summary>
     public int AttachmentHeight { get; init; }
+
+    /// <summary>The poll to write with the message, or <see langword="null"/>.</summary>
+    public PollDraft? Poll { get; init; }
 }

@@ -413,7 +413,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
         {
             if (at.TryGetValue(changes[i].MessageId, out int index) && changes[i].ModSeq > rows[index].ModSeq)
             {
-                rows[index] = changes[i];
+                rows[index] = changes[i].KeepingPoll(rows[index]);
             }
         }
     }
@@ -619,10 +619,8 @@ internal sealed class RoomTimelines(KeptMessages kept)
             return false;
         }
 
-        if (RoomLoad.IsNewer(row, next[index]))
-        {
-            next[index] = row;
-        }
+        // A poll changes without a new ModSeq, so its own version decides, whichever row is kept.
+        next[index] = RoomLoad.IsNewer(row, next[index]) ? row.KeepingPoll(next[index]) : next[index].KeepingPoll(row);
 
         return true;
     }
@@ -688,7 +686,8 @@ internal sealed class RoomTimelines(KeptMessages kept)
         }
         else if (!isStale)
         {
-            list[existingIdx] = keepMine ? KeepPreviousMineForTruncatedChips(list[existingIdx], message) : message;
+            list[existingIdx] = (keepMine ? KeepPreviousMineForTruncatedChips(list[existingIdx], message) : message)
+                .KeepingPoll(list[existingIdx]);
         }
 
         this.Retrack(roomId);
@@ -849,6 +848,30 @@ internal sealed class RoomTimelines(KeptMessages kept)
 
         this.Retrack(roomId);
         return added;
+    }
+
+    /// <summary>Shows a newer state of a held message's poll; false when nothing held changed.</summary>
+    public bool UpdateMessagePoll(Guid roomId, Guid messageId, PollItem poll)
+    {
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            return false;
+        }
+
+        int index = list.FindIndex(m => m.MessageId == messageId);
+        if (index < 0 || list[index] is not { Poll: { } held, IsRecalled: false } message)
+        {
+            return false;
+        }
+
+        PollItem merged = PollItem.Merge(held, poll)!;
+        if (merged.Equals(held))
+        {
+            return false;
+        }
+
+        list[index] = message with { Poll = merged };
+        return true;
     }
 
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)

@@ -13,6 +13,8 @@ using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Oversee;
+using Nx.Contracts.Chat.Polls;
+using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Domain.Chat;
@@ -45,6 +47,18 @@ internal static class ChatWireMapper
             MentionIds = ToMemberIdList(packet.MentionIds),
             MentionAll = packet.MentionAll,
             AttachmentObjectId = packet.AttachmentObjectId == Guid.Empty ? null : new StorageObjectId(packet.AttachmentObjectId),
+        };
+
+    public static CreatePollCommand ToCreatePollCommand(CreatePoll packet)
+        => new()
+        {
+            RoomId = new RoomId(packet.RoomId),
+            ClientMessageId = packet.ClientMessageId,
+            Question = packet.Question,
+            Options = packet.Options,
+            Multiple = packet.Multiple,
+            Anonymous = packet.Anonymous,
+            ClosesAtUnixMs = packet.ClosesAtUnixMs,
         };
 
     public static UpsertConversationLabelCommand ToUpsertConversationLabelCommand(UpsertConversationLabel packet)
@@ -216,6 +230,36 @@ internal static class ChatWireMapper
             ExpiresAtUnixMs = record.ExpiresAt?.ToUnixTimeMilliseconds() ?? 0L,
             SenderErased = record.SenderErased,
             Reactions = record.RecalledAt is not null ? [] : ToWireReactions(record.Reactions),
+            Polls = record.RecalledAt is not null || record.Poll is not { } poll ? [] : [ToWirePoll(poll)],
+        };
+    }
+
+    public static PollWire ToWirePoll(PollRecord poll)
+    {
+        string[] options = new string[poll.Options.Count];
+        int[] counts = new int[poll.Counts.Count];
+        for (int i = 0; i < options.Length; i++)
+        {
+            options[i] = poll.Options[i];
+        }
+
+        for (int i = 0; i < counts.Length; i++)
+        {
+            counts[i] = poll.Counts[i];
+        }
+
+        return new PollWire
+        {
+            Options = options,
+            Counts = counts,
+            VoterCount = poll.VoterCount,
+            Multiple = poll.Multiple,
+            Anonymous = poll.Anonymous,
+            ClosesAtUnixMs = poll.ClosesAt?.ToUnixTimeMilliseconds() ?? 0L,
+            ClosedAtUnixMs = poll.ClosedAt?.ToUnixTimeMilliseconds() ?? 0L,
+            Version = poll.Version,
+            ViewerMask = poll.HasViewerMask ? poll.ViewerMask : 0,
+            HasViewerMask = poll.HasViewerMask,
         };
     }
 

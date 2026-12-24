@@ -59,6 +59,25 @@ internal static partial class Logging
         Message = "Reaction removed OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ModSeq={ModSeq}.")]
     public static partial void ReactionRemoved(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
 
+    // A vote is logged without the voter and without an option: in an anonymous poll, who voted when is itself the secret.
+    [LoggerMessage(
+        EventId = 2111,
+        Level = LogLevel.Debug,
+        Message = "Poll vote committed OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, Version={Version}.")]
+    public static partial void PollVoteCommitted(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long version);
+
+    [LoggerMessage(
+        EventId = 2112,
+        Level = LogLevel.Debug,
+        Message = "Poll closed OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ModSeq={ModSeq}.")]
+    public static partial void PollClosed(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, long modSeq);
+
+    [LoggerMessage(
+        EventId = 2113,
+        Level = LogLevel.Warning,
+        Message = "Poll counts push failed OrganizationId={OrganizationId}, RoomId={RoomId}, MessageId={MessageId}, ExceptionType={ExceptionType}.")]
+    public static partial void PollPushFailed(this ILogger logger, Guid organizationId, Guid roomId, Guid messageId, string exceptionType);
+
     [LoggerMessage(
         EventId = 2201,
         Level = LogLevel.Information,

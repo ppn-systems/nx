@@ -32,7 +32,11 @@ public sealed record MessageRowRights(
     bool IsSharingBlocked,
     bool IsReadOnly,
     ReactionPalette? Palette,
-    bool CanReply);
+    bool CanReply,
+    bool CanVote = false,
+    bool CanListVoters = false,
+    bool CanClosePoll = false,
+    bool IsPollClosed = false);
 
 /// <summary>Everything that decides what a message row shows; a row is reused while its model is the same.</summary>
 public sealed record MessageRowModel(

@@ -146,6 +146,16 @@
 0x20AA Nx.Contracts.Chat.Administration.C2S.SetRoomClosed | 0:RoomId:Guid | 1:IsClosed:Boolean
 0x20AC Nx.Contracts.Chat.Rooms.C2S.ListPublicChannels | 0:Query:String | 1:AfterRoomId:Guid | 2:Limit:Int32
 0x20AD Nx.Contracts.Chat.Rooms.S2C.ListPublicChannelsReply | 0:Status:OpStatus | 1:Channels:PublicChannelWire[] | 2:HasMore:Boolean
+0x20B2 Nx.Contracts.Chat.Polls.C2S.CreatePoll | 0:RoomId:Guid | 1:ClientMessageId:Guid | 2:Question:String | 3:Options:String[] | 4:Multiple:Boolean | 5:Anonymous:Boolean | 6:ClosesAtUnixMs:Int64
+0x20B3 Nx.Contracts.Chat.Polls.S2C.CreatePollReply | 0:Status:OpStatus | 1:Messages:MessageWire[]
+0x20B4 Nx.Contracts.Chat.Polls.C2S.VotePoll | 0:RoomId:Guid | 1:MessageId:Guid | 2:OptionMask:Int32
+0x20B5 Nx.Contracts.Chat.Polls.S2C.VotePollReply | 0:Status:OpStatus | 1:Polls:PollWire[]
+0x20B6 Nx.Contracts.Chat.Polls.C2S.ClosePoll | 0:RoomId:Guid | 1:MessageId:Guid
+0x20B8 Nx.Contracts.Chat.Polls.C2S.GetPolls | 0:RoomId:Guid | 1:MessageIds:Guid[]
+0x20B9 Nx.Contracts.Chat.Polls.S2C.GetPollsReply | 0:Status:OpStatus | 1:MessageIds:Guid[] | 2:Polls:PollWire[]
+0x20BA Nx.Contracts.Chat.Polls.C2S.ListPollVoters | 0:RoomId:Guid | 1:MessageId:Guid | 2:Option:Int32 | 3:AfterMemberId:Guid | 4:Limit:Int32
+0x20BB Nx.Contracts.Chat.Polls.S2C.ListPollVotersReply | 0:Status:OpStatus | 1:Voters:PollVoterWire[] | 2:HasMore:Boolean
+0x20BC Nx.Contracts.Chat.Polls.S2C.PollChangedEvent | 0:RoomId:Guid | 1:MessageId:Guid | 2:Polls:PollWire[]
 0x2800 Nx.Contracts.Chat.Messages.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKind | 3:Message:MessageWire
 0x2801 Nx.Contracts.Chat.Rooms.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x2802 Nx.Contracts.Chat.Labels.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]
