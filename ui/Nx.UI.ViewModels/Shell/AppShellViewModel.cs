@@ -237,6 +237,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty]
     public partial bool IsCompactLayout { get; set; }
 
+    /// <summary>False while nobody can see the app; see <see cref="SetAppInFront"/>.</summary>
+    public bool IsAppInFront { get; private set; } = true;
+
     /// <summary>Optional desktop shutdown callback invoked by <see cref="QuitApplicationCommand"/>.</summary>
     public Action? QuitRequested { get; set; }
 
@@ -333,6 +336,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
+        workspace.Navigation.IsAppInFront = this.IsAppInFront;
         workspace.OrganizationProfileApplied += this.OnOrganizationProfileApplied;
         WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected);
         _scopes.Set(scope);
@@ -460,6 +464,16 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         foreach (WorkspaceViewModel workspace in _scopes.Values)
         {
             workspace.SetCompactLayout(isCompact);
+        }
+    }
+
+    /// <summary>Tells every workspace whether the app is in front; until a head says otherwise it is.</summary>
+    public void SetAppInFront(bool isInFront)
+    {
+        this.IsAppInFront = isInFront;
+        foreach (WorkspaceViewModel workspace in _scopes.Values)
+        {
+            workspace.Navigation.IsAppInFront = isInFront;
         }
     }
 
