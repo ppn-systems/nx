@@ -21,6 +21,7 @@ using Nx.Socket.Chat;
 using Nx.Socket.Storage;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Contacts;
 using Nx.UI.Tests.Fixtures;
@@ -37,11 +38,15 @@ public sealed class RoomManagementSessionServiceTests
 {
     private static readonly Guid s_room = SessionHarness.Room;
 
-    private static RoomManagementSessionService Create(ISocketSession socket, HttpClient http, out WorkspaceObjectTransferService transfer)
+    private static RoomManagementSessionService Create(
+        ISocketSession socket,
+        HttpClient http,
+        out WorkspaceObjectTransferService transfer,
+        LocalizationService? localization = null)
     {
         transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        return new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store);
+        return new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store);
     }
 
     private static void ArrangeUpload(ISocketSession socket, Guid objectId)
@@ -149,6 +154,38 @@ public sealed class RoomManagementSessionServiceTests
                 .Returns((OpStatus.Forbidden, (IReadOnlyList<RoomBoardItemSnapshot>)[item]));
 
             Assert.Empty(await service.LoadRoomBoardItemsAsync(s_room).ConfigureAwait(true));
+        }
+    }
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese, "")]
+    [InlineData(AppLocale.English, "")]
+    [InlineData(AppLocale.English, "  ")]
+    public async Task BoardItems_NameAnErasedAuthor_InTheListAndInTheEditedItem(AppLocale locale, string blank)
+    {
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        using HttpClient http = new(new FakeSidecarHandler());
+        LocalizationService localization = new() { Locale = locale };
+        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer, localization);
+        using (transfer)
+        {
+            string erased = localization.Get("ErasedMemberName");
+            RoomBoardItemSnapshot gone = new(Guid.CreateVersion7(), s_room, SessionHarness.Other, blank, RoomBoardItemKind.Reminder, "t", "c", 0, false, 1);
+            RoomBoardItemSnapshot named = gone with { ItemId = Guid.CreateVersion7(), AuthorId = SessionHarness.Me, AuthorName = "Lan" };
+            _ = socket.Rooms.ListRoomBoardItemsAsync(s_room, Arg.Any<CancellationToken>())
+                .Returns((OpStatus.Ok, (IReadOnlyList<RoomBoardItemSnapshot>)[gone, named]));
+            _ = socket.Rooms.UpsertRoomBoardItemAsync(
+                    Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<RoomBoardItemKind>(), Arg.Any<string>(), Arg.Any<string>(),
+                    Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                .Returns((OpStatus.Ok, gone), (OpStatus.Ok, named));
+
+            IReadOnlyList<RoomBoardEntryItem> list = await service.LoadRoomBoardItemsAsync(s_room).ConfigureAwait(true);
+            (_, RoomBoardEntryItem? editedGone) = await service.UpsertRoomBoardItemAsync(gone.ItemId, s_room, gone.Kind, "t", "c", null, false).ConfigureAwait(true);
+            (_, RoomBoardEntryItem? editedNamed) = await service.UpsertRoomBoardItemAsync(named.ItemId, s_room, named.Kind, "t", "c", null, false).ConfigureAwait(true);
+
+            Assert.Equal([erased, "Lan"], [list[0].AuthorName, list[1].AuthorName]);
+            Assert.Equal(erased, editedGone!.AuthorName);
+            Assert.Equal("Lan", editedNamed!.AuthorName);
         }
     }
 

@@ -158,12 +158,13 @@ public static class ComposerKeyboardBehavior
 
         if (shouldSend)
         {
+            // A key that cannot send is left to the input, which writes with it: it is never swallowed.
             if (sendCommand is not null && sendCommand.CanExecute(null))
             {
                 sendCommand.Execute(null);
+                e.Handled = true;
             }
 
-            e.Handled = true;
             return;
         }
 

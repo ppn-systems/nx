@@ -387,7 +387,7 @@ public sealed partial class InMemoryChatStore
         bool matchFileName)
     {
         string trimmedQuery = (query ?? string.Empty).Trim();
-        string[] tokens = SearchTokens(trimmedQuery);
+        string[][] tokens = SearchTokens(trimmedQuery);
         DateTimeOffset nowUtc = _time.GetUtcNow();
         bool emptyQuery = trimmedQuery.Length == 0;
         return
@@ -415,19 +415,35 @@ public sealed partial class InMemoryChatStore
     private static DateTimeOffset TruncateToMilliseconds(DateTimeOffset value)
         => new(value.UtcTicks - (value.UtcTicks % TimeSpan.TicksPerMillisecond), TimeSpan.Zero);
 
-    private static string[] SearchTokens(string query)
+    // The rules of nx_search_query and search_tsv as far as service tests need them: the parts of one typed word follow each
+    // other, the last one as a prefix, or are written together; all words must match; a body also counts with a letter split
+    // from the digit after it. The joining of numbers written with separators is proven on PostgreSQL only.
+    private static string[][] SearchTokens(string query)
         => [.. query
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-            .Select(static t => new string([.. Fold(t).Where(char.IsLetterOrDigit)]))
-            .Where(static t => t.Length > 0)];
+            .Select(SearchParts)
+            .Where(static parts => parts.Length > 0)];
 
-    private static bool MatchesPrefixTokens(string body, string[] tokens)
+    private static string[] SearchParts(string text)
+        => new string([.. Fold(text).Select(static c => char.IsLetterOrDigit(c) ? c : ' ')])
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private static bool MatchesPrefixTokens(string body, string[][] tokens)
     {
-        string[] words = [.. Fold(body)
-            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-            .Select(static w => new string([.. w.Where(char.IsLetterOrDigit)]))];
-        return tokens.All(token => words.Any(word => word.StartsWith(token, StringComparison.Ordinal)));
+        string[] words = SearchParts(body);
+        string[] split = [.. words.SelectMany(SplitLetterFromDigit)];
+        return tokens.All(parts => MatchesWord(words, parts) || MatchesWord(split, parts));
     }
+
+    private static bool MatchesWord(string[] words, string[] parts)
+        => words.Any(word => word.StartsWith(string.Concat(parts), StringComparison.Ordinal))
+            || Enumerable.Range(0, Math.Max(0, words.Length - parts.Length + 1)).Any(start =>
+                words.AsSpan(start, parts.Length - 1).SequenceEqual(parts.AsSpan(0, parts.Length - 1))
+                && words[start + parts.Length - 1].StartsWith(parts[^1], StringComparison.Ordinal));
+
+    private static string[] SplitLetterFromDigit(string word)
+        => string.Concat(word.Select((c, i) => i > 0 && char.IsDigit(c) && char.IsLetter(word[i - 1]) ? $" {c}" : $"{c}"))
+            .Split(' ');
 
     /// <summary>Lower-cases and strips Vietnamese diacritics (including the stroked d) to mirror the nx_vi text-search configuration.</summary>
     private static string Fold(string? text)

@@ -23,6 +23,6 @@ public enum MessageDeliveryState
     /// <summary>Sent without an answer: the server may or may not have stored it.</summary>
     NotConfirmed = 5,
 
-    /// <summary>A message held on this device is being sent again.</summary>
+    /// <summary>A message is being sent and has no answer yet.</summary>
     Sending = 6,
 }
