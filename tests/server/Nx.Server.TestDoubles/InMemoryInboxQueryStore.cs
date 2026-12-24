@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -144,6 +145,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     public async Task<ContactProfile?> GetContactAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
     {
         ContactProfile? profile;
+        Guid rootId;
         lock (_gate)
         {
             // Same hop cap as the SQL walk: a chain longer than eight hops resolves to no root.
@@ -158,6 +160,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
                 return null;
             }
 
+            rootId = resolved;
             profile = _contacts.TryGetValue((organizationId, resolved), out ContactProfile? found) ? found : null;
         }
 
@@ -165,7 +168,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         if (profile is null)
         {
             // Contacts created by inbound processing are not seeded: derive a minimal profile from the conversation store.
-            ConversationRecord? owner = all.FirstOrDefault(c => c.ContactId == contactId);
+            ConversationRecord? owner = all.FirstOrDefault(c => c.ContactId == rootId);
             if (owner is null)
             {
                 return null;
@@ -176,7 +179,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
                 .ConfigureAwait(false);
             profile = new ContactProfile
             {
-                Id = contactId,
+                Id = rootId,
                 DisplayName = summary?.ContactDisplayName ?? string.Empty,
                 ProviderDisplayName = summary?.ContactDisplayName ?? string.Empty,
             };
@@ -248,7 +251,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
             }
         }
 
-        if (roots.Count == 0)
+        if (roots.Count == 0 || await this.HasGroupConversationAsync(organizationId, [target.Id, .. roots], ct).ConfigureAwait(false))
         {
             return new MergeContactsOutcome(OpStatus.Invalid, null, [], []);
         }
@@ -263,5 +266,11 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         }
 
         return new MergeContactsOutcome(OpStatus.Ok, target, moved, [.. roots]);
+    }
+
+    private async Task<bool> HasGroupConversationAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct)
+    {
+        IReadOnlyList<ConversationRecord> all = await _conversations.ListConversationsAsync(organizationId, int.MaxValue, ct).ConfigureAwait(false);
+        return all.Any(c => c.Kind == ChannelConversationKind.Group && contactIds.Contains(c.ContactId));
     }
 }

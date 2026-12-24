@@ -167,6 +167,16 @@ public sealed class InboxService : IInboxService
             return OpStatus.Invalid;
         }
 
+        // As for reading a contact: one the caller cannot see answers like one that does not exist.
+        foreach (Guid contactId in (Guid[])[targetContactId, .. sources])
+        {
+            ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
+            if (profile is null || !await this.CanSeeContactAsync(context, profile, ct).ConfigureAwait(false))
+            {
+                return OpStatus.NotFound;
+            }
+        }
+
         MergeContactsOutcome outcome = await _inbox
             .MergeContactsAsync(context.OrganizationId, context.MemberId, targetContactId, sources, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
