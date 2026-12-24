@@ -1722,6 +1722,12 @@
   <data name="OmnichannelCustomerHandlePlaceholder" xml:space="preserve">
     <value>Số điện thoại</value>
   </data>
+  <data name="OmnichannelCustomerDetailsLoadFailed" xml:space="preserve">
+    <value>Không tải được thông tin khách hàng nên chưa thể lưu.</value>
+  </data>
+  <data name="OmnichannelCustomerDetailsRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
   <data name="OmnichannelAddQuickReplyTooltip" xml:space="preserve">
     <value>Thêm mẫu câu nhanh</value>
   </data>

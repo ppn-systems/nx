@@ -1722,6 +1722,12 @@
   <data name="OmnichannelCustomerHandlePlaceholder" xml:space="preserve">
     <value>Phone number</value>
   </data>
+  <data name="OmnichannelCustomerDetailsLoadFailed" xml:space="preserve">
+    <value>Couldn't load the customer's details, so they can't be saved yet.</value>
+  </data>
+  <data name="OmnichannelCustomerDetailsRetry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
   <data name="OmnichannelAddQuickReplyTooltip" xml:space="preserve">
     <value>Add quick reply</value>
   </data>
