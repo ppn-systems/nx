@@ -449,4 +449,22 @@ internal static class RetentionSql
         USING victims v
         WHERE d.organization_id = $1::uuid AND d.id = v.id;
         """;
+
+    // Removes push registrations that ended; an active row has no invalidated_at and never matches. The locking select judges a row as
+    // it is when it locks it, so one that its device registered again stays; SKIP LOCKED leaves a row that is being registered to a
+    // later pass. No ORDER BY: every match goes, and LIMIT then stops the read at a full batch.
+    internal const string PurgeInvalidatedPushDevices = """
+        WITH victims AS MATERIALIZED (
+            SELECT p.id
+            FROM push_device p
+            WHERE p.organization_id = $1::uuid
+              AND p.invalidated_at < $2::timestamptz
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = p.organization_id AND o.legal_hold)
+            LIMIT $3::integer
+            FOR UPDATE OF p SKIP LOCKED
+        )
+        DELETE FROM push_device d
+        USING victims v
+        WHERE d.organization_id = $1::uuid AND d.id = v.id;
+        """;
 }

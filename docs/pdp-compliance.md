@@ -37,9 +37,14 @@ Verify: an operator whose core business is processing personal data is reported 
 
 ## Connector commands
 
-- **Purpose:** a connector command asks a channel connector to act for an agent or an administrator, and carries the answer back. A find-by-phone or a friend request holds the phone digits or the greeting until it is carried out; a finished lookup then holds the display name found, who may never have written to the organization. Other commands hold provider thread and message ids.
+- **Purpose:** a connector command asks a channel connector to act for an agent or an administrator, and carries the answer back. A find-by-phone or a friend request holds the phone digits or the greeting until it is carried out; a finished lookup then holds the display name found, who may never have written to the organization. A sign-in holds the QR image while it waits and then the linked account's display name; seen, recall and history loading hold provider thread and message ids.
 - **Who reads it:** the connector that carries it out, and the server while it answers the member who asked. The name of a lookup is shown to that agent only.
 - **Retention:** a command is deleted 24 hours after it expires, whatever its state, by the retention purge. A legal hold keeps it.
+
+## Push registrations
+
+- **Purpose:** the push token of a member's phone or computer, an identifier of that device, so that a notification reaches it. Sign-out, an ended session, a token the provider refuses and the limit of devices per member end a registration.
+- **Retention:** an ended registration is deleted 7 days later by the retention purge, the time sent notifications are kept, so that a phone that gets no notification can be looked into. A legal hold keeps it. An active registration is not deleted by age. Erasing a member deletes their registrations.
 
 ## Room board
 
