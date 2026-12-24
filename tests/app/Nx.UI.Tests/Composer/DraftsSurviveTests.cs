@@ -113,6 +113,102 @@ public sealed class DraftsSurviveTests
     }
 
     [SingleThreadFact]
+    public async Task AChangeOfTheModeOrTheQuoteAlone_IsStoredAfterThePause()
+    {
+        using DraftDisk disk = await DraftDisk.OpenAsync().ConfigureAwait(true);
+        await using (disk.Store.ConfigureAwait(true))
+        {
+            DesktopAccount account = NewAccount(disk);
+            ConversationRoomItem room = account.AddRoom("Khách", customer: true);
+            FakeTimeProvider time = new();
+            WorkspaceViewModel vm = await OpenAsync(account, room, time).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                async Task<RoomDraftState> StoredAsync()
+                {
+                    await PassAsync(time, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+                    return (await disk.Store.LoadDraftsAsync().ConfigureAwait(true))[room.RoomId];
+                }
+
+                vm.MessageComposer.ComposerText = Typed;
+                Assert.Equal(ComposerMode.PublicReply, (await StoredAsync().ConfigureAwait(true)).Mode);
+
+                vm.MessageComposer.ActiveComposerMode = ComposerMode.InternalNote;
+                Assert.Equal(ComposerMode.InternalNote, (await StoredAsync().ConfigureAwait(true)).Mode);
+
+                vm.MessageComposer.ActiveQuoteReply = s_quote;
+                Assert.Equal(s_quote, (await StoredAsync().ConfigureAwait(true)).QuoteReply);
+
+                vm.MessageComposer.CancelQuoteReplyCommand.Execute(null);
+                Assert.Null((await StoredAsync().ConfigureAwait(true)).QuoteReply);
+            }
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheWordBeingComposed_IsStored_AndNotWrittenIntoTheBox(bool leavesView)
+    {
+        using DraftDisk disk = await DraftDisk.OpenAsync().ConfigureAwait(true);
+        await using (disk.Store.ConfigureAwait(true))
+        {
+            DesktopAccount account = NewAccount(disk);
+            ConversationRoomItem room = account.AddRoom("Nhóm");
+            FakeTimeProvider time = new();
+            WorkspaceViewModel vm = await OpenAsync(account, room, time).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                Compose(vm, "chào ", "anh");
+                if (leavesView)
+                {
+                    vm.Navigation.IsInView = false;
+                }
+                else
+                {
+                    // Only the composed word changes after the text was stored.
+                    await PassAsync(time, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+                    vm.MessageComposer.ComposerPreeditText = "chị";
+                    await PassAsync(time, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+                }
+
+                string word = leavesView ? "anh" : "chị";
+                Assert.Equal("chào " + word, (await disk.Store.LoadDraftsAsync().ConfigureAwait(true))[room.RoomId].Text);
+                Assert.Equal("chào ", vm.MessageComposer.ComposerText);
+                Assert.Equal(word, vm.MessageComposer.ComposerPreeditText);
+            }
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AReconnectOrTheSameRoomAgain_DoesNotPutTheComposedWordInTheBoxASecondTime()
+    {
+        using DraftDisk disk = await DraftDisk.OpenAsync().ConfigureAwait(true);
+        await using (disk.Store.ConfigureAwait(true))
+        {
+            DesktopAccount account = NewAccount(disk);
+            ConversationRoomItem room = account.AddRoom("Nhóm");
+            FakeTimeProvider time = new();
+            WorkspaceViewModel vm = await OpenAsync(account, room, time).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                Compose(vm, "chào ", "anh");
+                await PassAsync(time, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+                account.Session.ClearReceivedCalls();
+
+                ((ISessionConnectionWorkspaceSession)account.Session).ConnectionStateChanged
+                    += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+                await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+
+                _ = await account.Session.Received().LoadRoomsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                Assert.Equal("chào ", vm.MessageComposer.ComposerText);
+                Assert.Equal("anh", vm.MessageComposer.ComposerPreeditText);
+                Assert.Equal("chào anh", (await disk.Store.LoadDraftsAsync().ConfigureAwait(true))[room.RoomId].Text);
+            }
+        }
+    }
+
+    [SingleThreadFact]
     public async Task ASentText_IsNeverStored()
     {
         DesktopAccount account = new("0123456789abcdef", Guid.CreateVersion7());
@@ -233,6 +329,14 @@ public sealed class DraftsSurviveTests
 
             Assert.Equal(Typed, vm.MessageComposer.ComposerText);
         }
+    }
+
+    // As the view does while an input method composes a word at the end of the text.
+    private static void Compose(WorkspaceViewModel vm, string text, string preedit)
+    {
+        vm.MessageComposer.ComposerText = text;
+        vm.MessageComposer.NotifyComposerCaretMoved(text.Length);
+        vm.MessageComposer.ComposerPreeditText = preedit;
     }
 
     private static DesktopAccount NewAccount(DraftDisk disk)

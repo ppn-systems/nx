@@ -61,19 +61,25 @@ public sealed class DesktopShellHeadlessTests
             {
                 ConversationRoomItem room = _account.AddRoom("Nhóm");
                 ConcurrentDictionary<Guid, string> disk = new();
+
+                // As the local store: one write at a time, in the order of the calls.
+                Task tail = Task.CompletedTask;
+                async Task StoreAfterAsync(Task previous, Guid roomId, string text)
+                {
+                    await previous.ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMilliseconds(400)).ConfigureAwait(false);
+                    disk[roomId] = text;
+                }
+
                 _ = _account.Session.SaveDraftAsync(Arg.Any<Guid>(), Arg.Any<RoomDraftState?>(), Arg.Any<CancellationToken>())
                     .Returns(call =>
                     {
                         Guid roomId = call.ArgAt<Guid>(0);
                         string text = call.ArgAt<RoomDraftState?>(1)?.Text ?? string.Empty;
 
-                        // A slow disk on a thread of its own, or one that never answers.
+                        // A slow disk, or one that never answers.
                         return storeAnswers
-                            ? Task.Run(async () =>
-                            {
-                                await Task.Delay(TimeSpan.FromMilliseconds(400)).ConfigureAwait(false);
-                                disk[roomId] = text;
-                            })
+                            ? tail = StoreAfterAsync(tail, roomId, text)
                             : new TaskCompletionSource().Task;
                     });
                 AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false);

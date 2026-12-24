@@ -327,7 +327,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public bool HasComposerContent
         => !string.IsNullOrWhiteSpace(this.ComposerText) || !string.IsNullOrWhiteSpace(this.ComposerPreeditText) || this.Attachments.HasPendingAttachment;
 
-    private string ComposerTextWithPreedit
+    /// <summary>What the composer will hold once the IME composition is committed. Reading it writes nothing.</summary>
+    internal string ComposerTextWithPreedit
     {
         get
         {
@@ -728,12 +729,21 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         _ = value;
         this.NotifyPlaceholderNoticeChanged();
+        // A note that is lost here must not come back as a reply to the customer.
+        this.Drafts.StoreSoon();
+    }
+
+    partial void OnActiveQuoteReplyChanged(QuoteReplyPreview? value)
+    {
+        _ = value;
+        this.Drafts.StoreSoon();
     }
 
     partial void OnComposerPreeditTextChanged(string value)
     {
         _ = value;
         this.CloseToolPanelWhenComposing();
+        this.Drafts.StoreSoon();
     }
 
     // The compact row drops the "more" button once there is content, so its panel closes with it. The sticker

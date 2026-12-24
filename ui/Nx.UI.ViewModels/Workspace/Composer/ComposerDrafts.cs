@@ -71,7 +71,7 @@ internal sealed class ComposerDrafts : IDisposable
     }
 
     /// <summary>
-    /// Stores the draft of the open room once the text has rested. The conversation list is not rebuilt for it.
+    /// Stores the draft of the open room once the text, the quote and the mode have rested. The conversation list is not rebuilt for it.
     /// </summary>
     public void StoreSoon()
     {
@@ -219,7 +219,8 @@ internal sealed class ComposerDrafts : IDisposable
             return _lastWrite;
         }
 
-        _store.Save(roomId, _composer.ComposerText, _composer.ActiveQuoteReply, _composer.ActiveComposerMode);
+        // With the word an input method is still composing: the app may be lost before it is committed.
+        _store.Save(roomId, _composer.ComposerTextWithPreedit, _composer.ActiveQuoteReply, _composer.ActiveComposerMode);
         this.Write(roomId, _store.TryGet(roomId, out RoomDraftState? current) ? current : null);
         return _lastWrite;
     }
