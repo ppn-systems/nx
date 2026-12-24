@@ -120,6 +120,42 @@ public sealed class WireInputValidationTests
     }
 
     [Fact]
+    public async Task UpsertRoomBoardItemAsync_OnAFullBoard_AnswersConflictAfterTheOtherRefusals()
+    {
+        RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
+        RoomId other = await this.CreateRoomAsync().ConfigureAwait(true);
+        RequestContext alice = Ctx(_organization, _alice);
+        MemberId bob = MemberId.NewVersion7();
+        this.SeedMember(_organization, bob);
+        Assert.Equal(OpStatus.Ok, await _service.AddRoomMembersAsync(alice, room, [bob]).ConfigureAwait(true));
+        // Members of this room may not add to its board.
+        Assert.Equal(
+            OpStatus.Ok,
+            await _service.UpdateRoomManagementAsync(alice, room, RoomMemberPermissions.SendMessages, false, false, 0).ConfigureAwait(true));
+        RoomBoardItemRecord first = null!;
+        for (int i = 0; i < ChatDomainPolicy.MaxBoardItemsPerRoom; i++)
+        {
+            (OpStatus stored, RoomBoardItemRecord? item) = await this.UpsertNoteAsync(alice, null, room).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, stored);
+            first ??= item!;
+        }
+
+        (_, RoomBoardItemRecord? elsewhere) = await this.UpsertNoteAsync(alice, null, other).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Conflict, (await this.UpsertNoteAsync(alice, null, room).ConfigureAwait(true)).Status);
+        // A new id that the caller chose is a creation too.
+        Assert.Equal(OpStatus.Conflict, (await this.UpsertNoteAsync(alice, BoardItemId.NewVersion7(), room).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await this.UpsertNoteAsync(Ctx(_organization, bob), null, room).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await this.UpsertNoteAsync(alice, elsewhere!.Id, room).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await this.UpsertNoteAsync(alice, first.Id, room).ConfigureAwait(true)).Status);
+        (_, IReadOnlyList<RoomBoardItemRecord> items) = await _service.ListRoomBoardItemsAsync(alice, room).ConfigureAwait(true);
+        Assert.Equal(ChatDomainPolicy.MaxBoardItemsPerRoom, items.Count);
+    }
+
+    private Task<(OpStatus Status, RoomBoardItemRecord? Item)> UpsertNoteAsync(RequestContext context, BoardItemId? itemId, RoomId room)
+        => _service.UpsertRoomBoardItemAsync(context, itemId, room, RoomBoardItemKind.Note, "t", "c", null, false);
+
+    [Fact]
     public async Task UpsertRoomBoardItemAsync_WithReminderKind_ReturnsOk()
     {
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);

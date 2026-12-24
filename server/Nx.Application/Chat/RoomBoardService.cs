@@ -109,7 +109,14 @@ public sealed class RoomBoardService : IRoomBoardService
             UpdatedAt = now,
         };
 
-        RoomBoardItemRecord? saved = await _boardStore.UpsertRoomBoardItemAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
+        (RoomBoardItemRecord? saved, bool boardFull) = await _boardStore
+            .UpsertRoomBoardItemAsync(context.OrganizationId, record, ct)
+            .ConfigureAwait(false);
+        if (boardFull)
+        {
+            return (OpStatus.Conflict, null);
+        }
+
         return saved is null ? (OpStatus.NotFound, null) : (OpStatus.Ok, saved);
     }
 

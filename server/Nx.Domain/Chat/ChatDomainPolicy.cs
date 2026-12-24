@@ -174,6 +174,11 @@ public static class ChatDomainPolicy
     /// <summary>Maximum character length of a board item body.</summary>
     public const int MaxBoardContentLength = 2_000;
 
+    /// <summary>
+    /// Maximum notes and reminders, counted together, on one room's board. The whole board travels in one reply.
+    /// </summary>
+    public const int MaxBoardItemsPerRoom = 200;
+
     /// <summary>Clamps a conversation label palette color index to <c>0..7</c>.</summary>
     public static byte ClampLabelColorIndex(byte colorIndex)
         => Math.Min(colorIndex, MaxLabelColorIndex);

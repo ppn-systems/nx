@@ -178,6 +178,7 @@ public sealed class ComposerLimitsTests
         Assert.Equal(120, ComposerLimits.BoardTitle);
         Assert.Equal(2000, ComposerLimits.BoardContent);
         Assert.Equal(200, ComposerLimits.SearchQuery);
+        Assert.Equal(Nx.Domain.Chat.ChatDomainPolicy.MaxBoardItemsPerRoom, ComposerLimits.BoardItemsPerRoom);
         Assert.Equal(300, ComposerLimits.Greeting);
         Assert.Equal(100, ComposerLimits.ContactDisplayName);
         Assert.Equal(32, ComposerLimits.QuickReplyShortcut);

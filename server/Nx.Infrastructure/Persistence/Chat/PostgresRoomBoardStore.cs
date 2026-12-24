@@ -56,7 +56,7 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
     }
 
     /// <inheritdoc />
-    public async Task<RoomBoardItemRecord?> UpsertRoomBoardItemAsync(
+    public async Task<(RoomBoardItemRecord? Item, bool BoardFull)> UpsertRoomBoardItemAsync(
         OrganizationId organizationId,
         RoomBoardItemRecord item,
         CancellationToken ct = default)
@@ -80,19 +80,29 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
             _ = first.Parameters.AddWithValue(item.IsPinned);
             _ = first.Parameters.AddWithValue(item.CreatedAt);
             _ = first.Parameters.AddWithValue(item.UpdatedAt);
+            _ = first.Parameters.AddWithValue(ChatDomainPolicy.MaxBoardItemsPerRoom);
 
             RoomBoardItemRecord? saved = null;
+            bool boardFull = false;
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    saved = await ChatDataReaderMapper.ReadBoardItemAsync(reader, item.AuthorName, ct).ConfigureAwait(false);
+                    if (await reader.IsDBNullAsync(0, ct).ConfigureAwait(false))
+                    {
+                        // Nothing stored: an id in use belongs to another room, a new one met a full board.
+                        boardFull = !reader.GetBoolean(reader.GetOrdinal("id_in_use"));
+                    }
+                    else
+                    {
+                        saved = await ChatDataReaderMapper.ReadBoardItemAsync(reader, item.AuthorName, ct).ConfigureAwait(false);
+                    }
                 }
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return saved;
+            return (saved, boardFull);
         }
     }
 

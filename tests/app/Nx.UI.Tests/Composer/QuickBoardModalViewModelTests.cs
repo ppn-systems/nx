@@ -13,6 +13,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
@@ -269,6 +270,28 @@ public sealed class QuickBoardModalViewModelTests
 
         Assert.True(h.Vm.IsOpen);
         Assert.Equal("T", h.Vm.Title);
+        Assert.Empty(h.Log);
+    }
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese, "Bảng nhóm đã đủ 200 mục")]
+    [InlineData(AppLocale.English, "at most 200 notes and reminders")]
+    public async Task Confirm_OnAFullBoard_SaysSoWithTheLimitAndKeepsTheForm(AppLocale locale, string expected)
+    {
+        Harness h = new();
+        h.Loc.Locale = locale;
+        h.ReplyUpsert(OpStatus.Conflict);
+        h.Vm.OpenNoteCommand.Execute(null);
+        h.Log.Clear();
+        h.Vm.Title = "T";
+        h.Vm.Content = "C";
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Contains(expected, h.Vm.Notice.Text, StringComparison.Ordinal);
+        Assert.True(h.Vm.IsOpen);
+        Assert.Equal("T", h.Vm.Title);
+        Assert.Equal("C", h.Vm.Content);
         Assert.Empty(h.Log);
     }
 }

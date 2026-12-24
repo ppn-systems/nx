@@ -13,6 +13,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
@@ -36,6 +37,8 @@ public sealed class RoomBoardViewModelTests
 
         public FakeTimeProvider Time { get; } = new(s_now);
 
+        public LocalizationService Loc { get; } = new();
+
         public RoomBoardViewModel Vm { get; }
 
         public Harness(bool withRoom = true)
@@ -54,7 +57,7 @@ public sealed class RoomBoardViewModelTests
 
             _ = this.Session.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>([]));
-            this.Vm = new RoomBoardViewModel(this.Session, new LocalizationService(), this.Time, this.Context);
+            this.Vm = new RoomBoardViewModel(this.Session, this.Loc, this.Time, this.Context);
         }
 
         public void ReplyUpsert(OpStatus status)
@@ -148,6 +151,24 @@ public sealed class RoomBoardViewModelTests
         Assert.Equal("Call", h.Vm.NewItemTitle);
         Assert.Equal("x", h.Vm.NewItemContent);
         _ = await h.Session.DidNotReceiveWithAnyArgs().LoadRoomBoardItemsAsync(default, default).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese, "Bảng nhóm đã đủ 200 mục")]
+    [InlineData(AppLocale.English, "at most 200 notes and reminders")]
+    public async Task Create_OnAFullBoard_SaysSoWithTheLimitAndKeepsInputs(AppLocale locale, string expected)
+    {
+        Harness h = new();
+        h.Loc.Locale = locale;
+        h.ReplyUpsert(OpStatus.Conflict);
+        h.Vm.NewItemTitle = "Call";
+        h.Vm.NewItemContent = "x";
+
+        await h.Vm.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Contains(expected, h.Vm.Notice.Text, StringComparison.Ordinal);
+        Assert.Equal("Call", h.Vm.NewItemTitle);
+        Assert.Equal("x", h.Vm.NewItemContent);
     }
 
     [Fact]
