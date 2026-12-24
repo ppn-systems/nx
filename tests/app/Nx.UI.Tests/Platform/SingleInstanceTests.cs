@@ -3,7 +3,10 @@
 
 using System;
 using System.IO;
+using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Tasks;
 using Nx.Shell.Platform;
 using Xunit;
 
@@ -72,6 +75,89 @@ public sealed class SingleInstanceTests : IDisposable
         Assert.Null(second);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASecondStart_WhoseConnectionEndsWithoutAnAnswer_AsksAgain(bool isRequestReadFirst)
+    {
+        _ = Directory.CreateDirectory(_directory);
+        using FileStream held = new(Path.Combine(_directory, "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        string name = SingleInstance.PipeName(Environment.UserName, _directory);
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(20));
+        Task listener = DropThenAnswerAsync(Listen(name), name, isRequestReadFirst, limit.Token);
+
+        Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out _));
+
+        // Without a second request the listener is still waiting for one here.
+        limit.CancelAfter(TimeSpan.FromSeconds(5));
+        await listener.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AnAnsweredRequest_IsNotAskedAgain()
+    {
+        int asked = 0;
+
+        bool isAnswered = await SingleInstance.AskUntilAnsweredAsync(
+            _ => Task.FromResult(++asked > 0),
+            TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+
+        Assert.True(isAnswered);
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
+    public async Task ARequestThatIsNeverAnswered_IsAskedWithAPause_UntilTheWaitIsOver()
+    {
+        int asked = 0;
+
+        bool isAnswered = await SingleInstance.AskUntilAnsweredAsync(
+            _ =>
+            {
+                asked++;
+                return Task.FromResult(false);
+            },
+            TimeSpan.FromMilliseconds(500)).ConfigureAwait(true);
+
+        Assert.False(isAnswered);
+        Assert.InRange(asked, 2, 30);
+    }
+
+    [Theory]
+    [InlineData("io")]
+    [InlineData("timeout")]
+    [InlineData("reset")]
+    public async Task ABrokenConnection_IsAskedAgain(string failure)
+    {
+        int asked = 0;
+
+        bool isAnswered = await SingleInstance.AskUntilAnsweredAsync(
+            _ => ++asked == 1 ? Task.FromException<bool>(Failure(failure)) : Task.FromResult(true),
+            TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+
+        Assert.True(isAnswered);
+        Assert.Equal(2, asked);
+    }
+
+    [Theory]
+    [InlineData("unauthorized")]
+    [InlineData("denied")]
+    public async Task NoAccess_EndsTheAskingAtOnce(string failure)
+    {
+        int asked = 0;
+
+        bool isAnswered = await SingleInstance.AskUntilAnsweredAsync(
+            _ =>
+            {
+                asked++;
+                return Task.FromException<bool>(Failure(failure));
+            },
+            TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+
+        Assert.False(isAnswered);
+        Assert.Equal(1, asked);
+    }
+
     [Fact]
     public void APipeThatCannotBeBound_IsTriedAgain_AndAnswersOnceItCan()
     {
@@ -128,4 +214,39 @@ public sealed class SingleInstanceTests : IDisposable
         Assert.NotEqual(name, SingleInstance.PipeName("binh", _directory));
         Assert.NotEqual(name, SingleInstance.PipeName("an", _directory + "-khác"));
     }
+
+    private static Exception Failure(string kind) => kind switch
+    {
+        "io" => new IOException(),
+        "timeout" => new TimeoutException(),
+        "reset" => new SocketException((int)SocketError.ConnectionReset),
+        "denied" => new SocketException((int)SocketError.AccessDenied),
+        _ => new UnauthorizedAccessException(),
+    };
+
+    // A listener that lets the first caller go without an answer, as the app does between two callers.
+    private static async Task DropThenAnswerAsync(NamedPipeServerStream dropping, string name, bool isRequestReadFirst, CancellationToken limit)
+    {
+        byte[] message = new byte[1];
+        await using (dropping.ConfigureAwait(false))
+        {
+            await dropping.WaitForConnectionAsync(limit).ConfigureAwait(false);
+            if (isRequestReadFirst)
+            {
+                await dropping.ReadExactlyAsync(message, limit).ConfigureAwait(false);
+            }
+        }
+
+        NamedPipeServerStream answering = Listen(name);
+        await using (answering.ConfigureAwait(false))
+        {
+            await answering.WaitForConnectionAsync(limit).ConfigureAwait(false);
+            await answering.ReadExactlyAsync(message, limit).ConfigureAwait(false);
+            await answering.WriteAsync(message, limit).ConfigureAwait(false);
+            _ = await answering.ReadAsync(message, limit).ConfigureAwait(false);
+        }
+    }
+
+    private static NamedPipeServerStream Listen(string name) =>
+        new(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 }
