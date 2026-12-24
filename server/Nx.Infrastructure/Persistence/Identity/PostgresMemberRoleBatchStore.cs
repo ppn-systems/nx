@@ -67,8 +67,8 @@ public sealed class PostgresMemberRoleBatchStore : IMemberRoleBatchStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            Dictionary<Guid, List<MemberAssignedRole>> byMember = [];
-            List<OrganizationRoleDefinition> catalog = [];
+            Dictionary<Guid, List<MemberAssignedRole>> byMember;
+            List<OrganizationRoleDefinition> catalog;
 
             // Each statement of the batch takes its own snapshot, so the reads see what was committed when the lock was granted.
             NpgsqlBatch batch = new(db.Connection, db.Transaction);
@@ -77,41 +77,13 @@ public sealed class PostgresMemberRoleBatchStore : IMemberRoleBatchStore
                 NpgsqlBatchCommand lockCmd = new(OrganizationRoleSql.LockPermissionWrites);
                 _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
                 batch.BatchCommands.Add(lockCmd);
-
-                NpgsqlBatchCommand assignmentsCmd = new(OrganizationRoleSql.ListMemberRoleAssignmentsForMembers);
-                _ = assignmentsCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = assignmentsCmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, ids);
-                batch.BatchCommands.Add(assignmentsCmd);
-
-                NpgsqlBatchCommand catalogCmd = new(OrganizationRoleSql.ListOrganizationRoles);
-                _ = catalogCmd.Parameters.AddWithValue(organizationId.Value);
-                batch.BatchCommands.Add(catalogCmd);
+                MemberRoleReads.AddTo(batch, organizationId.Value, ids);
 
                 NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        OrganizationRoleDefinition role = await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false);
-                        DateTimeOffset? expiresAt = await reader.IsDBNullAsync(11, ct).ConfigureAwait(false)
-                            ? null
-                            : await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false);
-                        Guid memberId = reader.GetGuid(12);
-                        if (!byMember.TryGetValue(memberId, out List<MemberAssignedRole>? list))
-                        {
-                            list = [];
-                            byMember[memberId] = list;
-                        }
-
-                        list.Add(new MemberAssignedRole(role, expiresAt));
-                    }
-
-                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        catalog.Add(await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false));
-                    }
+                    (byMember, catalog) = await MemberRoleReads.ReadAsync(reader, ct).ConfigureAwait(false);
                 }
             }
 
