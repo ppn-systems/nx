@@ -68,6 +68,36 @@ public sealed class MessengerConnectorOptionsTests
     }
 
     [Fact]
+    public void SweepInterval_Unset_Is30Seconds()
+        => Assert.Equal(TimeSpan.FromSeconds(30), Load(Valid()).SweepInterval);
+
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("120", 120)]
+    public void SweepInterval_AtALimit_IsAccepted(string value, int seconds)
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_MESSENGER_SWEEP_SECONDS"] = value;
+
+        Assert.Equal(TimeSpan.FromSeconds(seconds), Load(values).SweepInterval);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("121")]
+    [InlineData("-1")]
+    [InlineData("abc")]
+    public void SweepInterval_OutsideTheRange_ThrowsNamingTheVariableAndBothLimits(string value)
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_MESSENGER_SWEEP_SECONDS"] = value;
+
+        MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+
+        Assert.Equal("Environment variable NX_MESSENGER_SWEEP_SECONDS must be an integer between 1 and 120.", ex.Message);
+    }
+
+    [Fact]
     public void Load_IgnoresLegacyPageTokensListVariable()
     {
         Dictionary<string, string> values = Valid();
