@@ -80,6 +80,11 @@ public sealed partial class SocketWorkspaceSession
 
     private void OnConversationPush(ConversationSnapshot push)
     {
+        if (this.IsCustomerAccessWithheld)
+        {
+            return;
+        }
+
         OmnichannelPushMapper.ConversationPushResult result = _channelPush.MapConversation(push);
         _ = _channelRoomStore.PersistAsync(result.Room);
         _channelRoomStore.RaiseRoomChanged(result.Room);

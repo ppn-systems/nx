@@ -26,6 +26,7 @@ internal sealed class ChannelRoomStore
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, Tally> _tallies = [];
     private long _pushCount;
+    private bool _closed;
 
     /// <summary>Initializes a new store; the caller keeps ownership of <paramref name="store"/> and disposes it.</summary>
     public ChannelRoomStore(ILocalWorkspaceStore store)
@@ -58,6 +59,11 @@ internal sealed class ChannelRoomStore
     {
         lock (_gate)
         {
+            if (_closed)
+            {
+                return [];
+            }
+
             HashSet<Guid> kept = [.. listed.Select(static r => r.RoomId), .. carried.Select(static r => r.RoomId)];
             foreach (Guid gone in _rooms.Keys.Where(id => !kept.Contains(id)).ToArray())
             {
@@ -175,6 +181,26 @@ internal sealed class ChannelRoomStore
         }
     }
 
+    /// <summary>Forgets every room and takes none in until <see cref="Open"/>.</summary>
+    internal void Close()
+    {
+        lock (_gate)
+        {
+            _closed = true;
+            _rooms.Clear();
+            _tallies.Clear();
+        }
+    }
+
+    /// <summary>Takes rooms in again.</summary>
+    internal void Open()
+    {
+        lock (_gate)
+        {
+            _closed = false;
+        }
+    }
+
     /// <summary>Forgets every room.</summary>
     internal void Clear()
     {
@@ -287,7 +313,11 @@ internal sealed class ChannelRoomStore
     private ConversationRoomItem Write(ConversationRoomItem room, Tally tally)
     {
         ConversationRoomItem next = room with { UnreadCount = tally.Unread, LastReadSeq = tally.ReadSeq };
-        _rooms[next.RoomId] = next;
+        if (!_closed)
+        {
+            _rooms[next.RoomId] = next;
+        }
+
         return next;
     }
 
