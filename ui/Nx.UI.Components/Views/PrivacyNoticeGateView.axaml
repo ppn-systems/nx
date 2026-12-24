@@ -1,10 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.PrivacyNoticeGateView"
              x:DataType="shell:PrivacyNoticeGateViewModel"
-             IsVisible="{Binding IsBlocking}">
-    <!-- Full-window blocking privacy notice. No close button; Escape is swallowed in code-behind. -->
+             IsVisible="{Binding IsBlocking}"
+             behaviors:DialogBehavior.IsDialog="True">
+    <!-- Full-window blocking privacy notice. No close button, and no close command for Escape. -->
     <Border Background="{DynamicResource Nx.Surface}">
         <Border MaxWidth="560"
                 Margin="16"

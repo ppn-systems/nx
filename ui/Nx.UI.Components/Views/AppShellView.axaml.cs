@@ -2,10 +2,13 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.UI.Components.Views;
@@ -33,8 +36,15 @@ public sealed partial class AppShellView : UserControl
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
         this.AddHandler(PointerPressedEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
         this.AddHandler(PointerMovedEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
-        this.AddHandler(KeyDownEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
+        this.AddHandler(KeyDownEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+        DialogBehavior.SetFocusFallback(this, this.ComposerOfWideLayout);
     }
+
+    // Where the focus goes when what had it before a dialog is gone. A narrow layout would raise the soft keyboard.
+    private TextBox? ComposerOfWideLayout()
+        => _shell is { IsCompactLayout: false }
+            ? this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(static input => input.Name == "ComposerInput")
+            : null;
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {

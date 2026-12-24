@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
@@ -74,7 +75,7 @@
         <Border DataContext="{Binding ActiveWorkspace.ConversationList.ActiveLabels}"
                 x:DataType="conversations:ConversationLabelManagerViewModel"
                 IsVisible="{Binding IsModalOpen, FallbackValue=False}"
-                Background="{DynamicResource Nx.BackdropScrim}">
+                Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseModalCommand}" behaviors:DialogBehavior.Confirm="{Binding SaveLabelCommand}">
             <views:ManageLabelsModalView />
         </Border>
 

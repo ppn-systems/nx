@@ -88,6 +88,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
             if (room.RoomId == _room.ActiveRoomId)
             {
                 _room.ApplyMarkers(room);
+                _customerInfo.FollowPushedCustomer(room);
                 if (!_customerInfo.IsEditingCustomerInfo)
                 {
                     _room.ActiveRoomTitle = room.Title;
@@ -116,6 +117,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
                 return;
             }
 
+            _closer.ForgetReadRefusal(roomId);
             _cache.RemoveRoom(roomId);
             if (_room.ActiveRoomId == roomId)
             {

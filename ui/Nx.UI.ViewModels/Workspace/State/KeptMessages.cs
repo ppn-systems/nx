@@ -24,7 +24,10 @@ internal sealed class KeptMessages
     private readonly HashSet<Guid> _inFlight = [];
     private readonly HashSet<Guid> _arrived = [];
 
-    /// <summary>The largest file of a kept message that is written to disk; a larger one stays in memory only.</summary>
+    /// <summary>
+    /// The largest file of a kept message that is written to disk. A larger one stays in memory only, and the disk
+    /// keeps its text alone.
+    /// </summary>
     public const long MaxPersistedFileBytes = 10L * 1024 * 1024;
 
     /// <summary>The most file bytes of all kept messages together that are written to disk.</summary>
@@ -191,7 +194,7 @@ internal sealed class KeptMessages
     }
 
     /// <summary>The held messages of disappearing rooms whose time is up: each ends when the stored one would.</summary>
-    /// <remarks>One whose first send is running is not among them: its time starts to count when that ends.</remarks>
+    /// <remarks>Its time counts from the press. One whose first send is running is not among them until that ends.</remarks>
     public IReadOnlyList<KeptMessage> Expired()
         => _kept.FindAll(k => this.HasExpired(k) && !_inFlight.Contains(k.Message.ClientMessageId));
 
@@ -216,12 +219,32 @@ internal sealed class KeptMessages
 
         if (size > MaxPersistedFileBytes || (size > 0 && others + size > MaxPersistedTotalBytes))
         {
+            if (!string.IsNullOrWhiteSpace(entry.Message.Body))
+            {
+                _persisted[clientMessageId] = 0;
+                this.Held?.Invoke(TextAlone(entry));
+            }
+
             return;
         }
 
         _persisted[clientMessageId] = size;
         this.Held?.Invoke(entry.Message.File is null ? entry : WithImageBytes(entry, null));
     }
+
+    // Read back after a restart, this can be copied or removed and never sent: it is not the message the member sent.
+    private static KeptMessage TextAlone(KeptMessage entry)
+        => entry with
+        {
+            Message = entry.Message with { File = null, Preview = null },
+            Row = entry.Row with
+            {
+                Attachment = null,
+                DeliveryState = MessageDeliveryState.Failed,
+                IsRefusalTransient = false,
+                FailureReason = MessageFailureReason.None,
+            },
+        };
 
     private static KeptMessage WithImageBytes(KeptMessage entry, byte[]? data)
     {

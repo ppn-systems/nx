@@ -94,9 +94,8 @@ public sealed partial class WorkspaceView : UserControl
     {
         if (_shell is null
             || _settings is null
-            || _settings.IsOpen
-            || _shell.IsWorkspaceLocked
-            || _shell.IsShowingChooseServer)
+            || _shell.IsShowingChooseServer
+            || DialogBehavior.HasOpenDialog(this))
         {
             return;
         }

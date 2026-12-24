@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
@@ -30,6 +31,7 @@ internal sealed class MessageForwarder : IDisposable
     private readonly LocalizationService _loc;
     private readonly ActionNotice _notice;
     private readonly IUIDispatcher _dispatcher;
+    private readonly ComposerSender.TakenRooms _taken;
     private ITimer? _expiry;
 
     public MessageForwarder(
@@ -52,6 +54,7 @@ internal sealed class MessageForwarder : IDisposable
         _loc = loc;
         _notice = notice;
         _dispatcher = dispatcher;
+        _taken = new ComposerSender.TakenRooms(session, cache);
         this.Modal = new ShareMessageModalViewModel(loc, this.ForwardAsync);
     }
 
@@ -123,6 +126,7 @@ internal sealed class MessageForwarder : IDisposable
 
     public void Dispose()
     {
+        _taken.Detach();
         _expiry?.Dispose();
         _expiry = null;
     }
@@ -171,9 +175,16 @@ internal sealed class MessageForwarder : IDisposable
             return;
         }
 
+        // Noted for every target before the first send: one can be taken away, and given back, before its turn.
+        ComposerSender.TakenRooms.Since[] since = [.. targetRoomIds.Select(_taken.Now)];
         bool started = false;
         for (int i = 0; i < targetRoomIds.Count; i++)
         {
+            if (_taken.Has(since[i], isHeld: false))
+            {
+                continue;
+            }
+
             // Asked before every target: each send is an await, and the message can change during it.
             if (_room.IsRoomSharingBlocked(sourceMessage.RoomId))
             {
@@ -205,7 +216,7 @@ internal sealed class MessageForwarder : IDisposable
             bool held = false;
             if (attachment is not null && sourceIsInternal && targetIsInternal)
             {
-                held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), caption) { Forwarded = attachment }, held).ConfigureAwait(true);
+                held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), caption) { Forwarded = attachment }, held, since[i]).ConfigureAwait(true);
             }
             else
             {
@@ -213,13 +224,13 @@ internal sealed class MessageForwarder : IDisposable
                 string forwardedBody = ForwardedText(current);
                 if (forwardedBody.Length > 0)
                 {
-                    held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), forwardedBody), held).ConfigureAwait(true);
+                    held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), forwardedBody), held, since[i]).ConfigureAwait(true);
                 }
             }
 
             if (description.Length > 0)
             {
-                _ = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), description), held).ConfigureAwait(true);
+                _ = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), description), held, since[i]).ConfigureAwait(true);
             }
         }
     }
@@ -289,11 +300,22 @@ internal sealed class MessageForwarder : IDisposable
     }
 
     // A message that follows one held on this device is held unsent too. True when this one is held.
-    private async Task<bool> SendAsync(OutgoingMessage message, bool hold)
+    private async Task<bool> SendAsync(OutgoingMessage message, bool hold, ComposerSender.TakenRooms.Since since)
     {
+        // Neither sent to a target that was taken away, nor its answer put back into it.
+        if (_taken.Has(since, isHeld: false))
+        {
+            return hold;
+        }
+
         ChatMessageItem result = hold
             ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true }
             : await message.SendAsync(_session, _time).ConfigureAwait(true);
+        if (_taken.Has(since, isHeld: false))
+        {
+            return hold;
+        }
+
         ChatMessageItem? row = _cache.Settle(message, result);
         if (row is null)
         {

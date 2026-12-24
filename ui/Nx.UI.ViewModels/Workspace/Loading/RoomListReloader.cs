@@ -92,6 +92,12 @@ internal sealed class RoomListReloader : IDisposable
     // An overseen room is never in the member's own list, so no list can say it is gone. The viewer can still show one.
     private IReadOnlyList<ConversationRoomItem> WithOverseenRoom(IReadOnlyList<ConversationRoomItem> rooms)
     {
+        // A list asked for before the right was lost can answer after it.
+        if (_session is ICustomerAccessWorkspaceSession { IsCustomerAccessWithheld: true })
+        {
+            rooms = [.. rooms.Where(static r => r.Section != WorkspaceSection.Omnichannel)];
+        }
+
         Guid viewed = _timeline.PhotoViewer.IsOpen ? _timeline.PhotoViewerRoomId : Guid.Empty;
         foreach (Guid roomId in (ReadOnlySpan<Guid>)[_room.ActiveRoomId, viewed])
         {

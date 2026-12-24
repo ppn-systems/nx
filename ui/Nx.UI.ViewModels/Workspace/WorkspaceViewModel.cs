@@ -58,6 +58,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomSessionEvents _roomEvents;
     private readonly OmnichannelSessionEvents _omnichannelEvents;
     private readonly CatalogSessionEvents _catalogEvents;
+    private readonly CustomerAccessSessionEvents _customerAccessEvents;
     private readonly SectionSwitcher _sections;
     private readonly WorkspaceRefresher _refresher;
 
@@ -272,6 +273,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
         _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
+        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync);
         _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener);
         _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
         _connection = new WorkspaceConnection(
@@ -398,6 +400,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public Task SelectRoomAsync(Guid roomId, CancellationToken ct = default)
         => _opener.SelectAsync(roomId, false, ct);
 
+    /// <summary>Keeps what the composer holds; ends when the drafts written so far are stored.</summary>
+    internal Task StoreDraftAsync() => this.MessageComposer.Drafts.StoreActive();
+
     /// <summary>Changes the signed-in member's own password on the active session.</summary>
     public Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
@@ -427,6 +432,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _roomEvents.Dispose();
         _omnichannelEvents.Dispose();
         _catalogEvents.Dispose();
+        _customerAccessEvents.Dispose();
         _sections.Dispose();
         _refresher.Dispose();
         this.Room.Presence.Dispose();
