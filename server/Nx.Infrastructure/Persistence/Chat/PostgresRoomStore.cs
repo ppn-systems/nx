@@ -57,18 +57,34 @@ public sealed class PostgresRoomStore : IRoomStore
     }
 
     /// <inheritdoc />
-    public async Task<RoomMemberRecord?> GetRoomMemberAsync(
+    public Task<RoomMemberRecord?> GetRoomMemberAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
         CancellationToken ct = default)
+        => this.ReadRoomMemberAsync(RoomMembershipSql.GetRoomMember, organizationId, roomId, memberId, ct);
+
+    /// <inheritdoc />
+    public Task<RoomMemberRecord?> GetLiveRoomMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default)
+        => this.ReadRoomMemberAsync(RoomMembershipSql.GetLiveRoomMember, organizationId, roomId, memberId, ct);
+
+    private async Task<RoomMemberRecord?> ReadRoomMemberAsync(
+        string sql,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
             .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.GetRoomMember);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
             _ = first.Parameters.AddWithValue(organizationId.Value);
             _ = first.Parameters.AddWithValue(roomId.Value);
             _ = first.Parameters.AddWithValue(memberId.Value);
@@ -337,15 +353,15 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            (long lastSeq, int metaVer, bool isClosed)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
+            (long lastSeq, int metaVer, bool takesNoNewcomer)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
                 .ConfigureAwait(false);
             if (locked is null)
             {
                 return (false, 0, RoomInvitationId.Empty);
             }
 
-            // Read under the lock: a close that committed after the service looked still keeps the newcomer out.
-            if (locked.Value.isClosed)
+            // Read under the lock: a close or deletion that committed after the service looked still keeps the newcomer out.
+            if (locked.Value.takesNoNewcomer)
             {
                 return (false, locked.Value.metaVer, RoomInvitationId.Empty);
             }
@@ -399,14 +415,14 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            (long lastSeq, int _, bool isClosed)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
+            (long lastSeq, int _, bool takesNoNewcomer)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
                 .ConfigureAwait(false);
             if (locked is null)
             {
                 return ([], []);
             }
 
-            if (locked.Value.isClosed)
+            if (locked.Value.takesNoNewcomer)
             {
                 return ([], []);
             }

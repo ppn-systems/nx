@@ -129,7 +129,7 @@ internal sealed class MessageAttachmentResolver
             context.OrganizationId,
             referenced,
             command.RoomId,
-            sourceRoom is not null,
+            sourceRoom is { ArchivedAt: null },
             sourceMembership is not null,
             sourceRoom?.IsSharingBlocked ?? false,
             referencedByMessage));

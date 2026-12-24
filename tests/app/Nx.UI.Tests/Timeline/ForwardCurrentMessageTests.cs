@@ -18,6 +18,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -25,6 +26,10 @@ using Xunit;
 namespace Nx.UI.Tests.Timeline;
 
 /// <summary>Forwarding sends the message as the client holds it when it goes out, not as it was when the dialog opened.</summary>
+/// <remarks>
+/// A test that moves the clock runs on one thread: the timeline's sweep, posted from background work, then waits for the
+/// test to await, so an ended row is still on the screen when the member acts on it.
+/// </remarks>
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
@@ -82,7 +87,7 @@ public sealed class ForwardCurrentMessageTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ExpiredWhileOpen_ClosesTheDialogAndSendsNothing()
     {
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
@@ -101,7 +106,7 @@ public sealed class ForwardCurrentMessageTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task OwnDisappearingMessageWithoutAToldEnd_EndsByTheRoomSettingWhileOpen()
     {
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
@@ -119,7 +124,7 @@ public sealed class ForwardCurrentMessageTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task OwnDisappearingMessageAlreadyEnded_OpensNoDialogAndSendsNothingToTheCustomer()
     {
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
@@ -451,7 +456,8 @@ public sealed class ForwardCurrentMessageTests
             _ = session.HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             FakeTimeProvider time = new(s_now);
             LocalizationService loc = new();
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, Substitute.For<IFilePickerService>(), time);
+            IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new SynchronousUIDispatcher() : new SingleThreadUIDispatcher();
+            WorkspaceViewModel vm = new(session, dispatcher, loc, Substitute.For<IFilePickerService>(), time);
             await vm.InitializeAsync().ConfigureAwait(true);
             await vm.SelectRoomAsync(s_source).ConfigureAwait(true);
             vm.MessageTimeline.UpdateScrollAtBottom(false);

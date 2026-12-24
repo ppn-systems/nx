@@ -197,7 +197,7 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
         await using (session.ConfigureAwait(false))
         {
             {
-                NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.GetRoomMember);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationLabelSql.FindLabelableRoomMember);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(roomId.Value);
                 _ = first.Parameters.AddWithValue(memberId.Value);

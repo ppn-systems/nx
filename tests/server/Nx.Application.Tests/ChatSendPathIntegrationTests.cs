@@ -788,7 +788,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         SendMessageResult archivedResult = await service.SendMessageAsync(
             _db.Context(organization, bob),
             new SendMessageCommand { RoomId = archived, ClientMessageId = Guid.CreateVersion7(), Body = "x" }).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Forbidden, archivedResult.Status);
+        Assert.Equal(OpStatus.NotFound, archivedResult.Status);
 
         RoomId dm = await _db.OpenDirectAsync(organization, alice, bob).ConfigureAwait(true);
         await new PostgresDirectMessagePolicyStore(_db.Runtime).SetAllowStrangerMessagesAsync(organization, bob, false).ConfigureAwait(true);

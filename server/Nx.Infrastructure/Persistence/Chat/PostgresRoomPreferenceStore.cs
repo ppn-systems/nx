@@ -96,7 +96,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand lockMember = session.CreateFirstCommand(RoomPreferenceSql.LockRoomMember);
+            NpgsqlBatchCommand lockMember = session.CreateFirstCommand(RoomPreferenceSql.LockMemberOfLiveRoom);
             _ = lockMember.Parameters.AddWithValue(organizationId.Value);
             _ = lockMember.Parameters.AddWithValue(roomId.Value);
             _ = lockMember.Parameters.AddWithValue(memberId.Value);
@@ -145,7 +145,7 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
             _ = lockMessage.Parameters.AddWithValue(organizationId.Value);
             _ = lockMessage.Parameters.AddWithValue(roomId.Value);
             _ = lockMessage.Parameters.AddWithValue(messageId.Value);
-            NpgsqlBatchCommand lockMember = session.AddToFirstBatch(RoomPreferenceSql.LockRoomMember);
+            NpgsqlBatchCommand lockMember = session.AddToFirstBatch(RoomPreferenceSql.LockMemberOfLiveRoom);
             _ = lockMember.Parameters.AddWithValue(organizationId.Value);
             _ = lockMember.Parameters.AddWithValue(roomId.Value);
             _ = lockMember.Parameters.AddWithValue(memberId.Value);

@@ -274,6 +274,9 @@ public sealed class RoomAccessLookupCountTests
             return _inner.GetRoomActorAsync(organizationId, roomId, memberId, ct);
         }
 
+        public Task<RoomMemberRecord?> GetLiveRoomMemberAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
+            => _inner.GetLiveRoomMemberAsync(organizationId, roomId, memberId, ct);
+
         public Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct = default)
             => _inner.ListRoomMembersAsync(organizationId, roomId, ct);
 
