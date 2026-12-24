@@ -463,8 +463,9 @@ public sealed class RestoreEveryAccountShellTests
             Assert.Null(shell.ActiveAccountAvatarBytes);
             isConnected = true;
 
+            // Another account's connection asks for nothing.
             b.Probe.ChangeState(WorkspaceConnectionState.Connected);
-            Assert.Null(shell.ActiveAccountAvatarBytes);
+            _ = b.Probe.Session.DidNotReceiveWithAnyArgs().GetMemberProfileAsync(default);
             a.Probe.ChangeState(WorkspaceConnectionState.Connected);
 
             Assert.Equal(picture, shell.ActiveAccountAvatarBytes);
