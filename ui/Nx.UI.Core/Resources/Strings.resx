@@ -2802,4 +2802,46 @@
   <data name="RequiredPasswordSignOut" xml:space="preserve">
     <value>Đăng xuất</value>
   </data>
+  <data name="SettingsDevicesHeader" xml:space="preserve">
+    <value>Thiết bị đang đăng nhập</value>
+  </data>
+  <data name="SettingsDevicesKeepNote" xml:space="preserve">
+    <value>Tin nhắn đã lưu trên thiết bị kia vẫn còn ở đó cho đến khi ứng dụng bị gỡ hoặc dữ liệu ứng dụng bị xóa.</value>
+  </data>
+  <data name="SettingsDeviceThis" xml:space="preserve">
+    <value>Thiết bị này</value>
+  </data>
+  <data name="SettingsDeviceUnnamed" xml:space="preserve">
+    <value>Thiết bị không tên</value>
+  </data>
+  <data name="SettingsDeviceSignedInFormat" xml:space="preserve">
+    <value>Đăng nhập ngày {0}</value>
+  </data>
+  <data name="SettingsDeviceLastActiveFormat" xml:space="preserve">
+    <value>Hoạt động gần nhất ngày {0}</value>
+  </data>
+  <data name="SettingsDeviceSignOut" xml:space="preserve">
+    <value>Đăng xuất</value>
+  </data>
+  <data name="SettingsDeviceConfirm" xml:space="preserve">
+    <value>Đăng xuất thiết bị này khỏi tài khoản?</value>
+  </data>
+  <data name="SettingsDeviceSignOutFailed" xml:space="preserve">
+    <value>Chưa đăng xuất được. Kiểm tra kết nối rồi thử lại.</value>
+  </data>
+  <data name="SettingsDevicesSignOutOthers" xml:space="preserve">
+    <value>Đăng xuất mọi thiết bị khác</value>
+  </data>
+  <data name="SettingsDevicesConfirmOthers" xml:space="preserve">
+    <value>Đăng xuất tất cả thiết bị khác?</value>
+  </data>
+  <data name="SettingsDevicesLoading" xml:space="preserve">
+    <value>Đang tải danh sách thiết bị…</value>
+  </data>
+  <data name="SettingsDevicesLoadFailed" xml:space="preserve">
+    <value>Không tải được danh sách thiết bị.</value>
+  </data>
+  <data name="SettingsDevicesRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
 </root>

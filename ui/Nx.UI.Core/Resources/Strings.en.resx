@@ -2802,4 +2802,46 @@
   <data name="RequiredPasswordSignOut" xml:space="preserve">
     <value>Sign out</value>
   </data>
+  <data name="SettingsDevicesHeader" xml:space="preserve">
+    <value>Signed-in devices</value>
+  </data>
+  <data name="SettingsDevicesKeepNote" xml:space="preserve">
+    <value>Messages already stored on the other device stay there until the app is removed or its data is cleared.</value>
+  </data>
+  <data name="SettingsDeviceThis" xml:space="preserve">
+    <value>This device</value>
+  </data>
+  <data name="SettingsDeviceUnnamed" xml:space="preserve">
+    <value>Unnamed device</value>
+  </data>
+  <data name="SettingsDeviceSignedInFormat" xml:space="preserve">
+    <value>Signed in on {0}</value>
+  </data>
+  <data name="SettingsDeviceLastActiveFormat" xml:space="preserve">
+    <value>Last active on {0}</value>
+  </data>
+  <data name="SettingsDeviceSignOut" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="SettingsDeviceConfirm" xml:space="preserve">
+    <value>Sign this device out of the account?</value>
+  </data>
+  <data name="SettingsDeviceSignOutFailed" xml:space="preserve">
+    <value>Could not sign it out. Check the connection and try again.</value>
+  </data>
+  <data name="SettingsDevicesSignOutOthers" xml:space="preserve">
+    <value>Sign out all other devices</value>
+  </data>
+  <data name="SettingsDevicesConfirmOthers" xml:space="preserve">
+    <value>Sign out every other device?</value>
+  </data>
+  <data name="SettingsDevicesLoading" xml:space="preserve">
+    <value>Loading devices…</value>
+  </data>
+  <data name="SettingsDevicesLoadFailed" xml:space="preserve">
+    <value>The devices could not be loaded.</value>
+  </data>
+  <data name="SettingsDevicesRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
 </root>
