@@ -336,6 +336,32 @@ public sealed class CustomerUnreadTests
         }
     }
 
+    [SingleThreadTheory]
+    [InlineData(OpStatus.NotFound)]
+    [InlineData(OpStatus.Forbidden)]
+    public async Task ACustomerPositionRefusedForGood_IsNotSentAgain_AndTheNextMessageIs(OpStatus refusal)
+    {
+        Workspace w = await Workspace.StartAsync(Conversation(5, 4, 1)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            _ = w.Harness.Socket.Conversations.MarkConversationReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(refusal));
+
+            await w.OpenRoomAsync().ConfigureAwait(true);
+            Assert.Equal(1, w.RowUnread);
+            w.Time.Advance(TimeSpan.FromSeconds(6));
+            w.LeaveRoom();
+            await w.OpenRoomAsync().ConfigureAwait(true);
+            w.Time.Advance(TimeSpan.FromSeconds(6));
+
+            _ = await w.Harness.Socket.Conversations.Received(1).MarkConversationReadAsync(s_room, Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(1, w.RowUnread);
+
+            w.Arrive(6, conversationFirst: false);
+            _ = await w.Harness.Socket.Conversations.Received(1).MarkConversationReadAsync(s_room, 6, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
     [SingleThreadFact]
     public async Task AConversationOpenedWithUnreadWhoseMarkFailed_StaysUnread()
     {

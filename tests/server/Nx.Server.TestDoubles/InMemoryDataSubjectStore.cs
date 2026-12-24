@@ -25,6 +25,11 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportPollVote Row)> _pollVotes = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportPoll Row)> _createdPolls = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportAnnouncementReceipt Row)> _announcementReceipts = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportBoardItem Row)> _boardItems = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportFriendRequest Row)> _friendRequests = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportConversationLabel Row)> _conversationLabels = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportReaction Row)> _reactions = [];
+    private readonly List<string> _writtenSectionReads = [];
     private readonly List<DataSubjectRequest> _requests = [];
     private readonly List<AuditLogEntry> _audits = [];
     private readonly HashSet<(OrganizationId Organization, Guid Id)> _erasedMembers = [];
@@ -663,6 +668,101 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         {
             return Task.FromResult<IReadOnlyList<DataSubjectExportPoll>>(
                 [.. _createdPolls.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+        }
+    }
+
+    /// <summary>Gets or sets the list handed out as the reactions, as it is, so that a test can watch it being read.</summary>
+    public IReadOnlyList<DataSubjectExportReaction>? ReactionsAsGiven { get; set; }
+
+    /// <summary>Gets which of the four lists of the member's own writing were read, by manifest section name.</summary>
+    public IReadOnlyList<string> WrittenSectionReads
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _writtenSectionReads];
+            }
+        }
+    }
+
+    /// <summary>Seeds a board item the member created.</summary>
+    public void SeedBoardItem(OrganizationId organizationId, MemberId memberId, DataSubjectExportBoardItem item)
+    {
+        lock (_gate)
+        {
+            _boardItems.Add((organizationId, memberId.Value, item));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportBoardItem>> ListExportBoardItemsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _writtenSectionReads.Add("boardItems");
+            return Task.FromResult<IReadOnlyList<DataSubjectExportBoardItem>>(
+                [.. _boardItems.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+        }
+    }
+
+    /// <summary>Seeds a friend request of the member.</summary>
+    public void SeedFriendRequest(OrganizationId organizationId, MemberId memberId, DataSubjectExportFriendRequest request)
+    {
+        lock (_gate)
+        {
+            _friendRequests.Add((organizationId, memberId.Value, request));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportFriendRequest>> ListExportFriendRequestsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _writtenSectionReads.Add("friendRequests");
+            return Task.FromResult<IReadOnlyList<DataSubjectExportFriendRequest>>(
+                [.. _friendRequests.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+        }
+    }
+
+    /// <summary>Seeds a conversation label of the member.</summary>
+    public void SeedConversationLabel(OrganizationId organizationId, MemberId memberId, DataSubjectExportConversationLabel label)
+    {
+        lock (_gate)
+        {
+            _conversationLabels.Add((organizationId, memberId.Value, label));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportConversationLabel>> ListExportConversationLabelsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _writtenSectionReads.Add("conversationLabels");
+            return Task.FromResult<IReadOnlyList<DataSubjectExportConversationLabel>>(
+                [.. _conversationLabels.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+        }
+    }
+
+    /// <summary>Seeds a reaction of the member.</summary>
+    public void SeedReaction(OrganizationId organizationId, MemberId memberId, DataSubjectExportReaction reaction)
+    {
+        lock (_gate)
+        {
+            _reactions.Add((organizationId, memberId.Value, reaction));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportReaction>> ListExportReactionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _writtenSectionReads.Add("reactions");
+            return Task.FromResult<IReadOnlyList<DataSubjectExportReaction>>(
+                this.ReactionsAsGiven ?? [.. _reactions.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
         }
     }
 

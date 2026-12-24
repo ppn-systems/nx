@@ -45,6 +45,9 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
         PushRegistrationHost.TokenSource = IosApnsTokenSource.Instance;
         ContentProtectionHost.Service = IosContentProtectionService.Instance;
         PhoneFileHandoffHost.Handoff = new IosFileHandoff(() => this.Window?.RootViewController);
+        // The session list names the device by its kind and system, never by UIDevice.Name, which can hold the owner's name.
+        UIDevice device = UIDevice.CurrentDevice;
+        PhoneDeviceNameHost.Name = PhoneDeviceName.ForIos(device.Model, device.SystemName, device.SystemVersion);
         // Set before the launch ends, or the tap that started the app is not delivered.
         UNUserNotificationCenter.Current.Delegate = PushTapDelegate.Instance;
         RequestNotificationAuthorization(UIApplication.SharedApplication);

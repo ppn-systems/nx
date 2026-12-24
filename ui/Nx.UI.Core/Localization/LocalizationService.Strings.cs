@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.UI.Core.Models;
+
 namespace Nx.UI.Core.Localization;
 
 public sealed partial class LocalizationService
@@ -1631,6 +1633,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>AttachmentUnreadable</c>.</summary>
     public string AttachmentUnreadable => this.Get(nameof(this.AttachmentUnreadable));
 
+    /// <summary>Localized string <c>AttachmentEmpty</c>.</summary>
+    public string AttachmentEmpty => this.Get(nameof(this.AttachmentEmpty));
+
+    /// <summary>Localized string <c>AttachmentAddLimit</c>, with the limits of one add filled in.</summary>
+    public string AttachmentAddLimit => this.Format(nameof(this.AttachmentAddLimit), AttachmentBatch.MaxFiles, AttachmentBatch.MaxBytes / (1024 * 1024));
+
     /// <summary>Localized string <c>AttachmentVideoOpening</c>.</summary>
     public string AttachmentVideoOpening => this.Get(nameof(this.AttachmentVideoOpening));
 
@@ -1849,6 +1857,9 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>SidebarSearchMessagesHeader</c>.</summary>
     public string SidebarSearchMessagesHeader => this.Get(nameof(this.SidebarSearchMessagesHeader));
+
+    /// <summary>Localized string <c>SidebarSearchCustomerNotSearched</c>.</summary>
+    public string SidebarSearchCustomerNotSearched => this.Get(nameof(this.SidebarSearchCustomerNotSearched));
 
     /// <summary>Localized string <c>SidebarSearchNoMessages</c>.</summary>
     public string SidebarSearchNoMessages => this.Get(nameof(this.SidebarSearchNoMessages));
@@ -2245,4 +2256,40 @@ public sealed partial class LocalizationService
 
     /// <summary>Sign-out button of the temporary password screen.</summary>
     public string RequiredPasswordSignOut => this.Get(nameof(this.RequiredPasswordSignOut));
+
+    /// <summary>Title of the signed-in devices card.</summary>
+    public string SettingsDevicesHeader => this.Get(nameof(this.SettingsDevicesHeader));
+
+    /// <summary>Says that signing a device out keeps what is stored there.</summary>
+    public string SettingsDevicesKeepNote => this.Get(nameof(this.SettingsDevicesKeepNote));
+
+    /// <summary>Badge of the device in hand.</summary>
+    public string SettingsDeviceThis => this.Get(nameof(this.SettingsDeviceThis));
+
+    /// <summary>Stands for a device that gave no name.</summary>
+    public string SettingsDeviceUnnamed => this.Get(nameof(this.SettingsDeviceUnnamed));
+
+    /// <summary>Button that signs one device out.</summary>
+    public string SettingsDeviceSignOut => this.Get(nameof(this.SettingsDeviceSignOut));
+
+    /// <summary>Question before one device is signed out.</summary>
+    public string SettingsDeviceConfirm => this.Get(nameof(this.SettingsDeviceConfirm));
+
+    /// <summary>A device could not be signed out.</summary>
+    public string SettingsDeviceSignOutFailed => this.Get(nameof(this.SettingsDeviceSignOutFailed));
+
+    /// <summary>Button that signs every other device out.</summary>
+    public string SettingsDevicesSignOutOthers => this.Get(nameof(this.SettingsDevicesSignOutOthers));
+
+    /// <summary>Question before every other device is signed out.</summary>
+    public string SettingsDevicesConfirmOthers => this.Get(nameof(this.SettingsDevicesConfirmOthers));
+
+    /// <summary>Shown while the devices are asked for.</summary>
+    public string SettingsDevicesLoading => this.Get(nameof(this.SettingsDevicesLoading));
+
+    /// <summary>The devices could not be asked for.</summary>
+    public string SettingsDevicesLoadFailed => this.Get(nameof(this.SettingsDevicesLoadFailed));
+
+    /// <summary>Asks for the devices again.</summary>
+    public string SettingsDevicesRetry => this.Get(nameof(this.SettingsDevicesRetry));
 }

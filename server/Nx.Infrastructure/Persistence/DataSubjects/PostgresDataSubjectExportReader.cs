@@ -125,6 +125,79 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
             ct);
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportBoardItem>> ListExportBoardItemsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportBoardItems,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(memberId.Value);
+            },
+            static r => new DataSubjectExportBoardItem(
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetInt16(2),
+                r.GetString(3),
+                r.GetString(4),
+                r.IsDBNull(5) ? null : r.GetFieldValue<DateTimeOffset>(5),
+                r.GetBoolean(6),
+                r.GetFieldValue<DateTimeOffset>(7),
+                r.GetFieldValue<DateTimeOffset>(8)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportFriendRequest>> ListExportFriendRequestsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportFriendRequests,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(memberId.Value);
+            },
+            static r => new DataSubjectExportFriendRequest(
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetBoolean(2),
+                r.IsDBNull(3) ? null : r.GetString(3),
+                r.IsDBNull(4) ? null : r.GetString(4),
+                r.GetInt16(5),
+                r.GetFieldValue<DateTimeOffset>(6),
+                r.GetFieldValue<DateTimeOffset>(7)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportConversationLabel>> ListExportConversationLabelsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportConversationLabels,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(memberId.Value);
+            },
+            static r => new DataSubjectExportConversationLabel(r.GetGuid(0), r.GetString(1), r.GetInt16(2), r.GetInt32(3), r.GetFieldValue<DateTimeOffset>(4)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportReaction>> ListExportReactionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportReactions,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(memberId.Value);
+            },
+            static r => new DataSubjectExportReaction(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetFieldValue<DateTimeOffset>(3)),
+            ct);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportQuickReply>> ListExportQuickRepliesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         => DataSubjectRows.ReadRowsAsync(
             _dataSource,

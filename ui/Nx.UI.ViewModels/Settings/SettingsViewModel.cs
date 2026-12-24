@@ -87,6 +87,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial AnnouncementsViewModel? Announcements { get; set; }
 
+    /// <summary>The shown account's signed-in devices; set by the shell.</summary>
+    [ObservableProperty]
+    public partial DeviceSessionsViewModel? DeviceSessions { get; set; }
+
     /// <summary>Raised when the member flips "messages from strangers", with the chosen value.</summary>
     internal event Action<bool>? StrangerMessagesChosen;
 
@@ -377,6 +381,37 @@ public sealed partial class SettingsViewModel : ObservableObject
             DateTimeOffset timestamp = _lastSyncedAtUtc ?? _time.GetUtcNow();
             string formatted = timestamp.ToLocalTime().ToString("HH:mm - dd/MM/yyyy", CultureInfo.InvariantCulture);
             return _loc.Format("SettingsLastSyncedFormat", formatted);
+        }
+    }
+
+    // The devices are asked for when their card comes into view, and again for another account while it is in view.
+    private DeviceSessionsViewModel? _devicesInView;
+
+    partial void OnIsOpenChanged(bool value) => this.TrackDevicesInView();
+
+    partial void OnActiveSectionChanged(SettingsSection value) => this.TrackDevicesInView();
+
+    partial void OnIsCompactLayoutChanged(bool value) => this.TrackDevicesInView();
+
+    partial void OnIsMobileSectionDetailOpenChanged(bool value) => this.TrackDevicesInView();
+
+    partial void OnDeviceSessionsChanged(DeviceSessionsViewModel? value) => this.TrackDevicesInView();
+
+    private void TrackDevicesInView()
+    {
+        DeviceSessionsViewModel? inView = this.IsOpen && this.IsAccountSection && this.IsSettingsDetailPaneVisible
+            ? this.DeviceSessions
+            : null;
+        if (ReferenceEquals(inView, _devicesInView))
+        {
+            return;
+        }
+
+        _devicesInView?.Leave();
+        _devicesInView = inView;
+        if (inView is not null)
+        {
+            _ = inView.LoadAsync();
         }
     }
 

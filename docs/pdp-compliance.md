@@ -35,6 +35,33 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Retention:** recalling the message and both retention tombstones delete the poll and its votes. A legal hold keeps them.
 - **Erasure and export:** an erased member's votes are deleted; polls they created stay, like their other messages. A member's export holds their votes on named polls and the options of the polls they created. Votes in anonymous polls are left out entirely (no room, message, option, time or count), because an administrator downloads the file, and the manifest says so. Accepted residual: erasing a member lowers a poll's counts by their vote, so whoever compares the counts before and after can see which option that member had chosen.
 
+## Connector commands
+
+- **Purpose:** a connector command asks a channel connector to act for an agent or an administrator, and carries the answer back. A find-by-phone or a friend request holds the phone digits or the greeting until it is carried out; a finished lookup then holds the display name found, who may never have written to the organization. Other commands hold provider thread and message ids.
+- **Who reads it:** the connector that carries it out, and the server while it answers the member who asked. The name of a lookup is shown to that agent only.
+- **Retention:** a command is deleted 24 hours after it expires, whatever its state, by the retention purge. A legal hold keeps it.
+
+## Room board
+
+- **Purpose:** the notes and reminders of a room. Stored: the title and the text, the kind, a reminder's due time, whether it is pinned, the times, the room and the account id of the member who created it. An edit by somebody else, such as a moderator, does not change that id.
+- **Who sees it:** the members of the room, with the creator's name. A note made with the quick dialog also exists as a message; one made or edited in the board pane exists only on the board.
+- **Retention:** kept until somebody deletes it in the room. The retention purge does not touch it, and deleting the room keeps it stored.
+- **Erasure and export:** an erased member's items stay, without the author's name. A member's export holds the items they created, those of deleted rooms included, with the text as it is now, which may be someone else's edit.
+
+## Added sections of a member's export
+
+- `board-items.json`: the board items above.
+- `friend-requests.json`: requests sent and received. The other person appears by id only, and the greeting and where the request came from only on requests the member sent.
+- `conversation-labels.json`: the names, colour and order of the member's private conversation labels.
+- `reactions.json`: the member's reactions, by room and message id.
+
+Left out on purpose:
+
+- Internal notes on customer conversations and replies to customers: they can hold data of customers, and an administrator downloads the file. The manifest says so. The owner has been asked whether to add them.
+- Votes in anonymous polls (see Polls).
+- Names and topics of rooms the member created or changed: the room records only who created it, so a later edit cannot be attributed.
+- Which conversations the member filed under each private label: the file holds the labels only.
+
 ## Residual data, for counsel to confirm
 
 - A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.

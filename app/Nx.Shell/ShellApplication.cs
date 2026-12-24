@@ -85,14 +85,10 @@ public sealed class ShellApplication : Application
         LocalStorageUsageService storageService = new();
         DesktopStartupRegistrationService startupService = new();
         DesktopNotificationService notificationService = new();
-        DesktopFilePickerService desktopFiles = new(
+        DesktopFilePickerService desktopFiles = DesktopFilePickerService.CreateForShell(
             () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
-            onFileRejected: message => Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),
-            tooLargeMessage: () => localization.AttachmentTooLarge,
-            folderRejectedMessage: reason => reason == FolderRejection.TooManyFiles
-                ? localization.Format("AttachmentFolderTooManyFiles", FilePickerLimits.MaxFolderFiles)
-                : localization.AttachmentFolderTooLarge,
-            unreadableMessage: () => localization.AttachmentUnreadable);
+            message => Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),
+            localization);
         VideoPlaybackService videoPlayback = VideoPlaybackService.CreateForShell(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
         videoPlayback.SweepAllScopes();
         // The sweep above also removes what an earlier build left in the scope folders of a phone.

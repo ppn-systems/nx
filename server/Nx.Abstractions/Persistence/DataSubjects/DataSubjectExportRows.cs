@@ -80,6 +80,41 @@ public sealed record DataSubjectExportPollVote(Guid RoomId, Guid MessageId, IRea
 /// <summary>The options of one poll the member created; the question is the message.</summary>
 public sealed record DataSubjectExportPoll(Guid RoomId, Guid MessageId, IReadOnlyList<string> Options);
 
+/// <summary>
+/// One note or reminder on a room's board that the member created. The author of a board item is its creator: an edit by
+/// a moderator keeps it, so the title and the content may hold text someone else wrote.
+/// </summary>
+public sealed record DataSubjectExportBoardItem(
+    Guid ItemId,
+    Guid RoomId,
+    short Kind,
+    string Title,
+    string Content,
+    DateTimeOffset? DueAt,
+    bool IsPinned,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>
+/// One friend request the member sent or received; the other person is an id only. <see cref="Greeting"/> and
+/// <see cref="Source"/> are what the sender wrote and are null on a request the member received.
+/// </summary>
+public sealed record DataSubjectExportFriendRequest(
+    Guid RequestId,
+    Guid OtherMemberId,
+    bool Sent,
+    string? Greeting,
+    string? Source,
+    short Status,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>One private conversation label of the member.</summary>
+public sealed record DataSubjectExportConversationLabel(Guid LabelId, string Name, short ColorIndex, int SortOrder, DateTimeOffset UpdatedAt);
+
+/// <summary>One reaction of the member to a message.</summary>
+public sealed record DataSubjectExportReaction(Guid RoomId, Guid MessageId, string Emoji, DateTimeOffset CreatedAt);
+
 /// <summary>One privacy-notice acknowledgement.</summary>
 public sealed record DataSubjectExportAck(int NoticeVersion, DateTimeOffset AcknowledgedAt);
 
