@@ -168,10 +168,11 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             bool contactChanged = false;
+            bool hasName = !string.IsNullOrWhiteSpace(input.DisplayName);
             if (input.Kind == ChannelConversationKind.Group)
             {
                 // The group contact carries the group title only: never a sender's name, avatar or phone.
-                if (!string.IsNullOrWhiteSpace(input.DisplayName))
+                if (hasName)
                 {
                     using NpgsqlCommand title = new(InboundMessageSql.UpdateContactProviderName, session.Connection, session.Transaction);
                     Add(title, organizationId.Value);
@@ -197,14 +198,14 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                     Add(profile, organizationId.Value);
                     Add(profile, input.ChannelAccountId);
                     Add(profile, input.ProviderUserId);
-                    Add(profile, input.DisplayName);
+                    Add(profile, hasName ? input.DisplayName : string.Empty);
                     Add(profile, input.AvatarUrl);
                     _ = await profile.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
-                if (!string.IsNullOrWhiteSpace(input.DisplayName))
+                if (hasName)
                 {
-                    using NpgsqlCommand providerName = new(InboundMessageSql.UpdateContactProviderName, session.Connection, session.Transaction);
+                    using NpgsqlCommand providerName = new(InboundMessageSql.UpdateContactCustomerName, session.Connection, session.Transaction);
                     Add(providerName, organizationId.Value);
                     Add(providerName, contactId);
                     Add(providerName, input.DisplayName);
@@ -314,12 +315,16 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             return known;
         }
 
+        // The thread id stands in for a customer's name on the first insert only; a group without a title stays unnamed.
+        string firstName = input.Kind == ChannelConversationKind.Direct && string.IsNullOrWhiteSpace(input.DisplayName)
+            ? input.ProviderThreadId
+            : input.DisplayName;
         Guid contactId = Guid.CreateVersion7();
         using (NpgsqlCommand contact = new(InboundMessageSql.InsertContact, session.Connection, session.Transaction))
         {
             Add(contact, organizationId.Value);
             Add(contact, contactId);
-            Add(contact, input.DisplayName);
+            Add(contact, firstName);
             Add(contact, now);
             _ = await contact.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
@@ -332,7 +337,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             Add(identity, contactId);
             Add(identity, input.ChannelAccountId);
             Add(identity, input.ProviderUserId);
-            Add(identity, input.DisplayName);
+            Add(identity, firstName);
             Add(identity, input.AvatarUrl);
             Add(identity, now);
             identityRows = await identity.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
