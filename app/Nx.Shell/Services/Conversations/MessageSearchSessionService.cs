@@ -34,7 +34,7 @@ internal sealed class MessageSearchSessionService
         _state = state;
     }
 
-    public async Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
+    public async Task<MessageSearchPage> SearchRoomMessagesAsync(
         Guid roomId,
         string query,
         Guid? senderMemberId = null,
@@ -44,22 +44,25 @@ internal sealed class MessageSearchSessionService
         MessageSearchCursor? before = null,
         CancellationToken ct = default)
     {
-        (OpStatus status, IReadOnlyList<ChatMessageSnapshot> snapshots) = await _socket
-            .SearchRoomMessagesAsync(
-                roomId,
-                query,
-                senderMemberId ?? Guid.Empty,
-                fromUtc?.ToUnixTimeMilliseconds() ?? 0L,
-                toUtc?.ToUnixTimeMilliseconds() ?? 0L,
-                limit,
-                before?.CreatedAtUtc.ToUnixTimeMilliseconds() ?? 0L,
-                before?.MessageId ?? Guid.Empty,
+        (OpStatus status, IReadOnlyList<ChatMessageSnapshot> snapshots) = await SocketCallGuard
+            .AnsweredAsync(
+                () => _socket.SearchRoomMessagesAsync(
+                    roomId,
+                    query,
+                    senderMemberId ?? Guid.Empty,
+                    fromUtc?.ToUnixTimeMilliseconds() ?? 0L,
+                    toUtc?.ToUnixTimeMilliseconds() ?? 0L,
+                    limit,
+                    before?.CreatedAtUtc.ToUnixTimeMilliseconds() ?? 0L,
+                    before?.MessageId ?? Guid.Empty,
+                    ct),
+                static status => (status, (IReadOnlyList<ChatMessageSnapshot>)[]),
                 ct)
             .ConfigureAwait(false);
 
-        if (status != OpStatus.Ok || snapshots.Count == 0)
+        if (status != OpStatus.Ok)
         {
-            return [];
+            return new MessageSearchPage(status, []);
         }
 
         List<ChatMessageItem> items = new(snapshots.Count);
@@ -72,7 +75,7 @@ internal sealed class MessageSearchSessionService
                 _loc));
         }
 
-        return items;
+        return new MessageSearchPage(OpStatus.Ok, items);
     }
 
     public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)

@@ -150,7 +150,7 @@ internal sealed class HistoryServerDouble
     public async Task<Task> JumpAsync(WorkspaceViewModel vm, int index)
     {
         _ = this.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([this.All[index]]));
+            .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [this.All[index]])));
         vm.MessageTimeline.InChatSearch.Query = "older";
         await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         TaskCompletionSource shown = new();

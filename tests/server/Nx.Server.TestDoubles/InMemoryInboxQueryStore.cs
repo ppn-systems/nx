@@ -212,6 +212,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
             _contacts[(organizationId, current.Id)] = updated;
         }
 
+        _conversations.SetContactNameOverride(organizationId, current.Id, displayNameOverride);
         return updated;
     }
 
@@ -258,6 +259,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
             ContactProfile? profile = await this.GetContactAsync(organizationId, root, ct).ConfigureAwait(false);
             moved.AddRange(profile?.ConversationIds ?? []);
             this.SeedMerge(organizationId, root, target.Id);
+            _conversations.MoveContact(organizationId, root, target.Id);
         }
 
         return new MergeContactsOutcome(OpStatus.Ok, target, moved, [.. roots]);

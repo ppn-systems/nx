@@ -168,6 +168,18 @@ internal sealed class TimelineRowIntake(
     /// <summary>Takes in a new message, or a new version of a held one.</summary>
     internal void AppendOrReplaceMessage(Guid roomId, ChatMessageItem message)
     {
+        // Its row has left the held rows already: what is on screen follows.
+        if (message.IsWithdrawn)
+        {
+            if (activeRoom.ActiveRoomId == roomId && cache.FindRoom(roomId) is { } shown)
+            {
+                rebuild(shown);
+            }
+
+            listInvalidated();
+            return;
+        }
+
         if (this.Overtaking(roomId, message) is { } newer)
         {
             // The held row stays; only the picture this device has just sent is added to it, so that it is not fetched.

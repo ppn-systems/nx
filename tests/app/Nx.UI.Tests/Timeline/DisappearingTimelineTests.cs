@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -21,6 +22,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -273,7 +275,7 @@ public sealed class DisappearingTimelineTests
         Scene scene = await Scene.OpenAsync([stays]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         _ = scene.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([notHeld, stays]));
+            .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [notHeld, stays])));
         scene.Vm.MessageTimeline.InChatSearch.Query = "báo cáo";
         await scene.Vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.Equal(2, scene.Vm.MessageTimeline.InChatSearch.Results.Count);
@@ -281,6 +283,29 @@ public sealed class DisappearingTimelineTests
         await scene.AdvanceUntilAsync(61, () => scene.Vm.MessageTimeline.InChatSearch.Results.Count == 1).ConfigureAwait(true);
 
         Assert.Equal(stays.MessageId, scene.Vm.MessageTimeline.InChatSearch.Results.Single().MessageId);
+    }
+
+    // The hits a failed next page left behind end: the line stays, and "nothing found" does not join it.
+    [Fact]
+    public async Task SearchResultsAllEndedAfterAFailedNextPage_SayNothingAboutWhatWasFound()
+    {
+        Scene scene = await Scene.OpenAsync([Row(100)]).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        ChatMessageItem[] page = [.. Enumerable.Range(1, RoomInChatSearchViewModel.PageSize).Select(i => Row(i, endsAfter: 60) with { Body = "báo cáo" })];
+        _ = scene.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(
+                Task.FromResult(new MessageSearchPage(OpStatus.Ok, page)),
+                Task.FromResult(new MessageSearchPage(OpStatus.Fault, [])));
+        RoomInChatSearchViewModel search = scene.Vm.MessageTimeline.InChatSearch;
+        search.Query = "báo cáo";
+        await search.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await search.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.True(search.HasFailed);
+
+        await scene.AdvanceUntilAsync(61, () => search.Results.Count == 0).ConfigureAwait(true);
+
+        Assert.False(search.HasNoResults);
+        Assert.True(search.HasFailed);
     }
 
     [Fact]
@@ -417,7 +442,7 @@ public sealed class DisappearingTimelineTests
         Scene scene = await Scene.OpenAsync([ends, stays]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         _ = scene.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([ends, stays]));
+            .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [ends, stays])));
         SidebarMessageSearchViewModel search = scene.Vm.ConversationList.MessageSearch;
         search.SetQuery("báo cáo");
         scene.Time.Advance(SidebarMessageSearchViewModel.Debounce);

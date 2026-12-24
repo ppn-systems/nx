@@ -45,19 +45,19 @@ public sealed class InboundMessageMapperTests
     }
 
     [Fact]
-    public void Direct_OwnMessage_UsesTheThreadIdAsName()
+    public void Direct_OwnMessage_GivesNoName()
     {
         InboundMessageInput input = Map(Payload() with { IsSelf = true, ContactName = "Tôi" });
 
         Assert.True(input.IsSelf);
-        Assert.Equal("t-1", input.DisplayName);
+        Assert.Equal(string.Empty, input.DisplayName);
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("  ")]
-    public void Direct_BlankName_UsesTheThreadId(string name)
-        => Assert.Equal("t-1", Map(Payload() with { ContactName = name }).DisplayName);
+    public void Direct_BlankName_GivesNoName(string name)
+        => Assert.Equal(string.Empty, Map(Payload() with { ContactName = name }).DisplayName);
 
     [Fact]
     public void Group_WithTitle_NamesTheGroupAndKeepsTheSender()
