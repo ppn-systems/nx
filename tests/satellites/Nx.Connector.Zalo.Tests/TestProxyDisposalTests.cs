@@ -37,8 +37,7 @@ public sealed class TestProxyDisposalTests
         await closing.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
         // The connection is held open here, so a disposal that waits for it cannot return.
-        Task first = await Task.WhenAny(disposal, Task.Delay(TimeSpan.FromMilliseconds(500))).ConfigureAwait(true);
-        Assert.NotSame(disposal, first);
+        _ = await Assert.ThrowsAsync<TimeoutException>(() => disposal.WaitAsync(TimeSpan.FromMilliseconds(500))).ConfigureAwait(true);
 
         release.SetResult();
         await disposal.WaitAsync(s_wait).ConfigureAwait(true);
