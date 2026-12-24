@@ -140,16 +140,19 @@ public sealed class RoomActorGuardTests
         Assert.Null(check.Membership);
     }
 
-    [Fact]
-    public async Task RequireRoomMember_ArchivedRoomWithRequireActiveRoom_StillReturnsForbidden()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RequireRoomMember_ArchivedRoom_ReturnsNotFoundAndNoRoom(bool asMember)
     {
-        (RoomId room, MemberId owner, _) = this.SeedRoom(RoomKind.PrivateChannel, archived: true);
+        (RoomId room, MemberId owner, MemberId outsider) = this.SeedRoom(RoomKind.PublicChannel, archived: true);
 
         RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_chat, this.Context(owner, OrganizationRole.Member), room, requireActiveRoom: true)
+            .RequireRoomMemberAsync(_chat, this.Context(asMember ? owner : outsider, OrganizationRole.Member), room)
             .ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Forbidden, check.Status);
+        Assert.Equal(OpStatus.NotFound, check.Status);
+        Assert.Null(check.Room);
     }
 
     [Fact]

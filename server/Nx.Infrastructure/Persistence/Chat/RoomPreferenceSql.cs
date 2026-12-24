@@ -15,6 +15,7 @@ internal static class RoomPreferenceSql
             muted_until = $6,
             is_hidden = $7
         WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+          AND (SELECT archived_at FROM room WHERE organization_id = $1 AND id = $2) IS NULL
         RETURNING member_id;
         """;
 
@@ -22,6 +23,7 @@ internal static class RoomPreferenceSql
         UPDATE room_member
         SET notify_level = $4
         WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+          AND (SELECT archived_at FROM room WHERE organization_id = $1 AND id = $2) IS NULL
         RETURNING member_id;
         """;
 
@@ -40,6 +42,15 @@ internal static class RoomPreferenceSql
         FOR UPDATE;
         """;
 
+    // LockRoomMember for the hide and the clear, which have no access guard before them: no row for a deleted room either.
+    internal const string LockMemberOfLiveRoom = """
+        SELECT cleared_before_seq
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+          AND (SELECT archived_at FROM room WHERE organization_id = $1 AND id = $2) IS NULL
+        FOR UPDATE;
+        """;
+
     // Run before LockRoomMember, with the lock the foreign key would take later. No row when the message is not in the room.
     internal const string LockMessageForHide = """
         SELECT id
@@ -48,7 +59,7 @@ internal static class RoomPreferenceSql
         FOR KEY SHARE;
         """;
 
-    // Run after LockRoomMember. $4 is the cleared position that is being written.
+    // Run after LockMemberOfLiveRoom. $4 is the cleared position that is being written.
     internal const string ClearRoomHistory = $"""
         UPDATE room_member rm
         SET cleared_before_seq = GREATEST(rm.cleared_before_seq, $4),
@@ -61,7 +72,7 @@ internal static class RoomPreferenceSql
         WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id = $3;
         """;
 
-    // Run after LockMessageForHide and LockRoomMember. One row when the message is in the room: whether this call hid it.
+    // Run after LockMessageForHide and LockMemberOfLiveRoom. One row when the message is in the room: whether this call hid it.
     internal const string HideMessageForMember = $"""
         WITH target AS (
             SELECT m.organization_id, m.room_id, m.id

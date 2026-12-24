@@ -15,9 +15,18 @@ internal static class ConversationLabelSql
 
     internal const string ListMemberLabelRooms = """
         SELECT label_id, room_id
-        FROM conversation_room_label
-        WHERE organization_id = $1 AND member_id = $2
+        FROM conversation_room_label crl
+        WHERE crl.organization_id = $1 AND crl.member_id = $2
+          AND (SELECT r.archived_at FROM room r WHERE r.organization_id = crl.organization_id AND r.id = crl.room_id) IS NULL
         ORDER BY assigned_at ASC, room_id ASC;
+        """;
+
+    // No row for a non-member, and none for a deleted room.
+    internal const string FindLabelableRoomMember = """
+        SELECT 1
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+          AND (SELECT archived_at FROM room WHERE organization_id = $1 AND id = $2) IS NULL;
         """;
 
     internal const string CountMemberConversationLabels = """
@@ -49,6 +58,7 @@ internal static class ConversationLabelSql
         WHERE rm.organization_id = $1
           AND rm.member_id = $2
           AND rm.room_id = ANY($4)
+          AND (SELECT r.archived_at FROM room r WHERE r.organization_id = rm.organization_id AND r.id = rm.room_id) IS NULL
         ON CONFLICT (organization_id, member_id, label_id, room_id) DO NOTHING;
         """;
 

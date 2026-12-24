@@ -115,7 +115,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
         }
 
         RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null || room.Kind == RoomKind.PrivateChannel)
+        if (room is null || room.ArchivedAt is not null || room.Kind == RoomKind.PrivateChannel)
         {
             return OpStatus.NotFound;
         }
@@ -125,7 +125,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
             return OpStatus.Invalid;
         }
 
-        if (room.ArchivedAt is not null || room.ClosedAt is not null)
+        if (room.ClosedAt is not null)
         {
             return OpStatus.Forbidden;
         }
@@ -138,9 +138,13 @@ public sealed class RoomMembershipService : IRoomMembershipService
 
         await _realtimeGroups.AddMemberAndSettleAsync(watch, _roomStore, context.OrganizationId, context.MemberId, roomId, ct).ConfigureAwait(false);
 
-        if (!joined && (await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false))?.ClosedAt is not null)
+        if (!joined)
         {
-            return OpStatus.Forbidden;
+            OpStatus refusal = await this.ResolveRefusedNewcomerAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+            if (refusal != OpStatus.Ok)
+            {
+                return refusal;
+            }
         }
 
         if (joined)
@@ -224,11 +228,14 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
                 .ConfigureAwait(false);
 
-            // The store adds nobody to a room closed since it was read; say so instead of reporting success.
-            if (added.Count == 0
-                && (await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false))?.ClosedAt is not null)
+            // The store adds nobody to a room closed or deleted since it was read; say so instead of reporting success.
+            if (added.Count == 0)
             {
-                return OpStatus.Forbidden;
+                OpStatus refusal = await this.ResolveRefusedNewcomerAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+                if (refusal != OpStatus.Ok)
+                {
+                    return refusal;
+                }
             }
 
             for (int i = 0; i < added.Count; i++)
@@ -265,6 +272,21 @@ public sealed class RoomMembershipService : IRoomMembershipService
         }
 
         return OpStatus.Ok;
+    }
+
+    /// <summary>
+    /// The answer after the store added nobody: what a missing or closed room answers, or <see cref="OpStatus.Ok"/>
+    /// when everyone asked for is a member already.
+    /// </summary>
+    private async Task<OpStatus> ResolveRefusedNewcomerAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct)
+    {
+        RoomRecord? current = await _roomStore.GetRoomAsync(organizationId, roomId, ct).ConfigureAwait(false);
+        if (current is null || current.ArchivedAt is not null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        return current.ClosedAt is not null ? OpStatus.Forbidden : OpStatus.Ok;
     }
 
     /// <inheritdoc />

@@ -140,6 +140,24 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    public Task<RoomMemberRecord?> GetLiveRoomMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            _ = _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member);
+            return Task.FromResult(this.IsDeletedRoomLocked(organizationId, roomId) ? null : member);
+        }
+    }
+
+    // A deleted room does not exist for its former members: the same predicate as the PostgreSQL statements. Call under _gate.
+    private bool IsDeletedRoomLocked(OrganizationId organizationId, RoomId roomId)
+        => _rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) && room.ArchivedAt is not null;
+
     public Task<RoomWithMembership?> GetRoomWithMembershipAsync(
         OrganizationId organizationId,
         RoomId roomId,
@@ -208,7 +226,7 @@ public sealed partial class InMemoryChatStore :
             return
             [
                 .. _members.Values
-                    .Where(m => m.OrganizationId == organizationId && m.MemberId == memberId)
+                    .Where(m => m.OrganizationId == organizationId && m.MemberId == memberId && !this.IsDeletedRoomLocked(organizationId, m.RoomId))
                     .Select(static m => m.RoomId),
             ];
         }
@@ -360,7 +378,7 @@ public sealed partial class InMemoryChatStore :
                 return Task.FromResult((false, 0, RoomInvitationId.Empty));
             }
 
-            if (room.ClosedAt is not null || _members.ContainsKey((organizationId, roomId, memberId)))
+            if (room.ClosedAt is not null || room.ArchivedAt is not null || _members.ContainsKey((organizationId, roomId, memberId)))
             {
                 return Task.FromResult((false, room.MetadataVersion, RoomInvitationId.Empty));
             }
@@ -392,7 +410,7 @@ public sealed partial class InMemoryChatStore :
         _ = ct;
         lock (_gate)
         {
-            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ClosedAt is not null)
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ClosedAt is not null || room.ArchivedAt is not null)
             {
                 return Task.FromResult<(IReadOnlyList<MemberId>, IReadOnlyList<ClosedRoomInvitation>)>(([], []));
             }
@@ -688,7 +706,8 @@ public sealed partial class InMemoryChatStore :
         _ = ct;
         lock (_gate)
         {
-            if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member))
+            if (this.IsDeletedRoomLocked(organizationId, roomId)
+                || !_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member))
             {
                 return Task.FromResult(false);
             }
@@ -933,7 +952,8 @@ public sealed partial class InMemoryChatStore :
                     .Where(l => l.OrganizationId == organizationId && l.MemberId == memberId)
                     .OrderBy(static l => l.SortOrder)
                     .ThenBy(static l => l.Name, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(static l => l.Id.Value),
+                    .ThenBy(static l => l.Id.Value)
+                    .Select(l => l with { RoomIds = [.. l.RoomIds.Where(roomId => !this.IsDeletedRoomLocked(organizationId, roomId))] }),
             ];
             return Task.FromResult<IReadOnlyList<ConversationLabelRecord>>(list);
         }
@@ -976,7 +996,8 @@ public sealed partial class InMemoryChatStore :
 
             List<RoomId> validRooms =
             [
-                .. label.RoomIds.Where(roomId => _members.ContainsKey((label.OrganizationId, roomId, label.MemberId))),
+                .. label.RoomIds.Where(roomId => !this.IsDeletedRoomLocked(label.OrganizationId, roomId)
+                    && _members.ContainsKey((label.OrganizationId, roomId, label.MemberId))),
             ];
 
             ConversationLabelRecord saved = label with { RoomIds = validRooms };
@@ -1012,7 +1033,7 @@ public sealed partial class InMemoryChatStore :
 
         lock (_gate)
         {
-            if (!_members.ContainsKey((organizationId, roomId, memberId)))
+            if (this.IsDeletedRoomLocked(organizationId, roomId) || !_members.ContainsKey((organizationId, roomId, memberId)))
             {
                 return Task.FromResult(OpStatus.NotFound);
             }

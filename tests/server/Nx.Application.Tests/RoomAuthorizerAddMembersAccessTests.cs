@@ -25,12 +25,6 @@ public sealed class RoomAuthorizerAddMembersAccessTests
     public void PrivateChannel_CallerNotMember_ReturnsNotFound_ForMemberAndForOrganizationAdmin(OrganizationRole role)
         => Assert.Equal(OpStatus.NotFound, RoomAuthorizer.ResolveAddMembersAccess(Perms(true), role, Room(RoomKind.PrivateChannel), null));
 
-    [Fact]
-    public void PrivateChannel_ArchivedAndCallerNotMember_ReturnsNotFound()
-        => Assert.Equal(
-            OpStatus.NotFound,
-            RoomAuthorizer.ResolveAddMembersAccess(Perms(true), OrganizationRole.Admin, Room(RoomKind.PrivateChannel, archived: true), null));
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -42,12 +36,6 @@ public sealed class RoomAuthorizerAddMembersAccessTests
                 OrganizationRole.Admin,
                 Room(RoomKind.Direct),
                 withMembership ? Membership(RoomMemberRole.Owner) : null));
-
-    [Fact]
-    public void ArchivedPublicChannel_OwnerWithPermission_ReturnsForbidden()
-        => Assert.Equal(
-            OpStatus.Forbidden,
-            RoomAuthorizer.ResolveAddMembersAccess(Perms(true), OrganizationRole.Member, Room(RoomKind.PublicChannel, archived: true), Membership(RoomMemberRole.Owner)));
 
     [Fact]
     public void PublicChannel_RoomOwnerWithPermission_ReturnsOk()
@@ -91,7 +79,7 @@ public sealed class RoomAuthorizerAddMembersAccessTests
             OpStatus.Forbidden,
             RoomAuthorizer.ResolveAddMembersAccess(Perms(true), OrganizationRole.Admin, Room(RoomKind.PrivateChannel), Membership(RoomMemberRole.Member)));
 
-    private static RoomRecord Room(RoomKind kind, bool archived = false)
+    private static RoomRecord Room(RoomKind kind)
         => new()
         {
             OrganizationId = s_organization,
@@ -100,7 +88,6 @@ public sealed class RoomAuthorizerAddMembersAccessTests
             Name = "room",
             CreatedBy = s_caller,
             CreatedAt = DateTimeOffset.UnixEpoch,
-            ArchivedAt = archived ? DateTimeOffset.UnixEpoch : null,
         };
 
     private static RoomMemberRecord Membership(RoomMemberRole role)

@@ -62,6 +62,7 @@ internal static class RoomSql
         FROM room_member rm
         INNER JOIN member m
             ON m.organization_id = rm.organization_id AND m.id = rm.member_id AND m.status = {MemberStatusActive}
-        WHERE rm.organization_id = $1 AND rm.member_id = $2;
+        WHERE rm.organization_id = $1 AND rm.member_id = $2
+          AND (SELECT r.archived_at FROM room r WHERE r.organization_id = rm.organization_id AND r.id = rm.room_id) IS NULL;
         """;
 }

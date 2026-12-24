@@ -25,6 +25,15 @@ public interface IRoomStore
         MemberId memberId,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Gets a room membership record like <see cref="GetRoomMemberAsync"/>, but null when the room is deleted (archived) as well.
+    /// </summary>
+    Task<RoomMemberRecord?> GetLiveRoomMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default);
+
     /// <summary>Lists all members of <paramref name="roomId"/> inside <paramref name="organizationId"/>.</summary>
     Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
         OrganizationId organizationId,

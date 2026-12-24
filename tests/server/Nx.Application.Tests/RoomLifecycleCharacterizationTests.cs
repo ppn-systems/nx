@@ -195,7 +195,7 @@ public sealed class RoomLifecycleCharacterizationTests
 
         RoomId archived = f.SeedRoom(lastSeq: 1, allowHistory: true, members: [], archived: true);
         f.Realtime.Calls.Clear();
-        Assert.Equal(OpStatus.Forbidden, await f.AddAsync(archived, [s_b]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await f.AddAsync(archived, [s_b]).ConfigureAwait(true));
         Assert.Null(await f.Store.GetRoomMemberAsync(s_organization, archived, s_b).ConfigureAwait(true));
 
         RoomId notMine = f.SeedRoom(lastSeq: 1, allowHistory: true, members: [], callerIsMember: false);
