@@ -431,7 +431,7 @@ public sealed class ReferencedMessageJumpTests
         params int[] indexes)
     {
         _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. indexes.Select(i => server.All[i])]));
+            .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [.. indexes.Select(i => server.All[i])])));
         vm.ConversationList.MessageSearch.SetQuery("older");
         server.Time.Advance(SidebarMessageSearchViewModel.Debounce);
         await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);

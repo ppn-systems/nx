@@ -78,7 +78,7 @@ public sealed class RoomManagementSessionServiceTests
     }
 
     [Fact]
-    public async Task SearchRoomMessages_NotOk_ReturnsEmpty()
+    public async Task SearchRoomMessages_NotOk_AnswersTheStatusAndNoHit()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
@@ -90,7 +90,10 @@ public sealed class RoomManagementSessionServiceTests
                     Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Forbidden, (IReadOnlyList<ChatMessageSnapshot>)[one]));
 
-            Assert.Empty(await service.SearchRoomMessagesAsync(s_room, "xin").ConfigureAwait(true));
+            MessageSearchPage page = await service.SearchRoomMessagesAsync(s_room, "xin").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Forbidden, page.Status);
+            Assert.Empty(page.Messages);
         }
     }
 
