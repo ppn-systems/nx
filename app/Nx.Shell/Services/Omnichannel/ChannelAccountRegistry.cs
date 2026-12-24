@@ -24,6 +24,7 @@ internal sealed class ChannelAccountRegistry
     private readonly ChannelRoomStore _rooms;
     private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId)> _accounts = new();
     private volatile bool _callerCanManage;
+    private volatile bool _listed;
 
     public ChannelAccountRegistry(IChannelAccountSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
     {
@@ -37,6 +38,9 @@ internal sealed class ChannelAccountRegistry
 
     /// <summary>Raised with the accounts that need a manager's attention after a refresh or a push.</summary>
     internal event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
+
+    /// <summary>Whether the server has listed the accounts and none is connected; a disabled account is not.</summary>
+    public bool HasNone => _listed && _accounts.Values.All(static a => a.State == ChannelAccountState.Disabled);
 
     /// <summary>Returns the current notices without a server call.</summary>
     public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync()
@@ -81,6 +85,7 @@ internal sealed class ChannelAccountRegistry
             }
 
             _callerCanManage = outcome.CallerCanManage;
+            _listed = true;
             this.ChannelAccountNoticesChanged?.Invoke(this.BuildNotices());
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

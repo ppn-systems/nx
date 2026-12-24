@@ -91,5 +91,13 @@
                    TextAlignment="Center"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource Nx.TextMuted}" />
+        <TextBlock x:Name="EmptyListNoChannelAccount"
+                   Text="{Binding L.ConversationListNoChannelAccount}"
+                   IsVisible="{Binding ConversationList.IsChannelAccountMissing}"
+                   AutomationProperties.LiveSetting="Polite"
+                   FontSize="13"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.TextMuted}" />
     </StackPanel>
 </UserControl>

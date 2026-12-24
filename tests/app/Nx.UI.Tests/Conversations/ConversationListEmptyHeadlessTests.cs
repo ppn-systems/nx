@@ -40,6 +40,7 @@ public sealed class ConversationListEmptyHeadlessTests
         "EmptyListStartChatButton",
         "EmptyListBrowseGroupsButton",
         "EmptyListNoCustomerMessages",
+        "EmptyListNoChannelAccount",
     ];
 
     [Theory]
@@ -146,6 +147,27 @@ public sealed class ConversationListEmptyHeadlessTests
 
             AssertShows(view, "EmptyListNoCustomerMessages");
             Assert.Equal("Tin nhắn của khách hàng sẽ hiện ở đây.", Part<TextBlock>(view, "EmptyListNoCustomerMessages").Text);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TheInbox_WithNoAccountConnected_SaysWhoConnectsOne(bool compact)
+        => RunAsync(compact, new EmptyListSession(Browse), async (server, vm, view) =>
+        {
+            _ = server.Session.HasNoChannelAccount.Returns(true);
+            await vm.InitializeAsync().ConfigureAwait(true);
+            server.Rights(OmnichannelPermissions.Read);
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+            AssertShows(view, "EmptyListNoCustomerMessages", "EmptyListNoChannelAccount");
+            Assert.Equal(
+                "Chưa kết nối tài khoản kênh nào. Quản trị viên kết nối trên trang quản trị.",
+                Part<TextBlock>(view, "EmptyListNoChannelAccount").Text);
+
+            // It belongs to the inbox alone.
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
+            AssertShows(view, "EmptyListNoChats", "EmptyListStartChatButton", "EmptyListBrowseGroupsButton");
         });
 
     private static async Task RunAsync(bool compact, EmptyListSession server, Func<EmptyListSession, WorkspaceViewModel, ConversationListView, Task> test)

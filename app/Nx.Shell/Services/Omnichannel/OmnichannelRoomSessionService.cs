@@ -57,6 +57,9 @@ internal sealed class OmnichannelRoomSessionService(
     /// <summary>Notes the room being read, which is kept when a full list page does not hold it.</summary>
     public void NoteOpened(Guid roomId) => _lastOpened = roomId;
 
+    /// <summary>Whether the latest load of the conversation list was answered from the cache for want of the server.</summary>
+    public bool LastListFailed { get; private set; }
+
     /// <summary>Replaces the in-memory conversations with the synced ones and appends them to <paramref name="rooms"/>.</summary>
     public async Task AppendRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)
     {
@@ -69,6 +72,7 @@ internal sealed class OmnichannelRoomSessionService(
             if (outcome.Status == OpStatus.Forbidden)
             {
                 channelRooms.Clear();
+                this.LastListFailed = false;
                 return;
             }
 
@@ -134,6 +138,7 @@ internal sealed class OmnichannelRoomSessionService(
                     this.CatchUp = this.CatchUpAsync(this.CatchUp, changes, _catchUpStop.Token);
                 }
 
+                this.LastListFailed = false;
                 return;
             }
         }
@@ -142,6 +147,7 @@ internal sealed class OmnichannelRoomSessionService(
             // Fall through to the cached omnichannel rooms.
         }
 
+        this.LastListFailed = true;
         await this.AppendCachedRoomsAsync(rooms, ct).ConfigureAwait(false);
     }
 

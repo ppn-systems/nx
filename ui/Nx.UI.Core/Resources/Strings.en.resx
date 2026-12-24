@@ -2958,4 +2958,7 @@
   <data name="ConversationListNoCustomerMessages" xml:space="preserve">
     <value>Customer messages appear here.</value>
   </data>
+  <data name="ConversationListNoChannelAccount" xml:space="preserve">
+    <value>No channel account is connected. An administrator connects one in the admin portal.</value>
+  </data>
 </root>

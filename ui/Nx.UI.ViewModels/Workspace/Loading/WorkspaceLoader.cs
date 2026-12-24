@@ -75,6 +75,7 @@ internal sealed class WorkspaceLoader
         _loadStrangerSetting = loadStrangerSetting;
         _list.Reload = this.RetryAsync;
         _customerInfo.PermissionsChanged += _list.RefreshEmptyState;
+        _customerInfo.AccountNoticesChanged += _list.RefreshEmptyState;
     }
 
     private IOmnichannelActions OmnichannelActions => _customerInfo;
@@ -82,11 +83,11 @@ internal sealed class WorkspaceLoader
     /// <summary>The local store first, then the server, which replaces what the store gave.</summary>
     public async Task InitializeAsync(CancellationToken ct)
     {
-        this.BeginFirstLoad();
+        _list.BeginFirstLoad();
         bool renderedFromCache = await this.RenderCachedWorkspaceAsync(ct).ConfigureAwait(true);
         if (!_isOnline())
         {
-            this.EndFirstLoad(answered: false);
+            _list.EndFirstLoad(chatsAnswered: false, inboxAnswered: false);
             return;
         }
 
@@ -144,29 +145,32 @@ internal sealed class WorkspaceLoader
 
     public async Task LoadNetworkAsync(bool renderedFromCache, CancellationToken ct)
     {
-        this.BeginFirstLoad();
-        bool answered = false;
+        _list.BeginFirstLoad();
+        (bool Chats, bool Inbox) answered = (false, false);
         try
         {
             answered = await this.LoadFromServerAsync(renderedFromCache, ct).ConfigureAwait(true);
         }
         finally
         {
-            this.EndFirstLoad(answered);
+            _list.EndFirstLoad(answered.Chats, answered.Inbox);
         }
     }
 
-    // True when the server's room list was applied; a list that came after the connection dropped is the stored one.
-    private async Task<bool> LoadFromServerAsync(bool renderedFromCache, CancellationToken ct)
+    // Which lists the server answered for; one that came after the connection dropped is the stored one.
+    private (bool Chats, bool Inbox) Answered()
+        => (_isOnline() && !_session.LastRoomListLoadFailed, _isOnline() && !_session.LastConversationListLoadFailed);
+
+    private async Task<(bool Chats, bool Inbox)> LoadFromServerAsync(bool renderedFromCache, CancellationToken ct)
     {
         (bool applied, ConversationRoomItem? openBefore) = await _roomList.ReloadAsync(ct).ConfigureAwait(true);
         if (!applied)
         {
             // The connection dropped or the workspace closed; the resync after a reconnect loads everything.
-            return false;
+            return (false, false);
         }
 
-        bool answered = _isOnline();
+        (bool Chats, bool Inbox) answered = this.Answered();
 
         LoadQuickRepliesResult repliesResult = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
         IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
@@ -225,18 +229,6 @@ internal sealed class WorkspaceLoader
         return answered;
     }
 
-    private void BeginFirstLoad()
-    {
-        if (_list.FirstLoad != FirstLoadState.Answered)
-        {
-            _list.FirstLoad = FirstLoadState.Running;
-        }
-    }
-
-    // An answer is never taken back by a later load that got none.
-    private void EndFirstLoad(bool answered)
-        => _list.FirstLoad = answered || _list.FirstLoad == FirstLoadState.Answered ? FirstLoadState.Answered : FirstLoadState.Failed;
-
     // The "try again" of the empty list: a failure stays on the list, which already says it.
     private async Task RetryAsync()
     {
@@ -260,9 +252,10 @@ internal sealed class WorkspaceLoader
         }
 
         await _contacts.RefreshAsync().ConfigureAwait(true);
-        if (applied && _isOnline())
+        if (applied)
         {
-            this.EndFirstLoad(answered: true);
+            (bool chats, bool inbox) = this.Answered();
+            _list.EndFirstLoad(chats, inbox);
         }
 
         await _loadStrangerSetting().ConfigureAwait(true);

@@ -39,20 +39,36 @@ public sealed partial class ConversationListViewModel
     /// <summary>True when <see cref="EmptyState"/> is <see cref="ConversationListEmptyState.NoCustomerMessages"/>.</summary>
     public bool HasNoCustomerMessages => this.EmptyState == ConversationListEmptyState.NoCustomerMessages;
 
-    internal FirstLoadState FirstLoad
+    /// <summary>True when the inbox says where customers appear and the server has said that no account is connected.</summary>
+    [ObservableProperty]
+    public partial bool IsChannelAccountMissing { get; private set; }
+
+    private FirstLoadState _chatLoad;
+    private FirstLoadState _inboxLoad;
+
+    // A list the server has answered for stays answered, whatever a later load gets.
+    internal void BeginFirstLoad()
     {
-        get;
-        set
-        {
-            field = value;
-            this.RefreshEmptyState();
-        }
+        _chatLoad = _chatLoad == FirstLoadState.Answered ? _chatLoad : FirstLoadState.Running;
+        _inboxLoad = _inboxLoad == FirstLoadState.Answered ? _inboxLoad : FirstLoadState.Running;
+        this.RefreshEmptyState();
+    }
+
+    internal void EndFirstLoad(bool chatsAnswered, bool inboxAnswered)
+    {
+        _chatLoad = chatsAnswered || _chatLoad == FirstLoadState.Answered ? FirstLoadState.Answered : FirstLoadState.Failed;
+        _inboxLoad = inboxAnswered || _inboxLoad == FirstLoadState.Answered ? FirstLoadState.Answered : FirstLoadState.Failed;
+        this.RefreshEmptyState();
     }
 
     // Set by the loader, which is built after the list.
     internal Func<Task>? Reload { get; set; }
 
-    internal void RefreshEmptyState() => this.EmptyState = this.ComputeEmptyState();
+    internal void RefreshEmptyState()
+    {
+        this.EmptyState = this.ComputeEmptyState();
+        this.IsChannelAccountMissing = this.EmptyState == ConversationListEmptyState.NoCustomerMessages && _session.HasNoChannelAccount;
+    }
 
     private ConversationListEmptyState ComputeEmptyState()
     {
@@ -67,9 +83,10 @@ public sealed partial class ConversationListViewModel
             return this.IsFiltering() ? ConversationListEmptyState.NothingMatches : ConversationListEmptyState.None;
         }
 
-        if (this.FirstLoad != FirstLoadState.Answered)
+        FirstLoadState load = _navigation.ActiveSection == WorkspaceSection.Omnichannel ? _inboxLoad : _chatLoad;
+        if (load != FirstLoadState.Answered)
         {
-            return this.FirstLoad == FirstLoadState.Running ? ConversationListEmptyState.Loading : ConversationListEmptyState.LoadFailed;
+            return load == FirstLoadState.Running ? ConversationListEmptyState.Loading : ConversationListEmptyState.LoadFailed;
         }
 
         if (_navigation.ActiveSection == WorkspaceSection.InternalChat)

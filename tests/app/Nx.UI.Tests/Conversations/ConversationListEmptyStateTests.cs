@@ -160,6 +160,22 @@ public sealed class ConversationListEmptyStateTests
     }
 
     [Fact]
+    public async Task AListPushedForThatTheServerDidNotAnswer_IsStillNotLoaded()
+    {
+        _ = _server.Session.LastRoomListLoadFailed.Returns(true);
+        _ = _server.Session.LastConversationListLoadFailed.Returns(true);
+        await using WorkspaceViewModel vm = _server.Create();
+        await vm.InitializeAsync().ConfigureAwait(true);
+
+        _server.Session.ContactsChanged += Raise.Event<Action>();
+        Assert.Equal(State.LoadFailed, vm.ConversationList.EmptyState);
+
+        _ = _server.Session.LastRoomListLoadFailed.Returns(false);
+        _server.Session.ContactsChanged += Raise.Event<Action>();
+        Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
+    }
+
+    [Fact]
     public async Task AnAnswer_IsNotTakenBackByALaterLoadThatFails()
     {
         await using WorkspaceViewModel vm = _server.Create();

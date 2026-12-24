@@ -34,6 +34,12 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     /// <summary>Loads authoritative room summaries for this scope.</summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// True when the last <see cref="LoadRoomsAsync"/> got no answer from the server, so that what it returned is only
+    /// what this device had stored.
+    /// </summary>
+    bool LastRoomListLoadFailed { get; }
+
     /// <summary>Loads messages for <paramref name="roomId"/>.</summary>
     Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default);
 

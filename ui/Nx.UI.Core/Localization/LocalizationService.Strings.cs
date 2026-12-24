@@ -2325,4 +2325,7 @@ public sealed partial class LocalizationService
 
     /// <summary>The customer inbox has no conversation.</summary>
     public string ConversationListNoCustomerMessages => this.Get(nameof(this.ConversationListNoCustomerMessages));
+
+    /// <summary>The server has said that no channel account is connected.</summary>
+    public string ConversationListNoChannelAccount => this.Get(nameof(this.ConversationListNoChannelAccount));
 }

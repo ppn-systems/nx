@@ -2958,4 +2958,7 @@
   <data name="ConversationListNoCustomerMessages" xml:space="preserve">
     <value>Tin nhắn của khách hàng sẽ hiện ở đây.</value>
   </data>
+  <data name="ConversationListNoChannelAccount" xml:space="preserve">
+    <value>Chưa kết nối tài khoản kênh nào. Quản trị viên kết nối trên trang quản trị.</value>
+  </data>
 </root>
