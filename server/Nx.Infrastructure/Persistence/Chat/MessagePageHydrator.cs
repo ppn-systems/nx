@@ -12,7 +12,7 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 
-/// <summary>Hydrates mentions and reaction chips of one room message page in a single batched round trip.</summary>
+/// <summary>Hydrates mentions, reaction chips and polls of one room message page in a single batched round trip.</summary>
 internal static class MessagePageHydrator
 {
     /// <summary>
@@ -68,9 +68,11 @@ internal static class MessagePageHydrator
             _ = reactions.Parameters.AddWithValue(live.ToArray());
             _ = reactions.Parameters.AddWithValue(viewer.Value);
             batch.BatchCommands.Add(reactions);
+            batch.BatchCommands.Add(PollReader.CreateStateCommand(PollSql.ListStates, organizationId, [.. live], viewer));
         }
 
         Dictionary<long, List<MemberId>> mentionsBySeq;
+        Dictionary<MessageId, PollRecord> polls = [];
         Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> aggregates = [];
         NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -80,11 +82,13 @@ internal static class MessagePageHydrator
             {
                 _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                 aggregates = await ReactionAggregateReader.ReadAggregatesAsync(reader, ct).ConfigureAwait(false);
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                polls = await PollReader.ReadAsync(reader, viewer, ct).ConfigureAwait(false);
             }
         }
 
         IReadOnlyList<MessageRecord> hydrated = ChatSessionQueries.ApplyMentions(page, mentionsBySeq);
-        return ReactionAggregateReader.ApplyAggregates(hydrated, aggregates);
+        return PollReader.Apply(ReactionAggregateReader.ApplyAggregates(hydrated, aggregates), polls);
     }
 
     /// <summary>
@@ -136,9 +140,11 @@ internal static class MessagePageHydrator
             _ = reactions.Parameters.AddWithValue(live.ToArray());
             _ = reactions.Parameters.AddWithValue(viewer?.Value ?? Guid.Empty);
             batch.BatchCommands.Add(reactions);
+            batch.BatchCommands.Add(PollReader.CreateStateCommand(PollSql.ListStates, organizationId, [.. live], viewer ?? MemberId.Empty));
         }
 
         Dictionary<(Guid RoomId, long Seq), List<MemberId>> mentionsByKey = [];
+        Dictionary<MessageId, PollRecord> polls = [];
         Dictionary<MessageId, IReadOnlyList<MessageReactionSummary>> aggregates = [];
         NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -159,6 +165,8 @@ internal static class MessagePageHydrator
             {
                 _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                 aggregates = await ReactionAggregateReader.ReadAggregatesAsync(reader, ct).ConfigureAwait(false);
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                polls = await PollReader.ReadAsync(reader, viewer ?? MemberId.Empty, ct).ConfigureAwait(false);
             }
         }
 
@@ -171,6 +179,6 @@ internal static class MessagePageHydrator
             }
         }
 
-        return ReactionAggregateReader.ApplyAggregates(page, aggregates);
+        return PollReader.Apply(ReactionAggregateReader.ApplyAggregates(page, aggregates), polls);
     }
 }

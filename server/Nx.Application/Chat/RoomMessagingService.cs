@@ -206,6 +206,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             AttachmentSizeBytes = attachmentObj?.SizeBytes ?? 0L,
             AttachmentWidth = attachmentObj?.ImageWidth ?? 0,
             AttachmentHeight = attachmentObj?.ImageHeight ?? 0,
+            Poll = command.Poll,
         };
 
         ChatStoreAppendResult appendResult = await _timelineStore
@@ -226,7 +227,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
             await _chatNotifier.PublishRoomMessageCreatedAsync(
                 context.OrganizationId,
                 committed,
-                excludeConnectionKey: context.ConnectionKey == 0 ? null : context.ConnectionKey,
+                // A poll is shown from the push alone, so the connection that created it receives it too.
+                excludeConnectionKey: context.ConnectionKey == 0 || command.Poll is not null ? null : context.ConnectionKey,
                 ct: ct).ConfigureAwait(false);
 
             _logger.MessageCommitted(
@@ -245,6 +247,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             MessageId = committed.Id,
             RoomSeq = committed.RoomSeq,
             CreatedAtUtc = committed.CreatedAt,
+            Message = committed,
         };
     }
 
@@ -314,6 +317,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             ChatStoreAppendStatus.PostForbidden => OpStatus.Forbidden,
             ChatStoreAppendStatus.InvalidReplyTarget => OpStatus.Invalid,
             ChatStoreAppendStatus.AttachmentUnavailable => OpStatus.Invalid,
+            ChatStoreAppendStatus.PollEndInPast => OpStatus.Invalid,
             _ => OpStatus.Invalid,
         };
 #pragma warning restore IDE0072

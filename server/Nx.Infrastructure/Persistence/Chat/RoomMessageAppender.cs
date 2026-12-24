@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -78,9 +79,21 @@ internal static class RoomMessageAppender
                 AttachmentSizeBytes = request.AttachmentSizeBytes,
                 AttachmentWidth = request.AttachmentWidth,
                 AttachmentHeight = request.AttachmentHeight,
+                Poll = request.Poll is { } draft ? NewPoll(draft) : null,
             },
         };
     }
+
+    // Nobody has voted on a poll that is being written; a push of it carries no choice.
+    private static PollRecord NewPoll(PollDraft draft) => new()
+    {
+        Options = draft.Options,
+        Counts = new int[draft.Options.Count],
+        Multiple = draft.Multiple,
+        Anonymous = draft.Anonymous,
+        ClosesAt = draft.ClosesAt,
+        Version = 1,
+    };
 
     private static async Task<LockedSnapshot> ReadLockedSnapshotAsync(
         OrganizationDbSession session,
@@ -235,6 +248,11 @@ internal static class RoomMessageAppender
             return ChatStoreAppendStatus.InvalidReplyTarget;
         }
 
+        if (request.Poll?.ClosesAt is { } closesAt && closesAt <= request.NowUtc)
+        {
+            return ChatStoreAppendStatus.PollEndInPast;
+        }
+
         return snapshot.AttachmentGone ? ChatStoreAppendStatus.AttachmentUnavailable : null;
     }
 
@@ -271,6 +289,19 @@ internal static class RoomMessageAppender
             _ = insertCmd.Parameters.AddWithValue(request.AttachmentWidth);
             _ = insertCmd.Parameters.AddWithValue(request.AttachmentHeight);
             writeBatch.BatchCommands.Add(insertCmd);
+
+            if (request.Poll is { } poll)
+            {
+                NpgsqlBatchCommand pollCmd = new(PollSql.InsertPoll);
+                _ = pollCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = pollCmd.Parameters.AddWithValue(request.RoomId.Value);
+                _ = pollCmd.Parameters.AddWithValue(request.CandidateMessageId.Value);
+                _ = pollCmd.Parameters.Add(new NpgsqlParameter { Value = poll.Options.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text });
+                _ = pollCmd.Parameters.AddWithValue(poll.Multiple);
+                _ = pollCmd.Parameters.AddWithValue(poll.Anonymous);
+                _ = pollCmd.Parameters.AddWithValue((object?)poll.ClosesAt ?? DBNull.Value);
+                writeBatch.BatchCommands.Add(pollCmd);
+            }
 
             if (plan.AppliedMentions.Count > 0 || plan.Recipients.Count > 0)
             {

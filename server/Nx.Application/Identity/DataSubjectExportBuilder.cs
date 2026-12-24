@@ -30,7 +30,7 @@ public sealed class DataSubjectExportTooLargeException : Exception
 
 /// <summary>
 /// Builds <c>member-export-&lt;requestId&gt;.zip</c>: JSON files (manifest, profile, memberships, messages, attachment metadata,
-/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts). Never writes the password hash, token hashes or file bytes.
+/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts, poll votes, created polls). Never writes the password hash, token hashes or file bytes.
 /// </summary>
 public sealed class DataSubjectExportBuilder
 {
@@ -189,6 +189,14 @@ public sealed class DataSubjectExportBuilder
             await WriteEntryAsync(zip, "announcement-confirmations.json", w => WriteAnnouncementReceipts(w, receipts), ct).ConfigureAwait(false);
             this.CheckSize(destination, maxBytes);
 
+            IReadOnlyList<DataSubjectExportPollVote> pollVotes = await _reader.ListExportPollVotesAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "poll-votes.json", w => WritePollVotes(w, pollVotes), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
+            IReadOnlyList<DataSubjectExportPoll> polls = await _reader.ListExportPollsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "polls.json", w => WritePolls(w, polls), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
             DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
             int fileCount = messageFiles;
             long totalMessages = messageCount;
@@ -215,6 +223,8 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "replyCounts", replyCounts.Count, null);
                     WriteSection(w, "announcements", announcements.Count, null);
                     WriteSection(w, "announcementConfirmations", receipts.Count, null);
+                    WriteSection(w, "pollVotes", pollVotes.Count, null);
+                    WriteSection(w, "polls", polls.Count, null);
                     w.WriteEndObject();
                     w.WriteEndObject();
                 },
@@ -413,6 +423,55 @@ public sealed class DataSubjectExportBuilder
             w.WriteNumber("noticeVersion", rows[i].NoticeVersion);
             w.WriteString("acknowledgedAt", Iso(rows[i].AcknowledgedAt));
             w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    // A vote on an anonymous poll is listed by its ids only: the administrator who asked for the export downloads it.
+    private static void WritePollVotes(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportPollVote> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportPollVote vote = rows[i];
+            w.WriteStartObject();
+            w.WriteString("roomId", vote.RoomId);
+            w.WriteString("messageId", vote.MessageId);
+            w.WriteBoolean("anonymous", vote.Anonymous);
+            if (!vote.Anonymous)
+            {
+                WriteStrings(w, "chosenOptions", vote.ChosenOptions);
+                WriteNullableDate(w, "votedAt", vote.VotedAt);
+            }
+
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WritePolls(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportPoll> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            w.WriteStartObject();
+            w.WriteString("roomId", rows[i].RoomId);
+            w.WriteString("messageId", rows[i].MessageId);
+            WriteStrings(w, "options", rows[i].Options);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteStrings(Utf8JsonWriter w, string name, IReadOnlyList<string> values)
+    {
+        w.WriteStartArray(name);
+        for (int i = 0; i < values.Count; i++)
+        {
+            w.WriteStringValue(values[i]);
         }
 
         w.WriteEndArray();

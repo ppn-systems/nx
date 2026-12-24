@@ -22,6 +22,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     private readonly InMemoryIdentityStore? _identity;
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportQuickReply Reply)> _quickReplies = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportAnnouncement Row)> _announcements = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportPollVote Row)> _pollVotes = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportPoll Row)> _createdPolls = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportAnnouncementReceipt Row)> _announcementReceipts = [];
     private readonly List<DataSubjectRequest> _requests = [];
     private readonly List<AuditLogEntry> _audits = [];
@@ -623,6 +625,44 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             IReadOnlyList<DeviceSessionId> revoked = _activeSessions.TryGetValue(key, out List<DeviceSessionId>? active) ? [.. active] : [];
             _ = _activeSessions.Remove(key);
             return Task.FromResult(new DataSubjectMemberScrub(false, revoked));
+        }
+    }
+
+    /// <summary>Seeds a vote of a member in a poll.</summary>
+    public void SeedPollVote(OrganizationId organizationId, MemberId memberId, DataSubjectExportPollVote vote)
+    {
+        lock (_gate)
+        {
+            _pollVotes.Add((organizationId, memberId.Value, vote));
+        }
+    }
+
+    /// <summary>Seeds a poll the member created.</summary>
+    public void SeedCreatedPoll(OrganizationId organizationId, MemberId memberId, DataSubjectExportPoll poll)
+    {
+        lock (_gate)
+        {
+            _createdPolls.Add((organizationId, memberId.Value, poll));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportPollVote>> ListExportPollVotesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<DataSubjectExportPollVote>>(
+                [.. _pollVotes.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportPoll>> ListExportPollsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<DataSubjectExportPoll>>(
+                [.. _createdPolls.Where(r => r.Organization == organizationId && r.Member == memberId.Value).Select(static r => r.Row)]);
         }
     }
 

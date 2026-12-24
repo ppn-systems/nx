@@ -87,4 +87,7 @@ public sealed record MessageRecord
 
     /// <summary>Aggregated reactions, one chip per distinct emoji; empty for recalled messages.</summary>
     public IReadOnlyList<MessageReactionSummary> Reactions { get; init; } = [];
+
+    /// <summary>The poll of the message, or <see langword="null"/>; none on a recalled message.</summary>
+    public PollRecord? Poll { get; init; }
 }

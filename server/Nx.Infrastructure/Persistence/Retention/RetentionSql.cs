@@ -54,6 +54,11 @@ internal static class RetentionSql
             USING victims v
             WHERE mr.organization_id = $1::uuid AND mr.room_id = v.room_id AND mr.message_id = v.id
             RETURNING 1
+        ), polls AS (
+            DELETE FROM poll p
+            USING victims v
+            WHERE p.organization_id = $1::uuid AND p.room_id = v.room_id AND p.message_id = v.id
+            RETURNING 1
         )
         SELECT t.attachment_object_id, NULL::uuid AS mention_room_id, NULL::uuid AS mention_member_id FROM tomb t
         UNION ALL
@@ -102,6 +107,11 @@ internal static class RetentionSql
             DELETE FROM message_reaction mr
             USING victims v
             WHERE mr.organization_id = $1::uuid AND mr.room_id = v.room_id AND mr.message_id = v.id
+            RETURNING 1
+        ), polls AS (
+            DELETE FROM poll p
+            USING victims v
+            WHERE p.organization_id = $1::uuid AND p.room_id = v.room_id AND p.message_id = v.id
             RETURNING 1
         )
         SELECT t.attachment_object_id, NULL::uuid AS mention_room_id, NULL::uuid AS mention_member_id FROM tomb t

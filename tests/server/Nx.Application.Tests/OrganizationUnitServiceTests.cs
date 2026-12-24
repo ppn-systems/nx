@@ -154,6 +154,12 @@ internal sealed class OrganizationUnitHarness
 /// <summary>Recording realtime publisher: room-list events and room-group joins/leaves.</summary>
 internal sealed class RecordingOrganizationUnitRealtime : IRealtimePublisher
 {
+    public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, MessageHiddenMembers hiddenFrom, CancellationToken ct = default)
+        => Task.CompletedTask;
+
+    public Task PublishOwnPollVoteAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, MessageId messageId, PollRecord poll, ulong excludeConnectionKey, CancellationToken ct = default)
+        => Task.CompletedTask;
+
     public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
     private readonly Lock _gate = new();
