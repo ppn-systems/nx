@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -236,11 +237,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
     [NotifyPropertyChangedFor(nameof(CanSubmitComposer)), NotifyPropertyChangedFor(nameof(HasComposerContent))]
+    [NotifyPropertyChangedFor(nameof(TextLimitText))]
     public partial string ComposerText { get; set; } = string.Empty;
 
     /// <summary>IME composition text not yet committed into <see cref="ComposerText"/>; pushed by the view.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSubmitComposer)), NotifyPropertyChangedFor(nameof(HasComposerContent))]
+    [NotifyPropertyChangedFor(nameof(TextLimitText))]
     public partial string ComposerPreeditText { get; set; } = string.Empty;
 
     /// <summary>The selection the active composition replaces, pushed by the view; <see langword="null"/> means at the caret.</summary>
@@ -257,6 +260,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
     [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
+    [NotifyPropertyChangedFor(nameof(TextLimitText))]
     public partial ComposerMode ActiveComposerMode { get; set; } = ComposerMode.PublicReply;
 
     /// <summary>Active inline quote-reply target shown above the composer.</summary>
@@ -316,6 +320,22 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         => (_room.IsOmnichannelRoom && _room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || _room.ActiveRoomRefusesSend;
 
     private bool IsReplyWindowBlocked => _room.IsOmnichannelRoom && !this.IsInternalNoteMode && _room.ReplyWindow.IsClosed;
+
+    /// <summary>
+    /// One line naming the limit while the text of a customer conversation is longer than it; empty otherwise.
+    /// </summary>
+    public string TextLimitText
+    {
+        get
+        {
+            ChannelKind? channel = this.ActiveChannel;
+            return _room.IsOmnichannelRoom && !ComposerLimits.BodyFits(this.ComposerTextWithPreedit, isOmnichannelRoom: true, this.IsInternalNoteMode, channel)
+                ? _loc.Format("TextLimitExceededFormat", ComposerLimits.CustomerTextLimit(channel, this.IsInternalNoteMode))
+                : string.Empty;
+        }
+    }
+
+    private ChannelKind? ActiveChannel => _cache.FindRoom(_room.ActiveRoomId)?.ExternalChannel;
 
     /// <summary>True when the Send button can submit a message.</summary>
     public bool CanSendMessage => this.CanSend(this.ComposerText);
@@ -456,6 +476,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
         this.OnPropertyChanged(nameof(this.SendUnavailableText));
         this.OnPropertyChanged(nameof(this.PostingRestrictedText));
+        this.OnPropertyChanged(nameof(this.TextLimitText));
         this.NotifyPlaceholderNoticeChanged();
     }
 
@@ -492,6 +513,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 _placeholderStoppedSend = false;
                 this.NotifyPlaceholderNoticeChanged();
                 this.RefreshQuickReplyPreviews();
+                this.NotifyTextLimitChanged();
                 break;
             case nameof(ActiveRoomViewModel.IsOmnichannelRoom):
                 this.NotifyPlaceholderNoticeChanged();
@@ -502,8 +524,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 this.OnPropertyChanged(nameof(this.SendButtonLabel));
                 this.OnPropertyChanged(nameof(this.IsSendBlocked));
                 this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
-                this.OnPropertyChanged(nameof(this.CanSendMessage));
-                this.OnPropertyChanged(nameof(this.CanSubmitComposer));
+                this.NotifyTextLimitChanged();
                 break;
             case nameof(ActiveRoomViewModel.IsExternalSendUnavailable):
             case nameof(ActiveRoomViewModel.ActiveRoomRefusesSend):
@@ -561,6 +582,14 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             this.NotifySendBlockedChanged();
         }
+    }
+
+    // The limit is the open conversation's: a text kept from one platform is judged again on another.
+    private void NotifyTextLimitChanged()
+    {
+        this.OnPropertyChanged(nameof(this.TextLimitText));
+        this.OnPropertyChanged(nameof(this.CanSendMessage));
+        this.OnPropertyChanged(nameof(this.CanSubmitComposer));
     }
 
     private void NotifySendBlockedChanged()
@@ -837,7 +866,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         => this.IsComposerVisible
             && !this.IsSendBlocked
             && !(this.IsInternalNoteMode && this.Attachments.HasPendingAttachment)
-            && ComposerLimits.BodyFits(text, _room.IsOmnichannelRoom, this.IsInternalNoteMode)
+            && ComposerLimits.BodyFits(text, _room.IsOmnichannelRoom, this.IsInternalNoteMode, this.ActiveChannel)
             && (!string.IsNullOrWhiteSpace(text) || this.Attachments.HasPendingAttachment)
             && string.IsNullOrEmpty(this.Autocomplete.LimitTextFor(text));
 }

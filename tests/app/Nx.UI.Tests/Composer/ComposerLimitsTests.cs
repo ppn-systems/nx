@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using NSubstitute;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Tags.C2S;
@@ -38,8 +40,8 @@ public sealed class ComposerLimitsTests
     [Fact]
     public void SendMessage_BodyOver8192Bytes_CannotSend_8192Can()
     {
-        Assert.True(ComposerLimits.BodyFits(new string('a', 8192), isOmnichannelRoom: false, isInternalNote: false));
-        Assert.False(ComposerLimits.BodyFits(new string('a', 8193), isOmnichannelRoom: false, isInternalNote: false));
+        Assert.True(ComposerLimits.BodyFits(new string('a', 8192), isOmnichannelRoom: false, isInternalNote: false, channel: null));
+        Assert.False(ComposerLimits.BodyFits(new string('a', 8193), isOmnichannelRoom: false, isInternalNote: false, channel: null));
         Assert.Equal(SendMessage.MaxBodyUtf8Bytes, ComposerLimits.ChatBodyUtf8Bytes);
         Assert.Equal(EditMessage.MaxBodyUtf8Bytes, ComposerLimits.EditBodyUtf8Bytes);
     }
@@ -47,11 +49,58 @@ public sealed class ComposerLimitsTests
     [Fact]
     public void OmnichannelAndNoteBodies_UseTheServiceCharacterLimit()
     {
-        Assert.True(ComposerLimits.BodyFits(new string('a', 4000), isOmnichannelRoom: true, isInternalNote: false));
-        Assert.False(ComposerLimits.BodyFits(new string('a', 4001), isOmnichannelRoom: true, isInternalNote: false));
-        Assert.True(ComposerLimits.BodyFits(new string('a', 4000), isOmnichannelRoom: true, isInternalNote: true));
-        Assert.False(ComposerLimits.BodyFits(new string('a', 4001), isOmnichannelRoom: true, isInternalNote: true));
-        Assert.True(ComposerLimits.BodyFits(" " + new string('a', 4000) + " ", isOmnichannelRoom: true, isInternalNote: false));
+        Assert.True(ComposerLimits.BodyFits(new string('a', 4000), isOmnichannelRoom: true, isInternalNote: false, channel: null));
+        Assert.False(ComposerLimits.BodyFits(new string('a', 4001), isOmnichannelRoom: true, isInternalNote: false, channel: null));
+        Assert.True(ComposerLimits.BodyFits(new string('a', 4000), isOmnichannelRoom: true, isInternalNote: true, channel: null));
+        Assert.False(ComposerLimits.BodyFits(new string('a', 4001), isOmnichannelRoom: true, isInternalNote: true, channel: null));
+        Assert.True(ComposerLimits.BodyFits(" " + new string('a', 4000) + " ", isOmnichannelRoom: true, isInternalNote: false, channel: null));
+    }
+
+    [Fact]
+    public void ACustomerReply_IsHeldToThePlatformsLimit_ANoteToTheGeneralOne()
+    {
+        Assert.Equal(2000, ComposerLimits.CustomerTextLimit(ChannelKind.FacebookPage, isInternalNote: false));
+        Assert.Equal(4000, ComposerLimits.CustomerTextLimit(ChannelKind.ZaloPersonal, isInternalNote: false));
+        Assert.Equal(4000, ComposerLimits.CustomerTextLimit(ChannelKind.FacebookPage, isInternalNote: true));
+        Assert.Equal(4000, ComposerLimits.CustomerTextLimit(channel: null, isInternalNote: false));
+        Assert.False(ComposerLimits.BodyFits(new string('a', 2001), isOmnichannelRoom: true, isInternalNote: false, ChannelKind.FacebookPage));
+        Assert.True(ComposerLimits.BodyFits(new string('a', 2001), isOmnichannelRoom: true, isInternalNote: true, ChannelKind.FacebookPage));
+    }
+
+    [Fact]
+    public void ACustomerReply_IsCountedAsItLeaves_InUtf16CodeUnits()
+    {
+        // Trimmed and composed: an input method may hand over a letter and its mark apart.
+        Assert.True(Fits("  " + new string('a', 2000) + " \n"));
+        Assert.True(Fits(string.Concat(Enumerable.Repeat("a\u0301", 2000))));
+        Assert.False(Fits(string.Concat(Enumerable.Repeat("a\u0301", 2001))));
+
+        // One emoji outside the basic plane is two units, as the connector counts it.
+        Assert.True(Fits(string.Concat(Enumerable.Repeat("\U0001F60A", 1000))));
+        Assert.False(Fits(string.Concat(Enumerable.Repeat("\U0001F60A", 1001))));
+
+        // Half of a pair, while it is typed, is judged and does not throw.
+        Assert.True(Fits("a\uD83D"));
+
+        static bool Fits(string body) => ComposerLimits.BodyFits(body, isOmnichannelRoom: true, isInternalNote: false, ChannelKind.FacebookPage);
+    }
+
+    [Fact]
+    public void EmojiExpansion_IsDroppedWhenItWouldOverflowThePlatform()
+    {
+        string original = new('a', 2000);
+
+        Assert.Equal(original, ComposerLimits.PreferIfFits(original + "b", original, isOmnichannelRoom: true, isInternalNote: false, ChannelKind.FacebookPage));
+    }
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese, "Tin nhắn quá dài: tối đa 2000 ký tự.")]
+    [InlineData(AppLocale.English, "This message is too long: at most 2000 characters.")]
+    public void TheTextLimitNotice_NamesTheLimit_InBothLanguages(AppLocale locale, string expected)
+    {
+        LocalizationService loc = new() { Locale = locale };
+
+        Assert.Equal(expected, loc.Format("TextLimitExceededFormat", 2000));
     }
 
     [Fact]
@@ -61,8 +110,8 @@ public sealed class ComposerLimitsTests
 
         Assert.Equal(2731, threeByte.Length);
         Assert.Equal(8193, Encoding.UTF8.GetByteCount(threeByte));
-        Assert.False(ComposerLimits.BodyFits(threeByte, isOmnichannelRoom: false, isInternalNote: false));
-        Assert.True(ComposerLimits.BodyFits(new string('\u20AC', 2730), isOmnichannelRoom: false, isInternalNote: false));
+        Assert.False(ComposerLimits.BodyFits(threeByte, isOmnichannelRoom: false, isInternalNote: false, channel: null));
+        Assert.True(ComposerLimits.BodyFits(new string('\u20AC', 2730), isOmnichannelRoom: false, isInternalNote: false, channel: null));
     }
 
     [Fact]
@@ -71,8 +120,8 @@ public sealed class ComposerLimitsTests
         string original = new('a', 8190);
         string expanded = original + "\U0001F60A";
 
-        Assert.Equal(original, ComposerLimits.PreferIfFits(expanded, original, isOmnichannelRoom: false, isInternalNote: false));
-        Assert.Equal("ab", ComposerLimits.PreferIfFits("ab", "a", isOmnichannelRoom: false, isInternalNote: false));
+        Assert.Equal(original, ComposerLimits.PreferIfFits(expanded, original, isOmnichannelRoom: false, isInternalNote: false, channel: null));
+        Assert.Equal("ab", ComposerLimits.PreferIfFits("ab", "a", isOmnichannelRoom: false, isInternalNote: false, channel: null));
     }
 
     [Fact]

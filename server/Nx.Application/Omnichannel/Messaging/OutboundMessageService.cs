@@ -196,6 +196,19 @@ public sealed class OutboundMessageService : IOutboundMessageService
             }
         }
 
+        // A text the platform cannot take would only fail in the connector, after it was stored and the conversation
+        // stopped waiting. It is counted as the connectors count it: the trimmed body, in UTF-16 code units.
+        if (ChannelCapabilitiesTable.For(account.Kind).MaxTextChars is int maxTextChars && body.Length > maxTextChars)
+        {
+            // A repeat of a send that is already stored is answered as stored, as for a closed reply window.
+            AppendOutboundResult? stored = await _outbound
+                .FindByClientMessageIdAsync(context.OrganizationId, conversation.Id, command.ClientMessageId, ct)
+                .ConfigureAwait(false);
+            return stored is null
+                ? Failed(OpStatus.Invalid)
+                : await this.FinishAppendAsync(context, conversation.Id, stored, ct).ConfigureAwait(false);
+        }
+
         // The channel decides which attachment kinds, sizes and captions it can deliver; refuse before the claim side effect.
         // A caption the channel cannot carry with its file is delivered as a second, ordered text job of the same message.
         bool splitCaption = false;
