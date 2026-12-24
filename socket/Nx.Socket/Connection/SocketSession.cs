@@ -36,10 +36,10 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     /// <summary>
     /// Largest server message that a session with a pinned key accepts; Nalix's default of 1 MiB ends the connection on a
     /// large list, again after every sign-in. Derived from the largest list with a row cap, the administrative member list:
-    /// 5,000 members (<c>MemberAdminService</c>) of at most about 1,504 bytes each is 7.2 MiB. A session that probes an
-    /// unknown server keeps the default, because nothing vouches for that server yet.
+    /// 5,000 members (<c>MemberAdminService</c>) of at most about 2,010 bytes each (an address may hold non-ASCII characters)
+    /// is about 9.6 MiB. A session that probes an unknown server keeps the default, because nothing vouches for it yet.
     /// </summary>
-    private const int PinnedMaxInboundMessageBytes = 8 * 1024 * 1024;
+    private const int PinnedMaxInboundMessageBytes = 10 * 1024 * 1024;
 
     private readonly SocketSessionOptions _options;
     private readonly WebSocketSession _session;
