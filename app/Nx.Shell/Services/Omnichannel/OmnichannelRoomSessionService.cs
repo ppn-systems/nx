@@ -332,7 +332,10 @@ internal sealed class OmnichannelRoomSessionService(
         return status;
     }
 
-    /// <summary>Replaces the assignees of a conversation; returns the resolved ids and a display summary.</summary>
+    /// <summary>
+    /// Replaces the assignees of a conversation; returns the ids and a display summary. They are the resolved requested
+    /// ones, or those of the conversation when the server pushed it during the call.
+    /// </summary>
     public async Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetAssigneesAsync(
         Guid roomId,
         IReadOnlyList<Guid> assigneeMemberIds,
@@ -362,6 +365,7 @@ internal sealed class OmnichannelRoomSessionService(
             }
         }
 
+        long pushMark = channelRooms.PushMarkOf(roomId);
         OpStatus status = await SocketCallGuard
             .RefusableAsync(() => conversations.SetConversationAssigneesAsync(roomId, requestedIds, ct), static refused => refused)
             .ConfigureAwait(false);
@@ -370,12 +374,24 @@ internal sealed class OmnichannelRoomSessionService(
             return (status, [], string.Empty);
         }
 
+        IReadOnlyList<Guid> shownIds = resolvedIds;
         string summary = string.Join(", ", resolvedNames);
-        await channelRooms.UpdateAsync(
-            roomId,
-            r => r with { AssigneeMemberIds = resolvedIds, AssigneeName = summary },
-            ct).ConfigureAwait(false);
-        return (OpStatus.Ok, resolvedIds, summary);
+
+        // The server may store fewer than were sent, so a conversation it pushed during the call is not written over.
+        ConversationRoomItem Assign(ConversationRoomItem room)
+        {
+            if (channelRooms.PushMarkOf(roomId) == pushMark)
+            {
+                return room with { AssigneeMemberIds = shownIds, AssigneeName = summary };
+            }
+
+            shownIds = room.AssigneeMemberIds;
+            summary = room.AssigneeName;
+            return room;
+        }
+
+        await channelRooms.UpdateAsync(roomId, Assign, ct).ConfigureAwait(false);
+        return (OpStatus.Ok, shownIds, summary);
     }
 
     private async Task AppendCachedRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)

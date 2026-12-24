@@ -1517,6 +1517,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized delivery status pill text when a message has been seen.</summary>
     public string DeliveryPillSeenLabel => this.Get(nameof(this.DeliveryPillSeenLabel));
 
+    /// <summary>Localized delivery status pill text while the platform has not taken a reply yet.</summary>
+    public string DeliveryPillWaitingLabel => this.Get(nameof(this.DeliveryPillWaitingLabel));
+
     /// <summary>Localized delivery status pill text while a message is sending.</summary>
     public string DeliveryPillSendingLabel => this.Get(nameof(this.DeliveryPillSendingLabel));
 

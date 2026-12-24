@@ -112,8 +112,10 @@ internal sealed class ChatMessageSendService(
         ChatMessageItem sent = this.BuildSent(
             roomId, clientMessageId, body, quoteReply, isInternalNote, outcome.IsOk, outcome.MessageId, outcome.Seq,
             outcome.CreatedAtUnixMs, [], false);
+        // The server has queued a reply, and only its change says the platform took it. A note never leaves Nx.
         sent = sent with
         {
+            IsAwaitingPlatform = outcome.IsOk && !isInternalNote,
             IsRefusedAsLate = outcome.ReplyWindowClosed,
             IsRefusalTransient = !outcome.IsOk && !outcome.ReplyWindowClosed && SendRefusal.IsTransient(outcome.Status),
         };

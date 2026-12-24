@@ -1893,6 +1893,9 @@
   <data name="DeliveryPillSeenLabel" xml:space="preserve">
     <value>Seen</value>
   </data>
+  <data name="DeliveryPillWaitingLabel" xml:space="preserve">
+    <value>Waiting to be sent</value>
+  </data>
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Sending</value>
   </data>

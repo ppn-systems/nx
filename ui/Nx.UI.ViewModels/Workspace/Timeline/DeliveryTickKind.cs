@@ -17,4 +17,7 @@ public enum DeliveryTickKind
 
     /// <summary>Alert: sending failed or only partly succeeded.</summary>
     Alert = 3,
+
+    /// <summary>Clock: the server holds the reply and the platform has not taken it yet.</summary>
+    Waiting = 4,
 }

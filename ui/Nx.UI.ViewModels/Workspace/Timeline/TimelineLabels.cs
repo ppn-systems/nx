@@ -108,6 +108,9 @@ public sealed class TimelineLabels
     /// <summary>Localized <c>DeliverySent</c> text.</summary>
     public required string DeliverySent { get; init; }
 
+    /// <summary>Localized <c>DeliveryWaiting</c> text.</summary>
+    public required string DeliveryWaiting { get; init; }
+
     /// <summary>Localized <c>DeliverySending</c> text.</summary>
     public required string DeliverySending { get; init; }
 
@@ -170,6 +173,7 @@ public sealed class TimelineLabels
             RecallAction = loc.Get("MessageActionRecall"),
             DeliverySeen = loc.DeliveryPillSeenLabel,
             DeliverySent = loc.DeliveryPillSentLabel,
+            DeliveryWaiting = loc.DeliveryPillWaitingLabel,
             DeliverySending = loc.DeliveryPillSendingLabel,
             DeliveryPartiallySent = loc.DeliveryPillPartiallySentLabel,
             DeliveryNotConfirmed = loc.Get("DeliveryPillNotConfirmedLabel"),

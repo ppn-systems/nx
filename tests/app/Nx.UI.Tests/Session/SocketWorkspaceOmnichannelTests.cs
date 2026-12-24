@@ -17,12 +17,15 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -597,6 +600,136 @@ public sealed class SocketWorkspaceOmnichannelTests
             ConversationRoomItem cached = (await store.LoadRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_omni);
             Assert.Empty(cached.AssigneeMemberIds);
         }
+    }
+
+    private static readonly Guid s_locked = Guid.Parse("01930000-0000-7000-8000-00000000d101");
+    private static readonly Guid s_added = Guid.Parse("01930000-0000-7000-8000-00000000d102");
+
+    [Fact]
+    public async Task SetAssignees_ConversationPushedDuringTheCall_KeepsThePushedAssignees()
+    {
+        ISocketSession socket = CreateSocket(out _, out Action<ConversationSnapshot> pushConv);
+        ArrangeAssignment(socket);
+        _ = socket.Conversations.SetConversationAssigneesAsync(s_omni, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                pushConv(Conv(s_omni, lastSeq: 3) with { AssigneeMemberIds = [s_added] });
+                return Task.FromResult(OpStatus.Ok);
+            });
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            (OpStatus status, IReadOnlyList<Guid> ids, string summary) = await session
+                .SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
+                .ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Equal([s_added], ids);
+            Assert.Equal("Thêm", summary);
+            ConversationRoomItem cached = (await store.LoadRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_omni);
+            Assert.Equal([s_added], cached.AssigneeMemberIds);
+            Assert.Equal("Thêm", cached.AssigneeName);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SetAssignees_NoPushOfThisConversationDuringTheCall_KeepsTheSentList(bool anotherIsPushed)
+    {
+        ISocketSession socket = CreateSocket(out _, out Action<ConversationSnapshot> pushConv);
+        ArrangeAssignment(socket);
+        _ = socket.Conversations.SetConversationAssigneesAsync(s_omni, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                if (anotherIsPushed)
+                {
+                    pushConv(Conv(s_chatA, lastSeq: 1));
+                }
+
+                return Task.FromResult(OpStatus.Ok);
+            });
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            // A push from before the call says nothing about its result.
+            pushConv(Conv(s_omni, lastSeq: 3) with { AssigneeMemberIds = [s_locked] });
+            (OpStatus status, IReadOnlyList<Guid> ids, string summary) = await session
+                .SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
+                .ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Equal([s_locked, s_added], ids);
+            Assert.Equal("Khoá, Thêm", summary);
+            ConversationRoomItem cached = (await store.LoadRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_omni);
+            Assert.Equal([s_locked, s_added], cached.AssigneeMemberIds);
+        }
+    }
+
+    [Fact]
+    public async Task AssignmentPanel_AfterTheServerDroppedALockedAssignee_DoesNotShowOrSendThemAgain()
+    {
+        ISocketSession socket = CreateSocket(out _, out Action<ConversationSnapshot> pushConv);
+        ArrangeAssignment(socket);
+        List<IReadOnlyList<Guid>> sent = [];
+        _ = socket.Conversations.SetConversationAssigneesAsync(s_omni, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                sent.Add([.. call.Arg<IReadOnlyList<Guid>>()]);
+                Guid[] stored = [.. sent[^1].Where(static id => id != s_locked)];
+                pushConv(Conv(s_omni, lastSeq: 3) with { AssigneeMemberIds = stored });
+                return Task.FromResult(OpStatus.Ok);
+            });
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+            FakeActiveRoomContext context = new()
+            {
+                ActiveRoomId = s_omni,
+                ActiveRoom = rooms.Single(r => r.RoomId == s_omni) with { AssigneeMemberIds = [s_locked], AssigneeName = "Khoá" },
+                IsOmnichannelRoom = true,
+            };
+            OmnichannelAssignmentViewModel panel = new(
+                session,
+                new LocalizationService(),
+                context,
+                () => session.Account,
+                () => true,
+                updated => context.ActiveRoom = updated,
+                _ => { },
+                (_, _) => Assert.Fail("The assignment was refused."));
+            panel.Show(context.ActiveRoom);
+            await panel.NamesResolved.ConfigureAwait(true);
+
+            await panel.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal([s_locked, s_me], sent[0]);
+            Assert.Equal(s_me, Assert.Single(panel.AssignedAgents).MemberId);
+            Assert.Equal([s_me], context.ActiveRoom.AssigneeMemberIds);
+
+            await Assert.Single(panel.AssignedAgents).RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await panel.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal([s_me], sent[^1]);
+        }
+    }
+
+    private static OrganizationMemberSnapshot Member(Guid id, string name) => new(id, name, "member@example.test");
+
+    private static void ArrangeAssignment(ISocketSession socket)
+    {
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
+        _ = socket.Members.DirectoryPageAsync()
+            .Returns(NameDirectory.Page((OpStatus.Ok, [Member(s_locked, "Khoá"), Member(s_added, "Thêm")])));
     }
 
     [Fact]

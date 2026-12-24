@@ -340,6 +340,7 @@ internal static class TimelineEntryProjector
         => msg.IsMine
             ? msg.DeliveryState switch
             {
+                MessageDeliveryState.Sent when msg.IsAwaitingPlatform => DeliveryTickKind.Waiting,
                 MessageDeliveryState.Sent => DeliveryTickKind.Sent,
                 MessageDeliveryState.Seen => DeliveryTickKind.Delivered,
                 MessageDeliveryState.Failed => DeliveryTickKind.Alert,
