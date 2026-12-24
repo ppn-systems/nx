@@ -348,6 +348,9 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
                 ? throw new InvalidOperationException("database down")
                 : inner.TryEnqueueInboundEventAsync(organizationId, channelAccountId, providerEventKey, payloadJson, ct);
 
+        public Task<bool> InboundEventExistsAsync(OrganizationId organizationId, Guid channelAccountId, string providerEventKey, CancellationToken ct = default)
+            => inner.InboundEventExistsAsync(organizationId, channelAccountId, providerEventKey, ct);
+
         public Task<IReadOnlyList<InboundEventRecord>> ClaimInboundEventsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
             => inner.ClaimInboundEventsAsync(organizationId, limit, ct);
 

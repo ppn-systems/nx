@@ -152,7 +152,16 @@ internal sealed class ZaloInboundMapper
             return InboundOutcome.SkippedHistory;
         }
 
-        // Media work happens before the event insert; a duplicate insert may leave an orphan object, which is acceptable.
+        // Media work happens before the event insert, so a replayed message is turned away here instead of being downloaded
+        // and stored again. The insert still decides: only two copies arriving at once can leave an orphan object, which is
+        // acceptable. A failure of this question ends the message as a failure of the insert does.
+        string providerEventKey = ProviderEventKey(message);
+        if (_media is not null && classified.Attachments is { Count: > 0 }
+            && await _inboundEvents.InboundEventExistsAsync(organizationId, channelAccountId, providerEventKey, ct).ConfigureAwait(false))
+        {
+            return InboundOutcome.Duplicate;
+        }
+
         IReadOnlyList<InboundEventAttachment>? rehosted = null;
         if (_media is not null && classified.Attachments is { Count: > 0 } provided)
         {
@@ -173,7 +182,7 @@ internal sealed class ZaloInboundMapper
 
         string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
         bool created = await _inboundEvents
-            .TryEnqueueInboundEventAsync(organizationId, channelAccountId, ProviderEventKey(message), json, ct)
+            .TryEnqueueInboundEventAsync(organizationId, channelAccountId, providerEventKey, json, ct)
             .ConfigureAwait(false);
         if (created)
         {

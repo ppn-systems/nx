@@ -629,6 +629,29 @@ public sealed class InMemoryOmnichannelStore :
     private static string DetailFor(Guid channelAccountId)
         => string.Concat("{\"channelAccountId\":\"", channelAccountId.ToString("D"), "\"}");
 
+    public Task<bool> InboundEventExistsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerEventKey,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            foreach ((InboundEventRecord existing, _) in _inboundEvents)
+            {
+                if (existing.OrganizationId == organizationId
+                    && existing.ChannelAccountId == channelAccountId
+                    && string.Equals(existing.ProviderEventKey, providerEventKey, StringComparison.Ordinal))
+                {
+                    return Task.FromResult(true);
+                }
+            }
+
+            return Task.FromResult(false);
+        }
+    }
+
     public Task<bool> TryEnqueueInboundEventAsync(
         OrganizationId organizationId,
         Guid channelAccountId,

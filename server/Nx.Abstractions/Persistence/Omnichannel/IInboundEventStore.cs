@@ -25,6 +25,17 @@ public interface IInboundEventStore
         CancellationToken ct = default);
 
     /// <summary>
+    /// Says whether the account already holds <paramref name="providerEventKey"/>, processed or not. A hint that saves work
+    /// before an enqueue: another copy may arrive right after a <see langword="false"/>, so only
+    /// <see cref="TryEnqueueInboundEventAsync"/> decides.
+    /// </summary>
+    Task<bool> InboundEventExistsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerEventKey,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Claims up to <paramref name="limit"/> unprocessed inbound events (<c>FOR UPDATE SKIP LOCKED</c>). Events that await
     /// media re-hosting are skipped while younger than <see cref="IInboundMediaStore.MediaHold"/>.
     /// </summary>
