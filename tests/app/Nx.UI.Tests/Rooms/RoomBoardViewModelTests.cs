@@ -108,9 +108,10 @@ public sealed class RoomBoardViewModelTests
     }
 
     [Fact]
-    public async Task Create_Reminder_DueTwoHoursFromNow()
+    public async Task Create_Reminder_DueAtThePresetTime()
     {
         Harness h = new();
+        h.Time.SetLocalTimeZone(TimeZoneInfo.Utc);
         h.ReplyUpsert(OpStatus.Ok);
         h.Vm.NewItemTitle = "Call";
         h.Vm.NewItemIsReminder = true;
@@ -118,7 +119,7 @@ public sealed class RoomBoardViewModelTests
         await h.Vm.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
-            Guid.Empty, s_roomId, RoomBoardItemKind.Reminder, "Call", string.Empty, s_now.AddHours(2), isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Guid.Empty, s_roomId, RoomBoardItemKind.Reminder, "Call", string.Empty, s_now.AddHours(1), isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

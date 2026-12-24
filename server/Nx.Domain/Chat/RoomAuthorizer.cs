@@ -262,6 +262,21 @@ public static class RoomAuthorizer
         return room.MemberPermissions.HasFlag(RoomMemberPermissions.CreateNotesAndReminders);
     }
 
+    /// <summary>
+    /// Returns true if the caller can create, change or delete a reminder, on top of
+    /// <see cref="CanManageBoardItems"/>. A reminder alerts the whole room, so a room at or above
+    /// <paramref name="largeChannelThreshold"/> keeps it for the same people as <c>@all</c>.
+    /// </summary>
+    public static bool CanManageReminders(
+        OrganizationRole callerRole,
+        RoomMemberRecord? membership,
+        int memberCount,
+        int largeChannelThreshold)
+        => membership is not null
+            && (memberCount < largeChannelThreshold
+                || membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
+                || callerRole is OrganizationRole.Admin or OrganizationRole.Owner);
+
     /// <summary>Returns true if the caller can remove <paramref name="targetMembership"/> from <paramref name="room"/>.</summary>
     public static bool CanRemoveMember(
         EffectivePermissionSet permissions,

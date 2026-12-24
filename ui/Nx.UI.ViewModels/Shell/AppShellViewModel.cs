@@ -176,7 +176,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _scopes.RefreshRailBadges,
             _toasts.NotifyIncomingMessage,
             memberId => this.Profile.OpenMemberProfileAsync(memberId),
-            this.CaptureScreenAsync);
+            this.CaptureScreenAsync,
+            _toasts.NotifyDueReminder);
     }
 
     // Nothing once the shown account's scope was removed (a sign-out still waiting) or another one took its place. While

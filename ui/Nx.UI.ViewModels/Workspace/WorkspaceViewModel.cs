@@ -76,7 +76,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         Func<Task<IReadOnlyList<PickedMediaFile>>>? clipboardMediaProvider = null,
         Func<bool, Task>? captureScreenRequested = null,
         Func<byte[], Task>? clipboardImageWriter = null,
-        IVideoPlaybackService? videoPlayback = null)
+        IVideoPlaybackService? videoPlayback = null,
+        Action<Guid, string>? onDueReminderCandidate = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dispatcher);
@@ -184,7 +185,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             onIncomingNotificationCandidate,
             id => this.SelectRoomAsync(id),
             url => this.OpenExternalUriRequested?.Invoke(url),
-            this.ActionBanner);
+            this.ActionBanner,
+            onDueReminderCandidate);
         this.MessageTimeline.ListInvalidated += this.RefreshConversationList;
         SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.Intake.LoadMessageWindowAsync) { BeginJump = this.MessageTimeline.BeginJump, WatchJump = this.MessageTimeline.WatchJump, Shown = () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } } }, _cache.FindRoom, () => this.Navigation.ActiveSection);
         this.ConversationList = new ConversationListViewModel(

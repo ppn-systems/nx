@@ -54,6 +54,7 @@ internal static class PushPayloadBuilder
         NotificationReason.Announcement => "Có thông báo quan trọng mới",
         NotificationReason.CustomerMessage => "Khách hàng vừa gửi tin nhắn mới",
         NotificationReason.ConversationAssigned => "Bạn được giao một cuộc trò chuyện với khách hàng",
+        NotificationReason.ReminderDue => "Đã đến giờ một lời nhắc",
         _ => "Bạn có thông báo mới",
     };
 
@@ -67,6 +68,7 @@ internal static class PushPayloadBuilder
         NotificationReason.Announcement => "There is a new important announcement",
         NotificationReason.CustomerMessage => "A customer sent a new message",
         NotificationReason.ConversationAssigned => "A customer conversation was assigned to you",
+        NotificationReason.ReminderDue => "A reminder is due",
         _ => "You have a new notification",
     };
 }

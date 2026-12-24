@@ -637,7 +637,8 @@ internal sealed class RoomList : IRoomMuteStore
         }
 
         string roomTitle = string.Empty;
-        // A room event advances the sequence and nothing else, as the server counts it: no unread, notification or preview.
+        // A room event advances the sequence and nothing else, as the server counts it: no unread or preview. Only a due
+        // reminder notifies, and only in a room the list holds.
         bool isSuppressed = message.IsSystem;
         if (roomIdx >= 0)
         {

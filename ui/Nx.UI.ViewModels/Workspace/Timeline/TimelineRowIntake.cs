@@ -37,7 +37,8 @@ internal sealed class TimelineRowIntake(
     Action<Guid, string, string>? onIncomingNotificationCandidate,
     Action dropEnded,
     Func<Func<bool>> watchJump,
-    Action leaveEnd)
+    Action leaveEnd,
+    Action<Guid, string>? onDueReminderCandidate)
 {
     // The window around a found message ends a little after it: history is "strictly before" a sequence.
     private const int WindowLookahead = 20;
@@ -183,7 +184,12 @@ internal sealed class TimelineRowIntake(
         forwarder.Refresh();
         listInvalidated();
 
-        if (isNewMessage && !message.IsMine && !isSuppressed)
+        if (isNewMessage && message.IsDueReminder && !isSuppressed)
+        {
+            // Told to its own creator too, and without the sender: nobody wrote it.
+            onDueReminderCandidate?.Invoke(roomId, roomTitle);
+        }
+        else if (isNewMessage && !message.IsMine && !isSuppressed)
         {
             onIncomingNotificationCandidate?.Invoke(roomId, roomTitle, message.SenderName);
         }

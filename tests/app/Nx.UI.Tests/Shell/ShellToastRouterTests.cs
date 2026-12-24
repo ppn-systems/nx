@@ -40,6 +40,28 @@ public sealed class ShellToastRouterTests
         }
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task DueReminder_HasItsOwnFixedText_AndStaysQuietWhileLocked(bool locked, bool shown)
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            NotificationToastViewModel toast = CreateToast();
+            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => null, () => locked, () => false);
+
+            router.NotifyDueReminder(Scope, Guid.CreateVersion7(), "Phòng A");
+
+            Assert.Equal(shown, toast.IsVisible);
+            if (shown)
+            {
+                Assert.Equal(shell.L.ToastReminderDueTitle, toast.Title);
+                Assert.Equal(shell.L.Format("ToastNewMessageSubtitleFormat", "Phòng A"), toast.Subtitle);
+            }
+        }
+    }
+
     [Fact]
     public async Task IncomingMessage_OfTheRoomBeingRead_IsNotAnnounced_UntilSettingsCoverIt()
     {
