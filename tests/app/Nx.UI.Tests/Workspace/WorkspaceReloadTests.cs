@@ -117,6 +117,54 @@ public sealed class WorkspaceReloadTests
     }
 
     [Fact]
+    public async Task MissedMessages_BroughtByAReconnectWhileNotInFront_AreReadWhenTheAppComesBack()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.Navigation.IsAppInFront = false;
+            _session.ClearReceivedCalls();
+            this.ArriveWhileOffline(3, 4);
+
+            this.Reconnect();
+
+            Assert.Equal([1L, 2L, 3L, 4L], ShownSeqs(vm));
+            Assert.Equal(2, vm.ConversationList.Conversations.Single(c => c.RoomId == s_first).UnreadCount);
+            _ = await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            vm.Navigation.IsAppInFront = true;
+
+            _ = await _session.Received(1).MarkReadAsync(s_first, 4, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task APhoneComingBack_ReadsOnTheConversation_ButNotOnTheList(bool onList, int marks)
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.SetCompactLayout(true);
+            vm.ConversationList.SelectedConversation = vm.ConversationList.Conversations.Single(c => c.RoomId == s_first);
+            Assert.True(vm.Navigation.IsMobileConversationOpen);
+            if (onList)
+            {
+                vm.BackToConversationListCommand.Execute(null);
+            }
+
+            vm.Navigation.IsAppInFront = false;
+            _session.ClearReceivedCalls();
+            _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(s_first, 3));
+
+            vm.Navigation.IsAppInFront = true;
+
+            _ = await _session.Received(marks).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task APhoneOnTheDetails_ReadsWhenTheyAreClosed()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);

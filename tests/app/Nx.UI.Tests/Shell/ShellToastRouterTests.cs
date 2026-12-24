@@ -5,6 +5,8 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
@@ -75,6 +77,48 @@ public sealed class ShellToastRouterTests
             router.NotifyIncomingMessage(shell.ActiveWorkspace.Account.ScopeKey, shell.ActiveWorkspace.Room.ActiveRoomId, "Phòng A", "Lan");
 
             Assert.True(toast.IsVisible);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, WorkspaceSection.InternalChat, true)]
+    [InlineData(true, WorkspaceSection.Contacts, true)]
+    [InlineData(true, WorkspaceSection.InternalChat, false)]
+    public async Task IncomingMessage_OfTheOpenRoom_IsAnnounced_WhileItIsNotSeen(bool inFront, WorkspaceSection section, bool shown)
+    {
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            NotificationToastViewModel toast = CreateToast();
+            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => shell.ActiveWorkspace, () => false, () => false);
+            Assert.NotNull(shell.ActiveWorkspace);
+            shell.ActiveWorkspace.MessageTimeline.IsAtBottom = true;
+            shell.ActiveWorkspace.Navigation.ActiveSection = section;
+            shell.SetAppInFront(inFront);
+
+            router.NotifyIncomingMessage(shell.ActiveWorkspace.Account.ScopeKey, shell.ActiveWorkspace.Room.ActiveRoomId, "Phòng A", "Lan");
+
+            Assert.Equal(shown, toast.IsVisible);
+        }
+    }
+
+    [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The shell owns the attached session.")]
+    public async Task AWorkspaceAttachedWhileTheAppIsNotInFront_StartsThatWay_AndFollows()
+    {
+        AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false);
+        await using (shell.ConfigureAwait(true))
+        {
+            shell.SetAppInFront(false);
+
+            await shell.AttachSessionAsync(new ShowcaseWorkspaceSession(_time)).ConfigureAwait(true);
+
+            Assert.NotNull(shell.ActiveWorkspace);
+            Assert.False(shell.ActiveWorkspace.Navigation.IsAppInFront);
+
+            shell.SetAppInFront(true);
+
+            Assert.True(shell.ActiveWorkspace.Navigation.IsAppInFront);
         }
     }
 
