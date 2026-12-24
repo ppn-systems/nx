@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
@@ -47,6 +48,7 @@ public sealed class DeletedRoomAccessTests
     private readonly ChatTestServices _services;
     private readonly RoomAdministrationService _administration;
     private readonly StorageService _storage;
+    private readonly RoomPollService _polls;
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _owner;
     private readonly MemberId _member;
@@ -72,6 +74,7 @@ public sealed class DeletedRoomAccessTests
         NoopRealtime realtime = new();
         _services = ChatRoomServiceComposer.Create(_chat, _identity, realtime, _time, _objects);
         _administration = new RoomAdministrationService(_chat, _chat, _identity, realtime, realtime, _time);
+        _polls = new RoomPollService(_services, _chat, _chat, realtime, realtime, _time, NullLogger.Instance);
         _storage = new StorageService(
             _objects,
             _chat,
@@ -85,7 +88,7 @@ public sealed class DeletedRoomAccessTests
             TestDependencies.Quota());
     }
 
-    private sealed record Seeded(RoomId Room, MessageId Message, BoardItemId Item, StorageObjectId Attachment);
+    private sealed record Seeded(RoomId Room, MessageId Message, BoardItemId Item, StorageObjectId Attachment, MessageId Poll);
 
     // One entry per operation that takes a room id, keyed "Interface.Method". Each gets a room of its own.
     private Dictionary<string, Func<Seeded, Task<OpStatus>>> Operations()
@@ -118,6 +121,11 @@ public sealed class DeletedRoomAccessTests
             ["IRoomModerationService.UpdateRoomManagementAsync"] = s => _services.UpdateRoomManagementAsync(owner, s.Room, RoomMemberPermissions.None, false, false, 0),
             ["IRoomModerationService.SetRoomSharingBlockedAsync"] = s => _services.SetRoomSharingBlockedAsync(owner, s.Room, true),
             ["IRoomModerationService.DeleteRoomAsync"] = s => _services.DeleteRoomAsync(owner, s.Room),
+            ["IRoomPollService.CreatePollAsync"] = async s => (await _polls.CreatePollAsync(owner, Poll(s.Room)).ConfigureAwait(false)).Status,
+            ["IRoomPollService.VoteAsync"] = async s => (await _polls.VoteAsync(owner, s.Room, s.Poll, 1).ConfigureAwait(false)).Status,
+            ["IRoomPollService.ClosePollAsync"] = s => _polls.ClosePollAsync(owner, s.Room, s.Poll),
+            ["IRoomPollService.GetPollsAsync"] = async s => (await _polls.GetPollsAsync(owner, s.Room, [s.Poll]).ConfigureAwait(false)).Status,
+            ["IRoomPollService.ListVotersAsync"] = async s => (await _polls.ListVotersAsync(owner, s.Room, s.Poll, 0, Guid.Empty, 30).ConfigureAwait(false)).Status,
             ["IRoomPreferenceService.SetRoomPreferenceAsync"] = s => _services.SetRoomPreferenceAsync(owner, s.Room, true, 0, false),
             ["IRoomPreferenceService.SetRoomNotifyLevelAsync"] = s => _services.SetRoomNotifyLevelAsync(owner, s.Room, NotifyLevel.None),
             ["IRoomPreferenceService.ClearRoomHistoryAsync"] = s => _services.ClearRoomHistoryAsync(owner, s.Room, 1),
@@ -308,8 +316,13 @@ public sealed class DeletedRoomAccessTests
             .UpsertRoomBoardItemAsync(owner, null, room, RoomBoardItemKind.Note, "note", "text", null, false)
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, status);
-        return new Seeded(room, sent.MessageId, item!.Id, attachment);
+        SendMessageResult poll = await _polls.CreatePollAsync(owner, Poll(room)).ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, poll.Status);
+        return new Seeded(room, sent.MessageId, item!.Id, attachment, poll.MessageId);
     }
+
+    private static CreatePollCommand Poll(RoomId room)
+        => new() { RoomId = room, ClientMessageId = Guid.CreateVersion7(), Question = "lunch?", Options = ["yes", "no"] };
 
     private MemberId SeedMember(string displayName)
     {
@@ -383,6 +396,10 @@ public sealed class DeletedRoomAccessTests
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, Nx.Contracts.Chat.Contacts.ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task PublishOwnPollVoteAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, MessageId messageId, PollRecord poll, ulong exceptConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, Nx.Abstractions.Persistence.Chat.MessageHiddenMembers hiddenFrom, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, Nx.Contracts.Identity.Sessions.SessionRevokeReason reason, CancellationToken ct = default) => Task.CompletedTask;
 

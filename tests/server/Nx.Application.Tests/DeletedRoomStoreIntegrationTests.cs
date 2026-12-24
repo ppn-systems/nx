@@ -6,8 +6,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Npgsql;
+using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
@@ -15,6 +17,7 @@ using Nx.Application.Chat;
 using Nx.Application.Storage;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -173,6 +176,66 @@ public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
         Assert.Contains(hits, m => m.Id == a.LiveMessage);
         Assert.Equal(OpStatus.Ok, await this.DownloadAsync(a.Organization, a.Member, file).ConfigureAwait(true));
         Assert.Equal([a.Live, a.Deleted], (await _db.Rooms.ListActiveMemberRoomIdsAsync(a.Organization, a.Member).ConfigureAwait(true)).Order(Comparer<RoomId>.Create((x, y) => x.Value.CompareTo(y.Value))));
+    }
+
+    [Fact]
+    public async Task Polls_OfADeletedRoom_AreRefusedAsMissing_AndStaySilent()
+    {
+        Seeded a = await this.SeedAsync("pollsvc").ConfigureAwait(true);
+        IChatRealtimeNotifier notifier = Substitute.For<IChatRealtimeNotifier>();
+        IPollRealtimeNotifier pollNotifier = Substitute.For<IPollRealtimeNotifier>();
+        RoomPollService polls = new(
+            _db.CreateMessaging(), _db.RoomAccess, new PostgresPollStore(_db.Runtime), notifier, pollNotifier, _db.Time, NullLogger.Instance);
+        RequestContext owner = _db.Context(a.Organization, a.Owner);
+        CreatePollCommand command = new() { RoomId = a.Deleted, ClientMessageId = Guid.CreateVersion7(), Question = "lunch?", Options = ["yes", "no"] };
+        SendMessageResult created = await polls.CreatePollAsync(owner, command).ConfigureAwait(true);
+        MessageId poll = created.MessageId;
+        Assert.Equal(OpStatus.Ok, created.Status);
+        Assert.Equal(OpStatus.Ok, (await polls.VoteAsync(owner, a.Deleted, poll, 1).ConfigureAwait(true)).Status);
+        _ = Assert.Single((await polls.GetPollsAsync(owner, a.Deleted, [poll]).ConfigureAwait(true)).Polls);
+        _ = Assert.Single((await polls.ListVotersAsync(owner, a.Deleted, poll, 0, Guid.Empty, 30).ConfigureAwait(true)).Voters);
+
+        await this.DeleteAsync(a).ConfigureAwait(true);
+        notifier.ClearReceivedCalls();
+        pollNotifier.ClearReceivedCalls();
+
+        // The same key again is a retry of the create, which would otherwise answer with the first message.
+        Assert.Equal(OpStatus.NotFound, (await polls.CreatePollAsync(owner, command).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await polls.VoteAsync(owner, a.Deleted, poll, 2).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, await polls.ClosePollAsync(owner, a.Deleted, poll).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, (await polls.GetPollsAsync(owner, a.Deleted, [poll]).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await polls.ListVotersAsync(owner, a.Deleted, poll, 0, Guid.Empty, 30).ConfigureAwait(true)).Status);
+        Assert.Empty(notifier.ReceivedCalls());
+        Assert.Empty(pollNotifier.ReceivedCalls());
+    }
+
+    // What a vote or a close that passed the guard meets when the deletion committed first, and what the delayed push reads.
+    [Fact]
+    public async Task PollStore_AfterTheDeletion_VotesClosesAndPushesNothing()
+    {
+        Seeded a = await this.SeedAsync("pollst").ConfigureAwait(true);
+        PostgresPollStore store = new(_db.Runtime);
+        MessageId live = await this.AppendPollAsync(a, a.Live).ConfigureAwait(true);
+        MessageId deleted = await this.AppendPollAsync(a, a.Deleted).ConfigureAwait(true);
+        Assert.NotNull(await store.ReadForPushAsync(a.Organization, a.Deleted, deleted).ConfigureAwait(true));
+
+        await this.DeleteAsync(a).ConfigureAwait(true);
+
+        Assert.Equal(PollStoreStatus.NotFound, (await store.VoteAsync(a.Organization, a.Deleted, deleted, a.Member, 1, _db.Now).ConfigureAwait(true)).Status);
+        Assert.Equal(PollStoreStatus.NotFound, (await store.CloseAsync(a.Organization, a.Deleted, deleted, a.Owner, OrganizationRole.Member, _db.Now).ConfigureAwait(true)).Status);
+        Assert.Null(await store.ReadForPushAsync(a.Organization, a.Deleted, deleted).ConfigureAwait(true));
+        Assert.NotNull(await store.ReadForPushAsync(a.Organization, a.Live, live).ConfigureAwait(true));
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM poll_vote WHERE message_id = $1", deleted.Value).ConfigureAwait(true));
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM poll WHERE message_id = $1 AND closed_at IS NULL", deleted.Value).ConfigureAwait(true));
+    }
+
+    private async Task<MessageId> AppendPollAsync(Seeded seeded, RoomId room)
+    {
+        ChatStoreAppendResult result = await _db.Timeline
+            .AppendMessageAsync(seeded.Organization, _db.Request(room, seeded.Owner, "lunch?") with { Poll = new PollDraft(["yes", "no"], false, false, null) })
+            .ConfigureAwait(true);
+        Assert.Equal(ChatStoreAppendStatus.Appended, result.Status);
+        return result.Message!.Id;
     }
 
     [Theory]
