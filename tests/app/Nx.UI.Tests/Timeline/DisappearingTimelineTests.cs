@@ -39,7 +39,7 @@ public sealed class DisappearingTimelineTests
     private static readonly Guid s_me = Guid.Parse("01930000-0000-7000-8000-00000000e003");
     private static readonly DateTimeOffset s_now = new(2026, 12, 23, 9, 0, 0, TimeSpan.Zero);
 
-    [Fact]
+    [SingleThreadFact]
     public async Task OpenRoom_EachRowLeavesAtItsOwnEnd_AndARowWithoutOneStays()
     {
         ChatMessageItem stays = Row(1);
@@ -56,7 +56,7 @@ public sealed class DisappearingTimelineTests
         Assert.Equal([stays.MessageId], scene.Held(s_first));
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AfterATickWithTwoEnds_TheTimerWaitsForTheSecond_AndNoneIsLeftAfterIt()
     {
         ChatMessageItem stays = Row(1);
@@ -75,7 +75,7 @@ public sealed class DisappearingTimelineTests
         Assert.Equal(0, scene.Time.ShortTimers);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task LoadedRoomThatIsNotOpen_LosesTheRow_AndItsListPreview()
     {
         ChatMessageItem stays = Row(1) with { Body = "còn lại" };
@@ -83,7 +83,7 @@ public sealed class DisappearingTimelineTests
         Scene scene = await Scene.OpenAsync([stays, ends]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Raise(ends);
-        await scene.Vm.SelectRoomAsync(s_second);
+        await scene.Vm.SelectRoomAsync(s_second).ConfigureAwait(true);
         Assert.Equal([stays.MessageId, ends.MessageId], scene.Held(s_first));
 
         await scene.AdvanceUntilAsync(61, () => scene.Held(s_first).Length == 1).ConfigureAwait(true);
@@ -92,7 +92,7 @@ public sealed class DisappearingTimelineTests
         Assert.Contains("còn lại", scene.Preview(s_first), StringComparison.Ordinal);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task RowThisDeviceSent_LeavesByTheRoomsSetting_UnlessItWasHeldBeforeTheSetting()
     {
         ChatMessageItem sent = Row(2) with { IsMine = true, DeliveryState = MessageDeliveryState.Sent };
@@ -105,7 +105,7 @@ public sealed class DisappearingTimelineTests
         Assert.DoesNotContain(sent.MessageId, scene.Held(s_first));
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task KeptMessage_LeavesAndIsRemovedFromTheDevice()
     {
         ChatMessageItem stays = Row(1);
@@ -124,7 +124,7 @@ public sealed class DisappearingTimelineTests
         await scene.Session.Received().RemoveKeptMessageAsync(s_first, kept, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Timer_IsArmedOnlyWhileALoadedRowCanEnd()
     {
         Scene scene = await Scene.OpenAsync([Row(1)]).ConfigureAwait(true);
@@ -138,7 +138,7 @@ public sealed class DisappearingTimelineTests
         Assert.Equal(0, scene.Time.ShortTimers);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ClockThatJumps_IsNoticedWithinSeconds()
     {
         ChatMessageItem ends = Row(2, endsAfter: 3600);
@@ -152,7 +152,7 @@ public sealed class DisappearingTimelineTests
         Assert.DoesNotContain(ends.MessageId, scene.Held(s_first));
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ClockThatJumps_IsNoticedAtTheNextActivity()
     {
         ChatMessageItem ends = Row(2, endsAfter: 3600);
@@ -167,7 +167,7 @@ public sealed class DisappearingTimelineTests
         Assert.Contains(pushed.MessageId, scene.Shown());
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task PushThatBringsAnEndedMessageAgain_DoesNotShowIt()
     {
         ChatMessageItem ends = Row(2, endsAfter: 60);
@@ -181,7 +181,7 @@ public sealed class DisappearingTimelineTests
         Assert.DoesNotContain(ends.MessageId, scene.Held(s_first));
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task LoadThatRunsWhileTheRowEnds_DoesNotBringItBack()
     {
         ChatMessageItem stays = Row(1);
@@ -200,7 +200,7 @@ public sealed class DisappearingTimelineTests
         Assert.Equal([stays.MessageId], scene.Held(s_first));
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task QuotePinnedBarAndOpenReply_LoseTheEndedText()
     {
         ChatMessageItem ends = Row(1, endsAfter: 60) with { Body = "bí mật" };
@@ -222,14 +222,14 @@ public sealed class DisappearingTimelineTests
         Assert.Equal("trả lời", scene.Vm.MessageComposer.ComposerText);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ReplyDraftOfAnotherRoom_LosesTheQuotedText_AlsoOnThisDevice()
     {
         ChatMessageItem ends = Row(1, endsAfter: 60) with { Body = "bí mật" };
         Scene scene = await Scene.OpenAsync([ends]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Entries().Single(m => m.MessageId == ends.MessageId).ReplyCommand.Execute(null);
-        await scene.Vm.SelectRoomAsync(s_second);
+        await scene.Vm.SelectRoomAsync(s_second).ConfigureAwait(true);
 
         await scene.AdvanceUntilAsync(61, () => scene.Held(s_first).Length == 0).ConfigureAwait(true);
 
@@ -238,11 +238,11 @@ public sealed class DisappearingTimelineTests
             s_first,
             Arg.Is<RoomDraftState?>(d => d != null && d.QuoteReply != null && d.QuoteReply.Snippet == neutral),
             Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await scene.Vm.SelectRoomAsync(s_first);
+        await scene.Vm.SelectRoomAsync(s_first).ConfigureAwait(true);
         Assert.Equal(neutral, scene.Vm.MessageComposer.QuoteReplySnippet);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task FilesAndPicturesOfAnEndedMessage_LeaveEveryScreen()
     {
         Guid objectId = Guid.CreateVersion7();
@@ -267,7 +267,7 @@ public sealed class DisappearingTimelineTests
         Assert.Equal(string.Empty, scene.Vm.MessageTimeline.MessageDetails.SenderName);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task SearchResultsOfTheRoom_DropTheEndedHit_HeldOrNot()
     {
         ChatMessageItem notHeld = Row(1, endsAfter: 60) with { Body = "báo cáo cũ" };
@@ -286,7 +286,7 @@ public sealed class DisappearingTimelineTests
     }
 
     // The hits a failed next page left behind end: the line stays, and "nothing found" does not join it.
-    [Fact]
+    [SingleThreadFact]
     public async Task SearchResultsAllEndedAfterAFailedNextPage_SayNothingAboutWhatWasFound()
     {
         Scene scene = await Scene.OpenAsync([Row(100)]).ConfigureAwait(true);
@@ -308,7 +308,7 @@ public sealed class DisappearingTimelineTests
         Assert.True(search.HasFailed);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task FileOfAnEndedMessage_IsNeitherOpenedNorSaved_ByACommandStillHeld()
     {
         ChatMessageItem file = FileRow(1, "bao-cao.pdf", "application/pdf", endsAfter: 60);
@@ -329,7 +329,7 @@ public sealed class DisappearingTimelineTests
         Assert.Empty(scene.Picker.OpenedFiles);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task DownloadThatRunsWhileTheRowEnds_WritesNothing(bool open)
@@ -351,7 +351,7 @@ public sealed class DisappearingTimelineTests
         Assert.Empty(scene.Picker.OpenedFiles);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task VideoOfAnEndedMessage_IsNotOpened()
     {
         ChatMessageItem video = FileRow(1, "phim.mp4", "video/mp4", endsAfter: 60);
@@ -367,7 +367,7 @@ public sealed class DisappearingTimelineTests
         _ = await player.DidNotReceiveWithAnyArgs().OpenAsync(default, default!, default!).ConfigureAwait(true);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task UnsentForwardThatEnds_LeavesTheSourceFileUsable(bool sourceStillLoaded)
@@ -397,7 +397,7 @@ public sealed class DisappearingTimelineTests
         _ = Assert.Single(scene.Picker.OpenedFiles);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task FileThatAnotherRowStillHolds_StaysUsable()
     {
         ChatMessageItem ends = FileRow(1, "bao-cao.pdf", "application/pdf", endsAfter: 60);
@@ -412,7 +412,7 @@ public sealed class DisappearingTimelineTests
         _ = Assert.Single(scene.Picker.SavedFiles);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task RowTheServerBringsBack_IsQuotedAndSavedAgain()
     {
         // Held by the room before it had the setting, so the end this device gave it was a guess.
@@ -434,7 +434,7 @@ public sealed class DisappearingTimelineTests
         _ = Assert.Single(scene.Picker.SavedFiles);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task SidebarHitOfAnEndedMessage_Leaves()
     {
         ChatMessageItem ends = Row(1, endsAfter: 60) with { Body = "báo cáo cũ" };
@@ -454,7 +454,7 @@ public sealed class DisappearingTimelineTests
         Assert.Equal(stays.MessageId, Assert.Single(search.Results).MessageId);
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task DialogOnAnEndedMessage_Closes(bool recall)
@@ -604,6 +604,9 @@ public sealed class DisappearingTimelineTests
 
         public CountSignal Posts { get; } = new();
 
+        // What a timer posts from background work waits until the test awaits.
+        private readonly SingleThreadUIDispatcher? _thread = SingleThreadContext.OfCurrentThread is null ? null : new();
+
         // Reads between two posts, never in the middle of one.
         public bool Between(Func<bool> read)
         {
@@ -631,6 +634,10 @@ public sealed class DisappearingTimelineTests
             if (this.OnUiThread && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(Run);
+            }
+            else if (_thread is not null)
+            {
+                _thread.Post(Run);
             }
             else
             {
