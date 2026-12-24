@@ -69,12 +69,14 @@ public sealed partial class AppShellView : UserControl
         _idleTimer.Tick -= this.OnIdleTimerTick;
         _idleTimer.Tick += this.OnIdleTimerTick;
         _idleTimer.Start();
+        this.ListenForBack();
     }
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _idleTimer.Stop();
         _idleTimer.Tick -= this.OnIdleTimerTick;
+        this.StopListeningForBack();
     }
 
     private void OnIdleTimerTick(object? sender, EventArgs e) => _ = _shell?.EvaluateIdleLock();

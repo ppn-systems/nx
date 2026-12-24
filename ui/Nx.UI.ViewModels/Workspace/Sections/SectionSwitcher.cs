@@ -178,6 +178,13 @@ internal sealed class SectionSwitcher : IDisposable
         _list.RebuildFilterTabs();
         _list.RefreshConversationList();
 
+        // A phone shows the list: a chat opens, and is marked read, only when the user picks it.
+        if (_navigation.IsCompactLayout)
+        {
+            this.BackToList();
+            return;
+        }
+
         if (_list.Conversations.Count > 0)
         {
             await _opener.SelectAsync(_list.Conversations[0].RoomId, false, CancellationToken.None).ConfigureAwait(true);
@@ -193,6 +200,12 @@ internal sealed class SectionSwitcher : IDisposable
 
         _list.IsStrangersFilterActive = false;
         _list.RefreshConversationList();
+
+        if (_navigation.IsCompactLayout)
+        {
+            this.BackToList();
+            return;
+        }
 
         if (_list.Conversations.Count > 0
             && (_room.ActiveRoomId == Guid.Empty || _list.FindConversationItem(_room.ActiveRoomId) is null))
