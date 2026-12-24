@@ -148,7 +148,7 @@ column | message.recalled_at timestamp with time zone notnull=false gen= ident= 
 column | message.recalled_by uuid notnull=false gen= ident= default= collation=-
 column | message.reply_to_message_id uuid notnull=false gen= ident= default= collation=-
 column | message.room_id uuid notnull=true gen= ident= default= collation=-
-column | message.search_tsv tsvector notnull=false gen=s ident= default=to_tsvector('nx_vi'::regconfig, COALESCE(body, ''::text)) collation=-
+column | message.search_tsv tsvector notnull=false gen=s ident= default=((to_tsvector('nx_vi'::regconfig, nx_search_fold(body)) || '''.'':1'::tsvector) || to_tsvector('nx_vi'::regconfig, regexp_replace(nx_search_fold(regexp_replace(nx_unaccent(body), '(?<=[0-9])[ .,/-]+(?=[0-9])'::text, ''::text, 'g'::text)), '([[:alpha:]])([0-9])'::text, '\1 \2'::text, 'g'::text))) collation=-
 column | message.sender_id uuid notnull=true gen= ident= default= collation=-
 column | message.seq bigint notnull=true gen= ident= default= collation=-
 column | message_hidden.hidden_at timestamp with time zone notnull=true gen= ident= default= collation=-
@@ -819,6 +819,8 @@ function | CREATE OR REPLACE FUNCTION public.nx_omni_outbound_job_guard() RETURN
 function | CREATE OR REPLACE FUNCTION public.nx_omni_registry_sync_external_uid() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$ BEGIN UPDATE omni_channel_account_registry SET external_account_uid = NEW.external_account_uid WHERE organization_id = NEW.organization_id AND channel_account_id = NEW.id; RETURN NULL; END; $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_stamp_message_change() RETURNS trigger LANGUAGE plpgsql AS $function$ DECLARE next_mod_seq bigint; BEGIN INSERT INTO omni_change_counter AS t (organization_id, last_mod_seq) VALUES (NEW.organization_id, 2) ON CONFLICT (organization_id) DO UPDATE SET last_mod_seq = t.last_mod_seq + 1 RETURNING last_mod_seq INTO next_mod_seq; INSERT INTO omni_message_change (organization_id, conversation_id, seq, mod_seq) VALUES (NEW.organization_id, NEW.conversation_id, NEW.seq, next_mod_seq) ON CONFLICT (organization_id, conversation_id, seq) DO UPDATE SET mod_seq = EXCLUDED.mod_seq; RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_purge_audit_log(p_organization_id uuid, p_sign_in_cutoff timestamp with time zone, p_audit_cutoff timestamp with time zone, p_limit integer) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$ DECLARE v_current uuid := NULLIF(current_setting('nx.organization_id', true), '')::uuid; v_deleted integer; BEGIN IF v_current IS NULL OR p_organization_id IS DISTINCT FROM v_current THEN RAISE EXCEPTION 'nx_purge_audit_log: organization mismatch' USING ERRCODE = '42501'; END IF; -- Legal hold wins over every purge. IF EXISTS (SELECT 1 FROM organization o WHERE o.id = p_organization_id AND o.legal_hold) THEN RETURN 0; END IF; WITH victims AS ( SELECT a.id FROM audit_log a WHERE a.organization_id = p_organization_id AND ((a.action = 6 AND a.created_at < p_sign_in_cutoff) OR a.created_at < p_audit_cutoff) ORDER BY a.created_at LIMIT GREATEST(p_limit, 0) ), removed AS ( DELETE FROM audit_log d USING victims v WHERE d.organization_id = p_organization_id AND d.id = v.id RETURNING 1 ) SELECT count(*)::integer INTO v_deleted FROM removed; RETURN v_deleted; END; $function$ 
+function | CREATE OR REPLACE FUNCTION public.nx_search_fold(text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT RETURN btrim(regexp_replace(nx_unaccent($1), '[^[:alnum:]]+'::text, ' '::text, 'g'::text)) 
+function | CREATE OR REPLACE FUNCTION public.nx_search_query(text) RETURNS tsquery LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT RETURN (SELECT to_tsquery('nx_vi'::regconfig, CASE WHEN (nx_unaccent($1) ~ '^\s*\+?[0-9]+([ .,/-]+[0-9]+)+\s*$'::text) THEN (((('('::text || string_agg(w.term, ' & '::text)) || ') | '::text) || regexp_replace(nx_unaccent($1), '[^0-9]+'::text, ''::text, 'g'::text)) || ':*'::text) ELSE string_agg(w.term, ' & '::text) END) AS to_tsquery FROM (SELECT (((('('::text || replace(f.folded, ' '::text, ' <-> '::text)) || ':*'::text) || CASE WHEN (strpos(f.folded, ' '::text) > 0) THEN ((' | '::text || replace(f.folded, ' '::text, ''::text)) || ':*'::text) ELSE ''::text END) || ')'::text) AS term FROM (SELECT nx_search_fold(raw.part) AS folded FROM regexp_split_to_table($1, '\s+'::text) raw(part)) f WHERE (f.folded <> ''::text)) w) 
 function | CREATE OR REPLACE FUNCTION public.nx_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT RETURN unaccent('unaccent'::regdictionary, $1) 
 function-attrs | nx_notify_push() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_clear_manager_on_member_disabled() secdef=false volatile=v parallel=u strict=false
@@ -833,6 +835,8 @@ function-attrs | nx_omni_outbound_job_guard() secdef=false volatile=v parallel=u
 function-attrs | nx_omni_registry_sync_external_uid() secdef=true volatile=v parallel=u strict=false
 function-attrs | nx_omni_stamp_message_change() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_purge_audit_log(uuid,timestamp with time zone,timestamp with time zone,integer) secdef=true volatile=v parallel=u strict=false
+function-attrs | nx_search_fold(text) secdef=false volatile=i parallel=s strict=true
+function-attrs | nx_search_query(text) secdef=false volatile=i parallel=s strict=true
 function-attrs | nx_unaccent(text) secdef=false volatile=i parallel=s strict=true
 grant-function | nx_notify_push() <owner> EXECUTE
 grant-function | nx_notify_push() PUBLIC EXECUTE
@@ -859,6 +863,12 @@ grant-function | nx_omni_stamp_message_change() <owner> EXECUTE
 grant-function | nx_omni_stamp_message_change() PUBLIC EXECUTE
 grant-function | nx_purge_audit_log(uuid,timestamp with time zone,timestamp with time zone,integer) <owner> EXECUTE
 grant-function | nx_purge_audit_log(uuid,timestamp with time zone,timestamp with time zone,integer) nx_app EXECUTE
+grant-function | nx_search_fold(text) <owner> EXECUTE
+grant-function | nx_search_fold(text) PUBLIC EXECUTE
+grant-function | nx_search_fold(text) nx_app EXECUTE
+grant-function | nx_search_query(text) <owner> EXECUTE
+grant-function | nx_search_query(text) PUBLIC EXECUTE
+grant-function | nx_search_query(text) nx_app EXECUTE
 grant-function | nx_unaccent(text) <owner> EXECUTE
 grant-function | nx_unaccent(text) PUBLIC EXECUTE
 grant-function | nx_unaccent(text) nx_app EXECUTE
@@ -1565,7 +1575,6 @@ index | CREATE INDEX ix_mention_inbox ON public.message_mention USING btree (org
 index | CREATE INDEX ix_message_attachment_object ON public.message USING btree (organization_id, attachment_object_id) WHERE (attachment_object_id IS NOT NULL)
 index | CREATE INDEX ix_message_created ON public.message USING btree (organization_id, created_at)
 index | CREATE INDEX ix_message_expires ON public.message USING btree (organization_id, room_id, expires_at) WHERE (expires_at IS NOT NULL)
-index | CREATE INDEX ix_message_fts ON public.message USING gin (search_tsv)
 index | CREATE INDEX ix_message_mention_all ON public.message USING btree (organization_id, room_id, seq) WHERE mention_all
 index | CREATE INDEX ix_message_pinned ON public.message USING btree (organization_id, room_id, seq) WHERE (pinned_at IS NOT NULL)
 index | CREATE INDEX ix_message_reaction_member ON public.message_reaction USING btree (organization_id, member_id)
