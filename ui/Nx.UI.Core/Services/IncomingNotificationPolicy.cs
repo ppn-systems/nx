@@ -30,7 +30,8 @@ public static class IncomingNotificationPolicy
         bool muted = room.MutedUntilUtc is { } until ? until > message.CreatedAtUtc : room.IsMuted;
         if (room.Section == WorkspaceSection.Omnichannel)
         {
-            return !muted;
+            // A reply to the customer is news to nobody; a note is written for colleagues.
+            return !muted && (message.IsFromCustomer || (message.IsInternalNote && !message.IsMine));
         }
 
         if (muted)

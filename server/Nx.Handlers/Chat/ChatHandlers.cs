@@ -182,7 +182,7 @@ public sealed class ChatHandlers
             });
     }
 
-    /// <summary>Opcode <c>0x2024</c>. Fetches older messages strictly before a room sequence.</summary>
+    /// <summary>Opcode <c>0x2024</c>. Fetches older messages before a room sequence, or around a message.</summary>
     [PacketOpcode(ChatOpCode.GetRoomHistory)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
@@ -197,14 +197,16 @@ public sealed class ChatHandlers
         RoomId roomId = new(roomGuid);
         long beforeRoomSeq = context.Packet.BeforeRoomSeq;
         int limit = context.Packet.Limit;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetRoomHistory, GetRoomHistoryReply, (IRoomSyncService Sync, RoomId RoomId, Guid RoomGuid, long BeforeRoomSeq, int Limit), (GetRoomHistoryResult Result, Guid RoomGuid)>(
+        Guid around = context.Packet.AroundMessageId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetRoomHistory, GetRoomHistoryReply, (IRoomSyncService Sync, RoomId RoomId, Guid RoomGuid, long BeforeRoomSeq, int Limit, Guid Around), (GetRoomHistoryResult Result, Guid RoomGuid)>(
             context,
             _registry,
-            (_sync, roomId, roomGuid, beforeRoomSeq, limit),
+            (_sync, roomId, roomGuid, beforeRoomSeq, limit, around),
             static async (rc, state, ct) =>
             {
-                GetRoomHistoryResult result = await state.Sync
-                    .GetRoomHistoryAsync(rc, state.RoomId, state.BeforeRoomSeq, state.Limit, ct)
+                GetRoomHistoryResult result = await (state.Around == Guid.Empty
+                        ? state.Sync.GetRoomHistoryAsync(rc, state.RoomId, state.BeforeRoomSeq, state.Limit, ct)
+                        : state.Sync.GetRoomHistoryAroundAsync(rc, state.RoomId, new MessageId(state.Around), state.Limit, ct))
                     .ConfigureAwait(false);
                 return (result, state.RoomGuid);
             },
@@ -214,6 +216,7 @@ public sealed class ChatHandlers
                 reply.RoomId = state.RoomGuid;
                 reply.HasMore = state.Result.HasMore;
                 reply.Messages = state.Result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(state.Result.Messages) : [];
+                reply.BeforeRoomSeq = state.Result.BeforeRoomSeq;
             },
             static (reply, state) =>
             {
@@ -221,6 +224,7 @@ public sealed class ChatHandlers
                 reply.RoomId = state.RoomGuid;
                 reply.HasMore = false;
                 reply.Messages = [];
+                reply.BeforeRoomSeq = 0;
             });
     }
 }

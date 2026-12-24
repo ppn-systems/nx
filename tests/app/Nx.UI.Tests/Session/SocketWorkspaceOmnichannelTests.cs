@@ -602,7 +602,7 @@ public sealed class SocketWorkspaceOmnichannelTests
     [Fact]
     public async Task ConversationChangedPush_ExistingRoom_KeepsLocalReadState()
     {
-        ISocketSession socket = CreateSocket(out _, out Action<ConversationSnapshot> pushConv);
+        ISocketSession socket = CreateSocket(out Action<ChannelMessageSnapshot> pushMsg, out Action<ConversationSnapshot> pushConv);
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 6, lastReadSeq: 5, unread: 1));
 
@@ -613,6 +613,8 @@ public sealed class SocketWorkspaceOmnichannelTests
             ConversationRoomItem? raised = null;
             session.OmnichannelConversationChanged += r => raised = r;
 
+            pushMsg(Msg(7, MessageDirection.Inbound));
+            pushMsg(Msg(8, MessageDirection.Inbound));
             pushConv(Conv(s_omni, lastSeq: 8, lastReadSeq: 0, unread: 0));
 
             Assert.NotNull(raised);
@@ -624,7 +626,7 @@ public sealed class SocketWorkspaceOmnichannelTests
     [Fact]
     public async Task ConversationChangedPush_NewRoom_RaisesOmnichannelConversationChanged()
     {
-        ISocketSession socket = CreateSocket(out _, out Action<ConversationSnapshot> pushConv);
+        ISocketSession socket = CreateSocket(out Action<ChannelMessageSnapshot> pushMsg, out Action<ConversationSnapshot> pushConv);
         ArrangeChatRooms(socket);
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
@@ -633,6 +635,8 @@ public sealed class SocketWorkspaceOmnichannelTests
             ConversationRoomItem? raised = null;
             session.OmnichannelConversationChanged += r => raised = r;
 
+            pushMsg(Msg(1, MessageDirection.Inbound));
+            pushMsg(Msg(2, MessageDirection.Inbound));
             pushConv(Conv(s_omni, lastSeq: 2, lastReadSeq: 0, unread: 0));
 
             Assert.NotNull(raised);

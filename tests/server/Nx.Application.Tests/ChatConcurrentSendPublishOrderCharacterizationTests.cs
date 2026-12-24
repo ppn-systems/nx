@@ -189,6 +189,9 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
 
         public Task<(bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryBeforeAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long beforeRoomSeq, int limit, CancellationToken ct = default)
             => _inner.GetRoomHistoryBeforeAsync(organizationId, roomId, memberId, beforeRoomSeq, limit, ct);
+
+        public Task<(long BeforeRoomSeq, bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryAroundAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, MessageId messageId, int lead, int limit, CancellationToken ct = default)
+            => _inner.GetRoomHistoryAroundAsync(organizationId, roomId, memberId, messageId, lead, limit, ct);
     }
 
     private sealed class RecordingChatNotifier : IChatRealtimeNotifier

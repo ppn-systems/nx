@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -101,7 +102,7 @@ internal sealed class OmnichannelRoomSessionService(
                     known[previous.Key] = previous.Value;
                 }
 
-                channelRooms.Clear();
+                List<ConversationRoomItem> listed = new(outcome.Conversations.Count);
                 for (int i = 0; i < outcome.Conversations.Count; i++)
                 {
                     ConversationRoomItem room = OmnichannelModelMapper.MapConversation(outcome.Conversations[i], names, loc, channelAccounts.IsSendUnavailable(outcome.Conversations[i].ChannelAccountId));
@@ -114,14 +115,10 @@ internal sealed class OmnichannelRoomSessionService(
                         };
                     }
 
-                    channelRooms[room.RoomId] = room;
-                    rooms.Add(room);
+                    listed.Add(room);
                 }
 
-                if (full)
-                {
-                    this.CarryOver(known.Values, rooms);
-                }
+                rooms.AddRange(channelRooms.Replace(listed, full ? this.CarryOver(known.Values, listed) : []));
 
                 List<(Guid RoomId, long LastModSeq)> changes = new(outcome.Conversations.Count);
                 for (int i = 0; i < outcome.Conversations.Count; i++)
@@ -149,12 +146,13 @@ internal sealed class OmnichannelRoomSessionService(
     }
 
     // The open conversation first, then the most recently active ones, up to the limit.
-    private void CarryOver(IEnumerable<ConversationRoomItem> known, List<ConversationRoomItem> rooms)
+    private List<ConversationRoomItem> CarryOver(IEnumerable<ConversationRoomItem> known, List<ConversationRoomItem> listed)
     {
+        HashSet<Guid> held = [.. listed.Select(static r => r.RoomId)];
         List<ConversationRoomItem> missing = [];
         foreach (ConversationRoomItem room in known)
         {
-            if (!channelRooms.Contains(room.RoomId))
+            if (!held.Contains(room.RoomId))
             {
                 missing.Add(room);
             }
@@ -162,11 +160,12 @@ internal sealed class OmnichannelRoomSessionService(
 
         Guid opened = _lastOpened;
         missing.Sort((a, b) => a.RoomId == opened ? -1 : b.RoomId == opened ? 1 : b.LastActivityAtUtc.CompareTo(a.LastActivityAtUtc));
-        for (int i = 0; i < missing.Count && i < MaxCarried; i++)
+        if (missing.Count > MaxCarried)
         {
-            channelRooms[missing[i].RoomId] = missing[i];
-            rooms.Add(missing[i]);
+            missing.RemoveRange(MaxCarried, missing.Count - MaxCarried);
         }
+
+        return missing;
     }
 
     // NotFound and Forbidden are the server's word that the conversation is not the member's any more.
@@ -325,9 +324,9 @@ internal sealed class OmnichannelRoomSessionService(
     public async Task<OpStatus> MarkReadAsync(Guid roomId, long upToSeq, CancellationToken ct)
     {
         OpStatus status = await conversations.MarkConversationReadAsync(roomId, upToSeq, ct).ConfigureAwait(false);
-        if (status == OpStatus.Ok)
+        if (status == OpStatus.Ok && channelRooms.MarkRead(roomId, upToSeq) is { } read)
         {
-            await channelRooms.UpdateAsync(roomId, r => r with { LastReadSeq = upToSeq, UnreadCount = 0 }, ct).ConfigureAwait(false);
+            await channelRooms.PersistAsync(read).ConfigureAwait(false);
         }
 
         return status;
@@ -386,8 +385,7 @@ internal sealed class OmnichannelRoomSessionService(
         {
             if (cached[i].Section == WorkspaceSection.Omnichannel)
             {
-                channelRooms[cached[i].RoomId] = cached[i];
-                rooms.Add(cached[i]);
+                rooms.Add(channelRooms.Restore(cached[i]));
             }
         }
     }

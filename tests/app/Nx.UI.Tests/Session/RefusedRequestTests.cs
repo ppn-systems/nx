@@ -131,7 +131,7 @@ public sealed class RefusedRequestTests
         _ = socket.ChannelContacts.MergeChannelContactsAsync(default, default!, default).ThrowsAsyncForAnyArgs(failure);
         ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
         Guid room = SessionHarness.Room;
-        rooms[room] = ChannelRoomStoreTests.Room(room) with { ChannelContactId = SessionHarness.Other };
+        _ = rooms.Restore(ChannelRoomStoreTests.Room(room) with { ChannelContactId = SessionHarness.Other });
         FakeWorkspaceSessionState state = new()
         {
             OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign),

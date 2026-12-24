@@ -170,6 +170,59 @@ public sealed class ChatReadVisibilityTests
     }
 
     [Fact]
+    public async Task GetRoomHistoryAround_AMessage500RowsBack_HoldsItBelowABoundAboveIt()
+    {
+        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 560).ConfigureAwait(true);
+        MessageRecord target = await this.AtAsync(room, members[0], 60).ConfigureAwait(true);
+
+        GetRoomHistoryResult around = await _service.GetRoomHistoryAroundAsync(this.Context(members[1]), room, target.Id, 40).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, 80L, true), (around.Status, around.BeforeRoomSeq, around.HasMore));
+        Assert.Equal(Enumerable.Range(40, 40).Select(static i => (long)i), [.. around.Messages.Select(static m => m.RoomSeq)]);
+        GetRoomHistoryResult one = await _service.GetRoomHistoryAroundAsync(this.Context(members[1]), room, target.Id, 1).ConfigureAwait(true);
+        Assert.Equal([60L], [.. one.Messages.Select(static m => m.RoomSeq)]);
+    }
+
+    [Fact]
+    public async Task GetRoomHistoryAround_AMessageTheMemberCannotRead_AnswersOkWithNothing()
+    {
+        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 4).ConfigureAwait(true);
+        (RoomId elsewhere, List<MemberId> others) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 1).ConfigureAwait(true);
+        MessageRecord cleared = await this.AtAsync(room, members[0], 2).ConfigureAwait(true);
+        MessageRecord hidden = await this.AtAsync(room, members[0], 3).ConfigureAwait(true);
+        MessageRecord expired = await this.AppendAsync(room, members[0], "short", expiresAt: _time.GetUtcNow().AddMinutes(1)).ConfigureAwait(true);
+        MessageRecord foreign = await this.AtAsync(elsewhere, others[0], 1).ConfigureAwait(true);
+        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 2).ConfigureAwait(true);
+        _ = await _chat.HideMessageForMemberAsync(_organization, room, members[1], hidden.Id, _time.GetUtcNow()).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromMinutes(2));
+
+        foreach (MessageId id in new[] { MessageId.NewVersion7(), foreign.Id, cleared.Id, hidden.Id, expired.Id })
+        {
+            GetRoomHistoryResult nothing = await _service.GetRoomHistoryAroundAsync(this.Context(members[1]), room, id, 50).ConfigureAwait(true);
+            Assert.Equal((OpStatus.Ok, 0L, false), (nothing.Status, nothing.BeforeRoomSeq, nothing.HasMore));
+            Assert.Empty(nothing.Messages);
+        }
+    }
+
+    [Fact]
+    public async Task GetRoomHistoryAround_ARecalledMessage_ComesWithoutABody_AndANonMemberIsRefusedAsBefore()
+    {
+        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PrivateChannel, 2, 2).ConfigureAwait(true);
+        MessageRecord target = await this.AtAsync(room, members[0], 1).ConfigureAwait(true);
+        _ = await _chat.RecallMessageAsync(
+            _organization, room, target.Id, members[0], canRecallOwn: true, canRemoveOthers: false, TimeSpan.FromHours(1), _time.GetUtcNow()).ConfigureAwait(true);
+        MemberId stranger = MemberId.NewVersion7();
+        this.SeedMember(stranger, "Stranger");
+
+        GetRoomHistoryResult around = await _service.GetRoomHistoryAroundAsync(this.Context(members[1]), room, target.Id, 50).ConfigureAwait(true);
+        GetRoomHistoryResult refused = await _service.GetRoomHistoryAroundAsync(this.Context(stranger), room, target.Id, 50).ConfigureAwait(true);
+
+        Assert.True(string.IsNullOrEmpty(Assert.Single(around.Messages, m => m.Id == target.Id).Body));
+        Assert.Equal(OpStatus.NotFound, refused.Status);
+        Assert.Empty(refused.Messages);
+    }
+
+    [Fact]
     public async Task SyncRoom_StoreReturnsHiddenRows_ServiceBackstopStillDropsThem()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 5).ConfigureAwait(true);
@@ -266,6 +319,12 @@ public sealed class ChatReadVisibilityTests
         }
 
         return (room, members);
+    }
+
+    private async Task<MessageRecord> AtAsync(RoomId room, MemberId reader, long seq)
+    {
+        (bool _, IReadOnlyList<MessageRecord> page) = await _chat.GetRoomHistoryBeforeAsync(_organization, room, reader, seq + 1, 1).ConfigureAwait(true);
+        return Assert.Single(page);
     }
 
     private async Task<MessageRecord> AppendAsync(
@@ -385,6 +444,10 @@ public sealed class ChatReadVisibilityTests
         public Task<(bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryBeforeAsync(
             OrganizationId organizationId, RoomId roomId, MemberId memberId, long beforeRoomSeq, int limit, CancellationToken ct = default)
             => Task.FromResult((false, _page));
+
+        public Task<(long BeforeRoomSeq, bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryAroundAsync(
+            OrganizationId organizationId, RoomId roomId, MemberId memberId, MessageId messageId, int lead, int limit, CancellationToken ct = default)
+            => Task.FromResult((1000L, false, _page));
     }
 
     private sealed class NullPublisher : IRealtimePublisher

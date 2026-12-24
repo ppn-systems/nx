@@ -31,4 +31,10 @@ public sealed partial class GetRoomHistory : PacketBase<GetRoomHistory>, IPacket
     /// <summary>Maximum number of messages requested (server clamps to <c>1..200</c>).</summary>
     [SerializeOrder(2)]
     public int Limit { get; set; }
+
+    /// <summary>
+    /// Message to read the page around, or empty for ordinary paging. When set, <see cref="BeforeRoomSeq"/> is ignored.
+    /// </summary>
+    [SerializeOrder(3)]
+    public Guid AroundMessageId { get; set; }
 }

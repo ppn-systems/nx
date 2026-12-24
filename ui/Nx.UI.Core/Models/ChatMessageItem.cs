@@ -47,6 +47,12 @@ public sealed record ChatMessageItem
     /// <summary>Whether this is an omnichannel internal note visible only to teammates.</summary>
     public bool IsInternalNote { get; init; }
 
+    /// <summary>
+    /// Whether the customer of an omnichannel conversation wrote the message. False for every reply, also one typed in
+    /// the provider app, for internal notes and for internal chat.
+    /// </summary>
+    public bool IsFromCustomer { get; init; }
+
     /// <summary>Whether this send was refused because the platform's reply window is closed, so nothing was stored.</summary>
     public bool IsRefusedAsLate { get; init; }
 
@@ -112,4 +118,11 @@ public sealed record ChatMessageItem
 
     /// <summary>Whether this message is pinned in the room.</summary>
     public bool IsPinned { get; init; }
+
+    /// <summary>
+    /// Whether the message can raise the unread count of a room in <paramref name="section"/>: in a customer
+    /// conversation only the customer's, in an internal room everybody's but the member's own.
+    /// </summary>
+    public bool RaisesUnread(WorkspaceSection section)
+        => !this.IsSystem && (section == WorkspaceSection.Omnichannel ? this.IsFromCustomer : !this.IsMine);
 }

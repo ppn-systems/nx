@@ -46,6 +46,13 @@ public interface IChatMessageSocketClient
         int limit = 50,
         CancellationToken ct = default);
 
+    /// <summary>Fetches the page of a room that holds <paramref name="messageId"/>.</summary>
+    Task<RoomHistoryOutcome> GetRoomHistoryAroundAsync(
+        Guid roomId,
+        Guid messageId,
+        int limit = 50,
+        CancellationToken ct = default);
+
     /// <summary>Subscribes to unsolicited room timeline pushes.</summary>
     IDisposable SubscribeRoomTimeline(Action<ChatTimelinePush> callback);
 

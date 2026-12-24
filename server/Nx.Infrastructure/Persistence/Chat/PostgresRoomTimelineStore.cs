@@ -287,25 +287,64 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         int limit,
         CancellationToken ct = default)
     {
+        (long _, bool hasMore, IReadOnlyList<MessageRecord> messages) = await this
+            .ReadHistoryPageAsync(organizationId, roomId, memberId, RoomTimelineSql.GetRoomHistoryBefore, beforeRoomSeq, lead: null, limit, ct)
+            .ConfigureAwait(false);
+        return (hasMore, messages);
+    }
+
+    /// <inheritdoc />
+    public Task<(long BeforeRoomSeq, bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryAroundAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        MessageId messageId,
+        int lead,
+        int limit,
+        CancellationToken ct = default)
+        => this.ReadHistoryPageAsync(organizationId, roomId, memberId, RoomTimelineSql.GetRoomHistoryAround, messageId.Value, lead, limit, ct);
+
+    // The statement's $3 is the bound, or with a lead the message the bound is taken from; then the bound is read back.
+    private async Task<(long BeforeRoomSeq, bool HasMore, IReadOnlyList<MessageRecord> Messages)> ReadHistoryPageAsync<TFrom>(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        string sql,
+        TFrom from,
+        int? lead,
+        int limit,
+        CancellationToken ct)
+        where TFrom : struct
+    {
         OrganizationDbSession session = await OrganizationDbSession
             .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
+            long bound = 0;
             List<MessageRecord> rows = [];
             {
-                NpgsqlBatchCommand first = session.CreateFirstCommand(RoomTimelineSql.GetRoomHistoryBefore);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
                 _ = first.Parameters.AddWithValue(organizationId.Value);
                 _ = first.Parameters.AddWithValue(roomId.Value);
-                _ = first.Parameters.AddWithValue(beforeRoomSeq);
+                _ = first.Parameters.AddWithValue(from);
                 _ = first.Parameters.AddWithValue(limit + 1);
                 _ = first.Parameters.AddWithValue(memberId.Value);
+                if (lead is { } above)
+                {
+                    _ = first.Parameters.AddWithValue(above);
+                }
 
                 NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
+                        if (lead is not null)
+                        {
+                            bound = reader.GetInt64(reader.FieldCount - 1);
+                        }
+
                         rows.Add(await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false));
                     }
                 }
@@ -321,7 +360,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
             IReadOnlyList<MessageRecord> hydrated = await MessagePageHydrator.AttachRoomPageAsync(session, organizationId, roomId, rows, memberId, ct).ConfigureAwait(false);
 
-            return (hasMore, hydrated);
+            return (bound, hasMore, hydrated);
         }
     }
 

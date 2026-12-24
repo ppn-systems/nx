@@ -218,7 +218,7 @@ public sealed class GroupConversationOutboundTests
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         ChannelRoomStore rooms = new(store);
-        rooms[s_room] = ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = true };
+        _ = rooms.Restore(ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = true });
         ChatMessageItem message = new()
         {
             MessageId = s_message,
@@ -239,7 +239,7 @@ public sealed class GroupConversationOutboundTests
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         ChannelRoomStore rooms = new(store);
-        rooms[s_room] = ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = true };
+        _ = rooms.Restore(ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = true });
         IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
         return (new ChannelRecallSessionService(socket, rooms, new FakeTimeProvider(s_now)), socket);
     }
@@ -249,7 +249,7 @@ public sealed class GroupConversationOutboundTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
         ChannelRoomStore rooms = new(store);
-        rooms[s_room] = ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = true };
+        _ = rooms.Restore(ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = true });
         WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         return (new AttachmentSessionService(socket.Messages, socket.ChannelMessages, transfer, rooms, store, new FakeWorkspaceSessionState(), TimeProvider.System), socket);
     }

@@ -35,4 +35,11 @@ public sealed partial class GetRoomHistoryReply : PacketBase<GetRoomHistoryReply
     /// <summary>Messages returned in ascending <see cref="MessageWire.RoomSeq"/> order.</summary>
     [SerializeOrder(3)]
     public MessageWire[] Messages { get; set; } = [];
+
+    /// <summary>
+    /// Exclusive upper bound the page was read below; 0 when a request around a message found none the caller can read,
+    /// and on a failure.
+    /// </summary>
+    [SerializeOrder(4)]
+    public long BeforeRoomSeq { get; set; }
 }

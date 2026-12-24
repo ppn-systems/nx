@@ -35,7 +35,7 @@ internal sealed class MessageRowActions(
             row.SenderName,
             row.IsRecalled ? row.Model.Labels.RecalledShort : row.Model.Content.ShownBody);
 
-    public void JumpToQuote(MessageEntryViewModel row) => timeline.JumpToMessage(row.Model.Quote?.TargetMessageId ?? Guid.Empty);
+    public void JumpToQuote(MessageEntryViewModel row) => timeline.JumpToReferencedMessage(row.Model.Quote?.TargetMessageId ?? Guid.Empty);
 
     public Task ToggleReactionAsync(MessageEntryViewModel row, string emoji)
         => operations.ToggleReactionAsync(row.Model.Rights.RoomId, row.MessageId, emoji);
