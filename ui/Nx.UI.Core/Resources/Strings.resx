@@ -2046,6 +2046,12 @@
   <data name="AttachmentUnreadable" xml:space="preserve">
     <value>Không đọc được tệp nên chưa đính kèm.</value>
   </data>
+  <data name="AttachmentEmpty" xml:space="preserve">
+    <value>Tệp trống nên chưa đính kèm.</value>
+  </data>
+  <data name="AttachmentAddLimit" xml:space="preserve">
+    <value>Mỗi lần chỉ đính kèm tối đa {0} tệp, tổng cộng {1} MB. Các tệp còn lại chưa được đính kèm.</value>
+  </data>
   <data name="ComposerDropFilesHintFormat" xml:space="preserve">
     <value>Thả tệp để đính kèm vào {0}</value>
   </data>

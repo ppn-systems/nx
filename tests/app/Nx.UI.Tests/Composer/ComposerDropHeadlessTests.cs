@@ -279,6 +279,47 @@ public sealed class ComposerDropHeadlessTests : IDisposable
             Assert.Empty(h.Attached);
         });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task EmptyFiles_AndTheThirtyFirst_AreRefused_AndTheRestAttached(bool paste)
+        => RunAsync(async h =>
+        {
+            List<IStorageItem> items = [StorageFake.File("rỗng.txt", told: 0, actual: 0), StorageFake.File("rỗng-2.txt", told: null, actual: 0)];
+            items.AddRange(Enumerable.Range(1, 31).Select(static i => StorageFake.File($"{i}.txt", told: 3, actual: 3)));
+            using DataTransfer data = new();
+            foreach (IStorageItem item in items)
+            {
+                data.Add(DataTransferItem.Create(DataFormat.File, item));
+            }
+
+            await h.GiveAsync(data, paste).ConfigureAwait(true);
+            await h.UntilAsync(() => h.Error.Length > 0).ConfigureAwait(true);
+
+            LocalizationService loc = h.Host.Workspace.L;
+            Assert.Equal($"{loc.AttachmentEmpty} {loc.AttachmentAddLimit}", h.Error);
+            Assert.Equal(Enumerable.Range(1, 30).Select(static i => $"{i}.txt"), h.Attached);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TheFileThatBreaksTheTotal_IsRefused_AndTheRestAttached(bool paste)
+        => RunAsync(async h =>
+        {
+            using DataTransfer data = new();
+            foreach (int number in Enumerable.Range(1, 5))
+            {
+                data.Add(DataTransferItem.Create(DataFormat.File, StorageFake.File($"{number}.bin", told: 50 * Megabyte, actual: 3)));
+            }
+
+            await h.GiveAsync(data, paste).ConfigureAwait(true);
+            await h.UntilAsync(() => h.Error.Length > 0).ConfigureAwait(true);
+
+            Assert.Equal(h.Host.Workspace.L.AttachmentAddLimit, h.Error);
+            Assert.Equal(["1.bin", "2.bin", "3.bin", "4.bin"], h.Attached);
+        });
+
     [Fact]
     public Task AVideoKeepsItsType_AndAPictureItsSize()
         => RunAsync(async h =>

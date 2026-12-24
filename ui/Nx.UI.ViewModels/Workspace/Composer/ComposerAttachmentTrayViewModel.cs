@@ -311,7 +311,9 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         }
 
         this.StartAdding(origin);
-        if (file is not null && this.RefusalKey(room, file) is { } refusal)
+        string? refusal = file is null ? null : this.RefusalKey(room, file);
+        refusal ??= this.IsFull(origin.RoomId) ? nameof(LocalizationService.AttachmentAddLimit) : null;
+        if (refusal is not null)
         {
             this.ShowRefusals(room, [refusal]);
             return false;
@@ -338,7 +340,9 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
             IReadOnlyList<PickedMediaFile> files = await pick(ct).ConfigureAwait(true);
             if (files.Count > 0)
             {
-                this.StageFiles(origin, files, isImage);
+                // The picker has said what it left out of a batch; only a full tray is still to be said.
+                bool limitSaid = files is AttachmentBatch batch && batch.Refusals.HasFlag(AttachmentRefusals.OverLimit);
+                this.StageFiles(origin, files, isImage, limitSaid: limitSaid);
             }
         }
         finally
@@ -352,7 +356,12 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         => _omnichannel.ClearError(OmnichannelAction.Attachment, origin.RoomId);
 
     // Stages what may be staged; one text then covers everything that was refused. A null isImage goes by the type.
-    private void StageFiles(AttachmentOrigin origin, IReadOnlyList<PickedMediaFile> files, bool? isImage, AttachmentRefusals refused = AttachmentRefusals.None)
+    private void StageFiles(
+        AttachmentOrigin origin,
+        IReadOnlyList<PickedMediaFile> files,
+        bool? isImage,
+        AttachmentRefusals refused = AttachmentRefusals.None,
+        bool limitSaid = false)
     {
         this.StartAdding(origin);
         if (this.FindAttachmentRoom(origin) is not { } room)
@@ -371,9 +380,19 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
             refusals.Add("AttachmentFolderNotSupported");
         }
 
+        if (refused.HasFlag(AttachmentRefusals.Empty))
+        {
+            refusals.Add("AttachmentEmpty");
+        }
+
         if (refused.HasFlag(AttachmentRefusals.Unreadable))
         {
             refusals.Add("AttachmentUnreadable");
+        }
+
+        if (refused.HasFlag(AttachmentRefusals.OverLimit))
+        {
+            refusals.Add(nameof(LocalizationService.AttachmentAddLimit));
         }
 
         for (int i = 0; i < files.Count; i++)
@@ -384,6 +403,16 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
                 if (!refusals.Contains(refusal))
                 {
                     refusals.Add(refusal);
+                }
+
+                continue;
+            }
+
+            if (this.IsFull(origin.RoomId))
+            {
+                if (!limitSaid && !refusals.Contains(nameof(LocalizationService.AttachmentAddLimit)))
+                {
+                    refusals.Add(nameof(LocalizationService.AttachmentAddLimit));
                 }
 
                 continue;
@@ -427,9 +456,17 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
     {
         if (keys.Count > 0)
         {
-            _omnichannel.ShowError(OmnichannelAction.Attachment, room.RoomId, string.Join(' ', keys.ConvertAll(_loc.Get)));
+            _omnichannel.ShowError(OmnichannelAction.Attachment, room.RoomId, string.Join(' ', keys.ConvertAll(this.RefusalText)));
         }
     }
+
+    // The limit text is the one with numbers to fill in.
+    private string RefusalText(string key)
+        => key == nameof(LocalizationService.AttachmentAddLimit) ? _loc.AttachmentAddLimit : _loc.Get(key);
+
+    // Only what is added is held to this: files put back and files of a draft are kept, however many.
+    private bool IsFull(Guid roomId)
+        => (roomId == _trayRoomId ? this.PendingAttachments.Count : _draftStore.AttachmentCount(roomId)) >= AttachmentBatch.MaxFiles;
 
     private void AddPendingAttachment(Guid roomId, PendingAttachmentItemViewModel item)
     {

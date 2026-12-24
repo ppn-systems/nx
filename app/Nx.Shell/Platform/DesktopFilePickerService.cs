@@ -13,6 +13,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Nx.UI.Components.Services;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using SkiaSharp;
 
@@ -47,6 +48,8 @@ public sealed class DesktopFilePickerService : IFilePickerService
     private readonly Func<string> _tooLargeMessage;
     private readonly Func<string> _unreadableMessage;
     private readonly Func<FolderRejection, string> _folderRejectedMessage;
+    private readonly Func<string> _emptyMessage;
+    private readonly Func<string> _addLimitMessage;
     private readonly Func<ProcessStartInfo, bool> _startProcess;
     private int _revealInFlight;
 
@@ -57,13 +60,17 @@ public sealed class DesktopFilePickerService : IFilePickerService
     /// <param name="startProcess">Launches a process and returns whether it started; <see langword="null"/> starts a real OS process.</param>
     /// <param name="folderRejectedMessage">Supplies the localized text for a refused folder.</param>
     /// <param name="unreadableMessage">Supplies the localized <c>AttachmentUnreadable</c> text.</param>
+    /// <param name="emptyMessage">Supplies the localized <c>AttachmentEmpty</c> text.</param>
+    /// <param name="addLimitMessage">Supplies the localized <c>AttachmentAddLimit</c> text.</param>
     internal DesktopFilePickerService(
         Func<TopLevel?> topLevelProvider,
         Action<string>? onFileRejected = null,
         Func<string>? tooLargeMessage = null,
         Func<ProcessStartInfo, bool>? startProcess = null,
         Func<FolderRejection, string>? folderRejectedMessage = null,
-        Func<string>? unreadableMessage = null)
+        Func<string>? unreadableMessage = null,
+        Func<string>? emptyMessage = null,
+        Func<string>? addLimitMessage = null)
     {
         ArgumentNullException.ThrowIfNull(topLevelProvider);
         _topLevelProvider = topLevelProvider;
@@ -71,8 +78,26 @@ public sealed class DesktopFilePickerService : IFilePickerService
         _tooLargeMessage = tooLargeMessage ?? (() => string.Empty);
         _unreadableMessage = unreadableMessage ?? (() => string.Empty);
         _folderRejectedMessage = folderRejectedMessage ?? (_ => string.Empty);
+        _emptyMessage = emptyMessage ?? (() => string.Empty);
+        _addLimitMessage = addLimitMessage ?? (() => string.Empty);
         _startProcess = startProcess ?? StartProcessDefault;
     }
+
+    /// <summary>The picker of the running app: every refusal has its text in the language shown.</summary>
+    internal static DesktopFilePickerService CreateForShell(
+        Func<TopLevel?> topLevelProvider,
+        Action<string> onFileRejected,
+        LocalizationService localization)
+        => new(
+            topLevelProvider,
+            onFileRejected,
+            tooLargeMessage: () => localization.AttachmentTooLarge,
+            folderRejectedMessage: reason => reason == FolderRejection.TooManyFiles
+                ? localization.Format("AttachmentFolderTooManyFiles", FilePickerLimits.MaxFolderFiles)
+                : localization.AttachmentFolderTooLarge,
+            unreadableMessage: () => localization.AttachmentUnreadable,
+            emptyMessage: () => localization.AttachmentEmpty,
+            addLimitMessage: () => localization.AttachmentAddLimit);
 
     /// <inheritdoc />
     public bool IsHandheld => false;
@@ -178,18 +203,35 @@ public sealed class DesktopFilePickerService : IFilePickerService
         return await this.ReadPickedAsync(files, isImage: true, ct).ConfigureAwait(true);
     }
 
-    /// <summary>Reads the picked files; what is refused is left out and said once for each reason.</summary>
+    /// <summary>Reads the picked files; what is refused is left out, and one notice says each reason once.</summary>
     internal async Task<IReadOnlyList<PickedMediaFile>> ReadPickedAsync(IReadOnlyList<IStorageFile> files, bool isImage, CancellationToken ct)
     {
         AttachmentBatch batch = await StorageItemReader.ReadAsync(files, preferImage: isImage, ReadImageSize, ct).ConfigureAwait(true);
+        List<string> reasons = [];
         if (batch.Refusals.HasFlag(AttachmentRefusals.TooLarge))
         {
-            _onFileRejected?.Invoke(_tooLargeMessage());
+            reasons.Add(_tooLargeMessage());
+        }
+
+        if (batch.Refusals.HasFlag(AttachmentRefusals.Empty))
+        {
+            reasons.Add(_emptyMessage());
         }
 
         if (batch.Refusals.HasFlag(AttachmentRefusals.Unreadable))
         {
-            _onFileRejected?.Invoke(_unreadableMessage());
+            reasons.Add(_unreadableMessage());
+        }
+
+        if (batch.Refusals.HasFlag(AttachmentRefusals.OverLimit))
+        {
+            reasons.Add(_addLimitMessage());
+        }
+
+        // One notice: the next one would take the place of the one before.
+        if (reasons.Count > 0)
+        {
+            _onFileRejected?.Invoke(string.Join(' ', reasons));
         }
 
         return batch;
