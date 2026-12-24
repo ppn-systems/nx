@@ -65,9 +65,9 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
             return;
         }
 
-        if (result.Kind == ChannelConversationKind.Direct)
+        if (result.Kind == ChannelConversationKind.Direct && !result.FromAccount)
         {
-            // Groups are receive-only: never auto-distributed or escalated.
+            // Groups are receive-only: never auto-distributed or escalated. Nobody waits after the account's own message.
             await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);
         }
 
@@ -78,7 +78,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         }
     }
 
-    // Automatic distribution runs only when this call created the inbound row (exactly-once effect); an already
+    // Automatic distribution runs only when this call created a customer's row (exactly-once effect); an already
     // assigned conversation is left alone by the service, so replays and follow-up messages never re-route.
     [SuppressMessage(
         "Design",

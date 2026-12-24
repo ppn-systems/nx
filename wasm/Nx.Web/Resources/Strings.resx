@@ -1270,7 +1270,7 @@
   <data name="Audit_Detail_maxDevices" xml:space="preserve"><value>Số thiết bị mỗi người</value></data>
   <data name="Nav_Statistics" xml:space="preserve"><value>Thống kê</value></data>
   <data name="Stats_Title" xml:space="preserve"><value>Thống kê chăm sóc khách hàng</value></data>
-  <data name="Stats_Help" xml:space="preserve"><value>Chỉ tính khách nhắn riêng, không tính nhóm. Thời gian chờ tính từ tin nhắn đầu tiên chưa được trả lời đến lúc trả lời. Tin trả lời gửi lỗi sau đó vẫn được tính. Tin trả lời từ điện thoại được tính vào tổng nhưng không tính cho nhân viên nào. Tin trả lời gõ thẳng trong hộp thư riêng của trang, ngoài Nx, thì Nx không thấy, nên lượt chờ đó vẫn còn mở. Số liệu được ghi từ khi có trang này và giữ 400 ngày.</value></data>
+  <data name="Stats_Help" xml:space="preserve"><value>Chỉ tính khách nhắn riêng, không tính nhóm. Thời gian chờ tính từ tin nhắn đầu tiên chưa được trả lời đến lúc trả lời. Tin trả lời gửi lỗi sau đó vẫn được tính. Tin trả lời từ điện thoại hoặc gõ thẳng trong hộp thư riêng của trang được tính vào tổng nhưng không tính cho nhân viên nào. Trên Facebook Page, tin trả lời tự động và tin do ứng dụng khác gửi thì Nx không thấy, nên lượt chờ đó vẫn còn mở. Số liệu được ghi từ khi có trang này và giữ 400 ngày.</value></data>
   <data name="Stats_NoRight" xml:space="preserve"><value>Bạn không có quyền xem thống kê. Hãy nhờ quản trị viên cấp quyền “Xem thống kê chăm sóc khách hàng”.</value></data>
   <data name="Stats_Period" xml:space="preserve"><value>Khoảng thời gian</value></data>
   <data name="Stats_Period_Today" xml:space="preserve"><value>Hôm nay</value></data>

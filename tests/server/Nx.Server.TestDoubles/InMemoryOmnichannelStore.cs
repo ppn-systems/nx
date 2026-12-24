@@ -921,7 +921,7 @@ public sealed class InMemoryOmnichannelStore :
                 string.Equals(m.ProviderMessageId, input.ProviderMessageId, StringComparison.Ordinal));
             if (duplicate is not null)
             {
-                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id, InboundPlacement.Appended, false, input.Kind));
+                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id, InboundPlacement.Appended, false, input.Kind, input.IsSelf));
             }
 
             Guid? quotedId = string.IsNullOrEmpty(input.QuotedProviderMessageId)
@@ -953,7 +953,7 @@ public sealed class InMemoryOmnichannelStore :
             list.Add(message);
             if (placement.Placement == InboundPlacement.Prepended)
             {
-                return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Prepended, false, input.Kind));
+                return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Prepended, false, input.Kind, input.IsSelf));
             }
 
             if (input.Kind == ChannelConversationKind.Group && !string.IsNullOrWhiteSpace(input.DisplayName))
@@ -981,7 +981,7 @@ public sealed class InMemoryOmnichannelStore :
                 }
             }
 
-            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Appended, contactChanged, input.Kind));
+            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf));
         }
     }
 

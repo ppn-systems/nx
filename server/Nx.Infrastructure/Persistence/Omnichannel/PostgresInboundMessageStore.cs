@@ -157,14 +157,14 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 }
 
                 await session.CommitAsync(ct).ConfigureAwait(false);
-                return new ApplyInboundResult(false, conversationId, replaySeq, replayId, InboundPlacement.Appended, false, input.Kind);
+                return new ApplyInboundResult(false, conversationId, replaySeq, replayId, InboundPlacement.Appended, false, input.Kind, input.IsSelf);
             }
 
             if (prepended)
             {
                 // Older than everything stored: no unread, waiting state, routing, identity or phone effects.
                 await session.CommitAsync(ct).ConfigureAwait(false);
-                return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Prepended, false, input.Kind);
+                return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Prepended, false, input.Kind, input.IsSelf);
             }
 
             bool contactChanged = false;
@@ -240,7 +240,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind);
+            return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf);
         }
     }
 
