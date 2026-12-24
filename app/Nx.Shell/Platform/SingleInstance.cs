@@ -22,6 +22,7 @@ public sealed class SingleInstance : IDisposable
 {
     private static readonly TimeSpan s_answerWait = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan s_retryPause = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan s_askPause = TimeSpan.FromMilliseconds(50);
 
     private readonly FileStream _lock;
     private readonly CancellationTokenSource _stop = new();
@@ -62,7 +63,7 @@ public sealed class SingleInstance : IDisposable
         }
         catch (IOException)
         {
-            _ = AskToShowAsync(pipeName, s_answerWait).GetAwaiter().GetResult();
+            _ = AskUntilAnsweredAsync(limit => AskOnceAsync(pipeName, limit), s_answerWait).GetAwaiter().GetResult();
             return false;
         }
     }
@@ -110,28 +111,51 @@ public sealed class SingleInstance : IDisposable
         return "nx-" + Convert.ToHexStringLower(hash.AsSpan(0, 8));
     }
 
-    private static async Task<bool> AskToShowAsync(string pipeName, TimeSpan wait)
+    // A caller can reach the listener in the moment it closes, between two callers: its connection ends without an
+    // answer, and only asking again reaches the next one. The token carries the whole wait, pauses included.
+    internal static async Task<bool> AskUntilAnsweredAsync(Func<CancellationToken, Task<bool>> ask, TimeSpan wait)
     {
         using CancellationTokenSource limit = new(wait);
         try
         {
-            NamedPipeClientStream pipe = new(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            await using (pipe.ConfigureAwait(false))
+            while (true)
             {
-                await pipe.ConnectAsync(limit.Token).ConfigureAwait(false);
-                if (OperatingSystem.IsWindows())
+                try
                 {
-                    ForegroundHandOver.ToServerOf(pipe.SafePipeHandle);
+                    if (await ask(limit.Token).ConfigureAwait(false))
+                    {
+                        return true;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or TimeoutException
+                    || (ex is SocketException socket && socket.SocketErrorCode != SocketError.AccessDenied))
+                {
+                    // The connection broke before the answer: the same as no answer.
                 }
 
-                byte[] message = [1];
-                await pipe.WriteAsync(message, limit.Token).ConfigureAwait(false);
-                return await pipe.ReadAsync(message, limit.Token).ConfigureAwait(false) == 1;
+                await Task.Delay(s_askPause, limit.Token).ConfigureAwait(false);
             }
         }
-        catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or UnauthorizedAccessException or TimeoutException)
+        catch (Exception ex) when (ex is OperationCanceledException or SocketException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    private static async Task<bool> AskOnceAsync(string pipeName, CancellationToken limit)
+    {
+        NamedPipeClientStream pipe = new(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await using (pipe.ConfigureAwait(false))
+        {
+            await pipe.ConnectAsync(limit).ConfigureAwait(false);
+            if (OperatingSystem.IsWindows())
+            {
+                ForegroundHandOver.ToServerOf(pipe.SafePipeHandle);
+            }
+
+            byte[] message = [1];
+            await pipe.WriteAsync(message, limit).ConfigureAwait(false);
+            return await pipe.ReadAsync(message, limit).ConfigureAwait(false) == 1;
         }
     }
 
