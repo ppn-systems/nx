@@ -1601,6 +1601,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>AttachmentFolderTooLarge</c>.</summary>
     public string AttachmentFolderTooLarge => this.Get(nameof(this.AttachmentFolderTooLarge));
 
+    /// <summary>Localized string <c>AttachmentUnreadable</c>.</summary>
+    public string AttachmentUnreadable => this.Get(nameof(this.AttachmentUnreadable));
+
     /// <summary>Localized string <c>AttachmentVideoOpening</c>.</summary>
     public string AttachmentVideoOpening => this.Get(nameof(this.AttachmentVideoOpening));
 
