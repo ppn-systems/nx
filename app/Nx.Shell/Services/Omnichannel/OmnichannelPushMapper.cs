@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Contacts;
 using Nx.Socket.Omnichannel;
@@ -29,13 +30,25 @@ internal sealed class OmnichannelPushMapper(
     {
         if (!channelRooms.TryGet(push.ConversationId, out ConversationRoomItem? room))
         {
-            // The conversation event that follows adds the room.
+            // The conversation event that follows adds the room, and counts what is noted here.
+            if (OmnichannelModelMapper.IsFromCustomer(push))
+            {
+                _ = channelRooms.NoteCustomerMessage(push.ConversationId, push.Seq);
+            }
+
             item = null;
             return false;
         }
 
         IReadOnlyDictionary<Guid, string> names = memberDirectory.CachedNames();
         item = OmnichannelModelMapper.MapMessage(push, room, state.Account.MemberId, state.Account.DisplayName, names, loc);
+        if (item.RaisesUnread(room.Section) && channelRooms.NoteCustomerMessage(room.RoomId, item.RoomSeq) && item.RoomSeq > room.LastReadSeq)
+        {
+            ConversationRoomItem counted = room with { UnreadCount = room.UnreadCount + 1 };
+            channelRooms.SetPushed(counted);
+            _ = channelRooms.PersistAsync(counted);
+        }
+
         return true;
     }
 
@@ -52,7 +65,7 @@ internal sealed class OmnichannelPushMapper(
             room = mapped with
             {
                 LastReadSeq = existing.LastReadSeq,
-                UnreadCount = (int)Math.Max(0, push.LastSeq - existing.LastReadSeq),
+                UnreadCount = existing.UnreadCount,
                 CustomerHandle = existing.CustomerHandle,
                 ChannelTagIds = push.TagIds.Count > 0 ? mapped.ChannelTagIds : existing.ChannelTagIds,
                 // A refusal holds until a customer message moves the deadline.
@@ -61,13 +74,25 @@ internal sealed class OmnichannelPushMapper(
         }
         else
         {
-            room = mapped with { LastReadSeq = 0, UnreadCount = (int)push.LastSeq };
+            if (IsCustomerWaiting(push))
+            {
+                _ = channelRooms.NoteCustomerMessage(push.ConversationId, push.LastSeq);
+            }
+
+            room = mapped with { LastReadSeq = 0, UnreadCount = Math.Max(push.UnreadCount, channelRooms.CountedMessages(push.ConversationId)) };
         }
 
         bool tagsChanged = !channelRooms.TryGet(room.RoomId, out ConversationRoomItem? before)
             ? room.ChannelTagIds.Count > 0
             : !before.ChannelTagIds.SequenceEqual(room.ChannelTagIds);
-        channelRooms[room.RoomId] = room;
+        channelRooms.SetPushed(room);
         return new ConversationPushResult(room, tagsChanged);
     }
+
+    // The snapshot names no author. Where the platform has a reply window, a window that opened with the last message
+    // says that the customer wrote it; elsewhere the snapshot says nothing.
+    private static bool IsCustomerWaiting(ConversationSnapshot push)
+        => ChannelCapabilitiesTable.For(push.Channel).ReplyWindow is TimeSpan window
+            && push.LastMessageAtUnixMs > 0
+            && push.ReplyDeadlineAtUnixMs - (long)window.TotalMilliseconds == push.LastMessageAtUnixMs;
 }

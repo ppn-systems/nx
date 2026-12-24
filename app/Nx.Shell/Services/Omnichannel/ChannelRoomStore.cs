@@ -22,6 +22,11 @@ internal sealed class ChannelRoomStore
     private readonly ILocalWorkspaceStore _store;
     private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _rooms = new();
 
+    // Per room, the head of the last load, whose count covers everything up to it, and the customer's messages counted
+    // from pushes beyond that. Only the push thread changes a set.
+    private readonly ConcurrentDictionary<Guid, long> _loadedHeads = new();
+    private readonly ConcurrentDictionary<Guid, HashSet<long>> _countedPushes = new();
+
     /// <summary>Initializes a new store; the caller keeps ownership of <paramref name="store"/> and disposes it.</summary>
     public ChannelRoomStore(ILocalWorkspaceStore store)
     {
@@ -35,12 +40,30 @@ internal sealed class ChannelRoomStore
     /// <summary>Gets the live room dictionary for enumeration; callers may write the same dictionary while looping.</summary>
     internal IEnumerable<KeyValuePair<Guid, ConversationRoomItem>> Entries => _rooms;
 
-    /// <summary>Gets or sets a room; reading a missing id throws <see cref="KeyNotFoundException"/>.</summary>
+    /// <summary>
+    /// Gets or sets a room; reading a missing id throws <see cref="KeyNotFoundException"/>. Setting takes a loaded room,
+    /// whose unread count covers its head.
+    /// </summary>
     internal ConversationRoomItem this[Guid roomId]
     {
         get => _rooms[roomId];
-        set => _rooms[roomId] = value;
+        set
+        {
+            _rooms[roomId] = value;
+            _loadedHeads[roomId] = value.LastSeq;
+            _ = _countedPushes.TryRemove(roomId, out _);
+        }
     }
+
+    /// <summary>Stores a room a push changed; what is counted stays as it is.</summary>
+    internal void SetPushed(ConversationRoomItem room) => _rooms[room.RoomId] = room;
+
+    /// <summary>Notes a pushed message of the customer; false when the room's count already has it.</summary>
+    internal bool NoteCustomerMessage(Guid roomId, long roomSeq)
+        => roomSeq > _loadedHeads.GetValueOrDefault(roomId) && _countedPushes.GetOrAdd(roomId, static _ => []).Add(roomSeq);
+
+    /// <summary>How many of the customer's messages were noted since the room was last loaded.</summary>
+    internal int CountedMessages(Guid roomId) => _countedPushes.TryGetValue(roomId, out HashSet<long>? seqs) ? seqs.Count : 0;
 
     /// <summary>Returns whether the id is a known omnichannel room.</summary>
     internal bool Contains(Guid roomId) => _rooms.ContainsKey(roomId);
@@ -49,10 +72,20 @@ internal sealed class ChannelRoomStore
     internal bool TryGet(Guid roomId, [NotNullWhen(true)] out ConversationRoomItem? room) => _rooms.TryGetValue(roomId, out room);
 
     /// <summary>Forgets one room.</summary>
-    internal void Remove(Guid roomId) => _ = _rooms.TryRemove(roomId, out _);
+    internal void Remove(Guid roomId)
+    {
+        _ = _rooms.TryRemove(roomId, out _);
+        _ = _loadedHeads.TryRemove(roomId, out _);
+        _ = _countedPushes.TryRemove(roomId, out _);
+    }
 
     /// <summary>Forgets every room.</summary>
-    internal void Clear() => _rooms.Clear();
+    internal void Clear()
+    {
+        _rooms.Clear();
+        _loadedHeads.Clear();
+        _countedPushes.Clear();
+    }
 
     /// <summary>Raises <see cref="RoomChanged"/> on the calling thread.</summary>
     internal void RaiseRoomChanged(ConversationRoomItem room) => this.RoomChanged?.Invoke(room);

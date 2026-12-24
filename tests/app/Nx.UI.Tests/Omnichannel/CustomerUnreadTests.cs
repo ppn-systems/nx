@@ -1,0 +1,301 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Shell.Services.Omnichannel;
+using Nx.Socket.Chat;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Xunit;
+
+namespace Nx.UI.Tests.Omnichannel;
+
+/// <summary>Only a customer's message is news in a customer conversation, to the session's room and to its row.</summary>
+[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources.")]
+public sealed class CustomerUnreadTests
+{
+    private const long SentAtUnixMs = 1_700_000_000_000;
+    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000a001");
+    private static readonly Guid s_contact = Guid.Parse("01930000-0000-7000-8000-00000000a002");
+    private static readonly Guid s_colleague = Guid.Parse("01930000-0000-7000-8000-00000000a003");
+
+    public enum Author
+    {
+        Customer,
+        Me,
+        Colleague,
+        NoMember,
+        Note,
+    }
+
+    [Theory]
+    [InlineData(Author.Customer, false, true)]
+    [InlineData(Author.Customer, true, true)]
+    [InlineData(Author.Me, false, false)]
+    [InlineData(Author.Colleague, false, false)]
+    [InlineData(Author.NoMember, false, false)]
+    [InlineData(Author.Note, false, false)]
+    public void MapMessage_SaysWhetherTheCustomerWroteIt(Author author, bool group, bool expected)
+    {
+        ConversationRoomItem room = new()
+        {
+            RoomId = s_room,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            Title = "Khách",
+            IsGroup = group,
+        };
+
+        ChatMessageItem item = OmnichannelModelMapper.MapMessage(Message(6, author), room, SessionHarness.Me, "Tôi", new Dictionary<Guid, string>(), new LocalizationService());
+
+        Assert.Equal(expected, item.IsFromCustomer);
+    }
+
+    [SingleThreadTheory]
+    [InlineData(Author.Customer, false, 0, 1)]
+    [InlineData(Author.Customer, true, 0, 1)]
+    [InlineData(Author.Customer, false, 2, 3)]
+    [InlineData(Author.Customer, true, 2, 3)]
+    [InlineData(Author.Me, false, 2, 2)]
+    [InlineData(Author.Me, true, 2, 2)]
+    [InlineData(Author.Colleague, false, 2, 2)]
+    [InlineData(Author.Colleague, true, 2, 2)]
+    [InlineData(Author.Note, false, 2, 2)]
+    [InlineData(Author.Note, true, 2, 2)]
+    [InlineData(Author.NoMember, false, 2, 2)]
+    [InlineData(Author.NoMember, true, 2, 2)]
+    public async Task BothPushes_InEitherOrder_AndAMessageTwice_LeaveTheRowAndTheSessionAtOneNumber(Author author, bool conversationFirst, int before, int after)
+    {
+        Workspace w = await Workspace.StartAsync(Conversation(5, 5 - before, before)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            if (conversationFirst)
+            {
+                w.Harness.PushConversation(Conversation(6));
+                w.Harness.PushChannelMessage(Message(6, author));
+            }
+            else
+            {
+                w.Harness.PushChannelMessage(Message(6, author));
+                w.Harness.PushConversation(Conversation(6));
+            }
+
+            w.Harness.PushChannelMessage(Message(6, author));
+            w.Harness.PushConversation(Conversation(6));
+
+            Assert.Equal((after, after), await w.UnreadAsync().ConfigureAwait(true));
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMarkBetweenThePushes_EndsAtZero(bool conversationFirst)
+    {
+        // One message waits already, so that opening the room has something to mark.
+        Workspace w = await Workspace.StartAsync(Conversation(5, 4, 1)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            if (conversationFirst)
+            {
+                w.Harness.PushConversation(Conversation(6));
+                await w.ReadAsync().ConfigureAwait(true);
+                w.Harness.PushChannelMessage(Message(6, Author.Customer));
+            }
+            else
+            {
+                w.Harness.PushChannelMessage(Message(6, Author.Customer));
+                await w.ReadAsync().ConfigureAwait(true);
+                w.Harness.PushConversation(Conversation(6));
+            }
+
+            _ = await w.Harness.Socket.Conversations.Received(1).MarkConversationReadAsync(s_room, 6, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal((0, 0), await w.UnreadAsync().ConfigureAwait(true));
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AChangedMessageTheListAlreadyCounted_IsNotCountedAgain()
+    {
+        Workspace w = await Workspace.StartAsync(Conversation(5, 3, 2)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            w.Harness.PushChannelMessage(Message(4, Author.Customer) with { CustomerReaction = Reaction.Like });
+
+            Assert.Equal((2, 2), await w.UnreadAsync().ConfigureAwait(true));
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(ChannelKind.ZaloPersonal, Author.Me, false, 0)]
+    [InlineData(ChannelKind.ZaloPersonal, Author.Customer, false, 1)]
+    [InlineData(ChannelKind.ZaloPersonal, Author.Customer, true, 1)]
+    [InlineData(ChannelKind.FacebookPage, Author.Me, false, 0)]
+    [InlineData(ChannelKind.FacebookPage, Author.Me, true, 0)]
+    [InlineData(ChannelKind.FacebookPage, Author.Customer, false, 1)]
+    [InlineData(ChannelKind.FacebookPage, Author.Customer, true, 1)]
+    public async Task ANewConversation_ShowsUnreadOnlyWhenTheCustomerWrote(ChannelKind channel, Author author, bool conversationFirst, int expected)
+    {
+        Workspace w = await Workspace.StartAsync().ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            // Only a platform with a reply window says when the customer last wrote: the window's end, or 1 for never.
+            long deadline = ChannelCapabilitiesTable.For(channel).ReplyWindow is not TimeSpan window ? 0
+                : author == Author.Customer ? SentAtUnixMs + (long)window.TotalMilliseconds : 1;
+            ConversationSnapshot conversation = Conversation(1) with { Channel = channel, ReplyDeadlineAtUnixMs = deadline };
+            if (conversationFirst)
+            {
+                w.Harness.PushConversation(conversation);
+                w.Harness.PushChannelMessage(Message(1, author));
+            }
+            else
+            {
+                // The room is not known yet: this push shows nothing, the conversation that follows does.
+                w.Harness.PushChannelMessage(Message(1, author));
+                w.Harness.PushConversation(conversation);
+            }
+
+            w.Harness.PushChannelMessage(Message(1, author));
+
+            Assert.Equal((expected, expected), await w.UnreadAsync().ConfigureAwait(true));
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(1_700_000_000_000 + 86_400_000, 1)]
+    [InlineData(1_700_000_000_000 + 3_600_000, 0)]
+    public async Task ANewConversationWithoutAMessagePush_ShowsOneWhenItsReplyWindowOpenedWithTheLastMessage(long deadline, int expected)
+    {
+        Workspace w = await Workspace.StartAsync().ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            w.Harness.PushConversation(Conversation(7) with { Channel = ChannelKind.FacebookPage, ReplyDeadlineAtUnixMs = deadline });
+
+            Assert.Equal((expected, expected), await w.UnreadAsync().ConfigureAwait(true));
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AReplyWithoutAMember_IsNoCandidate_AndTheCustomersNextMessageNamesThem()
+    {
+        Workspace w = await Workspace.StartAsync(Conversation(5, 5)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            w.Harness.PushChannelMessage(Message(6, Author.NoMember));
+            Assert.Empty(w.Candidates);
+
+            w.Harness.PushChannelMessage(Message(7, Author.Customer));
+            Assert.Equal((s_room, "Khách"), Assert.Single(w.Candidates));
+        }
+    }
+
+    private static ConversationSnapshot Conversation(long lastSeq, long lastReadSeq = 0, int unread = 0)
+        => new(s_room, Guid.Empty, ChannelKind.ZaloPersonal, s_contact, "Khách", Guid.Empty, lastSeq, lastReadSeq, unread, SentAtUnixMs, "preview", [], []);
+
+    private static ChannelMessageSnapshot Message(long seq, Author author)
+        => new(
+            Guid.Parse($"01930000-0000-7000-8000-{seq + 0xb000:x12}"),
+            s_room,
+            seq,
+            author switch
+            {
+                Author.Customer => MessageDirection.Inbound,
+                Author.Note => MessageDirection.InternalNote,
+                Author.Me or Author.Colleague or Author.NoMember or _ => MessageDirection.Outbound,
+            },
+            author switch
+            {
+                Author.Me => SessionHarness.Me,
+                Author.Colleague or Author.Note => s_colleague,
+                Author.Customer or Author.NoMember or _ => Guid.Empty,
+            },
+            Guid.Empty,
+            "noi dung",
+            Guid.Empty,
+            string.Empty,
+            string.Empty,
+            0,
+            DeliveryState.Sent,
+            SentAtUnixMs,
+            Guid.Empty,
+            false,
+            Reaction.None,
+            Reaction.None);
+
+    /// <summary>A real session over a substituted socket, under a phone-sized workspace that shows the customer list.</summary>
+    private sealed class Workspace : IAsyncDisposable
+    {
+        private readonly InMemoryLocalWorkspaceStore _store = new("0123456789abcdef");
+        private WorkspaceViewModel _vm = null!;
+
+        private Workspace() => this.Harness = new SessionHarness([], store: _store);
+
+        public SessionHarness Harness { get; }
+
+        public List<(Guid RoomId, string SenderName)> Candidates { get; } = [];
+
+        public static async Task<Workspace> StartAsync(params ConversationSnapshot[] conversations)
+        {
+            Workspace w = new();
+            await w.Harness.SeedChannelRoomsAsync(conversations).ConfigureAwait(true);
+            _ = w.Harness.Socket.Conversations.MarkConversationReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(OpStatus.Ok));
+            _ = w.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
+                .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+            _ = w.Harness.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(new GetChannelContactOutcome(OpStatus.NotFound, null));
+            _ = w.Harness.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns((OpStatus.Ok, []));
+            w._vm = new WorkspaceViewModel(
+                w.Harness.Session,
+                new SynchronousUIDispatcher(),
+                new LocalizationService(),
+                new InMemoryFilePickerService(),
+                new FakeTimeProvider(),
+                onIncomingNotificationCandidate: (room, _, sender) => w.Candidates.Add((room, sender)));
+            await w._vm.InitializeAsync().ConfigureAwait(true);
+            w._vm.SetCompactLayout(true);
+            w._vm.BackToConversationListCommand.Execute(null);
+            await w._vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            return w;
+        }
+
+        public async Task ReadAsync()
+        {
+            await _vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+            _vm.BackToConversationListCommand.Execute(null);
+        }
+
+        /// <summary>The unread count of the row and of the room the session holds.</summary>
+        public async Task<(int Row, int Session)> UnreadAsync()
+        {
+            ConversationListItemViewModel row = _vm.ConversationList.Conversations.Single(c => c.RoomId == s_room);
+            IReadOnlyList<ConversationRoomItem> stored = await _store.LoadRoomsAsync().ConfigureAwait(true);
+            return (row.UnreadCount, stored.Single(r => r.RoomId == s_room).UnreadCount);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _vm.DisposeAsync().ConfigureAwait(true);
+            await this.Harness.DisposeAsync().ConfigureAwait(true);
+            await _store.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+}

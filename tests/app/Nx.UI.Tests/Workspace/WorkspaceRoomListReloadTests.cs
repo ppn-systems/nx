@@ -157,6 +157,71 @@ public sealed class WorkspaceRoomListReloadTests
         }
     }
 
+    [SingleThreadTheory]
+    [InlineData(true, false, false, 1)]
+    [InlineData(false, false, false, 0)]
+    [InlineData(false, true, false, 0)]
+    [InlineData(false, false, true, 0)]
+    public async Task InACustomerConversation_OnlyTheCustomersMessageCounts_AlsoDuringALoad(bool fromCustomer, bool colleague, bool note, int expected)
+    {
+        ConversationRoomItem customer = Second() with { Section = WorkspaceSection.Omnichannel, LastSeq = 1 };
+        _rooms = [First(), customer];
+        foreach (bool duringLoad in new[] { false, true })
+        {
+            WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                // On a phone, the list reads nothing.
+                vm.SetCompactLayout(true);
+                vm.BackToConversationListCommand.Execute(null);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                if (duringLoad)
+                {
+                    this.BeginReload();
+                }
+
+                // Neither a reply typed in the provider app nor a customer of a group has to carry a name or a member.
+                this.Push(Message(s_second, 2) with
+                {
+                    IsFromCustomer = fromCustomer,
+                    IsAgentSent = colleague,
+                    IsInternalNote = note,
+                    SenderId = colleague || note ? Guid.NewGuid() : Guid.Empty,
+                    SenderName = string.Empty,
+                });
+                if (duringLoad)
+                {
+                    this.EndReload(First(), customer);
+                }
+
+                ConversationListItemViewModel room = Shown(vm, s_second);
+                Assert.Equal(expected, room.UnreadCount);
+                Assert.Contains("m2", room.PreviewText, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task ACustomersMessageAfterItsConversationPush_DuringALoad_IsCounted()
+    {
+        ConversationRoomItem customer = Second() with { Section = WorkspaceSection.Omnichannel, LastSeq = 1 };
+        _rooms = [First(), customer];
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.SetCompactLayout(true);
+            vm.BackToConversationListCommand.Execute(null);
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            this.BeginReload();
+            // The conversation arrives first: its head is ahead of what its count covers.
+            _session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(customer with { LastSeq = 2 });
+            this.Push(Message(s_second, 2) with { IsFromCustomer = true });
+            this.EndReload(First(), customer);
+
+            Assert.Equal(1, Shown(vm, s_second).UnreadCount);
+        }
+    }
+
     [SingleThreadFact]
     public async Task MessagesMissedOffline_AndOneArrivingDuringTheLoad_AreCountedOnceEach()
     {
