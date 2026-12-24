@@ -45,6 +45,9 @@ public sealed class MessageJumpCoordinator
     /// <summary>Watches from now on; the result answers whether no newer jump started and the room was not left.</summary>
     internal Func<Func<bool>>? WatchJump { get; init; }
 
+    /// <summary>Called by a jump that showed its target; one that was overtaken never calls it.</summary>
+    internal Action? Shown { get; init; }
+
     /// <summary>
     /// Jumps to a message. Returns <see langword="true"/> when it was highlighted, <see langword="false"/> when it no longer
     /// exists (cleared, expired or recalled since it was found) and nothing else was changed. A jump that a newer one or
@@ -70,6 +73,7 @@ public sealed class MessageJumpCoordinator
 
         if (_tryHighlight(messageId))
         {
+            this.Shown?.Invoke();
             return true;
         }
 
@@ -81,6 +85,17 @@ public sealed class MessageJumpCoordinator
 
         Func<bool>? stays = this.WatchJump?.Invoke();
         bool loaded = await _loadWindow(targetRoom, roomSeq).ConfigureAwait(true);
-        return stays?.Invoke() == false || (loaded && _tryHighlight(messageId));
+        if (stays?.Invoke() == false)
+        {
+            return true;
+        }
+
+        if (!loaded || !_tryHighlight(messageId))
+        {
+            return false;
+        }
+
+        this.Shown?.Invoke();
+        return true;
     }
 }

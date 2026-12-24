@@ -15,7 +15,6 @@ public sealed partial class MessageTimelineViewModel
 {
     private Guid _highlightedMessageId;
     private bool _jumped;
-    private bool _overtaken;
     private int _jumps;
     private int _leaves;
 
@@ -62,7 +61,6 @@ public sealed partial class MessageTimelineViewModel
     internal Func<bool> BeginJump()
     {
         int jump = ++_jumps;
-        _overtaken = false;
         this.Unhighlight();
         return () => jump == _jumps;
     }
@@ -72,20 +70,7 @@ public sealed partial class MessageTimelineViewModel
     {
         int jump = _jumps;
         int leaves = _leaves;
-        return () =>
-        {
-            bool stays = jump == _jumps && leaves == _leaves;
-            _overtaken |= !stays;
-            return stays;
-        };
-    }
-
-    /// <summary>Whether the jump that just ended was overtaken, and so must move nothing; asked once.</summary>
-    internal bool TakeOvertakenJump()
-    {
-        bool overtaken = _overtaken;
-        _overtaken = false;
-        return overtaken;
+        return () => jump == _jumps && leaves == _leaves;
     }
 
     /// <summary>Jumps to a message the timeline holds; one it does not hold changes nothing.</summary>

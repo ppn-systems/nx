@@ -13,6 +13,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
@@ -215,6 +216,65 @@ public sealed class ReferencedMessageJumpTests
         Assert.Equal(string.Empty, vm.MessageTimeline.InChatSearch.Notice);
     }
 
+    [Fact]
+    public async Task OnAPhone_ASearchHitAfterAnUnansweredTap_OpensTheConversation()
+    {
+        HistoryServerDouble server = Server(Far, banner: false);
+        TaskCompletionSource<RoomHistoryPage> answer = new();
+        server.NextAround.Enqueue(answer.Task);
+        TaskCompletionSource<RoomHistoryPage> window = new();
+        server.Next.Enqueue(window.Task);
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        vm.Navigation.IsCompactLayout = true;
+        vm.Navigation.IsMobileConversationOpen = true;
+        Tap(server, vm, banner: false);
+        vm.Navigation.IsMobileConversationOpen = false;
+        SidebarMessageHitViewModel hit = Assert.Single(await SidebarHitsAsync(server, vm, Far - 50).ConfigureAwait(true));
+        TaskCompletionSource<TimelineEntryViewModel> shown = new();
+        vm.MessageTimeline.ScrollToEntryRequested += e => shown.TrySetResult(e);
+
+        hit.JumpCommand.Execute(null);
+        answer.SetResult(server.Around(HistoryServerDouble.Room, server.All[Far].MessageId));
+        window.SetResult(Window(server, Far - 50));
+        _ = await shown.Task.ConfigureAwait(true);
+
+        Assert.True(vm.Navigation.IsMobileConversationOpen);
+        Assert.Equal(server.All[Far - 50].MessageId, Highlighted(vm));
+    }
+
+    [Fact]
+    public async Task OnAPhone_ASearchHitOvertakenByAnother_OpensAndMovesNothing()
+    {
+        HistoryServerDouble server = Server(Far, banner: false);
+        TaskCompletionSource<RoomHistoryPage> first = new();
+        server.Next.Enqueue(first.Task);
+        TaskCompletionSource<RoomHistoryPage> second = new();
+        server.Next.Enqueue(second.Task);
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        vm.Navigation.IsCompactLayout = true;
+        vm.Navigation.IsMobileConversationOpen = false;
+        IReadOnlyList<SidebarMessageHitViewModel> hits = await SidebarHitsAsync(server, vm, Far, Far - 50).ConfigureAwait(true);
+        hits[0].JumpCommand.Execute(null);
+        hits[1].JumpCommand.Execute(null);
+        List<TimelineEntryViewModel> scrolledTo = Scrolls(vm);
+
+        first.SetResult(Window(server, Far));
+
+        Assert.False(vm.Navigation.IsMobileConversationOpen);
+        Assert.Empty(scrolledTo);
+        Assert.Equal(Guid.Empty, Highlighted(vm));
+
+        TaskCompletionSource<TimelineEntryViewModel> shown = new();
+        vm.MessageTimeline.ScrollToEntryRequested += e => shown.TrySetResult(e);
+        second.SetResult(Window(server, Far - 50));
+        _ = await shown.Task.ConfigureAwait(true);
+
+        Assert.True(vm.Navigation.IsMobileConversationOpen);
+        Assert.Equal(server.All[Far - 50].MessageId, Highlighted(vm));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -360,6 +420,22 @@ public sealed class ReferencedMessageJumpTests
         {
             Row(vm, server.All[Last].MessageId).JumpToQuoteCommand.Execute(null);
         }
+    }
+
+    private static RoomHistoryPage Window(HistoryServerDouble server, int index)
+        => new(OpStatus.Ok, true, server.All.GetRange(index - 30, 37));
+
+    private static async Task<IReadOnlyList<SidebarMessageHitViewModel>> SidebarHitsAsync(
+        HistoryServerDouble server,
+        WorkspaceViewModel vm,
+        params int[] indexes)
+    {
+        _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. indexes.Select(i => server.All[i])]));
+        vm.ConversationList.MessageSearch.SetQuery("older");
+        server.Time.Advance(SidebarMessageSearchViewModel.Debounce);
+        await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
+        return vm.ConversationList.MessageSearch.Results;
     }
 
     private static Task<RoomHistoryPage> Answer(Failure failure) => failure switch
