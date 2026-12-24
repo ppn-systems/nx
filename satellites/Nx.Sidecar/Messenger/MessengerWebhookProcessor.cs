@@ -124,6 +124,11 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
     /// </summary>
     internal const int MaxEventsPerMessage = 30;
 
+    // The app id of Meta's own Page inbox (Business Suite included). Meta publishes both: the first in the message_echoes
+    // reference, the second in the changelog of 14 September 2021 and on the Handover Protocol pages.
+    private const long PageInboxAppId = 26390203743090;
+    private const long PageInboxHandoverAppId = 263902037430900;
+
     /// <summary>Joins a <c>mid</c> and a position; the space keeps a derived id apart from every <c>mid</c>, which is one token.</summary>
     private const string DerivedIdSeparator = " #";
 
@@ -142,7 +147,8 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
     }
 
     /// <summary>
-    /// Stages every customer message of <paramref name="verifiedBody"/>. Staging is one transaction per event (the store's
+    /// Stages every customer message of <paramref name="verifiedBody"/>, and every echo of a reply written in the Page inbox
+    /// (as a message the account sent, in the recipient's thread); every other echo is skipped. Staging is one transaction per event (the store's
     /// contract), not one per request: every insert is <c>ON CONFLICT DO NOTHING</c> on the event key, so a mid-batch database
     /// failure propagates (the endpoint answers 503) and Meta's retry safely re-sends the whole batch.
     /// </summary>
@@ -189,8 +195,9 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
             foreach (MessengerWebhookEvent item in items)
             {
                 MessengerWebhookMessage? message = item.Message;
-                string? psid = item.Sender?.Id;
-                if (message is null || message.IsEcho || string.IsNullOrEmpty(message.Mid) || string.IsNullOrEmpty(psid))
+                bool isEcho = message is { IsEcho: true };
+                string? psid = isEcho ? item.Recipient?.Id : item.Sender?.Id;
+                if (message is null || (isEcho && !IsFromPageInbox(message.AppId)) || string.IsNullOrEmpty(message.Mid) || string.IsNullOrEmpty(psid))
                 {
                     skipped++;
                     continue;
@@ -229,6 +236,7 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
                         messageId,
                         QuotedMessageId: i == 0 ? message.ReplyTo?.Mid ?? string.Empty : string.Empty,
                         TimestampMs: item.Timestamp,
+                        IsSelf: isEcho,
                         Text: i == 0 ? message.Text : null,
                         Placeholder: placeholder,
                         Attachments: own);
@@ -264,4 +272,10 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
 
         return new MessengerWebhookResult(staged, duplicate, skipped, unknownPage, false);
     }
+
+    // Read as a raw element, so that an app_id of another JSON type skips its item instead of making the body unreadable.
+    private static bool IsFromPageInbox(JsonElement appId)
+        => appId.ValueKind == JsonValueKind.Number
+            && appId.TryGetInt64(out long value)
+            && value is PageInboxAppId or PageInboxHandoverAppId;
 }

@@ -132,7 +132,7 @@ public sealed class MessengerWebhookAttachmentSplitTests
     private Task<MessengerWebhookResult> ProcessAsync(byte[] body)
         => new MessengerWebhookProcessor(new OnePage(), _store, _logger).ProcessAsync(body, CancellationToken.None);
 
-    private sealed class OnePage : IExternalChannelAccountResolver
+    internal sealed class OnePage : IExternalChannelAccountResolver
     {
         private readonly (OrganizationId, Guid) _account = (OrganizationId.NewVersion7(), Guid.CreateVersion7());
 
@@ -140,7 +140,7 @@ public sealed class MessengerWebhookAttachmentSplitTests
             => Task.FromResult<(OrganizationId OrganizationId, Guid ChannelAccountId)?>(_account);
     }
 
-    private sealed class ListLogger : ILogger<MessengerWebhookProcessor>
+    internal sealed class ListLogger : ILogger<MessengerWebhookProcessor>
     {
         public List<string> Lines { get; } = [];
 
@@ -155,7 +155,7 @@ public sealed class MessengerWebhookAttachmentSplitTests
     }
 
     // Idempotent on the event key, like the real store; only staging is used by the webhook.
-    private sealed class RecordingStore : IInboundEventStore
+    internal sealed class RecordingStore : IInboundEventStore
     {
         public List<(string Key, string Json)> Rows { get; } = [];
 
