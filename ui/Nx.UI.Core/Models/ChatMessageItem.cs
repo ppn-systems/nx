@@ -101,6 +101,9 @@ public sealed record ChatMessageItem
     /// <summary>Why a failed or partially sent customer message was not sent; <see cref="MessageFailureReason.None"/> otherwise.</summary>
     public MessageFailureReason FailureReason { get; init; }
 
+    /// <summary>The poll this message asks, or <see langword="null"/>.</summary>
+    public PollItem? Poll { get; init; }
+
     /// <summary>Aggregated reactions on this message.</summary>
     public IReadOnlyList<ReactionSummaryItem> Reactions { get; init; } = [];
 
@@ -121,6 +124,15 @@ public sealed record ChatMessageItem
 
     /// <summary>Whether this message is pinned in the room.</summary>
     public bool IsPinned { get; init; }
+
+    /// <summary>
+    /// This snapshot as it replaces <paramref name="held"/>: the poll held stays unless this one says newer, and a recalled
+    /// message has none.
+    /// </summary>
+    public ChatMessageItem KeepingPoll(ChatMessageItem? held)
+        => this.IsRecalled || PollItem.Merge(held?.Poll, this.Poll) is not { } poll || ReferenceEquals(poll, this.Poll)
+            ? this
+            : this with { Poll = poll };
 
     /// <summary>
     /// Whether the message can raise the unread count of a room in <paramref name="section"/>: in a customer

@@ -55,6 +55,12 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default);
 
     /// <summary>
+    /// Puts a newer poll state into a stored message, by <see cref="PollItem.Merge"/>. It touches neither the room cursor
+    /// nor the row's expiry, and does nothing for a message that is not stored or asks no poll.
+    /// </summary>
+    Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default);
+
+    /// <summary>
     /// Upserts one pushed message and advances the room cursor in one atomic unit: the cursor moves to
     /// <paramref name="message"/>.<c>ModSeq</c> only when that value is exactly the stored cursor plus one (a gapless
     /// stream, otherwise the next delta sync catches up from the old cursor), never backwards. When the upsert fails

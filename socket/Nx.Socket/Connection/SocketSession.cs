@@ -108,6 +108,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         _session = new WebSocketSession(transportOptions, wsOptions);
 
         this.Messages = new ChatMessageSocketClient(this);
+        this.Polls = new PollSocketClient(this);
         this.Rooms = new RoomSocketClient(this);
         this.Contacts = new ContactSocketClient(this);
         this.Labels = new ConversationLabelSocketClient(this);
@@ -136,6 +137,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <inheritdoc />
     public IChatMessageSocketClient Messages { get; }
+
+    /// <inheritdoc />
+    public IPollSocketClient Polls { get; }
 
     /// <inheritdoc />
     public IRoomSocketClient Rooms { get; }
