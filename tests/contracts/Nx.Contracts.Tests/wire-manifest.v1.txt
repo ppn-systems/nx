@@ -162,6 +162,7 @@
 0x2803 Nx.Contracts.Chat.Contacts.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind | 1:SubjectId:Guid
 0x2804 Nx.Contracts.Chat.Messages.S2C.RoomTypingEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:IsTyping:Boolean
 0x2805 Nx.Contracts.Chat.Messages.S2C.RoomReadReceiptEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:LastReadSeq:Int64
+0x2806 Nx.Contracts.Chat.Rooms.S2C.RoomMembersChangedEvent | 0:RoomId:Guid
 0x4000 Nx.Contracts.Omnichannel.Linking.C2S.StartQrLogin | 0:ChannelAccountId:Guid | 1:Kind:ChannelKind | 2:ProxyId:Guid
 0x4001 Nx.Contracts.Omnichannel.Linking.S2C.StartQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
 0x4002 Nx.Contracts.Omnichannel.Linking.C2S.CancelQrLogin | 0:LoginId:Guid

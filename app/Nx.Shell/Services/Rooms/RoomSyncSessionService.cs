@@ -225,7 +225,7 @@ internal sealed class RoomSyncSessionService(
     }
 
     /// <summary>Loads the members of a room, replacing the cached copy; falls back to the cache on failure.</summary>
-    public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct)
+    public async Task<(bool Answered, IReadOnlyList<ConversationMemberItem> Members)> LoadMembersAsync(Guid roomId, CancellationToken ct)
     {
         try
         {
@@ -235,7 +235,7 @@ internal sealed class RoomSyncSessionService(
 
             if (status != OpStatus.Ok)
             {
-                return await store.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+                return (false, await store.LoadMembersAsync(roomId, ct).ConfigureAwait(false));
             }
 
             List<ConversationMemberItem> result = new(members.Count);
@@ -245,11 +245,11 @@ internal sealed class RoomSyncSessionService(
             }
 
             await store.ReplaceMembersAsync(roomId, result, ct).ConfigureAwait(false);
-            return result;
+            return (true, result);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return await store.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+            return (false, await store.LoadMembersAsync(roomId, ct).ConfigureAwait(false));
         }
     }
 

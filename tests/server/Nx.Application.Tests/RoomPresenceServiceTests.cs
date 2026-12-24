@@ -379,6 +379,9 @@ public sealed class RoomPresenceServiceTests
 
     private sealed class NullRealtime : IRealtimePublisher
     {
+        public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, MessageHiddenMembers hiddenFrom, CancellationToken ct = default)
             => Task.CompletedTask;
 

@@ -301,7 +301,20 @@ public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
             "SELECT count(*) FROM room_member WHERE room_id = $1 AND member_id = $2", a.Deleted.Value, a.Outsider.Value).ConfigureAwait(true));
         Assert.Equal(deletionFirst ? 2 : 3, await _db.AdminScalarAsync<int>(
             "SELECT member_count FROM room WHERE id = $1", a.Deleted.Value).ConfigureAwait(true));
-        Assert.Equal(deletionFirst ? 0 : 1, notifier.ReceivedCalls().Count());
+        // Nobody is told of a room that was deleted first. A newcomer who got in first is told of it, and the room
+        // that its members changed; nothing else is pushed.
+        if (deletionFirst)
+        {
+            Assert.Empty(notifier.ReceivedCalls());
+            return;
+        }
+
+        Assert.Equal(
+            [nameof(IChatRealtimeNotifier.PublishRoomListChangedAsync), nameof(IChatRealtimeNotifier.PublishRoomMembersChangedAsync)],
+            notifier.ReceivedCalls().Select(static call => call.GetMethodInfo().Name));
+        await notifier.Received(1).PublishRoomListChangedAsync(
+            a.Organization, a.Outsider, a.Deleted, RoomListChangeKind.Joined, metadataVersion: Arg.Any<int>(), ct: Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await notifier.Received(1).PublishRoomMembersChangedAsync(a.Organization, a.Deleted, context.ConnectionKey, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     private async Task WaitForLockWaitersAsync(int count)

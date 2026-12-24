@@ -278,4 +278,7 @@ public static class ChatOpCode
 
     /// <summary>Unsolicited server push telling members of a small room that another member advanced their read position.</summary>
     public const ushort RoomReadReceiptEvent = 0x2805;
+
+    /// <summary>Unsolicited server push telling a room's members that who is in the room, or a role in it, changed.</summary>
+    public const ushort RoomMembersChangedEvent = 0x2806;
 }

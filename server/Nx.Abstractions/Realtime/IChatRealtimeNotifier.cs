@@ -55,6 +55,17 @@ public interface IChatRealtimeNotifier
         CancellationToken ct = default);
 
     /// <summary>
+    /// Tells the room's group, once, that who is in <paramref name="roomId"/> or a role in it changed. The connection that
+    /// made the change (<paramref name="excludeConnectionKey"/>) is left out: its own command reads the room again. Call it
+    /// after the commit, once the members who left are out of the group.
+    /// </summary>
+    Task PublishRoomMembersChangedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        ulong? excludeConnectionKey = null,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Tells the member's other connections that messages left their view of <paramref name="roomId"/>
     /// (<see cref="RoomListChangeKind.HistoryHidden"/>). The connection that did it has applied it already.
     /// </summary>

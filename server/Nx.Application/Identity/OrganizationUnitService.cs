@@ -300,6 +300,14 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     ct).ConfigureAwait(false);
             }
 
+            // One event however many members the command moved.
+            if (outcome.RoomRemovedMemberIds.Count + outcome.RoomAddedMemberIds.Count > 0)
+            {
+                await _notifier
+                    .PublishRoomMembersChangedAsync(context.OrganizationId, outcome.RoomId, context.ConnectionKey, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+
             foreach (ClosedRoomInvitation invitation in outcome.ClosedInvitations)
             {
                 await this.SafeAsync(

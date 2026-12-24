@@ -156,6 +156,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 RoomListChangeKind.Joined,
                 metadataVersion: metadataVersion,
                 ct: ct).ConfigureAwait(false);
+            await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
         }
 
         if (!settledInvitationId.IsEmpty)
@@ -253,6 +254,11 @@ public sealed class RoomMembershipService : IRoomMembershipService
                     ct: ct).ConfigureAwait(false);
             }
 
+            if (added.Count > 0)
+            {
+                await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
+            }
+
             foreach (ClosedRoomInvitation invitation in settled)
             {
                 await _chatNotifier.PublishContactsChangedAsync(
@@ -334,6 +340,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 RoomListChangeKind.Left,
                 metadataVersion: room.MetadataVersion,
                 ct: ct).ConfigureAwait(false);
+            await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
         }
 
         if (!cancelledInvitationId.IsEmpty)

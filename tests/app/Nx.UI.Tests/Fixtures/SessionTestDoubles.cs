@@ -121,6 +121,7 @@ internal sealed class SessionHarness : IAsyncDisposable
     [
         "SubscribeRoomTimeline",
         "SubscribeRoomListChanges",
+        "SubscribeRoomMembersChanges",
         "SubscribeConversationLabelsChanged",
         "SubscribeContactsChanged",
         "SubscribeChannelMessages",
@@ -147,6 +148,8 @@ internal sealed class SessionHarness : IAsyncDisposable
     private Action<string[]>? _memberPermissions;
     private Action<bool>? _organizationAdmin;
     private Action<ChatTimelinePush>? _timeline;
+    private Action<ChatRoomListPush>? _roomList;
+    private Action<Guid>? _roomMembers;
 
     public SessionHarness(string[] permissions, HttpClient? http = null, ILocalWorkspaceStore? store = null, bool mustChangePassword = false)
     {
@@ -158,7 +161,17 @@ internal sealed class SessionHarness : IAsyncDisposable
                 return this.Subscribed("SubscribeRoomTimeline");
             });
         _ = this.Socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>())
-            .Returns(_ => this.Subscribed("SubscribeRoomListChanges"));
+            .Returns(ci =>
+            {
+                _roomList = ci.Arg<Action<ChatRoomListPush>>();
+                return this.Subscribed("SubscribeRoomListChanges");
+            });
+        _ = this.Socket.Rooms.SubscribeRoomMembersChanges(Arg.Any<Action<Guid>>())
+            .Returns(ci =>
+            {
+                _roomMembers = ci.Arg<Action<Guid>>();
+                return this.Subscribed("SubscribeRoomMembersChanges");
+            });
         _ = this.Socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>())
             .Returns(_ => this.Subscribed("SubscribeConversationLabelsChanged"));
         _ = this.Socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>())
@@ -302,6 +315,10 @@ internal sealed class SessionHarness : IAsyncDisposable
     public void PushOrganizationAdmin(bool isOrganizationAdmin) => _organizationAdmin!(isOrganizationAdmin);
 
     public void PushTimeline(ChatTimelinePush push) => _timeline!(push);
+
+    public void PushRoomList(ChatRoomListPush push) => _roomList!(push);
+
+    public void PushRoomMembersChanged(Guid roomId) => _roomMembers!(roomId);
 
     /// <summary>Appends a free-form entry to <see cref="Log"/> so a test can interleave its own markers.</summary>
     public void Mark(string entry) => this.Append(entry);

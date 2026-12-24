@@ -105,6 +105,38 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
+        Justification = "Best-effort push; a client that misses it reads the members again when it opens or reloads the room.")]
+    public async Task PublishRoomMembersChangedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        ulong? excludeConnectionKey = null,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<RoomMembersChangedEvent> lease = PacketFactory<RoomMembersChangedEvent>.Acquire();
+            lease.Value.RoomId = roomId.Value;
+
+            string group = RealtimeGroupNames.Room(organizationId, roomId);
+            IConnection? excluded = excludeConnectionKey is { } key ? _hub.GetConnection(key) : null;
+            if (excluded is not null && !excluded.IsDisposed)
+            {
+                await _broadcaster.MulticastExceptAsync(_groups, group, excluded, lease.Value, true, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await _broadcaster.MulticastAsync(_groups, group, lease.Value, true, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.RoomMembersChanged, organizationId, ex);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
         Justification = "Best-effort multi-device push; a device that misses it converges at its next SyncRoom.")]
     public async Task PublishRoomHistoryHiddenAsync(
         OrganizationId organizationId,
