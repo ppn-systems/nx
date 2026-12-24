@@ -35,6 +35,12 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Retention:** recalling the message and both retention tombstones delete the poll and its votes. A legal hold keeps them.
 - **Erasure and export:** an erased member's votes are deleted; polls they created stay, like their other messages. A member's export holds their votes on named polls and the options of the polls they created. Votes in anonymous polls are left out entirely (no room, message, option, time or count), because an administrator downloads the file, and the manifest says so. Accepted residual: erasing a member lowers a poll's counts by their vote, so whoever compares the counts before and after can see which option that member had chosen.
 
+## Connector commands
+
+- **Purpose:** a connector command asks a channel connector to act for an agent or an administrator, and carries the answer back. A find-by-phone or a friend request holds the phone digits or the greeting until it is carried out; a finished lookup then holds the display name found, who may never have written to the organization. Other commands hold provider thread and message ids.
+- **Who reads it:** the connector that carries it out, and the server while it answers the member who asked. The name of a lookup is shown to that agent only.
+- **Retention:** a command is deleted 24 hours after it expires, whatever its state, by the retention purge. A legal hold keeps it.
+
 ## Residual data, for counsel to confirm
 
 - A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.
