@@ -274,7 +274,7 @@ public sealed class QuickBoardModalViewModelTests
     }
 
     [Theory]
-    [InlineData(AppLocale.Vietnamese, "Bảng nhóm đã đủ 200 mục")]
+    [InlineData(AppLocale.Vietnamese, "Bảng tin đã đủ 200 mục")]
     [InlineData(AppLocale.English, "at most 200 notes and reminders")]
     public async Task Confirm_OnAFullBoard_SaysSoWithTheLimitAndKeepsTheForm(AppLocale locale, string expected)
     {

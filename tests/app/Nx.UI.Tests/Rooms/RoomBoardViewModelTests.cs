@@ -154,7 +154,7 @@ public sealed class RoomBoardViewModelTests
     }
 
     [Theory]
-    [InlineData(AppLocale.Vietnamese, "Bảng nhóm đã đủ 200 mục")]
+    [InlineData(AppLocale.Vietnamese, "Bảng tin đã đủ 200 mục")]
     [InlineData(AppLocale.English, "at most 200 notes and reminders")]
     public async Task Create_OnAFullBoard_SaysSoWithTheLimitAndKeepsInputs(AppLocale locale, string expected)
     {
