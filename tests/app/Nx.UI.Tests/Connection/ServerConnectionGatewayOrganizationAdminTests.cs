@@ -2,8 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -11,6 +13,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Shell.Platform;
 using Nx.Shell.Services.Connection;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
@@ -19,6 +22,7 @@ using Nx.Socket.Sessions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Connection;
@@ -229,6 +233,75 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         }
 
         Assert.Null(await gateway.RestoreSessionAsync(Guid.CreateVersion7()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task EveryStoredAccountOfAFileVault_IsListedByUse_RestoredOnce_AndNoneDeleted()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
+        string path = Path.Combine(this._dataHome, "vault", "sessions.bin");
+        SessionVaultEntry[] entries =
+        [
+            StoredEntry("middle", s_organization, 2),
+            StoredEntry("newest", s_organization, 3),
+            StoredEntry("oldest", Guid.CreateVersion7(), 1),
+        ];
+        entries = [.. entries.Select(static (entry, i) => entry with { Key = SessionVaultKey.Create(ServerKey, entry.Key.OrganizationSlug, Guid.CreateVersion7()) })];
+        // The same account stored under a second spelling of its organization is one account.
+        entries = [.. entries, entries[2] with { Key = SessionVaultKey.Create(ServerKey, "oldest-again", entries[2].Key.MemberId), LastUsedAtUnixMs = 0 }];
+        FileSessionTokenVault vault = new(path);
+        foreach (SessionVaultEntry entry in entries)
+        {
+            await vault.WriteAsync(entry).ConfigureAwait(true);
+        }
+
+        TaskCompletionSource<SessionAuthOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int sockets = 0;
+        ISocketSession socket = NewSocket();
+        _ = socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => gate.Task);
+        IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
+        _ = hosts.GetAsync(HostKey, Arg.Any<CancellationToken>())
+            .Returns(new KnownHostRecord(HostKey, Url, ServerKey, DateTimeOffset.UnixEpoch));
+        ServerConnectionGateway gateway = new(
+            hosts,
+            (_, _) =>
+            {
+                sockets++;
+                return socket;
+            },
+            new FakeTimeProvider(),
+            sessionVault: new FileSessionTokenVault(path));
+
+        IReadOnlyList<string> accounts = await gateway.ListStoredAccountsAsync().ConfigureAwait(true);
+        List<IWorkspaceSession> restored = [];
+        foreach (string scopeKey in accounts)
+        {
+            IWorkspaceSession? session = await gateway.RestoreAccountAsync(scopeKey).ConfigureAwait(true);
+            Assert.NotNull(session);
+            Assert.Equal(scopeKey, session.Account.ScopeKey);
+            restored.Add(session);
+        }
+
+        Assert.Equal(["newest", "middle", "oldest"], restored.Select(static session => session.Account.OrganizationSlug));
+        Assert.Null(await gateway.RestoreAccountAsync(accounts[0]).ConfigureAwait(true));
+        Assert.Null(await gateway.RestoreAccountAsync("no-such-account").ConfigureAwait(true));
+        Assert.Equal(4, sockets);
+        Assert.Equal(4, (await new FileSessionTokenVault(path).ReadAllAsync().ConfigureAwait(true)).Count);
+
+        // Closing waits for the sign-in that resumes, so it has to end.
+        _ = gate.TrySetCanceled();
+        foreach (IWorkspaceSession session in restored)
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+
+        _ = await socket.Received(3).ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

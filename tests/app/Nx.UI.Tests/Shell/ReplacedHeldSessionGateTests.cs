@@ -46,31 +46,50 @@ public sealed class ReplacedHeldSessionGateTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task RestoreReplacingAHeldSignIn_ShowsTheNoticeOfTheRestore(bool connected)
+    public async Task SignInReplacingAHeldSignIn_ShowsTheNoticeOfTheNewerOne(bool connected)
     {
-        ConnectedSessionProbe signedIn = this.Probe(OldScope, _oldClient);
-        ConnectedSessionProbe restored = this.Probe(NewScope, _newClient, connected);
-        _restored = restored.Session;
+        ConnectedSessionProbe older = this.Probe(OldScope, _oldClient);
+        ConnectedSessionProbe newer = this.Probe(NewScope, _newClient, connected);
 
         // A sign-out waiting for the network: the replaced session and its client are still there.
-        _ = ((ISessionConnectionWorkspaceSession)signedIn.Session).SignOutAsync(Arg.Any<CancellationToken>())
+        _ = ((ISessionConnectionWorkspaceSession)older.Session).SignOutAsync(Arg.Any<CancellationToken>())
             .Returns(new TaskCompletionSource().Task);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
-            await this.SignInAsync(shell, signedIn).ConfigureAwait(true);
-            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
-            if (!connected)
-            {
-                Assert.Equal(PrivacyNoticeGateState.Checking, shell.PrivacyNotice.State);
-                _time.Advance(TimeSpan.FromSeconds(15));
-            }
+            await this.SignInAsync(shell, older).ConfigureAwait(true);
+            await this.SignInAsync(shell, newer).ConfigureAwait(true);
 
             await this.AcceptAsync(shell).ConfigureAwait(true);
 
             Assert.Equal(NewScope, shell.ActiveWorkspace?.Account.ScopeKey);
             Assert.False(shell.PrivacyNotice.IsBlocking);
             Assert.Equal(0, _oldClient.Acknowledgements);
+            Assert.Equal(1, _newClient.Acknowledgements);
+        }
+    }
+
+    [Fact]
+    public async Task RestoreAfterAHeldSignIn_WaitsForItsGate()
+    {
+        ConnectedSessionProbe signedIn = this.Probe(OldScope, _oldClient);
+        ConnectedSessionProbe restored = this.Probe(NewScope, _newClient);
+        _restored = restored.Session;
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await this.SignInAsync(shell, signedIn).ConfigureAwait(true);
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            Assert.Equal(0, _newClient.StatusReads);
+
+            // The sign-in's own notice; only then the one of the restored account, which stays off the screen.
+            await this.AcceptAsync(shell).ConfigureAwait(true);
+            Assert.Equal(OldScope, shell.ActiveWorkspace?.Account.ScopeKey);
+            await this.AcceptAsync(shell).ConfigureAwait(true);
+
+            Assert.Equal(OldScope, shell.ActiveWorkspace?.Account.ScopeKey);
+            Assert.Equal(2, shell.Servers.Count);
+            Assert.Equal(1, _oldClient.Acknowledgements);
             Assert.Equal(1, _newClient.Acknowledgements);
         }
     }
@@ -131,15 +150,14 @@ public sealed class ReplacedHeldSessionGateTests
         TaskCompletionSource<OpStatus> acknowledgement = new();
         _oldClient.HeldAcknowledgement = acknowledgement.Task;
         ConnectedSessionProbe signedIn = this.Probe(OldScope, _oldClient);
-        ConnectedSessionProbe restored = this.Probe(NewScope, _newClient);
-        _restored = restored.Session;
+        ConnectedSessionProbe newer = this.Probe(NewScope, _newClient);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
             await this.SignInAsync(shell, signedIn).ConfigureAwait(true);
             shell.PrivacyNotice.IsAcceptChecked = true;
             Task accept = shell.PrivacyNotice.AcceptCommand.ExecuteAsync(null);
-            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await this.SignInAsync(shell, newer).ConfigureAwait(true);
             shell.PrivacyNotice.IsAcceptChecked = true;
             Assert.True(shell.PrivacyNotice.AcceptCommand.CanExecute(null));
 
@@ -159,8 +177,7 @@ public sealed class ReplacedHeldSessionGateTests
     {
         _oldClient.HeldStatus = Task.FromResult<PrivacyNoticeStatus?>(null);
         ConnectedSessionProbe signedIn = this.Probe(OldScope, _oldClient);
-        ConnectedSessionProbe restored = this.Probe(NewScope, _newClient);
-        _restored = restored.Session;
+        ConnectedSessionProbe newer = this.Probe(NewScope, _newClient);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
@@ -169,7 +186,7 @@ public sealed class ReplacedHeldSessionGateTests
             TaskCompletionSource<PrivacyNoticeStatus?> status = new();
             _oldClient.HeldStatus = status.Task;
             Task retry = shell.PrivacyNotice.RetryCommand.ExecuteAsync(null);
-            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await this.SignInAsync(shell, newer).ConfigureAwait(true);
 
             status.SetResult(NotAcknowledged());
             await retry.ConfigureAwait(true);
@@ -181,7 +198,7 @@ public sealed class ReplacedHeldSessionGateTests
     }
 
     [Fact]
-    public async Task RestoreAttachingDirectly_TakesTheNoticeOfTheDiscardedSessionOffTheScreen()
+    public async Task RestoreOfAHeldSignInsAccount_IsNotAttachedOverIt()
     {
         ConnectedSessionProbe signedIn = this.Probe(OldScope, _oldClient);
         ConnectedSessionProbe restored = this.Probe(OldScope, _oldClient);
@@ -194,8 +211,10 @@ public sealed class ReplacedHeldSessionGateTests
 
             await shell.RestoreLastSessionAsync().ConfigureAwait(true);
 
-            Assert.False(shell.PrivacyNotice.IsBlocking);
-            Assert.Equal(OldScope, shell.ActiveWorkspace?.Account.ScopeKey);
+            Assert.Equal(1, restored.Disposals);
+            Assert.Equal(0, signedIn.Disposals);
+            Assert.Null(shell.ActiveWorkspace);
+            Assert.True(shell.PrivacyNotice.IsBlocking);
         }
     }
 
@@ -242,8 +261,7 @@ public sealed class ReplacedHeldSessionGateTests
             .Returns(Task.FromResult(new ServerConnectionOutcome(true, ServerProbeStatus.TrustedPinned, server, null)));
         _ = gateway.SignInWithPasswordAsync(server, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new PasswordSignInOutcome(true, IdentityAuthFailure.None, _signIns.Dequeue())));
-        _ = ((ISessionRestoreGateway)gateway).RestoreLastSessionAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(_restored));
+        ((ISessionRestoreGateway)gateway).HasOneStoredAccount(() => Task.FromResult(_restored));
         return new(
             new SynchronousUIDispatcher(),
             gateway,
@@ -290,8 +308,13 @@ public sealed class ReplacedHeldSessionGateTests
 
         public int Acknowledgements { get; private set; }
 
+        public int StatusReads { get; private set; }
+
         public Task<PrivacyNoticeStatus?> GetStatusAsync(CancellationToken ct = default)
-            => this.HeldStatus ?? Task.FromResult<PrivacyNoticeStatus?>(NotAcknowledged());
+        {
+            this.StatusReads++;
+            return this.HeldStatus ?? Task.FromResult<PrivacyNoticeStatus?>(NotAcknowledged());
+        }
 
         public Task<OpStatus> AcknowledgeAsync(int version, CancellationToken ct = default)
         {

@@ -13,6 +13,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -115,7 +116,7 @@ public sealed class PushTargetShellTests
         ConversationRoomItem mine = _first.AddRoom("của-tôi");
         ConversationRoomItem theirs = _second.AddRoom("của-họ");
         TaskCompletionSource<IWorkspaceSession?> startUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = this.Restore.RestoreLastSessionAsync(Arg.Any<CancellationToken>()).Returns(startUp.Task);
+        this.Restore.HasOneStoredAccount(() => startUp.Task);
         this.StoredAccount(_second);
         Account wantedAccount = anotherOrganization ? _second : _first;
         ConversationRoomItem wanted = anotherOrganization ? theirs : mine;
@@ -235,7 +236,7 @@ public sealed class PushTargetShellTests
     public async Task HeldByThePrivacyNotice_IsNotSignedOut_AndTheTargetOpensAfterTheAcknowledgement()
     {
         ConversationRoomItem theirs = _second.AddRoom("của-họ");
-        _ = this.Restore.RestoreLastSessionAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IWorkspaceSession?>(_first.Session));
+        this.Restore.HasOneStoredAccount(() => Task.FromResult<IWorkspaceSession?>(_first.Session));
         this.StoredAccount(_second);
         AppShellViewModel shell = await this.CreateGatedShellAsync().ConfigureAwait(true);
         await using (shell.ConfigureAwait(true))
@@ -261,7 +262,7 @@ public sealed class PushTargetShellTests
     public async Task DecliningThePrivacyNotice_DropsTheTarget()
     {
         ConversationRoomItem wanted = _first.AddRoom("của-tôi");
-        _ = this.Restore.RestoreLastSessionAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IWorkspaceSession?>(_first.Session));
+        this.Restore.HasOneStoredAccount(() => Task.FromResult<IWorkspaceSession?>(_first.Session));
         AppShellViewModel shell = await this.CreateGatedShellAsync().ConfigureAwait(true);
         await using (shell.ConfigureAwait(true))
         {

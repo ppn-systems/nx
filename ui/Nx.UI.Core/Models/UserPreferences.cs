@@ -105,4 +105,10 @@ public sealed record UserPreferences
 
     /// <summary>Remembered account email when <see cref="RememberLastSignIn"/> is enabled.</summary>
     public string LastEmail { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Scope key of the account shown last, so that it is the first one restored; empty when none. It is kept whatever
+    /// <see cref="RememberLastSignIn"/> says: it only orders accounts that are stored anyway.
+    /// </summary>
+    public string LastShownScopeKey { get; init; } = string.Empty;
 }

@@ -31,7 +31,7 @@ internal sealed partial class PrivacyGateCoordinator
     private readonly Func<Task> _signOutActive;
     private readonly Action<bool> _setShowingChooseServer;
     private readonly Func<bool> _hasActiveWorkspace;
-    private readonly Action _declined;
+    private readonly Action<string?> _declined;
     private readonly Action<IWorkspaceSession> _released;
     private IWorkspaceSession? _held;
 
@@ -48,7 +48,7 @@ internal sealed partial class PrivacyGateCoordinator
         Func<Task> signOutActive,
         Action<bool> setShowingChooseServer,
         Func<bool> hasActiveWorkspace,
-        Action declined,
+        Action<string?> declined,
         Action<IWorkspaceSession> released,
         RequiredPasswordViewModel password,
         IUIDispatcher dispatcher,
@@ -74,6 +74,29 @@ internal sealed partial class PrivacyGateCoordinator
 
     /// <summary>Whether a session waits for its notice or for a new password.</summary>
     public bool IsHolding => _held is not null;
+
+    /// <summary>Whether a restored session would be held: for a new password, or for a notice not acknowledged on this device.</summary>
+    public async Task<bool> NeedsGateAsync(IWorkspaceSession session, CancellationToken ct)
+    {
+        string scopeKey = session.Account.ScopeKey;
+        return session.IsPasswordChangeRequired
+            || (_gate.HasClient(scopeKey) && !await _gate.IsLocallyAcknowledgedAsync(scopeKey, ct).ConfigureAwait(true));
+    }
+
+    /// <summary>
+    /// Gives the held session back, neither signed out nor released, when <paramref name="matches"/> it; the caller owns it
+    /// again.
+    /// </summary>
+    public IWorkspaceSession? SetAside(Func<IWorkspaceSession, bool> matches)
+    {
+        if (_held is null || !matches(_held))
+        {
+            return null;
+        }
+
+        _gate.Dismiss(_held.Account.ScopeKey);
+        return this.Take();
+    }
 
     /// <summary>Creates the gate view model; without a store and a client source the gate is disabled and always lets the workspace through.</summary>
     public static PrivacyNoticeGateViewModel CreateGate(
@@ -142,8 +165,7 @@ internal sealed partial class PrivacyGateCoordinator
         bool mayShow;
         try
         {
-            mayShow = !_gate.HasClient(restoredScope)
-                || await _gate.IsLocallyAcknowledgedAsync(restoredScope, ct).ConfigureAwait(true);
+            mayShow = !await this.NeedsGateAsync(session, ct).ConfigureAwait(true);
         }
         catch (Exception)
         {
@@ -157,7 +179,6 @@ internal sealed partial class PrivacyGateCoordinator
         }
         else if (mayShow)
         {
-            this.DiscardHeldOf(restoredScope);
             await _attach(session).ConfigureAwait(true);
         }
         else
@@ -343,7 +364,7 @@ internal sealed partial class PrivacyGateCoordinator
     {
         try
         {
-            _declined();
+            _declined(_held?.Account.ScopeKey);
             if (this.Take() is { } held)
             {
                 // The screen changes before the sign-out is waited for: a sign-in made meanwhile keeps its own notice.

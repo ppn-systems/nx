@@ -247,8 +247,7 @@ public sealed class OverlappingAttachTests
     private static IServerConnectionGateway RestoreGateway(ConnectedSessionProbe probe)
     {
         IServerConnectionGateway gateway = Substitute.For<IServerConnectionGateway, ISessionRestoreGateway>();
-        _ = ((ISessionRestoreGateway)gateway).RestoreLastSessionAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IWorkspaceSession?>(probe.Session));
+        ((ISessionRestoreGateway)gateway).HasOneStoredAccount(() => Task.FromResult<IWorkspaceSession?>(probe.Session));
         return gateway;
     }
 

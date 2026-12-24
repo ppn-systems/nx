@@ -212,6 +212,8 @@ public sealed class SettingsViewModelTests
                 SendOnEnter = false,
                 EnableNotifications = false,
                 QuickSearchKey = "F",
+                RememberLastSignIn = false,
+                LastShownScopeKey = "0123456789abcdef",
             };
 
             await store.SaveAsync(expected).ConfigureAwait(true);

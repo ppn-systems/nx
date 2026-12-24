@@ -5,7 +5,6 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -97,7 +96,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             videoPlayback,
             privacyNoticeClients,
             () => this.ActiveWorkspace,
-            scopeKey => _ = this.ActivateScopeIfKnown(scopeKey),
+            scopeKey => _ = this.SwitchToScope(scopeKey),
             this.OnServerRailChanged,
             _time);
 
@@ -112,8 +111,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             () => this.SignOutActiveScopeCommand.ExecuteAsync(null),
             value => this.IsShowingChooseServer = value,
             () => this.ActiveWorkspace is not null,
-            this.DropPushTargetOnSignOut,
-            this.ForgetRestoredForPushTarget,
+            this.OnHeldSignOut,
+            this.ForgetRestored,
             this.RequiredPassword,
             _dispatcher,
             this.OnHeldSessionEnded);
@@ -123,7 +122,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.ChooseServer = new ChooseServerViewModel(
             connectionGateway,
             _loc,
-            _privacyGate.OnSignedInAsync,
+            this.OnMemberSignedInAsync,
             showcaseSessionFactory is null ? null : this.OpenShowcaseAsync,
             this.CancelAddServer);
 
@@ -146,7 +145,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         this.Toast = new NotificationToastViewModel(
             notificationService,
-            this.ActivateScopeIfKnown,
+            this.SwitchToScope,
             roomId => this.ActiveWorkspace is { } ws ? ws.SelectRoomAsync(roomId) : Task.CompletedTask,
             () => this.Settings.IsOpen = false);
         _endedSessions = new EndedSessionNotice(this.Toast, _loc, this.SignInAgain);
@@ -323,14 +322,19 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// Ownership: from this call on the shell owns <paramref name="session"/> and disposes it exactly once, however the
     /// attach ends. A caller releases only a session it never passed here.
     /// </remarks>
+    public Task AttachSessionAsync(IWorkspaceSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return this.AttachAsync(session, this.ScreenAllowance(session));
+    }
+
+    // Without the screen the account only joins the rail: the shown one, the lock, the idle time and the last sign-in stay.
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "The registry owns the scope and disposes it on replacement, removal and shell disposal.")]
-    public async Task AttachSessionAsync(IWorkspaceSession session)
+    private async Task AttachAsync(IWorkspaceSession session, int? allowedAt)
     {
-        ArgumentNullException.ThrowIfNull(session);
-
         string scopeKey = session.Account.ScopeKey;
         bool isRestoredForPushTarget = ReferenceEquals(session, _restoredForPushTarget);
         if (isRestoredForPushTarget)
@@ -393,6 +397,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         scope.IsLoading = false;
+
+        // Asked after the load: the member may have signed in, out or elsewhere while it ran.
+        if (allowedAt is { } actions && actions != _memberActions)
+        {
+            this.ShowOnRail(scopeKey);
+            return;
+        }
+
         _scopes.RebuildServerRail(scopeKey);
 
         // Told once, after the lock is decided.
@@ -416,6 +428,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _scopes.RefreshRailBadges();
         _ = this.RefreshActiveAccountAvatarAsync(session);
         _ = this.TryOpenPushTargetAsync();
+        this.GoOnRestoring();
     }
 
     private static string SignInSlug(ServerAccountDescriptor account)
@@ -438,39 +451,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private bool IsAbandoned(WorkspaceScope scope, object claim)
         => _disposed || !_scopes.IsAttached(scope) || !_scopes.IsLatest(scope.ScopeKey, claim);
-
-    /// <summary>
-    /// Restores the last signed-in account without waiting for the network and shows its cached data;
-    /// does nothing when a scope is already attached or the gateway cannot restore. Never throws.
-    /// </summary>
-    public async Task RestoreLastSessionAsync(CancellationToken ct = default)
-    {
-        if (_gateway is not ISessionRestoreGateway restore || _scopes.Count > 0)
-        {
-            return;
-        }
-
-        _isStartUpRestoreRunning = true;
-        try
-        {
-            // Vault and local-store I/O must not run on the UI thread: restore off-thread, attach back on the captured context.
-            IWorkspaceSession? session = await Task.Run(() => restore.RestoreLastSessionAsync(ct), ct).ConfigureAwait(true);
-            if (session is not null)
-            {
-                await _privacyGate.AttachOrHoldRestoredAsync(session, ct).ConfigureAwait(true);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A failed restore falls back to the choose-server screen.
-        }
-        finally
-        {
-            _isStartUpRestoreRunning = false;
-        }
-
-        await this.TryOpenPushTargetAsync().ConfigureAwait(true);
-    }
 
     private void OnSessionEnded(WorkspaceScope scope)
     {
@@ -604,7 +584,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        this.DropPushTargetOnSignOut();
+        this.OnMemberSignedOut(this.ActiveWorkspace.Account.ScopeKey);
 
         // Before the sign-out, which takes its time: the app may be ended meanwhile.
         _ = this.ActiveWorkspace.StoreDraftAsync();
@@ -797,6 +777,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.ChooseServer.Detach();
 
         await _scopes.DisposeAllAsync().ConfigureAwait(true);
+        await this.ReleaseWaitingAsync(static _ => true).ConfigureAwait(true);
 
         await _privacyGate.DisposeAsync().ConfigureAwait(true);
     }
@@ -862,6 +843,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.TellWhoIsInView();
+        this.GoOnRestoring();
         if (!this.PrivacyNotice.IsBlocking)
         {
             _dispatcher.Post(() => _ = this.TryOpenPushTargetAsync());

@@ -326,7 +326,10 @@ public sealed class PrivacyNoticeGateHeadlessTests
             CancellationToken ct = default)
             => Task.FromResult(new PasswordSignInOutcome(true, IdentityAuthFailure.None, session));
 
-        public Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+        public Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<string>>([session.Account.ScopeKey]);
+
+        public Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
             => Task.FromResult<IWorkspaceSession?>(session);
 
         public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)

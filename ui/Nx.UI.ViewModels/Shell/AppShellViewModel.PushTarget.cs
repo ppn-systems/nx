@@ -55,15 +55,6 @@ public sealed partial class AppShellViewModel
         this.DropPushTarget();
     }
 
-    // A restored session that is released or discarded is never attached: nothing is kept for it.
-    private void ForgetRestoredForPushTarget(IWorkspaceSession session)
-    {
-        if (ReferenceEquals(session, _restoredForPushTarget))
-        {
-            _restoredForPushTarget = null;
-        }
-    }
-
     // Called whenever one of the things a target waits for has ended.
     private async Task TryOpenPushTargetAsync()
     {
@@ -132,7 +123,7 @@ public sealed partial class AppShellViewModel
         }
 
         // Leaving the choose-server screen can make the idle lock apply.
-        if (!this.ActivateScopeIfKnown(chosen.Account.ScopeKey) || this.EvaluateIdleLock())
+        if (!this.SwitchToScope(chosen.Account.ScopeKey) || this.EvaluateIdleLock())
         {
             return;
         }

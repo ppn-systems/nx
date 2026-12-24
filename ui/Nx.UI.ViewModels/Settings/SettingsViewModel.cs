@@ -36,6 +36,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _lastServerHost = string.Empty;
     private string _lastOrganizationSlug = string.Empty;
     private string _lastEmail = string.Empty;
+    private string _lastShownScopeKey = string.Empty;
 
     /// <summary>Initializes a new <see cref="SettingsViewModel"/>.</summary>
     public SettingsViewModel(
@@ -524,6 +525,35 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void TestNotification() => _onTestNotificationRequested?.Invoke();
 
+    /// <summary>The scope key of the account shown last, as stored; empty when none.</summary>
+    public async Task<string> ReadShownAccountAsync()
+    {
+        UserPreferences stored = await _preferencesStore.LoadAsync().ConfigureAwait(false);
+        return stored.LastShownScopeKey ?? string.Empty;
+    }
+
+    /// <summary>Stores <paramref name="scopeKey"/> as the account shown last.</summary>
+    public void RememberShownAccount(string scopeKey) => this.StoreShownAccount(scopeKey);
+
+    /// <summary>Removes <paramref name="scopeKey"/> when it is stored as the account shown last.</summary>
+    public void ForgetShownAccount(string scopeKey)
+    {
+        if (string.Equals(_lastShownScopeKey, scopeKey, StringComparison.Ordinal))
+        {
+            this.StoreShownAccount(string.Empty);
+        }
+    }
+
+    // Saved without telling anyone: nothing on screen follows this value.
+    private void StoreShownAccount(string scopeKey)
+    {
+        if (!string.Equals(_lastShownScopeKey, scopeKey, StringComparison.Ordinal))
+        {
+            _lastShownScopeKey = scopeKey;
+            _ = _preferencesStore.SaveAsync(this.ToPreferences());
+        }
+    }
+
     /// <summary>Records the most recent sign-in host, organization, and email when remembered sign-in is enabled.</summary>
     public void RecordLastSignIn(string serverHost, string organizationSlug, string email)
     {
@@ -594,6 +624,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             LastServerHost = this.RememberLastSignIn ? _lastServerHost : string.Empty,
             LastOrganizationSlug = this.RememberLastSignIn ? _lastOrganizationSlug : string.Empty,
             LastEmail = this.RememberLastSignIn ? _lastEmail : string.Empty,
+            LastShownScopeKey = _lastShownScopeKey,
         };
 
     internal void SyncThemeFromShell(ThemePreference theme)
@@ -644,6 +675,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _lastServerHost = prefs.RememberLastSignIn ? prefs.LastServerHost : string.Empty;
             _lastOrganizationSlug = prefs.RememberLastSignIn ? prefs.LastOrganizationSlug : string.Empty;
             _lastEmail = prefs.RememberLastSignIn ? prefs.LastEmail : string.Empty;
+            _lastShownScopeKey = prefs.LastShownScopeKey ?? string.Empty;
         }
         finally
         {
