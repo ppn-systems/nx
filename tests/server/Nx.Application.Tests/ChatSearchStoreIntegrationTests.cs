@@ -3,16 +3,22 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Text;
 using System.Threading.Tasks;
+using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -403,6 +409,103 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
         Assert.Empty(allRooms.Reactions);
     }
 
+    [Fact]
+    public async Task Search_NumbersAddressesAndAccentedWordsWithDigits_AreFoundInBothScopes()
+    {
+        await this.AssertFoundAsync(
+            "found",
+            true,
+            [
+                // Written forms, searched as written.
+                ("gọi 0912-345-678 nhé", "0912-345-678"),
+                ("giá 1.500.000 đồng", "1.500.000"),
+                ("hạn 24/12", "24/12"),
+                ("bản v1.2.3 đã ra", "1.2.3"),
+                ("bản v1.2.3 đã ra", "v1.2.3"),
+                ("thư an.nguyen@example.test", "an.nguyen@example.test"),
+                ("ca COVID-19 mới", "covid-19"),
+                ("gửi e-mail", "e-mail"),
+
+                // One number, written differently.
+                ("số 0912.345.678", "0912345678"),
+                ("số 0912345678", "0912 345 678"),
+                ("số 0912345678", "0912 - 345 - 678"),
+                ("số 0912345678", "0912 345"),
+                ("số 0912 345 678", "0912-345-678"),
+                ("số +84912345678", "+84 912 345 678"),
+                ("giá 1.500.000", "1500000"),
+                ("số 0912\u2013345\u2013678", "0912345678"),
+                ("số 0912345678", "0912\u2013345\u2013678"),
+
+                // Accented words with digits, both directions.
+                ("lên tầng3", "tầng3"),
+                ("lên tầng3", "tang3"),
+                ("lên tang3", "tầng3"),
+                ("giờ họp2", "hop2"),
+                ("Lớp10Đ nghỉ", "lop10d"),
+
+                // A part of a file name, a host and an address.
+                ("xem bao-cao_thang.pdf", "thang.pdf"),
+                ("xem bao-cao_thang.pdf", "cao"),
+                ("mở https://intranet.example.test/tai-lieu", "intranet.example.test"),
+                ("mở https://intranet.example.test/tai-lieu", "example"),
+                ("thư an.nguyen@example.test", "nguyen"),
+                ("thư an.nguyen@example.test", "example.te"),
+            ]).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Search_PartsOfOneWord_MustFollowEachOther()
+    {
+        await this.AssertFoundAsync(
+            "apart",
+            false,
+            [
+                ("covid tăng thêm 19 ca", "covid-19"),
+                ("19 người mắc covid", "covid-19"), // Not from the end of the first vector into the start of the second.
+                ("ca COVID-19 mới", "cov-19"), // Only the last part is a prefix.
+                ("ca COVID-19 mới", "covid-19 khác"),
+                ("gọi 678 rồi 0912", "0912-678"),
+            ]).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Search_QueryWithoutLetterOrDigit_AnswersNoRowsAndThrowsNothing()
+    {
+        (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedAsync("sym", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(organization, room, members[0], "a & b | c ! ( ) : * ' \\ < 0912 \U0001F600").ConfigureAwait(true);
+
+        foreach (string query in new[] { "&", "|", "!", "(", ")", ":", "*", "'", "\\", "<", "<->", "& | ! ( ) : * ' \\ <", "\U0001F600", "- . , /", "+" })
+        {
+            Assert.Empty(await this.InRoomAsync(organization, room, members[1], query).ConfigureAwait(true));
+            Assert.Empty(await _search.SearchMessagesAllRoomsAsync(organization, members[1], query, null, null, null, 50).ConfigureAwait(true));
+        }
+    }
+
+    // One room and one searcher per case, so that the all-rooms scope sees only the body of the case.
+    private async Task AssertFoundAsync(string slug, bool found, (string Body, string Query)[] cases)
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync(slug, cases.Length + 1).ConfigureAwait(true);
+        List<string> wrong = [];
+        for (int i = 0; i < cases.Length; i++)
+        {
+            (string body, string query) = cases[i];
+            MemberId searcher = members[i + 1];
+            RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], [members[0], searcher]).ConfigureAwait(true);
+            _ = await this.AppendAsync(organization, room, members[0], body).ConfigureAwait(true);
+
+            int inRoom = (await this.InRoomAsync(organization, room, searcher, query).ConfigureAwait(true)).Count;
+            int allRooms = (await _search.SearchMessagesAllRoomsAsync(organization, searcher, query, null, null, null, 50).ConfigureAwait(true)).Count;
+            int expected = found ? 1 : 0;
+            if (inRoom != expected || allRooms != expected)
+            {
+                wrong.Add($"'{query}' in '{body}': room {inRoom}, all rooms {allRooms}");
+            }
+        }
+
+        Assert.Empty(wrong);
+    }
+
     private Task ReactAsync(OrganizationId organization, RoomId room, MessageId message, MemberId member, int secondsAgo)
         => _db.ExecAdminAsync(
             $"INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES ('{organization.Value}', '{room.Value}', '{message.Value}', '{member.Value}', '{Like}', now() - interval '{10 - secondsAgo} seconds')");
@@ -423,4 +526,93 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
 
     private Task<IReadOnlyList<MessageRecord>> InRoomAsync(OrganizationId organization, RoomId room, MemberId member, string query)
         => _search.SearchRoomMessagesAsync(organization, room, member, query, null, null, null, 50);
+}
+
+/// <summary>Migration 0051 rewrites the search column of the messages a database already holds.</summary>
+[Trait("Category", "Integration")]
+public sealed class MessageSearchTextMigrationIntegrationTests : IAsyncLifetime
+{
+    private const string ScriptResourcePrefix = "Nx.Infrastructure.Migrations.Scripts.";
+
+    private static readonly OrganizationId s_organization = new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
+    private static readonly MemberId s_member = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+    private static readonly RoomId s_room = new(Guid.Parse("33333333-3333-3333-3333-333333333333"));
+
+    private readonly PostgresTestDatabase _postgres = new(empty: true);
+
+    private NpgsqlDataSource _dataSource = null!;
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync().ConfigureAwait(false);
+        _dataSource = PostgresDataSourceFactory.Create(_postgres.GetConnectionString());
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _dataSource.DisposeAsync().ConfigureAwait(false);
+        await _postgres.DisposeAsync().ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task Upgrade_WithStoredMessages_FindsThemAfterwards()
+    {
+        await this.ApplyScriptsBeforeAsync("0051_").ConfigureAwait(true);
+        await this.ExecAsync(
+            $"""
+            INSERT INTO organization (id, slug, name, status) VALUES ('{s_organization.Value}', 'search-text', 'Search text', 1);
+            INSERT INTO member (organization_id, id, display_name, organization_role, status)
+            VALUES ('{s_organization.Value}', '{s_member.Value}', 'Member', 1, 1);
+            INSERT INTO room (organization_id, id, kind, name, created_by)
+            VALUES ('{s_organization.Value}', '{s_room.Value}', 2, 'General', '{s_member.Value}');
+            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{s_organization.Value}', '{s_room.Value}', '{s_member.Value}');
+            INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body)
+            VALUES ('{s_organization.Value}', gen_random_uuid(), '{s_room.Value}', 1, 1, '{s_member.Value}', 0, 'lên tầng3 gọi 0912.345.678');
+            INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body)
+            VALUES ('{s_organization.Value}', gen_random_uuid(), '{s_room.Value}', 2, 2, '{s_member.Value}', 0, NULL);
+            """).ConfigureAwait(true);
+
+        await SqlMigrationRunner.MigrateAsync(_dataSource).ConfigureAwait(true);
+
+        PostgresMessageSearchStore search = new(_dataSource);
+        foreach (string query in new[] { "tang3", "0912345678" })
+        {
+            MessageRecord hit = Assert.Single(await search.SearchRoomMessagesAsync(s_organization, s_room, s_member, query, null, null, null, 50).ConfigureAwait(true));
+            Assert.Equal(1L, hit.RoomSeq);
+        }
+    }
+
+    private async Task ApplyScriptsBeforeAsync(string versionPrefix)
+    {
+        Assembly assembly = typeof(SqlMigrationRunner).Assembly;
+        string[] names =
+        [
+            .. assembly.GetManifestResourceNames()
+                .Where(n => n.StartsWith(ScriptResourcePrefix, StringComparison.Ordinal) && string.CompareOrdinal(n[ScriptResourcePrefix.Length..], versionPrefix) < 0)
+                .OrderBy(static n => n, StringComparer.Ordinal),
+        ];
+
+        await this.ExecAsync("CREATE TABLE schema_migrations (version text PRIMARY KEY, checksum bytea NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());").ConfigureAwait(false);
+        foreach (string name in names)
+        {
+            using Stream stream = assembly.GetManifestResourceStream(name)!;
+            using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            string sql = await reader.ReadToEndAsync().ConfigureAwait(false);
+            await this.ExecAsync(sql).ConfigureAwait(false);
+
+            NpgsqlCommand record = _dataSource.CreateCommand("INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2);");
+            await using (record.ConfigureAwait(false))
+            {
+                _ = record.Parameters.AddWithValue(name[ScriptResourcePrefix.Length..]);
+                _ = record.Parameters.AddWithValue(Keccak256.HashData(Encoding.UTF8.GetBytes(sql)));
+                _ = await record.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task ExecAsync(string sql)
+    {
+        using NpgsqlCommand cmd = _dataSource.CreateCommand(sql);
+        _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
 }

@@ -8,9 +8,10 @@ namespace Nx.Infrastructure.Persistence.Chat;
 /// <summary>Message search.</summary>
 internal static class MessageSearchSql
 {
-    // Prefix-aware search. The caller query is always a bound parameter: it is split on whitespace, every non-alphanumeric
-    // character is dropped from each token, empty tokens are discarded and each remaining token gets ":*" before the
-    // tokens are AND-ed into to_tsquery('nx_vi', ...). A query without a usable token yields a NULL tsquery and so no rows.
+    // Prefix-aware search. The caller query is always a bound parameter and nx_search_query (migration 0051) builds the
+    // tsquery from it with the same folding as the indexed body: the parts of one typed word must follow each other, the last
+    // one as a prefix, and all words must match; a number typed with separators also matches its joined form. A query without
+    // a letter or digit yields a NULL tsquery and so no rows.
     // Keyset paging is newest first on (created_at truncated to milliseconds, id); the wire cursor is millisecond precision.
     internal const string SearchRoomMessages = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
@@ -27,10 +28,7 @@ internal static class MessageSearchSql
           AND (m.expires_at IS NULL OR m.expires_at > now())
           AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = m.organization_id AND mh.member_id = $3 AND mh.message_id = m.id)
           AND ($4 = ''
-               OR m.search_tsv @@ (SELECT to_tsquery('nx_vi', string_agg(t.tok || ':*', ' & '))
-                                   FROM (SELECT regexp_replace(raw.part, '[^0-9A-Za-z\u0300-\u036F\u00C0-\u024F\u1E00-\u1EFF]', '', 'g') AS tok
-                                         FROM regexp_split_to_table($4, '\s+') AS raw(part)) t
-                                   WHERE t.tok <> '')
+               OR m.search_tsv @@ (SELECT nx_search_query($4))
                OR lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($4)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
           AND ($5::uuid IS NULL OR m.sender_id = $5)
           AND ($6::timestamptz IS NULL OR m.created_at >= $6)
@@ -58,10 +56,7 @@ internal static class MessageSearchSql
           AND (m.expires_at IS NULL OR m.expires_at > now())
           AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = m.organization_id AND mh.member_id = $2 AND mh.message_id = m.id)
           AND $3 <> ''
-          AND m.search_tsv @@ (SELECT to_tsquery('nx_vi', string_agg(t.tok || ':*', ' & '))
-                               FROM (SELECT regexp_replace(raw.part, '[^0-9A-Za-z\u0300-\u036F\u00C0-\u024F\u1E00-\u1EFF]', '', 'g') AS tok
-                                     FROM regexp_split_to_table($3, '\s+') AS raw(part)) t
-                               WHERE t.tok <> '')
+          AND m.search_tsv @@ (SELECT nx_search_query($3))
           AND ($4::uuid IS NULL OR m.sender_id = $4)
           AND ($5::timestamptz IS NULL OR m.created_at >= $5)
           AND ($6::timestamptz IS NULL OR m.created_at <= $6)
