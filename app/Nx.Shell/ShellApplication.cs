@@ -91,7 +91,8 @@ public sealed class ShellApplication : Application
             tooLargeMessage: () => localization.AttachmentTooLarge,
             folderRejectedMessage: reason => reason == FolderRejection.TooManyFiles
                 ? localization.Format("AttachmentFolderTooManyFiles", FilePickerLimits.MaxFolderFiles)
-                : localization.AttachmentFolderTooLarge);
+                : localization.AttachmentFolderTooLarge,
+            unreadableMessage: () => localization.AttachmentUnreadable);
         VideoPlaybackService videoPlayback = VideoPlaybackService.CreateForShell(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
         videoPlayback.SweepAllScopes();
         // The sweep above also removes what an earlier build left in the scope folders of a phone.

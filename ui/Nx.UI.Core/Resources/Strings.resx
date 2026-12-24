@@ -1989,6 +1989,15 @@
   <data name="AttachmentFolderTooManyFiles" xml:space="preserve">
     <value>Thư mục có hơn {0} tệp nên không được đính kèm.</value>
   </data>
+  <data name="AttachmentFolderNotSupported" xml:space="preserve">
+    <value>Không dán hoặc thả được thư mục. Hãy dùng mục chọn thư mục để đính kèm.</value>
+  </data>
+  <data name="AttachmentUnreadable" xml:space="preserve">
+    <value>Không đọc được tệp nên chưa đính kèm.</value>
+  </data>
+  <data name="ComposerDropFilesHintFormat" xml:space="preserve">
+    <value>Thả tệp để đính kèm vào {0}</value>
+  </data>
   <data name="AttachmentVideoOpening" xml:space="preserve">
     <value>Đang mở video…</value>
   </data>
