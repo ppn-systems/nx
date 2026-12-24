@@ -14,13 +14,17 @@ using Nx.UI.Core.Models;
 namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>
-/// Single owner of the in-memory omnichannel rooms and of their write-through to the local store. The dictionary is
-/// never guarded by a lock: every caller relies on its own thread safety, exactly as before the split.
+/// Single owner of the in-memory omnichannel rooms, of their unread counts and of their write-through to the local
+/// store. Reads take no lock; every write of a room is made under one lock together with what its count is derived
+/// from, and no caller sets <see cref="ConversationRoomItem.UnreadCount"/> or the read position itself.
 /// </summary>
 internal sealed class ChannelRoomStore
 {
     private readonly ILocalWorkspaceStore _store;
     private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _rooms = new();
+
+    private readonly Lock _gate = new();
+    private readonly Dictionary<Guid, Tally> _tallies = [];
 
     /// <summary>Initializes a new store; the caller keeps ownership of <paramref name="store"/> and disposes it.</summary>
     public ChannelRoomStore(ILocalWorkspaceStore store)
@@ -35,12 +39,8 @@ internal sealed class ChannelRoomStore
     /// <summary>Gets the live room dictionary for enumeration; callers may write the same dictionary while looping.</summary>
     internal IEnumerable<KeyValuePair<Guid, ConversationRoomItem>> Entries => _rooms;
 
-    /// <summary>Gets or sets a room; reading a missing id throws <see cref="KeyNotFoundException"/>.</summary>
-    internal ConversationRoomItem this[Guid roomId]
-    {
-        get => _rooms[roomId];
-        set => _rooms[roomId] = value;
-    }
+    /// <summary>Gets a room; reading a missing id throws <see cref="KeyNotFoundException"/>.</summary>
+    internal ConversationRoomItem this[Guid roomId] => _rooms[roomId];
 
     /// <summary>Returns whether the id is a known omnichannel room.</summary>
     internal bool Contains(Guid roomId) => _rooms.ContainsKey(roomId);
@@ -48,11 +48,128 @@ internal sealed class ChannelRoomStore
     /// <summary>Looks a room up without throwing.</summary>
     internal bool TryGet(Guid roomId, [NotNullWhen(true)] out ConversationRoomItem? room) => _rooms.TryGetValue(roomId, out room);
 
+    /// <summary>
+    /// Takes a server list: <paramref name="listed"/> carries the server's counts, <paramref name="carried"/> are rooms
+    /// the list had no place for and that keep theirs. Every other room goes. Returns the rooms as stored, the listed
+    /// ones first.
+    /// </summary>
+    internal List<ConversationRoomItem> Replace(IReadOnlyList<ConversationRoomItem> listed, IReadOnlyList<ConversationRoomItem> carried)
+    {
+        lock (_gate)
+        {
+            HashSet<Guid> kept = [.. listed.Select(static r => r.RoomId), .. carried.Select(static r => r.RoomId)];
+            foreach (Guid gone in _rooms.Keys.Where(id => !kept.Contains(id)).ToArray())
+            {
+                _ = _rooms.TryRemove(gone, out _);
+                _ = _tallies.Remove(gone);
+            }
+
+            List<ConversationRoomItem> stored = new(listed.Count + carried.Count);
+            for (int i = 0; i < listed.Count; i++)
+            {
+                stored.Add(this.Load(listed[i]));
+            }
+
+            for (int i = 0; i < carried.Count; i++)
+            {
+                stored.Add(this.RestoreCore(carried[i]));
+            }
+
+            return stored;
+        }
+    }
+
+    /// <summary>Puts back a room of the local cache; what this session has counted for it stays.</summary>
+    internal ConversationRoomItem Restore(ConversationRoomItem room)
+    {
+        lock (_gate)
+        {
+            return this.RestoreCore(room);
+        }
+    }
+
+    /// <summary>
+    /// Stores the room a conversation push makes of the one held. A room that was not held counts what was noted for
+    /// it, and the message at <paramref name="waitingSeq"/> when that is not 0.
+    /// </summary>
+    internal ConversationRoomItem Push(Guid roomId, Func<ConversationRoomItem?, ConversationRoomItem> merge, long waitingSeq)
+    {
+        lock (_gate)
+        {
+            _ = _rooms.TryGetValue(roomId, out ConversationRoomItem? held);
+            Tally tally = this.TallyOf(roomId);
+            if (held is null && waitingSeq > 0)
+            {
+                _ = tally.Note(waitingSeq);
+            }
+
+            return this.Write(merge(held), tally);
+        }
+    }
+
+    /// <summary>
+    /// Notes a pushed message of the customer, also of a room not held yet. Returns the held room when its count
+    /// changed, else <see langword="null"/>.
+    /// </summary>
+    internal ConversationRoomItem? NoteCustomerMessage(Guid roomId, long roomSeq)
+    {
+        lock (_gate)
+        {
+            Tally tally = this.TallyOf(roomId);
+            return tally.Note(roomSeq) && _rooms.TryGetValue(roomId, out ConversationRoomItem? room) ? this.Write(room, tally) : null;
+        }
+    }
+
+    /// <summary>
+    /// The server marked the room read up to <paramref name="upToSeq"/>. What was noted beyond it stays unread.
+    /// Returns the room, or <see langword="null"/> when it is not held.
+    /// </summary>
+    internal ConversationRoomItem? MarkRead(Guid roomId, long upToSeq)
+    {
+        lock (_gate)
+        {
+            if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+            {
+                return null;
+            }
+
+            Tally tally = this.TallyOf(roomId);
+            tally.ReadUpTo(upToSeq);
+            return this.Write(room, tally);
+        }
+    }
+
+    /// <summary>
+    /// Applies <paramref name="update"/> to a held room, keeping its count and read position. Returns the room, or
+    /// <see langword="null"/> when it is not held.
+    /// </summary>
+    internal ConversationRoomItem? Update(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> update)
+    {
+        lock (_gate)
+        {
+            return _rooms.TryGetValue(roomId, out ConversationRoomItem? room) ? this.Write(update(room), this.TallyOf(roomId)) : null;
+        }
+    }
+
     /// <summary>Forgets one room.</summary>
-    internal void Remove(Guid roomId) => _ = _rooms.TryRemove(roomId, out _);
+    internal void Remove(Guid roomId)
+    {
+        lock (_gate)
+        {
+            _ = _rooms.TryRemove(roomId, out _);
+            _ = _tallies.Remove(roomId);
+        }
+    }
 
     /// <summary>Forgets every room.</summary>
-    internal void Clear() => _rooms.Clear();
+    internal void Clear()
+    {
+        lock (_gate)
+        {
+            _rooms.Clear();
+            _tallies.Clear();
+        }
+    }
 
     /// <summary>Raises <see cref="RoomChanged"/> on the calling thread.</summary>
     internal void RaiseRoomChanged(ConversationRoomItem room) => this.RoomChanged?.Invoke(room);
@@ -60,13 +177,11 @@ internal sealed class ChannelRoomStore
     /// <summary>Applies <paramref name="update"/> to a known room and writes it through to the local store.</summary>
     internal async Task UpdateAsync(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> update, CancellationToken ct)
     {
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        if (this.Update(roomId, update) is not { } updated)
         {
             return;
         }
 
-        ConversationRoomItem updated = update(room);
-        _rooms[roomId] = updated;
         try
         {
             await _store.UpsertRoomAsync(updated, ct).ConfigureAwait(false);
@@ -109,12 +224,7 @@ internal sealed class ChannelRoomStore
 
     /// <summary>Rewrites the tag list of a known room (read-modify-write on the dictionary, as before).</summary>
     internal void ApplyTags(Guid roomId, Func<IReadOnlyList<Guid>, IReadOnlyList<Guid>> update)
-    {
-        if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            _rooms[roomId] = room with { ChannelTagIds = update(room.ChannelTagIds) };
-        }
-    }
+        => _ = this.Update(roomId, room => room with { ChannelTagIds = update(room.ChannelTagIds) });
 
     /// <summary>Returns the ids of the rooms carrying <paramref name="tagId"/>.</summary>
     internal HashSet<Guid> RoomIdsOfTag(Guid tagId)
@@ -129,5 +239,74 @@ internal sealed class ChannelRoomStore
         }
 
         return ids;
+    }
+
+    // A list's count covers its head; what was noted beyond it is added, and the room's head moves up to it.
+    private ConversationRoomItem Load(ConversationRoomItem listed)
+    {
+        Tally tally = this.TallyOf(listed.RoomId);
+        tally.Load(listed.LastSeq, listed.LastReadSeq, listed.UnreadCount);
+        return this.Write(listed with { LastSeq = Math.Max(listed.LastSeq, tally.NewestNoted) }, tally);
+    }
+
+    private ConversationRoomItem RestoreCore(ConversationRoomItem room)
+    {
+        if (!_tallies.ContainsKey(room.RoomId))
+        {
+            this.TallyOf(room.RoomId).Load(room.LastSeq, room.LastReadSeq, room.UnreadCount);
+        }
+
+        return this.Write(room, this.TallyOf(room.RoomId));
+    }
+
+    private Tally TallyOf(Guid roomId)
+    {
+        if (!_tallies.TryGetValue(roomId, out Tally? tally))
+        {
+            tally = new Tally();
+            _tallies[roomId] = tally;
+        }
+
+        return tally;
+    }
+
+    private ConversationRoomItem Write(ConversationRoomItem room, Tally tally)
+    {
+        ConversationRoomItem next = room with { UnreadCount = tally.Unread, LastReadSeq = tally.ReadSeq };
+        _rooms[next.RoomId] = next;
+        return next;
+    }
+
+    // What one room's unread count is derived from. Only used under the lock.
+    private sealed class Tally
+    {
+        // Every noted sequence is above both the loaded head and the read position.
+        private readonly HashSet<long> _noted = [];
+        private long _loadedHead;
+        private int _loadedUnread;
+
+        public long ReadSeq { get; private set; }
+
+        public int Unread => _loadedUnread + _noted.Count;
+
+        public long NewestNoted => _noted.Count == 0 ? 0 : _noted.Max();
+
+        public bool Note(long seq) => seq > _loadedHead && seq > this.ReadSeq && _noted.Add(seq);
+
+        public void Load(long head, long readSeq, int unread)
+        {
+            _loadedHead = head;
+            _loadedUnread = unread;
+            // A list computed before a mark answered must not undo it.
+            this.ReadUpTo(Math.Max(this.ReadSeq, readSeq));
+            _ = _noted.RemoveWhere(seq => seq <= head);
+        }
+
+        public void ReadUpTo(long seq)
+        {
+            this.ReadSeq = Math.Max(this.ReadSeq, seq);
+            _loadedUnread = (int)Math.Min(_loadedUnread, Math.Max(0, _loadedHead - this.ReadSeq));
+            _ = _noted.RemoveWhere(noted => noted <= this.ReadSeq);
+        }
     }
 }

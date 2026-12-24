@@ -337,7 +337,7 @@ internal sealed class RoomSyncSessionService(
         {
             if (cached[i].Section == WorkspaceSection.Omnichannel)
             {
-                channelRooms[cached[i].RoomId] = cached[i];
+                _ = channelRooms.Restore(cached[i]);
             }
         }
 

@@ -201,7 +201,7 @@ public sealed class ChannelReactionSessionServiceTests
             ChannelRoomStore rooms = new(store);
             if (registerRoom)
             {
-                rooms[s_room] = room ?? ZaloRoom();
+                _ = rooms.Restore(room ?? ZaloRoom());
             }
 
             ChatMessageItem message = new()

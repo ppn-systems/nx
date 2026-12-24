@@ -133,7 +133,7 @@ public sealed class ChatReactionSessionServiceTests
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message([]), 0, 0)]).ConfigureAwait(true);
         ChannelRoomStore rooms = new(store);
         Guid omniRoom = Guid.Parse("01930000-0000-7000-8000-00000000e0ff");
-        rooms[omniRoom] = new ConversationRoomItem { RoomId = omniRoom, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "omni" };
+        _ = rooms.Restore(new ConversationRoomItem { RoomId = omniRoom, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "omni" });
         ReactionSessionService router = new(new ChannelReactionSessionService(omniSocket, rooms, store, 50), new ChatReactionSessionService(chatSocket, store, 50), rooms);
 
         IReadOnlyList<ReactionSummaryItem> internalChips = (await router.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;

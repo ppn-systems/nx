@@ -24,8 +24,12 @@ internal sealed class RoomList : IRoomMuteStore
     private readonly List<RoomReload> _reloads = [];
 
     // Per room, the sequences a loaded list brought that were not known before: it counts them, so a push of one
-    // afterwards does not.
+    // afterwards does not. Of a customer conversation the list counts everything up to its head.
     private readonly Dictionary<Guid, (long After, long Through)> _countedByList = [];
+
+    // Of the messages the running loads journalled, those no customer wrote: whether they count depends on the section
+    // of the room, which only the loaded list is sure to know.
+    private readonly HashSet<(Guid RoomId, long Seq)> _notFromCustomer = [];
 
     private LocalizationService? _previewText;
 
@@ -72,6 +76,11 @@ internal sealed class RoomList : IRoomMuteStore
     public RoomReload BeginReload()
     {
         RoomReload reload = new(this);
+        if (_reloads.Count == 0)
+        {
+            _notFromCustomer.Clear();
+        }
+
         for (int i = 0; i < _rooms.Count; i++)
         {
             reload.Start[_rooms[i].RoomId] = (_rooms[i].LastSeq, _rooms[i].LastReadSeq);
@@ -132,7 +141,8 @@ internal sealed class RoomList : IRoomMuteStore
     private void NoteCounted(RoomReload reload, ConversationRoomItem loaded)
     {
         // Of a room that was not known only the head is certain: an older one may be a late delivery, which counts.
-        long known = reload.Start.TryGetValue(loaded.RoomId, out (long Seq, long ReadSeq) start) ? start.Seq : loaded.LastSeq - 1;
+        long known = loaded.Section == WorkspaceSection.Omnichannel ? 0
+            : reload.Start.TryGetValue(loaded.RoomId, out (long Seq, long ReadSeq) start) ? start.Seq : loaded.LastSeq - 1;
         if (loaded.LastSeq > known)
         {
             _countedByList[loaded.RoomId] = (known, loaded.LastSeq);
@@ -155,7 +165,11 @@ internal sealed class RoomList : IRoomMuteStore
 
         // The counts start from the newest numbers the server computed: the list's, or a conversation pushed after it.
         ConversationRoomItem counted = news.Pushed is { } pushed && pushed.LastSeq >= loaded.LastSeq ? pushed : loaded;
-        if (cached is not null && IsBehind(reload, counted))
+
+        // A pushed customer conversation carries no count of the server: its head says nothing about what was counted.
+        bool isCustomer = loaded.Section == WorkspaceSection.Omnichannel;
+        ConversationRoomItem tally = isCustomer ? loaded : counted;
+        if (cached is not null && IsBehind(reload, tally))
         {
             return WithLastMessageOf(room, cached) with
             {
@@ -166,30 +180,30 @@ internal sealed class RoomList : IRoomMuteStore
             };
         }
 
-        this.NoteCounted(reload, counted);
+        this.NoteCounted(reload, tally);
         long head = Math.Max(counted.LastSeq, news.Head);
-        long read = Math.Max(counted.LastReadSeq, news.ReadSeq);
+        long read = Math.Max(Math.Max(counted.LastReadSeq, tally.LastReadSeq), news.ReadSeq);
 
         // The server's count goes up to its own head; only messages beyond that head, and not read since, are added.
-        long from = Math.Max(counted.LastSeq, read);
+        long from = Math.Max(tally.LastSeq, read);
         int newer = 0;
         int newerMentions = 0;
         foreach ((long seq, bool isMention) in news.Counted)
         {
-            if (seq == 0 || seq > from)
+            if ((seq == 0 || seq > from) && !(isCustomer && _notFromCustomer.Contains((loaded.RoomId, seq))))
             {
                 newer++;
                 newerMentions += isMention ? 1 : 0;
             }
         }
 
-        bool readFurther = read > counted.LastReadSeq;
-        bool readAll = read >= counted.LastSeq;
+        bool readFurther = read > tally.LastReadSeq;
+        bool readAll = read >= tally.LastSeq;
         int unread = !readFurther
-            ? counted.UnreadCount
-            : readAll ? 0 : (int)Math.Min(counted.UnreadCount, counted.LastSeq - read);
-        int mentions = (readFurther && readAll ? 0 : counted.MentionCount) + newerMentions;
-        if (news.ReadState is { } state && state.Seq >= counted.LastReadSeq)
+            ? tally.UnreadCount
+            : readAll ? 0 : (int)Math.Min(tally.UnreadCount, tally.LastSeq - read);
+        int mentions = (readFurther && readAll ? 0 : tally.MentionCount) + newerMentions;
+        if (news.ReadState is { } state && state.Seq >= tally.LastReadSeq)
         {
             mentions = state.Mentions;
             for (int i = state.CountedBefore; i < news.Counted.Count; i++)
@@ -198,11 +212,16 @@ internal sealed class RoomList : IRoomMuteStore
             }
         }
 
+        // A conversation pushed beyond the list, with nothing read since, holds the session's count: it is not lowered.
+        int total = isCustomer && counted.LastSeq > tally.LastSeq && read <= counted.LastReadSeq
+            ? Math.Max(unread + newer, counted.UnreadCount)
+            : unread + newer;
+
         room = WithLastMessageOf(room, counted) with
         {
             LastSeq = head,
             LastReadSeq = read,
-            UnreadCount = unread + newer,
+            UnreadCount = total,
             MentionCount = mentions,
         };
 
@@ -488,6 +507,13 @@ internal sealed class RoomList : IRoomMuteStore
         if (this.FindRoom(room.RoomId) is not { } current)
         {
             this.InsertRoom(0, room);
+
+            // A customer conversation that arrives with a waiting customer has counted up to its head.
+            if (room is { Section: WorkspaceSection.Omnichannel, UnreadCount: > 0 })
+            {
+                _countedByList[room.RoomId] = (0, room.LastSeq);
+            }
+
             return;
         }
 
@@ -594,6 +620,10 @@ internal sealed class RoomList : IRoomMuteStore
             if (isGenuinelyNew && !message.IsSystem && !message.IsMine && !isSeen)
             {
                 news.Counted.Add((message.RoomSeq, message.MentionsMe && (message.RoomSeq == 0 || message.RoomSeq > previousSeq)));
+                if (!message.IsFromCustomer)
+                {
+                    _ = _notFromCustomer.Add((roomId, message.RoomSeq));
+                }
             }
 
             bool isNewest = message.RoomSeq == 0
@@ -616,7 +646,9 @@ internal sealed class RoomList : IRoomMuteStore
             isSuppressed = !IncomingNotificationPolicy.ShouldNotify(room, message, repliesToMyMessage);
             bool isInLoadedList = _countedByList.TryGetValue(roomId, out (long After, long Through) range)
                 && message.RoomSeq > range.After && message.RoomSeq <= range.Through;
-            bool incrementUnread = isGenuinelyNew && !message.IsSystem && !isInLoadedList && !message.IsMine && !isSeen;
+            // A customer's message pushed after the conversation was read up to it must not count again.
+            bool isAlreadyRead = room.Section == WorkspaceSection.Omnichannel && message.RoomSeq > 0 && message.RoomSeq <= room.LastReadSeq;
+            bool incrementUnread = isGenuinelyNew && message.RaisesUnread(room.Section) && !isInLoadedList && !isAlreadyRead && !isSeen;
 
             // A live mention of me bumps the badge once; a delta replay of history (RoomSeq <= LastSeq) never does. Muted rooms still count.
             bool incrementMention = incrementUnread && message.MentionsMe && message.RoomSeq > room.LastSeq;

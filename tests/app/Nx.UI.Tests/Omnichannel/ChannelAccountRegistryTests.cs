@@ -61,8 +61,8 @@ public sealed class ChannelAccountRegistryTests
     public void OnPush_RaisesRoomChangedPerAffectedRoomThenNoticesOnce_AndPersistsEach()
     {
         Fixture f = new();
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
-        f.Rooms[s_b] = ChannelRoomStoreTests.Room(s_b) with { ChannelAccountId = Guid.NewGuid() };
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_b) with { ChannelAccountId = Guid.NewGuid() });
         List<string> events = [];
         f.Rooms.RoomChanged += r => events.Add("Room:" + r.RoomId);
         f.Registry.ChannelAccountNoticesChanged += _ => events.Add("Notices");

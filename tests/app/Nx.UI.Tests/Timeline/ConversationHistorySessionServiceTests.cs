@@ -289,7 +289,7 @@ public sealed class ConversationHistorySessionServiceTests
         {
             InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
             ChannelRoomStore rooms = new(store);
-            rooms[s_room] = ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = group, IsOverseeReadOnly = oversee };
+            _ = rooms.Restore(ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = group, IsOverseeReadOnly = oversee });
             ISocketSession socket = Substitute.For<ISocketSession>();
             FakeWorkspaceSessionState state = new();
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));

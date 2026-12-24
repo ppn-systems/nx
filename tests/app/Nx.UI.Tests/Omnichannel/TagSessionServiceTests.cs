@@ -72,8 +72,8 @@ public sealed class TagSessionServiceTests
     public async Task UpsertLabel_SendsUpsertThenBulkAddThenBulkRemove_InThatOrder()
     {
         Fixture f = new(All());
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [s_tag] };
-        f.Rooms[s_b] = ChannelRoomStoreTests.Room(s_b);
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [s_tag] });
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_b));
         List<string> calls = [];
         _ = f.Socket.Tags.UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
@@ -103,7 +103,7 @@ public sealed class TagSessionServiceTests
         _ = await f.Socket.Tags.DidNotReceive().SetConversationTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         f.State.OmnichannelPermissions = OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle);
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
         _ = f.Socket.Tags.SetConversationTagsAsync(s_a, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         Assert.Equal(OpStatus.Ok, await f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag, s_tag]).ConfigureAwait(true));
@@ -132,7 +132,7 @@ public sealed class TagSessionServiceTests
             f.Service.OnPush([new TagSnapshot(archived, "Old", 0, 2, true)]);
         }
 
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [dropped, archived] };
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [dropped, archived] });
         _ = f.Socket.Tags.SetConversationTagsAsync(s_a, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         Assert.Equal(OpStatus.Ok, await f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag]).ConfigureAwait(true));
@@ -181,7 +181,7 @@ public sealed class TagSessionServiceTests
     public void RaiseLabelsChanged_WithSubscriber_RaisesOnceWithCatalogAndRoomIds()
     {
         Fixture f = new(All());
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [s_tag] };
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [s_tag] });
         f.Service.OnPush([new TagSnapshot(s_tag, "VIP", 0xFF112233, 0, false)]);
         List<IReadOnlyList<ConversationLabelItem>> raised = [];
         f.Service.OmnichannelLabelsChanged += raised.Add;
