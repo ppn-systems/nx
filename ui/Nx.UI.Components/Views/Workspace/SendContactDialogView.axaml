@@ -9,7 +9,7 @@
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
     <Border IsVisible="{Binding MessageComposer.SendContactModal.IsOpen, FallbackValue=False}"
-            Background="{DynamicResource Nx.BackdropScrim}">
+            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageComposer.SendContactModal.CloseCommand}">
         <Border MaxWidth="380"
                 MaxHeight="480"
                 Margin="16"

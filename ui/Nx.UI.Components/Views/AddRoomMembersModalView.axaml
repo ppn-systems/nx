@@ -7,7 +7,7 @@
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.AddRoomMembersModalView"
              x:DataType="rooms:AddRoomMembersModalViewModel">
-    <Border Background="{DynamicResource Nx.BackdropScrim}"
+    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" behaviors:DialogBehavior.Confirm="{Binding ConfirmCommand}"
             PointerPressed="OnBackdropPointerPressed">
         <Border MaxWidth="420"
                 MaxHeight="580"

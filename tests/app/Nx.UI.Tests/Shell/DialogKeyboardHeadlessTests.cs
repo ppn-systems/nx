@@ -1,0 +1,767 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Views;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Timeline;
+using Xunit;
+
+namespace Nx.UI.Tests.Shell;
+
+[Collection("Headless")]
+public sealed class DialogKeyboardHeadlessTests
+{
+    private const string Draft = "draft";
+
+    /// <summary>One dialog of the shell: how it opens, whether it is open, and what Enter confirms in it.</summary>
+    private sealed record Case(
+        string Name,
+        Action<Scene> Open,
+        Func<Scene, bool> IsOpen,
+        Func<Scene, ICommand?>[] Confirms);
+
+    private static Case Dialog(string name, Action<Scene, bool> set, Func<Scene, bool> get, params Func<Scene, ICommand?>[] confirms)
+        => new(name, scene => set(scene, true), get, confirms);
+
+    private static Case[] Dialogs() =>
+    [
+        Dialog("settings", (s, v) => s.Shell.Settings.IsOpen = v, s => s.Shell.Settings.IsOpen),
+        Dialog(
+            "share",
+            (s, v) => s.Vm.MessageTimeline.ShareModal.IsOpen = v,
+            s => s.Vm.MessageTimeline.ShareModal.IsOpen,
+            s => s.Vm.MessageTimeline.ShareModal.ConfirmShareCommand),
+        Dialog(
+            "add members",
+            (s, v) => s.Vm.Room.AddMembersModal.IsOpen = v,
+            s => s.Vm.Room.AddMembersModal.IsOpen,
+            s => s.Vm.Room.AddMembersModal.ConfirmCommand),
+        Dialog(
+            "friend request",
+            (s, v) => s.Vm.CustomerInfo.ChannelFriendRequestModal.IsOpen = v,
+            s => s.Vm.CustomerInfo.ChannelFriendRequestModal.IsOpen,
+            s => s.Vm.CustomerInfo.ChannelFriendRequestModal.FindCommand,
+            s => s.Vm.CustomerInfo.ChannelFriendRequestModal.SendCommand),
+        Dialog("notify level", (s, v) => s.Vm.Room.RoomActions.NotifyLevel.IsOpen = v, s => s.Vm.Room.RoomActions.NotifyLevel.IsOpen),
+        Dialog(
+            "edit room",
+            (s, v) => s.Vm.Room.EditRoomProfileModal.IsOpen = v,
+            s => s.Vm.Room.EditRoomProfileModal.IsOpen,
+            s => s.Vm.Room.EditRoomProfileModal.SaveCommand),
+        Dialog("disappearing", (s, v) => s.Vm.Room.RoomActions.Disappearing.IsOpen = v, s => s.Vm.Room.RoomActions.Disappearing.IsOpen),
+        Dialog("mute", (s, v) => s.Vm.Room.MuteModal.IsOpen = v, s => s.Vm.Room.MuteModal.IsOpen),
+        Dialog(
+            "profile",
+            (s, v) => s.Shell.Profile.IsOpen = v,
+            s => s.Shell.Profile.IsOpen,
+            s => s.Shell.Profile.Changes.SaveEditCommand),
+        Dialog(
+            "poll",
+            (s, v) => s.Vm.MessageComposer.PollModal.IsOpen = v,
+            s => s.Vm.MessageComposer.PollModal.IsOpen,
+            s => s.Vm.MessageComposer.PollModal.ConfirmCreateCommand),
+        Dialog(
+            "reminder",
+            (s, v) => s.Vm.MessageComposer.QuickBoardModal.IsOpen = v,
+            s => s.Vm.MessageComposer.QuickBoardModal.IsOpen,
+            s => s.Vm.MessageComposer.QuickBoardModal.ConfirmCommand),
+        Dialog("new direct chat", (s, v) => s.Vm.NewDirectChatModal.IsOpen = v, s => s.Vm.NewDirectChatModal.IsOpen),
+        Dialog(
+            "create group",
+            (s, v) => s.Vm.CreateGroupModal.IsOpen = v,
+            s => s.Vm.CreateGroupModal.IsOpen,
+            s => s.Vm.CreateGroupModal.ConfirmCommand),
+        Dialog("message details", (s, v) => s.Vm.MessageTimeline.MessageDetails.IsOpen = v, s => s.Vm.MessageTimeline.MessageDetails.IsOpen),
+        Dialog("browse groups", (s, v) => s.Vm.BrowseGroupsModal.IsOpen = v, s => s.Vm.BrowseGroupsModal.IsOpen),
+        Dialog("send contact", (s, v) => s.Vm.MessageComposer.SendContactModal.IsOpen = v, s => s.Vm.MessageComposer.SendContactModal.IsOpen),
+        Dialog(
+            "labels",
+            (s, v) => s.Vm.ConversationList.ActiveLabels.IsModalOpen = v,
+            s => s.Vm.ConversationList.ActiveLabels.IsModalOpen,
+            s => s.Vm.ConversationList.ActiveLabels.SaveLabelCommand),
+        Dialog("edit message", (s, v) => s.Vm.MessageTimeline.MessageActions.IsEditOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsEditOpen),
+        Dialog("recall", (s, v) => s.Vm.MessageTimeline.MessageActions.IsRecallOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsRecallOpen),
+        Dialog("photo viewer", (s, v) => s.Vm.MessageTimeline.PhotoViewer.IsOpen = v, s => s.Vm.MessageTimeline.PhotoViewer.IsOpen),
+    ];
+
+    [Fact]
+    public Task EveryDialog_HoldsTheKeyboard_AndGivesItBack()
+        => RunAsync(scene =>
+        {
+            List<Control> seen = [];
+            foreach (Case dialog in Dialogs())
+            {
+                TextBox composer = scene.FocusComposer();
+                scene.Vm.MessageComposer.ComposerText = Draft;
+                int entries = scene.Vm.MessageTimeline.TimelineEntries.Count;
+
+                dialog.Open(scene);
+                scene.Pump();
+                Control root = scene.OpenRoot(dialog.Name);
+                seen.Add(root);
+                Assert.True(scene.FocusIsIn(root), $"{dialog.Name}: focus is not inside");
+
+                for (int i = 0; i < 10; i++)
+                {
+                    scene.Press(Key.Tab, PhysicalKey.Tab);
+                    Assert.True(scene.FocusIsIn(root), $"{dialog.Name}: Tab left after {i + 1}");
+                }
+
+                for (int i = 0; i < 10; i++)
+                {
+                    scene.Press(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+                    Assert.True(scene.FocusIsIn(root), $"{dialog.Name}: Shift+Tab left after {i + 1}");
+                }
+
+                Assert.False(composer.Focus(), $"{dialog.Name}: the composer took the focus");
+
+                // Typed at the dialog itself, so that no button of it is pressed by the Enter.
+                _ = root.Focus();
+                scene.Type("xyz");
+                scene.Press(Key.Enter, PhysicalKey.Enter);
+                Assert.True(dialog.IsOpen(scene), $"{dialog.Name}: closed by typing");
+                Assert.True(Draft == scene.Vm.MessageComposer.ComposerText, $"{dialog.Name}: the composer changed");
+                Assert.True(entries == scene.Vm.MessageTimeline.TimelineEntries.Count, $"{dialog.Name}: the conversation changed");
+
+                scene.Press(Key.Escape, PhysicalKey.Escape);
+                Assert.False(dialog.IsOpen(scene), $"{dialog.Name}: Escape did not close");
+                Assert.True(ReferenceEquals(composer, scene.Focused), $"{dialog.Name}: focus did not return");
+            }
+
+            // The list is all of them: what is left are the gates, and the trust question of the server screen.
+            Control[] others = [.. scene.Roots().Except(seen)];
+            Assert.Equal(
+                ["Border", "Border", "PrivacyNoticeGateView", "RequiredPasswordView"],
+                others.Select(static other => other.GetType().Name).Order(StringComparer.Ordinal));
+        });
+
+    [Fact]
+    public Task EveryDialog_ConfirmsWithTheCommandOfItsButton_OrNotAtAll()
+        => RunAsync(scene =>
+        {
+            foreach (Case dialog in Dialogs())
+            {
+                dialog.Open(scene);
+                scene.Pump();
+                Control root = scene.OpenRoot(dialog.Name);
+
+                ICommand[] actual =
+                [
+                    .. root.GetLogicalDescendants().Prepend(root).OfType<Control>()
+                        .Select(DialogBehavior.GetConfirm).OfType<ICommand>(),
+                ];
+                ICommand?[] expected = [.. dialog.Confirms.Select(confirm => confirm(scene))];
+                Assert.True(expected.SequenceEqual(actual), $"{dialog.Name}: confirm commands differ");
+
+                scene.Press(Key.Escape, PhysicalKey.Escape);
+                Assert.False(dialog.IsOpen(scene), dialog.Name);
+            }
+        });
+
+    [Fact]
+    public Task EveryScrim_IsADialog()
+        => RunAsync(scene =>
+        {
+            Assert.True(scene.View.TryFindResource("Nx.BackdropScrim", scene.Window.ActualThemeVariant, out object? scrim));
+            Control[] scrims =
+            [
+                .. scene.View.GetLogicalDescendants().OfType<Border>()
+                    .Where(border => ReferenceEquals(border.Background, scrim) && border.IsHitTestVisible),
+            ];
+
+            // A scrim that takes no pointer input, like the drop hint, covers nothing and is no dialog.
+            Assert.Equal(20, scrims.Length);
+            Assert.All(scrims, border => Assert.True(
+                DialogBehavior.GetIsDialog(border),
+                $"a scrim in {border.FindLogicalAncestorOfType<UserControl>()?.GetType().Name} has no dialog behaviour"));
+        });
+
+    [Fact]
+    public Task Enter_InASingleLineInput_Confirms_OnlyWhenItCanRun_AndNotInAMultiLineInput()
+        => RunAsync(scene =>
+        {
+            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            CreatePollModalViewModel poll = scene.Vm.MessageComposer.PollModal;
+
+            _ = scene.FocusComposer();
+            poll.Open();
+            scene.Pump();
+            TextBox question = Assert.IsType<TextBox>(scene.Focused);
+            Assert.False(poll.CanCreate);
+            scene.Type("Question");
+            scene.Press(Key.Enter, PhysicalKey.Enter);
+            Assert.True(poll.IsOpen);
+            Assert.False(poll.HasError);
+            poll.Options[0].Text = "one";
+            poll.Options[1].Text = "two";
+            Assert.True(poll.CanCreate);
+            _ = question.Focus();
+            scene.Press(Key.Enter, PhysicalKey.Enter);
+            Assert.False(poll.IsOpen);
+
+            reminder.OpenNoteCommand.Execute(null);
+            scene.Pump();
+            TextBox[] inputs = [.. scene.OpenRoot("note").GetVisualDescendants().OfType<TextBox>().Where(static i => i.IsEffectivelyVisible)];
+            _ = inputs[1].Focus();
+            Assert.True(inputs[1].AcceptsReturn);
+            scene.Type("line");
+            scene.Press(Key.Enter, PhysicalKey.Enter);
+            Assert.True(reminder.IsOpen);
+            Assert.Contains("\n", reminder.Content, StringComparison.Ordinal);
+
+            _ = inputs[0].Focus();
+            scene.Type("Title");
+            scene.Press(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Control);
+            Assert.True(reminder.IsOpen);
+            scene.Press(Key.Enter, PhysicalKey.Enter);
+            Assert.False(reminder.IsOpen);
+        });
+
+    [Fact]
+    public Task Enter_OnAFocusedButton_PressesThatButton()
+        => RunAsync(scene =>
+        {
+            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            reminder.OpenNoteCommand.Execute(null);
+            scene.Pump();
+            reminder.Title = "Title";
+            Button cancel = scene.OpenRoot("note").GetVisualDescendants().OfType<Button>()
+                .Last(button => ReferenceEquals(button.Command, reminder.CloseCommand));
+            _ = cancel.Focus();
+            int entries = scene.Vm.MessageTimeline.TimelineEntries.Count;
+            scene.Press(Key.Enter, PhysicalKey.Enter);
+            Assert.False(reminder.IsOpen);
+            Assert.Equal(entries, scene.Vm.MessageTimeline.TimelineEntries.Count);
+        });
+
+    [Fact]
+    public Task Escape_AndEnter_WaitForTheInputMethod()
+        => RunAsync(scene =>
+        {
+            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            reminder.OpenNoteCommand.Execute(null);
+            scene.Pump();
+            reminder.Title = "Title";
+            TextBox title = Assert.IsType<TextBox>(scene.Focused);
+            title.FindDescendantOfType<TextPresenter>()!.PreeditText = "chào";
+
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.True(reminder.IsOpen);
+            scene.Press(Key.Enter, PhysicalKey.Enter);
+            Assert.True(reminder.IsOpen);
+
+            title.FindDescendantOfType<TextPresenter>()!.PreeditText = null;
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(reminder.IsOpen);
+        });
+
+    [Fact]
+    public Task ADialogThatOpensOverAWordBeingComposed_KeepsTheWord()
+        => RunAsync(scene =>
+        {
+            TextBox composer = scene.FocusComposer();
+            composer.Text = "xin ";
+            composer.CaretIndex = 4;
+            composer.FindDescendantOfType<TextPresenter>()!.PreeditText = "chào";
+            scene.Pump();
+
+            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Pump();
+
+            Assert.Equal("xin chào", scene.Vm.MessageComposer.ComposerText);
+            Assert.True(scene.FocusIsIn(scene.OpenRoot("mute")));
+        });
+
+    [Fact]
+    public Task Tab_GoesRound_InBothDirections()
+        => RunAsync(scene =>
+        {
+            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Pump();
+            Button[] buttons = [.. scene.OpenRoot("mute").GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
+
+            _ = buttons[^1].Focus();
+            scene.Press(Key.Tab, PhysicalKey.Tab);
+            Assert.Same(buttons[0], scene.Focused);
+            scene.Press(Key.Tab, PhysicalKey.Tab);
+            Assert.Same(buttons[1], scene.Focused);
+            scene.Press(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+            Assert.Same(buttons[0], scene.Focused);
+            scene.Press(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+            Assert.Same(buttons[^1], scene.Focused);
+        });
+
+    [Fact]
+    public Task Escape_ClosesTheDropDown_TheDatePicker_AndTheFlyout_BeforeTheDialog()
+        => RunAsync(scene =>
+        {
+            CreatePollModalViewModel poll = scene.Vm.MessageComposer.PollModal;
+            poll.Open();
+            scene.Pump();
+            ComboBox end = scene.OpenRoot("poll").GetVisualDescendants().OfType<ComboBox>().Single();
+            end.IsDropDownOpen = true;
+            scene.Pump();
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(end.IsDropDownOpen);
+            Assert.True(poll.IsOpen);
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(poll.IsOpen);
+
+            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            reminder.OpenReminderCommand.Execute(null);
+            scene.Pump();
+            Control root = scene.OpenRoot("reminder");
+            CalendarDatePicker date = root.GetVisualDescendants().OfType<CalendarDatePicker>().Single();
+            date.IsDropDownOpen = true;
+            scene.Pump();
+            _ = root.Focus();
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(date.IsDropDownOpen);
+            Assert.True(reminder.IsOpen);
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(reminder.IsOpen);
+
+            ShareMessageModalViewModel share = scene.Vm.MessageTimeline.ShareModal;
+            share.IsOpen = true;
+            scene.Pump();
+            Control shareRoot = scene.OpenRoot("share");
+            Button filter = shareRoot.GetVisualDescendants().OfType<Button>().First(static b => b.Flyout is not null);
+            filter.Flyout!.ShowAt(filter);
+            scene.Pump();
+            _ = shareRoot.Focus();
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(filter.Flyout.IsOpen);
+            Assert.True(share.IsOpen);
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(share.IsOpen);
+        });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task OfTwoDialogs_OnlyTheOneDrawnOnTopActs(bool lowerFirst)
+        => RunAsync(scene =>
+        {
+            TextBox composer = scene.FocusComposer();
+
+            // The settings are drawn over the profile, whichever of them opened first.
+            if (lowerFirst)
+            {
+                scene.Shell.Profile.IsOpen = true;
+                scene.Pump();
+                scene.Shell.Settings.IsOpen = true;
+            }
+            else
+            {
+                scene.Shell.Settings.IsOpen = true;
+                scene.Pump();
+                scene.Shell.Profile.IsOpen = true;
+            }
+
+            scene.Pump();
+            Control[] open = scene.OpenRoots();
+            Control profile = open.Single(static r => r.FindLogicalAncestorOfType<ProfileModalView>() is not null);
+            Control settings = open.Single(static r => r.FindLogicalAncestorOfType<SettingsModalView>() is not null);
+            Assert.True(scene.FocusIsIn(settings));
+            Assert.False(profile.Focus());
+
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(scene.Shell.Settings.IsOpen);
+            Assert.True(scene.Shell.Profile.IsOpen);
+            Assert.True(scene.FocusIsIn(profile));
+
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(scene.Shell.Profile.IsOpen);
+            Assert.Same(composer, scene.Focused);
+        });
+
+    [Fact]
+    public Task ADialogClosedUnderAnother_LeavesItsPreviousFocusToThatOne()
+        => RunAsync(scene =>
+        {
+            TextBox composer = scene.FocusComposer();
+            Button opener = scene.View.GetVisualDescendants().OfType<Button>()
+                .First(static b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled);
+            _ = opener.Focus();
+            Assert.NotSame(composer, scene.Focused);
+            scene.Shell.Profile.IsOpen = true;
+            scene.Pump();
+            scene.Shell.Settings.IsOpen = true;
+            scene.Pump();
+
+            scene.Shell.Profile.IsOpen = false;
+            scene.Pump();
+            Assert.True(scene.FocusIsIn(scene.OpenRoot("settings")));
+
+            scene.Shell.Settings.IsOpen = false;
+            scene.Pump();
+            Assert.Same(opener, scene.Focused);
+        });
+
+    [Theory]
+    [InlineData(1320, true)]
+    [InlineData(390, false)]
+    public Task WhenWhatHadTheFocusIsGone_TheComposerGetsIt_OnlyInAWideLayout(int width, bool composerExpected)
+        => RunAsync(
+            scene =>
+            {
+                TextBox composer = scene.FocusComposer();
+                _ = scene.Window.FocusManager!.Focus(null);
+                scene.Shell.Settings.IsOpen = true;
+                scene.Pump();
+                scene.Shell.Settings.IsOpen = false;
+                scene.Pump();
+                Assert.Equal(composerExpected, ReferenceEquals(composer, scene.Focused));
+            },
+            width);
+
+    [Fact]
+    public Task AKeyAimedAtWhatIsCovered_DoesNotReachIt()
+        => RunAsync(scene =>
+        {
+            TextBox composer = scene.FocusComposer();
+            scene.Vm.MessageComposer.ComposerText = Draft;
+            int entries = scene.Vm.MessageTimeline.TimelineEntries.Count;
+            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Pump();
+            Control root = scene.OpenRoot("mute");
+
+            composer.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = composer, Key = Key.Enter });
+            composer.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Source = composer, Text = "xyz" });
+            scene.Pump();
+            Assert.Equal(Draft, scene.Vm.MessageComposer.ComposerText);
+            Assert.Equal(entries, scene.Vm.MessageTimeline.TimelineEntries.Count);
+            Assert.True(scene.FocusIsIn(root));
+
+            _ = scene.Window.FocusManager!.Focus(null);
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.False(scene.Vm.Room.MuteModal.IsOpen);
+        });
+
+    [Fact]
+    public Task CtrlV_AndTheShortcuts_DoNothingUnderADialog()
+        => RunAsync(async scene =>
+        {
+            scene.Clipboard.ClipboardMediaFiles.Add(new() { FileName = "a.png", ContentType = "image/png", Data = [1, 2, 3] });
+            _ = scene.FocusComposer();
+            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Pump();
+            Control root = scene.OpenRoot("mute");
+
+            scene.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+            scene.Press(Key.S, PhysicalKey.S, RawInputModifiers.Control | RawInputModifiers.Alt);
+            await Task.Yield();
+            scene.Pump();
+            Assert.False(scene.Vm.MessageComposer.Attachments.HasPendingAttachment);
+            Assert.True(scene.FocusIsIn(root));
+
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+
+            // The same keys with nothing open: the conversation takes them.
+            _ = scene.View.GetVisualDescendants().OfType<Button>().First(static b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled).Focus();
+            scene.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+            await Task.Yield();
+            scene.Pump();
+            Assert.True(scene.Vm.MessageComposer.Attachments.HasPendingAttachment);
+        });
+
+    [Fact]
+    public Task TheLockScreen_KeepsTheKeyboard_AndRefusesEscape()
+        => RunAsync(scene =>
+        {
+            _ = scene.FocusComposer();
+            scene.Shell.Settings.LockNowCommand.Execute(null);
+            scene.Pump();
+            scene.AssertGateHolds(() => scene.Shell.IsWorkspaceLocked);
+        });
+
+    [Fact]
+    public Task ThePrivacyNotice_KeepsTheKeyboard_AndRefusesEscape()
+        => RunAsync(scene =>
+        {
+            _ = scene.FocusComposer();
+            scene.Shell.PrivacyNotice.State = PrivacyNoticeGateState.Failed;
+            scene.Pump();
+            scene.AssertGateHolds(() => scene.Shell.PrivacyNotice.IsBlocking);
+        });
+
+    [Fact]
+    public Task TheTrustQuestion_HoldsTheKeyboard_AndEscapeRejects()
+        => RunAsync(scene =>
+        {
+            scene.Shell.IsShowingChooseServer = true;
+            scene.Pump();
+            scene.Shell.ChooseServer.PendingTofuServer = new()
+            {
+                HostKey = "chat.example.test:443",
+                WebSocketUrl = "wss://chat.example.test/ws/",
+                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            };
+            scene.Pump();
+            Control root = scene.OpenRoot("trust");
+            Assert.True(scene.FocusIsIn(root));
+            scene.Press(Key.Tab, PhysicalKey.Tab);
+            Assert.True(scene.FocusIsIn(root));
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.Null(scene.Shell.ChooseServer.PendingTofuServer);
+        });
+
+    [Fact]
+    public Task OnAPhone_TheDialogItselfTakesTheFocus_SoThatNoKeyboardJumpsUp()
+        => RunAsync(scene =>
+        {
+            bool before = DialogBehavior.KeepsSoftKeyboardClosed;
+            DialogBehavior.KeepsSoftKeyboardClosed = true;
+            try
+            {
+                scene.Vm.MessageComposer.QuickBoardModal.OpenNoteCommand.Execute(null);
+                scene.Pump();
+                Assert.Same(scene.OpenRoot("note"), scene.Focused);
+            }
+            finally
+            {
+                DialogBehavior.KeepsSoftKeyboardClosed = before;
+            }
+        });
+
+    [Fact]
+    public Task KeysUsedInADialog_StillCountAsActivity()
+        => RunAsync(scene =>
+        {
+            scene.Shell.Settings.LockOnIdle = true;
+            _ = scene.FocusComposer();
+            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Pump();
+            _ = scene.Shell.EvaluateIdleLock();
+
+            scene.Time.Advance(TimeSpan.FromMinutes(4));
+            scene.Press(Key.Tab, PhysicalKey.Tab);
+            scene.Time.Advance(TimeSpan.FromMinutes(4));
+
+            Assert.False(scene.Shell.EvaluateIdleLock());
+            scene.Time.Advance(TimeSpan.FromMinutes(6));
+            Assert.True(scene.Shell.EvaluateIdleLock());
+        });
+
+    // Dialogs of their own, for orders that the client's dialogs do not open in today.
+    [Theory]
+    [InlineData(0, 0, 1)]
+    [InlineData(1, 0, 0)]
+    [InlineData(0, 1, 1)]
+    public async Task OfSiblingDialogs_TheOneDrawnLastIsOnTop_AndADialogInsideOneIsOverIt(int firstZ, int secondZ, int expected)
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            () =>
+            {
+                int[] closed = new int[3];
+                Border[] roots =
+                [
+                    new() { ZIndex = firstZ },
+                    new() { ZIndex = secondZ },
+                ];
+                Window window = HeadlessWindows.Track(new Window { Width = 400, Height = 300, Content = new Panel { Children = { roots[0], roots[1] } } });
+                for (int i = 0; i < roots.Length; i++)
+                {
+                    int index = i;
+                    DialogBehavior.SetClose(roots[i], new RelayCommand(() => closed[index]++));
+                    DialogBehavior.SetIsDialog(roots[i], true);
+                }
+
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                Assert.Equal(1, closed[expected]);
+                Assert.Equal(1, closed.Sum());
+
+                Border inner = new();
+                DialogBehavior.SetClose(inner, new RelayCommand(() => closed[2]++));
+                DialogBehavior.SetIsDialog(inner, true);
+                roots[expected].Child = inner;
+                Dispatcher.UIThread.RunJobs();
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                Assert.Equal(1, closed[2]);
+                window.Close();
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+    // A dialog of its own, for what no dialog of the client does today.
+    [Fact]
+    public async Task ADisabledCloseButton_IsAlsoKeptByEscape_AndAPopupClosesBeforeTheDialog()
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            () =>
+            {
+                int closed = 0;
+                RelayCommand close = new(() => closed++);
+                Button button = new() { Command = close, IsEnabled = false };
+                Button inPopup = new();
+                Popup popup = new() { Child = inPopup, PlacementTarget = button };
+                Border root = new() { Child = new StackPanel { Children = { button, popup } } };
+                DialogBehavior.SetClose(root, close);
+                DialogBehavior.SetIsDialog(root, true);
+                Window window = HeadlessWindows.Track(new Window { Width = 400, Height = 300, Content = root });
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                Assert.Equal(0, closed);
+
+                button.IsEnabled = true;
+                popup.IsOpen = true;
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(inPopup.Focus());
+                inPopup.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = inPopup, Key = Key.Escape });
+                Assert.False(popup.IsOpen);
+                Assert.Equal(0, closed);
+
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                Assert.Equal(1, closed);
+                window.Close();
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+    private static Task RunAsync(Action<Scene> body, int width = 1320)
+        => RunAsync(
+            scene =>
+            {
+                body(scene);
+                return Task.CompletedTask;
+            },
+            width);
+
+    private static async Task RunAsync(Func<Scene, Task> body, int width = 1320)
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
+                InMemoryClipboardService clipboard = new();
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
+                    new SynchronousUIDispatcher(),
+                    time,
+                    clipboardService: clipboard,
+                    idleLockTimeout: TimeSpan.FromMinutes(5));
+                await using (shell.ConfigureAwait(true))
+                {
+                    AppShellView view = new() { DataContext = shell };
+                    Window window = HeadlessWindows.Track(new Window { Width = width, Height = 840, Content = view });
+                    window.Show();
+                    try
+                    {
+                        Scene scene = new(window, view, shell, clipboard, time);
+                        scene.Pump();
+                        await body(scene).ConfigureAwait(true);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+    private sealed class Scene(Window window, AppShellView view, AppShellViewModel shell, InMemoryClipboardService clipboard, FakeTimeProvider time)
+    {
+        public Window Window => window;
+
+        public AppShellView View => view;
+
+        public AppShellViewModel Shell => shell;
+
+        public InMemoryClipboardService Clipboard => clipboard;
+
+        public FakeTimeProvider Time => time;
+
+        public WorkspaceViewModel Vm => shell.ActiveWorkspace!;
+
+        public IInputElement? Focused => window.FocusManager?.GetFocusedElement();
+
+        public void Pump()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+            }
+        }
+
+        public Control[] Roots() => [.. view.GetLogicalDescendants().OfType<Control>().Where(DialogBehavior.GetIsDialog)];
+
+        public Control[] OpenRoots() => [.. this.Roots().Where(static root => TopLevel.GetTopLevel(root) is not null && root.IsEffectivelyVisible)];
+
+        public Control OpenRoot(string name)
+        {
+            Control[] open = this.OpenRoots();
+            Assert.True(open.Length == 1, $"{name}: {open.Length} dialogs are shown");
+            return open[0];
+        }
+
+        public bool FocusIsIn(Control root)
+            => this.Focused is Visual focused && (ReferenceEquals(focused, root) || root.IsVisualAncestorOf(focused));
+
+        public TextBox FocusComposer()
+        {
+            if (this.Vm.ConversationList.SelectedConversation is null)
+            {
+                this.Vm.ConversationList.SelectedConversation = this.Vm.ConversationList.Conversations[0];
+                this.Pump();
+            }
+
+            TextBox composer = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.Name == "ComposerInput" && b.IsEffectivelyVisible);
+            _ = composer.Focus();
+            this.Pump();
+            return composer;
+        }
+
+        public void Press(Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPress(key, modifiers, physical, null);
+            window.KeyRelease(key, modifiers, physical, null);
+            this.Pump();
+        }
+
+        public void Type(string text)
+        {
+            window.KeyTextInput(text);
+            this.Pump();
+        }
+
+        public void AssertGateHolds(Func<bool> stillShut)
+        {
+            Control root = this.OpenRoot("gate");
+            Assert.True(this.FocusIsIn(root));
+            for (int i = 0; i < 10; i++)
+            {
+                this.Press(Key.Tab, PhysicalKey.Tab);
+                Assert.True(this.FocusIsIn(root), $"Tab left after {i + 1}");
+            }
+
+            this.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.True(stillShut());
+            Assert.True(this.FocusIsIn(root));
+        }
+    }
+}

@@ -1,10 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Timeline.MessageDialogsView"
              x:DataType="vm:WorkspaceViewModel">
     <Grid>
-        <Border IsVisible="{Binding MessageTimeline.MessageActions.IsEditOpen}"
+        <Border IsVisible="{Binding MessageTimeline.MessageActions.IsEditOpen}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageTimeline.MessageActions.CancelCommand}"
                 Background="{DynamicResource Nx.BackdropScrim}"
                 ZIndex="50">
             <Border HorizontalAlignment="Center"
@@ -27,7 +28,7 @@
                 </StackPanel>
             </Border>
         </Border>
-        <Border IsVisible="{Binding MessageTimeline.MessageActions.IsRecallOpen}"
+        <Border IsVisible="{Binding MessageTimeline.MessageActions.IsRecallOpen}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageTimeline.MessageActions.CancelCommand}"
                 Background="{DynamicResource Nx.BackdropScrim}"
                 ZIndex="50">
             <Border HorizontalAlignment="Center"
