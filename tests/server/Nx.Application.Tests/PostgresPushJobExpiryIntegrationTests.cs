@@ -196,6 +196,7 @@ public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
             INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
             INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
             INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room.Value}', 2, 'general', '{member.Value}');
+            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room.Value}', '{member.Value}');
             """).ConfigureAwait(false);
         return (organization, member, room);
     }

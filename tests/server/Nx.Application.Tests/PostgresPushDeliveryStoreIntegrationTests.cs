@@ -96,6 +96,83 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ClaimPushJobs_LeavesOutADeletedRoomAndARoomTheMemberIsNotIn_WithoutUsingUpTheLimit()
+    {
+        (OrganizationId organization, MemberId member, RoomId live) = await this.SeedOrganizationAsync("gone-a").ConfigureAwait(true);
+        (OrganizationId other, MemberId otherMember, RoomId otherLive) = await this.SeedOrganizationAsync("gone-b").ConfigureAwait(true);
+        MemberId colleague = await this.InsertMemberAsync(organization).ConfigureAwait(true);
+        RoomId deleted = await this.InsertRoomAsync(organization, deleted: true, member, colleague).ConfigureAwait(true);
+        // Somebody else is still in it: only this member's own row decides.
+        RoomId left = await this.InsertRoomAsync(organization, deleted: false, colleague).ConfigureAwait(true);
+
+        // The rows that are left out are due first, so that they would fill the limit.
+        Guid ofDeleted = await this.InsertOutboxAsync(organization, member, deleted, seq: 1).ConfigureAwait(true);
+        Guid ofLeft = await this.InsertOutboxAsync(organization, member, left, seq: 1).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE notification_outbox SET due_at = now() - interval '1 hour' WHERE organization_id = '{organization.Value}';").ConfigureAwait(true);
+        Guid ofLive = await this.InsertOutboxAsync(organization, member, live, seq: 1).ConfigureAwait(true);
+        Guid announced = await this.InsertAnnouncementOutboxAsync(organization, member).ConfigureAwait(true);
+        Guid elsewhere = await this.InsertOutboxAsync(other, otherMember, otherLive, seq: 1).ConfigureAwait(true);
+
+        IReadOnlyList<PushJob> claimed = await _store!.ClaimPushJobsAsync(organization, 2).ConfigureAwait(true);
+
+        Assert.Equal(new[] { ofLive, announced }.Order(), claimed.Select(static j => j.Entry.Id).Order());
+        Assert.Equal(1, await this.StateAsync(organization, ofDeleted).ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(organization, ofLeft).ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(other, elsewhere).ConfigureAwait(true));
+        Assert.Equal(elsewhere, Assert.Single(await _store.ClaimPushJobsAsync(other, 100).ConfigureAwait(true)).Entry.Id);
+
+        // What is left out ends by the sweep that ends every row nobody claims.
+        Assert.Equal(2, (await _store.RecoverPushJobsAsync(organization, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30)).ConfigureAwait(true)).Expired);
+        Assert.Equal(
+            2,
+            await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE id IN ('{ofDeleted}', '{ofLeft}') AND state = 4 AND last_error = 'expired';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ClaimPushJobs_WithALongBacklog_ReadsRoomsAndMembershipsByKey()
+    {
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("plan").ConfigureAwait(true);
+        // Enough rows that the planner would rather hash both tables than read them once per row.
+        await this.ExecAsync(
+            $"""
+            INSERT INTO member (organization_id, id, display_name, organization_role, status)
+            SELECT '{organization.Value}', md5('m' || g)::uuid, 'x', 1, 1 FROM generate_series(1, 2000) g;
+            INSERT INTO room (organization_id, id, kind, name, created_by)
+            SELECT '{organization.Value}', md5('r' || g)::uuid, 3, 'r', '{member.Value}' FROM generate_series(1, 5000) g;
+            INSERT INTO room_member (organization_id, room_id, member_id)
+            SELECT '{organization.Value}', md5('r' || r)::uuid, md5('m' || ((r + i) % 2000 + 1))::uuid FROM generate_series(1, 5000) r, generate_series(1, 20) i;
+            INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at)
+            SELECT '{organization.Value}', gen_random_uuid(), '{member.Value}', md5('r' || (g % 5000 + 1))::uuid, g, 1, now() - interval '1 minute' FROM generate_series(1, 20000) g;
+            ANALYZE room;
+            ANALYZE room_member;
+            ANALYZE notification_outbox;
+            """).ConfigureAwait(true);
+
+        List<string> lines = [];
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (conn.ConfigureAwait(true))
+        {
+            using NpgsqlCommand explain = new("EXPLAIN (COSTS OFF) " + PushSql.ClaimPushJobs.TrimEnd().TrimEnd(';'), conn);
+            _ = explain.Parameters.AddWithValue(organization.Value);
+            _ = explain.Parameters.AddWithValue(DateTimeOffset.UtcNow);
+            _ = explain.Parameters.AddWithValue(100);
+            NpgsqlDataReader reader = await explain.ExecuteReaderAsync().ConfigureAwait(true);
+            await using (reader.ConfigureAwait(true))
+            {
+                while (await reader.ReadAsync().ConfigureAwait(true))
+                {
+                    lines.Add(reader.GetString(0));
+                }
+            }
+        }
+
+        string plan = string.Join('\n', lines);
+        // Only a read made for one outbox row can name that row: a table read once and hashed cannot.
+        Assert.Contains("(id = p.room_id)", plan, StringComparison.Ordinal);
+        Assert.Contains("(member_id = p.member_id)", plan, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task InsertManyOutboxRows_EmitsOneNxPushPerOrganization_WithTheOrganizationIdOnly()
     {
         (OrganizationId organizationA, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("notify-a").ConfigureAwait(true);
@@ -530,8 +607,39 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
             INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
             INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
             INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room.Value}', 2, 'general', '{member.Value}');
+            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room.Value}', '{member.Value}');
             """).ConfigureAwait(false);
         return (organization, member, room);
+    }
+
+    // A room of the organization with these members, deleted when asked for.
+    private async Task<RoomId> InsertRoomAsync(OrganizationId organization, bool deleted, params MemberId[] members)
+    {
+        RoomId room = RoomId.NewVersion7();
+        string archivedAt = deleted ? "now()" : "NULL";
+        await this.ExecAsync(
+            $"INSERT INTO room (organization_id, id, kind, name, created_by, archived_at) VALUES ('{organization.Value}', '{room.Value}', 3, 'room', '{members[0].Value}', {archivedAt});")
+            .ConfigureAwait(false);
+        foreach (MemberId member in members)
+        {
+            await this.ExecAsync($"INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room.Value}', '{member.Value}');").ConfigureAwait(false);
+        }
+
+        return room;
+    }
+
+    private async Task<Guid> InsertAnnouncementOutboxAsync(OrganizationId organization, MemberId member)
+    {
+        Guid announcement = Guid.CreateVersion7();
+        Guid id = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"""
+            INSERT INTO announcement (organization_id, id, author_member_id, title, body, level, starts_at, ends_at, created_at, updated_at)
+            VALUES ('{organization.Value}', '{announcement}', '{member.Value}', 'T', 'B', 1, now(), now() + interval '1 day', now(), now());
+            INSERT INTO notification_outbox (organization_id, id, member_id, announcement_id, reason, due_at)
+            VALUES ('{organization.Value}', '{id}', '{member.Value}', '{announcement}', 6, now() - interval '1 second');
+            """).ConfigureAwait(false);
+        return id;
     }
 
     private async Task<MemberId> InsertMemberAsync(OrganizationId organization)
