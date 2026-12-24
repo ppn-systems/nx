@@ -196,6 +196,78 @@ public sealed partial class LegalPagesTests
         Assert.DoesNotContain(firstLine, result.StdErr, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("  \t ")]
+    public void RenderScript_TrimsWhiteSpaceAtBothEndsOfEveryValue(string padding)
+    {
+        using TempSite site = TempSite.Create();
+        Dictionary<string, string> env = new()
+        {
+            ["ADMIN_LEGAL_OPERATOR_NAME"] = padding + "Example Operator" + padding,
+            ["ADMIN_LEGAL_OPERATOR_ADDRESS"] = padding + "1 Example Street" + padding,
+            ["ADMIN_LEGAL_CONTACT_EMAIL"] = padding + "privacy@example.test" + padding,
+            ["ADMIN_LEGAL_EFFECTIVE_DATE"] = padding + "2001-02-03" + padding,
+            ["ADMIN_LEGAL_BACKUP_RETENTION"] = padding + "about 35 days" + padding,
+        };
+
+        ScriptResult result = site.Render(env);
+
+        Assert.True(result.ExitCode == 0, result.StdErr);
+        Assert.DoesNotContain("WARN:", result.StdErr, StringComparison.Ordinal);
+
+        // Rendering with the clean values must give the same bytes.
+        using TempSite clean = TempSite.Create();
+        Assert.Equal(0, clean.Render(env.ToDictionary(pair => pair.Key, pair => pair.Value.Trim())).ExitCode);
+        foreach (string relative in new[] { PrivacyPath, DeletionPath })
+        {
+            Assert.Equal(clean.Read(relative), site.Read(relative));
+        }
+
+        Assert.Contains("href=\"mailto:privacy@example.test\"", site.Read(PrivacyPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RenderScript_TreatsWhiteSpaceOnlyAsUnset()
+    {
+        string[] names =
+        [
+            "ADMIN_LEGAL_OPERATOR_NAME", "ADMIN_LEGAL_OPERATOR_ADDRESS", "ADMIN_LEGAL_CONTACT_EMAIL",
+            "ADMIN_LEGAL_EFFECTIVE_DATE", "ADMIN_LEGAL_BACKUP_RETENTION",
+        ];
+        using TempSite site = TempSite.Create();
+        using TempSite unset = TempSite.Create();
+
+        ScriptResult result = site.Render(names.ToDictionary(name => name, _ => " \r\n\t\n"));
+
+        Assert.True(result.ExitCode == 0, result.StdErr);
+        Assert.Equal(0, unset.Render(new Dictionary<string, string>()).ExitCode);
+        foreach (string name in names)
+        {
+            Assert.Contains("WARN: " + name, result.StdErr, StringComparison.Ordinal);
+        }
+
+        foreach (string relative in new[] { PrivacyPath, DeletionPath })
+        {
+            Assert.Equal(unset.Read(relative), site.Read(relative));
+        }
+    }
+
+    [Theory]
+    [InlineData("a@example.test\nsecond@example.test")]
+    [InlineData("a@example.test\r\nsecond@example.test\n")]
+    public void RenderScript_RefusesAnEmailWithALineBreakInside_AndSaysWhy(string value)
+    {
+        using TempSite site = TempSite.Create();
+
+        ScriptResult result = site.Render(new Dictionary<string, string> { ["ADMIN_LEGAL_CONTACT_EMAIL"] = value });
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("ERROR: ADMIN_LEGAL_CONTACT_EMAIL is invalid (control characters are not allowed)", result.StdErr, StringComparison.Ordinal);
+        Assert.DoesNotContain("example.test", result.StdErr + result.StdOut, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void RenderScript_IsIdempotent()
     {

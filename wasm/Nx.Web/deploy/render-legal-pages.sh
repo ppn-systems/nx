@@ -41,13 +41,22 @@ fail() {
     exit 1
 }
 
+# The named variable without white space, line breaks included, at both ends: a pasted value easily carries some.
+trimmed() {
+    local v="${!1-}"
+    v="${v#"${v%%[![:space:]]*}"}"
+    v="${v%"${v##*[![:space:]]}"}"
+    printf '%s' "$v"
+}
+
 warn_unset() {
     echo "WARN: $1 is not set; the published legal pages use a generic fallback" >&2
 }
 
 text_value() {
-    # name, min, max, fallback
-    local name="$1" max="$2" fallback="$3" value="${!1-}"
+    # name, max, fallback
+    local name="$1" max="$2" fallback="$3" value
+    value="$(trimmed "$name")"
     if [ -z "$value" ]; then
         warn_unset "$name"
         value="$fallback"
@@ -67,19 +76,22 @@ operator_address="$(text_value ADMIN_LEGAL_OPERATOR_ADDRESS 300 'the postal addr
 backup_retention="$(text_value ADMIN_LEGAL_BACKUP_RETENTION 120 'a limited period until backups are rotated out')"
 
 # Contact e-mail: unset -> plain fallback text instead of a mailto link.
-email="${ADMIN_LEGAL_CONTACT_EMAIL-}"
+email="$(trimmed ADMIN_LEGAL_CONTACT_EMAIL)"
 email_fallback='the privacy contact published by the Organization that you dealt with'
 if [ -z "$email" ]; then
     warn_unset ADMIN_LEGAL_CONTACT_EMAIL
     email=""
 else
-    if has_control "$email" || ! [[ "$email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+    if has_control "$email"; then
+        fail ADMIN_LEGAL_CONTACT_EMAIL "control characters are not allowed"
+    fi
+    if ! [[ "$email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
         fail ADMIN_LEGAL_CONTACT_EMAIL "expected an e-mail address"
     fi
 fi
 
 # Effective date: unset -> UTC date of the run.
-eff_date="${ADMIN_LEGAL_EFFECTIVE_DATE-}"
+eff_date="$(trimmed ADMIN_LEGAL_EFFECTIVE_DATE)"
 if [ -z "$eff_date" ]; then
     warn_unset ADMIN_LEGAL_EFFECTIVE_DATE
     eff_date="$(date -u +%F)"

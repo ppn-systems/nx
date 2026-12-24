@@ -162,7 +162,7 @@ services:
       NX_WS_ALLOWED_ORIGINS: ${NX_WS_ALLOWED_ORIGINS:-}
       NX_MAX_CONNECTIONS: ${NX_MAX_CONNECTIONS:-}
       # Only the pinned cloudflared address (networks.default below) may assert a client address via CF-Connecting-IP.
-      NX_TRUSTED_PROXIES: ${NX_TRUSTED_PROXIES:-172.30.77.2/32}
+      NX_TRUSTED_PROXIES: ${NX_TRUSTED_PROXIES:-172.30.77.250/32}
       NX_CLIENT_IP_HEADER: ${NX_CLIENT_IP_HEADER:-}
       NX_MAX_CONNECTIONS_PER_IP: ${NX_MAX_CONNECTIONS_PER_IP:-}
       NX_CONNECT_ATTEMPTS_PER_IP_WINDOW: ${NX_CONNECT_ATTEMPTS_PER_IP_WINDOW:-}
@@ -320,7 +320,9 @@ services:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN?}
     networks:
       default:
-        ipv4_address: 172.30.77.2
+        # High on purpose. Docker gives every other container the lowest free address and cloudflared starts last,
+        # so a low address is already taken when it starts. NX_TRUSTED_PROXIES of the host defaults to this one.
+        ipv4_address: 172.30.77.250
     depends_on:
       - host
       - sidecar
