@@ -28,6 +28,8 @@ public sealed class MembersScreen
     private readonly Func<Guid> _selfId;
     private readonly MemberDialogGate _gate;
     private const string OwnerSlug = "owner";
+    private readonly TimeProvider _time;
+    private AccountCheck _check;
     private IReadOnlyList<MemberRow> _members = [];
     private string[] _foldedNames = [];
     private string[] _foldedEmails = [];
@@ -44,7 +46,7 @@ public sealed class MembersScreen
     /// <param name="selfId">Accessor of the signed-in member id; that member's own row has no lock, edit or reset action.</param>
     /// <param name="isOffline">Whether the session is reconnecting; a run over many accounts waits then.</param>
     /// <param name="delay">Waits between the requests of such a run.</param>
-    /// <param name="time">Time source of the typing pause; defaults to the system clock.</param>
+    /// <param name="time">Time source of the typing pause and of the age limits of <see cref="Check"/>; defaults to the system clock.</param>
     public MembersScreen(
         Func<IMemberSocketClient?> members,
         Func<IRoleSocketClient?> roles,
@@ -62,6 +64,7 @@ public sealed class MembersScreen
         _memberClient = members;
         _roles = roles;
         _can = can;
+        _time = time ?? TimeProvider.System;
         _selfId = selfId ?? (static () => Guid.Empty);
         _gate = new MemberDialogGate();
         this.Provision = new MemberProvisionDialog(_gate, members, this.LoadAsync);
@@ -122,8 +125,29 @@ public sealed class MembersScreen
         }
     }
 
+    /// <summary>
+    /// Gets or sets which accounts need a look (only meaningful on the administrative list). The rows are filtered by
+    /// <see cref="AppliedCheck"/>.
+    /// </summary>
+    public AccountCheck Check
+    {
+        get => _check;
+        set
+        {
+            _check = value;
+            this.ApplyFilter();
+        }
+    }
+
+    /// <summary>Gets the choice the table follows: <see cref="Check"/>, unless this page cannot answer it.</summary>
+    public AccountCheck AppliedCheck
+        => !this.IsAdminList || (_check == AccountCheck.Elevated && !this.CanCheckElevated) ? AccountCheck.All : _check;
+
+    /// <summary>Gets a value indicating whether the roles are known, which tells which accounts are elevated.</summary>
+    public bool CanCheckElevated => _can(AdminPermissions.RoleRead) && this.Roles is { Count: > 0 };
+
     /// <summary>Gets the text of an empty table: a search that found nobody is not an organization without members.</summary>
-    public string EmptyKey => this.Query.Trim().Length > 0 || this.StatusFilter is not null ? "Members_NoMatch" : "Members_Empty";
+    public string EmptyKey => this.Query.Trim().Length > 0 || this.StatusFilter is not null || this.AppliedCheck != AccountCheck.All ? "Members_NoMatch" : "Members_Empty";
 
     /// <summary>Gets a value indicating whether the table has the status, roles, last seen and devices columns.</summary>
     public bool IsAdminList { get; private set; }
@@ -275,6 +299,8 @@ public sealed class MembersScreen
                         if (roleStatus == OpStatus.Ok)
                         {
                             this.Roles = roles;
+                            // Which accounts are elevated is known only now.
+                            this.ApplyFilter();
                         }
                         else if (roleStatus != OpStatus.Forbidden)
                         {
@@ -478,6 +504,11 @@ public sealed class MembersScreen
     {
         string foldedQuery = VietnameseText.FoldQuery(_query);
         List<MemberRow> result = [];
+        AccountCheck check = this.AppliedCheck;
+        long now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        HashSet<string> elevated = check == AccountCheck.Elevated
+            ? [.. this.Roles.Where(static r => r.Priority >= PermissionCatalog.AdminPriority).Select(static r => r.Slug)]
+            : [];
         for (int i = 0; i < _members.Count; i++)
         {
             MemberRow member = _members[i];
@@ -497,6 +528,11 @@ public sealed class MembersScreen
                 continue;
             }
 
+            if (!AccountChecks.Matches(member, check, now, elevated))
+            {
+                continue;
+            }
+
             if (foldedQuery.Length == 0
                 || VietnameseText.ContainsPrefolded(_foldedNames[i], foldedQuery)
                 || VietnameseText.ContainsPrefolded(_foldedEmails[i], foldedQuery))
@@ -505,6 +541,9 @@ public sealed class MembersScreen
             }
         }
 
-        this.Visible = result;
+        // The longest unseen comes first; every other choice keeps the order of the list.
+        this.Visible = check is AccountCheck.Unseen30Days or AccountCheck.Unseen90Days
+            ? [.. result.OrderBy(static r => r.LastSeenAtUnixMs)]
+            : result;
     }
 }

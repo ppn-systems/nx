@@ -6,7 +6,7 @@ using System;
 namespace Nx.Web.ViewModels;
 
 /// <summary>
-/// Keeps, in memory only, a filtered audit link that was opened before sign-in, so that signing in shows it. A link is
+/// Keeps, in memory only, a filtered link of the audit log or of the member list that was opened before sign-in, so that signing in shows it. A link is
 /// kept only until the first sign-in of this tab: a later sign-out never carries a view to the next user.
 /// </summary>
 public sealed class ReturnAddress
@@ -18,7 +18,7 @@ public sealed class ReturnAddress
     public void Remember(string relative)
     {
         ArgumentNullException.ThrowIfNull(relative);
-        if (!_wasSignedIn && relative.StartsWith("audit?", StringComparison.Ordinal))
+        if (!_wasSignedIn && (relative.StartsWith("audit?", StringComparison.Ordinal) || relative.StartsWith("members?check=", StringComparison.Ordinal)))
         {
             _pending = relative;
         }

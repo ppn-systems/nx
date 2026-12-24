@@ -26,6 +26,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
     private long _nextRoleRevision = 1;
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();
     private readonly Dictionary<(OrganizationId Organization, MemberId Member), MemberRecord> _members = new();
+    private readonly HashSet<(OrganizationId Organization, MemberId Member)> _erased = [];
     private readonly Dictionary<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> _sessions = new();
     private readonly Dictionary<(OrganizationId Organization, RoleId Role), OrganizationRoleDefinition> _roles = new();
     private readonly Dictionary<(OrganizationId Organization, MemberId Member), List<MemberRoleAssignment>> _memberRoles = new();
@@ -184,7 +185,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                         Status = m.Status,
                         MustChangePassword = m.MustChangePassword,
                         RoleGrants = this.RoleGrantsLocked(organizationId, m.Id, nowUtc),
-                        LastSeenAt = m.LastSeenAt,
+                        LastSeenAt = this.LastSeenLocked(m),
                         CreatedAt = m.CreatedAt,
                         ActiveSessionCount = _sessions.Values.Count(s =>
                             s.OrganizationId == organizationId
@@ -194,6 +195,19 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             ];
             return Task.FromResult<IReadOnlyList<AdminMemberRow>>(rows);
         }
+    }
+
+    private DateTimeOffset? LastSeenLocked(MemberRecord member)
+    {
+        if (_erased.Contains((member.OrganizationId, member.Id)))
+        {
+            return null;
+        }
+
+        DateTimeOffset? session = _sessions.Values
+            .Where(s => s.OrganizationId == member.OrganizationId && s.MemberId == member.Id)
+            .Max(static s => (DateTimeOffset?)s.LastSeenAt);
+        return session > member.LastSeenAt || member.LastSeenAt is null ? session : member.LastSeenAt;
     }
 
     public Task<IReadOnlyList<DeviceSessionRecord>> ListActiveDeviceSessionsAsync(
@@ -1305,6 +1319,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             {
                 _members[(organizationId, memberId)] = member with { Status = MemberStatus.Disabled };
                 _ = _memberRoles.Remove((organizationId, memberId));
+                _ = _erased.Add((organizationId, memberId));
             }
 
             return true;

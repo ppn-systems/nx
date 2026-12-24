@@ -10,7 +10,8 @@ using Nx.Contracts.Identity.Roles;
 namespace Nx.Socket.Identity;
 
 /// <summary>
-/// Immutable administrative member row returned by <c>ListMembersForAdmin</c>.
+/// Immutable administrative member row returned by <c>ListMembersForAdmin</c>. <paramref name="LastSeenAtUnixMs"/> is the
+/// later of the last password sign-in and the newest use of a device session, or 0.
 /// </summary>
 public sealed record AdminMemberSnapshot(
     Guid MemberId,

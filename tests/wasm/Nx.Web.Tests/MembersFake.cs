@@ -52,6 +52,25 @@ internal sealed class MembersFake
         return memberId;
     }
 
+    /// <summary>Gives the time the screen reads ages with; the system clock when null.</summary>
+    public TimeProvider? Time { get; set; }
+
+    /// <summary>Adds an account with what the list says about its use; a role ends where its grant says.</summary>
+    public Guid Account(
+        string name,
+        MemberStatus status = MemberStatus.Active,
+        long lastSeen = 0,
+        bool mustChange = false,
+        int sessions = 0,
+        params RoleGrantWire[] grants)
+    {
+        Guid memberId = Guid.CreateVersion7();
+        bool erased = name.Length == 0;
+        _members.Add(new AdminMemberSnapshot(
+            memberId, name, erased ? string.Empty : name + "@acme.vn", status, mustChange, grants.Length == 0 ? Grants(null) : grants, lastSeen, 0, sessions));
+        return memberId;
+    }
+
     public void Change(Guid memberId, MemberStatus status = MemberStatus.Active, string[]? roles = null)
     {
         int index = _members.FindIndex(m => m.MemberId == memberId);
@@ -83,7 +102,8 @@ internal sealed class MembersFake
             {
                 onDelay?.Invoke(time);
                 return Task.CompletedTask;
-            });
+            },
+            this.Time);
         await screen.LoadAsync().ConfigureAwait(false);
         return screen;
     }

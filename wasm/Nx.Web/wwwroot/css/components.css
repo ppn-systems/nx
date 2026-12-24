@@ -339,6 +339,11 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 .stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--space-1); }
 .stat dt { color: var(--text-secondary); }
 .stat dd { margin: 0; font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+/* A figure that opens its list. */
+.stat__link { display: inline-block; }
+@media (pointer: coarse) {
+    .stat__link { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+}
 /* Statistics: one bar per day. */
 .chart { margin: 0; }
 .chart__plot { display: block; width: 100%; height: 160px; border-bottom: 1px solid var(--control-border); }

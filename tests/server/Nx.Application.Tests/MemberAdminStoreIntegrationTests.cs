@@ -106,6 +106,58 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ListMembersForAdmin_LastSeenIsTheNewestOfSignInAndSessionUse()
+    {
+        Seeded s = await this.SeedAsync("ma-seen").ConfigureAwait(true);
+        Seeded other = await this.SeedAsync("ma-seen-other").ConfigureAwait(true);
+        DateTimeOffset longAgo = s_now.AddDays(-100);
+        DateTimeOffset yesterday = s_now.AddDays(-1);
+        MemberId open = await s.AddMemberAsync("open@x.vn", "Open", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberId ended = await s.AddMemberAsync("ended@x.vn", "Ended", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberId signInOnly = await s.AddMemberAsync("sign-in@x.vn", "SignIn", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberId never = await s.AddMemberAsync("never@x.vn", "Never", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberId erased = await s.AddMemberAsync("erased@x.vn", "Erased", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberId abroad = await other.AddMemberAsync("abroad@x.vn", "Abroad", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(open, s_now.AddDays(30), s_now.AddDays(90), yesterday).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(ended, s_now.AddDays(-1), s_now.AddDays(90), yesterday).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(ended, s_now.AddDays(-1), s_now.AddDays(90), longAgo).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(signInOnly, s_now.AddDays(-1), s_now.AddDays(90), longAgo).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(erased, s_now.AddDays(30), s_now.AddDays(90), yesterday).ConfigureAwait(true);
+        _ = await other.AddSessionAsync(abroad, s_now.AddDays(30), s_now.AddDays(90), yesterday).ConfigureAwait(true);
+        await this.ExecuteAsync("UPDATE member SET last_seen_at = $2 WHERE id = ANY($1)", new[] { open.Value, ended.Value }, longAgo).ConfigureAwait(true);
+        await this.ExecuteAsync("UPDATE member SET last_seen_at = $2 WHERE id = ANY($1)", new[] { signInOnly.Value }, yesterday).ConfigureAwait(true);
+        await this.ExecuteAsync("UPDATE member SET erased_at = $2, last_seen_at = NULL WHERE id = ANY($1)", new[] { erased.Value }, s_now).ConfigureAwait(true);
+
+        IReadOnlyList<AdminMemberRow> rows = await s.Store.Members.ListMembersForAdminAsync(s.Organization, s_now).ConfigureAwait(true);
+
+        (DateTimeOffset?, int) Of(MemberId id)
+        {
+            AdminMemberRow row = Assert.Single(rows, r => r.Id == id);
+            return (row.LastSeenAt, row.ActiveSessionCount);
+        }
+
+        Assert.Equal((yesterday, 1), Of(open));
+        Assert.Equal((yesterday, 0), Of(ended));
+        Assert.Equal((yesterday, 0), Of(signInOnly));
+        Assert.Equal((null, 0), Of(never));
+        Assert.Equal((null, 1), Of(erased));
+        Assert.DoesNotContain(rows, r => r.Id == abroad);
+        await PostgresPlan.AssertReadOnceAsync(
+            _adminDataSource!, MemberSql.ListMembersForAdmin, "device_session", s.Organization.Value, s_now, 5000).ConfigureAwait(true);
+    }
+
+    private async Task ExecuteAsync(string sql, params object[] parameters)
+    {
+        using NpgsqlCommand command = _adminDataSource!.CreateCommand(sql);
+        foreach (object parameter in parameters)
+        {
+            _ = command.Parameters.AddWithValue(parameter);
+        }
+
+        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    [Fact]
     public async Task SetMemberDisabled_OtherOrganizationTarget_ChangesNothing()
     {
         Seeded a = await this.SeedAsync("ma-iso-a").ConfigureAwait(true);
