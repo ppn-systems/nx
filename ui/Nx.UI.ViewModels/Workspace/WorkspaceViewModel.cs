@@ -288,7 +288,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
         this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
+        this.DeviceSessions = new DeviceSessionsViewModel(_session, _loc, _time);
     }
+
+    /// <summary>Where the shown account is signed in.</summary>
+    public DeviceSessionsViewModel DeviceSessions { get; }
 
     /// <summary>The organization's announcements, as the shown account sees them.</summary>
     public AnnouncementsViewModel Announcements { get; }
@@ -413,6 +417,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _disposed = true;
         _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
         this.Announcements.Dispose();
+        this.DeviceSessions.Dispose();
         this.BrowseGroupsModal.CloseCommand.Execute(null);
         _connection.Dispose();
         _roomList.Dispose();
