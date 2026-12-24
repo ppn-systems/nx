@@ -310,10 +310,12 @@ public sealed class CustomerAccessTests
 
             h.PushMemberPermissions();
 
-            // The removal waits for the write that is under way.
-            Assert.False(h.Session.CustomerPurge.IsCompleted);
+            // The removal waits for the write that is under way. Read before the release, asserted after it, so that a
+            // failure does not leave the write held.
+            bool removedEarly = h.Session.CustomerPurge.IsCompleted;
             release.SetResult();
             await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+            Assert.False(removedEarly);
 
             Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
         }
