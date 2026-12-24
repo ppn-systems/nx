@@ -84,6 +84,18 @@ public static class DialogBehavior
         return TopLevel.GetTopLevel(element)?.GetValue(s_layersProperty) is { Open.Count: > 0 };
     }
 
+    /// <summary>
+    /// Does to the top dialog of the window of <paramref name="element"/> what Escape does. A running composition is
+    /// committed and nothing closes. An open drop-down closes first. <paramref name="stepBack"/> is asked next with the
+    /// dialog's root: it returns true when it went back a page inside the dialog. A dialog without a close command, or
+    /// with a disabled close button, stays. Returns false when no dialog is open.
+    /// </summary>
+    public static bool CloseTop(Visual element, Func<Control, bool>? stepBack = null)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return TopLevel.GetTopLevel(element)?.GetValue(s_layersProperty) is { } layers && layers.CloseTop(stepBack);
+    }
+
     private static Control Required(Control element)
     {
         ArgumentNullException.ThrowIfNull(element);
@@ -309,6 +321,25 @@ public static class DialogBehavior
             _ = dialog.Root.GetVisualDescendants().OfType<TextBox>()
                 .FirstOrDefault(static input => !input.IsReadOnly && CanTakeFocus(input))?
                 .Focus();
+        }
+
+        public bool CloseTop(Func<Control, bool>? stepBack)
+        {
+            if (this.Top() is not { } top)
+            {
+                return false;
+            }
+
+            if (Focused(window) is TextBox composing && ComposerKeyboardBehavior.IsComposing(composing))
+            {
+                _ = ComposerKeyboardBehavior.CommitComposition(composing, top.Root);
+            }
+            else if (!CloseDropDown(top.Root) && stepBack?.Invoke(top.Root) != true)
+            {
+                Close(top);
+            }
+
+            return true;
         }
 
         // The one drawn last, whatever the order they opened in.
