@@ -209,7 +209,9 @@ public sealed class PortalPageInputTests : IAsyncLifetime
         List<Element> shown = await renderer.ElementsAsync().ConfigureAwait(true);
         Assert.DoesNotContain(shown, static e => e.Class == "cell-name");
         Assert.Equal("zz", shown.Single(static e => e.Id == "room-members-query").Attributes["value"]);
-        Assert.Contains(shown, static e => e.Class == "state state--empty" && e.Text.ToString().Contains("Rooms_NoMemberMatch", StringComparison.Ordinal));
+        // Announced: the focus stays in the search box, so nothing else says that the list emptied.
+        Element empty = Assert.Single(shown, static e => e.Class == "state state--empty" && e.Text.ToString().Contains("Rooms_NoMemberMatch", StringComparison.Ordinal));
+        Assert.Equal("status", empty.Attributes.GetValueOrDefault("role") as string);
     }
 
     private void ServeRequests()

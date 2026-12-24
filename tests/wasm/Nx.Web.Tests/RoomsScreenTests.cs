@@ -117,6 +117,26 @@ public sealed class RoomsScreenTests
     }
 
     [Fact]
+    public async Task LoadMore_KeepsTheSearchText_AndStartsAfterTheLastRow()
+    {
+        this.Members(hasMore: false);
+        FakeTimeProvider time = new();
+        using RoomsScreen screen = this.Screen(time);
+        await screen.OpenAsync(_room).ConfigureAwait(true);
+        _ = _client.ListMembersAsync(_room.RoomId, "an", Guid.Empty, default, 50, Arg.Any<CancellationToken>())
+            .Returns(this.Page(true, Member(s_teacher, "An", RoomMemberRole.Moderator)));
+        await this.SearchAsync(screen, time, "an").ConfigureAwait(true);
+        _ = _client.ListMembersAsync(_room.RoomId, "an", s_teacher, RoomMemberRole.Moderator, 50, Arg.Any<CancellationToken>())
+            .Returns(this.Page(false, Member(s_pupil, "Lan")));
+        _client.ClearReceivedCalls();
+
+        await screen.LoadMoreMembersAsync().ConfigureAwait(true);
+
+        _ = _client.Received(1).ListMembersAsync(_room.RoomId, "an", s_teacher, RoomMemberRole.Moderator, 50, Arg.Any<CancellationToken>());
+        Assert.Equal([s_teacher, s_pupil], screen.Members.Select(static m => m.MemberId));
+    }
+
+    [Fact]
     public async Task ARowThatComesAgain_IsShownOnce_WhereItNowStands()
     {
         this.Members(hasMore: true, Member(s_teacher, "An", RoomMemberRole.Owner), Member(s_pupil, "Bình"));
