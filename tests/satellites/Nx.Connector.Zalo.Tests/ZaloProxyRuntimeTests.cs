@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -49,6 +50,8 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     private readonly List<ConnectorCommandResultPayloadView> _results = [];
     private ZaloProxyFactory _proxyFactory;
     private ZaloRuntimeRegistry? _registry;
+    private readonly ConcurrentQueue<TimeSpan> _timeouts = new();
+    private IZaloClient? _lastListener;
     private int _listeners;
 
     public ZaloProxyRuntimeTests()
@@ -81,6 +84,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
                 return TestData.Session(TestData.Material()) with { Proxy = call.ArgAt<IWebProxy?>(1) };
             });
         _ = _factory.Create(Arg.Any<IWebProxy?>()).Returns(call => this.Client(call.ArgAt<IWebProxy?>(0)));
+        _factory.When(f => f.LimitSilence(Arg.Any<IZaloClient>(), Arg.Any<TimeSpan>())).Do(call => _timeouts.Enqueue(call.ArgAt<TimeSpan>(1)));
     }
 
     private sealed record ConnectorCommandResultPayloadView(ConnectorCommandState State, string Json);
@@ -282,6 +286,45 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
 
         Assert.True(await registry.ResumeAsync(_organization, _account, default, new EgressProxyBinding(_proxyId, 1)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ChangedProxy_SetsTheSilenceTimeoutBack_AndTheSameOneKeepsIt()
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        this.StoredAccount(_proxyId);
+        ZaloRuntimeRegistry registry = this.Registry();
+        Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
+        Report(_lastListener!, ZaloConnectionStatus.Disconnected);
+
+        await registry.RestartForProxyAsync(_organization, _account, default).ConfigureAwait(true);
+        await ProxyTestKit.WaitUntilAsync(() => _timeouts.Count == 3).ConfigureAwait(true);
+        this.StoredAccount(null);
+        await registry.RestartForProxyAsync(_organization, _account, default).ConfigureAwait(true);
+        await ProxyTestKit.WaitUntilAsync(() => _timeouts.Count == 4).ConfigureAwait(true);
+
+        Assert.Equal(
+            [TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(6), TimeSpan.FromMinutes(6), TimeSpan.FromMinutes(3)],
+            _timeouts);
+    }
+
+    [Fact]
+    public async Task ConnectionEndedForItsProxy_IsLoggedAsALoss()
+    {
+        await using TestProxy server = TestProxy.Start(false);
+        this.StoredProxy(ProxyTestKit.Record(_organization, _proxyId, false, server.Port));
+        this.StoredAccount(_proxyId);
+        ZaloRuntimeRegistry registry = this.Registry();
+        Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
+
+        registry.ProxyRefused(_account);
+        await ProxyTestKit.WaitUntilAsync(() => !registry.IsManaged(_account)).ConfigureAwait(true);
+
+        _ = Assert.Single(_logger.Lines, static line => line.Contains("lost its connection", StringComparison.Ordinal));
+        this.AssertNoProxyDetail();
     }
 
     [Fact]
@@ -569,12 +612,17 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
                     await ProxyTestKit.CallProviderAsync(used, "listen", call.ArgAt<CancellationToken>(2)).ConfigureAwait(false);
                 }
 
+                _ = call.ArgAt<CancellationToken>(2).Register(() => Report(client, ZaloConnectionStatus.Disconnected));
+                _lastListener = client;
                 _ = Interlocked.Increment(ref _listeners);
                 client.StatusChanged += Raise.Event<EventHandler<ZaloSessionStatusChanged>>(client, new ZaloSessionStatusChanged("uid-1", ZaloConnectionStatus.Connected, null));
                 await Task.Delay(Timeout.InfiniteTimeSpan, call.ArgAt<CancellationToken>(2)).ConfigureAwait(false);
             });
         return client;
     }
+
+    private static void Report(IZaloClient client, ZaloConnectionStatus status)
+        => client.StatusChanged += Raise.Event<EventHandler<ZaloSessionStatusChanged>>(client, new ZaloSessionStatusChanged("uid-1", status, null));
 
     private IZaloClient ClientWithoutNetworkQr()
     {

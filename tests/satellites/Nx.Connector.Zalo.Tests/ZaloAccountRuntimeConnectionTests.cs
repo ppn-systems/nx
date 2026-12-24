@@ -19,6 +19,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Satellites.TestDoubles;
 using Xunit;
+using Zalo.Net;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Tests;
@@ -48,6 +49,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
     private readonly ZaloRuntimeRegistry _registry;
     private ZaloAccountRuntime? _runtime;
     private readonly CapturingLogger _log = new();
+    private readonly ConcurrentQueue<TimeSpan> _timeouts = new();
     private bool _ignoresCancellation;
     private bool _reportsItsStop;
 
@@ -55,6 +57,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
     {
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         _ = factory.Create(Arg.Any<IWebProxy?>()).Returns(_client);
+        factory.When(f => f.LimitSilence(_client, Arg.Any<TimeSpan>())).Do(call => _timeouts.Enqueue(call.ArgAt<TimeSpan>(1)));
         _services = new ZaloRuntimeServices(
             _accounts,
             _protector,
@@ -265,6 +268,105 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
         Assert.Empty(this.LossLines());
     }
 
+    [Fact]
+    public async Task ShortConnections_GetALongerSilenceTimeoutEachTime_BeforeTheNextConnect()
+    {
+        _ = await this.StartAsync().ConfigureAwait(true);
+        List<TimeSpan> given = [.. _timeouts];
+
+        for (int loss = 0; loss < 5; loss++)
+        {
+            this.Raise(ZaloConnectionStatus.Connected);
+            _time.Advance(_timeouts.Last() + TimeSpan.FromSeconds(100));
+            this.Raise(ZaloConnectionStatus.Disconnected);
+            given.Add(_timeouts.Last());
+        }
+
+        Assert.Equal(Minutes(3, 6, 12, 24, 30, 30), given);
+        Assert.Equal(Minutes(3, 6, 12, 24, 30, 30), _timeouts);
+    }
+
+    // Longer than twice the first timeouts: something arrived after the first syncs, which says nothing about health.
+    [Fact]
+    public async Task ConnectionsOfAFewMinutes_KeepTheTimeoutClimbing()
+    {
+        _ = await this.StartAsync().ConfigureAwait(true);
+
+        for (int loss = 0; loss < 6; loss++)
+        {
+            this.Lose(after: TimeSpan.FromSeconds(400));
+        }
+
+        Assert.Equal(Minutes(3, 6, 12, 24, 30, 30, 30), _timeouts);
+    }
+
+    [Fact]
+    public async Task LongerThanTwiceTheLargestTimeout_ButUnderTwoHours_StaysAtTheLargest()
+    {
+        _ = await this.StartAsync().ConfigureAwait(true);
+        for (int loss = 0; loss < 4; loss++)
+        {
+            this.Lose(after: TimeSpan.FromMinutes(5));
+        }
+
+        this.Lose(after: TimeSpan.FromMinutes(61));
+
+        Assert.Equal(Minutes(3, 6, 12, 24, 30, 30), _timeouts);
+    }
+
+    [Fact]
+    public async Task OnlyAConnectionOfMoreThanTwoHours_SetsTheTimeoutBack()
+    {
+        _ = await this.StartAsync().ConfigureAwait(true);
+
+        this.Lose(after: TimeSpan.FromHours(2));
+        this.Lose(after: TimeSpan.FromHours(2) + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(Minutes(3, 6, 3), _timeouts);
+    }
+
+    [Fact]
+    public async Task SilenceTimeout_OutlivesTheRuntime()
+    {
+        ZaloRestartState restart = new();
+        _runtime = new ZaloAccountRuntime(_services, _organization, _account, false, restart);
+        _runtime.Start();
+        _ = await _listening.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        this.Lose(after: TimeSpan.FromMinutes(5));
+        await _runtime.DisposeAsync().ConfigureAwait(true);
+
+        _runtime = new ZaloAccountRuntime(_services, _organization, _account, false, restart);
+        _runtime.Start();
+        await WaitForAsync(() => _timeouts.Count == 3).ConfigureAwait(true);
+
+        Assert.Equal(Minutes(3, 6, 6), _timeouts);
+    }
+
+    [Fact]
+    public async Task StartByAPerson_SetsTheSilenceTimeoutBack()
+    {
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        _ = await _listening.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        this.Lose(after: TimeSpan.FromMinutes(5));
+
+        Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
+        await WaitForAsync(() => _timeouts.Count == 3).ConfigureAwait(true);
+
+        Assert.Equal(Minutes(3, 6, 3), _timeouts);
+    }
+
+    [Fact]
+    public void Factory_SetsTheSilenceTimeoutOfARealClient()
+    {
+        ZaloClientFactory factory = new();
+        using ZaloWebClient client = (ZaloWebClient)factory.Create(null);
+        Assert.Equal(ZaloRestartState.FirstSilenceTimeout, client.SilenceTimeout);
+
+        factory.LimitSilence(client, TimeSpan.FromMinutes(17));
+
+        Assert.Equal(TimeSpan.FromMinutes(17), client.SilenceTimeout);
+    }
+
     // A run ended by the limit must not count as healthy, or the restart delay would never grow.
     [Fact]
     public void SilenceLimit_IsBelowTheStableRun()
@@ -342,6 +444,16 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
 
     private void Raise(ZaloConnectionStatus status)
         => _client.StatusChanged += NSubstitute.Raise.Event<EventHandler<ZaloSessionStatusChanged>>(_client, new ZaloSessionStatusChanged("uid-1", status, null));
+
+    private static IEnumerable<TimeSpan> Minutes(params int[] minutes)
+        => minutes.Select(static m => TimeSpan.FromMinutes(m));
+
+    private void Lose(TimeSpan after)
+    {
+        this.Raise(ZaloConnectionStatus.Connected);
+        _time.Advance(after);
+        this.Raise(ZaloConnectionStatus.Disconnected);
+    }
 
     private string[] LossLines()
         => [.. _log.Lines.Where(static line => line.Contains("lost its connection", StringComparison.Ordinal))];

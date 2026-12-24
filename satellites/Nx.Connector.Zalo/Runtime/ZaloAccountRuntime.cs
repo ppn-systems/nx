@@ -235,7 +235,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         try
         {
             ZaloBootstrapResult boot = await new ZaloSessionBootstrap(_services, _organizationId, _channelAccountId)
-                .RunAsync(binding => _appliedProxy = new StrongBox<EgressProxyBinding>(binding), ct)
+                .RunAsync(this.ProxyRead, ct)
                 .ConfigureAwait(false);
             if (boot is { Session: { } session })
             {
@@ -244,6 +244,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 _session = session;
 
                 client = _services.ClientFactory.Create(boot.Proxy);
+                _services.ClientFactory.LimitSilence(client, _restart.SilenceTimeout);
                 onMessage = this.OnMessage;
                 onStatus = this.OnStatus;
                 client.MessageReceived += onMessage;
@@ -358,6 +359,12 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
     }
 
+    private void ProxyRead(EgressProxyBinding binding)
+    {
+        _appliedProxy = new StrongBox<EgressProxyBinding>(binding);
+        _restart.ConnectingThrough(binding);
+    }
+
     private string SilentListenerFault()
     {
         _services.Logger.ListenerSilent(_channelAccountId);
@@ -457,7 +464,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         };
         if (terminal is null)
         {
-            _ = _statuses.Writer.TryWrite(new StatusReport(status.Status, this.TrackConnection(status.Status)));
+            _ = _statuses.Writer.TryWrite(new StatusReport(status.Status, this.TrackConnection((IZaloClient)sender!, status.Status)));
             _silence.CancelAfter(status.Status == ZaloConnectionStatus.Connected ? Timeout.InfiniteTimeSpan : SilenceLimit);
             return;
         }
@@ -467,8 +474,9 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     }
 
     // Measured here, on the listener thread: the status reader can be held up by a slow state write. A loss is the first
-    // status after an established connection that is not Connected; what the library reports during its own stop is none.
-    private LostConnection? TrackConnection(ZaloConnectionStatus status)
+    // status after an established connection that is not Connected. A stop for the proxy counts as a loss; a stop, a lost
+    // lease and a terminal status do not. The library waits for this handler, so the new timeout is set before it connects again.
+    private LostConnection? TrackConnection(IZaloClient client, ZaloConnectionStatus status)
     {
         if (status == ZaloConnectionStatus.Connected)
         {
@@ -487,6 +495,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
         TimeSpan lasted = _services.Time.GetElapsedTime(_connectedSince);
         _connectedSince = 0;
+        TimeSpan timeout = _restart.RecordLoss(lasted);
+        _services.ClientFactory.LimitSilence(client, timeout);
         return new LostConnection(lasted, ++_losses);
     }
 
