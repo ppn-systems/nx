@@ -5,16 +5,183 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>What the page knows about the name of a member who is the subject of a request.</summary>
+public enum SubjectState
+{
+    /// <summary>The name is still being read.</summary>
+    Loading,
+
+    /// <summary>The name is known.</summary>
+    Named,
+
+    /// <summary>The server answered without a name: the member's personal data was erased.</summary>
+    Erased,
+
+    /// <summary>The name could not be read.</summary>
+    Unavailable,
+}
+
+/// <summary>The state of a subject's name, and the name when it is <see cref="SubjectState.Named"/>.</summary>
+public readonly record struct SubjectLabel(SubjectState State, string Name)
+{
+    /// <summary>Returns the label of a name the server answered with; a blank one means erased.</summary>
+    public static SubjectLabel Of(string name)
+        => string.IsNullOrWhiteSpace(name) ? new(SubjectState.Erased, string.Empty) : new(SubjectState.Named, name);
+}
+
+/// <summary>
+/// What the member profiles of one sign-in have answered about data subjects, so that each member is asked for once, and
+/// the requests sent lately, so that the server's limit for profiles holds across visits of the page. Memory only.
+/// </summary>
+public sealed class SubjectProfiles
+{
+    /// <summary>
+    /// Most profiles asked within <see cref="Window"/>. The server allows 30 per 10 seconds, and other places of the
+    /// portal share that limit.
+    /// </summary>
+    public const int Budget = MemberReading.LookupBudget;
+
+    /// <summary>The span the <see cref="Budget"/> applies to.</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromSeconds(10);
+
+    private static readonly ConditionalWeakTable<AdminSession, SubjectProfiles> s_sessions = [];
+
+    private readonly Dictionary<Guid, SubjectLabel> _answers = [];
+    private readonly Queue<DateTimeOffset> _asked = new();
+    private readonly HashSet<Guid> _erasures = [];
+    private readonly Dictionary<Guid, Task> _pending = [];
+    private readonly Dictionary<Guid, int> _versions = [];
+    private int _signOuts;
+
+    /// <summary>Returns the answers of <paramref name="session"/>; they are dropped when it signs out.</summary>
+    public static SubjectProfiles Of(AdminSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return s_sessions.GetValue(session, static s =>
+        {
+            SubjectProfiles profiles = new();
+            s.Changed += () =>
+            {
+                if (s.MemberId == Guid.Empty)
+                {
+                    profiles.Clear();
+                }
+            };
+            return profiles;
+        });
+    }
+
+    internal bool TryGet(Guid memberId, out SubjectLabel label) => _answers.TryGetValue(memberId, out label);
+
+    // The request still out for this member, also after the page that sent it was left.
+    internal Task? PendingFor(Guid memberId) => _pending.GetValueOrDefault(memberId);
+
+    // Not tied to a page: the answer is kept for the sign-in whoever is still waiting for it.
+    internal Task AskAsync(IMemberSocketClient members, Guid memberId, TimeProvider time)
+    {
+        Task ask = this.FetchAsync(members, memberId, time);
+        if (!ask.IsCompleted)
+        {
+            _pending[memberId] = ask;
+        }
+
+        return ask;
+    }
+
+    // An erasure that completed makes the name read before it wrong, once per request.
+    internal void NoteErasure(Guid requestId, Guid memberId)
+    {
+        if (_erasures.Add(requestId))
+        {
+            _ = _answers.Remove(memberId);
+            _ = _pending.Remove(memberId);
+            _versions[memberId] = _versions.GetValueOrDefault(memberId) + 1;
+        }
+    }
+
+    // Takes one request of the budget, or says how long until there is one.
+    internal bool TryTake(DateTimeOffset now, out TimeSpan wait)
+    {
+        while (_asked.Count > 0 && now - _asked.Peek() >= Window)
+        {
+            _ = _asked.Dequeue();
+        }
+
+        if (_asked.Count >= Budget)
+        {
+            wait = _asked.Peek() + Window - now;
+            return false;
+        }
+
+        _asked.Enqueue(now);
+        wait = TimeSpan.Zero;
+        return true;
+    }
+
+    private async Task FetchAsync(IMemberSocketClient members, Guid memberId, TimeProvider time)
+    {
+        (int SignOuts, int Version) asked = (_signOuts, _versions.GetValueOrDefault(memberId));
+        OpStatus status;
+        MemberProfileSnapshot? profile = null;
+        try
+        {
+            (status, profile) = await members.GetMemberProfileAsync(memberId, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, CancellationToken.None))
+        {
+            status = RequestRejectionMapper.ToStatus(ex);
+        }
+
+        // An answer from before a sign-out or an erasure says nothing now.
+        if (asked != (_signOuts, _versions.GetValueOrDefault(memberId)))
+        {
+            return;
+        }
+
+        _ = _pending.Remove(memberId);
+        if (status == OpStatus.RateLimited)
+        {
+            // It says nothing about the member, who is asked again after a window.
+            this.Exhaust(time.GetUtcNow());
+            return;
+        }
+
+        _answers[memberId] = status == OpStatus.Ok && profile is not null
+            ? SubjectLabel.Of(profile.DisplayName)
+            : new(SubjectState.Unavailable, string.Empty);
+    }
+
+    // The server said the limit is used up, by other pages too: nothing is asked for a whole window.
+    private void Exhaust(DateTimeOffset now)
+    {
+        _asked.Clear();
+        for (int i = 0; i < Budget; i++)
+        {
+            _asked.Enqueue(now);
+        }
+    }
+
+    private void Clear()
+    {
+        _signOuts++;
+        _answers.Clear();
+        _pending.Clear();
+        _erasures.Clear();
+    }
+}
 
 /// <summary>
 /// State of the <c>/data-requests</c> page: the data-subject request queue (newest first, keyset paging) and the
@@ -32,9 +199,15 @@ public sealed class DataRequestsScreen : IDisposable
     private readonly Func<IChannelAccountSocketClient?> _accounts;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
+    private readonly SubjectProfiles _profiles;
+    private readonly CancellationTokenSource _life = new();
     private List<DataSubjectRequestSnapshot> _items = [];
     private Dictionary<Guid, string> _names = [];
     private bool _namesStale = true;
+    private bool _listRead;
+    private bool _listRefused;
+    private bool _listFailed;
+    private bool _naming;
     private CancellationTokenSource? _poll;
     private bool _disposed;
 
@@ -44,7 +217,8 @@ public sealed class DataRequestsScreen : IDisposable
         Func<IMemberSocketClient?> members,
         Func<IChannelAccountSocketClient?> accounts,
         Func<string, bool> can,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        SubjectProfiles? profiles = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(members);
@@ -55,10 +229,11 @@ public sealed class DataRequestsScreen : IDisposable
         _accounts = accounts;
         _can = can;
         _time = time ?? TimeProvider.System;
+        _profiles = profiles ?? new SubjectProfiles();
         this.GroupSender = new GroupSenderRequestDialog(new MemberDialogGate(), client);
     }
 
-    /// <summary>Raised after a poll refreshed the list.</summary>
+    /// <summary>Raised after a poll refreshed the list, and after a profile answered about a subject.</summary>
     public event Action? Changed;
 
     /// <summary>Gets the dialog that exports or anonymises one group sender.</summary>
@@ -82,11 +257,34 @@ public sealed class DataRequestsScreen : IDisposable
     /// <summary>Gets a value indicating whether any request is still queued or running; the page polls only then.</summary>
     public bool ShouldPoll => _items.Any(static i => i.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running);
 
-    /// <summary>Returns the member's display name for a request, or null when unknown or erased (clients show the "deleted user" label).</summary>
-    public string? SubjectName(DataSubjectRequestSnapshot item)
+    /// <summary>
+    /// Gets a value indicating whether the caller may send a request for a customer: its dialog needs the channel
+    /// accounts, which only a reader of customer conversations may list.
+    /// </summary>
+    public bool CanRequestForCustomer => this.CanView && _can(AdminPermissions.ConversationRead);
+
+    /// <summary>Returns what is known about the name of the member a request is about.</summary>
+    public SubjectLabel Subject(DataSubjectRequestSnapshot item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.SubjectMemberId != Guid.Empty && _names.TryGetValue(item.SubjectMemberId, out string? name) && name.Length > 0 ? name : null;
+        Guid id = item.SubjectMemberId;
+        if (id == Guid.Empty)
+        {
+            return new(SubjectState.Unavailable, string.Empty);
+        }
+
+        if (_names.TryGetValue(id, out string? name))
+        {
+            return SubjectLabel.Of(name);
+        }
+
+        if (_profiles.TryGet(id, out SubjectLabel label))
+        {
+            return label;
+        }
+
+        // A list that failed and was never read asks no profile, so nothing is on its way.
+        return new(_listFailed && !_listRead && !_listRefused ? SubjectState.Unavailable : SubjectState.Loading, string.Empty);
     }
 
     /// <summary>Returns whether the Download button is enabled for <paramref name="item"/> (completed, unexpired export).</summary>
@@ -101,7 +299,8 @@ public sealed class DataRequestsScreen : IDisposable
 
     /// <summary>
     /// Loads the newest page, always reloads the member names used to label subjects, and starts polling while a
-    /// request is queued or running.
+    /// request is queued or running. Subjects the member list does not name are asked for one by one, without being
+    /// awaited; <see cref="Changed"/> follows each answer.
     /// </summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
@@ -159,9 +358,23 @@ public sealed class DataRequestsScreen : IDisposable
                     _namesStale = true;
                 }
 
-                if (_namesStale)
+                foreach (DataSubjectRequestSnapshot item in _items)
+                {
+                    if (item.Kind == DataSubjectRequestKind.MemberErasure && item.Status == DataSubjectRequestStatus.Completed)
+                    {
+                        _profiles.NoteErasure(item.RequestId, item.SubjectMemberId);
+                    }
+                }
+
+                // A list that was refused is asked again by an explicit load only, never by a refresh.
+                if (_namesStale && (alwaysRefreshNames || !_listRefused))
                 {
                     await this.LoadNamesAsync(members, ticket, ct).ConfigureAwait(false);
+                }
+
+                if (_loads.IsCurrent(ticket))
+                {
+                    this.StartNaming();
                 }
             },
             ct).ConfigureAwait(false);
@@ -262,7 +475,14 @@ public sealed class DataRequestsScreen : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
+        _life.Cancel();
+        _life.Dispose();
         _poll?.Cancel();
         _poll?.Dispose();
         _poll = null;
@@ -401,25 +621,98 @@ public sealed class DataRequestsScreen : IDisposable
     {
         if (!_can(AdminPermissions.MemberRead))
         {
+            _listRefused = true;
             return;
         }
 
         try
         {
             (OpStatus status, IReadOnlyList<AdminMemberSnapshot> members) = await client.ListMembersForAdminAsync(ct).ConfigureAwait(false);
-            if (_loads.IsCurrent(ticket) && status == OpStatus.Ok)
+            if (!_loads.IsCurrent(ticket))
+            {
+                return;
+            }
+
+            _listRefused = status == OpStatus.Forbidden;
+            _listFailed = status is not (OpStatus.Ok or OpStatus.Forbidden);
+            if (status == OpStatus.Ok)
             {
                 _names = members.ToDictionary(static m => m.MemberId, static m => m.DisplayName);
                 _namesStale = false;
+                _listRead = true;
             }
-            else if (_loads.IsCurrent(ticket) && status is not (OpStatus.Ok or OpStatus.Forbidden))
+            else if (_listFailed)
             {
                 this.ErrorKey = ScreenErrors.ForStatus(status);
             }
         }
         catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
         {
-            // The requests stay listed without names.
+            if (_loads.IsCurrent(ticket))
+            {
+                _listRefused = true;
+                _listFailed = false;
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            if (_loads.IsCurrent(ticket))
+            {
+                _listFailed = true;
+            }
+
+            throw;
         }
     }
+
+    // One round at a time, and only once the member list has answered: a member it holds costs no profile.
+    private void StartNaming()
+    {
+        if (!_naming && !_disposed && (_listRead || _listRefused))
+        {
+            _ = this.NameSubjectsAsync(_life.Token);
+        }
+    }
+
+    private async Task NameSubjectsAsync(CancellationToken ct)
+    {
+        _naming = true;
+        try
+        {
+            while (this.NextUnnamed() is Guid id && id != Guid.Empty && _members() is { } members)
+            {
+                Task? ask = _profiles.PendingFor(id);
+                if (ask is null)
+                {
+                    if (!_profiles.TryTake(_time.GetUtcNow(), out TimeSpan wait))
+                    {
+                        await Task.Delay(wait, _time, ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    ask = _profiles.AskAsync(members, id, _time);
+                }
+
+                await ask.WaitAsync(ct).ConfigureAwait(false);
+                if (_profiles.TryGet(id, out _))
+                {
+                    this.Changed?.Invoke();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Disposed.
+        }
+        finally
+        {
+            _naming = false;
+        }
+    }
+
+    private Guid NextUnnamed()
+        => _items
+            .Where(i => !_names.ContainsKey(i.SubjectMemberId) && !_profiles.TryGet(i.SubjectMemberId, out _))
+            .Select(static i => i.SubjectMemberId)
+            .FirstOrDefault(static id => id != Guid.Empty);
 }
