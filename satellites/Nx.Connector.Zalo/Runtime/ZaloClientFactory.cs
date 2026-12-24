@@ -18,6 +18,12 @@ namespace Nx.Connector.Zalo.Runtime;
 internal interface IZaloClientFactory
 {
     IZaloClient Create(IWebProxy? proxy);
+
+    /// <summary>
+    /// Sets how long a connection of <paramref name="client"/> may receive nothing before the library counts it as lost.
+    /// It applies to the listeners the library starts afterwards.
+    /// </summary>
+    void LimitSilence(IZaloClient client, TimeSpan timeout);
 }
 
 /// <summary>Static Zalo.Net operations (session login, text send) behind a fakeable seam.</summary>
@@ -65,6 +71,8 @@ internal interface IZaloSessionApi
 internal sealed class ZaloClientFactory : IZaloClientFactory
 {
     public IZaloClient Create(IWebProxy? proxy) => new ZaloWebClient(proxy);
+
+    public void LimitSilence(IZaloClient client, TimeSpan timeout) => ((ZaloWebClient)client).SilenceTimeout = timeout;
 }
 
 internal sealed class ZaloSessionApi : IZaloSessionApi
