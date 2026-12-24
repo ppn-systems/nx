@@ -16,6 +16,7 @@
 1. `push_device` holds a push token per phone or computer: an identifier of a person's device. Sign-out, a lost session, a refused token and the trim to the newest devices only set `invalidated_at` (`PushSql.cs`, eight statements). Only the erasure of a member deletes rows (`DataSubjectSql.Erasure.cs`).
 2. Nothing reads an invalidated row. A device that registers again with the same token goes through `UpsertDevice`, which revives the row by its token or inserts a new one.
 3. So each reinstall and each new token of a phone leaves a row with a token for as long as the organization exists.
+4. From the review of PR 754: `docs/pdp-compliance.md`, section "Connector commands", says "Other commands hold provider thread and message ids". That is wrong for a sign-in (`ZaloLoginCommandHandler`).
 
 ## Decided
 
@@ -23,6 +24,7 @@
 - One step of its own next to the other records, in batches, with the legal hold enforced in the statement as in its neighbours.
 - A row that is registered again while the step runs is kept: the row is judged as it is when it is locked.
 - An active row is never deleted here, however old it is.
+- The sentence of finding 4 becomes: "A sign-in holds the QR image while it waits and then the linked account's display name; seen, recall and history loading hold provider thread and message ids." Read the handlers once more before you write it.
 
 ## Definition of done
 
@@ -32,7 +34,7 @@
 - [ ] The pass runs the step in batches, and a failure in it does not stop the other steps.
 - [ ] The count is in the log line of the pass and in the result, like the other steps.
 - [ ] The statement uses an index or reads only the organization's own rows once per pass; say which, with the plan. No migration unless the plan for 50,000 rows of one organization shows a need: then stop and report.
-- [ ] `docs/pdp-compliance.md` names the period.
+- [ ] `docs/pdp-compliance.md` names the period, and the sentence of finding 4 is corrected.
 
 ## Constraints
 
