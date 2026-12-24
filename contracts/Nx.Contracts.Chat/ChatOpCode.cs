@@ -231,6 +231,36 @@ public static class ChatOpCode
     /// <summary>Server reply to <see cref="ListPublicChannels"/>.</summary>
     public const ushort ListPublicChannelsReply = 0x20AD;
 
+    /// <summary>Client request creating a poll as a message.</summary>
+    public const ushort CreatePoll = 0x20B2;
+
+    /// <summary>Server reply to <see cref="CreatePoll"/>.</summary>
+    public const ushort CreatePollReply = 0x20B3;
+
+    /// <summary>Client request replacing or withdrawing the caller's vote.</summary>
+    public const ushort VotePoll = 0x20B4;
+
+    /// <summary>Server reply to <see cref="VotePoll"/>.</summary>
+    public const ushort VotePollReply = 0x20B5;
+
+    /// <summary>Client request closing a poll. Replies with <c>MutationResult</c>.</summary>
+    public const ushort ClosePoll = 0x20B6;
+
+    /// <summary>Client request reading the current state of held polls.</summary>
+    public const ushort GetPolls = 0x20B8;
+
+    /// <summary>Server reply to <see cref="GetPolls"/>.</summary>
+    public const ushort GetPollsReply = 0x20B9;
+
+    /// <summary>Client request listing who voted for an option.</summary>
+    public const ushort ListPollVoters = 0x20BA;
+
+    /// <summary>Server reply to <see cref="ListPollVoters"/>.</summary>
+    public const ushort ListPollVotersReply = 0x20BB;
+
+    /// <summary>Unsolicited server push of a poll's counts. An event below <c>0x2800</c>, beside the poll verbs.</summary>
+    public const ushort PollChangedEvent = 0x20BC;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 

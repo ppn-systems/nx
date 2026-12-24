@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
@@ -466,6 +467,12 @@ public sealed class MemberTargetValidationCharacterizationTests
 
     public sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
+        public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, MessageHiddenMembers hiddenFrom, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishOwnPollVoteAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, MessageId messageId, PollRecord poll, ulong excludeConnectionKey, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
         public List<(OrganizationId OrganizationId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];

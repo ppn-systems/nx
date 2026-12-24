@@ -45,6 +45,15 @@ internal sealed record ChatStores
     /// <summary>Gets the message reaction store.</summary>
     public required IMessageReactionStore Reactions { get; init; }
 
+    /// <summary>Gets the poll store; defaults to <see cref="Timeline"/> when it also implements the port, as a poll is written by the append.</summary>
+    public IPollStore Polls
+    {
+        get => _polls ?? this.Timeline as IPollStore ?? throw new InvalidOperationException("The timeline store does not implement IPollStore.");
+        init => _polls = value;
+    }
+
+    private readonly IPollStore? _polls;
+
     /// <summary>Gets the message search store.</summary>
     public required IMessageSearchStore Search { get; init; }
 

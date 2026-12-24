@@ -92,7 +92,7 @@ public sealed class OrganizationRenameMigrationIntegrationTests : IAsyncLifetime
         Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname ~ '(^|_)org(_|$)'").ConfigureAwait(true));
         Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND c.conname ~ '(^|_)org(_|$)'").ConfigureAwait(true));
         Assert.Equal(
-            52L, // includes announcement and announcement_receipt (migration 0042), omni_answered_wait and omni_care_count (migration 0038), omni_egress_proxy (migration 0036), omni_change_counter and omni_message_change (migration 0033), omni_channel_friend_request (migration 0026), omni_conversation_marker and omni_conversation_marker_push (migration 0027), omni_message_mention (migration 0029)
+            54L, // includes poll and poll_vote (migration 0049), announcement and announcement_receipt (migration 0042), omni_answered_wait and omni_care_count (migration 0038), omni_egress_proxy (migration 0036), omni_change_counter and omni_message_change (migration 0033), omni_channel_friend_request (migration 0026), omni_conversation_marker and omni_conversation_marker_push (migration 0027), omni_message_mention (migration 0029)
             await this.ScalarAsync("SELECT count(*) FROM pg_policies WHERE policyname LIKE 'nx\\_%\\_organization\\_isolation'").ConfigureAwait(true));
         Assert.Equal(
             2L,

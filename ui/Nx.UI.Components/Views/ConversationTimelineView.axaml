@@ -5,7 +5,8 @@
              xmlns:dock="clr-namespace:Nx.UI.Components.Views.Composer"
              x:Class="Nx.UI.Components.Views.ConversationTimelineView"
              x:DataType="vm:WorkspaceViewModel"
-             Background="{DynamicResource Nx.Surface}">
+             Background="{DynamicResource Nx.Surface}"
+             DragDrop.AllowDrop="True">
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
         <parts:TimelineHeaderView x:Name="Header" Grid.Row="0" />
         <parts:TimelineBannersView Grid.Row="1" />
@@ -13,5 +14,27 @@
         <parts:InboxErrorStripView Grid.Row="3" />
         <dock:ComposerView Grid.Row="4" />
         <parts:MessageDialogsView Grid.RowSpan="5" ZIndex="50" />
+        <!-- Shown while dragged files would be attached; it takes no pointer input. -->
+        <Border x:Name="DropHint"
+                Grid.RowSpan="5"
+                ZIndex="60"
+                IsVisible="False"
+                IsHitTestVisible="False"
+                Background="{DynamicResource Nx.BackdropScrim}">
+            <Border HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Margin="16"
+                    Padding="20,14"
+                    CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                    Background="{DynamicResource Nx.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Nx.Accent}"
+                    BorderThickness="2">
+                <TextBlock x:Name="DropHintText"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Border>
+        </Border>
     </Grid>
 </UserControl>

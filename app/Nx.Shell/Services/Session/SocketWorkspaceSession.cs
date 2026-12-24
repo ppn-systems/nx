@@ -53,6 +53,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
     private readonly ReactionSessionService _reactions;
+    private readonly PollSessionService _polls;
     private readonly ChannelRecallSessionService _channelRecall;
     private readonly ConversationMarkerSessionService _markers;
     private readonly ChannelAccountRegistry _channelAccounts;
@@ -87,6 +88,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket.ChannelMessages, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket.Messages, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
+        _polls = new PollSessionService(
+            socket.Polls,
+            _store,
+            _loc,
+            this,
+            message => this.MessageReceived?.Invoke(message),
+            (roomId, messageId, poll) => this.PollChanged?.Invoke(roomId, messageId, poll));
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
         _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time);
@@ -314,6 +322,34 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />
+    public event Action<Guid, Guid, PollItem>? PollChanged;
+
+    /// <inheritdoc />
+    public Task<OpStatus> CreatePollAsync(Guid roomId, Guid clientMessageId, NewPoll poll, CancellationToken ct = default)
+        => _polls.CreateAsync(roomId, clientMessageId, poll, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> VotePollAsync(Guid roomId, Guid messageId, int optionMask, CancellationToken ct = default)
+        => _polls.VoteAsync(roomId, messageId, optionMask, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> ClosePollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+        => _polls.CloseAsync(roomId, messageId, ct);
+
+    /// <inheritdoc />
+    public Task RefreshPollsAsync(Guid roomId, IReadOnlyList<Guid> messageIds, CancellationToken ct = default)
+        => _polls.RefreshAsync(roomId, messageIds, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, IReadOnlyList<PollVoterItem> Voters, bool HasMore)> ListPollVotersAsync(
+        Guid roomId,
+        Guid messageId,
+        int optionIndex,
+        Guid afterMemberId,
+        CancellationToken ct = default)
+        => _polls.ListVotersAsync(roomId, messageId, optionIndex, afterMemberId, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
         => _channelRoomStore.Contains(roomId)
             ? _omnichannelRooms.MarkReadAsync(roomId, upToRoomSeq, ct)
@@ -412,6 +448,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             _subscriptions[i].Dispose();
         }
 
+        _polls.Dispose();
         _roomList.Dispose();
         _hiddenHistory.Dispose();
         this.Presence.Dispose();

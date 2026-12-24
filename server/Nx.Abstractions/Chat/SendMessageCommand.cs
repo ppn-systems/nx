@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat;
@@ -32,4 +33,7 @@ public sealed record SendMessageCommand
 
     /// <summary>Optional committed S3 attachment object identifier.</summary>
     public StorageObjectId? AttachmentObjectId { get; init; }
+
+    /// <summary>The validated poll the body asks, or <see langword="null"/> for an ordinary message.</summary>
+    public PollDraft? Poll { get; init; }
 }

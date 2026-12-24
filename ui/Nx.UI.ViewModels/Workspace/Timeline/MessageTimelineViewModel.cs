@@ -15,6 +15,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -50,6 +51,10 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // Short, so that a computer that slept or a clock that moved is noticed; armed only while something can end.
     private static readonly TimeSpan s_expiryCheck = TimeSpan.FromSeconds(5);
     private readonly DeadlineTimer _expiry;
+
+    // The next end time of an open poll on screen: its row is built again then, to stop offering the vote.
+    private readonly DeadlineTimer _pollEnds;
+    private DateTimeOffset? _nextPollEnd;
     private bool _droppingEnded;
 
     internal MessageTimelineViewModel(
@@ -156,6 +161,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         room.RestrictedRoomShown += this.EndEditOfRoom;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
         _expiry = new DeadlineTimer(_time, _dispatcher.Post, this.NextEnd, this.DropEnded, s_expiryCheck);
+        _pollEnds = new DeadlineTimer(_time, _dispatcher.Post, () => _nextPollEnd, this.ShowEndedPolls, s_expiryCheck);
+        _session.PollChanged += this.OnPollChanged;
         _cache.NextEndChanged += _expiry.Rearm;
         this.InChatSearch.ResultsChanged += _expiry.Rearm;
     }
@@ -192,7 +199,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     public void Dispose()
     {
         _disposed = true;
+        _session.PollChanged -= this.OnPollChanged;
         _expiry.Dispose();
+        _pollEnds.Dispose();
         _operations.Dispose();
         this.ReadMarker.Dispose();
         this.History.Dispose();
@@ -257,6 +266,52 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     }
 
     // The one place that writes the rows: a rebuild asked for a room that is not open changes nothing.
+    // A poll of a message that is not held is dropped: the read that brings the message brings its poll.
+    private void OnPollChanged(Guid roomId, Guid messageId, PollItem poll)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed
+                && _cache.UpdateMessagePoll(roomId, messageId, poll)
+                && _room.ActiveRoomId == roomId
+                && _cache.FindRoom(roomId) is { } open)
+            {
+                this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+            }
+        });
+
+    // Asks for the state of the newest polls held, and builds the rows again for what can be done with them now.
+    internal Task RefreshShownPollsAsync()
+    {
+        Guid roomId = _room.ActiveRoomId;
+        if (!_cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) || messages is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        List<Guid> ids = [.. messages.Where(static m => m.Poll is not null && !m.IsKept).TakeLast(ComposerLimits.MaxPollsPerRead).Select(static m => m.MessageId)];
+        return ids.Count == 0 ? Task.CompletedTask : _operations.RefreshPollsAsync(roomId, ids);
+    }
+
+    /// <summary>The connection was lost: the shown polls can only be looked at now.</summary>
+    internal void ShowPollsOffline()
+    {
+        if (_cache.TryGetRoomMessages(_room.ActiveRoomId, out List<ChatMessageItem>? messages)
+            && messages is not null
+            && messages.Exists(static m => m.Poll is not null)
+            && _cache.FindRoom(_room.ActiveRoomId) is { } open)
+        {
+            this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+        }
+    }
+
+    private void ShowEndedPolls()
+    {
+        if (_nextPollEnd is { } end && end <= _time.GetUtcNow() && _cache.FindRoom(_room.ActiveRoomId) is { } open)
+        {
+            this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+        }
+    }
+
     internal void RebuildTimeline(ConversationRoomItem room)
     {
         // Also the check at the next activity, when the timer has not fired yet.
@@ -279,10 +334,16 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         bool isSameRoom = _entriesRoomId == room.RoomId;
         IReadOnlyList<ChatMessageItem> seen = _room.Presence.ApplySeen(room, messages);
         this.MessageDetails.Follow(seen);
+        if (!isSameRoom)
+        {
+            _rowActions.DropPollVoters();
+        }
+
+        TimelineProjectionContext context = this.CreateProjectionContext(room);
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
             seen,
-            this.CreateProjectionContext(room),
+            context,
             isSameRoom ? this.TimelineEntries : []);
 
         if (isSameRoom)
@@ -294,6 +355,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _entriesRoomId = room.RoomId;
             this.TimelineEntries.ReplaceAll(entries);
         }
+
+        _nextPollEnd = messages.Min(m => m.Poll is { ClosedAtUtc: null, ClosesAtUtc: { } end } && end > context.NowUtc ? end : (DateTimeOffset?)null);
+        _pollEnds.Rearm();
 
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
         _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
@@ -310,6 +374,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         return new TimelineProjectionContext
         {
             NowUtc = _time.GetUtcNow(),
+            IsOnline = _session is not ISessionConnectionWorkspaceSession connection
+                || connection.ConnectionState == WorkspaceConnectionState.Connected,
+            IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             Loc = _loc,
             Labels = _rowLabels,
             Actions = _rowActions,

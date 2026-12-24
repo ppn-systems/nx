@@ -30,6 +30,7 @@ internal static class ChatComposition
             Pins = new PostgresMessagePinStore(dataSource),
             Mutations = new PostgresMessageMutationStore(dataSource),
             Reactions = new PostgresMessageReactionStore(dataSource),
+            Polls = new PostgresPollStore(dataSource),
             Search = new PostgresMessageSearchStore(dataSource),
             Board = new PostgresRoomBoardStore(dataSource),
             DirectMessagePolicy = new PostgresDirectMessagePolicyStore(dataSource),
@@ -68,6 +69,7 @@ internal static class ChatComposition
         RoomPresenceService roomPresence = new(stores.Rooms, stores.RoomAccess, presence);
         RoomMessageActionService messageActions = new(stores.RoomAccess, stores.Mutations, realtime, time, logger);
         RoomReactionService reactions = new(stores.RoomAccess, stores.Reactions, realtime, time, logger);
+        RoomPollService polls = new(messaging, stores.RoomAccess, stores.Polls, realtime, realtime, time, logger);
         return new ChatServices
         {
             RoomBinder = binder,
@@ -85,6 +87,7 @@ internal static class ChatComposition
             Presence = roomPresence,
             MessageActions = messageActions,
             Reactions = reactions,
+            Polls = polls,
         };
     }
 }

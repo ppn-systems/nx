@@ -123,6 +123,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
                 MessageActions = Substitute.For<IRoomMessageActionService>(),
                 Reactions = Substitute.For<IRoomReactionService>(),
                 Administration = Substitute.For<IRoomAdministrationService>(),
+                Polls = Substitute.For<IRoomPollService>(),
             },
             omnichannelFactory: _ => this._omnichannel);
 

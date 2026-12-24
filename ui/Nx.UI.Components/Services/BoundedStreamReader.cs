@@ -7,10 +7,10 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.Shell.Platform;
+namespace Nx.UI.Components.Services;
 
-/// <summary>Reads a picked file with a hard size limit that does not depend on the size the platform reports.</summary>
-internal static class FilePickerReader
+/// <summary>Reads a file with a hard size limit that does not depend on the size the platform reports.</summary>
+public static class BoundedStreamReader
 {
     private const int ChunkBytes = 81920;
 
@@ -20,6 +20,7 @@ internal static class FilePickerReader
     /// </summary>
     public static async Task<byte[]?> ReadAsync(Stream source, ulong? expectedSize, long limit, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(source);
         List<ReadOnlyMemory<byte>> parts = [];
         long total = 0;
         int next = expectedSize is { } expected && expected > 0 && expected <= (ulong)limit ? (int)expected : ChunkBytes;

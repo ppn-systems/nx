@@ -12,6 +12,7 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -229,8 +230,117 @@ public sealed class DialogConversationTests
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             await vm.MessageComposer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            await AssertSentOnceToAsync(session, s_groupA).ConfigureAwait(true);
+            _ = await session.Received(1).CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.ReceivedWithAnyArgs(1).CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
+            _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         });
+
+    [Fact]
+    public Task Poll_ForARoomThatLeftTheList_MakesNothingAndStaysOpen()
+        => RunAsync(s_groupA, async (vm, session) =>
+        {
+            CreatePollModalViewModel poll = FilledPoll(vm);
+            await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
+            session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
+
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.DidNotReceiveWithAnyArgs().CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
+            Assert.True(poll.IsOpen);
+            Assert.Equal(vm.L.PollCreateFailed, poll.ErrorText);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Poll_RefusedOrUnanswered_StaysOpen_AndARetryKeepsTheClientMessageId(bool unanswered)
+        => RunAsync(s_groupA, async (vm, session) =>
+        {
+            List<Guid> ids = [];
+            _ = session.CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).Returns(call =>
+            {
+                ids.Add(call.ArgAt<Guid>(1));
+                return ids.Count > 1 ? Task.FromResult(OpStatus.Ok)
+                    : unanswered ? Task.FromException<OpStatus>(new TimeoutException())
+                    : Task.FromResult(OpStatus.Conflict);
+            });
+            CreatePollModalViewModel poll = FilledPoll(vm);
+
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.True(poll.IsOpen);
+            Assert.Equal(vm.L.PollCreateFailed, poll.ErrorText);
+            Assert.Equal("Giờ nào?", poll.Question);
+
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.False(poll.IsOpen);
+            Assert.Equal(2, ids.Count);
+            Assert.Equal(ids[0], ids[1]);
+
+            // The next opening is another poll.
+            _ = FilledPoll(vm);
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.NotEqual(ids[0], ids[2]);
+        });
+
+    [Theory]
+    [InlineData("question")]
+    [InlineData("option")]
+    [InlineData("multiple")]
+    [InlineData("anonymous")]
+    [InlineData("end")]
+    public Task Poll_EditedAfterAnUnansweredSend_IsSentUnderANewClientMessageId(string edited)
+        => RunAsync(s_groupA, async (vm, session) =>
+        {
+            List<Guid> ids = [];
+            _ = session.CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).Returns(call =>
+            {
+                ids.Add(call.ArgAt<Guid>(1));
+                return Task.FromException<OpStatus>(new TimeoutException());
+            });
+            CreatePollModalViewModel poll = FilledPoll(vm);
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+            switch (edited)
+            {
+                case "question": poll.Question = "Ngày nào?"; break;
+                case "option": poll.Options[1].Text = "Tối"; break;
+                case "multiple": poll.IsMultiple = true; break;
+                case "anonymous": poll.IsAnonymous = true; break;
+                default: poll.SelectedEndIndex = 1; break;
+            }
+
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.NotEqual(ids[0], ids[1]);
+            Assert.Equal(ids[1], ids[2]);
+        });
+
+    [Fact]
+    public Task Poll_AForcedDialogOverACustomerConversation_MakesNothing()
+        => RunAsync(s_customerA, async (vm, session) =>
+        {
+            vm.MessageComposer.PollModal.Open();
+            CreatePollModalViewModel poll = vm.MessageComposer.PollModal;
+            poll.Question = "Giờ nào?";
+            poll.Options[0].Text = "Sáng";
+            poll.Options[1].Text = "Chiều";
+
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.DidNotReceiveWithAnyArgs().CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
+        });
+
+    private static CreatePollModalViewModel FilledPoll(WorkspaceViewModel vm)
+    {
+        vm.MessageComposer.OpenCreatePollCommand.Execute(null);
+        CreatePollModalViewModel poll = vm.MessageComposer.PollModal;
+        poll.Question = "Giờ nào?";
+        poll.Options[0].Text = "Sáng";
+        poll.Options[1].Text = "Chiều";
+        return poll;
+    }
 
     [Fact]
     public Task ContactCard_OpenedAsAnInternalNote_StaysOneWhenAnotherConversationIsShown()
@@ -337,26 +447,6 @@ public sealed class DialogConversationTests
             await reloading.ConfigureAwait(true);
 
             Assert.Same(shown, Assert.Single(vm.Room.Board.Items));
-        });
-
-    [Fact]
-    public Task Poll_WithPlaceholdersForAConversationNotOnScreen_IsKeptAsItsDraftAndSaysSo()
-        => RunAsync(s_customerA, async (vm, session) =>
-        {
-            LocalizationService loc = vm.L;
-            vm.MessageComposer.PollModal.Open();
-            vm.MessageComposer.PollModal.Question = "{{contact.name}} chọn giờ nào?";
-            vm.MessageComposer.PollModal.Options[0].Text = "Sáng";
-            vm.MessageComposer.PollModal.Options[1].Text = "Chiều";
-
-            await vm.SelectRoomAsync(s_customerB).ConfigureAwait(true);
-            await vm.MessageComposer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-            _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
-            Assert.Equal(loc.ActionFailedNotice, vm.ActionBanner.Text);
-            Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
-            await vm.SelectRoomAsync(s_customerA).ConfigureAwait(true);
-            Assert.Contains("{{contact.name}} chọn giờ nào?", vm.MessageComposer.ComposerText, StringComparison.Ordinal);
         });
 
     [Fact]

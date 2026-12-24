@@ -13,18 +13,19 @@ using Nx.Domain.Identifiers;
 namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>
-/// Completes the snapshot of a changed message inside the batch of the write: its reaction chips, its mentions and the members
-/// who may not see it. The row snapshot of a write carries none of the three, and a client replaces its row with what is pushed.
+/// Completes the snapshot of a changed message inside the batch of the write: its reaction chips, its mentions, its poll and the members
+/// who may not see it. The row snapshot of a write carries none of the four, and a client replaces its row with what is pushed.
 /// </summary>
 internal static class ChangedMessageReader
 {
-    /// <summary>Appends the three statements to <paramref name="batch"/>, after the write that returns the message row.</summary>
+    /// <summary>Appends the four statements to <paramref name="batch"/>, after the write that returns the message row.</summary>
     internal static void AddCommands(NpgsqlBatch batch, OrganizationId organizationId, RoomId roomId, MessageId messageId)
     {
         ArgumentNullException.ThrowIfNull(batch);
         _ = ReactionAggregateReader.AddNeutralAggregateCommand(batch, organizationId, roomId, messageId);
         Add(batch, MessageHydrationSql.ListMentionsOfMessage, organizationId, roomId, messageId);
         Add(batch, MessageHydrationSql.ListMembersWhoMayNotSeeMessage, organizationId, roomId, messageId);
+        batch.BatchCommands.Add(PollReader.CreateStateCommand(PollSql.ListStates, organizationId, [messageId.Value], MemberId.Empty));
     }
 
     /// <summary>
@@ -47,7 +48,14 @@ internal static class ChangedMessageReader
         _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
         List<MemberId> hidden = await ReadMemberIdsAsync(reader, ct).ConfigureAwait(false);
 
-        MessageRecord snapshot = ReactionAggregateReader.ApplyNeutral(message, chips) with { MentionIds = mentioned };
+        _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+        Dictionary<MessageId, PollRecord> polls = await PollReader.ReadAsync(reader, MemberId.Empty, ct).ConfigureAwait(false);
+
+        MessageRecord snapshot = ReactionAggregateReader.ApplyNeutral(message, chips) with
+        {
+            MentionIds = mentioned,
+            Poll = polls.GetValueOrDefault(message.Id),
+        };
         return (snapshot, hidden.Count == 0 ? MessageHiddenMembers.Nobody : new MessageHiddenMembers(hidden));
     }
 

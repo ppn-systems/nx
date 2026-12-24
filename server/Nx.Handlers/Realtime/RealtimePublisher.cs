@@ -108,6 +108,25 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         CancellationToken ct = default)
         => _chat.PublishRoomHistoryHiddenAsync(organizationId, memberId, roomId, excludeConnectionKey, ct);
 
+    public Task PublishPollChangedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MessageId messageId,
+        PollRecord poll,
+        MessageHiddenMembers hiddenFrom,
+        CancellationToken ct = default)
+        => _chat.PublishPollChangedAsync(organizationId, roomId, messageId, poll, hiddenFrom, ct);
+
+    public Task PublishOwnPollVoteAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        MessageId messageId,
+        PollRecord poll,
+        ulong excludeConnectionKey,
+        CancellationToken ct = default)
+        => _chat.PublishOwnPollVoteAsync(organizationId, memberId, roomId, messageId, poll, excludeConnectionKey, ct);
+
     public Task PublishConversationLabelsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,

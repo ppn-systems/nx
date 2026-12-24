@@ -17,8 +17,8 @@ using Nx.UI.ViewModels.Collections;
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
 /// <summary>
-/// The attachments waiting to be sent, kept per room: picking files and folders, pasting, screen captures, and the
-/// refusals of a customer channel. An add that ends late lands in the room in which it began.
+/// The attachments waiting to be sent, kept per room: picking files and folders, pasting, dropping, screen captures,
+/// and the refusals. An add that ends late lands in the room in which it began.
 /// </summary>
 public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
 {
@@ -34,9 +34,9 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
     private readonly Func<bool> _isComposerVisible;
     private readonly Func<ComposerMode> _openRoomMode;
 
-    private static readonly TimeSpan s_pasteOrderWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_addOrderWait = TimeSpan.FromSeconds(5);
 
-    private Task _lastPaste = Task.CompletedTask;
+    private Task _lastAdd = Task.CompletedTask;
     private Guid _trayRoomId;
     private ConversationRoomItem? _trayRoom;
     private int _pickerOpen;
@@ -121,12 +121,24 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
 
     /// <summary>
     /// Attempts to paste clipboard images or files into the pending attachments tray of the room open now.
-    /// Pastes are added in the order they were asked for. A clipboard that cannot be read adds nothing.
     /// </summary>
     /// <param name="isWanted">Asked before the media is read; <see langword="false"/> adds nothing.</param>
-    public async Task<bool> TryPasteMediaFromClipboardAsync(Func<Task<bool>>? isWanted = null)
+    public Task<bool> TryPasteMediaFromClipboardAsync(Func<Task<bool>>? isWanted = null)
+        => _clipboardMediaProvider is null
+            ? Task.FromResult(false)
+            : this.TryAttachAsync(_clipboardMediaProvider, isWanted);
+
+    /// <summary>
+    /// Adds what <paramref name="read"/> yields to the room open now: a paste or a drop. They are added in the order
+    /// they were asked for, and what is refused is said. A read that fails adds nothing.
+    /// </summary>
+    /// <param name="read">Reads the files; an <see cref="AttachmentBatch"/> also says what it refused.</param>
+    /// <param name="isWanted">Asked before the files are read; <see langword="false"/> adds nothing.</param>
+    /// <returns><see langword="true"/> when there was something to attach or to refuse.</returns>
+    public async Task<bool> TryAttachAsync(Func<Task<IReadOnlyList<PickedMediaFile>>> read, Func<Task<bool>>? isWanted = null)
     {
-        if (!_isComposerVisible() || _clipboardMediaProvider is null)
+        ArgumentNullException.ThrowIfNull(read);
+        if (!_isComposerVisible())
         {
             return false;
         }
@@ -140,36 +152,29 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
                 return false;
             }
 
-            // Only a paste that reads media takes a place in the order: a text paste must not let a later one pass.
-            Task previous = _lastPaste;
-            _lastPaste = done.Task;
+            // Only an add that reads files takes a place in the order: a text paste must not let a later one pass.
+            Task previous = _lastAdd;
+            _lastAdd = done.Task;
 
-            IReadOnlyList<PickedMediaFile> media = await _clipboardMediaProvider().ConfigureAwait(true);
+            IReadOnlyList<PickedMediaFile> media = await read().ConfigureAwait(true);
 
-            // An earlier paste that never answers must not hold back this one for ever.
+            // An earlier add that never answers must not hold back this one for ever.
             try
             {
-                await previous.WaitAsync(s_pasteOrderWait, _time).ConfigureAwait(true);
+                await previous.WaitAsync(s_addOrderWait, _time).ConfigureAwait(true);
             }
             catch (TimeoutException)
             {
                 // The earlier one is stuck; this one goes on without it.
             }
 
-            if (media.Count == 0)
+            AttachmentRefusals refused = media is AttachmentBatch batch ? batch.Refusals : AttachmentRefusals.None;
+            if (media.Count == 0 && refused == AttachmentRefusals.None)
             {
                 return false;
             }
 
-            this.StartAdding(origin);
-
-            for (int i = 0; i < media.Count; i++)
-            {
-                PickedMediaFile file = media[i];
-                bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-                this.StagePickedFile(origin, file, isImage);
-            }
-
+            this.StageFiles(origin, media, isImage: null, refused);
             return true;
         }
         catch (Exception ex) when (ex is IOException
@@ -180,7 +185,7 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
                                    or TimeoutException
                                    or System.Runtime.InteropServices.ExternalException)
         {
-            // A locked file or a picture that cannot be decoded: the text paste is the text box's and goes on.
+            // A clipboard that cannot be opened: the text paste is the text box's and goes on.
             return false;
         }
         finally
@@ -281,8 +286,7 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         PickedMediaFile? zip = await _filePickerService.PickFolderAsZipAsync(ct).ConfigureAwait(true);
         if (zip is not null)
         {
-            this.StartAdding(origin);
-            this.StagePickedFile(origin, zip, isImage: false);
+            this.StageFiles(origin, [zip], isImage: false);
         }
     }
 
@@ -307,8 +311,9 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         }
 
         this.StartAdding(origin);
-        if (file is not null && this.RefuseAttachment(room, file))
+        if (file is not null && this.RefusalKey(room, file) is { } refusal)
         {
+            this.ShowRefusals(room, [refusal]);
             return false;
         }
 
@@ -333,12 +338,7 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
             IReadOnlyList<PickedMediaFile> files = await pick(ct).ConfigureAwait(true);
             if (files.Count > 0)
             {
-                this.StartAdding(origin);
-            }
-
-            for (int i = 0; i < files.Count; i++)
-            {
-                this.StagePickedFile(origin, files[i], isImage);
+                this.StageFiles(origin, files, isImage);
             }
         }
         finally
@@ -351,14 +351,49 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
     private void StartAdding(AttachmentOrigin origin)
         => _omnichannel.ClearError(OmnichannelAction.Attachment, origin.RoomId);
 
-    private void StagePickedFile(AttachmentOrigin origin, PickedMediaFile file, bool isImage)
+    // Stages what may be staged; one text then covers everything that was refused. A null isImage goes by the type.
+    private void StageFiles(AttachmentOrigin origin, IReadOnlyList<PickedMediaFile> files, bool? isImage, AttachmentRefusals refused = AttachmentRefusals.None)
     {
-        if (this.FindAttachmentRoom(origin) is not { } room || this.RefuseAttachment(room, file))
+        this.StartAdding(origin);
+        if (this.FindAttachmentRoom(origin) is not { } room)
         {
             return;
         }
 
-        this.AddPendingAttachment(origin.RoomId, new PendingAttachmentItemViewModel(ComposerAttachmentPolicy.CreatePreview(file, isImage), file, this.RemovePendingAttachment));
+        List<string> refusals = [];
+        if (refused.HasFlag(AttachmentRefusals.TooLarge))
+        {
+            refusals.Add(room.Section == WorkspaceSection.Omnichannel ? "ComposerAttachmentTooLarge" : "AttachmentTooLarge");
+        }
+
+        if (refused.HasFlag(AttachmentRefusals.Folder))
+        {
+            refusals.Add("AttachmentFolderNotSupported");
+        }
+
+        if (refused.HasFlag(AttachmentRefusals.Unreadable))
+        {
+            refusals.Add("AttachmentUnreadable");
+        }
+
+        for (int i = 0; i < files.Count; i++)
+        {
+            PickedMediaFile file = files[i];
+            if (this.RefusalKey(room, file) is { } refusal)
+            {
+                if (!refusals.Contains(refusal))
+                {
+                    refusals.Add(refusal);
+                }
+
+                continue;
+            }
+
+            bool asImage = isImage ?? file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+            this.AddPendingAttachment(origin.RoomId, new PendingAttachmentItemViewModel(ComposerAttachmentPolicy.CreatePreview(file, asImage), file, this.RemovePendingAttachment));
+        }
+
+        this.ShowRefusals(room, refusals);
     }
 
     // Taken when the member starts to add a file: the room, and how to tell later that it was left meanwhile.
@@ -375,23 +410,25 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
                 : _cache.FindRoom(origin.RoomId) ?? origin.Room;
 
     // The rules of the room the file goes to, which need not be the open one.
-    private bool RefuseAttachment(ConversationRoomItem room, PickedMediaFile file)
+    private string? RefusalKey(ConversationRoomItem room, PickedMediaFile file)
     {
         if (room.Section != WorkspaceSection.Omnichannel)
         {
-            return false;
+            return null;
         }
 
         ComposerMode mode = room.RoomId == _trayRoomId
             ? _openRoomMode()
             : (_draftStore.TryGet(room.RoomId, out RoomDraftState? draft) && draft is not null ? draft.Mode : ComposerMode.PublicReply);
-        if (ComposerAttachmentPolicy.RefusalKey(room.ExternalChannel, mode == ComposerMode.InternalNote, file) is not string refusal)
-        {
-            return false;
-        }
+        return ComposerAttachmentPolicy.RefusalKey(room.ExternalChannel, mode == ComposerMode.InternalNote, file);
+    }
 
-        _omnichannel.ShowError(OmnichannelAction.Attachment, room.RoomId, _loc.Get(refusal));
-        return true;
+    private void ShowRefusals(ConversationRoomItem room, List<string> keys)
+    {
+        if (keys.Count > 0)
+        {
+            _omnichannel.ShowError(OmnichannelAction.Attachment, room.RoomId, string.Join(' ', keys.ConvertAll(_loc.Get)));
+        }
     }
 
     private void AddPendingAttachment(Guid roomId, PendingAttachmentItemViewModel item)
