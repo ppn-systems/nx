@@ -60,10 +60,14 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         _findRoom = findRoom;
         _bindPost = bindPost;
         this.Notice = new ActionNotice(localization);
+        this.Due = new ReminderTimeViewModel(time, localization);
     }
 
     /// <summary>Why the item was not stored.</summary>
     public ActionNotice Notice { get; }
+
+    /// <summary>Date and time of a reminder.</summary>
+    public ReminderTimeViewModel Due { get; }
 
     /// <summary>True while the modal is shown.</summary>
     [ObservableProperty]
@@ -96,6 +100,7 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
 
         _closeMobileTools();
         this.IsReminder = true;
+        this.Due.Preset();
         this.Title = string.Empty;
         this.Content = string.Empty;
         this.Notice.Clear();
@@ -157,7 +162,24 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         Nx.Contracts.Chat.Board.RoomBoardItemKind kind = this.IsReminder
             ? Contracts.Chat.Board.RoomBoardItemKind.Reminder
             : Contracts.Chat.Board.RoomBoardItemKind.Note;
-        DateTimeOffset? dueAt = this.IsReminder ? _time.GetUtcNow().AddHours(2) : null;
+        if (title.Length == 0)
+        {
+            this.Notice.Show(_loc.Get("BoardTitleRequired"));
+            return;
+        }
+
+        DateTimeOffset? dueAt = null;
+        if (this.IsReminder)
+        {
+            if (!this.Due.TryRead(out DateTimeOffset due, out string refusal))
+            {
+                this.Notice.Show(refusal);
+                return;
+            }
+
+            dueAt = due;
+        }
+
         int turn = this.Notice.Turn;
         (bool done, _) = await this.Notice
             .RunAsync(
@@ -186,7 +208,12 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
             .ConfigureAwait(true);
 
         // The announcement goes where the item went, whichever room is open now.
-        string summary = string.IsNullOrEmpty(title) ? content : (string.IsNullOrEmpty(content) ? title : $"{title} — {content}");
+        string summary = string.IsNullOrEmpty(content) ? title : $"{title} — {content}";
+        if (dueAt is { } at)
+        {
+            summary = _loc.Format("BoardReminderPostFormat", summary, ReminderTimeViewModel.Text(at, _time, _loc));
+        }
+
         await post(summary).ConfigureAwait(true);
     }
 }

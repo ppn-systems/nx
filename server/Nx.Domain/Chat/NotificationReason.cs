@@ -33,4 +33,7 @@ public enum NotificationReason : short
 
     /// <summary>The member was added to the assignees of a customer conversation by somebody else or by the system.</summary>
     ConversationAssigned = 8,
+
+    /// <summary>The time of a reminder on the board of a room the member is in came.</summary>
+    ReminderDue = 9,
 }

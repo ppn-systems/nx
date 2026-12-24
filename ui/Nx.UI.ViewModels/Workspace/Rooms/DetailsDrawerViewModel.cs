@@ -46,6 +46,9 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
         _setMobileDetailsOpen = setMobileDetailsOpen;
     }
 
+    /// <summary>Raised each time the board pane is asked for.</summary>
+    internal event Action? BoardOpened;
+
     /// <summary>Active sub-pane inside the right details drawer.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOverview))]
@@ -233,6 +236,7 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     {
         _showPane();
         this.SubPane = DetailsSubPane.Board;
+        this.BoardOpened?.Invoke();
     }
 
     [RelayCommand]

@@ -42,7 +42,8 @@ public sealed class WorkspaceFactoryTests
             {
                 captures.Add(includeWindow);
                 return Task.CompletedTask;
-            });
+            },
+            static (_, _, _) => { });
         ShowcaseWorkspaceSession session = new(_time);
         WorkspaceViewModel workspace = factory.Create(session, new UserPreferences(), isCompactLayout: true);
         await using (workspace.ConfigureAwait(true))

@@ -143,8 +143,8 @@ public sealed class WireInputValidationTests
         (_, RoomBoardItemRecord? elsewhere) = await this.UpsertNoteAsync(alice, null, other).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Conflict, (await this.UpsertNoteAsync(alice, null, room).ConfigureAwait(true)).Status);
-        // A new id that the caller chose is a creation too.
-        Assert.Equal(OpStatus.Conflict, (await this.UpsertNoteAsync(alice, BoardItemId.NewVersion7(), room).ConfigureAwait(true)).Status);
+        // An id the caller chose names no stored item: it creates none.
+        Assert.Equal(OpStatus.NotFound, (await this.UpsertNoteAsync(alice, BoardItemId.NewVersion7(), room).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await this.UpsertNoteAsync(Ctx(_organization, bob), null, room).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await this.UpsertNoteAsync(alice, elsewhere!.Id, room).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Ok, (await this.UpsertNoteAsync(alice, first.Id, room).ConfigureAwait(true)).Status);

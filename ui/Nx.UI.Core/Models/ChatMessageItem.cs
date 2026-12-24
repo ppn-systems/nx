@@ -41,6 +41,9 @@ public sealed record ChatMessageItem
     /// <summary>Whether this is a server-generated system timeline event.</summary>
     public bool IsSystem { get; init; }
 
+    /// <summary>Whether this system event says that the time of a reminder on the room's board came: the one that notifies.</summary>
+    public bool IsDueReminder { get; init; }
+
     /// <summary>Whether this is an outbound message an agent sent through Nx; false for customer messages, internal notes and messages typed in the provider app.</summary>
     public bool IsAgentSent { get; init; }
 

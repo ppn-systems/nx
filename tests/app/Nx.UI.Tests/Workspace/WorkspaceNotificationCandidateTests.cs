@@ -43,7 +43,8 @@ internal sealed class NotifyLevelWorkspaceHarness
             new LocalizationService(),
             new InMemoryFilePickerService(),
             this.Time,
-            onIncomingNotificationCandidate: (room, _, _) => this.Candidates.Add(room));
+            onIncomingNotificationCandidate: (room, _, _) => this.Candidates.Add(room),
+            onDueReminderCandidate: (room, _) => this.DueCandidates.Add(room));
     }
 
     public FakeTimeProvider Time { get; }
@@ -53,6 +54,8 @@ internal sealed class NotifyLevelWorkspaceHarness
     public WorkspaceViewModel Vm { get; }
 
     public List<Guid> Candidates { get; } = [];
+
+    public List<Guid> DueCandidates { get; } = [];
 
     public static ConversationRoomItem Room(Guid id, ConversationKind kind, NotifyLevel level, int unread = 0, int mentions = 0) => new()
     {

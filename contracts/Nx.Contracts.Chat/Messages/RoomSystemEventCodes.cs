@@ -26,4 +26,7 @@ public static class RoomSystemEventCodes
 
     /// <summary>An organization administrator opened the room again.</summary>
     public const string AdministratorReopenedRoom = "admin.room_reopened";
+
+    /// <summary>The time of a reminder on the room's board came; the sender is the member who made it.</summary>
+    public const string ReminderDue = "reminder.due";
 }

@@ -2730,6 +2730,45 @@
   <data name="PublicGroupChoice" xml:space="preserve">
     <value>Public: anyone in the organization can find and join it</value>
   </data>
+  <data name="SystemEventReminderDue" xml:space="preserve">
+    <value>A reminder is due, see the board</value>
+  </data>
+  <data name="ToastReminderDueTitle" xml:space="preserve">
+    <value>A reminder is due</value>
+  </data>
+  <data name="BoardDueDateLabel" xml:space="preserve">
+    <value>Reminder date</value>
+  </data>
+  <data name="BoardDueTimeLabel" xml:space="preserve">
+    <value>Reminder time</value>
+  </data>
+  <data name="BoardReminderTimeRequired" xml:space="preserve">
+    <value>Choose a date and a time for the reminder.</value>
+  </data>
+  <data name="BoardReminderTimeSkipped" xml:space="preserve">
+    <value>This time does not exist on that day because the clocks change.</value>
+  </data>
+  <data name="BoardReminderTimePast" xml:space="preserve">
+    <value>That time has passed. Choose a later one.</value>
+  </data>
+  <data name="BoardTitleRequired" xml:space="preserve">
+    <value>Enter a title.</value>
+  </data>
+  <data name="BoardDueFormat" xml:space="preserve">
+    <value>{0:HH:mm dd/MM/yyyy}</value>
+  </data>
+  <data name="BoardReminderPostFormat" xml:space="preserve">
+    <value>{0} (reminds at {1})</value>
+  </data>
+  <data name="BoardReminderPassed" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="BoardEditItemButton" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="BoardSaveItemButton" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
   <data name="RequiredPasswordTitle" xml:space="preserve">
     <value>Change your temporary password</value>
   </data>

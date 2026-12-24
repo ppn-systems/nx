@@ -98,6 +98,11 @@ internal sealed class RoomSessionEvents : IDisposable
 
             _timeline.Intake.AppendOrReplaceMessage(message.RoomId, message);
 
+            if (message.IsDueReminder && message.RoomId == _room.ActiveRoomId)
+            {
+                _ = _room.Board.ReloadStoredAsync(message.RoomId);
+            }
+
             // A room event says that somebody else changed who is in the room or who leads it.
             if (message.IsSystem && message.RoomId == _room.ActiveRoomId)
             {
