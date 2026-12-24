@@ -98,8 +98,8 @@ public static class AccountChecks
         });
     }
 
+    // An account with a live session is in use, even while nothing is being written for it.
     private static bool IsUnseen(MemberRow member, long beforeUnixMs)
-        // An account with a live session is in use, even while nothing is being written for it.
         => member.Status != MemberStatus.Disabled && member.ActiveSessionCount == 0
             && member.LastSeenAtUnixMs > 0 && member.LastSeenAtUnixMs < beforeUnixMs;
 
