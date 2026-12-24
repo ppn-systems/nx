@@ -67,14 +67,28 @@ rollback_target() {
 GATE_NOTES=""
 GATE_FAILURES=""
 
+# The service's own container while it is up or restarting. `ps -q` lists no one-off (`compose run`) container.
+running_container() { compose ps -q "$1"; }
+
+# The service's own container when it is stopped, only to name its state. `ps -a` also lists one-offs.
+stopped_container() {
+  local cid
+  while IFS= read -r cid; do
+    [ -n "$cid" ] || continue
+    [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.oneoff"}}' "$cid")" != True ] || continue
+    echo "$cid"
+    return
+  done < <(compose ps -a -q "$1")
+}
+
 # One "<container id> <RestartCount>" line per service container that is up or restarting.
 note_restarts() {
   local svc cid
   GATE_NOTES=""
   while IFS= read -r svc; do
     case "$svc" in *-init) continue ;; esac
-    # Without -a: `up -d` starts a stopped container again, and Docker then counts it from 0.
-    cid="$(compose ps -q "$svc")"
+    # Running only: `up -d` starts a stopped container again, and Docker then counts it from 0.
+    cid="$(running_container "$svc")"
     [ -n "$cid" ] || continue
     GATE_NOTES+="$cid $(docker inspect -f '{{.RestartCount}}' "$cid")"$'\n'
   done < <(compose config --services)
@@ -94,12 +108,17 @@ restarts_since_note() {
 
 # healthy <host port>: one probe. Fills GATE_FAILURES with one line per failed service; no value of .env.
 healthy() {
-  local port="$1" svc cid state count restarts health probe
+  local port="$1" services svc cid state count restarts health probe
   GATE_FAILURES=""
+  if ! services="$(compose config --services)" || [ -z "$services" ]; then
+    services=""
+    GATE_FAILURES+="compose: the services of the project could not be listed"$'\n'
+  fi
   while IFS= read -r svc; do
     # One-shot init containers exit by design.
-    case "$svc" in *-init) continue ;; esac
-    cid="$(compose ps -a -q "$svc")"
+    case "$svc" in ''|*-init) continue ;; esac
+    cid="$(running_container "$svc")"
+    [ -n "$cid" ] || cid="$(stopped_container "$svc")"
     if [ -z "$cid" ]; then
       GATE_FAILURES+="$svc: no container"$'\n'
       continue
@@ -114,7 +133,7 @@ healthy() {
     if [ "$state" != running ] || [ "$restarts" != 0 ] || { [ "$health" != none ] && [ "$health" != healthy ]; }; then
       GATE_FAILURES+="$svc: state=${state:-unknown} restarts since the deploy=$restarts health=${health:-unknown}"$'\n'
     fi
-  done < <(compose config --services)
+  done <<<"$services"
   # One container asks the sidecar and opens the host port. The port gets a bare TCP connection that is
   # closed at once: no request, so the host logs nothing.
   probe="$(docker run --rm --network nx_default --entrypoint sh curlimages/curl:8.11.1 -c '

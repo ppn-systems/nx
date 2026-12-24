@@ -46,9 +46,13 @@ case "$1" in
   volume) [ -f "$STUB_LOG_DIR/volumes.txt" ] && cat "$STUB_LOG_DIR/volumes.txt"; exit 0 ;;
   inspect)
     cid="$4"
+    # As docker does: two ids in one argument name no object.
+    case "$cid" in *$'\n'*) exit 1 ;; esac
     case "$3" in
+      *compose.oneoff*) case "$cid" in cid-oneoff-*) echo True ;; *) echo False ;; esac ;;
       *State.Status*)
         if [ "$scenario" = state_exited ] && [ "$cid" != cid-postgres ]; then echo exited
+        elif [ "$scenario" = stopped_with_oneoff ] && [ "$cid" = cid-host ]; then echo exited
         elif [ "$scenario" = dies_at_third_probe ] && [ "$probes" -ge 2 ] && [ "${cid#cid-host}" != "$cid" ]; then echo restarting
         else echo running; fi ;;
       *RestartCount*)
@@ -81,19 +85,33 @@ case "$1" in
       *" run --rm --no-deps db-backup "*) [ "${STUB_BACKUP_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
       *" ps -q postgres"*) [ "${STUB_NO_POSTGRES:-0}" = 1 ] && exit 0; echo "cid-postgres"; exit 0 ;;
       *" up -d"*) echo $((ups + 1)) > "$phase_file"; rm -f "$STUB_LOG_DIR/probe.count"; exit 0 ;;
-      *" ps -q migrate-init"*) exit 0 ;;
+      *" ps -q migrate-init"*|*" ps -a -q migrate-init"*) exit 0 ;;
       *" ps -q "*|*" ps -a -q "*)
         svc="${!#}"
         # Without -a compose lists no stopped container.
         case "$*" in
           *" ps -q "*)
             [ "$scenario" = state_exited ] && [ "$svc" != postgres ] && exit 0
+            [ "$scenario" = stopped_with_oneoff ] && [ "$svc" = host ] && exit 0
+            [ "$scenario" = only_oneoff ] && [ "$svc" = host ] && exit 0
             [ "$scenario" = stopped_then_restarted ] && [ "$svc" = host ] && [ "$ups" = 0 ] && exit 0 ;;
         esac
         [ "$scenario" = no_container ] && [ "$svc" = host ] && exit 0
         [ "$scenario" = new_container_restarted ] && [ "$svc" = host ] && [ "$ups" -ge 1 ] && svc=host-new
+        # With -a compose also lists the one-off containers of a service, here before its own.
+        case "$*" in
+          *" ps -a -q "*)
+            case "$scenario:$svc" in
+              only_oneoff:host) echo cid-oneoff-host; exit 0 ;;
+              oneoff_running:*|stopped_with_oneoff:host) echo "cid-oneoff-$svc" ;;
+            esac ;;
+        esac
         echo "cid-$svc"; exit 0 ;;
-      *" config --services"*) printf 'migrate-init\npostgres\nhost\nsidecar\n'; exit 0 ;;
+      *" config --services"*)
+        [ "$scenario" = no_services ] && exit 0
+        printf 'migrate-init\npostgres\nhost\nsidecar\n'
+        [ "$scenario" = services_fail ] && exit 1
+        exit 0 ;;
       *) exit 0 ;;
     esac ;;
 esac
@@ -209,7 +227,7 @@ case_healthz_curl_fails() { rollback_case healthz_curl_fails healthz_curl_fails;
 
 case_init_service_exited_is_ignored() {
   local n=init_service_exited_is_ignored; new_case $n
-  # `ps -q migrate-init` prints nothing in the stub: the gate must skip *-init services.
+  # The stub lists no container for migrate-init, with or without -a: the gate must skip *-init services.
   run_deploy NX_GATE_ATTEMPTS=1 NX_GATE_ROW=1
   [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
   pass $n
@@ -676,6 +694,17 @@ case_reason_exited() { reason_case reason_exited state_exited '^host: state=exit
 case_reason_unhealthy() { reason_case reason_unhealthy health_unhealthy '^sidecar: state=running restarts since the deploy=0 health=unhealthy$'; }
 case_reason_no_container() { reason_case reason_no_container no_container '^host: no container$'; }
 case_reason_healthz() { reason_case reason_healthz healthz_curl_fails '^sidecar: GET /healthz did not answer$'; }
+
+# A `compose run` container that is up during the deploy fails nothing.
+case_running_oneoff_container_passes() {
+  local n=running_oneoff_container_passes; new_case $n; run_deploy STUB_SCENARIO=oneoff_running NX_GATE_ATTEMPTS=6
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  pass $n
+}
+case_reason_stopped_beside_oneoff() { reason_case reason_stopped_beside_oneoff stopped_with_oneoff '^host: state=exited restarts since the deploy=0 health=healthy$'; }
+case_reason_only_oneoff() { reason_case reason_only_oneoff only_oneoff '^host: no container$'; }
+case_reason_services_fail() { reason_case reason_services_fail services_fail '^compose: the services of the project could not be listed$'; }
+case_reason_no_services() { reason_case reason_no_services no_services '^compose: the services of the project could not be listed$'; }
 
 for fn in $(compgen -A function | grep '^case_'); do "$fn"; done
 
