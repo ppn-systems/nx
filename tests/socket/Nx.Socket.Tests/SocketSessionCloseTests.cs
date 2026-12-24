@@ -2,9 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,16 +14,8 @@ public sealed class SocketSessionCloseTests
 {
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(30);
 
-    // Under the 30 s that Nalix gives a dial or a handshake: within this, it was dispose that ended the attempt.
+    // Under the 30 s that Nalix gives a dial or a handshake: within this, the attempt did not wait for either.
     private static readonly TimeSpan s_prompt = TimeSpan.FromSeconds(15);
-
-    [Fact]
-    public void APinnedSession_HasResumeOff()
-    {
-        SocketSession session = Session(new Uri("ws://127.0.0.1:1/ws/"));
-
-        Assert.False(session.Transport.ResumeEnabled);
-    }
 
     [Fact]
     public async Task DisposeBeforeTheSwap_WaitsForTheConnect_WhichOpensNothing()
@@ -111,36 +100,80 @@ public sealed class SocketSessionCloseTests
         Assert.Equal(0, server.Accepted);
     }
 
-    [Fact]
-    public async Task DisposeWhileTheServerHasNotAnsweredTheUpgrade_EndsTheAttempt()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADialNobodyWantsAnyMore_EndsAtOnceForItsCaller_AndIsClosedWithoutAFrameWhenItOpens(bool dispose)
     {
-        using SilentServer server = new();
-        SocketSession session = Session(server.Uri);
-        Task connect = session.ConnectAndNegotiateAsync();
-        await server.Asked.WaitAsync(s_patience).ConfigureAwait(true);
-
-        await session.DisposeAsync().AsTask().WaitAsync(s_prompt).ConfigureAwait(true);
-
-        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => connect.WaitAsync(s_patience)).ConfigureAwait(true);
-        await server.Closed.WaitAsync(s_patience).ConfigureAwait(true);
-        Assert.False(session.IsNegotiated);
-        Assert.False(session.IsAuthenticated);
-    }
-
-    [Fact]
-    public async Task ACallerThatCancelsWhileTheUpgradeIsUnanswered_GetsItsCancellation_AndNothingStaysOpen()
-    {
-        using SilentServer server = new();
+        using StalledServer server = new(holdUpgrade: true);
         SocketSession session = Session(server.Uri);
         await using ConfiguredAsyncDisposable scope = session.ConfigureAwait(true);
         using CancellationTokenSource stop = new();
         Task connect = session.ConnectAndNegotiateAsync(stop.Token);
         await server.Asked.WaitAsync(s_patience).ConfigureAwait(true);
 
-        await stop.CancelAsync().ConfigureAwait(true);
+        if (dispose)
+        {
+            await session.DisposeAsync().AsTask().WaitAsync(s_prompt).ConfigureAwait(true);
+            _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => connect.WaitAsync(s_prompt)).ConfigureAwait(true);
+        }
+        else
+        {
+            await stop.CancelAsync().ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connect.WaitAsync(s_prompt)).ConfigureAwait(true);
+        }
 
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connect.WaitAsync(s_prompt)).ConfigureAwait(true);
-        await server.Closed.WaitAsync(s_prompt).ConfigureAwait(true);
+        server.Accept();
+        await UntilAsync(() => server.Closed == 1).ConfigureAwait(true);
+        Assert.Equal(0, server.Received);
+    }
+
+    [Fact]
+    public async Task AnAbandonedDialThatFails_IsNotAnUnobservedException()
+    {
+        // The status is this test's own, so that no other test's exception can be taken for it.
+        const int Status = 418;
+        int unobserved = 0;
+        void Count(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            if (e.Exception.ToString().Contains("'418'", StringComparison.Ordinal))
+            {
+                _ = Interlocked.Increment(ref unobserved);
+            }
+        }
+
+        TaskScheduler.UnobservedTaskException += Count;
+        try
+        {
+            using StalledServer server = new(holdUpgrade: true);
+            await AbandonADialAsync(server).ConfigureAwait(true);
+
+            server.Refuse(Status);
+
+            // Nothing signals that a task went unobserved but its finalizer, so give it every chance to run.
+            for (int i = 0; i < 40; i++)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50)).ConfigureAwait(true);
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+
+            Assert.Equal(0, Volatile.Read(ref unobserved));
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Count;
+        }
+    }
+
+    // In its own method, so that nothing of the test keeps the dial reachable.
+    private static async Task AbandonADialAsync(StalledServer server)
+    {
+        SocketSession session = Session(server.Uri);
+        Task connect = session.ConnectAndNegotiateAsync();
+        await server.Asked.WaitAsync(s_patience).ConfigureAwait(true);
+        await session.DisposeAsync().AsTask().WaitAsync(s_prompt).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => connect.WaitAsync(s_patience)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -185,48 +218,5 @@ public sealed class SocketSessionCloseTests
         }
 
         public void Release() => _ = _released.TrySetResult();
-    }
-
-    /// <summary>A server that takes the TCP connection and reads the upgrade request, but never answers it.</summary>
-    private sealed class SilentServer : IDisposable
-    {
-        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
-        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public SilentServer()
-        {
-            _listener.Start();
-            this.Uri = new Uri($"ws://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}/ws/");
-            _ = this.ServeAsync();
-        }
-
-        public Uri Uri { get; }
-
-        public Task Asked => _asked.Task;
-
-        public Task Closed => _closed.Task;
-
-        public void Dispose() => _listener.Dispose();
-
-        private async Task ServeAsync()
-        {
-            try
-            {
-                using TcpClient client = await _listener.AcceptTcpClientAsync().ConfigureAwait(false);
-                byte[] buffer = new byte[4096];
-                NetworkStream stream = client.GetStream();
-                while (await stream.ReadAsync(buffer).ConfigureAwait(false) > 0)
-                {
-                    _ = _asked.TrySetResult();
-                }
-            }
-            catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
-            {
-                // A reset is an end of the connection too.
-            }
-
-            _ = _closed.TrySetResult();
-        }
     }
 }

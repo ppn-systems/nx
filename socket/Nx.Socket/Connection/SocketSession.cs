@@ -4,8 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Net.WebSockets;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Exceptions;
@@ -237,8 +235,6 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     /// <summary>Test-only override of how long a connect waits for the answer to its hello.</summary>
     internal int HelloTimeoutMs { get; set; } = DefaultHelloTimeoutMs;
 
-    internal TransportOptions Transport => _transportOptions;
-
     private bool IsDisposed => _closing.IsCancellationRequested;
 
     /// <summary>Gets a value indicating whether <see cref="WireHello"/> succeeded on this session.</summary>
@@ -289,7 +285,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
             {
                 ct.ThrowIfCancellationRequested();
                 await this.ReachAsync(ConnectStage.Dialing).ConfigureAwait(false);
-                await DialAsync(_session, _host, _port, ct).ConfigureAwait(false);
+                await this.DialAsync(ct).ConfigureAwait(false);
                 await _session.HandshakeAsync(ct).ConfigureAwait(false);
 
                 // The handshake is done: the server holds the pinned key, whatever becomes of the hello.
@@ -341,26 +337,31 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     private Task ReachAsync(ConnectStage stage) => this.StageReached?.Invoke(stage) ?? Task.CompletedTask;
 
-    // Cancelling Nalix's ConnectAsync only stops the wait: the attempt goes on and can still open. Aborting its socket
-    // ends it, and the socket is there as soon as ConnectAsync has returned its task.
-    private static async Task DialAsync(WebSocketSession session, string host, ushort port, CancellationToken ct)
+    // Nalix has no way to end a dial: cancelling its ConnectAsync only stops the wait. A dial nobody wants any more is
+    // therefore taken out of the session, so that nothing waits for it or speaks on it, and closed in the background.
+    private async Task DialAsync(CancellationToken ct)
     {
-        Task connect = session.ConnectAsync(host, port, CancellationToken.None);
-        using CancellationTokenRegistration abort = ct.Register(
-            static socket => ((ClientWebSocket?)socket)?.Abort(),
-            DialingSocket(session));
+        WebSocketSession dialing = _session;
+        Task connect = dialing.ConnectAsync(_host, _port, CancellationToken.None);
         try
         {
-            await connect.ConfigureAwait(false);
+            await connect.WaitAsync(ct).ConfigureAwait(false);
         }
-        catch (NetworkException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            throw new OperationCanceledException(ct);
+            _ = this.ReplaceConnection();
+            _ = CloseAbandonedAsync(dialing, connect);
+            throw;
         }
     }
 
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_socket")]
-    private static extern ref ClientWebSocket? DialingSocket(WebSocketSession session);
+    // Nalix's DisposeAsync waits for the dial to end, so it also closes one that opens late. A dial that fails is
+    // observed here: nobody else is left to see it.
+    private static async Task CloseAbandonedAsync(WebSocketSession abandoned, Task connect)
+    {
+        await connect.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await abandoned.DisposeAsync().ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public event Action? RateLimitRejected;
@@ -540,6 +541,19 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     // The previous connection is closed for good before the next one opens; subscriptions move to the new one.
     private async Task RenewConnectionAsync()
     {
+        WebSocketSession previous = this.ReplaceConnection();
+        try
+        {
+            await previous.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // It is gone either way.
+        }
+    }
+
+    private WebSocketSession ReplaceConnection()
+    {
         WebSocketSession previous = _session;
         WebSocketSession next = new(_transportOptions, _webSocketOptions);
         lock (_subscriptionsLock)
@@ -551,14 +565,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
             }
         }
 
-        try
-        {
-            await previous.DisposeAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // It is gone either way.
-        }
+        return previous;
     }
 
     private async Task DisconnectCoreAsync()

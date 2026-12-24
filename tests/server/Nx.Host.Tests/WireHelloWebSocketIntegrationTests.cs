@@ -460,6 +460,36 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task SocketSession_ANewConnectDoesNotWaitForTheDialItsCallerGaveUp()
+    {
+        ConnectionHub hub = _runtime!.ConnectionHub;
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+        using HelloRelay relay = new(_wsUri, passed: int.MaxValue, holdFirst: true);
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = relay.Uri, ServerPublicKeyHex = _serverPublicKeyHex });
+        await using (session.ConfigureAwait(true))
+        {
+            int heard = 0;
+            using IDisposable subscription = session.Subscribe<TestPingReply>(_ => Interlocked.Increment(ref heard));
+            using CancellationTokenSource stop = new();
+            Task first = session.ConnectAndNegotiateAsync(stop.Token);
+            await relay.Asked.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            await stop.CancelAsync().ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(TimeSpan.FromSeconds(15))).ConfigureAwait(true);
+
+            // The first upgrade is still unanswered.
+            await PingAsync(session).WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
+            await UntilAsync(() => Volatile.Read(ref heard) == 1).ConfigureAwait(true);
+
+            relay.Release();
+            await relay.FirstClosed.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            Assert.Equal(0, relay.FirstSent);
+            Assert.True(session.IsNegotiated);
+        }
+
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+    }
+
     private static async Task PingAsync(SocketSession session)
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
@@ -493,10 +523,16 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly Uri _upstream;
         private readonly int _passed;
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _firstClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly bool _holdFirst;
         private int _sent;
+        private int _firstSent;
 
-        public HelloRelay(Uri upstream, int passed)
+        public HelloRelay(Uri upstream, int passed, bool holdFirst = false)
         {
+            _holdFirst = holdFirst;
             _upstream = upstream;
             _passed = passed;
             ushort port = AllocateFreeTcpPort();
@@ -512,6 +548,16 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
 
         public Task Held => _held.Task;
 
+        /// <summary>Gets a task that completes when the upgrade that is held has arrived.</summary>
+        public Task Asked => _asked.Task;
+
+        /// <summary>Gets a task that completes when the held connection, once answered, has ended.</summary>
+        public Task FirstClosed => _firstClosed.Task;
+
+        public int FirstSent => Volatile.Read(ref _firstSent);
+
+        public void Release() => _ = _release.TrySetResult();
+
         public Task Closed => _closed.Task;
 
         public void Dispose() => _listener.Close();
@@ -521,6 +567,12 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             try
             {
                 HttpListenerContext context = await _listener.GetContextAsync().ConfigureAwait(false);
+                if (_holdFirst)
+                {
+                    _ = this.ServeHeldAsync(context);
+                    context = await _listener.GetContextAsync().ConfigureAwait(false);
+                }
+
                 HttpListenerWebSocketContext accepted = await context.AcceptWebSocketAsync(subProtocol: null).ConfigureAwait(false);
                 using WebSocket client = accepted.WebSocket;
                 using ClientWebSocket server = new();
@@ -534,6 +586,29 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             }
 
             _ = _closed.TrySetResult();
+        }
+
+        // Answers only on Release, and passes nothing on: it counts what the client sends and waits for the close.
+        private async Task ServeHeldAsync(HttpListenerContext context)
+        {
+            _ = _asked.TrySetResult();
+            await _release.Task.ConfigureAwait(false);
+            HttpListenerWebSocketContext accepted = await context.AcceptWebSocketAsync(subProtocol: null).ConfigureAwait(false);
+            using WebSocket client = accepted.WebSocket;
+            byte[] buffer = new byte[64 * 1024];
+            try
+            {
+                while ((await client.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None).ConfigureAwait(false)).MessageType != WebSocketMessageType.Close)
+                {
+                    _ = Interlocked.Increment(ref _firstSent);
+                }
+            }
+            catch (WebSocketException)
+            {
+                // Dropped without a close frame: ended all the same.
+            }
+
+            _ = _firstClosed.TrySetResult();
         }
 
         private bool Pass()
