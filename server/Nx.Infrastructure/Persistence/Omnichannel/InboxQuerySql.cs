@@ -159,7 +159,7 @@ internal static class InboxQuerySql
 
     // Merge (all organization scoped). Lock order: conversations, then contacts, the order every writer that holds a
     // conversation and then touches its contact already has. Both statements lock in id order; tag writes do the same.
-    // $2 source roots.
+    // $2 survivor and source roots.
     internal const string LockConversationsForMerge = """
         SELECT id
         FROM omni_conversation
@@ -168,9 +168,10 @@ internal static class InboxQuerySql
         FOR NO KEY UPDATE;
         """;
 
-    // $2 source roots. Read after the contact locks: no conversation can join a locked contact any more.
-    internal const string ListConversationIdsOfContacts = """
-        SELECT id
+    // $2 survivor and source roots; the second column is true for a group. Read after the contact locks: no
+    // conversation can join a locked contact any more.
+    internal const string ListConversationsOfContacts = $"""
+        SELECT id, kind = {ChannelConversationKindGroup}
         FROM omni_conversation
         WHERE organization_id = $1 AND contact_id = ANY($2::uuid[]);
         """;

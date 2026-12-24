@@ -204,7 +204,7 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         [
             .. memberIds.Select(id =>
             {
-                ConversationRecord[] mine = [.. conversations.Where(c => c.AssigneeMemberIds.Contains(id))];
+                ConversationRecord[] mine = [.. conversations.Where(c => c.Kind == ChannelConversationKind.Direct && c.AssigneeMemberIds.Contains(id))];
                 return new AgentLoad(id, mine.Count(static c => c.WaitingSince is not null));
             }),
         ];

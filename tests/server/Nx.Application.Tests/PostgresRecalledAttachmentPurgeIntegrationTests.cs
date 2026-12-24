@@ -118,7 +118,7 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
 
         RetentionPassResult second = await service.PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
-        Assert.Equal(new RetentionPassResult(0, 0, 0, 0, 0, 0, 0, 0, 0, 0), second);
+        Assert.Equal(new RetentionPassResult(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), second);
         Assert.Equal(objects, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
         Assert.Equal(deletes, _inspector.DeletedKeys.Count);
     }

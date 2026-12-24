@@ -57,25 +57,7 @@ public sealed class MemberPermissionResolver : IMemberPermissionResolver
             .LoadMemberPermissionInputsAsync(member.OrganizationId, member.Id, ct)
             .ConfigureAwait(false);
 
-        return ComposeEffectivePermissions(member, inputs, _timeProvider.GetUtcNow());
-    }
-
-    /// <summary>
-    /// Pure, synchronous composition of <paramref name="member"/>'s effective permissions from already-read
-    /// <paramref name="inputs"/>: compiled assigned roles when there is at least one assignment, otherwise the member's
-    /// stored role summary fallback. Shared by <see cref="ResolveEffectivePermissionsAsync"/> and session resume.
-    /// </summary>
-    public static EffectivePermissionSet ComposeEffectivePermissions(
-        MemberRecord member,
-        MemberPermissionInputs inputs,
-        DateTimeOffset nowUtc)
-    {
-        ArgumentNullException.ThrowIfNull(member);
-        ArgumentNullException.ThrowIfNull(inputs);
-
-        return inputs.Assignments.Count > 0
-            ? EffectivePermissionSet.FromAssignedRoles(inputs.Assignments, inputs.Catalog, nowUtc)
-            : SystemRoleCatalog.CompileFallback(member.OrganizationId, member.Role, member.Capabilities);
+        return MemberPermissionComposer.Compose(member.OrganizationId, member.Role, member.Capabilities, inputs, _timeProvider.GetUtcNow());
     }
 
     /// <inheritdoc />

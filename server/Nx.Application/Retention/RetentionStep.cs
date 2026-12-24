@@ -12,6 +12,8 @@ internal enum RetentionStep
     AuditLog,
     Announcements,
     NotificationOutbox,
+    ConnectorCommands,
+    PushDevices,
     CareFigures,
     RecalledAttachments,
     UnusedProfilePictures,

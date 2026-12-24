@@ -431,4 +431,40 @@ internal static class RetentionSql
         USING victims v
         WHERE d.organization_id = $1::uuid AND d.id = v.id;
         """;
+
+    // Ages out connector commands in any state: a connector claims none that has expired. SKIP LOCKED keeps the purge from waiting for
+    // a connector or the Host; MATERIALIZED makes the locking select run once, so the batch never exceeds $3.
+    internal const string PurgeConnectorCommands = """
+        WITH victims AS MATERIALIZED (
+            SELECT k.id
+            FROM omni_connector_command k
+            WHERE k.organization_id = $1::uuid
+              AND k.expires_at < $2::timestamptz
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = k.organization_id AND o.legal_hold)
+            ORDER BY k.expires_at
+            LIMIT $3::integer
+            FOR UPDATE OF k SKIP LOCKED
+        )
+        DELETE FROM omni_connector_command d
+        USING victims v
+        WHERE d.organization_id = $1::uuid AND d.id = v.id;
+        """;
+
+    // Removes push registrations that ended; an active row has no invalidated_at and never matches. The locking select judges a row as
+    // it is when it locks it, so one that its device registered again stays; SKIP LOCKED leaves a row that is being registered to a
+    // later pass. No ORDER BY: every match goes, and LIMIT then stops the read at a full batch.
+    internal const string PurgeInvalidatedPushDevices = """
+        WITH victims AS MATERIALIZED (
+            SELECT p.id
+            FROM push_device p
+            WHERE p.organization_id = $1::uuid
+              AND p.invalidated_at < $2::timestamptz
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = p.organization_id AND o.legal_hold)
+            LIMIT $3::integer
+            FOR UPDATE OF p SKIP LOCKED
+        )
+        DELETE FROM push_device d
+        USING victims v
+        WHERE d.organization_id = $1::uuid AND d.id = v.id;
+        """;
 }

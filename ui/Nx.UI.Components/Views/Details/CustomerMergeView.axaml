@@ -6,7 +6,7 @@
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="8">
         <Button Command="{Binding CustomerInfo.OmnichannelMerge.OpenMergeCustomerCommand}"
-                IsVisible="{Binding CustomerInfo.CanEditCustomerInfo}"
+                IsVisible="{Binding CustomerInfo.CanMergeCustomer}"
                 AutomationProperties.Name="{Binding L.OmnichannelMergeCustomerButton}"
                 HorizontalAlignment="Center"
                 Padding="12,6"

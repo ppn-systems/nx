@@ -99,7 +99,7 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 2204,
         Level = LogLevel.Information,
-        Message = "Retention purge OrganizationId={OrganizationId}, Tombstoned={Tombstoned}, ObjectsQueued={ObjectsQueued}, ObjectsDeleted={ObjectsDeleted}, AuditDeleted={AuditDeleted}, SessionsDeleted={SessionsDeleted}, NotificationsDeleted={NotificationsDeleted}, CareFiguresDeleted={CareFiguresDeleted}.")]
+        Message = "Retention purge OrganizationId={OrganizationId}, Tombstoned={Tombstoned}, ObjectsQueued={ObjectsQueued}, ObjectsDeleted={ObjectsDeleted}, AuditDeleted={AuditDeleted}, SessionsDeleted={SessionsDeleted}, NotificationsDeleted={NotificationsDeleted}, CareFiguresDeleted={CareFiguresDeleted}, ConnectorCommandsDeleted={ConnectorCommandsDeleted}, PushDevicesDeleted={PushDevicesDeleted}.")]
     public static partial void RetentionPassCompleted(
         this ILogger logger,
         Guid organizationId,
@@ -109,7 +109,9 @@ internal static partial class Logging
         int auditDeleted,
         int sessionsDeleted,
         int notificationsDeleted,
-        int careFiguresDeleted);
+        int careFiguresDeleted,
+        int connectorCommandsDeleted,
+        int pushDevicesDeleted);
 
     [LoggerMessage(
         EventId = 2205,

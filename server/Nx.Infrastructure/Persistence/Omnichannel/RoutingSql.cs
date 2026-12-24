@@ -145,12 +145,13 @@ internal static class RoutingSql
         """;
 
     // Unreplied = waiting_since IS NOT NULL (the latest customer message is not answered yet), whatever the state.
+    // Single customers only: a group waits after any member writes. The kind stays in ON so an agent with none keeps a row.
     internal const string GetLoads = $"""
         SELECT m.member_id,
                (COUNT(c.id) FILTER (WHERE c.waiting_since IS NOT NULL))::int
         FROM unnest($2::uuid[]) AS m(member_id)
         LEFT JOIN omni_conversation AS c
-          ON c.organization_id = $1 AND c.assignee_member_ids @> ARRAY[m.member_id]
+          ON c.organization_id = $1 AND c.assignee_member_ids @> ARRAY[m.member_id] AND c.kind = {ChannelConversationKindDirect}
         GROUP BY m.member_id;
         """;
 

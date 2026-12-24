@@ -54,6 +54,9 @@ public sealed class InMemoryOmnichannelStore :
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ChannelAccountRecord> _accounts = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ConversationRecord> _conversations = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _contactNames = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _keptNames = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _contactNameOverrides = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid AccountId, string ProviderUserId), (Guid ContactId, string Name)> _identities = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), (string Phone, bool AgentSet)> _contactPhones = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId), List<ChannelMessageRecord>> _messages = [];
     private readonly Dictionary<Guid, IReadOnlyList<ChannelMention>> _mentions = [];
@@ -896,6 +899,17 @@ public sealed class InMemoryOmnichannelStore :
                 c.OrganizationId == organizationId
                 && c.ChannelAccountId == input.ChannelAccountId
                 && string.Equals(c.ProviderThreadId, input.ProviderThreadId, StringComparison.Ordinal));
+            bool hasName = !string.IsNullOrWhiteSpace(input.DisplayName);
+            (OrganizationId, Guid, string) identityKey = (organizationId, input.ChannelAccountId, input.ProviderUserId);
+            if (!_identities.TryGetValue(identityKey, out (Guid ContactId, string Name) identity))
+            {
+                // The thread id stands in for a customer's name on the first insert only; a group without a title stays unnamed.
+                string firstName = input.Kind == ChannelConversationKind.Direct && !hasName ? input.ProviderThreadId : input.DisplayName;
+                identity = (conversation?.ContactId ?? Guid.CreateVersion7(), firstName);
+                _identities[identityKey] = identity;
+                _ = _contactNames.TryAdd((organizationId, identity.ContactId), firstName);
+            }
+
             if (conversation is null)
             {
                 conversation = new ConversationRecord
@@ -903,7 +917,7 @@ public sealed class InMemoryOmnichannelStore :
                     OrganizationId = organizationId,
                     Id = Guid.CreateVersion7(),
                     ChannelAccountId = input.ChannelAccountId,
-                    ContactId = Guid.CreateVersion7(),
+                    ContactId = identity.ContactId,
                     ProviderThreadId = input.ProviderThreadId,
                     State = ConversationState.Open,
                     CreatedAt = input.SentAt,
@@ -911,7 +925,6 @@ public sealed class InMemoryOmnichannelStore :
                     Kind = input.Kind,
                 };
                 _conversations[(organizationId, conversation.Id)] = conversation;
-                _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
                 _messages[(organizationId, conversation.Id)] = [];
             }
 
@@ -960,9 +973,14 @@ public sealed class InMemoryOmnichannelStore :
                 return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Prepended, false, input.Kind, input.IsSelf));
             }
 
-            if (input.Kind == ChannelConversationKind.Group && !string.IsNullOrWhiteSpace(input.DisplayName))
+            if (input.Kind == ChannelConversationKind.Group && hasName)
             {
                 _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
+            }
+            else if (input.Kind == ChannelConversationKind.Direct && !input.IsSelf && hasName)
+            {
+                _identities[identityKey] = (identity.ContactId, input.DisplayName);
+                this.RenameContactFromCustomer(organizationId, conversation.ContactId, input.DisplayName);
             }
 
             _conversations[(organizationId, conversation.Id)] = conversation with
@@ -986,6 +1004,74 @@ public sealed class InMemoryOmnichannelStore :
             }
 
             return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf));
+        }
+    }
+
+    /// <summary>Test hook: the name of the identity of one provider user, or <see langword="null"/> when there is none.</summary>
+    public string? IdentityNameOf(OrganizationId organizationId, Guid channelAccountId, string providerUserId)
+    {
+        lock (_gate)
+        {
+            return _identities.TryGetValue((organizationId, channelAccountId, providerUserId), out (Guid ContactId, string Name) identity) ? identity.Name : null;
+        }
+    }
+
+    /// <summary>Records the agent-typed name of a contact, which wins over the provider's; <see langword="null"/> clears it.</summary>
+    public void SetContactNameOverride(OrganizationId organizationId, Guid contactId, string? name)
+    {
+        lock (_gate)
+        {
+            if (name is null)
+            {
+                // As the SQL does: without a provider name, the typed one stays on show.
+                if (_contactNameOverrides.Remove((organizationId, contactId), out string? typed)
+                    && _contactNames.GetValueOrDefault((organizationId, contactId), string.Empty).Length == 0)
+                {
+                    _keptNames[(organizationId, contactId)] = typed;
+                }
+            }
+            else
+            {
+                _contactNameOverrides[(organizationId, contactId)] = name;
+            }
+        }
+    }
+
+    /// <summary>Moves the conversations and identities of a merged contact to the survivor, which keeps its name.</summary>
+    public void MoveContact(OrganizationId organizationId, Guid sourceContactId, Guid survivorContactId)
+    {
+        lock (_gate)
+        {
+            foreach (ConversationRecord conversation in _conversations.Values
+                .Where(c => c.OrganizationId == organizationId && c.ContactId == sourceContactId).ToList())
+            {
+                _conversations[(organizationId, conversation.Id)] = conversation with { ContactId = survivorContactId };
+            }
+
+            foreach (((OrganizationId, Guid, string) key, (Guid contactId, string name)) in _identities.ToList())
+            {
+                if (key.Item1 == organizationId && contactId == sourceContactId)
+                {
+                    _identities[key] = (survivorContactId, name);
+                }
+            }
+        }
+    }
+
+    // Caller holds _gate. A contact with one identity follows its provider; a merged one keeps its name unless that name is
+    // only the thread id of one of its identities.
+    private void RenameContactFromCustomer(OrganizationId organizationId, Guid contactId, string name)
+    {
+        string current = _contactNames.GetValueOrDefault((organizationId, contactId), string.Empty);
+        List<string> providerUserIds =
+        [
+            .. _identities
+                .Where(i => i.Key.OrganizationId == organizationId && i.Value.ContactId == contactId)
+                .Select(static i => i.Key.ProviderUserId),
+        ];
+        if (current.Length == 0 || providerUserIds.Count <= 1 || providerUserIds.Contains(current, StringComparer.Ordinal))
+        {
+            _contactNames[(organizationId, contactId)] = name;
         }
     }
 
@@ -1640,6 +1726,18 @@ public sealed class InMemoryOmnichannelStore :
         return _stamped[key] = message with { ModSeq = next };
     }
 
+    // Caller holds _gate. The typed name, else the provider's, else a cleared typed one that had no provider name behind it.
+    private string ShownName(OrganizationId organizationId, Guid contactId)
+    {
+        if (_contactNameOverrides.TryGetValue((organizationId, contactId), out string? typed))
+        {
+            return typed;
+        }
+
+        string provider = _contactNames.GetValueOrDefault((organizationId, contactId), string.Empty);
+        return provider.Length > 0 ? provider : _keptNames.GetValueOrDefault((organizationId, contactId), string.Empty);
+    }
+
     private ConversationSummary Summarize(ConversationRecord conversation, MemberId memberId)
     {
         List<ChannelMessageRecord> messages = _messages.TryGetValue((conversation.OrganizationId, conversation.Id), out List<ChannelMessageRecord>? list)
@@ -1650,7 +1748,7 @@ public sealed class InMemoryOmnichannelStore :
         return new ConversationSummary
         {
             Conversation = conversation with { LastModSeq = this.LastModSeq(conversation.OrganizationId, conversation.Id) },
-            ContactDisplayName = _contactNames.GetValueOrDefault((conversation.OrganizationId, conversation.ContactId), string.Empty),
+            ContactDisplayName = this.ShownName(conversation.OrganizationId, conversation.ContactId),
             LastReadSeq = lastRead,
             // As the SQL does: a group event (empty member) has no read state, and a member's count is capped at 100.
             UnreadCount = memberId.IsEmpty ? 0 : Math.Min(100, messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead)),

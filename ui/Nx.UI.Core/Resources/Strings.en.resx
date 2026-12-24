@@ -2052,6 +2052,12 @@
   <data name="AttachmentUnreadable" xml:space="preserve">
     <value>The file could not be read, so it was not attached.</value>
   </data>
+  <data name="AttachmentEmpty" xml:space="preserve">
+    <value>The file is empty, so it was not attached.</value>
+  </data>
+  <data name="AttachmentAddLimit" xml:space="preserve">
+    <value>Each add takes at most {0} files, {1} MB together. The other files were not attached.</value>
+  </data>
   <data name="ComposerDropFilesHintFormat" xml:space="preserve">
     <value>Drop files to attach to {0}</value>
   </data>
@@ -2232,6 +2238,12 @@
   <data name="BoardFullFormat" xml:space="preserve">
     <value>The board is full: it holds at most {0} notes and reminders. Delete one before adding another.</value>
   </data>
+  <data name="ForwardTextTooLongNotice" xml:space="preserve">
+    <value>Not forwarded: the message you added is too long.</value>
+  </data>
+  <data name="TextLimitExceededFormat" xml:space="preserve">
+    <value>This message is too long: at most {0} characters.</value>
+  </data>
   <data name="MentionLimitExceededFormat" xml:space="preserve">
     <value>A message can mention at most {0} people.</value>
   </data>
@@ -2285,6 +2297,9 @@
   </data>
   <data name="SidebarSearchMessagesHeader" xml:space="preserve">
     <value>Messages</value>
+  </data>
+  <data name="SidebarSearchCustomerNotSearched" xml:space="preserve">
+    <value>Messages with customers can't be searched. Only names and titles are.</value>
   </data>
   <data name="SidebarSearchNoMessages" xml:space="preserve">
     <value>No messages found</value>

@@ -801,6 +801,7 @@
   <data name="Dsr_Col_Expires" xml:space="preserve"><value>Download expires</value></data>
   <data name="Dsr_Empty" xml:space="preserve"><value>No requests yet.</value></data>
   <data name="Dsr_Subject_Contact" xml:space="preserve"><value>Customer contact</value></data>
+  <data name="Dsr_Subject_NameUnavailable" xml:space="preserve"><value>Name not available</value></data>
   <data name="Dsr_Kind_Export" xml:space="preserve"><value>Data export</value></data>
   <data name="Dsr_Kind_MemberErasure" xml:space="preserve"><value>Member personal data erasure</value></data>
   <data name="Dsr_Kind_ContactErasure" xml:space="preserve"><value>Customer personal data erasure</value></data>

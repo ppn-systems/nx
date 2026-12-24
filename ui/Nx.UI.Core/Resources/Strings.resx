@@ -2052,6 +2052,12 @@
   <data name="AttachmentUnreadable" xml:space="preserve">
     <value>Không đọc được tệp nên chưa đính kèm.</value>
   </data>
+  <data name="AttachmentEmpty" xml:space="preserve">
+    <value>Tệp trống nên chưa đính kèm.</value>
+  </data>
+  <data name="AttachmentAddLimit" xml:space="preserve">
+    <value>Mỗi lần chỉ đính kèm tối đa {0} tệp, tổng cộng {1} MB. Các tệp còn lại chưa được đính kèm.</value>
+  </data>
   <data name="ComposerDropFilesHintFormat" xml:space="preserve">
     <value>Thả tệp để đính kèm vào {0}</value>
   </data>
@@ -2232,6 +2238,12 @@
   <data name="BoardFullFormat" xml:space="preserve">
     <value>Bảng tin đã đủ {0} mục ghi chú và nhắc hẹn. Hãy xoá bớt trước khi thêm mới.</value>
   </data>
+  <data name="ForwardTextTooLongNotice" xml:space="preserve">
+    <value>Lời nhắn quá dài nên chưa chuyển tiếp được.</value>
+  </data>
+  <data name="TextLimitExceededFormat" xml:space="preserve">
+    <value>Tin nhắn quá dài: tối đa {0} ký tự.</value>
+  </data>
   <data name="MentionLimitExceededFormat" xml:space="preserve">
     <value>Mỗi tin nhắn chỉ có thể nhắc tên tối đa {0} người.</value>
   </data>
@@ -2285,6 +2297,9 @@
   </data>
   <data name="SidebarSearchMessagesHeader" xml:space="preserve">
     <value>Tin nhắn</value>
+  </data>
+  <data name="SidebarSearchCustomerNotSearched" xml:space="preserve">
+    <value>Không tìm được trong tin nhắn với khách hàng. Chỉ tìm theo tên và tiêu đề.</value>
   </data>
   <data name="SidebarSearchNoMessages" xml:space="preserve">
     <value>Không tìm thấy tin nhắn nào</value>

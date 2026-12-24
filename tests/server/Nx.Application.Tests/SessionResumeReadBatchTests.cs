@@ -222,7 +222,7 @@ public sealed class SessionResumeReadBatchTests
     }
 
     [Fact]
-    public async Task ComposeEffectivePermissions_EqualsResolveEffectivePermissionsAsync_ForSameInputs()
+    public async Task Compose_EqualsResolveEffectivePermissionsAsync_ForSameInputs()
     {
         ResumeHarness h = new();
         Scenario withRoles = await h.SeedMemberWithCustomAndExpiredRolesAsync(createSession: false).ConfigureAwait(true);
@@ -238,7 +238,7 @@ public sealed class SessionResumeReadBatchTests
         MemberRecord member = (await h.Store.GetMemberAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true))!;
         MemberPermissionInputs inputs = await h.Store.LoadMemberPermissionInputsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
 
-        EffectivePermissionSet composed = MemberPermissionResolver.ComposeEffectivePermissions(member, inputs, h.Time.GetUtcNow());
+        EffectivePermissionSet composed = MemberPermissionComposer.Compose(member.OrganizationId, member.Role, member.Capabilities, inputs, h.Time.GetUtcNow());
         EffectivePermissionSet resolved = await h.Resolver.ResolveEffectivePermissionsAsync(member).ConfigureAwait(true);
 
         RoleChangeHarness.AssertSameSet(resolved, composed);

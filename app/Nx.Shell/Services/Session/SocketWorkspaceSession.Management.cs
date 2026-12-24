@@ -156,8 +156,11 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
-        => this.NamedAsync(_roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct), ct, waitBriefly: true);
+    public async Task<MessageSearchPage> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
+    {
+        MessageSearchPage page = await _roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct).ConfigureAwait(false);
+        return page with { Messages = await this.NamedAsync(Task.FromResult(page.Messages), ct, waitBriefly: true).ConfigureAwait(false) };
+    }
 
     /// <inheritdoc />
     public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)

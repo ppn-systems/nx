@@ -46,6 +46,16 @@
                            AutomationProperties.LiveSetting="Polite"
                            Foreground="{DynamicResource Nx.Warning}" />
 
+                <!-- Refusal notice: the text is longer than one message of this customer conversation may be -->
+                <TextBlock x:Name="TextLimitNotice"
+                           Text="{Binding MessageComposer.TextLimitText}"
+                           IsVisible="{Binding MessageComposer.TextLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Margin="16,4,16,0"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite"
+                           Foreground="{DynamicResource Nx.Warning}" />
+
                 <dock:ComposerInputView x:Name="Input" />
                 <dock:ComposerMobileToolsView />
                 <dock:ComposerMobileDrawersView />

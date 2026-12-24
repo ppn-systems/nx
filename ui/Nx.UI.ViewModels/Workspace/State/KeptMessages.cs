@@ -20,6 +20,10 @@ internal sealed class KeptMessages
     // Which kept messages are on disk, and how many file bytes each takes there.
     private readonly Dictionary<Guid, long> _persisted = [];
 
+    // The messages whose first send has no answer yet, and those of them whose server copy came before it.
+    private readonly HashSet<Guid> _inFlight = [];
+    private readonly HashSet<Guid> _arrived = [];
+
     /// <summary>The largest file of a kept message that is written to disk; a larger one stays in memory only.</summary>
     public const long MaxPersistedFileBytes = 10L * 1024 * 1024;
 
@@ -39,6 +43,33 @@ internal sealed class KeptMessages
     public IReadOnlyList<KeptMessage> Entries => _kept;
 
     /// <summary>
+    /// Holds a message from the moment it is sent, so that it shows and survives a restart before any answer. Its
+    /// row has no end while the send runs: the server has no copy that could end yet.
+    /// </summary>
+    /// <returns>The row to show.</returns>
+    public ChatMessageItem Begin(OutgoingMessage message, ChatMessageItem result, int disappearingSeconds)
+    {
+        _ = _inFlight.Add(message.ClientMessageId);
+        return this.Hold(message, result, disappearingSeconds);
+    }
+
+    /// <summary>The first send of a message was answered or lost.</summary>
+    /// <returns>Whether it was still held as being sent, and whether its server copy had come already.</returns>
+    public (bool IsFirst, bool HasArrived) Answered(Guid clientMessageId)
+        => (_inFlight.Remove(clientMessageId), _arrived.Remove(clientMessageId));
+
+    /// <summary>The server's copy of a message came: the one held here is done.</summary>
+    public void Arrived(Guid clientMessageId)
+    {
+        if (_inFlight.Contains(clientMessageId))
+        {
+            _ = _arrived.Add(clientMessageId);
+        }
+
+        this.Drop(clientMessageId);
+    }
+
+    /// <summary>
     /// Holds the message of a send that did not reach the server, or takes the new state of one held already.
     /// </summary>
     /// <returns>The row to show.</returns>
@@ -56,14 +87,20 @@ internal sealed class KeptMessages
                 IsKept = true,
             };
             long expires = disappearingSeconds > 0 ? row.CreatedAtUtc.AddSeconds(disappearingSeconds).ToUnixTimeMilliseconds() : 0;
-            row = row with { ExpiresAtUtc = EndAt(expires) };
+            row = row with { ExpiresAtUtc = _inFlight.Contains(message.ClientMessageId) ? null : EndAt(expires) };
             _kept.Add(new KeptMessage(message, row, ++_keptOrder, expires));
             idx = _kept.Count - 1;
         }
         else
         {
             // Another attempt changes what became of the message, never what it says or when it was written.
-            row = _kept[idx].Row with { DeliveryState = result.DeliveryState, IsRefusalTransient = result.IsRefusalTransient, FailureReason = result.FailureReason };
+            row = _kept[idx].Row with
+            {
+                DeliveryState = result.DeliveryState,
+                IsRefusalTransient = result.IsRefusalTransient,
+                FailureReason = result.FailureReason,
+                ExpiresAtUtc = EndAt(_kept[idx].ExpiresAtUnixMs),
+            };
             _kept[idx] = _kept[idx] with { Row = row };
         }
 
@@ -148,13 +185,15 @@ internal sealed class KeptMessages
         {
             if (rows[i].ClientMessageId != Guid.Empty)
             {
-                this.Drop(rows[i].ClientMessageId);
+                this.Arrived(rows[i].ClientMessageId);
             }
         }
     }
 
     /// <summary>The held messages of disappearing rooms whose time is up: each ends when the stored one would.</summary>
-    public IReadOnlyList<KeptMessage> Expired() => _kept.FindAll(this.HasExpired);
+    /// <remarks>One whose first send is running is not among them: its time starts to count when that ends.</remarks>
+    public IReadOnlyList<KeptMessage> Expired()
+        => _kept.FindAll(k => this.HasExpired(k) && !_inFlight.Contains(k.Message.ClientMessageId));
 
     private static DateTimeOffset? EndAt(long unixMs) => unixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(unixMs) : null;
 
@@ -205,6 +244,7 @@ internal sealed class KeptMessages
             {
                 _kept.RemoveAt(i);
                 _ = _persisted.Remove(entry.Message.ClientMessageId);
+                _ = _inFlight.Remove(entry.Message.ClientMessageId);
                 this.Released?.Invoke(entry);
             }
         }

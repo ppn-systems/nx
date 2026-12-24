@@ -249,6 +249,95 @@ public sealed class InboxServiceTests
         Assert.DoesNotContain("912345678", all, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("survivor")]
+    [InlineData("source")]
+    [InlineData("one of several")]
+    [InlineData("behind a merged id")]
+    public async Task MergeContacts_WithAGroup_IsInvalidAndMovesNothing(string groupIs)
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (Guid keptConversation, Guid target) = this.Seed([]);
+        (Guid directConversation, Guid direct) = this.Seed([]);
+        (Guid groupConversation, Guid group) = this.Seed([], ChannelConversationKind.Group);
+        Guid stale = Guid.CreateVersion7();
+        _inbox.SeedMerge(s_organization, stale, group);
+
+        (Guid survivor, Guid[] sources) = groupIs switch
+        {
+            "survivor" => (group, new[] { direct }),
+            "source" => (target, [group]),
+            "one of several" => (target, [direct, group]),
+            _ => (target, [stale]),
+        };
+
+        Assert.Equal(OpStatus.Invalid, await service.MergeContactsAsync(AdminCtx, survivor, sources).ConfigureAwait(true));
+
+        Assert.Empty(_realtime.ContactChanges);
+        Assert.Equal(target, await this.ContactOfAsync(keptConversation).ConfigureAwait(true));
+        Assert.Equal(direct, await this.ContactOfAsync(directConversation).ConfigureAwait(true));
+        Assert.Equal(group, await this.ContactOfAsync(groupConversation).ConfigureAwait(true));
+        Assert.Equal(direct, (await _inbox.GetContactAsync(s_organization, direct).ConfigureAwait(true))!.Id);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public async Task MergeContacts_ContactOutOfTheCallersSight_AnswersNotFoundAndMovesNothing(bool survivorSeen, bool firstSeen, bool secondSeen)
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid survivor) = this.Seed([(survivorSeen ? s_a1 : s_a2).Value]);
+        (Guid first, Guid firstContact) = this.Seed([(firstSeen ? s_a1 : s_a2).Value]);
+        (_, Guid secondContact) = this.Seed([(secondSeen ? s_a1 : s_a2).Value]);
+        await this.RestrictToAssigneesAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, await service.MergeContactsAsync(AgentCtx(s_a1), survivor, [firstContact, secondContact]).ConfigureAwait(true));
+
+        Assert.Equal(0, _inbox.MergeCalls);
+        Assert.Equal(firstContact, await this.ContactOfAsync(first).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MergeContacts_AssignerOrEveryContactVisible_Merges(bool assigner)
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        MemberId owner = assigner ? s_a2 : s_a1;
+        (_, Guid survivor) = this.Seed([owner.Value]);
+        (Guid moved, Guid source) = this.Seed([owner.Value]);
+        await this.RestrictToAssigneesAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await service.MergeContactsAsync(assigner ? AdminCtx : AgentCtx(s_a1), survivor, [source]).ConfigureAwait(true));
+
+        Assert.Equal(survivor, await this.ContactOfAsync(moved).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MergeContacts_ContactOfAnotherOrganization_AnswersNotFound()
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid mine) = this.Seed([s_a1.Value]);
+        Guid foreign = Guid.CreateVersion7();
+        _inbox.SeedContact(new OrganizationId(Guid.CreateVersion7()), new ContactProfile { Id = foreign, DisplayName = "B", ProviderDisplayName = "B" });
+
+        foreach (RequestContext caller in new[] { AgentCtx(s_a1), AdminCtx })
+        {
+            Assert.Equal(OpStatus.NotFound, await service.MergeContactsAsync(caller, mine, [foreign]).ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await service.MergeContactsAsync(caller, foreign, [mine]).ConfigureAwait(true));
+        }
+
+        Assert.Empty(_realtime.ContactChanges);
+    }
+
+    private async Task RestrictToAssigneesAsync()
+        => _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(false);
+
+    private async Task<Guid> ContactOfAsync(Guid conversationId)
+        => (await _store.GetConversationAsync(s_organization, conversationId).ConfigureAwait(false))!.ContactId;
+
     private sealed class CapturingInboxLogger : Microsoft.Extensions.Logging.ILogger<InboxService>
     {
         public List<string> Messages { get; } = [];
@@ -292,7 +381,7 @@ public sealed class InboxServiceTests
             ]),
         };
 
-    private (Guid ConversationId, Guid ContactId) Seed(IReadOnlyList<Guid> assignees)
+    private (Guid ConversationId, Guid ContactId) Seed(IReadOnlyList<Guid> assignees, ChannelConversationKind kind = ChannelConversationKind.Direct)
     {
         Guid id = Guid.CreateVersion7();
         Guid contact = Guid.CreateVersion7();
@@ -306,6 +395,7 @@ public sealed class InboxServiceTests
                 ProviderThreadId = "thread-" + id.ToString("N"),
                 State = ConversationState.Open,
                 AssigneeMemberIds = assignees,
+                Kind = kind,
                 CreatedAt = _time.GetUtcNow(),
                 UpdatedAt = _time.GetUtcNow(),
             },

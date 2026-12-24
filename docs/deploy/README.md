@@ -13,7 +13,21 @@ Image **chỉ** được build khi publish một GitHub Release hoặc chạy ta
 
 1. Publish release (draft từ Release Drafter) → `packages.yml` build 6 image → tự gọi `deploy.yml` với `target: staging`.
 2. Production: chạy tay `deploy.yml` (`target: production`, `version`). Environment `production` yêu cầu reviewer phê duyệt.
-3. `deploy.yml` SSH trực tiếp (key-only, host key đã ghim), cập nhật `.env`, `docker compose pull && up -d`, rồi health gate 120 s (mọi service `running`, không restart, `GET http://sidecar:8080/healthz` = 200). Connector chỉ chạy khi được liệt kê trong `NX_OMNICHANNEL_CONNECTORS` (`zalo`, `messenger`; mỗi connector một compose profile `connector-<tên>`); Profile `push` (`fcm`) được bật khi ít nhất một provider (FCM, APNs, WNS) đủ khóa, profile `tunnel` (`cloudflared`) được bật khi có `CLOUDFLARE_TUNNEL_TOKEN`; khi tắt, container tương ứng bị dừng và xóa. Chạy `docker compose` bằng tay thì phải tự truyền `--profile tunnel` (và `--profile push`), nếu không server không truy cập được từ bên ngoài. Secret tùy chọn bị thiếu chỉ tắt tính năng của nó: xem bảng trong [secrets-and-variables.md](secrets-and-variables.md). Connector bị bỏ khỏi danh sách sẽ bị dừng và xóa ở lần deploy kế tiếp; khi rollback, lựa chọn connector được khôi phục từ `.env` trước đó.
+3. `deploy.yml` SSH trực tiếp (key-only, host key đã ghim), cập nhật `.env`, `docker compose pull && up -d`, rồi [health gate](#health-gate). Connector chỉ chạy khi được liệt kê trong `NX_OMNICHANNEL_CONNECTORS` (`zalo`, `messenger`; mỗi connector một compose profile `connector-<tên>`); Profile `push` (`fcm`) được bật khi ít nhất một provider (FCM, APNs, WNS) đủ khóa, profile `tunnel` (`cloudflared`) được bật khi có `CLOUDFLARE_TUNNEL_TOKEN`; khi tắt, container tương ứng bị dừng và xóa. Chạy `docker compose` bằng tay thì phải tự truyền `--profile tunnel` (và `--profile push`), nếu không server không truy cập được từ bên ngoài. Secret tùy chọn bị thiếu chỉ tắt tính năng của nó: xem bảng trong [secrets-and-variables.md](secrets-and-variables.md). Connector bị bỏ khỏi danh sách sẽ bị dừng và xóa ở lần deploy kế tiếp; khi rollback, lựa chọn connector được khôi phục từ `.env` trước đó.
+
+## Health gate
+
+`remote-deploy.sh` chấm bản release vừa lên, không chấm cả đời container: ngay trước `up -d` nó ghi lại id và restart count của từng container (khi rollback thì ghi lại lần nữa). Gate đạt khi **6 lần probe liên tiếp** đều ổn, cách nhau 5 giây; một lần hỏng thì đếm lại từ đầu. Tối đa 30 lần probe.
+
+Mỗi lần probe:
+
+- mọi service (trừ `*-init`) có container `running`, không restart kể từ lúc deploy (container mới đếm từ 0), và `healthy` nếu có health check;
+- `GET http://sidecar:8080/healthz` trả lời;
+- cổng của host (`NX_WS_PORT`, mặc định `57300`) nhận kết nối TCP. Chỉ mở rồi đóng, không gửi request, nên host không ghi log.
+
+Khi gate hỏng, output nêu từng service và lý do (state, số lần restart kể từ deploy, health, hoặc probe nào không trả lời), không in giá trị nào của `.env`.
+
+Gate **không** thấy lỗi xảy ra sau cửa sổ của nó (host chết sau khi đã đạt 6 lần), và không thử đăng nhập hay gửi tin qua `/ws/`. Chỉnh bằng biến môi trường của `remote-deploy.sh`: `NX_GATE_ROW` (6), `NX_GATE_INTERVAL` (5 giây), `NX_GATE_ATTEMPTS` (30).
 
 ## Sao lưu
 
