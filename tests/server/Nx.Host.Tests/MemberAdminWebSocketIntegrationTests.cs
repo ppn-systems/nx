@@ -15,12 +15,14 @@ using Nalix.Codec.Pooling;
 using Nx.Abstractions.Identity;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Members.S2C;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.S2C;
+using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
@@ -362,6 +364,85 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ListMembersForAdmin_ReplyOverOneMebibyte_ArrivesWhole_AndTheConnectionStaysUsable()
+    {
+        int provisioned = await this.SeedMembersWithLongNamesAsync().ConfigureAwait(true);
+        ByteCountingRelay relay = new(_wsUri.Port);
+        SocketSession owner = this.CreateClient(relay.Uri, _serverPublicKeyHex);
+        try
+        {
+            await SignInOwnerAsync(owner).ConfigureAwait(true);
+
+            long before = relay.BytesFromServer;
+            (OpStatus status, IReadOnlyList<AdminMemberSnapshot> members) = await owner.Members.ListMembersForAdminAsync().ConfigureAwait(true);
+            long onTheWire = relay.BytesFromServer - before;
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Equal(provisioned + 1, members.Count);
+            Assert.True(onTheWire > 1_048_576 + 65_536, $"Only {onTheWire} bytes crossed the wire.");
+
+            (OpStatus again, IReadOnlyList<AdminMemberSnapshot> membersAgain) = await owner.Members.ListMembersForAdminAsync().ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, again);
+            Assert.Equal(members.Count, membersAgain.Count);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await relay.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ProbingSession_KeepsTheDefaultInboundLimit_AndRefusesAReplyOverOneMebibyte()
+    {
+        _ = await this.SeedMembersWithLongNamesAsync().ConfigureAwait(true);
+        SocketSession probing = this.CreateClient(_wsUri, serverPublicKeyHex: null);
+        try
+        {
+            // A small reply arrives first, so the failure below is about the size alone.
+            await SignInOwnerAsync(probing).ConfigureAwait(true);
+
+            _ = await Assert.ThrowsAnyAsync<Exception>(() => probing.Members.ListMembersForAdminAsync()).ConfigureAwait(true);
+            Assert.False(probing.IsNegotiated);
+        }
+        finally
+        {
+            await probing.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async Task<int> SeedMembersWithLongNamesAsync()
+    {
+        const int Count = 2_500;
+        OrganizationRecord organization = (await _store.GetOrganizationBySlugAsync("admin-organization").ConfigureAwait(false))!;
+        for (int i = 0; i < Count; i++)
+        {
+            MemberRecord member = new()
+            {
+                OrganizationId = organization.Id,
+                Id = MemberId.NewVersion7(),
+                DisplayName = new string('\u1EC7', 80),
+                EmailNormalized = $"{new string('a', 230)}{i}@admin.vn",
+                Role = OrganizationRole.Member,
+                Status = MemberStatus.Active,
+                CreatedAt = _time.GetUtcNow(),
+            };
+            AuditLogEntry audit = new()
+            {
+                Id = Guid.CreateVersion7(),
+                OrganizationId = organization.Id,
+                ActorMemberId = member.Id,
+                Action = AuditAction.MemberProvisioned,
+                TargetMemberId = member.Id,
+                CreatedAt = _time.GetUtcNow(),
+            };
+            await _store.CreateProvisionedMemberAsync(organization.Id, member, [], audit).ConfigureAwait(false);
+        }
+
+        return Count;
+    }
+
     private static async Task SignInOwnerAsync(SocketSession owner)
     {
         Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
@@ -371,11 +452,14 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, signIn.Status);
     }
 
-    private SocketSession CreateClient()
+    private SocketSession CreateClient() => this.CreateClient(_wsUri, _serverPublicKeyHex);
+
+    private SocketSession CreateClient(Uri uri, string? serverPublicKeyHex)
         => new(new SocketSessionOptions
         {
-            WebSocketUri = _wsUri,
-            ServerPublicKeyHex = _serverPublicKeyHex,
+            WebSocketUri = uri,
+            ServerPublicKeyHex = serverPublicKeyHex,
+            AllowTofuProbe = serverPublicKeyHex is null,
             Platform = ClientPlatform.Windows,
             Build = "test-audit",
         });

@@ -33,6 +33,14 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 {
     private const int DefaultHelloTimeoutMs = 5_000;
 
+    /// <summary>
+    /// Largest server message that a session with a pinned key accepts; Nalix's default of 1 MiB ends the connection on a
+    /// large list, again after every sign-in. Derived from the largest list with a row cap, the administrative member list:
+    /// 5,000 members (<c>MemberAdminService</c>) of at most about 1,504 bytes each is 7.2 MiB. A session that probes an
+    /// unknown server keeps the default, because nothing vouches for that server yet.
+    /// </summary>
+    private const int PinnedMaxInboundMessageBytes = 8 * 1024 * 1024;
+
     private readonly SocketSessionOptions _options;
     private readonly WebSocketSession _session;
     private readonly SemaphoreSlim _connectGate = new(1, 1);
@@ -91,6 +99,11 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
             Path = NormalizePath(options.WebSocketUri.AbsolutePath),
             UseTls = string.Equals(options.WebSocketUri.Scheme, "wss", StringComparison.OrdinalIgnoreCase),
         };
+
+        if (hasPinnedKey)
+        {
+            wsOptions.MaxMessageSize = PinnedMaxInboundMessageBytes;
+        }
 
         _session = new WebSocketSession(transportOptions, wsOptions);
 
