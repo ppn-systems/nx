@@ -36,6 +36,10 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
         {
             return TransportConnectStatus.ServerKeyMismatch;
         }
+        catch (Exception ex) when (ServerKeyMismatch.CameAfterProof(ex) && !ct.IsCancellationRequested)
+        {
+            return TransportConnectStatus.ProvedUnanswered;
+        }
 
         return hello.Status switch
         {

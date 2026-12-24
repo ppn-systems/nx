@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Exceptions;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nalix.Abstractions.Serialization;
@@ -17,12 +18,15 @@ using Nalix.Network.Connections;
 using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
 using Nalix.SDK.Transport.Extensions;
+using Nx.Contracts.Chat.Rooms.C2S;
+using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Common.Wire.C2S;
 using Nx.Contracts.Common.Wire.S2C;
 using Nx.Host.Configuration;
+using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Trust;
 using Xunit;
@@ -281,9 +285,10 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             Exception thrown = await Assert.ThrowsAnyAsync<Exception>(() => other.ConnectAndNegotiateAsync()).ConfigureAwait(true);
 
             Assert.True(ServerKeyMismatch.IsMatch(thrown), thrown.ToString());
+            Assert.False(ServerKeyMismatch.CameAfterProof(thrown));
 
-            // Still undisposed: the session itself closed it.
-            await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+            // Still undisposed: the session itself closed it. Far sooner than the server would drop it on its own.
+            await UntilAsync(() => hub.Count == 0, seconds: 8).ConfigureAwait(true);
         }
     }
 
@@ -300,13 +305,84 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             Exception thrown = await Assert.ThrowsAnyAsync<Exception>(() => session.ConnectAndNegotiateAsync()).ConfigureAwait(true);
 
             Assert.False(ServerKeyMismatch.IsMatch(thrown), thrown.ToString());
+            Assert.True(ServerKeyMismatch.CameAfterProof(thrown), thrown.ToString());
             await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
         }
     }
 
-    private static async Task UntilAsync(Func<bool> condition)
+    [Fact]
+    public async Task SocketSession_ARequestBeingRetriedWhileTheReconnectStalls_NeverReachesTheUnprovedConnection()
     {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        using StallingRelay relay = new(_wsUri);
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = relay.Uri, ServerPublicKeyHex = _serverPublicKeyHex });
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            relay.Hold();
+
+            // The request a sync would make, with a shorter attempt so that its retry comes soon.
+            using PacketScope<SyncRooms> lease = PacketFactory<SyncRooms>.Acquire();
+            Task pending = ((ISocketRequestChannel)session)
+                .RequestIdempotentAsync<SyncRoomsReply>(lease.Value, timeoutMs: 3_000, CancellationToken.None)
+                .AsTask();
+            await UntilAsync(() => relay.Held[0] == 1).ConfigureAwait(true);
+
+            // The first attempt has timed out and the retry waits its 300 ms; the drop and the reconnect fit in there.
+            await Task.Delay(TimeSpan.FromMilliseconds(3_050)).ConfigureAwait(true);
+            await relay.DropFirstAsync().ConfigureAwait(true);
+            await UntilAsync(() => !session.IsNegotiated).ConfigureAwait(true);
+
+            using CancellationTokenSource stop = new();
+            Task reconnect = session.ConnectAndNegotiateAsync(stop.Token);
+            await UntilAsync(() => relay.Held is [_, > 0]).ConfigureAwait(true);
+
+            // The request gives up in its retry window, as a network failure and not as a cancellation nobody asked for.
+            _ = await Assert.ThrowsAsync<NetworkException>(() => pending).ConfigureAwait(true);
+
+            // A new request fails the same way while the reconnect is stalled.
+            _ = await Assert.ThrowsAsync<NetworkException>(() => session.Rooms.SyncRoomsAsync()).ConfigureAwait(true);
+
+            // Past every retry, with the handshake of the second connection still the only thing it got.
+            await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+            Assert.Equal(1, relay.Held[1]);
+
+            await stop.CancelAsync().ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<Exception>(() => reconnect).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SocketSession_ASubscription_FollowsTheSessionOntoTheNextConnection_UntilDisposed()
+    {
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = _wsUri, ServerPublicKeyHex = _serverPublicKeyHex });
+        await using (session.ConfigureAwait(true))
+        {
+            int heard = 0;
+            using IDisposable subscription = session.Subscribe<TestPingReply>(_ => Interlocked.Increment(ref heard));
+            await PingAsync(session).ConfigureAwait(true);
+            await UntilAsync(() => Volatile.Read(ref heard) == 1).ConfigureAwait(true);
+
+            await session.DropConnectionAsync().ConfigureAwait(true);
+            await PingAsync(session).ConfigureAwait(true);
+            await UntilAsync(() => Volatile.Read(ref heard) == 2).ConfigureAwait(true);
+
+            subscription.Dispose();
+            await PingAsync(session).ConfigureAwait(true);
+            await Task.Delay(TimeSpan.FromMilliseconds(200)).ConfigureAwait(true);
+            Assert.Equal(2, Volatile.Read(ref heard));
+        }
+    }
+
+    private static async Task PingAsync(SocketSession session)
+    {
+        Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+        using PacketScope<TestPingRequest> lease = PacketFactory<TestPingRequest>.Acquire();
+        using TestPingReply reply = await session.RequestAsync<TestPingReply>(lease.Value).ConfigureAwait(true);
+    }
+
+    private static async Task UntilAsync(Func<bool> condition, int seconds = 30)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(seconds));
         while (!condition())
         {
             await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token).ConfigureAwait(true);

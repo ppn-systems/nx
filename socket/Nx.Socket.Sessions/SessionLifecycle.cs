@@ -710,7 +710,17 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     return (AttemptKind.Rejected, null);
                 }
 
-                TransportConnectStatus connect = await _transport.ConnectAsync(ct).ConfigureAwait(false);
+                TransportConnectStatus connect;
+                try
+                {
+                    connect = await _transport.ConnectAsync(ct).ConfigureAwait(false);
+                }
+                catch (SessionRefusedException)
+                {
+                    // A refusal answers the hello, which follows the handshake.
+                    connect = TransportConnectStatus.ProvedUnanswered;
+                }
+
                 if (connect != TransportConnectStatus.Unreachable)
                 {
                     // Every other answer comes after the handshake, so it says whether the server holds the pinned key.

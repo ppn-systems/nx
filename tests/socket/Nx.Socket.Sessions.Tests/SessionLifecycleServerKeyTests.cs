@@ -53,6 +53,7 @@ public sealed class SessionLifecycleServerKeyTests
     [Theory]
     [InlineData(TransportConnectStatus.VersionMismatch)]
     [InlineData(TransportConnectStatus.Connected)]
+    [InlineData(TransportConnectStatus.ProvedUnanswered)]
     public async Task AProofAfterAMismatch_ReturnsToReconnecting_EvenWhenTheAttemptThenFails(TransportConnectStatus proof)
     {
         using Harness h = new();
@@ -65,6 +66,21 @@ public sealed class SessionLifecycleServerKeyTests
         await NextAttemptsAsync(h, 2).ConfigureAwait(true);
 
         Assert.Equal(SessionState.Reconnecting, h.Lifecycle.State);
+    }
+
+    [Fact]
+    public async Task ARefusedHelloAfterAMismatch_ReturnsToReconnecting()
+    {
+        using Harness h = new();
+        await h.SeedAsync("stored").ConfigureAwait(true);
+        h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
+        h.Transport.EnqueueConnectRefusal();
+
+        h.Lifecycle.Resume(TestData.Entry("stored"));
+        await NextAttemptsAsync(h, 2).ConfigureAwait(true);
+
+        Assert.Equal(SessionState.Reconnecting, h.Lifecycle.State);
+        Assert.Equal(0, h.Transport.AuthCalls);
     }
 
     [Fact]

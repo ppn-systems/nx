@@ -8,23 +8,32 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
-using Nalix.Abstractions.Exceptions;
 using NSubstitute;
+using Nalix.Abstractions.Exceptions;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Announcements;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Shell.Platform;
 using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Socket.Sessions;
+using Nx.Socket.Tests;
+using Nx.Socket.Trust;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -34,6 +43,7 @@ using Nx.UI.Core.Services;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Connection;
@@ -56,6 +66,7 @@ public sealed class ServerKeyChangedHeadlessTests
     {
         Silent,
         Impostor,
+        ProvedThenTimedOut,
         Right,
     }
 
@@ -101,6 +112,97 @@ public sealed class ServerKeyChangedHeadlessTests
         });
 
     [Fact]
+    public Task ARestoredAccount_SendsNothingButTheHandshake_ToAServerThatStallsIt()
+    {
+        StalledServer server = new();
+        return RunAsync(
+            async fixture =>
+            {
+                using (server)
+                {
+                    await fixture.StartRestoreAsync().ConfigureAwait(true);
+                    await fixture.UntilAsync(() => server.Received >= 1).ConfigureAwait(true);
+
+                    // Nobody touches anything; what the shell loads by itself has had time to go out.
+                    await fixture.SettleAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(true);
+                    Assert.Equal(1, server.Received);
+                }
+            },
+            server);
+    }
+
+    [Fact]
+    public Task ARestoredAccount_LoadsWhatItCouldNot_OnceConnected()
+        => RunAsync(async fixture =>
+        {
+            fixture.Answers = Server.Silent;
+            await fixture.ResumeAsync(WorkspaceConnectionState.Reconnecting).ConfigureAwait(true);
+
+            fixture.Answers = Server.Right;
+            await fixture.NextAttemptAsync(WorkspaceConnectionState.Connected).ConfigureAwait(true);
+            WorkspaceViewModel workspace = fixture.Workspace;
+            await fixture.UntilAsync(() =>
+                workspace.ConversationList.Conversations.Any(room => room.Title == "Phòng A")
+                && workspace.Contacts.Friends.FriendRows.Count > 0
+                && workspace.Announcements.Items.Count == 1).ConfigureAwait(true);
+
+            Assert.False(workspace.Announcements.HasLoadError);
+            fixture.AssertBanner(null);
+        });
+
+    [Theory]
+    [InlineData(AppLocale.Vietnamese)]
+    [InlineData(AppLocale.English)]
+    public Task OnAPhone_TheBannerPushesTheScreenDown_AndEveryButtonStillTakesItsClick(AppLocale locale)
+        => RunAsync(async fixture =>
+        {
+            fixture.Loc.Locale = locale;
+            fixture.ResizeToPhone();
+            fixture.Answers = Server.Silent;
+            await fixture.ResumeAsync(WorkspaceConnectionState.Reconnecting).ConfigureAwait(true);
+            fixture.Answers = Server.Right;
+            await fixture.NextAttemptAsync(WorkspaceConnectionState.Connected).ConfigureAwait(true);
+            WorkspaceViewModel workspace = fixture.Workspace;
+            fixture.UseCompactLayout();
+            await fixture.UntilAsync(() => workspace.ConversationList.Conversations.Count > 0).ConfigureAwait(true);
+
+            fixture.Answers = Server.Impostor;
+            await fixture.NextAttemptAsync(WorkspaceConnectionState.ServerKeyChanged).ConfigureAwait(true);
+            fixture.AssertBanner("ServerKeyChangedBanner");
+            fixture.AssertAnnounced("ServerKeyChangedTitle", "ServerKeyChangedMessage");
+
+            // The room list, then an open room.
+            _ = fixture.AssertNothingCovered();
+            workspace.ConversationList.SelectedConversation = workspace.ConversationList.Conversations[0];
+            await fixture.UntilAsync(() => workspace.Navigation.IsMobileConversationOpen).ConfigureAwait(true);
+            Assert.Contains("MobileBackButton", fixture.AssertNothingCovered());
+        });
+
+    [Fact]
+    public Task AHelloThatTimesOutBehindTheRightKey_EndsTheKeyMessage()
+        => RunAsync(async fixture =>
+        {
+            fixture.Answers = Server.Impostor;
+            await fixture.ResumeAsync(WorkspaceConnectionState.ServerKeyChanged).ConfigureAwait(true);
+
+            fixture.Answers = Server.ProvedThenTimedOut;
+            await fixture.NextAttemptAsync(WorkspaceConnectionState.Reconnecting).ConfigureAwait(true);
+            fixture.AssertBanner("ReconnectingBanner");
+        });
+
+    [Fact]
+    public async Task AConnectTheCallerCancelled_IsNotReportedAsAnAnswer()
+    {
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<WireHelloOutcome>(TimedOutAfterProof()));
+        using CancellationTokenSource cancelled = new();
+        await cancelled.CancelAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<TimeoutException>(() => new SocketSessionTransport(socket).ConnectAsync(cancelled.Token)).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task APasswordSignIn_ReportsTheSameOutcomeAsTheProbe_AndSendsNoPassword()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
@@ -123,12 +225,19 @@ public sealed class ServerKeyChangedHeadlessTests
 
     private static NetworkException Mismatch() => new("SessionChallenge proof is invalid. Possible Man-in-the-Middle attack.");
 
-    private static async Task RunAsync(Func<Fixture, Task> test)
+    private static TimeoutException TimedOutAfterProof()
+    {
+        TimeoutException timedOut = new("No reply to the hello.");
+        ServerKeyMismatch.MarkProved(timedOut);
+        return timedOut;
+    }
+
+    private static async Task RunAsync(Func<Fixture, Task> test, StalledServer? stalled = null)
     {
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                Fixture fixture = new();
+                Fixture fixture = new(stalled);
                 await using (fixture.ConfigureAwait(true))
                 {
                     await test(fixture).ConfigureAwait(true);
@@ -152,7 +261,8 @@ public sealed class ServerKeyChangedHeadlessTests
         private readonly SocketWorkspaceSession _session;
         private int _connects;
 
-        public Fixture()
+        /// <param name="stalled">Given, the socket is the real one, against this server; without it, a substitute.</param>
+        public Fixture(StalledServer? stalled = null)
         {
             Guid organization = Guid.CreateVersion7();
             Guid member = Guid.CreateVersion7();
@@ -165,6 +275,7 @@ public sealed class ServerKeyChangedHeadlessTests
                 {
                     Server.Right => Task.FromResult(new WireHelloOutcome(WireHelloStatus.Ok, 0)),
                     Server.Impostor => Task.FromException<WireHelloOutcome>(Mismatch()),
+                    Server.ProvedThenTimedOut => Task.FromException<WireHelloOutcome>(TimedOutAfterProof()),
                     Server.Silent => Task.FromException<WireHelloOutcome>(new IOException("refused")),
                     _ => Task.FromException<WireHelloOutcome>(new IOException("refused")),
                 };
@@ -173,8 +284,20 @@ public sealed class ServerKeyChangedHeadlessTests
             _ = this.Socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(new SessionAuthOutcome(OpStatus.Ok, IdentityAuthFailure.None, "rotated-token", organization, member, Guid.CreateVersion7(), "Tôi", ["member"], [], false));
 
+            _ = this.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.OnceRight(new SyncRoomsOutcome(
+                OpStatus.Ok,
+                [new ChatRoomSummarySnapshot(Guid.CreateVersion7(), RoomKind.PublicChannel, "Phòng A", string.Empty, Guid.Empty, 0, 2, RoomMemberRole.Member, 0, 0, 0, 0)])));
+            _ = this.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.OnceRight(new SyncContactsOutcome(
+                OpStatus.Ok, true, [new FriendContactSnapshot(Guid.CreateVersion7(), "Bạn B", "b@example.test", Guid.Empty, 0)], [], [], [])));
+            _ = this.Socket.Announcements.ListMyAnnouncementsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.OnceRight<(OpStatus, IReadOnlyList<AnnouncementSnapshot>)>(
+                (OpStatus.Ok, [new AnnouncementSnapshot(Guid.CreateVersion7(), "Thông báo C", "Nội dung", AnnouncementLevel.Normal, _time.GetUtcNow(), _time.GetUtcNow().AddDays(1), false)])));
+
             SessionVaultKey key = SessionVaultKey.Create(s_serverKey, "acme", member);
-            SessionServer server = new(s_serverKey, "chat.example.test:443", "wss://chat.example.test/ws/");
+            SessionServer server = new(s_serverKey, "chat.example.test:443", stalled?.Uri.ToString() ?? "wss://chat.example.test/ws/");
+            if (stalled is not null)
+            {
+                this.Socket = new SocketSession(new SocketSessionOptions { WebSocketUri = stalled.Uri, ServerPublicKeyHex = s_serverKey });
+            }
             _entry = new SessionVaultEntry(key, server.HostKey, server.WebSocketUrl, organization, "Tôi", "me@example.test", "stored-token", 1);
             _lifecycle = new SessionLifecycle(new SocketSessionTransport(this.Socket), _vault, server, _time, () => 0.5);
             _session = new SocketWorkspaceSession(
@@ -204,6 +327,8 @@ public sealed class ServerKeyChangedHeadlessTests
 
         public ISocketSession Socket { get; }
 
+        public WorkspaceViewModel Workspace => _shell.ActiveWorkspace!;
+
         public LocalizationService Loc { get; } = new() { Locale = AppLocale.Vietnamese };
 
         public Server Answers { get; set; }
@@ -212,6 +337,12 @@ public sealed class ServerKeyChangedHeadlessTests
 
         public async Task ResumeAsync(WorkspaceConnectionState expected)
         {
+            await this.StartRestoreAsync().ConfigureAwait(true);
+            await this.UntilAsync(() => Volatile.Read(ref _connects) == 1 && this.Shows(expected)).ConfigureAwait(true);
+        }
+
+        public async Task StartRestoreAsync()
+        {
             await _vault.WriteAsync(_entry).ConfigureAwait(true);
             _window.Show();
             _session.ConnectionStateChanged += state => Dispatcher.UIThread.Post(() => this.States.Add(state));
@@ -219,7 +350,12 @@ public sealed class ServerKeyChangedHeadlessTests
             // In the order of the gateway: the session resumes, then the shell shows it.
             _lifecycle.Resume(_entry);
             await _shell.RestoreLastSessionAsync().ConfigureAwait(true);
-            await this.UntilAsync(() => Volatile.Read(ref _connects) == 1 && _session.ConnectionState == expected).ConfigureAwait(true);
+        }
+
+        public async Task SettleAsync(TimeSpan span)
+        {
+            long until = Environment.TickCount64 + (long)span.TotalMilliseconds;
+            await this.UntilAsync(() => Environment.TickCount64 >= until).ConfigureAwait(true);
         }
 
         /// <summary>Lets the backoff end and waits for the attempt that follows.</summary>
@@ -230,12 +366,60 @@ public sealed class ServerKeyChangedHeadlessTests
             {
                 if (Volatile.Read(ref _connects) >= next)
                 {
-                    return expected is null || _session.ConnectionState == expected;
+                    return expected is null || this.Shows(expected.Value);
                 }
 
                 _time.Advance(ReconnectBackoff.MaxDelay);
                 return false;
             }).ConfigureAwait(true);
+        }
+
+        public void ResizeToPhone()
+        {
+            _window.Width = 360;
+            _window.Height = 740;
+        }
+
+        public void UseCompactLayout() => _shell.SetCompactLayout(true);
+
+        public void AssertAnnounced(params string[] names)
+            => Assert.All(names, name => Assert.Equal(
+                AutomationLiveSetting.Assertive,
+                AutomationProperties.GetLiveSetting(_view.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Name == name))));
+
+        /// <summary>Asserts that no button on screen lies under the banner or loses its click, and returns their names.</summary>
+        public IReadOnlyList<string> AssertNothingCovered()
+        {
+            // A hit test reads the last rendered frame, which may still be the one before the banner.
+            this.Run();
+            _window.CaptureRenderedFrame()?.Dispose();
+
+            Border banner = _view.GetVisualDescendants().OfType<Border>().Single(c => c.Name == "ServerKeyChangedBanner");
+            double bottom = banner.TranslatePoint(new Point(0, banner.Bounds.Height), _window)!.Value.Y;
+            Button[] buttons = [.. _view.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled
+                // A phone keeps the closed pane with no width.
+                && b.GetSelfAndVisualAncestors().All(v => v.Bounds.Width > 0))];
+            List<string> checkedNames = [];
+            foreach (Button button in buttons)
+            {
+                Point center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), _window)!.Value;
+
+                // Only what is on screen: the closed panes of a phone lie beside it.
+                if (center.X < 0 || center.X > _window.Width || center.Y < 0 || center.Y > _window.Height)
+                {
+                    continue;
+                }
+
+                Assert.True(button.TranslatePoint(default, _window)!.Value.Y >= bottom, $"'{button.Name}' lies under the banner.");
+                Visual? hit = _window.InputHitTest(center) as Visual;
+                Assert.True(
+                    hit is not null && (hit == button || hit.GetVisualAncestors().Contains(button)),
+                    $"'{button.Name}' at {center} is covered by {hit}.");
+                checkedNames.Add(button.Name ?? string.Empty);
+            }
+
+            Assert.NotEmpty(checkedNames);
+            return checkedNames;
         }
 
         public string Text(string name) => _view.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Name == name).Text!;
@@ -251,6 +435,9 @@ public sealed class ServerKeyChangedHeadlessTests
 
         public void Run() => Dispatcher.UIThread.RunJobs();
 
+        private Task<T> OnceRight<T>(T answer)
+            => this.Answers == Server.Right ? Task.FromResult(answer) : Task.FromException<T>(new NetworkException("The connection is not negotiated."));
+
         public async ValueTask DisposeAsync()
         {
             _window.Close();
@@ -258,7 +445,14 @@ public sealed class ServerKeyChangedHeadlessTests
             await _session.DisposeAsync().ConfigureAwait(true);
         }
 
-        private async Task UntilAsync(Func<bool> condition)
+        // The session says so on a pool thread; the view model hears it a dispatcher turn later.
+        private bool Shows(WorkspaceConnectionState state)
+            => _session.ConnectionState == state
+                && _shell.ActiveWorkspace is { } workspace
+                && workspace.IsReconnecting == (state == WorkspaceConnectionState.Reconnecting)
+                && workspace.IsServerKeyChanged == (state == WorkspaceConnectionState.ServerKeyChanged);
+
+        public async Task UntilAsync(Func<bool> condition)
         {
             using CancellationTokenSource timeout = new(s_wait);
             while (!condition())

@@ -12,6 +12,22 @@ namespace Nx.Socket.Trust;
 /// </summary>
 public static class ServerKeyMismatch
 {
+    private const string Proved = "nx.server-key-proved";
+
+    /// <summary>Records that <paramref name="exception"/> came after the server had proved its identity.</summary>
+    public static void MarkProved(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        exception.Data[Proved] = true;
+    }
+
+    /// <summary>Returns <see langword="true"/> when the connect failed after the server had proved its identity.</summary>
+    public static bool CameAfterProof(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception.Data.Contains(Proved);
+    }
+
     /// <summary>Returns <see langword="true"/> when <paramref name="exception"/> is a failed proof of the server's identity.</summary>
     public static bool IsMatch(Exception exception)
         => exception is NetworkException

@@ -107,6 +107,8 @@ internal sealed class FakeSessionTransport : ISessionTransport
 
     public void EnqueueConnectFailure() => _connects.Enqueue(new IOException("connect"));
 
+    public void EnqueueConnectRefusal() => _connects.Enqueue(new SessionRefusedException(OpStatus.RateLimited, new IOException("refused")));
+
     public void EnqueueConnectCancelled() => _connects.Enqueue(new OperationCanceledException());
 
     /// <summary>The next resume waits; cancelling the returned source is what a dropped connection does to it.</summary>

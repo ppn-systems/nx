@@ -19,6 +19,9 @@ public enum TransportConnectStatus
 
     /// <summary>The server that answered could not prove the pinned key.</summary>
     ServerKeyMismatch = 3,
+
+    /// <summary>The server proved the pinned key, then refused or did not answer the hello.</summary>
+    ProvedUnanswered = 4,
 }
 
 /// <summary>Lifecycle state of a session.</summary>
