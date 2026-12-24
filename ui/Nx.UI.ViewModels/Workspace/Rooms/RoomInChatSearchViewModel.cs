@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -104,7 +105,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         if (this.Results.Count == 0)
         {
             this.CanLoadMore = false;
-            this.HasNoResults = true;
+            this.HasNoResults = !this.HasFailed;
         }
 
         this.ResultsChanged?.Invoke();
@@ -129,12 +130,17 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasNoResults { get; set; }
 
+    /// <summary>True when the latest search or page load did not work: refused, failed or unanswered.</summary>
+    [ObservableProperty]
+    public partial bool HasFailed { get; set; }
+
     /// <summary>Inline notice shown when a hit could not be opened (for example, it expired since the search).</summary>
     [ObservableProperty]
     public partial string Notice { get; set; } = string.Empty;
 
     /// <summary>True when <see cref="HintText"/> should be shown: before a search, or while a short text is left out.</summary>
-    public bool ShowHint => !this.IsSearching && (this.LeavesTextOut || (!this.HasNoResults && this.Results.Count == 0));
+    public bool ShowHint
+        => !this.IsSearching && (this.LeavesTextOut || (!this.HasFailed && !this.HasNoResults && this.Results.Count == 0));
 
     /// <summary>What a search needs, or what it will leave out.</summary>
     public string HintText
@@ -196,6 +202,12 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     }
 
     partial void OnHasNoResultsChanged(bool value)
+    {
+        _ = value;
+        this.OnPropertyChanged(nameof(this.ShowHint));
+    }
+
+    partial void OnHasFailedChanged(bool value)
     {
         _ = value;
         this.OnPropertyChanged(nameof(this.ShowHint));
@@ -294,9 +306,10 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         CancellationTokenSource cts = new();
         _inFlight = cts;
         this.IsSearching = true;
+        this.HasFailed = false;
         try
         {
-            IReadOnlyList<ChatMessageItem> hits = await _session
+            MessageSearchPage page = await _session
                 .SearchRoomMessagesAsync(request.RoomId, request.Query, request.SenderId, request.FromUtc, request.ToUtc, PageSize, before, cts.Token)
                 .ConfigureAwait(true);
             if (cts.IsCancellationRequested || !ReferenceEquals(_inFlight, cts))
@@ -304,6 +317,21 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
                 return;
             }
 
+            if (page.Status != OpStatus.Ok)
+            {
+                // A further page that failed leaves what is shown, and "load more" to ask again.
+                if (!append)
+                {
+                    this.Results.Clear();
+                    this.CanLoadMore = false;
+                    this.HasNoResults = false;
+                }
+
+                this.HasFailed = true;
+                return;
+            }
+
+            IReadOnlyList<ChatMessageItem> hits = page.Messages;
             DateTimeOffset now = _time.GetUtcNow();
             List<RoomSearchHitViewModel> vms = new(hits.Count);
             for (int i = 0; i < hits.Count; i++)
@@ -382,6 +410,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         this.Results.Clear();
         this.CanLoadMore = false;
         this.HasNoResults = false;
+        this.HasFailed = false;
         this.Notice = string.Empty;
         _last = default;
     }
