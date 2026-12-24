@@ -101,7 +101,7 @@ public sealed class TagServiceVisibilityBatchTests
         Assert.Empty(await _tags.GetConversationTagIdsAsync(s_organization, ids).ConfigureAwait(true));
         Assert.Empty(_realtime.TaggedConversations);
 
-        Assert.True(await _store.SetConversationAssigneesAsync(s_organization, theirs, [s_a1.Value]).ConfigureAwait(true));
+        Assert.True(await _store.SetConversationAssigneesAsync(s_organization, theirs, [s_a1.Value], MemberId.NewVersion7()).ConfigureAwait(true));
         BulkTagOutcome allowed = await service.BulkTagAsync(AgentCtx(s_a1), ids, [tag], []).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, allowed.Status);

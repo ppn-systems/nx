@@ -1523,15 +1523,20 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    /// <summary>The acting member the last <see cref="SetConversationAssigneesAsync"/> call was given.</summary>
+    public MemberId? LastAssigningMemberId { get; private set; }
+
     public Task<bool> SetConversationAssigneesAsync(
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
+        MemberId actingMemberId,
         CancellationToken ct = default)
     {
         _ = ct;
         lock (_gate)
         {
+            this.LastAssigningMemberId = actingMemberId;
             if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation))
             {
                 return Task.FromResult(false);

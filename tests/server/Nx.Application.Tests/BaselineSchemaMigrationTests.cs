@@ -96,7 +96,8 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0043_unused_profile_pictures.sql",
             "Nx.Infrastructure.Migrations.Scripts.0044_message_attachment_index.sql",
             "Nx.Infrastructure.Migrations.Scripts.0045_unsent_chat_files.sql",
-            "Nx.Infrastructure.Migrations.Scripts.0046_unheld_customer_media.sql"], sqlResources);
+            "Nx.Infrastructure.Migrations.Scripts.0046_unheld_customer_media.sql",
+            "Nx.Infrastructure.Migrations.Scripts.0047_customer_push.sql"], sqlResources);
     }
 
     [Fact]

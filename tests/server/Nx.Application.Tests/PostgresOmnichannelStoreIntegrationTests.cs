@@ -232,7 +232,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("pending-assigned").ConfigureAwait(true);
         ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
         Guid assignee = Guid.CreateVersion7();
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, first.ConversationId, [assignee]).ConfigureAwait(true));
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, first.ConversationId, [assignee], MemberId.NewVersion7()).ConfigureAwait(true));
         await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{organization.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
 
         _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
@@ -635,18 +635,18 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
         Guid assignee = Guid.CreateVersion7();
 
-        Assert.False(await _stores.Conversations.SetConversationAssigneesAsync(organizationB, first.ConversationId, [assignee]).ConfigureAwait(true));
+        Assert.False(await _stores.Conversations.SetConversationAssigneesAsync(organizationB, first.ConversationId, [assignee], MemberId.NewVersion7()).ConfigureAwait(true));
         ConversationRecord? untouched = await _stores.Conversations.GetConversationAsync(organizationA, first.ConversationId).ConfigureAwait(true);
         Assert.Empty(untouched!.AssigneeMemberIds);
         Assert.Equal(ConversationState.Open, untouched.State);
 
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organizationA, first.ConversationId, [assignee]).ConfigureAwait(true));
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organizationA, first.ConversationId, [assignee], MemberId.NewVersion7()).ConfigureAwait(true));
 
         ConversationRecord? updated = await _stores.Conversations.GetConversationAsync(organizationA, first.ConversationId).ConfigureAwait(true);
         Assert.Equal([assignee], updated!.AssigneeMemberIds);
         Assert.Equal(ConversationState.Open, updated.State);
 
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organizationA, first.ConversationId, []).ConfigureAwait(true));
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organizationA, first.ConversationId, [], MemberId.NewVersion7()).ConfigureAwait(true));
         ConversationRecord? cleared = await _stores.Conversations.GetConversationAsync(organizationA, first.ConversationId).ConfigureAwait(true);
         Assert.Empty(cleared!.AssigneeMemberIds);
     }
@@ -905,7 +905,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         ContactAvatarState state = (await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, "user-1").ConfigureAwait(true))!;
         _ = await _stores.ContactAvatars.SetContactAvatarAsync(organization, state.ContactId, avatar.Value, "h").ConfigureAwait(true);
         MemberId agent = MemberId.NewVersion7();
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [agent.Value]).ConfigureAwait(true));
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [agent.Value], MemberId.NewVersion7()).ConfigureAwait(true));
 
         IReadOnlyList<MediaReference> byMessage = await _stores.Media.ListMediaReferencesAsync(organization, photo.Value).ConfigureAwait(true);
         IReadOnlyList<MediaReference> byAvatar = await _stores.Media.ListMediaReferencesAsync(organization, avatar.Value).ConfigureAwait(true);

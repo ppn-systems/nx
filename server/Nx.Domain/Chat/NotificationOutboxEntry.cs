@@ -20,8 +20,11 @@ public sealed record NotificationOutboxEntry
     /// <summary>Recipient member identifier.</summary>
     public required MemberId MemberId { get; init; }
 
-    /// <summary>Room identifier.</summary>
+    /// <summary>Room identifier; empty when the entry is not about a room.</summary>
     public required RoomId RoomId { get; init; }
+
+    /// <summary>Customer conversation identifier; empty when the entry is not about one.</summary>
+    public Guid ConversationId { get; init; }
 
     /// <summary>Committed room sequence that triggered the notification.</summary>
     public long RoomSeq { get; init; }

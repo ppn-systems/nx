@@ -105,6 +105,12 @@ public sealed record AutoAssignRequest
 
     /// <summary>Gets the previous agent of a returning customer; when set, the cap is ignored.</summary>
     public Guid? StickyMemberId { get; init; }
+
+    /// <summary>
+    /// Gets the member whose own action assigns, who is not told about it; <see langword="null"/> when the system
+    /// distributes or escalates.
+    /// </summary>
+    public Guid? ActingMemberId { get; init; }
 }
 
 /// <summary>Outcome of an automatic assignment attempt.</summary>

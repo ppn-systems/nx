@@ -2,7 +2,7 @@
 
 `Nx.FCM` là satellite gửi push: đọc `notification_outbox` từ PostgreSQL (`LISTEN/NOTIFY` kênh `nx_push` + quét lại mỗi 15 giây) rồi gửi qua **FCM** (Android), **APNs** (iOS / macOS) và **WNS** (Windows). Satellite chỉ gọi HTTPS ra ngoài, không mở cổng nào.
 
-**Quyền riêng tư:** payload chỉ gồm id (`v`, `kind`, `organization`, `room`, `seq`, `reason`) và chuỗi cố định theo `locale` (ví dụ `"Bạn có tin nhắn mới"`). Không bao giờ có nội dung tin nhắn, tên file, tên phòng hay dữ liệu liên hệ. Log chỉ ghi id, provider, mã HTTP và *fingerprint* token (8 ký tự hex đầu của SHA-256), không ghi token hay khóa.
+**Quyền riêng tư:** payload chỉ gồm id (`v`, `kind`, `organization`, `room`, `seq`, `conversation`, `reason`) và chuỗi cố định theo `locale` (ví dụ `"Bạn có tin nhắn mới"`). Không bao giờ có nội dung tin nhắn, tên file, tên phòng hay dữ liệu liên hệ. Log chỉ ghi id, provider, mã HTTP và *fingerprint* token (8 ký tự hex đầu của SHA-256), không ghi token hay khóa.
 
 Mỗi provider là tùy chọn: thiếu cấu hình thì provider đó bị tắt. Job mà mọi thiết bị đều thuộc provider đã tắt sẽ được đánh dấu `no_device` với `last_error = provider_disabled`. Service thuộc compose profile `push`; `remote-deploy.sh` tự bật profile khi ít nhất một provider đủ khóa (và dừng, xóa container khi không còn provider nào). Chạy tay: `docker compose --profile push up -d`. `deploy.yml` bỏ trống cả nhóm khóa của provider cấu hình dở dang và in cảnh báo.
 
@@ -68,6 +68,14 @@ Satellite dùng luồng `client_credentials` của `https://login.live.com/acces
 
 Mỗi job tối đa 5 lần: sau lần thất bại thứ 1, 2, 3, 4 chờ 10 giây, 1 phút, 5 phút, 30 phút; lần thứ 5 thất bại thì job chuyển `failed`. Job là `sent` khi ít nhất một thiết bị nhận.
 
+## Cuộc trò chuyện với khách hàng: ai được báo, khi nào
+
+Chỉ báo cho cuộc trò chuyện với một khách (không báo nhóm) và chỉ cho thành viên đang hoạt động, chưa bị xóa dữ liệu. Payload có `kind` = `conversation`, chỉ gồm id và lý do.
+
+- **Khách nhắn tin** (`reason` = 7): mỗi người đang được giao nhận một thông báo. Không báo khi đó là tin do chính tài khoản kênh gửi, tin lịch sử (cũ hơn mọi tin đã lưu, hoặc đã gửi quá 1 giờ), cuộc trò chuyện đang tắt thông báo, hoặc chưa giao cho ai (kể cả khi tin mới mở lại cuộc đã xử lý xong và chế độ tự chia gỡ người cũ).
+- Không tạo thêm thông báo cho một người khi thông báo trước về cuộc đó còn đang chờ gửi, đang gửi, hoặc mới gửi trong vòng 1 phút.
+- **Được giao** (`reason` = 8): báo cho người mới được thêm vào, dù do quản lý giao, hệ thống tự chia hay chuyển cấp. Người tự nhận hoặc trả lời đầu tiên không nhận thông báo. Tắt thông báo không chặn loại này. Khách quay lại được chia lại đúng người cũ vẫn báo như một lần giao.
+
 ## Client setup (đăng ký thiết bị push)
 
 Client đăng ký token qua gói Nalix `RegisterPushDevice` (`0x1020`) **sau khi đăng nhập**; không có endpoint HTTP nào. Server gắn token với thành viên và device session hiện tại, và vô hiệu hóa (không xóa) các thiết bị của session khi đăng xuất hoặc khi session bị thu hồi. Tối đa 20 thiết bị hoạt động cho mỗi thành viên; thiết bị cũ nhất bị vô hiệu hóa khi vượt quá.
@@ -94,7 +102,7 @@ Client đăng ký token qua gói Nalix `RegisterPushDevice` (`0x1020`) **sau khi
 
 ### Bấm vào thông báo (Android, iOS)
 
-- Thông báo tin nhắn mở đúng phòng; thông báo về announcement mở mục *Thông báo* trong Cài đặt. App chỉ mở được những gì tài khoản đã đăng nhập vốn có: dữ liệu đi kèm thông báo chỉ gồm id, và bị bỏ qua nếu thiếu hoặc sai định dạng.
+- Thông báo tin nhắn mở đúng phòng; thông báo về khách hàng mở đúng cuộc trò chuyện trong mục khách hàng; thông báo về announcement mở mục *Thông báo* trong Cài đặt. App chỉ mở được những gì tài khoản đã đăng nhập vốn có: dữ liệu đi kèm thông báo chỉ gồm id, và bị bỏ qua nếu thiếu hoặc sai định dạng.
 - Nếu thông báo thuộc một tổ chức khác, app khôi phục tài khoản đã lưu dùng gần nhất của tổ chức đó.
 - App chờ khi đang khóa, khi còn thông báo quyền riêng tư chưa được chấp nhận, hoặc khi chưa đăng nhập tài khoản của tổ chức đó, rồi mở sau. Đích đến bị bỏ sau 10 phút hoặc khi người dùng tự đăng xuất.
 - Phòng chưa có trong danh sách: app hiện danh sách hội thoại và mở phòng nếu nó xuất hiện trong 30 giây, trừ khi người dùng đã mở phòng khác hoặc đổi tài khoản.
@@ -107,6 +115,8 @@ Client đăng ký token qua gói Nalix `RegisterPushDevice` (`0x1020`) **sau khi
 - [ ] Workspace đang khóa (khóa tay, hoặc quá thời gian chờ): vẫn ở màn hình khóa; mở khóa xong thì phòng mở ra.
 - [ ] Đã đăng xuất: hiện màn hình đăng nhập; đăng nhập trong 10 phút thì phòng mở ra.
 - [ ] Hai tổ chức: khởi động nguội rồi bấm thông báo của tổ chức không dùng gần nhất; phòng của tổ chức đó mở ra.
+- [ ] Khách nhắn vào cuộc trò chuyện được giao khi app đã đóng: có thông báo; bấm vào mở đúng cuộc trò chuyện.
+- [ ] Người khác giao một cuộc trò chuyện cho mình: có thông báo; bấm vào mở đúng cuộc trò chuyện.
 - [ ] Thông báo announcement: mở mục *Thông báo* với phần chi tiết.
 - [ ] Android: mở lại app từ danh sách app gần đây không mở lại đích của lần bấm trước.
 

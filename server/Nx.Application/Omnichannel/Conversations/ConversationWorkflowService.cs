@@ -98,7 +98,7 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
         }
 
         bool updated = await _conversations
-            .SetConversationAssigneesAsync(context.OrganizationId, conversationId, ids, ct)
+            .SetConversationAssigneesAsync(context.OrganizationId, conversationId, ids, context.MemberId, ct)
             .ConfigureAwait(false);
         if (!updated)
         {

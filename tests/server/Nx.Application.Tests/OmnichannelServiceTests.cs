@@ -722,6 +722,16 @@ public sealed class OmnichannelServiceTests
     }
 
     [Fact]
+    public async Task SetAssignees_PassesTheCallerAsTheActingMember()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true));
+
+        Assert.Equal(s_otherAgent, _store.LastAssigningMemberId);
+    }
+
+    [Fact]
     public async Task SetAssignees_ManagerOfAnotherAccount_ReturnsForbidden()
     {
         OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
