@@ -49,7 +49,12 @@ case "$1" in
     case " $* " in
       *" run --rm --no-deps db-backup "*) [ "${STUB_BACKUP_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
       *" ps -q postgres"*) [ "${STUB_NO_POSTGRES:-0}" = 1 ] && exit 0; echo "cid-postgres"; exit 0 ;;
-      *" up -d"*) echo $((ups + 1)) > "$phase_file"; exit 0 ;;
+      *" up -d"*)
+        echo $((ups + 1)) > "$phase_file"
+        # The first up outlives any limit, as with a migration that is still running.
+        [ "${STUB_UP_HANGS:-0}" = 1 ] && [ "$ups" = 0 ] && exec /bin/sleep 10
+        exit 0 ;;
+      *" stop migrate-init"*) [ "${STUB_STOP_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
       *" ps -q migrate-init"*) exit 0 ;;
       *" ps -q "*) echo "cid-${*##* }"; exit 0 ;;
       *" config --services"*) printf 'migrate-init\nhost\nsidecar\n'; exit 0 ;;
@@ -57,6 +62,12 @@ case "$1" in
     esac ;;
 esac
 exit 0
+STUB
+# Records the limit it was given, then applies it.
+cat > "$BIN/timeout" <<STUB
+#!/usr/bin/env bash
+echo "\$*" >> "\$STUB_LOG_DIR/timeout.log"
+exec "$(command -v timeout)" "\$@"
 STUB
 cat > "$BIN/sleep" <<'STUB'
 #!/usr/bin/env bash
@@ -505,6 +516,52 @@ case_tunnel_and_push_recomputed_on_rollback() {
   case "$second" in *"--profile tunnel"*|*"--profile push"*) fail $n "rollback kept profiles"; return ;; esac
   check $n "cloudflared not removed on rollback" has 'rm -sf cloudflared' "$C/docker.log" || return
   check $n "fcm not removed on rollback" has 'rm -sf fcm' "$C/docker.log" || return
+  pass $n
+}
+
+# ---- prompt 595: a migration can take long, and one that reaches the limit does not outlive the deploy ----
+case_up_limit_is_900_seconds() {
+  local n=up_limit_is_900_seconds; new_case $n; run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  check $n "limit of compose up" has '^900 docker compose .* up -d' "$C/timeout.log" || return
+  if has 'stop migrate-init' "$C/docker.log"; then fail $n "migrate-init stopped without a time out"; return; fi
+  pass $n
+}
+
+case_up_timeout_stops_migration_before_rollback() {
+  local n=up_timeout_stops_migration_before_rollback; new_case $n
+  run_deploy STUB_UP_HANGS=1 NX_DEPLOY_UP_TIMEOUT=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "rollback" has 'Rolling back to 1\.0\.0' "$C/err" || return
+  local first stop second
+  first="$(grep -nE ' up -d' "$C/docker.log" | sed -n 1p | cut -d: -f1)"
+  stop="$(grep -nE ' stop migrate-init$' "$C/docker.log" | head -n1 | cut -d: -f1)"
+  second="$(grep -nE ' up -d' "$C/docker.log" | sed -n 2p | cut -d: -f1)"
+  [ -n "$stop" ] || { fail $n "migrate-init not stopped"; return; }
+  [ -n "$second" ] && [ "$first" -lt "$stop" ] && [ "$stop" -lt "$second" ] || { fail $n "stop is not between the two up -d"; return; }
+  pass $n
+}
+
+case_up_timeout_without_a_stop_does_not_roll_back() {
+  local n=up_timeout_without_a_stop_does_not_roll_back; new_case $n
+  run_deploy STUB_UP_HANGS=1 NX_DEPLOY_UP_TIMEOUT=1 STUB_STOP_FAIL=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "message" has 'not rolling back' "$C/err" || return
+  [ "$(count ' up -d' "$C/docker.log")" = 1 ] || { fail $n "an old server was started"; return; }
+  check $n "files left" files_gone || return
+  pass $n
+}
+
+# The workflow cannot run here, so its limit is read from the file: it must hold a backup and two full
+# `compose up` (the deploy and its rollback), or the job ends while the host is still at work.
+case_job_limit_holds_backup_and_two_ups() {
+  local n=job_limit_holds_backup_and_two_ups job backup up
+  job="$(sed -n 's/^ *timeout-minutes: *\([0-9]*\).*/\1/p' "$SRC/../.github/workflows/deploy.yml")"
+  backup="$(sed -n 's/.*&& timeout \([0-9]*\) .*/\1/p' "$SRC/remote-deploy.sh")"
+  up="$(sed -n 's/^up_timeout="${NX_DEPLOY_UP_TIMEOUT:-\([0-9]*\)}"$/\1/p' "$SRC/remote-deploy.sh")"
+  [ -n "$job" ] && [ -n "$backup" ] && [ -n "$up" ] || { fail $n "limits not found (job=$job backup=$backup up=$up)"; return; }
+  # Five minutes for the pulls and the two health gates.
+  [ $((job * 60)) -ge $((backup + 2 * up + 300)) ] || { fail $n "job ${job}min cannot hold backup ${backup}s and 2 x ${up}s"; return; }
   pass $n
 }
 

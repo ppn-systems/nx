@@ -25,9 +25,14 @@ public static class SqlMigrationRunner
     private const string ScriptResourcePrefix = "Nx.Infrastructure.Migrations.Scripts.";
     private const string BaselineVersion = "0001_baseline.sql";
 
+    // Npgsql reads 0 as "no limit". A script and the wait for another runner take as long as the data needs; the
+    // 30 seconds of the connection string would roll them back on every try. The caller's token still ends them.
+    private const int NoCommandTimeout = 0;
+
     /// <summary>
     /// Applies any pending embedded <c>.sql</c> migrations to the target PostgreSQL database.
     /// </summary>
+    /// <exception cref="MigrationFailedException">A script did not apply.</exception>
     public static async Task MigrateAsync(NpgsqlDataSource dataSource, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
@@ -43,6 +48,7 @@ public static class SqlMigrationRunner
         {
             using (NpgsqlCommand lockCmd = new("SELECT pg_advisory_lock($1);", conn))
             {
+                lockCmd.CommandTimeout = NoCommandTimeout;
                 _ = lockCmd.Parameters.AddWithValue(MigrationAdvisoryLockId);
                 _ = await lockCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -86,34 +92,65 @@ public static class SqlMigrationRunner
                         continue;
                     }
 
-                    NpgsqlTransaction tx = await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
-                    await using (tx.ConfigureAwait(false))
+                    try
                     {
-                        using (NpgsqlCommand execCmd = new(script.Sql, conn, tx))
-                        {
-                            _ = await execCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                        }
-
-                        using (NpgsqlCommand recordCmd = new(
-                            "INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2);",
-                            conn,
-                            tx))
-                        {
-                            _ = recordCmd.Parameters.AddWithValue(script.Version);
-                            _ = recordCmd.Parameters.AddWithValue(script.Checksum);
-                            _ = await recordCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                        }
-
-                        await tx.CommitAsync(ct).ConfigureAwait(false);
+                        await ApplyAsync(conn, script, ct).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        throw new MigrationFailedException(script.Version, ex);
                     }
                 }
             }
             finally
             {
-                using NpgsqlCommand unlockCmd = new("SELECT pg_advisory_unlock($1);", conn);
-                _ = unlockCmd.Parameters.AddWithValue(MigrationAdvisoryLockId);
-                _ = await unlockCmd.ExecuteNonQueryAsync(CancellationToken.None).ConfigureAwait(false);
+                await UnlockAsync(conn).ConfigureAwait(false);
             }
+        }
+    }
+
+    private static async Task ApplyAsync(NpgsqlConnection conn, MigrationScript script, CancellationToken ct)
+    {
+        NpgsqlTransaction tx = await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await using (tx.ConfigureAwait(false))
+        {
+            using (NpgsqlCommand execCmd = new(script.Sql, conn, tx))
+            {
+                execCmd.CommandTimeout = NoCommandTimeout;
+                _ = await execCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            using (NpgsqlCommand recordCmd = new(
+                "INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2);",
+                conn,
+                tx))
+            {
+                recordCmd.CommandTimeout = NoCommandTimeout;
+                _ = recordCmd.Parameters.AddWithValue(script.Version);
+                _ = recordCmd.Parameters.AddWithValue(script.Checksum);
+                _ = await recordCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            // Sent as a command because NpgsqlTransaction.CommitAsync keeps the time limit of the connection string,
+            // and deferred work of a script runs here.
+            using NpgsqlCommand commitCmd = new("COMMIT;", conn, tx);
+            commitCmd.CommandTimeout = NoCommandTimeout;
+            _ = await commitCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task UnlockAsync(NpgsqlConnection conn)
+    {
+        try
+        {
+            using NpgsqlCommand unlockCmd = new("SELECT pg_advisory_unlock($1);", conn);
+            _ = unlockCmd.Parameters.AddWithValue(MigrationAdvisoryLockId);
+            _ = await unlockCmd.ExecuteNonQueryAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException)
+        {
+            // This runs while the first failure may be on its way out, and on a lost connection it cannot succeed.
+            // The server frees the lock when the session ends.
         }
     }
 

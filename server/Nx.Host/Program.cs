@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -42,6 +43,13 @@ public static class Program
 
         if (options.MigrateOnly)
         {
+            // "docker stop" sends SIGTERM, which .NET does not handle by itself. Cancelling makes the server end the
+            // running statement and roll back; a process that only dies leaves it running, with its locks.
+            using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+            {
+                context.Cancel = true;
+                cts.Cancel();
+            });
             Environment.ExitCode = await RunMigrateOnlyAsync(options, logger, cts.Token).ConfigureAwait(false);
             return;
         }
@@ -85,15 +93,31 @@ public static class Program
                 await SqlMigrationRunner.MigrateAsync(dataSource, ct).ConfigureAwait(false);
             }
         }
+        catch (OperationCanceledException)
+        {
+            logger.MigrationCancelled();
+            return 1;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            string exceptionType = ex.GetType().Name;
-            logger.MigrationFailed(exceptionType);
+            LogMigrationFailure(logger, ex);
             return 1;
         }
 
         logger.MigrationsAppliedExiting();
         return 0;
+    }
+
+    // Types and the SQLSTATE only: the text of an error and the SQL can hold data.
+    private static void LogMigrationFailure(ILogger logger, Exception failure)
+    {
+        MigrationFailedException? scriptFailure = failure as MigrationFailedException;
+        Exception first = scriptFailure?.InnerException ?? failure;
+        string script = scriptFailure?.ScriptName ?? "none";
+        string exceptionType = first.GetType().Name;
+        string innerExceptionType = first.InnerException?.GetType().Name ?? "none";
+        string sqlState = (first as PostgresException)?.SqlState ?? "none";
+        logger.MigrationFailed(script, exceptionType, innerExceptionType, sqlState);
     }
 
     internal static async Task RunRuntimeAsync(
