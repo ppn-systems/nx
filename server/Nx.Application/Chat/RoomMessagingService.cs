@@ -224,11 +224,12 @@ public sealed class RoomMessagingService : IRoomMessagingService
         // Commit-then-fan-out: only newly committed writes emit a live timeline push.
         if (appendResult.Status == ChatStoreAppendStatus.Appended)
         {
+            // A poll is shown from the push alone, so the connection that created it receives it too.
+            ulong? excludedKey = context.ConnectionKey == 0 || command.Poll is not null ? null : context.ConnectionKey;
             await _chatNotifier.PublishRoomMessageCreatedAsync(
                 context.OrganizationId,
                 committed,
-                // A poll is shown from the push alone, so the connection that created it receives it too.
-                excludeConnectionKey: context.ConnectionKey == 0 || command.Poll is not null ? null : context.ConnectionKey,
+                excludeConnectionKey: excludedKey,
                 ct: ct).ConfigureAwait(false);
 
             _logger.MessageCommitted(
