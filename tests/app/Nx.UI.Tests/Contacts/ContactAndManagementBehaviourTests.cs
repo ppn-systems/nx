@@ -155,9 +155,10 @@ public sealed class ContactAndManagementBehaviourTests
                     Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[]));
 
-            IReadOnlyList<ChatMessageItem> found = await h.Session.SearchRoomMessagesAsync(SessionHarness.Room, "xin").ConfigureAwait(true);
+            MessageSearchPage found = await h.Session.SearchRoomMessagesAsync(SessionHarness.Room, "xin").ConfigureAwait(true);
 
-            Assert.Empty(found);
+            Assert.Equal(OpStatus.Ok, found.Status);
+            Assert.Empty(found.Messages);
             _ = await h.Socket.Messages.Received(1).SearchRoomMessagesAsync(
                 SessionHarness.Room, "xin", Guid.Empty, 0L, 0L, 30, 0L, Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }

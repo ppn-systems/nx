@@ -80,7 +80,7 @@ public sealed class MessageAnswerRoomChangeTests
         ChatMessageItem older = Message(s_room, s_older, 2);
         TaskCompletionSource<RoomHistoryPage> window = new();
         _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([older]));
+            .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [older])));
         _ = session.LoadRoomHistoryAsync(s_room, 22, 40, Arg.Any<CancellationToken>()).Returns(window.Task);
         WorkspaceViewModel vm = await OpenAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
