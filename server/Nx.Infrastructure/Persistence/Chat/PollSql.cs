@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>Polls and their votes. Who may see a poll is who may see its message, and every member-facing statement says so itself.</summary>
@@ -65,7 +67,9 @@ internal static class PollSql
         """;
 
     // A statement of its own after the lock, so it sees what committed while the lock was awaited. $5 is the clock.
-    internal const string GetMemberOfPoll = """
+    // The key share of the member row meets the lock of an erasure: the vote sees the erasure, or the erasure waits and
+    // then deletes the vote.
+    internal const string GetMemberOfPoll = $"""
         SELECT r.kind,
                r.closed_at IS NOT NULL OR r.archived_at IS NOT NULL,
                rm.role,
@@ -73,14 +77,17 @@ internal static class PollSql
                coalesce((SELECT v.option_mask FROM poll_vote v
                          WHERE v.organization_id = $1 AND v.message_id = $3 AND v.member_id = $4), 0)
         FROM room_member rm
+        JOIN member mb ON mb.organization_id = rm.organization_id AND mb.id = rm.member_id
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         JOIN message m ON m.organization_id = rm.organization_id AND m.room_id = rm.room_id AND m.id = $3
         WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id = $4
+          AND mb.status = {MemberStatusActive} AND mb.erased_at IS NULL
           AND m.recalled_at IS NULL
           AND m.seq > rm.cleared_before_seq
           AND (m.expires_at IS NULL OR m.expires_at > $5)
           AND NOT EXISTS (SELECT 1 FROM message_hidden mh
-                          WHERE mh.organization_id = m.organization_id AND mh.member_id = rm.member_id AND mh.message_id = m.id);
+                          WHERE mh.organization_id = m.organization_id AND mh.member_id = rm.member_id AND mh.message_id = m.id)
+        FOR KEY SHARE OF mb;
         """;
 
     internal const string UpsertVote = """
