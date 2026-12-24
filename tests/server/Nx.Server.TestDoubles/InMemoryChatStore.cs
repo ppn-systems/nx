@@ -504,7 +504,7 @@ public sealed partial class InMemoryChatStore :
                         return Task.FromResult(new ChatStoreAppendResult
                         {
                             Status = ChatStoreAppendStatus.Duplicate,
-                            Message = existing,
+                            Message = this.WithPoll(existing, request.SenderId),
                         });
                     }
                 }
@@ -529,6 +529,11 @@ public sealed partial class InMemoryChatStore :
                 && !RoomAuthorizer.CanPostUnderRoomPolicy(room.Kind, room.PostPolicy, room.MemberPermissions, senderMembership.Role))
             {
                 return Task.FromResult(new ChatStoreAppendResult { Status = ChatStoreAppendStatus.PostForbidden });
+            }
+
+            if (request.Poll is { ClosesAt: { } end } && end <= request.NowUtc)
+            {
+                return Task.FromResult(new ChatStoreAppendResult { Status = ChatStoreAppendStatus.PollEndInPast });
             }
 
             DateTimeOffset? expiresAt = request.ExpiresAtUtc
@@ -596,6 +601,17 @@ public sealed partial class InMemoryChatStore :
             };
 
             roomMessages.Add(committed);
+            if (request.Poll is { } draft)
+            {
+                _polls[(organizationId, committed.Id)] = new StoredPoll
+                {
+                    RoomId = committed.RoomId,
+                    Options = draft.Options,
+                    Multiple = draft.Multiple,
+                    Anonymous = draft.Anonymous,
+                    ClosesAt = draft.ClosesAt,
+                };
+            }
 
             foreach (RoomMemberRecord member in _members.Values
                 .Where(m => m.OrganizationId == organizationId && m.RoomId == request.RoomId)
@@ -635,7 +651,7 @@ public sealed partial class InMemoryChatStore :
             return Task.FromResult(new ChatStoreAppendResult
             {
                 Status = ChatStoreAppendStatus.Appended,
-                Message = committed,
+                Message = this.WithPoll(committed, viewer: null),
             });
         }
     }

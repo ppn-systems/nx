@@ -59,7 +59,8 @@ internal sealed class MessageForwarder : IDisposable
     /// <summary>Opens the share dialog for <paramref name="message"/> unless its room blocks sharing.</summary>
     public void Open(ChatMessageItem message)
     {
-        if (_room.IsRoomSharingBlocked(message.RoomId))
+        // A poll is its room's: the text alone would be a question nobody can answer.
+        if (message.Poll is not null || _room.IsRoomSharingBlocked(message.RoomId))
         {
             return;
         }

@@ -496,6 +496,21 @@ column | organization_unit_member.assigned_by uuid notnull=true gen= ident= defa
 column | organization_unit_member.member_id uuid notnull=true gen= ident= default= collation=-
 column | organization_unit_member.organization_id uuid notnull=true gen= ident= default= collation=-
 column | organization_unit_member.unit_id uuid notnull=true gen= ident= default= collation=-
+column | poll.anonymous boolean notnull=true gen= ident= default= collation=-
+column | poll.closed_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | poll.closed_by uuid notnull=false gen= ident= default= collation=-
+column | poll.closes_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | poll.message_id uuid notnull=true gen= ident= default= collation=-
+column | poll.multiple boolean notnull=true gen= ident= default= collation=-
+column | poll.options text[] notnull=true gen= ident= default= collation="default"
+column | poll.organization_id uuid notnull=true gen= ident= default= collation=-
+column | poll.room_id uuid notnull=true gen= ident= default= collation=-
+column | poll.version bigint notnull=true gen= ident= default= collation=-
+column | poll_vote.member_id uuid notnull=true gen= ident= default= collation=-
+column | poll_vote.message_id uuid notnull=true gen= ident= default= collation=-
+column | poll_vote.option_mask integer notnull=true gen= ident= default= collation=-
+column | poll_vote.organization_id uuid notnull=true gen= ident= default= collation=-
+column | poll_vote.voted_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | push_device.app_id text notnull=true gen= ident= default=''::text collation="default"
 column | push_device.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | push_device.device_session_id uuid notnull=false gen= ident= default= collation=-
@@ -756,6 +771,14 @@ constraint | organization_unit_member organization_unit_member_organization_id_a
 constraint | organization_unit_member organization_unit_member_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | organization_unit_member organization_unit_member_organization_id_unit_id_fkey FOREIGN KEY (organization_id, unit_id) REFERENCES organization_unit(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | organization_unit_member organization_unit_member_pkey PRIMARY KEY (organization_id, unit_id, member_id) deferrable=false validated=true
+constraint | poll poll_options_check CHECK (((cardinality(options) >= 2) AND (cardinality(options) <= 10))) deferrable=false validated=true
+constraint | poll poll_organization_id_closed_by_fkey FOREIGN KEY (organization_id, closed_by) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | poll poll_organization_id_room_id_message_id_fkey FOREIGN KEY (organization_id, room_id, message_id) REFERENCES message(organization_id, room_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | poll poll_pkey PRIMARY KEY (organization_id, message_id) deferrable=false validated=true
+constraint | poll_vote poll_vote_option_mask_check CHECK ((option_mask > 0)) deferrable=false validated=true
+constraint | poll_vote poll_vote_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | poll_vote poll_vote_organization_id_message_id_fkey FOREIGN KEY (organization_id, message_id) REFERENCES poll(organization_id, message_id) ON DELETE CASCADE deferrable=false validated=true
+constraint | poll_vote poll_vote_pkey PRIMARY KEY (organization_id, message_id, member_id) deferrable=false validated=true
 constraint | push_device push_device_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | push_device push_device_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | push_device push_device_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
@@ -1419,6 +1442,30 @@ grant-table | organization_unit_member nx_app DELETE grantable=false
 grant-table | organization_unit_member nx_app INSERT grantable=false
 grant-table | organization_unit_member nx_app SELECT grantable=false
 grant-table | organization_unit_member nx_app UPDATE grantable=false
+grant-table | poll <owner> DELETE grantable=false
+grant-table | poll <owner> INSERT grantable=false
+grant-table | poll <owner> MAINTAIN grantable=false
+grant-table | poll <owner> REFERENCES grantable=false
+grant-table | poll <owner> SELECT grantable=false
+grant-table | poll <owner> TRIGGER grantable=false
+grant-table | poll <owner> TRUNCATE grantable=false
+grant-table | poll <owner> UPDATE grantable=false
+grant-table | poll nx_app DELETE grantable=false
+grant-table | poll nx_app INSERT grantable=false
+grant-table | poll nx_app SELECT grantable=false
+grant-table | poll nx_app UPDATE grantable=false
+grant-table | poll_vote <owner> DELETE grantable=false
+grant-table | poll_vote <owner> INSERT grantable=false
+grant-table | poll_vote <owner> MAINTAIN grantable=false
+grant-table | poll_vote <owner> REFERENCES grantable=false
+grant-table | poll_vote <owner> SELECT grantable=false
+grant-table | poll_vote <owner> TRIGGER grantable=false
+grant-table | poll_vote <owner> TRUNCATE grantable=false
+grant-table | poll_vote <owner> UPDATE grantable=false
+grant-table | poll_vote nx_app DELETE grantable=false
+grant-table | poll_vote nx_app INSERT grantable=false
+grant-table | poll_vote nx_app SELECT grantable=false
+grant-table | poll_vote nx_app UPDATE grantable=false
 grant-table | push_device <owner> DELETE grantable=false
 grant-table | push_device <owner> INSERT grantable=false
 grant-table | push_device <owner> MAINTAIN grantable=false
@@ -1562,6 +1609,7 @@ index | CREATE INDEX ix_omni_outbound_job_pending ON public.omni_outbound_job US
 index | CREATE INDEX ix_omni_quick_reply_title_trgm ON public.omni_quick_reply USING gin (title_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_registry_kind ON public.omni_channel_account_registry USING btree (channel_kind)
 index | CREATE INDEX ix_organization_unit_member_by_member ON public.organization_unit_member USING btree (organization_id, member_id)
+index | CREATE INDEX ix_poll_vote_member ON public.poll_vote USING btree (organization_id, member_id)
 index | CREATE INDEX ix_push_device_member_active ON public.push_device USING btree (organization_id, member_id) WHERE (invalidated_at IS NULL)
 index | CREATE INDEX ix_room_board_item_due ON public.room_board_item USING btree (organization_id, due_at) WHERE ((kind = 2) AND (fired_at IS NULL))
 index | CREATE INDEX ix_room_board_item_room ON public.room_board_item USING btree (organization_id, room_id, is_pinned DESC, updated_at DESC)
@@ -1631,6 +1679,8 @@ index | CREATE UNIQUE INDEX organization_slug_key ON public.organization USING b
 index | CREATE UNIQUE INDEX organization_unit_member_pkey ON public.organization_unit_member USING btree (organization_id, unit_id, member_id)
 index | CREATE UNIQUE INDEX organization_unit_organization_id_room_id_key ON public.organization_unit USING btree (organization_id, room_id)
 index | CREATE UNIQUE INDEX organization_unit_pkey ON public.organization_unit USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX poll_pkey ON public.poll USING btree (organization_id, message_id)
+index | CREATE UNIQUE INDEX poll_vote_pkey ON public.poll_vote USING btree (organization_id, message_id, member_id)
 index | CREATE UNIQUE INDEX push_device_pkey ON public.push_device USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX room_board_item_pkey ON public.room_board_item USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX room_invitation_pkey ON public.room_invitation USING btree (organization_id, id)
@@ -1706,6 +1756,8 @@ policy | omni_tag nx_omni_tag_organization_isolation permissive=PERMISSIVE roles
 policy | organization_role nx_organization_role_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | organization_unit nx_organization_unit_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | organization_unit_member nx_organization_unit_member_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | poll nx_poll_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | poll_vote nx_poll_vote_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | push_device nx_push_device_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | room nx_room_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | room_board_item nx_room_board_item_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1763,6 +1815,8 @@ table | organization_role kind=r rls=true force=true opts= owner=<owner>
 table | organization_role_revision_seq kind=S rls=false force=false opts= owner=<owner>
 table | organization_unit kind=r rls=true force=true opts= owner=<owner>
 table | organization_unit_member kind=r rls=true force=true opts= owner=<owner>
+table | poll kind=r rls=true force=true opts= owner=<owner>
+table | poll_vote kind=r rls=true force=true opts= owner=<owner>
 table | push_device kind=r rls=true force=true opts= owner=<owner>
 table | room kind=r rls=true force=true opts=fillfactor=70 owner=<owner>
 table | room_board_item kind=r rls=true force=true opts= owner=<owner>

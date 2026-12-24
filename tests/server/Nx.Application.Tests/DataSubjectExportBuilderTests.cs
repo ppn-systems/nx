@@ -48,6 +48,9 @@ public sealed class DataSubjectExportBuilderTests
         Assert.Equal(1, sections.GetProperty("privacyAcknowledgements").GetProperty("count").GetInt64());
         Assert.Equal(1, sections.GetProperty("sessions").GetProperty("count").GetInt64());
         Assert.True(sections.GetProperty("messages").GetProperty("complete").GetBoolean());
+        Assert.Equal(
+            "Votes in anonymous polls are not included, because an administrator downloads this file.",
+            sections.GetProperty("pollVotes").GetProperty("note").GetString());
         Assert.Equal(1, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Equal(f.Request.Id.ToString("N"), manifest.RootElement.GetProperty("requestId").GetString());
     }

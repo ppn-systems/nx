@@ -1,7 +1,10 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 
@@ -34,6 +37,18 @@ public interface IMessageRowActions
 
     /// <summary>Toggles the member's reaction.</summary>
     Task ToggleReactionAsync(MessageEntryViewModel row, string emoji);
+
+    /// <summary>Replaces the member's choice in the row's poll.</summary>
+    Task VotePollAsync(MessageEntryViewModel row, int optionMask);
+
+    /// <summary>Closes the row's poll.</summary>
+    Task ClosePollAsync(MessageEntryViewModel row);
+
+    /// <summary>A page of who voted for one option; <see langword="null"/> when it could not be read.</summary>
+    Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?> ListPollVotersAsync(MessageEntryViewModel row, int optionIndex, Guid afterMemberId);
+
+    /// <summary>The names shown under one option of the row's poll, the same object for every row of that message.</summary>
+    PollVoterList PollVoters(MessageEntryViewModel row, int optionIndex);
 
     /// <summary>Pins or unpins.</summary>
     Task TogglePinAsync(MessageEntryViewModel row);

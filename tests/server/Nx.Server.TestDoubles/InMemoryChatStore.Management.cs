@@ -309,7 +309,7 @@ public sealed partial class InMemoryChatStore
                 ModSeq = nextModSeq,
             };
             msgs[idx] = updated;
-            return Task.FromResult<MessagePinResult?>(new MessagePinResult(updated, this.HiddenFrom(updated)));
+            return Task.FromResult<MessagePinResult?>(new MessagePinResult(this.WithPoll(updated, viewer: null), this.HiddenFrom(updated)));
         }
     }
 

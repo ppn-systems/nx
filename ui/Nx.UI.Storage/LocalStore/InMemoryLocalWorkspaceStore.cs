@@ -207,6 +207,23 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(poll);
+        lock (_lock)
+        {
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows)
+                && rows.TryGetValue(messageId, out StoredMessage? stored)
+                && stored.Message is { IsRecalled: false, Poll: { } held })
+            {
+                rows[messageId] = stored with { Message = stored.Message with { Poll = PollItem.Merge(held, poll) } };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -617,7 +634,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
             Guid id = stored.Message.MessageId;
             if (!rows.TryGetValue(id, out StoredMessage? existing) || stored.ModSeq >= existing.ModSeq)
             {
-                rows[id] = stored with { Message = SqliteLocalWorkspaceStore.StripBytes(stored.Message) };
+                rows[id] = stored with { Message = SqliteLocalWorkspaceStore.StripBytes(stored.Message.KeepingPoll(existing?.Message)) };
             }
         }
 

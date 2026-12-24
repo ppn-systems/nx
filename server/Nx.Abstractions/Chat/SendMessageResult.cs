@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Common;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat;
@@ -29,4 +30,7 @@ public sealed record SendMessageResult
 
     /// <summary>Server UTC commit timestamp.</summary>
     public DateTimeOffset CreatedAtUtc { get; init; }
+
+    /// <summary>The committed message, on success.</summary>
+    public MessageRecord? Message { get; init; }
 }

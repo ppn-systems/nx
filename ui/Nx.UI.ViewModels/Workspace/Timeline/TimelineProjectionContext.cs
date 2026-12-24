@@ -16,6 +16,12 @@ internal sealed class TimelineProjectionContext
 {
     public required DateTimeOffset NowUtc { get; init; }
 
+    /// <summary>Whether the server can be asked now.</summary>
+    public required bool IsOnline { get; init; }
+
+    /// <summary>Whether the member administers the organization.</summary>
+    public required bool IsOrganizationAdmin { get; init; }
+
     public required LocalizationService Loc { get; init; }
 
     public required TimelineLabels Labels { get; init; }

@@ -349,6 +349,23 @@ public static class RoomAuthorizer
             || callerOrganizationRole is OrganizationRole.Admin or OrganizationRole.Owner;
     }
 
+    /// <summary>
+    /// Returns true if the caller may end a poll: its author; in a group also a moderator or owner of it, or an organization
+    /// administrator who is a member. A direct room leaves it to the author.
+    /// </summary>
+    public static bool CanClosePoll(RoomKind roomKind, RoomMemberRole? membershipRole, OrganizationRole callerRole, bool isAuthor)
+    {
+        if (membershipRole is not { } role)
+        {
+            return false;
+        }
+
+        return isAuthor
+            || (roomKind != RoomKind.Direct
+                && (role is RoomMemberRole.Moderator or RoomMemberRole.Owner
+                    || callerRole is OrganizationRole.Admin or OrganizationRole.Owner));
+    }
+
     /// <summary>Returns true when <paramref name="permissions"/> explicitly hold the audited oversee read permission.</summary>
     public static bool CanOversee(EffectivePermissionSet permissions)
     {

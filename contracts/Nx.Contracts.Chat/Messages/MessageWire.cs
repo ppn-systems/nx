@@ -3,6 +3,7 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Chat.Polls;
 
 namespace Nx.Contracts.Chat.Messages;
 
@@ -111,4 +112,8 @@ public sealed partial class MessageWire
     /// <summary>True when the sender's personal data was erased; clients show a localized "deleted user" label.</summary>
     [SerializeOrder(23)]
     public bool SenderErased { get; set; }
+
+    /// <summary>The poll of the message, one element or none.</summary>
+    [SerializeOrder(24)]
+    public PollWire[] Polls { get; set; } = [];
 }

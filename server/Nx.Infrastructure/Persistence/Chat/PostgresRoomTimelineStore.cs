@@ -61,6 +61,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                         organizationId,
                         request.SenderId,
                         clientMsgId,
+                        withPoll: request.Poll is not null,
                         ct).ConfigureAwait(false);
                     if (existing is not null)
                     {
@@ -87,6 +88,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                         organizationId,
                         request.SenderId,
                         repeatedId,
+                        withPoll: request.Poll is not null,
                         ct).ConfigureAwait(false);
                     if (stored is not null)
                     {
@@ -116,6 +118,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                     organizationId,
                     request.SenderId,
                     clientMsgId,
+                    withPoll: request.Poll is not null,
                     ct).ConfigureAwait(false);
                 if (existing is not null)
                 {
@@ -369,6 +372,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         OrganizationId organizationId,
         MemberId senderId,
         Guid clientMessageId,
+        bool withPoll,
         CancellationToken ct)
     {
         MessageRecord? found = null;
@@ -400,6 +404,18 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
             [found],
             ct).ConfigureAwait(false);
 
-        return hydrated[0];
+        if (!withPoll)
+        {
+            return hydrated[0];
+        }
+
+        // A repeated create answers with the first message and its poll, with the sender's own choice.
+        using NpgsqlBatch polls = new(session.Connection, session.Transaction);
+        polls.BatchCommands.Add(PollReader.CreateStateCommand(PollSql.ListStates, organizationId, [found.Id.Value], senderId));
+        NpgsqlDataReader pollReader = await polls.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (pollReader.ConfigureAwait(false))
+        {
+            return PollReader.Apply(hydrated, await PollReader.ReadAsync(pollReader, senderId, ct).ConfigureAwait(false))[0];
+        }
     }
 }

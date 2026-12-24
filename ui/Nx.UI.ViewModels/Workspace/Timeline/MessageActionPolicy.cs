@@ -27,7 +27,8 @@ internal static class MessageActionPolicy
             && !msg.IsSystem
             && !msg.IsInternalNote
             && !msg.IsRecalled
-            && msg.Attachment is null;
+            && msg.Attachment is null
+            && msg.Poll is null;
 
     /// <summary>
     /// True when the caller may recall <paramref name="msg"/>. Internal chat: author within the window, or a room moderator/owner.

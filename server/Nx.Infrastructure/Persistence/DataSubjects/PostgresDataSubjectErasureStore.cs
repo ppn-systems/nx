@@ -90,6 +90,7 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
                 DataSubjectSql.DeleteMemberNotificationOutbox,
                 DataSubjectSql.DeleteMemberAnnouncementReceipts,
                 DataSubjectSql.DeleteMemberReactions,
+                DataSubjectSql.DeleteMemberPollVotes,
             ];
 
             int total = 0;
