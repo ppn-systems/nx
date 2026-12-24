@@ -146,7 +146,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         ConversationRoomItem room = new() { RoomId = s_room, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.Direct, ExternalChannel = ChannelKind.ZaloPersonal, Title = "Khách" };
         MessageJumpCoordinator jump = new(context, _ => Task.CompletedTask, _ => true, (_, _) => Task.FromResult(false));
         LocalizationService loc = new();
-        SidebarMessageSearchViewModel vm = new(session, loc, time, jump, id => id == s_room ? room : null, () => WorkspaceSection.InternalChat, () => { });
+        SidebarMessageSearchViewModel vm = new(session, loc, time, jump, id => id == s_room ? room : null, () => WorkspaceSection.InternalChat);
         _ = session.SearchRoomMessagesAsync(Guid.Empty, "call", null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Incoming(s_message, Token)]));
 
@@ -267,7 +267,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         FakeTimeProvider time = new(s_now);
         ConversationRoomItem room = new() { RoomId = s_room, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" };
         MessageJumpCoordinator jump = new(new FakeActiveRoomContext(), _ => Task.CompletedTask, _ => true, (_, _) => Task.FromResult(false));
-        SidebarMessageSearchViewModel vm = new(session, new LocalizationService(), time, jump, id => id == s_room ? room : null, () => WorkspaceSection.InternalChat, () => { });
+        SidebarMessageSearchViewModel vm = new(session, new LocalizationService(), time, jump, id => id == s_room ? room : null, () => WorkspaceSection.InternalChat);
         _ = session.SearchRoomMessagesAsync(Guid.Empty, "call", null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Incoming(s_message, Token)]));
 

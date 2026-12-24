@@ -186,7 +186,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             url => this.OpenExternalUriRequested?.Invoke(url),
             this.ActionBanner);
         this.MessageTimeline.ListInvalidated += this.RefreshConversationList;
-        SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.Intake.LoadMessageWindowAsync) { BeginJump = this.MessageTimeline.BeginJump, WatchJump = this.MessageTimeline.WatchJump, Shown = () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } } }, _cache.FindRoom, () => this.Navigation.ActiveSection, static () => { });
+        SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.Intake.LoadMessageWindowAsync) { BeginJump = this.MessageTimeline.BeginJump, WatchJump = this.MessageTimeline.WatchJump, Shown = () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } } }, _cache.FindRoom, () => this.Navigation.ActiveSection);
         this.ConversationList = new ConversationListViewModel(
             _session,
             _cache,

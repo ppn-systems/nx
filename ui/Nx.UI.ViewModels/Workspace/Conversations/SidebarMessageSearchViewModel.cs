@@ -31,7 +31,6 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     private readonly MessageJumpCoordinator _jump;
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<WorkspaceSection> _activeSection;
-    private readonly Action _onJumped;
     private CancellationTokenSource? _inFlight;
 
     /// <summary>Creates the sidebar message search.</summary>
@@ -41,8 +40,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         TimeProvider time,
         MessageJumpCoordinator jump,
         Func<Guid, ConversationRoomItem?> findRoom,
-        Func<WorkspaceSection> activeSection,
-        Action onJumped)
+        Func<WorkspaceSection> activeSection)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -50,14 +48,12 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(jump);
         ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(activeSection);
-        ArgumentNullException.ThrowIfNull(onJumped);
         _session = session;
         _loc = localization;
         _time = time;
         _jump = jump;
         _findRoom = findRoom;
         _activeSection = activeSection;
-        _onJumped = onJumped;
     }
 
     /// <summary>Message hits shown under the room-title matches.</summary>
@@ -185,7 +181,6 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         if (found)
         {
             this.Notice = string.Empty;
-            _onJumped();
         }
         else
         {
