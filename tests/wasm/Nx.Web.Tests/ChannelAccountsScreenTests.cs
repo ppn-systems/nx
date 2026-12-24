@@ -37,7 +37,7 @@ public sealed class ChannelAccountsScreenTests
         await screen.SyncAsync();
 
         Assert.Equal(["Zed", "alpha", "Beta"], screen.Rows.Select(r => r.DisplayName));
-        Assert.Equal(1, screen.NeedsReloginCount);
+        Assert.Equal(1, screen.AttentionCount);
         Assert.False(screen.IsLoading);
     }
 
@@ -58,7 +58,7 @@ public sealed class ChannelAccountsScreenTests
     }
 
     [Fact]
-    public async Task StatusEvent_UpdatesRowAndNeedsReloginCount()
+    public async Task StatusEvent_UpdatesRowAndAttentionCount()
     {
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);
         IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
@@ -76,11 +76,11 @@ public sealed class ChannelAccountsScreenTests
 
         Assert.Equal(2, screen.Rows.Count);
         Assert.Equal(ChannelAccountState.NeedsRelogin, screen.Rows[0].State);
-        Assert.Equal(1, screen.NeedsReloginCount);
+        Assert.Equal(1, screen.AttentionCount);
         Assert.True(raised >= 2);
 
         callback(a with { State = ChannelAccountState.Active });
-        Assert.Equal(0, screen.NeedsReloginCount);
+        Assert.Equal(0, screen.AttentionCount);
     }
 
     [Fact]
@@ -107,13 +107,13 @@ public sealed class ChannelAccountsScreenTests
         bool can = true;
         using ChannelAccountsScreen screen = new(() => client, _ => can, new FakeTimeProvider());
         await screen.SyncAsync();
-        Assert.Equal(1, screen.NeedsReloginCount);
+        Assert.Equal(1, screen.AttentionCount);
 
         can = false;
         await screen.SyncAsync();
 
         Assert.Empty(screen.Rows);
-        Assert.Equal(0, screen.NeedsReloginCount);
+        Assert.Equal(0, screen.AttentionCount);
 
         IChannelAccountSocketClient other = ChannelTestSupport.ClientWithAccounts();
         using ChannelAccountsScreen denied = NewScreen(other, new FakeTimeProvider(), can: false);
@@ -242,7 +242,7 @@ public sealed class ChannelAccountsScreenTests
         await CompleteAsync(screen, gates[0], Ok(x));
 
         Assert.Equal(ChannelAccountState.NeedsRelogin, Assert.Single(screen.Rows).State);
-        Assert.Equal(1, screen.NeedsReloginCount);
+        Assert.Equal(1, screen.AttentionCount);
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public sealed class ChannelAccountsScreenTests
         await CompleteAsync(screen, gates[0], Ok(x));
 
         Assert.Equal(ChannelAccountState.Active, Assert.Single(screen.Rows).State);
-        Assert.Equal(0, screen.NeedsReloginCount);
+        Assert.Equal(0, screen.AttentionCount);
     }
 
     [Fact]

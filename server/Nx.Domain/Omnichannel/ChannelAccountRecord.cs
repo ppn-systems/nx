@@ -49,4 +49,13 @@ public sealed record ChannelAccountRecord
 
     /// <summary>Member appointed to re-assign this account's conversations, or null.</summary>
     public MemberId? ManagerMemberId { get; init; }
+
+    /// <summary>Since when the account is degraded or needs a new login, or <see langword="null"/> while it is not down.</summary>
+    public DateTimeOffset? DownSince { get; init; }
+
+    /// <summary>
+    /// Since when no connector serves this Active account, or <see langword="null"/>. A fact of the moment the record was
+    /// read: the state stays as the connector left it.
+    /// </summary>
+    public DateTimeOffset? UnservedSince { get; init; }
 }

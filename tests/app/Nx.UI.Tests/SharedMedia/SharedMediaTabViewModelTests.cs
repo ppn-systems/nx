@@ -38,6 +38,22 @@ public sealed class SharedMediaTabViewModelTests
     private static List<SharedMediaEntryViewModel> Items(SharedMediaTabViewModel t)
         => [.. t.Groups.SelectMany(g => g.Items)];
 
+    [Theory]
+    [InlineData(1, 9999, 1)]
+    [InlineData(9999, 1, 1)]
+    [InlineData(1, 1900, 0)]
+    public void CustomDaysAtTheEndsOfTheCalendar_StillFilter(int fromYear, int toYear, int shown)
+    {
+        SharedMediaTabViewModel tab = Tab(time: TimeIn(TimeSpan.FromHours(7)));
+        tab.SetSource([Entry("a.txt", s_now, Guid.NewGuid(), "An")]);
+        tab.SelectedTime = tab.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
+
+        tab.CustomFrom = new DateTime(fromYear, 1, 1);
+        tab.CustomTo = new DateTime(toYear, 12, 31);
+
+        Assert.Equal(shown, tab.Groups.Sum(static g => g.Items.Count));
+    }
+
     [Fact]
     public void SetSource_GroupsByLocalDate_NewestGroupFirst_KeepingItemOrder()
     {

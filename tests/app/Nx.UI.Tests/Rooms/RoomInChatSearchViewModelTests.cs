@@ -63,7 +63,7 @@ public sealed class RoomInChatSearchViewModelTests
                     return this.HighlightResult;
                 },
                 (_, _) => Task.FromResult(false));
-            this.Vm = new RoomInChatSearchViewModel(this.Session, new LocalizationService(), new FakeTimeProvider(s_now), this.Context, jump);
+            this.Vm = new RoomInChatSearchViewModel(this.Session, new LocalizationService(), new FakeTimeProvider(s_now), this.Context, jump, () => []);
         }
     }
 
@@ -123,7 +123,7 @@ public sealed class RoomInChatSearchViewModelTests
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         _ = await h.Session.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
-        Assert.True(h.Vm.ShowMinLengthHint);
+        Assert.True(h.Vm.ShowHint);
     }
 
     [Fact]

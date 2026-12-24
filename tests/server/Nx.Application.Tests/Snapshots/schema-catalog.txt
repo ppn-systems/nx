@@ -205,12 +205,14 @@ column | omni_channel_account.channel_kind smallint notnull=true gen= ident= def
 column | omni_channel_account.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_channel_account.created_by_member_id uuid notnull=true gen= ident= default= collation=-
 column | omni_channel_account.display_name text notnull=true gen= ident= default= collation="default"
+column | omni_channel_account.down_since timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_channel_account.egress_proxy_id uuid notnull=false gen= ident= default= collation=-
 column | omni_channel_account.external_account_uid text notnull=false gen= ident= default= collation="default"
 column | omni_channel_account.id uuid notnull=true gen= ident= default= collation=-
 column | omni_channel_account.last_connected_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_channel_account.manager_member_id uuid notnull=false gen= ident= default= collation=-
 column | omni_channel_account.organization_id uuid notnull=true gen= ident= default= collation=-
+column | omni_channel_account.served_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_channel_account.session_material_encrypted bytea notnull=false gen= ident= default= collation=-
 column | omni_channel_account.state smallint notnull=true gen= ident= default= collation=-
 column | omni_channel_account.state_reason text notnull=true gen= ident= default=''::text collation="default"
@@ -602,6 +604,8 @@ column | storage_object.room_id uuid notnull=false gen= ident= default= collatio
 column | storage_object.size_bytes bigint notnull=true gen= ident= default= collation=-
 column | storage_object.status smallint notnull=true gen= ident= default=1 collation=-
 column | storage_object.uploader_id uuid notnull=false gen= ident= default= collation=-
+comment | omni_channel_account.16 Since when the account is degraded or needs a new login; NULL while it is active or disconnected. Kept by the statements that write state.
+comment | omni_channel_account.17 When a connector last said that it serves this account. Never part of the account NOTIFY trigger.
 comment | omni_connector_command.5 1 start_qr_login, 2 cancel_qr_login, 3 disconnect_account, 4 reconnect_account, 10 typing, 11 seen
 constraint | announcement announcement_organization_id_author_member_id_fkey FOREIGN KEY (organization_id, author_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | announcement announcement_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true

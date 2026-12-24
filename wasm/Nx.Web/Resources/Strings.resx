@@ -16,7 +16,7 @@
   <data name="Overview_Item_Failed" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân xử lý không thành công</value></data>
   <data name="Overview_Item_Blocked" xml:space="preserve"><value>{0} yêu cầu dữ liệu cá nhân đang bị chặn</value></data>
   <data name="Overview_Item_Lockouts" xml:space="preserve"><value>{0} lần đăng nhập bị tạm khóa trong 24 giờ qua</value></data>
-  <data name="Overview_Item_Degraded" xml:space="preserve"><value>{0} tài khoản kênh đang kết nối chập chờn</value></data>
+  <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>{0} tài khoản kênh mất kết nối hoặc không có dịch vụ kết nối</value></data>
   <data name="Overview_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Overview_Members" xml:space="preserve"><value>Thành viên</value></data>
   <data name="Overview_NotYetIn" xml:space="preserve"><value>Chưa đăng nhập hoặc chưa đổi mật khẩu</value></data>
@@ -578,9 +578,9 @@
   <data name="Routing_SeeAvailability" xml:space="preserve"><value>Xem ai đang nhận khách</value></data>
   <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Chưa biết được ai đang nhận khách.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Kênh</value></data>
-  <data name="Nav_Channels_Badge" xml:space="preserve"><value>Tài khoản cần đăng nhập lại</value></data>
-  <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} tài khoản kênh cần đăng nhập lại và không nhận được tin nhắn.</value></data>
-  <data name="Layout_ReloginNotice_Action" xml:space="preserve"><value>Đăng nhập lại</value></data>
+  <data name="Nav_Channels_Badge" xml:space="preserve"><value>Tài khoản kênh cần xử lý</value></data>
+  <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} tài khoản kênh cần được xử lý. Tin nhắn với khách qua các tài khoản này có thể không gửi hoặc không nhận được.</value></data>
+  <data name="Layout_ChannelNotice_Action" xml:space="preserve"><value>Xem tài khoản kênh</value></data>
   <data name="Channels_Title" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Tài khoản</value></data>
@@ -595,6 +595,9 @@
   <data name="Channels_State_NeedsRelogin" xml:space="preserve"><value>Cần đăng nhập lại</value></data>
   <data name="Channels_State_Disabled" xml:space="preserve"><value>Đã ngắt</value></data>
   <data name="Channels_State_Unknown" xml:space="preserve"><value>Không rõ</value></data>
+  <data name="Channels_State_Unserved" xml:space="preserve"><value>Không có dịch vụ kết nối</value></data>
+  <data name="Channels_Unserved_Help" xml:space="preserve"><value>Dịch vụ kết nối của kênh này không chạy trên máy chủ.</value></data>
+  <data name="Channels_DownSince" xml:space="preserve"><value>Mất kết nối từ {0}</value></data>
   <data name="Channels_Reason_relogin" xml:space="preserve"><value>Zalo yêu cầu đăng nhập lại</value></data>
   <data name="Channels_Reason_disconnected" xml:space="preserve"><value>Đã bị ngắt kết nối thủ công</value></data>
   <data name="Channels_Reason_listener_stopped" xml:space="preserve"><value>Đã ngừng nhận tin nhắn</value></data>

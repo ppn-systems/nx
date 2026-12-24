@@ -8,9 +8,10 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <summary>Hand-written PostgreSQL statements for channel accounts and their session material.</summary>
 internal static class ChannelAccountSql
 {
-    private const string AccountColumns = """
+    private const string AccountColumns = $"""
         organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, egress_proxy_id,
-               created_by_member_id, created_at, updated_at, last_connected_at, manager_member_id
+               created_by_member_id, created_at, updated_at, last_connected_at, manager_member_id, down_since,
+        {ChannelAccountHealthFragments.UnservedSince} AS unserved_since
         """;
 
     internal const string UpsertChannelAccount = $"""
@@ -48,8 +49,16 @@ internal static class ChannelAccountSql
         SET state = $3,
             state_reason = $4,
             updated_at = now(),
-            last_connected_at = CASE WHEN $3 = {ChannelAccountStateActive} THEN now() ELSE last_connected_at END
+            last_connected_at = CASE WHEN $3 = {ChannelAccountStateActive} THEN now() ELSE last_connected_at END,
+            down_since = CASE $3 {ChannelAccountHealthFragments.DownSinceArms} END,
+            served_at = CASE $3 {ChannelAccountHealthFragments.ServedAtArms} END
         WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string MarkChannelAccountsServed = """
+        UPDATE omni_channel_account
+        SET served_at = now()
+        WHERE organization_id = $1 AND id = ANY($2);
         """;
 
     internal const string LockChannelAccountManager = """

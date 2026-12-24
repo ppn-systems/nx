@@ -502,6 +502,10 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    // Who is served is judged by the database's clock when an account is read, which only PostgreSQL tests can show.
+    public Task MarkChannelAccountsServedAsync(OrganizationId organizationId, IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default)
+        => Task.CompletedTask;
+
     public Task SetChannelAccountStateAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
