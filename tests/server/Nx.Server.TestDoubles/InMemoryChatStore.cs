@@ -829,6 +829,34 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    public async Task<(long BeforeRoomSeq, bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryAroundAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        MessageId messageId,
+        int lead,
+        int limit,
+        CancellationToken ct = default)
+    {
+        long before;
+        lock (_gate)
+        {
+            MessageRecord? target = _messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
+                && _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? membership)
+                    ? msgs.Find(m => m.Id == messageId && IsVisible(m, membership.ClearedBeforeSeq, _time.GetUtcNow()) && !_hiddenMessages.Contains((organizationId, memberId, m.Id)))
+                    : null;
+            if (target is null)
+            {
+                return (0, false, []);
+            }
+
+            before = target.RoomSeq + lead;
+        }
+
+        (bool hasMore, IReadOnlyList<MessageRecord> page) = await this.GetRoomHistoryBeforeAsync(organizationId, roomId, memberId, before, limit, ct).ConfigureAwait(false);
+        return (before, hasMore, page);
+    }
+
     /// <summary>Test-only inspector of the outbox rows of one organization; not a port member.</summary>
     public IReadOnlyList<NotificationOutboxEntry> OutboxOf(OrganizationId organizationId)
     {

@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -228,6 +229,16 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             ChatMessageSnapshot item = Assert.Single(history.Messages);
             Assert.Equal(1L, item.RoomSeq);
             Assert.Equal("Tin nhắn Postgres 1", item.Body);
+
+            RoomHistoryOutcome around = await alice.Messages.GetRoomHistoryAroundAsync(dm.RoomId, m1.MessageId, limit: 10).ConfigureAwait(true);
+            Assert.True(around.IsOk);
+            Assert.Equal(6L, around.BeforeRoomSeq);
+            Assert.Equal([1L, 2L], [.. around.Messages.Select(static m => m.RoomSeq)]);
+
+            RoomHistoryOutcome nothing = await alice.Messages.GetRoomHistoryAroundAsync(dm.RoomId, Guid.CreateVersion7(), limit: 10).ConfigureAwait(true);
+            Assert.True(nothing.IsOk);
+            Assert.Equal(0L, nothing.BeforeRoomSeq);
+            Assert.Empty(nothing.Messages);
         }
         finally
         {

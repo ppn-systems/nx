@@ -185,6 +185,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     public Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
         => _search.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct);
 
+    public Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
+        => _search.LoadRoomHistoryAroundAsync(roomId, messageId, limit, ct);
+
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
         Guid peerMemberId,
         CancellationToken ct = default)

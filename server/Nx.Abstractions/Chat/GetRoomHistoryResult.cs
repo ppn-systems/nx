@@ -24,4 +24,7 @@ public sealed record GetRoomHistoryResult
 
     /// <summary>Returned messages ordered by ascending <see cref="MessageRecord.RoomSeq"/>.</summary>
     public IReadOnlyList<MessageRecord> Messages { get; init; } = [];
+
+    /// <summary>Exclusive upper bound the page was read below; 0 when there is no page.</summary>
+    public long BeforeRoomSeq { get; init; }
 }

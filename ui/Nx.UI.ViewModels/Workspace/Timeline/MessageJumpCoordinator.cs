@@ -39,9 +39,16 @@ public sealed class MessageJumpCoordinator
         _loadWindow = loadWindow;
     }
 
+    /// <summary>Makes a jump the newest one; the result answers whether it still is.</summary>
+    internal Func<Func<bool>>? BeginJump { get; init; }
+
+    /// <summary>Watches from now on; the result answers whether no newer jump started and the room was not left.</summary>
+    internal Func<Func<bool>>? WatchJump { get; init; }
+
     /// <summary>
     /// Jumps to a message. Returns <see langword="true"/> when it was highlighted, <see langword="false"/> when it no longer
-    /// exists (cleared, expired or recalled since it was found) and nothing else was changed.
+    /// exists (cleared, expired or recalled since it was found) and nothing else was changed. A jump that a newer one or
+    /// leaving the room overtook returns <see langword="true"/>: there is nothing to say about it.
     /// </summary>
     public async Task<bool> JumpAsync(Guid roomId, Guid messageId, long roomSeq)
     {
@@ -50,9 +57,15 @@ public sealed class MessageJumpCoordinator
             return false;
         }
 
+        Func<bool>? newest = this.BeginJump?.Invoke();
         if (roomId != Guid.Empty && roomId != _room.ActiveRoomId)
         {
             await _selectRoom(roomId).ConfigureAwait(true);
+        }
+
+        if (newest?.Invoke() == false)
+        {
+            return true;
         }
 
         if (_tryHighlight(messageId))
@@ -61,9 +74,13 @@ public sealed class MessageJumpCoordinator
         }
 
         Guid targetRoom = roomId == Guid.Empty ? _room.ActiveRoomId : roomId;
-        return roomSeq > 0
-            && targetRoom == _room.ActiveRoomId
-            && await _loadWindow(targetRoom, roomSeq).ConfigureAwait(true)
-            && _tryHighlight(messageId);
+        if (roomSeq <= 0 || targetRoom != _room.ActiveRoomId)
+        {
+            return false;
+        }
+
+        Func<bool>? stays = this.WatchJump?.Invoke();
+        bool loaded = await _loadWindow(targetRoom, roomSeq).ConfigureAwait(true);
+        return stays?.Invoke() == false || (loaded && _tryHighlight(messageId));
     }
 }

@@ -12,4 +12,10 @@ namespace Nx.UI.Core.Models;
 /// <param name="Status">The server's answer.</param>
 /// <param name="HasMore">Whether older rows exist below this page.</param>
 /// <param name="Messages">The rows; empty unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
-public sealed record RoomHistoryPage(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages);
+public sealed record RoomHistoryPage(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)
+{
+    /// <summary>
+    /// For a page read around a message: the sequence it was read below, or 0 when there is no such message to read.
+    /// </summary>
+    public long BeforeRoomSeq { get; init; }
+}

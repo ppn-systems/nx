@@ -233,8 +233,8 @@
             </ListBox.DataTemplates>
         </ListBox>
 
-        <!-- Floating "N tin nhắn mới" Pill when scrolled up -->
-        <Border IsVisible="{Binding MessageTimeline.HasFloatingNewMessages}"
+        <!-- Floating pill when scrolled up: new messages, or after a jump the way back to the newest -->
+        <Border IsVisible="{Binding MessageTimeline.ShowsFloatingPill}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
                 Margin="0,0,0,14"

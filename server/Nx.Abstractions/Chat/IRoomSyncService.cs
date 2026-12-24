@@ -32,4 +32,15 @@ public interface IRoomSyncService
         long beforeRoomSeq,
         int limit,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns the page that holds <paramref name="messageId"/>, read below a bound a little above it. A message the
+    /// caller cannot read in that room gives no rows and bound 0, whatever the reason.
+    /// </summary>
+    Task<GetRoomHistoryResult> GetRoomHistoryAroundAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        int limit,
+        CancellationToken ct = default);
 }

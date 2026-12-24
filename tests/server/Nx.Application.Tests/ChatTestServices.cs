@@ -174,6 +174,14 @@ internal sealed class ChatTestServices :
         CancellationToken ct = default)
         => _sync.GetRoomHistoryAsync(context, roomId, beforeRoomSeq, limit, ct);
 
+    public Task<GetRoomHistoryResult> GetRoomHistoryAroundAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        int limit,
+        CancellationToken ct = default)
+        => _sync.GetRoomHistoryAroundAsync(context, roomId, messageId, limit, ct);
+
     /// <inheritdoc />
     public Task<SyncConversationLabelsResult> SyncLabelsAsync(
         RequestContext context,

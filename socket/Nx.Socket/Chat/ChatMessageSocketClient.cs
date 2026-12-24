@@ -102,11 +102,22 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
     }
 
     /// <summary>Fetches older messages in a room strictly before <paramref name="beforeRoomSeq"/>.</summary>
-    public async Task<RoomHistoryOutcome> GetRoomHistoryAsync(
+    public Task<RoomHistoryOutcome> GetRoomHistoryAsync(
         Guid roomId,
         long beforeRoomSeq,
         int limit = 50,
         CancellationToken ct = default)
+        => this.ReadHistoryAsync(roomId, beforeRoomSeq, Guid.Empty, limit, ct);
+
+    /// <summary>Fetches the page of a room that holds <paramref name="messageId"/>.</summary>
+    public Task<RoomHistoryOutcome> GetRoomHistoryAroundAsync(
+        Guid roomId,
+        Guid messageId,
+        int limit = 50,
+        CancellationToken ct = default)
+        => this.ReadHistoryAsync(roomId, 0, messageId, limit, ct);
+
+    private async Task<RoomHistoryOutcome> ReadHistoryAsync(Guid roomId, long beforeRoomSeq, Guid aroundMessageId, int limit, CancellationToken ct)
     {
         _channel.ThrowIfDisposed();
 
@@ -114,6 +125,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         lease.Value.RoomId = roomId;
         lease.Value.BeforeRoomSeq = beforeRoomSeq;
         lease.Value.Limit = limit;
+        lease.Value.AroundMessageId = aroundMessageId;
 
         using GetRoomHistoryReply reply = await _channel
             .RequestIdempotentAsync<GetRoomHistoryReply>(lease.Value, RequestTimeouts.Default, ct)
@@ -123,7 +135,10 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
             reply.Status,
             reply.RoomId,
             reply.HasMore,
-            ChatMessageMapper.CopyMessages(reply.Messages));
+            ChatMessageMapper.CopyMessages(reply.Messages))
+        {
+            BeforeRoomSeq = reply.BeforeRoomSeq,
+        };
     }
 
     /// <summary>

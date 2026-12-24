@@ -36,6 +36,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     private readonly ActiveRoomViewModel _room;
     private readonly WorkspacePreferenceState _preferences;
     private readonly IOmnichannelActions _omnichannel;
+    private readonly ActionNotice _actionBanner;
     private readonly MessageOperations _operations;
     private readonly AttachmentActions _attachments;
     private readonly MessageForwarder _forwarder;
@@ -80,6 +81,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _room = room;
         _preferences = preferences;
         _omnichannel = omnichannel;
+        _actionBanner = actionBanner;
 
         // The error line takes height from the list: a reader at the newest message keeps seeing it.
         omnichannel.ErrorShown += () =>
@@ -116,7 +118,12 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
             onBulkDownloadSaved: _attachments.TellSaved);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
-        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq)));
+        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq))
+        {
+            BeginJump = this.BeginJump,
+            WatchJump = this.WatchJump,
+        });
+        this.WatchForLeaving();
         _room.DetailsDrawer.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DetailsDrawerViewModel.SubPane))
@@ -140,7 +147,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _dispatcher);
         this.PhotoViewer = _photoViewer.Viewer;
         this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
-            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded);
+            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump);
         _operations = new MessageOperations(_session, _cache, _room, _loc, _time, actionBanner, clipboardTextWriter, _photoViewer, this.SharedMedia, this.Intake, this.RebuildTimeline,
             () => this.ListInvalidated?.Invoke());
         _rowActions = new MessageRowActions(this, _operations, _attachments, _forwarder, onOpenMemberProfile);
@@ -228,7 +235,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     [RelayCommand]
     private async Task ScrollToBottomAsync()
     {
-        _arrivals.UpdateScroll(true);
+        this.UpdateScrollAtBottom(true);
         this.ScrollToBottomRequested?.Invoke();
 
         ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
@@ -244,12 +251,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         if (_room.PinnedBannerMessageId != Guid.Empty)
         {
-            this.JumpToMessage(_room.PinnedBannerMessageId);
+            this.JumpToReferencedMessage(_room.PinnedBannerMessageId);
         }
     }
-
-    /// <summary>Updates scroll bottom state from the View's <c>ScrollChanged</c> handler.</summary>
-    public void UpdateScrollAtBottom(bool isAtBottom) => _arrivals.UpdateScroll(isAtBottom);
 
     // The one place that writes the rows: a rebuild asked for a room that is not open changes nothing.
     internal void RebuildTimeline(ConversationRoomItem room)
@@ -309,6 +313,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             Labels = _rowLabels,
             Actions = _rowActions,
             AutoPreloadMedia = _preferences.Current.AutoPreloadMediaOnSync,
+            HighlightedMessageId = _highlightedMessageId,
             ManuallyLoadedAttachments = _cache.ManuallyLoadedAttachments,
             AdminSenderIds = this.GetAdminSenderIdSet(),
             MentionDirectory = MentionSpanResolver.BuildDirectory(_cache.ActiveMembers, _session.Account.MemberId, _session.Account.DisplayName),
@@ -385,28 +390,6 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) && messages is not null
             ? messages.FindAll(static m => !m.IsKept)
             : null;
-
-    internal void JumpToMessage(Guid targetMessageId) => _ = this.TryJumpToMessage(targetMessageId);
-
-    internal bool TryJumpToMessage(Guid targetMessageId)
-    {
-        MessageEntryViewModel? msg = targetMessageId == Guid.Empty
-            ? null
-            : this.TimelineEntries.OfType<MessageEntryViewModel>().FirstOrDefault(m => m.MessageId == targetMessageId);
-        if (msg is null)
-        {
-            return false;
-        }
-
-        if (_navigation.IsCompactLayout)
-        {
-            _navigation.IsMobileDetailsOpen = false;
-        }
-
-        msg.IsHighlighted = true;
-        this.ScrollToEntryRequested?.Invoke(msg);
-        return true;
-    }
 
     private void ApplyPhotoReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
     {
@@ -589,20 +572,22 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     /// <summary>True when there are unread messages queued below the viewport.</summary>
     public bool HasFloatingNewMessages => this.FloatingNewMessageCount > 0;
 
-    /// <summary>Localized floating pill text for new messages below the viewport.</summary>
-    public string FloatingNewMessagesText => _loc.FormatNewMessagesPill(this.FloatingNewMessageCount);
+    /// <summary>Localized floating pill text: the new messages below the viewport, or the way back to the newest.</summary>
+    public string FloatingNewMessagesText => this.HasFloatingNewMessages ? _loc.FormatNewMessagesPill(this.FloatingNewMessageCount) : _loc.NewestMessagesPill;
 
     private void OnArrivalsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(NewMessageCounter.IsAtBottom))
         {
             this.OnPropertyChanged(nameof(this.IsAtBottom));
+            this.OnPropertyChanged(nameof(this.ShowsFloatingPill));
             this.ReadMarker.NoticeWhatIsSeen();
             return;
         }
 
         this.OnPropertyChanged(nameof(this.FloatingNewMessageCount));
         this.OnPropertyChanged(nameof(this.HasFloatingNewMessages));
+        this.OnPropertyChanged(nameof(this.ShowsFloatingPill));
         this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
     }
 
