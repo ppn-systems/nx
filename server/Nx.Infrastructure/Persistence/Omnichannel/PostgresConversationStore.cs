@@ -150,7 +150,7 @@ public sealed class PostgresConversationStore : IConversationStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> SetConversationAssigneesAsync(
+    public async Task<IReadOnlyList<Guid>?> SetConversationAssigneesAsync(
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
@@ -175,7 +175,7 @@ public sealed class PostgresConversationStore : IConversationStore
             Add(first, conversationId);
             if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not Guid[] before)
             {
-                return false;
+                return null;
             }
 
             DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -192,7 +192,7 @@ public sealed class PostgresConversationStore : IConversationStore
                 .QueueAssignmentAsync(session, organizationId, conversationId, before, ids, actingMemberId.Value, now, ct)
                 .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return true;
+            return before;
         }
     }
 

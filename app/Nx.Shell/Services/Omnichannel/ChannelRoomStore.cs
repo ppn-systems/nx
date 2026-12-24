@@ -25,6 +25,11 @@ internal sealed class ChannelRoomStore
 
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, Tally> _tallies = [];
+
+    // Rooms the server said are not the member's any more, each with the number of its removal; until a push or a
+    // later list gives one back.
+    private readonly ConcurrentDictionary<Guid, long> _taken = new();
+    private long _removalCount;
     private long _pushCount;
     private bool _closed;
 
@@ -50,12 +55,33 @@ internal sealed class ChannelRoomStore
     /// <summary>Looks a room up without throwing.</summary>
     internal bool TryGet(Guid roomId, [NotNullWhen(true)] out ConversationRoomItem? room) => _rooms.TryGetValue(roomId, out room);
 
+    /// <summary>A list asked for from now on may give back what was taken before.</summary>
+    internal long RemovalMark => Interlocked.Read(ref _removalCount);
+
+    /// <summary>Whether the room was taken away and nothing has given it back; nothing of it may be stored.</summary>
+    internal bool IsTaken(Guid roomId) => _taken.ContainsKey(roomId);
+
+    /// <summary>
+    /// The server took the room away. It is remembered also for a room not held, so that a list that was asked for
+    /// before cannot bring it. Returns whether it was held.
+    /// </summary>
+    internal bool Take(Guid roomId)
+    {
+        lock (_gate)
+        {
+            _taken[roomId] = Interlocked.Increment(ref _removalCount);
+            _ = _tallies.Remove(roomId);
+            return _rooms.TryRemove(roomId, out _);
+        }
+    }
+
     /// <summary>
     /// Takes a server list: <paramref name="listed"/> carries the server's counts, <paramref name="carried"/> are rooms
     /// the list had no place for and that keep theirs. Every other room goes. Returns the rooms as stored, the listed
-    /// ones first.
+    /// ones first. <paramref name="askedAt"/> is the <see cref="RemovalMark"/> from before the list was asked for: a
+    /// room taken since then is in neither.
     /// </summary>
-    internal List<ConversationRoomItem> Replace(IReadOnlyList<ConversationRoomItem> listed, IReadOnlyList<ConversationRoomItem> carried)
+    internal List<ConversationRoomItem> Replace(IReadOnlyList<ConversationRoomItem> listed, IReadOnlyList<ConversationRoomItem> carried, long askedAt)
     {
         lock (_gate)
         {
@@ -64,6 +90,14 @@ internal sealed class ChannelRoomStore
                 return [];
             }
 
+            listed = [.. listed.Where(r => !_taken.TryGetValue(r.RoomId, out long removal) || removal <= askedAt)];
+            for (int i = 0; i < listed.Count; i++)
+            {
+                _ = _taken.TryRemove(listed[i].RoomId, out _);
+            }
+
+            // A carried room is one this device still had, which gives nothing back.
+            carried = [.. carried.Where(r => !_taken.ContainsKey(r.RoomId))];
             HashSet<Guid> kept = [.. listed.Select(static r => r.RoomId), .. carried.Select(static r => r.RoomId)];
             foreach (Guid gone in _rooms.Keys.Where(id => !kept.Contains(id)).ToArray())
             {
@@ -103,6 +137,7 @@ internal sealed class ChannelRoomStore
     {
         lock (_gate)
         {
+            _ = _taken.TryRemove(roomId, out _);
             _ = _rooms.TryGetValue(roomId, out ConversationRoomItem? held);
             Tally tally = this.TallyOf(roomId);
             if (held is null && waitingSeq > 0)
@@ -189,6 +224,7 @@ internal sealed class ChannelRoomStore
             _closed = true;
             _rooms.Clear();
             _tallies.Clear();
+            _taken.Clear();
         }
     }
 

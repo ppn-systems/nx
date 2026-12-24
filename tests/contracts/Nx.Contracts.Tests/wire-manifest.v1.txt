@@ -138,7 +138,7 @@
 0x2092 Nx.Contracts.Chat.Rooms.C2S.SetRoomBlockSharing | 0:RoomId:Guid | 1:IsBlocked:Boolean
 0x20A0 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRooms | 0:Query:String | 1:Kind:AdministeredRoomKindFilter | 2:Filter:AdministeredRoomFilter | 3:AfterRoomId:Guid | 4:Limit:Int32
 0x20A1 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomsReply | 0:Status:OpStatus | 1:Rooms:AdministeredRoomWire[] | 2:HasMore:Boolean
-0x20A2 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers | 0:RoomId:Guid | 1:AfterMemberId:Guid | 2:Limit:Int32
+0x20A2 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers | 0:RoomId:Guid | 1:AfterMemberId:Guid | 2:Limit:Int32 | 3:Query:String | 4:AfterRole:RoomMemberRole
 0x20A3 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomMembersReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Members:RoomMemberWire[] | 3:HasMore:Boolean
 0x20A4 Nx.Contracts.Chat.Administration.C2S.SetAdministeredRoomRole | 0:RoomId:Guid | 1:MemberId:Guid | 2:Role:RoomMemberRole
 0x20A6 Nx.Contracts.Chat.Administration.C2S.AddAdministeredRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
@@ -162,6 +162,7 @@
 0x2803 Nx.Contracts.Chat.Contacts.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind | 1:SubjectId:Guid
 0x2804 Nx.Contracts.Chat.Messages.S2C.RoomTypingEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:IsTyping:Boolean
 0x2805 Nx.Contracts.Chat.Messages.S2C.RoomReadReceiptEvent | 0:RoomId:Guid | 1:MemberId:Guid | 2:LastReadSeq:Int64
+0x2806 Nx.Contracts.Chat.Rooms.S2C.RoomMembersChangedEvent | 0:RoomId:Guid
 0x4000 Nx.Contracts.Omnichannel.Linking.C2S.StartQrLogin | 0:ChannelAccountId:Guid | 1:Kind:ChannelKind | 2:ProxyId:Guid
 0x4001 Nx.Contracts.Omnichannel.Linking.S2C.StartQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
 0x4002 Nx.Contracts.Omnichannel.Linking.C2S.CancelQrLogin | 0:LoginId:Guid
@@ -236,6 +237,7 @@
 0x4808 Nx.Contracts.Omnichannel.Routing.S2C.RoutingSettingsChangedEvent | 0:ChannelAccountId:Guid
 0x4809 Nx.Contracts.Omnichannel.Conversations.S2C.ConversationMarkerChangedEvent | 0:ConversationId:Guid | 1:Pinned:Boolean | 2:MutedUntilUnixMs:Int64 | 3:ManualUnread:Boolean
 0x480A Nx.Contracts.Omnichannel.Conversations.S2C.ConversationHistoryFetchFinishedEvent | 0:CommandId:Guid | 1:Outcome:ConversationHistoryFetchOutcome
+0x480B Nx.Contracts.Omnichannel.Conversations.S2C.ConversationRemovedEvent | 0:ConversationId:Guid
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
 0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String | 4:ExpiresAtUnixMs:Int64
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid

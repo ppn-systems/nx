@@ -34,7 +34,7 @@ namespace Nx.UI.Tests.Session;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; real sessions are disposed via await using.")]
-public sealed class SocketWorkspaceOmnichannelTests
+public sealed partial class SocketWorkspaceOmnichannelTests
 {
     private const string ScopeKey = "0123456789abcdef";
     private static readonly Guid s_me = Guid.Parse("01930000-0000-7000-8000-00000000d100");

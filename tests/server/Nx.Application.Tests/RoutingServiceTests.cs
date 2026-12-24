@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
@@ -487,6 +489,57 @@ public sealed class RoutingServiceTests
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, second.Status);
         Assert.Null((await this.GetAsync(conversation).ConfigureAwait(true)).WaitingSince);
+    }
+
+    [Theory]
+    [InlineData(ConversationState.Open)]
+    [InlineData(ConversationState.Resolved)]
+    public async Task SelfClaim_TellsThoseWhoLostTheUnassignedConversation_Once(ConversationState state)
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.SelfClaim, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Guid conversation = this.Seed([], [], _time.GetUtcNow(), state);
+
+        for (int i = 0; i < 2; i++)
+        {
+            AppendMessageResult reply = await _inbox!
+                .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty, Guid.Empty, []))
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, reply.Status);
+        }
+
+        Assert.Equal(conversation, Assert.Single(_realtime.Removals).ConversationId);
+        Assert.Empty(_realtime.Removals[0].Replaced);
+    }
+
+    [Fact]
+    public async Task AutoAssignment_TellsThoseWhoLostTheUnassignedConversation()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)]).ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+
+        Assert.Equal(1, await service.DrainQueueAsync(s_organization).ConfigureAwait(true));
+
+        (OrganizationId organization, Guid removed, IReadOnlyList<Guid> replaced) = Assert.Single(_realtime.Removals);
+        Assert.Equal((s_organization, conversation), (organization, removed));
+        Assert.Empty(replaced);
+    }
+
+    [Fact]
+    public async Task AutoAssignment_TheRemovalFails_TheAssignmentStillSucceeds()
+    {
+        IConversationRealtimeNotifier failing = Substitute.For<IConversationRealtimeNotifier>();
+        _ = failing.PublishConversationRemovedAsync(default, default, default!, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)]).ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+        RoutingService failingService = RoutingServiceComposer.Create(_store, _routing, _identity, _realtime, _presence, _time, failing);
+
+        Assert.Equal(1, await failingService.DrainQueueAsync(s_organization).ConfigureAwait(true));
+
+        Assert.Equal([s_a1.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+        _ = await failing.ReceivedWithAnyArgs(1).PublishConversationRemovedAsync(default, default, default!, default).ConfigureAwait(true);
     }
 
     [Theory]

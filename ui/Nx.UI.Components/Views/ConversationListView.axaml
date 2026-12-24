@@ -645,7 +645,8 @@
                                                   Width="12"
                                                   Height="12"
                                                   IsVisible="{Binding IsMuted}"
-                                                  AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.ConversationMutedAutomationName}"
+                                                  ToolTip.Tip="{Binding MuteText}"
+                                                  AutomationProperties.Name="{Binding MuteText}"
                                                   Foreground="{DynamicResource Nx.TextMuted}" />
 
                                         <Border Width="8"
@@ -684,6 +685,8 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+
+            <views:ConversationListEmptyView Grid.Row="3" IsVisible="{Binding ConversationList.HasEmptyState}" />
 
             <!-- Global search results: room-title matches + message hits (covers the list while the query has 2+ chars) -->
             <ScrollViewer x:Name="SidebarSearchResults"

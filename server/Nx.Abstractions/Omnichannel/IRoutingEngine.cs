@@ -11,7 +11,10 @@ namespace Nx.Abstractions.Omnichannel;
 /// <summary>Automatic distribution engine used by the inbound pipeline and the background routing worker: routes, drains the queue and escalates.</summary>
 public interface IRoutingEngine
 {
-    /// <summary>Tries to distribute one unassigned conversation; returns the chosen member or <see langword="null"/>.</summary>
+    /// <summary>
+    /// Tries to distribute one unassigned conversation; returns the chosen member or <see langword="null"/>. Publishes the
+    /// changed conversation but not that others lost it: the caller does, after what it has yet to publish to them.
+    /// </summary>
     Task<MemberId?> RouteConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
 
     /// <summary>Distributes queued conversations of the organization; returns how many were assigned.</summary>

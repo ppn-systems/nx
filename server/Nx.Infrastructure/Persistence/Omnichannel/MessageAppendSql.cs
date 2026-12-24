@@ -8,6 +8,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <summary>Hand-written PostgreSQL statements for what the inbound and outbound message stores both run after they append a message.</summary>
 internal static class MessageAppendSql
 {
+    // Returns the assignees as they are after it, so that the caller, who holds the row lock, can tell which it cleared.
     // $5 = customer inbound, $7 = answered by an agent or from the phone (clears waiting). Notes pass false for both.
     // A resolved conversation reopened by the customer remembers its agents and, under automatic distribution,
     // becomes unassigned so the routing worker can hand it back (returning customers stay with their agent).
@@ -62,6 +63,7 @@ internal static class MessageAppendSql
             escalation_count = CASE WHEN $5 AND state = {{ConversationStateResolved}} THEN 0 ELSE escalation_count END,
             state = CASE WHEN $5 AND state <> {{ConversationStateOpen}} THEN {{ConversationStateOpen}} ELSE state END,
             updated_at = $6
-        WHERE organization_id = $1 AND id = $2;
+        WHERE organization_id = $1 AND id = $2
+        RETURNING assignee_member_ids;
         """;
 }

@@ -167,7 +167,14 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Reply window of the open omnichannel conversation.</summary>
     public ReplyWindowViewModel ReplyWindow { get; }
 
-    private ServerAccountDescriptor Account => _session.Account;
+    /// <summary>The clock of the room, for what waits before it reads again.</summary>
+    internal TimeProvider Time => _time;
+
+    /// <summary>
+    /// Where the random part of the wait before the members are read again comes from, a value in [0, 1]. It keeps the
+    /// apps that have one room open from reading it at the same moment.
+    /// </summary>
+    public Func<double> ReloadJitter { get; set; } = Random.Shared.NextDouble;
 
     /// <summary>Shows the identity of <paramref name="room"/> in the header; the first part of opening it.</summary>
     internal void ShowIdentity(ConversationRoomItem room)
@@ -217,37 +224,32 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void ShowDetails(ConversationRoomItem room, IReadOnlyList<ConversationMemberItem> members)
     {
         this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
-        this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
         this.RoomActions.IsPinned = room.IsPinned;
-        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.RaiseMuteState();
         this.RoomActions.IsHidden = room.IsHidden;
         this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
         this.RoomActions.SharingBlocked.IsBlocked = room.IsSharingBlocked;
         this.RoomActions.NotifyLevel.Refresh();
 
-        bool callerIsAdmin = false;
-        for (int i = 0; i < members.Count; i++)
-        {
-            if (members[i].MemberId == this.Account.MemberId
-                && members[i].Role is RoomMemberRole.Owner or RoomMemberRole.Moderator)
-            {
-                callerIsAdmin = true;
-                break;
-            }
-        }
+        this.ShowRights(room);
 
-        this.CanManageActiveRoom = this.IsGroupOrChannel && callerIsAdmin;
+        this.RoomMembers.ShowCount(room.MemberCount, members.Count);
+        this.Management.Load(room);
+        this.RoomMembers.ShowRows(room.RoomId, members, this.CanManageActiveRoom);
+        this.QuickLabels.Rebuild(room);
+    }
+
+    // What the member may do in the room follows their role in it, on opening and on every change.
+    private void ShowRights(ConversationRoomItem room)
+    {
+        this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
+        this.CanManageActiveRoom = this.IsGroupOrChannel && room.MyRole is RoomMemberRole.Owner or RoomMemberRole.Moderator;
         this.RoomActions.SharingBlocked.Refresh();
         this.CanEditActiveRoomInfo = room.Section == WorkspaceSection.Omnichannel
             ? _omnichannel().Permissions.CanHandle
             : !this.IsGroupOrChannel
                 || (!room.IsClosed
-                    && (callerIsAdmin || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0));
-
-        this.RoomMembers.ShowCount(room.MemberCount, members.Count);
-        this.Management.Load(room);
-        this.RoomMembers.ShowRows(room.RoomId, members, callerIsAdmin);
-        this.QuickLabels.Rebuild(room);
+                    && (this.CanManageActiveRoom || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0));
     }
 
     /// <summary>Removes the "not saved" notices when another room, or this one again, is opened.</summary>
@@ -304,17 +306,25 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
         this.ShowSendState(room);
         this.ShowPinnedAndSubtitle(room);
-        this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
         this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
-        this.CanEditActiveRoomInfo = !this.IsGroupOrChannel
-            || (!room.IsClosed
-                && (this.CanManageActiveRoom || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0));
-        this.RoomActions.SharingBlocked.Refresh();
-        this.RoomMembers.ShowCount(room.MemberCount, _cache.ActiveMembers.Count);
+        this.ShowRights(room);
+
+        // The list on screen may be older than the new count, so it does not count here.
+        if (before.MemberCount != room.MemberCount)
+        {
+            this.RoomMembers.ShowCount(room.MemberCount, 0);
+        }
+
+        bool roleChanged = before.MyRole != room.MyRole;
+        if (roleChanged)
+        {
+            this.RoomMembers.Rebuild(_cache.ActiveMembers, this.CanManageActiveRoom);
+        }
+
         this.Management.Load(room);
 
-        // Which rows offer editing follows the right to post.
-        if (wasRestricted != this.IsPostingRestricted && _cache.TryGetRoomMessages(room.RoomId, out _))
+        // Which rows offer editing follows the right to post, and which offer removing follows the role.
+        if ((roleChanged || wasRestricted != this.IsPostingRestricted) && _cache.TryGetRoomMessages(room.RoomId, out _))
         {
             this.TimelineInvalidated?.Invoke(room);
         }
@@ -392,10 +402,16 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         }
     }
 
+    private void RaiseMuteState()
+    {
+        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.OnPropertyChanged(nameof(this.ActiveRoomMuteText));
+    }
+
     /// <summary>Raises the mute state again and copies pin and hide onto the drawer switches.</summary>
     internal void NotifyMuteStateChanged()
     {
-        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.RaiseMuteState();
         this.RoomActions.IsPinned = _cache.FindRoom(this.ActiveRoomId)?.IsPinned ?? this.RoomActions.IsPinned;
         this.RoomActions.IsHidden = _cache.FindRoom(this.ActiveRoomId)?.IsHidden ?? this.RoomActions.IsHidden;
     }
@@ -405,7 +421,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.RefreshActiveRoomMarkerState(room);
         this.RoomActions.IsPinned = room.IsPinned;
-        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.RaiseMuteState();
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ReplyWindow.Show(room);
     }
@@ -423,6 +439,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void NotifyLocaleChanged()
     {
         this.Relationship.NotifyLocaleChanged();
+        this.OnPropertyChanged(nameof(this.ActiveRoomMuteText));
         this.OnPropertyChanged(nameof(this.OverseeBannerText));
         this.ReplyWindow.Refresh();
     }
@@ -506,6 +523,11 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>True when notifications are muted for the active room.</summary>
     public bool IsActiveRoomMuted => _cache.FindRoom(this.ActiveRoomId) is { } room && RoomMuteState.IsActive(room, _time.GetUtcNow());
+
+    /// <summary>Says until when the active room is muted; empty when it is not.</summary>
+    public string ActiveRoomMuteText => _cache.FindRoom(this.ActiveRoomId) is { } room
+        ? RoomMuteState.Describe(room, _time.GetUtcNow(), _time.LocalTimeZone, _loc)
+        : string.Empty;
 
     /// <summary>Formatted mutual group count label.</summary>
     [ObservableProperty]

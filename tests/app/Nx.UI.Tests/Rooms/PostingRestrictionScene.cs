@@ -31,8 +31,9 @@ internal sealed class PostingRestrictionScene
     private static readonly Guid s_other = Guid.Parse("01930000-0000-7000-8000-0000000000b2");
     private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-0000000000c1");
 
-    private PostingRestrictionScene(IWorkspaceSession session, WorkspaceViewModel vm, ShowcaseRoomPresence presence)
+    private PostingRestrictionScene(IWorkspaceSession session, WorkspaceViewModel vm, ShowcaseRoomPresence presence, FakeTimeProvider time)
     {
+        this.Time = time;
         this.Session = session;
         this.Vm = vm;
         this.Presence = presence;
@@ -47,6 +48,9 @@ internal sealed class PostingRestrictionScene
     public WorkspaceViewModel Vm { get; }
 
     public ShowcaseRoomPresence Presence { get; }
+
+    /// <summary>The clock of the workspace.</summary>
+    public FakeTimeProvider Time { get; }
 
     /// <summary>How often the clipboard was asked for files.</summary>
     public int ClipboardReads { get; private set; }
@@ -109,19 +113,20 @@ internal sealed class PostingRestrictionScene
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
 
         PostingRestrictionScene? scene = null;
+        FakeTimeProvider time = new(s_now);
         WorkspaceViewModel vm = new(
             session,
             new SynchronousUIDispatcher(),
             new LocalizationService { Locale = locale },
             new InMemoryFilePickerService(),
-            new FakeTimeProvider(s_now),
+            time,
             clipboardMediaProvider: () =>
             {
                 scene!.ClipboardReads++;
                 return Task.FromResult<IReadOnlyList<PickedMediaFile>>(
                     [new PickedMediaFile { FileName = "a.txt", ContentType = "text/plain", Data = [1] }]);
             });
-        scene = new PostingRestrictionScene(session, vm, presence);
+        scene = new PostingRestrictionScene(session, vm, presence, time);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
         return scene;

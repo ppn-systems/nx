@@ -185,7 +185,7 @@ public sealed class RoomMembersViewModelTests
         Harness h = new();
         h.ReplyMembers(Member(s_owner, "Owner", RoomMemberRole.Owner), Member(s_other, "Other", RoomMemberRole.Member));
 
-        await h.Vm.ReloadAndCountAsync().ConfigureAwait(true);
+        _ = await h.Vm.ReloadAndCountAsync().ConfigureAwait(true);
 
         _ = Assert.Single(h.Stored);
         Assert.Equal(2, h.Vm.Entries.Count);

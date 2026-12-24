@@ -32,7 +32,10 @@ public interface IRoutingService
     /// <summary>Sets an agent's receive status (<see cref="Guid.Empty"/> means the caller).</summary>
     Task<OpStatus> SetAvailabilityAsync(RequestContext context, Guid memberId, AgentAvailability availability, CancellationToken ct = default);
 
-    /// <summary>Tries to distribute one unassigned conversation; returns the chosen member or <see langword="null"/>.</summary>
+    /// <summary>
+    /// Tries to distribute one unassigned conversation; returns the chosen member or <see langword="null"/>. Publishes the
+    /// changed conversation but not that others lost it: the caller does, after what it has yet to publish to them.
+    /// </summary>
     Task<MemberId?> RouteConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
 
     /// <summary>Distributes queued conversations of the organization; returns how many were assigned.</summary>

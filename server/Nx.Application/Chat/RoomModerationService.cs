@@ -126,6 +126,7 @@ public sealed class RoomModerationService : IRoomModerationService
             RoomListChangeKind.Left,
             metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
+        await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
         if (!cancelledInvitationId.IsEmpty)
         {
             await _chatNotifier.PublishContactsChangedAsync(
@@ -190,6 +191,10 @@ public sealed class RoomModerationService : IRoomModerationService
             RoomListChangeKind.MetadataUpdated,
             metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
+        if (targetMembership.Role != role)
+        {
+            await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
+        }
 
         return OpStatus.Ok;
     }

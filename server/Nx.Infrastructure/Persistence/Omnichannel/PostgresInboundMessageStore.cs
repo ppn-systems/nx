@@ -225,6 +225,8 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 }
             }
 
+            Guid[]? cleared;
+
             // Last, so the contact is locked before the counter row and two transactions of one merged contact cannot deadlock.
             using (NpgsqlCommand update = new(MessageAppendSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
             {
@@ -237,7 +239,10 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 Add(update, input.IsSelf);
                 Add(update, messageId);
                 Add(update, null);
-                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                // Read from the locked row and from the update, so a reopening costs no statement of its own.
+                cleared = await update.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid[] { Length: 0 } && conversation.Assignees.Length > 0
+                    ? conversation.Assignees
+                    : null;
             }
 
             // After the update, which can clear the assignees of a resolved conversation.
@@ -247,7 +252,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf);
+            return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf, cleared);
         }
     }
 
@@ -285,7 +290,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         await using (reader.ConfigureAwait(false))
         {
             return await reader.ReadAsync(ct).ConfigureAwait(false)
-                ? new LockedConversation(reader.GetGuid(0), reader.GetInt64(1), (ChannelConversationKind)(byte)reader.GetInt16(2), reader.GetGuid(3))
+                ? new LockedConversation(reader.GetGuid(0), reader.GetInt64(1), (ChannelConversationKind)(byte)reader.GetInt16(2), reader.GetGuid(3), await reader.GetFieldValueAsync<Guid[]>(4, ct).ConfigureAwait(false))
                 : null;
         }
     }
@@ -394,7 +399,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 1;
     }
 
-    private sealed record LockedConversation(Guid Id, long LastSeq, ChannelConversationKind Kind, Guid ContactId);
+    private sealed record LockedConversation(Guid Id, long LastSeq, ChannelConversationKind Kind, Guid ContactId, Guid[] Assignees);
 
     private static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);

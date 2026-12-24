@@ -2421,8 +2421,14 @@
   <data name="MarkReadMenuLabel" xml:space="preserve">
     <value>Đánh dấu đã đọc</value>
   </data>
-  <data name="ConversationMutedAutomationName" xml:space="preserve">
-    <value>Đã tắt thông báo</value>
+  <data name="RoomMutedIndefinitely" xml:space="preserve">
+    <value>Tắt thông báo cho đến khi được bật lại</value>
+  </data>
+  <data name="RoomMutedUntilTimeFormat" xml:space="preserve">
+    <value>Tắt thông báo đến {0:HH:mm}</value>
+  </data>
+  <data name="RoomMutedUntilDayFormat" xml:space="preserve">
+    <value>Tắt thông báo đến {0:HH:mm} ngày {0:dd/MM/yyyy}</value>
   </data>
   <data name="ConversationUnreadDotAutomationName" xml:space="preserve">
     <value>Đánh dấu chưa đọc</value>
@@ -2930,5 +2936,38 @@
   </data>
   <data name="SettingsDevicesRetry" xml:space="preserve">
     <value>Thử lại</value>
+  </data>
+  <data name="ConversationListLoading" xml:space="preserve">
+    <value>Đang tải hội thoại…</value>
+  </data>
+  <data name="ConversationListLoadFailed" xml:space="preserve">
+    <value>Không tải được danh sách hội thoại.</value>
+  </data>
+  <data name="ConversationListRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
+  <data name="ConversationListNothingMatches" xml:space="preserve">
+    <value>Không có hội thoại nào khớp.</value>
+  </data>
+  <data name="ConversationListClearFilter" xml:space="preserve">
+    <value>Xóa bộ lọc</value>
+  </data>
+  <data name="ConversationListAllHidden" xml:space="preserve">
+    <value>Tất cả hội thoại đang bị ẩn.</value>
+  </data>
+  <data name="ConversationListNoChats" xml:space="preserve">
+    <value>Bạn chưa có hội thoại nào.</value>
+  </data>
+  <data name="ConversationListStartChat" xml:space="preserve">
+    <value>Nhắn tin cho đồng nghiệp</value>
+  </data>
+  <data name="ConversationListBrowseGroups" xml:space="preserve">
+    <value>Xem nhóm công khai</value>
+  </data>
+  <data name="ConversationListNoCustomerMessages" xml:space="preserve">
+    <value>Tin nhắn của khách hàng sẽ hiện ở đây.</value>
+  </data>
+  <data name="ConversationListNoChannelAccount" xml:space="preserve">
+    <value>Chưa kết nối tài khoản kênh nào. Quản trị viên kết nối trên trang quản trị.</value>
   </data>
 </root>

@@ -89,16 +89,18 @@ public sealed class ChatRoomAdministrationHandlers
 
         Guid roomGuid = context.Packet.RoomId;
         RoomId roomId = new(roomGuid);
+        string query = context.Packet.Query;
         MemberId afterMemberId = new(context.Packet.AfterMemberId);
+        RoomMemberRole afterRole = context.Packet.AfterRole;
         int limit = context.Packet.Limit;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAdministeredRoomMembers, ListAdministeredRoomMembersReply, (IRoomAdministrationService Administration, RoomId RoomId, Guid RoomGuid, MemberId AfterMemberId, int Limit), (OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore, Guid RoomGuid)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAdministeredRoomMembers, ListAdministeredRoomMembersReply, (IRoomAdministrationService Administration, RoomId RoomId, Guid RoomGuid, string Query, MemberId AfterMemberId, RoomMemberRole AfterRole, int Limit), (OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore, Guid RoomGuid)>(
             context,
             _registry,
-            (_administration, roomId, roomGuid, afterMemberId, limit),
+            (_administration, roomId, roomGuid, query, afterMemberId, afterRole, limit),
             static async (rc, state, ct) =>
             {
                 (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members, bool hasMore) = await state.Administration
-                    .ListMembersAsync(rc, state.RoomId, state.AfterMemberId, state.Limit, ct)
+                    .ListMembersAsync(rc, state.RoomId, state.Query, state.AfterMemberId, state.AfterRole, state.Limit, ct)
                     .ConfigureAwait(false);
                 return (status, members, hasMore, state.RoomGuid);
             },

@@ -91,6 +91,21 @@ public sealed class RealtimeFailureLoggingTests
     }
 
     [Fact]
+    public async Task RoomMembersChanged_FanOutFails_LogsItsOperation_AndDoesNotThrow()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        _kit.Broadcaster.ThrowOnMulticast = true;
+        await using RealtimePublisher publisher = Over(this.Collaborators());
+
+        await publisher.PublishRoomMembersChangedAsync(organization, RoomId.NewVersion7(), null, CancellationToken.None);
+
+        LogEntry entry = Assert.Single(_logger.Entries);
+        Assert.Equal(1101, entry.EventId.Id);
+        Assert.Contains("Operation=RoomMembersChanged", entry.Message, StringComparison.Ordinal);
+        Assert.Null(entry.Exception);
+    }
+
+    [Fact]
     public async Task ConversationChanged_FanOutFails_LogsWarning()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();

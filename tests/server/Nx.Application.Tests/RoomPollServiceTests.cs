@@ -424,6 +424,9 @@ public sealed class RoomPollServiceTests
 
     private sealed class RecordingNotifier : IChatRealtimeNotifier, IPollRealtimeNotifier
     {
+        public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public List<MessageRecord> Created { get; } = [];
 
         public List<(RoomTimelineEventKind Kind, MessageRecord Message)> Changed { get; } = [];

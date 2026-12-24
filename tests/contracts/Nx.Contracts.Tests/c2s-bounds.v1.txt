@@ -1,4 +1,5 @@
 Nx.Contracts.Chat.Administration.C2S.AddAdministeredRoomMembers.MemberIds | array | const=200
+Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers.Query | chars | const=128
 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRooms.Query | chars | const=128
 Nx.Contracts.Chat.Board.C2S.UpsertRoomBoardItem.Content | chars | const=2064
 Nx.Contracts.Chat.Board.C2S.UpsertRoomBoardItem.Title | chars | const=184

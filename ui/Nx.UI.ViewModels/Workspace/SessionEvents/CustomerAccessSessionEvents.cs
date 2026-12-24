@@ -68,6 +68,8 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
             if (withheld)
             {
                 this.RemoveCustomerConversations();
+                // Also with nothing to remove: an inbox that was not loaded has nothing left to say.
+                _list.RefreshEmptyState();
             }
             else
             {

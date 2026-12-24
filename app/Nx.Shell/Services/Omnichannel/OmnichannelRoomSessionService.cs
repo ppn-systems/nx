@@ -57,11 +57,15 @@ internal sealed class OmnichannelRoomSessionService(
     /// <summary>Notes the room being read, which is kept when a full list page does not hold it.</summary>
     public void NoteOpened(Guid roomId) => _lastOpened = roomId;
 
+    /// <summary>Whether the latest load of the conversation list was answered from the cache for want of the server.</summary>
+    public bool LastListFailed { get; private set; }
+
     /// <summary>Replaces the in-memory conversations with the synced ones and appends them to <paramref name="rooms"/>.</summary>
     public async Task AppendRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)
     {
         try
         {
+            long askedAt = channelRooms.RemovalMark;
             SyncConversationsOutcome outcome = await conversations
                 .SyncConversationsAsync(ConversationSyncLimit, ct)
                 .ConfigureAwait(false);
@@ -69,6 +73,7 @@ internal sealed class OmnichannelRoomSessionService(
             if (outcome.Status == OpStatus.Forbidden)
             {
                 channelRooms.Clear();
+                this.LastListFailed = false;
                 return;
             }
 
@@ -118,7 +123,7 @@ internal sealed class OmnichannelRoomSessionService(
                     listed.Add(room);
                 }
 
-                rooms.AddRange(channelRooms.Replace(listed, full ? this.CarryOver(known.Values, listed) : []));
+                rooms.AddRange(channelRooms.Replace(listed, full ? this.CarryOver(known.Values, listed) : [], askedAt));
 
                 List<(Guid RoomId, long LastModSeq)> changes = new(outcome.Conversations.Count);
                 for (int i = 0; i < outcome.Conversations.Count; i++)
@@ -134,6 +139,7 @@ internal sealed class OmnichannelRoomSessionService(
                     this.CatchUp = this.CatchUpAsync(this.CatchUp, changes, _catchUpStop.Token);
                 }
 
+                this.LastListFailed = false;
                 return;
             }
         }
@@ -142,6 +148,7 @@ internal sealed class OmnichannelRoomSessionService(
             // Fall through to the cached omnichannel rooms.
         }
 
+        this.LastListFailed = true;
         await this.AppendCachedRoomsAsync(rooms, ct).ConfigureAwait(false);
     }
 
@@ -166,6 +173,39 @@ internal sealed class OmnichannelRoomSessionService(
         }
 
         return missing;
+    }
+
+    /// <summary>
+    /// The server says the member can no longer see the conversation: it goes as a gone one does. Nothing happens for a
+    /// conversation that is not held.
+    /// </summary>
+    public async Task DropRemovedAsync(Guid roomId)
+    {
+        if (!channelRooms.Take(roomId))
+        {
+            return;
+        }
+
+        // Asked of the store before anything of a later push, so that a conversation given back at once stays.
+        Task removal = this.RemoveStoredAsync(roomId);
+        if (!state.IsDisposed)
+        {
+            this.ConversationGone?.Invoke(roomId);
+        }
+
+        await removal.ConfigureAwait(false);
+    }
+
+    private async Task RemoveStoredAsync(Guid roomId)
+    {
+        try
+        {
+            await store.RemoveRoomAsync(roomId, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Best-effort cache write; the mark keeps what stayed on disk from being given back in this session.
+        }
     }
 
     // NotFound and Forbidden are the server's word that the conversation is not the member's any more.

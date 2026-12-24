@@ -937,6 +937,113 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
+    // Each write that changes who is in a room, or a role in it, sends the room one event; the connection that wrote,
+    // somebody who left, another room and another organization get none.
+    [Fact]
+    public async Task RoomMembersChanged_GoesToTheRoomOnce_PerWriteThatChangedSomething()
+    {
+        MemberId carolId = MemberId.NewVersion7();
+        MemberId daveId = MemberId.NewVersion7();
+        await this.SeedMemberAsync(_organizationA, carolId, "carol@chata.vn", "Carol", OrganizationRole.Member, _time.GetUtcNow()).ConfigureAwait(true);
+        await this.SeedMemberAsync(_organizationA, daveId, "dave@chata.vn", "Dave", OrganizationRole.Member, _time.GetUtcNow()).ConfigureAwait(true);
+
+        SocketSession alice = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        SocketSession carol = this.CreateClient();
+        SocketSession carolPhone = this.CreateClient();
+        SocketSession dave = this.CreateClient();
+        SocketSession mallory = this.CreateClient();
+        SocketSession[] all = [alice, bob, carol, carolPhone, dave, mallory];
+        string[] names = ["alice", "bob", "carol", "carolPhone", "dave", "mallory"];
+        List<ConcurrentQueue<Guid>> received = [];
+        List<IDisposable> subscriptions = [];
+        try
+        {
+            _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(carol, "carol", "carol@chata.vn", "Carol", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(carolPhone, "carol", "carol@chata.vn", "Carol", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(dave, "dave", "dave@chata.vn", "Dave", "chat-a").ConfigureAwait(true);
+            _ = await this.SignInAsync(mallory, "mallory", "mallory@chatb.vn", "Mallory", "chat-b").ConfigureAwait(true);
+
+            OpenRoomOutcome room = await alice.Rooms
+                .CreateChannelAsync(RoomKind.PublicChannel, "members-changed", initialMemberIds: [_bobId.Value])
+                .ConfigureAwait(true);
+            Assert.True(room.IsOk);
+            Assert.True((await dave.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "another-room").ConfigureAwait(true)).IsOk);
+            Assert.True((await mallory.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "foreign-room").ConfigureAwait(true)).IsOk);
+
+            foreach (SocketSession session in all)
+            {
+                ConcurrentQueue<Guid> queue = new();
+                received.Add(queue);
+                subscriptions.Add(session.Rooms.SubscribeRoomMembersChanges(queue.Enqueue));
+            }
+
+            async Task ExpectAsync(string step, params string[] receivers)
+            {
+                for (int i = 0; i < all.Length; i++)
+                {
+                    await SocketFence.PassAsync(all[i]).ConfigureAwait(false);
+                    Guid[] expected = receivers.Contains(names[i]) ? [room.RoomId] : [];
+                    Guid[] got = [.. received[i]];
+                    Assert.True(expected.SequenceEqual(got), $"{step}: {names[i]} got {got.Length} event(s), expected {expected.Length}.");
+                    received[i].Clear();
+                }
+            }
+
+            Assert.Equal(OpStatus.Ok, await carol.Rooms.JoinPublicChannelAsync(room.RoomId).ConfigureAwait(true));
+            await ExpectAsync("join", "alice", "bob", "carolPhone").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await carol.Rooms.JoinPublicChannelAsync(room.RoomId).ConfigureAwait(true));
+            await ExpectAsync("join again").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await carol.Rooms.LeaveRoomAsync(room.RoomId).ConfigureAwait(true));
+            await ExpectAsync("leave", "alice", "bob").ConfigureAwait(true);
+
+            _ = await carol.Rooms.LeaveRoomAsync(room.RoomId).ConfigureAwait(true);
+            await ExpectAsync("leave again").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await alice.Rooms.AddRoomMembersAsync(room.RoomId, [carolId.Value, daveId.Value]).ConfigureAwait(true));
+            await ExpectAsync("add two", "bob", "carol", "carolPhone", "dave").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await alice.Rooms.AddRoomMembersAsync(room.RoomId, [carolId.Value]).ConfigureAwait(true));
+            await ExpectAsync("add again").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await alice.Rooms.SetRoomMemberRoleAsync(room.RoomId, carolId.Value, RoomMemberRole.Moderator).ConfigureAwait(true));
+            await ExpectAsync("promote", "bob", "carol", "carolPhone", "dave").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await alice.Rooms.SetRoomMemberRoleAsync(room.RoomId, carolId.Value, RoomMemberRole.Moderator).ConfigureAwait(true));
+            await ExpectAsync("same role").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await alice.Rooms.RemoveRoomMemberAsync(room.RoomId, daveId.Value).ConfigureAwait(true));
+            await ExpectAsync("remove", "bob", "carol", "carolPhone").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.NotFound, await alice.Rooms.RemoveRoomMemberAsync(room.RoomId, daveId.Value).ConfigureAwait(true));
+            await ExpectAsync("remove again").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await alice.Contacts.SendRoomInvitationAsync(room.RoomId, daveId.Value).ConfigureAwait(true));
+            await ExpectAsync("invite").ConfigureAwait(true);
+
+            SyncContactsOutcome contacts = await dave.Contacts.SyncContactsAsync().ConfigureAwait(true);
+            Guid invitationId = Assert.Single(contacts.RoomInvitations).InvitationId;
+            Assert.Equal(OpStatus.Ok, await dave.Contacts.RespondRoomInvitationAsync(invitationId, accept: true).ConfigureAwait(true));
+            await ExpectAsync("accept", "alice", "bob", "carol", "carolPhone").ConfigureAwait(true);
+        }
+        finally
+        {
+            foreach (IDisposable subscription in subscriptions)
+            {
+                subscription.Dispose();
+            }
+
+            foreach (SocketSession session in all)
+            {
+                await session.DisposeAsync().ConfigureAwait(true);
+            }
+        }
+    }
+
     private async Task<string> SignInAsync(
         SocketSession session,
         string subject,

@@ -99,7 +99,7 @@ public sealed class DeletedRoomAccessTests
             ["IContactRelationshipService.SendRoomInvitationAsync"] = s => _services.SendRoomInvitationAsync(owner, s.Room, _newcomer),
             ["IRoomInvitationService.SendRoomInvitationAsync"] = s => _services.SendRoomInvitationAsync(owner, s.Room, _newcomer),
             ["IConversationLabelService.SetRoomLabelsAsync"] = s => _services.SetRoomLabelsAsync(owner, s.Room, []),
-            ["IRoomAdministrationService.ListMembersAsync"] = async s => (await _administration.ListMembersAsync(owner, s.Room, default, 50).ConfigureAwait(false)).Status,
+            ["IRoomAdministrationService.ListMembersAsync"] = async s => (await _administration.ListMembersAsync(owner, s.Room, string.Empty, default, default, 50).ConfigureAwait(false)).Status,
             ["IRoomAdministrationService.SetRoleAsync"] = s => _administration.SetRoleAsync(owner, s.Room, _member, RoomMemberRole.Owner),
             ["IRoomAdministrationService.AddMembersAsync"] = s => _administration.AddMembersAsync(owner, s.Room, [_newcomer]),
             ["IRoomAdministrationService.RemoveMemberAsync"] = s => _administration.RemoveMemberAsync(owner, s.Room, _member),
@@ -377,6 +377,9 @@ public sealed class DeletedRoomAccessTests
 
     private sealed class NoopRealtime : IRealtimePublisher
     {
+        public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, Nx.Abstractions.Persistence.Chat.MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludedConnectionKey, CancellationToken ct = default) => Task.CompletedTask;

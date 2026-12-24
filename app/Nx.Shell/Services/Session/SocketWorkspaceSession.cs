@@ -29,7 +29,7 @@ namespace Nx.Shell.Services.Session;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession, IRoomHistoryWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession, IRoomHistoryWorkspaceSession, IRoomMembersWorkspaceSession
 {
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;
@@ -83,6 +83,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contacts = new ContactSessionService(socket.Contacts);
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store);
+        _store.IsTaken = _channelRoomStore.IsTaken;
         _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
@@ -115,10 +116,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             _hiddenHistory.OnPush(push);
             _roomList.OnPush(push);
         }).OnPush));
+        _subscriptions.Add(_socket.Rooms.SubscribeRoomMembersChanges(roomId => this.RoomMembersChanged?.Invoke(roomId)));
         _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
         _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnPush));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationChanges(this.OnConversationPush));
+        _subscriptions.Add(_socket.Conversations.SubscribeConversationRemovals(this.OnConversationRemovedPush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationMarkerChanges(_markers.OnPush));
         _subscriptions.Add(_socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
         _subscriptions.Add(_socket.Tags.SubscribeTagsChanged(_tags.OnPush));
@@ -188,6 +191,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     public event Action<Guid, long, int>? RoomReadStateUpdated;
 
     /// <inheritdoc />
+    public event Action<Guid>? RoomMembersChanged;
+
+    /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
 
     /// <inheritdoc />
@@ -250,6 +256,16 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
+    public bool LastRoomListLoadFailed => _roomSync.LastRoomListFailed;
+
+    // Without the room list the conversations were not asked for, whatever their own load said last.
+    /// <inheritdoc />
+    public bool LastConversationListLoadFailed => _roomSync.LastRoomListFailed || _omnichannelRooms.LastListFailed;
+
+    /// <inheritdoc />
+    public bool HasNoChannelAccount => _channelAccounts.HasNone;
+
+    /// <inheritdoc />
     public async Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
@@ -294,17 +310,23 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+        => (await this.ReloadMembersAsync(roomId, ct).ConfigureAwait(false)).Members;
+
+    /// <inheritdoc />
+    public Task<(bool Answered, IReadOnlyList<ConversationMemberItem> Members)> ReloadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
         _omnichannelRooms.NoteOpened(roomId);
-        return this.Oversee.Contains(roomId) ? Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]) : this.LoadRoomMembersAsync(roomId, ct);
+        return this.Oversee.Contains(roomId)
+            ? Task.FromResult<(bool, IReadOnlyList<ConversationMemberItem>)>((false, []))
+            : this.LoadRoomMembersAsync(roomId, ct);
     }
 
-    private async Task<IReadOnlyList<ConversationMemberItem>> LoadRoomMembersAsync(Guid roomId, CancellationToken ct)
+    private async Task<(bool Answered, IReadOnlyList<ConversationMemberItem> Members)> LoadRoomMembersAsync(Guid roomId, CancellationToken ct)
     {
-        IReadOnlyList<ConversationMemberItem> members = await _roomSync.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+        (bool answered, IReadOnlyList<ConversationMemberItem> members) = await _roomSync.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
         _memberDirectory.Learn(members, onlyMissing: true);
-        return [.. members.Select(this.WithMemberName)];
+        return (answered, [.. members.Select(this.WithMemberName)]);
     }
 
     /// <inheritdoc />

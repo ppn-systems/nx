@@ -602,6 +602,12 @@ public sealed class SettingsViewModelTests
             remove => _inner.RoomReadStateUpdated -= value;
         }
 
+        public bool LastRoomListLoadFailed => false;
+
+        public bool LastConversationListLoadFailed => false;
+
+        public bool HasNoChannelAccount => false;
+
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
             => _inner.LoadRoomsAsync(ct);
 
