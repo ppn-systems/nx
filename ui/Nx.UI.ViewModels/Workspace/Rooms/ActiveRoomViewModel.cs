@@ -225,7 +225,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         this.RoomActions.IsPinned = room.IsPinned;
-        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.RaiseMuteState();
         this.RoomActions.IsHidden = room.IsHidden;
         this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
         this.RoomActions.SharingBlocked.IsBlocked = room.IsSharingBlocked;
@@ -402,10 +402,16 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         }
     }
 
+    private void RaiseMuteState()
+    {
+        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.OnPropertyChanged(nameof(this.ActiveRoomMuteText));
+    }
+
     /// <summary>Raises the mute state again and copies pin and hide onto the drawer switches.</summary>
     internal void NotifyMuteStateChanged()
     {
-        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.RaiseMuteState();
         this.RoomActions.IsPinned = _cache.FindRoom(this.ActiveRoomId)?.IsPinned ?? this.RoomActions.IsPinned;
         this.RoomActions.IsHidden = _cache.FindRoom(this.ActiveRoomId)?.IsHidden ?? this.RoomActions.IsHidden;
     }
@@ -415,7 +421,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.RefreshActiveRoomMarkerState(room);
         this.RoomActions.IsPinned = room.IsPinned;
-        this.OnPropertyChanged(nameof(this.IsActiveRoomMuted));
+        this.RaiseMuteState();
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ReplyWindow.Show(room);
     }
@@ -433,6 +439,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void NotifyLocaleChanged()
     {
         this.Relationship.NotifyLocaleChanged();
+        this.OnPropertyChanged(nameof(this.ActiveRoomMuteText));
         this.OnPropertyChanged(nameof(this.OverseeBannerText));
         this.ReplyWindow.Refresh();
     }
@@ -516,6 +523,11 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>True when notifications are muted for the active room.</summary>
     public bool IsActiveRoomMuted => _cache.FindRoom(this.ActiveRoomId) is { } room && RoomMuteState.IsActive(room, _time.GetUtcNow());
+
+    /// <summary>Says until when the active room is muted; empty when it is not.</summary>
+    public string ActiveRoomMuteText => _cache.FindRoom(this.ActiveRoomId) is { } room
+        ? RoomMuteState.Describe(room, _time.GetUtcNow(), _time.LocalTimeZone, _loc)
+        : string.Empty;
 
     /// <summary>Formatted mutual group count label.</summary>
     [ObservableProperty]

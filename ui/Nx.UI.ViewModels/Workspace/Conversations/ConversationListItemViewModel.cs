@@ -131,6 +131,10 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsMuted { get; set; }
 
+    /// <summary>Says until when the conversation is muted: the tooltip and the accessible name of the mute icon.</summary>
+    [ObservableProperty]
+    public partial string MuteText { get; set; } = string.Empty;
+
     /// <summary>True when the conversation is manually marked unread.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsUnreadDot))]
@@ -187,7 +191,8 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         bool hasPrimaryLabel = false,
         int primaryLabelColorIndex = 0,
         bool isMuted = false,
-        bool isMarkedUnread = false)
+        bool isMarkedUnread = false,
+        string muteText = "")
     {
         this.TimestampText = timestampText;
         this.PreviewPrefix = previewPrefix;
@@ -199,6 +204,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         this.HasPrimaryLabel = hasPrimaryLabel;
         this.PrimaryLabelColorIndex = primaryLabelColorIndex;
         this.IsMuted = isMuted;
+        this.MuteText = muteText;
         this.IsMarkedUnread = isMarkedUnread;
     }
 }

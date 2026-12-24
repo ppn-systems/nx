@@ -2421,8 +2421,14 @@
   <data name="MarkReadMenuLabel" xml:space="preserve">
     <value>Đánh dấu đã đọc</value>
   </data>
-  <data name="ConversationMutedAutomationName" xml:space="preserve">
-    <value>Đã tắt thông báo</value>
+  <data name="RoomMutedIndefinitely" xml:space="preserve">
+    <value>Tắt thông báo cho đến khi được bật lại</value>
+  </data>
+  <data name="RoomMutedUntilTimeFormat" xml:space="preserve">
+    <value>Tắt thông báo đến {0:HH:mm}</value>
+  </data>
+  <data name="RoomMutedUntilDayFormat" xml:space="preserve">
+    <value>Tắt thông báo đến {0:HH:mm} ngày {0:dd/MM/yyyy}</value>
   </data>
   <data name="ConversationUnreadDotAutomationName" xml:space="preserve">
     <value>Đánh dấu chưa đọc</value>
