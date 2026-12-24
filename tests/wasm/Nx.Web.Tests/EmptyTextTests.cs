@@ -54,7 +54,7 @@ public sealed class EmptyTextTests
     [Fact]
     public void UnitMembers_ASearch_SaysNothingMatches()
     {
-        OrganizationUnitMembersScreen screen = new(Guid.CreateVersion7(), static () => null, static () => null, static _ => true);
+        using OrganizationUnitMembersScreen screen = new(Guid.CreateVersion7(), static () => null, static () => null, static _ => true);
 
         Assert.Equal(("UnitMembers_NoneAssigned", "UnitMembers_NoCandidates"), (screen.AssignedEmptyKey, screen.CandidatesEmptyKey));
         screen.Query = "an";

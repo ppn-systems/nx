@@ -25,11 +25,11 @@ public sealed class PortalLimitGuardTests
     public async Task OrganizationUnitMembers_Over5000_SaveBlocked()
     {
         IOrganizationUnitSocketClient units = Substitute.For<IOrganizationUnitSocketClient>();
-        _ = units.SetOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
+        _ = units.ChangeOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, 0, 0)));
-        OrganizationUnitMembersScreen screen = new(Guid.NewGuid(), () => units, () => null, static _ => true);
+        using OrganizationUnitMembersScreen screen = new(Guid.NewGuid(), () => units, () => null, static _ => true);
 
-        for (int i = 0; i < SetOrganizationUnitMembers.MaxMemberIds + 1; i++)
+        for (int i = 0; i < OrganizationUnitMembersScreen.MaxMembers + 1; i++)
         {
             screen.Add(Guid.NewGuid());
         }
@@ -39,7 +39,7 @@ public sealed class PortalLimitGuardTests
         Assert.True(screen.CanSave);
 
         Assert.True(await screen.SaveAsync().ConfigureAwait(true));
-        _ = await units.Received(1).SetOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Is<Guid[]>(ids => ids.Length == SetOrganizationUnitMembers.MaxMemberIds), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await units.Received(1).ChangeOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Is<Guid[]>(ids => ids.Length == OrganizationUnitMembersScreen.MaxMembers), Arg.Is<Guid[]>(ids => ids.Length == 0), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

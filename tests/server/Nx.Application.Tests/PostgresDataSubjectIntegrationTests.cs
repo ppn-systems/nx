@@ -272,7 +272,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
 
         // A unit sync neither re-adds the erased member to the unit nor keeps (or re-adds) it in the managed room.
         OrganizationUnitMutationOutcome synced = await new PostgresOrganizationUnitStore(_runtimeDataSource!)
-            .SetUnitMembersAsync(organization, new MemberId(bystander), unit, [new MemberId(bystander)], s_now)
+            .ChangeUnitMembersAsync(organization, new MemberId(bystander), unit, [new MemberId(bystander)], [], s_now)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, synced.Status);
         Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM organization_unit_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true));
@@ -280,7 +280,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
 
         // Assigning the erased member again is refused.
         OrganizationUnitMutationOutcome refused = await new PostgresOrganizationUnitStore(_runtimeDataSource!)
-            .SetUnitMembersAsync(organization, new MemberId(bystander), unit, [new MemberId(bystander), member], s_now)
+            .ChangeUnitMembersAsync(organization, new MemberId(bystander), unit, [new MemberId(bystander), member], [], s_now)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, refused.Status);
         Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM organization_unit_member WHERE member_id = @m", ("m", m)).ConfigureAwait(true));

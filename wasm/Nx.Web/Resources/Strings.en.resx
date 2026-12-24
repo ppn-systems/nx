@@ -767,6 +767,7 @@
   <data name="Units_Error_NameRequired" xml:space="preserve"><value>Enter a unit name.</value></data>
   <data name="Units_Error_NameInUse" xml:space="preserve"><value>A unit with this name already exists.</value></data>
   <data name="Units_Error_TooManyMembers" xml:space="preserve"><value>Too many members.</value></data>
+  <data name="Units_Error_TooManyChanges" xml:space="preserve"><value>Too many changes for one save. Save them in parts.</value></data>
   <data name="UnitKind_Class" xml:space="preserve"><value>Class</value></data>
   <data name="UnitKind_Campus" xml:space="preserve"><value>Campus</value></data>
   <data name="UnitKind_Team" xml:space="preserve"><value>Team</value></data>
@@ -779,6 +780,8 @@
   <data name="UnitMembers_AddButton" xml:space="preserve"><value>Add</value></data>
   <data name="UnitMembers_Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="UnitMembers_Saved" xml:space="preserve"><value>Saved: {0} added, {1} removed.</value></data>
+  <data name="UnitMembers_Unnamed" xml:space="preserve"><value>Member whose name could not be read</value></data>
+  <data name="UnitMembers_LoadNames" xml:space="preserve"><value>Load more names</value></data>
   <data name="Toast_UnitDeleted" xml:space="preserve"><value>Unit deleted.</value></data>
   <data name="Toast_UnitMembersSaved" xml:space="preserve"><value>Unit members saved.</value></data>
   <data name="Audit_Name_31" xml:space="preserve"><value>Organization unit created</value></data>

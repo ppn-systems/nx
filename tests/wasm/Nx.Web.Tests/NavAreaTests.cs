@@ -115,6 +115,7 @@ public sealed class NavAreaTests
     [Theory]
     [InlineData(AdminPermissions.ConversationAssign, true)]
     [InlineData(AdminPermissions.QuickReplyManage, true)]
+    [InlineData(AdminPermissions.UnitManage, true)]
     [InlineData(AdminPermissions.ConversationRead, false)]
     public void PortalEntry_TakesACatalogChangeRightButNotTheInboxReadRight(string permission, bool admitted)
         => Assert.Equal(admitted, new PermissionSet([permission]).HasAdminAccess());

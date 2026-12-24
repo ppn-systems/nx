@@ -191,8 +191,8 @@ public sealed class MemberAdminInterruptedDisconnectTests
         public Task<MemberMutationOutcome> EnableMemberAsync(OrganizationId organizationId, MemberId memberId, AuditLogEntry auditEntry, CancellationToken ct = default)
             => inner.EnableMemberAsync(organizationId, memberId, auditEntry, ct);
 
-        public Task<MemberMutationOutcome> UpdateMemberIdentityAsync(OrganizationId organizationId, MemberId memberId, string displayName, string emailNormalized, AuditLogEntry auditEntry, CancellationToken ct = default)
-            => inner.UpdateMemberIdentityAsync(organizationId, memberId, displayName, emailNormalized, auditEntry, ct);
+        public Task<MemberMutationOutcome> UpdateMemberIdentityAsync(OrganizationId organizationId, MemberId memberId, string? displayName, string? emailNormalized, Func<bool, bool, AuditLogEntry> auditFor, CancellationToken ct = default)
+            => inner.UpdateMemberIdentityAsync(organizationId, memberId, displayName, emailNormalized, auditFor, ct);
 
         private MemberMutationOutcome Committed(MemberMutationOutcome outcome)
         {
