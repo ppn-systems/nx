@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
@@ -182,7 +183,12 @@ public sealed class MemberAccountService : IMemberAccountService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (!context.Permissions.HasPermission(Permissions.PasswordChangeOwn))
+        MemberRecord? member = await _memberDirectory
+            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
+            .ConfigureAwait(false);
+
+        // Whatever the roles of the member grant, a temporary password can be changed.
+        if (member is not { MustChangePassword: true } && !context.Permissions.HasPermission(Permissions.PasswordChangeOwn))
         {
             return OpStatus.Forbidden;
         }
@@ -193,9 +199,6 @@ public sealed class MemberAccountService : IMemberAccountService
             return new PasswordWriteOutcome(OpStatus.Invalid, rules.LengthNeededFor(command.NewPassword));
         }
 
-        MemberRecord? member = await _memberDirectory
-            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
-            .ConfigureAwait(false);
         if (member is null || !AccountAccessPolicy.CanActAsSelf(member.Status))
         {
             return OpStatus.NotFound;
@@ -206,6 +209,14 @@ public sealed class MemberAccountService : IMemberAccountService
                 || !Pbkdf2.Encoded.Verify(command.CurrentPassword, member.PasswordHash)))
         {
             return OpStatus.Forbidden;
+        }
+
+        // The temporary password was given out by someone else: keeping it is not a change.
+        if (member.MustChangePassword
+            && !string.IsNullOrWhiteSpace(member.PasswordHash)
+            && Pbkdf2.Encoded.Verify(command.NewPassword, member.PasswordHash))
+        {
+            return new PasswordWriteOutcome(OpStatus.Invalid, 0);
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -230,26 +241,45 @@ public sealed class MemberAccountService : IMemberAccountService
             return OpStatus.Conflict;
         }
 
-        if (revokedSessions.Count > 0)
-        {
-            _ = await _pushDevices
-                .InvalidateDevicesForSessionsAsync(context.OrganizationId, revokedSessions, ct)
-                .ConfigureAwait(false);
-        }
-
+        // The write has committed. A later step that fails or is cancelled must not fail the change: the caller would stay
+        // held, and a retry would be told that the current password is wrong. Connections end first, so a failing push
+        // registry leaves none open.
         for (int i = 0; i < revokedSessions.Count; i++)
         {
-            await _realtimeControl
-                .DisconnectDeviceSessionAsync(
-                    context.OrganizationId,
-                    context.MemberId,
-                    revokedSessions[i],
-                    SessionRevokeReason.AdminRevoked,
-                    ct)
-                .ConfigureAwait(false);
+            DeviceSessionId revoked = revokedSessions[i];
+            await AttemptAfterCommitAsync(() => _realtimeControl.DisconnectDeviceSessionAsync(
+                context.OrganizationId,
+                context.MemberId,
+                revoked,
+                SessionRevokeReason.AdminRevoked,
+                CancellationToken.None)).ConfigureAwait(false);
+        }
+
+        if (revokedSessions.Count > 0)
+        {
+            await AttemptAfterCommitAsync(() => _pushDevices.InvalidateDevicesForSessionsAsync(
+                context.OrganizationId,
+                revokedSessions,
+                CancellationToken.None)).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "The password is changed; a failed clean-up of the revoked sessions cannot take that back.")]
+    private static async Task AttemptAfterCommitAsync(Func<Task> step)
+    {
+        try
+        {
+            await step().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The sessions are revoked in the store: none of them can authenticate again.
+        }
     }
 
     private async Task<SignInRules> ReadRulesAsync(OrganizationId organizationId, CancellationToken ct)

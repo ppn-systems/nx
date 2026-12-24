@@ -2745,4 +2745,19 @@
   <data name="DesktopCustomerMessageText" xml:space="preserve">
     <value>Khách hàng vừa gửi tin nhắn mới</value>
   </data>
+  <data name="RequiredPasswordTitle" xml:space="preserve">
+    <value>Đổi mật khẩu tạm thời</value>
+  </data>
+  <data name="RequiredPasswordBody" xml:space="preserve">
+    <value>Bạn đang dùng mật khẩu tạm thời. Hãy đặt mật khẩu mới để tiếp tục.</value>
+  </data>
+  <data name="RequiredPasswordCurrentLabel" xml:space="preserve">
+    <value>Mật khẩu tạm thời</value>
+  </data>
+  <data name="RequiredPasswordSameError" xml:space="preserve">
+    <value>Mật khẩu mới không được trùng với mật khẩu tạm thời.</value>
+  </data>
+  <data name="RequiredPasswordSignOut" xml:space="preserve">
+    <value>Đăng xuất</value>
+  </data>
 </root>

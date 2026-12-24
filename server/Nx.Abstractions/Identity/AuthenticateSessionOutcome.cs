@@ -55,4 +55,7 @@ public sealed record AuthenticateSessionOutcome
 
     /// <summary>Monotonic revocation epoch of the session.</summary>
     public int RevocationEpoch { get; init; }
+
+    /// <summary>Whether the member must change the password before anything else.</summary>
+    public bool MustChangePassword { get; init; }
 }

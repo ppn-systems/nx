@@ -42,7 +42,7 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
         CancellationToken ct = default)
     {
         IConnection? connection = _hub.GetConnection(connectionKey);
-        if (connection is null || connection.IsDisposed)
+        if (connection is null || connection.IsDisposed || this.IsHeld(connection))
         {
             return;
         }
@@ -80,7 +80,7 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
         ArgumentNullException.ThrowIfNull(roomIds);
 
         IConnection? connection = _hub.GetConnection(connectionKey);
-        if (connection is null || connection.IsDisposed)
+        if (connection is null || connection.IsDisposed || this.IsHeld(connection))
         {
             return;
         }
@@ -141,6 +141,11 @@ internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
             }
         }
     }
+
+    // A connection that still has to change the password belongs to no group.
+    private bool IsHeld(IConnection connection)
+        => _registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
+            && principal is { MustChangePassword: true };
 
     private async Task JoinOmnichannelGroupsAsync(
         OrganizationId organizationId,

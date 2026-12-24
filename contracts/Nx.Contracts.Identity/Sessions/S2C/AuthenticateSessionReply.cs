@@ -34,4 +34,8 @@ public sealed partial class AuthenticateSessionReply : PacketBase<AuthenticateSe
     /// <summary>Authenticated principal; all fields empty on failure.</summary>
     [SerializeOrder(3)]
     public SessionPrincipalWire Principal { get; set; } = SessionPrincipalWire.Create();
+
+    /// <summary>Whether the member must change the password before anything else.</summary>
+    [SerializeOrder(4)]
+    public bool MustChangePassword { get; set; }
 }

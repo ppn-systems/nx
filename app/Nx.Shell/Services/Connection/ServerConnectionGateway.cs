@@ -230,7 +230,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _loc,
                 _time,
                 localStore: localStore,
-                lifecycle: lifecycle);
+                lifecycle: lifecycle,
+                mustChangePassword: result.MustChangePassword);
             _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
             session = null;
             localStore = null;
@@ -319,7 +320,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _loc,
                 _time,
                 localStore: localStore,
-                lifecycle: lifecycle);
+                lifecycle: lifecycle,
+                mustChangePassword: entry.MustChangePassword);
             bool isOnlySession = _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
             SessionLifecycle started = lifecycle;
             session = null;

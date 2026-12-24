@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Shell.Push;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Composer;
 using Nx.Shell.Services.Contacts;
@@ -58,7 +57,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ConversationMarkerSessionService _markers;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
-    private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SocketWorkspaceSession"/>.</summary>
@@ -69,7 +67,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         TimeProvider? time = null,
         SidecarStorageHttpClient? storageClient = null,
         ILocalWorkspaceStore? localStore = null,
-        SessionLifecycle? lifecycle = null)
+        SessionLifecycle? lifecycle = null,
+        bool mustChangePassword = false)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(socket);
@@ -93,7 +92,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
-        _ = _memberDirectory.HydrateAsync();
         _messageActions = new MessageActionSessionService(socket.Messages);
         _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
         _channelPush = new OmnichannelPushMapper(_channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
@@ -132,16 +130,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         this.ConversationHistoryClient = history;
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
-        // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
-        if (PushRegistrationHost.IsActive)
+        // With a temporary password nothing of the account is asked for until it is changed.
+        _isPasswordChangeRequired = mustChangePassword;
+        if (!mustChangePassword)
         {
-            _push = new PushRegistrationCoordinator(
-                PushRegistrationHost.TokenSource,
-                socket.PushDevices,
-                PushRegistrationHost.DeviceIds,
-                account.ScopeKey, PushRegistrationHost.AppId,
-                _loc.ActiveCulture.Name, _time);
-            _push.Start();
+            this.StartAccountServices();
         }
 
         this.AttachLifecycle(lifecycle);
@@ -253,6 +246,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         PasswordWriteSnapshot reply = await _socket.DeviceSessions
             .ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct)
             .ConfigureAwait(false);
+        if (reply.Status == OpStatus.Ok && _isPasswordChangeRequired)
+        {
+            // The server has changed it: no cancellation keeps the stored session asking for another change.
+            await (_lifecycle?.PasswordChangedAsync(CancellationToken.None) ?? Task.CompletedTask).ConfigureAwait(false);
+            this.EndPasswordChangeRequirement();
+        }
+
         return (reply.Status, reply.MinPasswordLength);
     }
 
@@ -402,7 +402,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             return;
         }
 
-        _disposed = true;
+        lock (_passwordGate)
+        {
+            _disposed = true;
+        }
+
         for (int i = _subscriptions.Count - 1; i >= 0; i--)
         {
             _subscriptions[i].Dispose();

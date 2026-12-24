@@ -93,7 +93,7 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
             o.DisplayName ?? string.Empty,
             o.RoleSlugs ?? [],
             o.EffectivePermissions ?? [],
-            false,
+            o.MustChangePassword,
             o.IsOrganizationAdmin)
         {
             OrganizationName = o.OrganizationName,
