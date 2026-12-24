@@ -1,0 +1,111 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
+
+namespace Nx.UI.ViewModels.Workspace.SessionEvents;
+
+/// <summary>Takes customer conversations off the screen when the right to read them is lost, and loads them when it is back.</summary>
+internal sealed class CustomerAccessSessionEvents : IDisposable
+{
+    private readonly ICustomerAccessWorkspaceSession? _access;
+    private readonly IUIDispatcher _dispatcher;
+    private readonly RoomStateCache _cache;
+    private readonly ActiveRoomViewModel _room;
+    private readonly MessageTimelineViewModel _timeline;
+    private readonly ConversationListViewModel _list;
+    private readonly CustomerInfoViewModel _customerInfo;
+    private readonly RoomCloser _closer;
+    private readonly Func<Task> _load;
+    private bool _disposed;
+
+    public CustomerAccessSessionEvents(
+        IWorkspaceSession session,
+        IUIDispatcher dispatcher,
+        RoomStateCache cache,
+        ActiveRoomViewModel room,
+        MessageTimelineViewModel timeline,
+        ConversationListViewModel list,
+        CustomerInfoViewModel customerInfo,
+        RoomCloser closer,
+        Func<Task> load)
+    {
+        _access = session as ICustomerAccessWorkspaceSession;
+        _dispatcher = dispatcher;
+        _cache = cache;
+        _room = room;
+        _timeline = timeline;
+        _list = list;
+        _customerInfo = customerInfo;
+        _closer = closer;
+        _load = load;
+        _access?.CustomerAccessChanged += this.OnCustomerAccessChanged;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _access?.CustomerAccessChanged -= this.OnCustomerAccessChanged;
+    }
+
+    private void OnCustomerAccessChanged(bool withheld)
+        => _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (withheld)
+            {
+                this.RemoveCustomerConversations();
+            }
+            else
+            {
+                _ = _load();
+            }
+        });
+
+    private void RemoveCustomerConversations()
+    {
+        HashSet<Guid> gone = [.. _cache.Rooms.Where(static r => r.Section == WorkspaceSection.Omnichannel).Select(static r => r.RoomId)];
+        if (gone.Count == 0)
+        {
+            return;
+        }
+
+        foreach (Guid roomId in gone)
+        {
+            _cache.RemoveRoom(roomId);
+        }
+
+        // Dialogs and results that name a customer. The photo viewer follows the list on its own.
+        _timeline.ShareModal.Dismiss();
+        if (_list.MessageSearch.Results.Any(hit => gone.Contains(hit.RoomId)))
+        {
+            _list.MessageSearch.Reset();
+        }
+
+        if (gone.Contains(_room.ActiveRoomId))
+        {
+            _timeline.MessageDetails.CloseCommand.Execute(null);
+            _customerInfo.OmnichannelMerge.CancelMergeCustomersCommand.Execute(null);
+            _customerInfo.ChannelFriendRequestModal.IsOpen = false;
+            // Refreshes the list too.
+            _closer.CloseGone(_room.ActiveRoomId);
+        }
+        else
+        {
+            _list.RefreshConversationList();
+        }
+    }
+}

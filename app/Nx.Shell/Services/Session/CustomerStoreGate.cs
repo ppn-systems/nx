@@ -1,0 +1,179 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.Storage.LocalStore;
+
+namespace Nx.Shell.Services.Session;
+
+/// <summary>
+/// The local store as the session's collaborators see it. While customer conversations are withheld it gives none back
+/// and takes none in, so that an answer that was under way cannot put one back.
+/// </summary>
+internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scopeKey, TimeProvider time) : ILocalWorkspaceStore
+{
+    private readonly ILocalWorkspaceStore _inner = local ?? new InMemoryLocalWorkspaceStore(scopeKey, time);
+    private readonly ConcurrentDictionary<Guid, bool> _rooms = new();
+    private volatile bool _withheld;
+
+    public bool IsWithheld => _withheld;
+
+    public string ScopeKey => _inner.ScopeKey;
+
+    public void Withhold(IEnumerable<Guid> roomIds)
+    {
+        this.Note(roomIds);
+        _withheld = true;
+    }
+
+    public void Restore()
+    {
+        _withheld = false;
+        _rooms.Clear();
+    }
+
+    /// <summary>Removes every stored customer conversation; its draft text stays, without the quoted message.</summary>
+    public async Task PurgeAsync()
+    {
+        try
+        {
+            IReadOnlyList<ConversationRoomItem> stored = await _inner.LoadRoomsAsync().ConfigureAwait(false);
+            this.Note(stored.Where(static r => r.Section == WorkspaceSection.Omnichannel).Select(static r => r.RoomId));
+            IReadOnlyDictionary<Guid, RoomDraftState> drafts = await _inner.LoadDraftsAsync().ConfigureAwait(false);
+            foreach (Guid roomId in _rooms.Keys)
+            {
+                if (!_withheld)
+                {
+                    return;
+                }
+
+                await this.RemoveAsync(roomId, drafts.GetValueOrDefault(roomId)).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // What stays on disk is not given back while the right is withheld.
+        }
+    }
+
+    public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+        => this.Allowed(await _inner.LoadRoomsAsync(ct).ConfigureAwait(false));
+
+    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
+        => _inner.ReplaceRoomsAsync(this.Allowed(rooms), ct);
+
+    public IRoomListReplacement BeginRoomListReplacement() => new Replacement(_inner.BeginRoomListReplacement(), this);
+
+    public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
+        => _withheld && room.Section == WorkspaceSection.Omnichannel ? Task.CompletedTask : _inner.UpsertRoomAsync(room, ct);
+
+    public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => _inner.RemoveRoomAsync(roomId, ct);
+
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
+        => this.Holds(roomId) ? Task.FromResult<IReadOnlyList<ChatMessageItem>>([]) : _inner.LoadMessagesAsync(roomId, limit, ct);
+
+    public Task<long?> GetHighestRoomSeqAsync(Guid roomId, CancellationToken ct = default) => _inner.GetHighestRoomSeqAsync(roomId, ct);
+
+    public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => _inner.DeleteMessageAsync(roomId, messageId, ct);
+
+    public Task ClearRoomMessagesAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default) => _inner.ClearRoomMessagesAsync(roomId, upToRoomSeq, ct);
+
+    public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
+        => this.Holds(roomId) ? Task.CompletedTask : _inner.UpsertMessagesAsync(roomId, messages, ct);
+
+    public Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default) => _inner.UpdatePollAsync(roomId, messageId, poll, ct);
+
+    public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
+        => this.Holds(roomId) ? Task.FromResult(false) : _inner.UpsertPushedMessageAsync(roomId, message, ct);
+
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
+        => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
+
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)
+        => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, removals, ct);
+
+    public Task<IReadOnlyDictionary<Guid, long>> GetRoomSeqsAsync(Guid roomId, CancellationToken ct = default) => _inner.GetRoomSeqsAsync(roomId, ct);
+
+    public Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default)
+        => this.Holds(roomId) ? Task.CompletedTask : _inner.ApplyConversationSyncAsync(roomId, messages, cursor, replaceRoomMessages, ct);
+
+    public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default) => _inner.GetHighestModSeqAsync(roomId, ct);
+
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default) => _inner.LoadMembersAsync(roomId, ct);
+
+    public Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default) => _inner.ReplaceMembersAsync(roomId, members, ct);
+
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default) => _inner.LoadLabelsAsync(ct);
+
+    public Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default) => _inner.LoadMemberNamesAsync(ct);
+
+    public Task SaveMemberNamesAsync(IReadOnlyList<MemberNameEntry> names, CancellationToken ct = default) => _inner.SaveMemberNamesAsync(names, ct);
+
+    public Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default) => _inner.ReplaceLabelsAsync(labels, ct);
+
+    public Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default) => _inner.LoadDraftsAsync(ct);
+
+    public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
+        => _inner.SaveDraftAsync(roomId, draft is not null && this.Holds(roomId) ? draft with { QuoteReply = null } : draft, ct);
+
+    public async Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<KeptMessage> kept = await _inner.LoadKeptMessagesAsync(ct).ConfigureAwait(false);
+        return _withheld ? [.. kept.Where(k => !this.Holds(k.Message.RoomId))] : kept;
+    }
+
+    public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
+        => this.Holds(kept.Message.RoomId) ? Task.CompletedTask : _inner.SaveKeptMessageAsync(kept, ct);
+
+    public Task RemoveKeptMessageAsync(Guid roomId, Guid clientMessageId, CancellationToken ct = default) => _inner.RemoveKeptMessageAsync(roomId, clientMessageId, ct);
+
+    public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default) => _inner.LoadSavedAttachmentPathsAsync(ct);
+
+    public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default) => _inner.SetSavedAttachmentPathAsync(messageId, localPath, ct);
+
+    public ValueTask DisposeAsync() => _inner.DisposeAsync();
+
+    private bool Holds(Guid roomId) => _withheld && _rooms.ContainsKey(roomId);
+
+    private void Note(IEnumerable<Guid> roomIds)
+    {
+        foreach (Guid roomId in roomIds)
+        {
+            _rooms[roomId] = true;
+        }
+    }
+
+    private IReadOnlyList<ConversationRoomItem> Allowed(IReadOnlyList<ConversationRoomItem> rooms)
+        => _withheld ? [.. rooms.Where(static r => r.Section != WorkspaceSection.Omnichannel)] : rooms;
+
+    private async Task RemoveAsync(Guid roomId, RoomDraftState? draft)
+    {
+        try
+        {
+            await _inner.RemoveRoomAsync(roomId).ConfigureAwait(false);
+            if (draft is not null)
+            {
+                await _inner.SaveDraftAsync(roomId, draft with { QuoteReply = null }).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The others are still removed.
+        }
+    }
+
+    private sealed class Replacement(IRoomListReplacement replacement, CustomerStoreGate gate) : IRoomListReplacement
+    {
+        public Task ReplaceAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
+            => replacement.ReplaceAsync(gate.Allowed(rooms), ct);
+
+        public void Dispose() => replacement.Dispose();
+    }
+}

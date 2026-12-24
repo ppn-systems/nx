@@ -1,0 +1,518 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
+using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.Sessions;
+using Nx.Shell.Services.Connection;
+using Nx.Shell.Services.Omnichannel;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
+using Nx.Socket.Connection;
+using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
+using Nx.Socket.Sessions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Xunit;
+
+namespace Nx.UI.Tests.Omnichannel;
+
+/// <summary>What losing and getting back the right to read customer conversations does, through the real session.</summary>
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; sessions and view models are disposed via await using.")]
+public sealed class CustomerAccessTests
+{
+    private static readonly Guid s_internal = Guid.Parse("01930000-0000-7000-8000-00000000c001");
+    private static readonly Guid s_customer = Guid.Parse("01930000-0000-7000-8000-00000000c002");
+    private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(30);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LosingTheRight_WithACustomerConversationOpen_RemovesItEverywhereAndOpensNothing(bool compact)
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenAsync(h, compact).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+                Assert.Equal(s_customer, vm.Room.ActiveRoomId);
+                Assert.NotEmpty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+
+                h.PushMemberPermissions();
+                await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+
+                Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
+                Assert.Empty(vm.ConversationList.Conversations);
+                Assert.Empty(vm.MessageTimeline.TimelineEntries);
+                Assert.True(vm.RemovedRoomNotice.IsVisible);
+                Assert.Equal([s_internal], (await store.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.RoomId));
+                Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LosingTheRight_WithAnInternalRoomOpen_LeavesItAndItsDraftAlone(bool compact)
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenAsync(h, compact).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.SelectRoomAsync(s_internal).ConfigureAwait(true);
+                vm.MessageComposer.ComposerText = "đang viết";
+                int entries = vm.MessageTimeline.TimelineEntries.Count;
+
+                h.PushMemberPermissions();
+                await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+
+                Assert.Equal(s_internal, vm.Room.ActiveRoomId);
+                Assert.Equal("đang viết", vm.MessageComposer.ComposerText);
+                Assert.Equal(entries, vm.MessageTimeline.TimelineEntries.Count);
+                Assert.False(vm.RemovedRoomNotice.IsVisible);
+                Assert.Equal([s_internal], vm.ConversationList.Conversations.Select(static c => c.RoomId));
+                Assert.NotEmpty(await store.LoadMessagesAsync(s_internal, 50).ConfigureAwait(true));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task LosingTheRight_ClosesDialogsAndResultsThatNameACustomer()
+    {
+        SessionHarness h = Harness(new LoggedWorkspaceStore());
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenAsync(h, compact: false).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+                vm.MessageTimeline.ShareModal.IsOpen = true;
+                vm.MessageTimeline.MessageDetails.IsOpen = true;
+                vm.CustomerInfo.OmnichannelMerge.IsOpen = true;
+                vm.CustomerInfo.ChannelFriendRequestModal.IsOpen = true;
+                vm.ConversationList.MessageSearch.Results.Add(
+                    new SidebarMessageHitViewModel(s_customer, Guid.NewGuid(), 1, "Khách", "Khách", default!, string.Empty, static (_, _, _) => { }));
+
+                h.PushMemberPermissions();
+
+                Assert.False(vm.MessageTimeline.ShareModal.IsOpen);
+                Assert.False(vm.MessageTimeline.MessageDetails.IsOpen);
+                Assert.False(vm.CustomerInfo.OmnichannelMerge.IsOpen);
+                Assert.False(vm.CustomerInfo.ChannelFriendRequestModal.IsOpen);
+                Assert.Empty(vm.ConversationList.MessageSearch.Results);
+                Assert.Empty(vm.ConversationList.Conversations);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task LosingTheRight_WithNothingOpen_EmptiesTheCustomerList()
+    {
+        SessionHarness h = Harness(new LoggedWorkspaceStore());
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenAsync(h, compact: true).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
+                _ = Assert.Single(vm.ConversationList.Conversations);
+
+                h.PushMemberPermissions();
+
+                Assert.Empty(vm.ConversationList.Conversations);
+                Assert.False(vm.RemovedRoomNotice.IsVisible);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task FirstSetFromTheServerWithoutTheRight_Withholds_AlsoWhenItEqualsTheSetHeld()
+    {
+        SessionHarness h = new([]);
+        await using (h.ConfigureAwait(true))
+        {
+            h.PushMemberPermissions();
+
+            Assert.True(h.Session.IsCustomerAccessWithheld);
+        }
+    }
+
+    [Theory]
+    [InlineData("ratelimited")]
+    [InlineData("throws")]
+    [InlineData("forbidden")]
+    public async Task ListSyncAfterTheLoss_GivesNoCustomerConversationBack(string answer)
+    {
+        LoggedWorkspaceStore store = new() { ThrowOnRemoveRoom = true };
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            _ = await h.Session.LoadMessagesAsync(s_customer).ConfigureAwait(true);
+            h.PushMemberPermissions();
+            await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+            Assert.Empty(await h.Session.LoadCachedMessagesAsync(s_customer).ConfigureAwait(true));
+            _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(_ => answer switch
+                {
+                    "ratelimited" => Task.FromResult(new SyncConversationsOutcome(OpStatus.RateLimited, [])),
+                    "forbidden" => Task.FromResult(new SyncConversationsOutcome(OpStatus.Forbidden, [])),
+                    _ => Task.FromException<SyncConversationsOutcome>(new InvalidOperationException("offline")),
+                });
+
+            IReadOnlyList<ConversationRoomItem> listed = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+
+            Assert.Equal([s_internal], listed.Select(static r => r.RoomId));
+            Assert.Equal([s_internal], (await h.Session.LoadCachedRoomsAsync().ConfigureAwait(true)).Select(static r => r.RoomId));
+        }
+    }
+
+    [Fact]
+    public async Task ListSyncThatAnswersOkAfterTheLoss_GivesNoCustomerConversationBack()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            TaskCompletionSource<SyncConversationsOutcome> late = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(late.Task);
+            Task<IReadOnlyList<ConversationRoomItem>> loading = h.Session.LoadRoomsAsync();
+
+            h.PushMemberPermissions();
+            await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+            late.SetResult(new SyncConversationsOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_customer)]));
+            IReadOnlyList<ConversationRoomItem> listed = await loading.WaitAsync(s_wait).ConfigureAwait(true);
+
+            Assert.Equal([s_internal], listed.Select(static r => r.RoomId));
+            Assert.Equal([s_internal], (await store.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.RoomId));
+            Assert.False(h.Session.IsRoomKindKnown(s_customer));
+        }
+    }
+
+    [Fact]
+    public async Task ListAnsweredBeforeTheLossButAppliedAfterIt_ShowsAndStoresNoCustomerConversation()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            store.HoldReplacement = release.Task;
+            WorkspaceViewModel vm = NewViewModel(h);
+            await using (vm.ConfigureAwait(true))
+            {
+                Task loading = vm.InitializeAsync();
+                Assert.False(loading.IsCompleted);
+
+                h.PushMemberPermissions();
+                await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+                release.SetResult();
+                await loading.WaitAsync(s_wait).ConfigureAwait(true);
+
+                Assert.Equal([s_internal], vm.ConversationList.Conversations.Select(static c => c.RoomId));
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                Assert.Empty(vm.ConversationList.Conversations);
+                Assert.Equal([s_internal], (await store.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.RoomId));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task MessageLoadAndSendThatAnswerAfterTheLoss_StoreNothing()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            TaskCompletionSource<SyncConversationOutcome> load = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ = h.Socket.ChannelMessages.SyncConversationAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(load.Task);
+            TaskCompletionSource<SendChannelMessageOutcome> send = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ = h.Socket.ChannelMessages.SendChannelMessageAsync(default, default, default!, default, default!, default).ReturnsForAnyArgs(send.Task);
+            Task<IReadOnlyList<ChatMessageItem>> loading = h.Session.LoadMessagesAsync(s_customer);
+            Task<ChatMessageItem> sending = h.Session.SendMessageAsync(s_customer, Guid.NewGuid(), "chào", null, false, [], false, []);
+
+            h.PushMemberPermissions();
+            await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, s_customer, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
+            send.SetResult(new SendChannelMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 2, 1_700_000_000_000, false));
+
+            Assert.Empty(await loading.WaitAsync(s_wait).ConfigureAwait(true));
+            _ = await sending.WaitAsync(s_wait).ConfigureAwait(true);
+            Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task PushBeingStoredAtTheLoss_DoesNotStayInTheStore()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            store.HoldPushWrite = release.Task;
+            h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 1));
+
+            h.PushMemberPermissions();
+            release.SetResult();
+            await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+
+            Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task PushesAfterTheLoss_CreateNoRoom()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            h.PushMemberPermissions();
+            await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+            List<Guid> raised = [];
+            h.Session.MessageReceived += m => raised.Add(m.RoomId);
+            h.Session.OmnichannelConversationChanged += r => raised.Add(r.RoomId);
+
+            h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 9));
+            h.PushConversation(ChannelSnapshots.Conv(s_customer, lastSeq: 9));
+
+            Assert.Empty(raised);
+            Assert.False(h.Session.IsRoomKindKnown(s_customer));
+            Assert.Equal([s_internal], (await store.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.RoomId));
+        }
+    }
+
+    [Fact]
+    public async Task RightGivenAgain_LoadsTheListOnce_AndAPushWithTheSameGrantsLoadsNothing()
+    {
+        SessionHarness h = Harness(new LoggedWorkspaceStore());
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenAsync(h, compact: false).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                h.PushMemberPermissions();
+                await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+                h.Socket.Conversations.ClearReceivedCalls();
+                h.Socket.QuickReplies.ClearReceivedCalls();
+                h.Socket.Tags.ClearReceivedCalls();
+                h.PushMemberPermissions();
+                _ = await h.Socket.Conversations.DidNotReceive().SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+                h.PushMemberPermissions(OmnichannelPermissions.Read);
+                h.PushMemberPermissions(OmnichannelPermissions.Read);
+                await WaitUntilAsync(() => vm.ConversationList.Conversations.Count == 1).ConfigureAwait(true);
+
+                Assert.Equal([s_customer], vm.ConversationList.Conversations.Select(static c => c.RoomId));
+                _ = await h.Socket.Conversations.Received(1).SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                _ = await h.Socket.QuickReplies.Received(1).ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                _ = await h.Socket.Tags.Received().ListTagsAsync(true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task BeforeTheServerSaidAnything_CachedConversationsAreShownOffline()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
+        SessionHarness h = new([], store: store);
+        await using (h.ConfigureAwait(true))
+        {
+            Assert.False(h.Session.IsCustomerAccessWithheld);
+            Assert.Equal([s_customer], (await h.Session.LoadCachedRoomsAsync().ConfigureAwait(true)).Select(static r => r.RoomId));
+        }
+    }
+
+    [Fact]
+    public async Task SignInAnsweredWithoutTheRight_WithholdsWhatTheDeviceHeld()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
+        _ = socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInWithPasswordOutcome(
+                OpStatus.Ok, IdentityAuthFailure.None, "token", Guid.CreateVersion7(), SessionHarness.Me, Guid.CreateVersion7(), "Tôi", ["member"], [], false, string.Empty));
+        SessionLifecycle lifecycle = new(
+            new SocketSessionTransport(socket),
+            new InMemorySessionTokenVault(),
+            new SessionServer("a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", "chat.example.test:443", "wss://chat.example.test/ws/"),
+            new FakeTimeProvider(),
+            () => 0.5);
+        _ = await lifecycle.SignInAsync("organization", "me@example.test", "pw", "device").ConfigureAwait(true);
+
+        SocketWorkspaceSession session = new(SessionHarness.NewAccount(), socket, localStore: store, lifecycle: lifecycle);
+        await using (session.ConfigureAwait(true))
+        {
+            await session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+
+            Assert.True(session.IsCustomerAccessWithheld);
+            Assert.Empty(await store.LoadRoomsAsync().ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task Gate_TakesNothingInAndKeepsTheDraftWithoutTheQuote()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        CustomerStoreGate gate = new(store, "0123456789abcdef", TimeProvider.System);
+        await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
+        QuoteReplyPreview quote = new(Guid.NewGuid(), "Khách", "lời khách");
+        await store.SaveDraftAsync(s_customer, new RoomDraftState("nháp", quote, ComposerMode.PublicReply)).ConfigureAwait(true);
+        KeptMessage kept = Kept(s_customer);
+        await store.SaveKeptMessageAsync(kept).ConfigureAwait(true);
+
+        gate.Withhold([s_customer]);
+
+        Assert.Empty(await gate.LoadKeptMessagesAsync().ConfigureAwait(true));
+        await gate.PurgeAsync().ConfigureAwait(true);
+        Assert.Equal("nháp", (await store.LoadDraftsAsync().ConfigureAwait(true))[s_customer].Text);
+        Assert.Null((await store.LoadDraftsAsync().ConfigureAwait(true))[s_customer].QuoteReply);
+
+        StoredMessage message = new(kept.Row, 1, 0);
+        await gate.UpsertMessagesAsync(s_customer, [message]).ConfigureAwait(true);
+        _ = await gate.UpsertPushedMessageAsync(s_customer, message).ConfigureAwait(true);
+        await gate.ApplyConversationSyncAsync(s_customer, [message], 1, false).ConfigureAwait(true);
+        Assert.Empty(await store.LoadMessagesAsync(s_customer, 10).ConfigureAwait(true));
+        await store.UpsertMessagesAsync(s_customer, [message]).ConfigureAwait(true);
+        Assert.Empty(await gate.LoadMessagesAsync(s_customer, 10).ConfigureAwait(true));
+        await store.RemoveRoomAsync(s_customer).ConfigureAwait(true);
+        await gate.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
+        await gate.ReplaceRoomsAsync([CachedCustomer()]).ConfigureAwait(true);
+        await gate.SaveKeptMessageAsync(kept).ConfigureAwait(true);
+        await gate.SaveDraftAsync(s_customer, new RoomDraftState("nháp", quote, ComposerMode.PublicReply)).ConfigureAwait(true);
+
+        Assert.Empty(await store.LoadRoomsAsync().ConfigureAwait(true));
+        Assert.Empty(await store.LoadKeptMessagesAsync().ConfigureAwait(true));
+        Assert.Null((await store.LoadDraftsAsync().ConfigureAwait(true))[s_customer].QuoteReply);
+    }
+
+    [Fact]
+    public async Task Gate_PurgeThatRunsAfterTheRightIsBack_RemovesNothing()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        CustomerStoreGate gate = new(store, "0123456789abcdef", TimeProvider.System);
+        await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
+        gate.Withhold([s_customer]);
+        gate.Restore();
+
+        await gate.PurgeAsync().ConfigureAwait(true);
+
+        _ = Assert.Single(await gate.LoadRoomsAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public void ClosedChannelRoomStore_TakesNoRoomIn()
+    {
+        ChannelRoomStore rooms = new(new InMemoryLocalWorkspaceStore("0123456789abcdef"));
+        rooms.Close();
+
+        _ = rooms.Restore(CachedCustomer());
+        _ = rooms.Push(s_customer, _ => CachedCustomer(), 0);
+
+        Assert.False(rooms.Contains(s_customer));
+        Assert.Empty(rooms.Replace([CachedCustomer()], []));
+
+        rooms.Open();
+        _ = rooms.Restore(CachedCustomer());
+        Assert.True(rooms.Contains(s_customer));
+    }
+
+    private static KeptMessage Kept(Guid roomId)
+    {
+        Guid id = Guid.NewGuid();
+        return new KeptMessage(
+            new OutgoingMessage(roomId, id, "chưa gửi"),
+            new ChatMessageItem { MessageId = id, ClientMessageId = id, RoomId = roomId, Body = "chưa gửi", SenderName = "Tôi", SenderId = SessionHarness.Me, RoomSeq = 0 },
+            1);
+    }
+
+    private static ConversationRoomItem CachedCustomer()
+        => new()
+        {
+            RoomId = s_customer,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            Title = "Khách",
+        };
+
+    private static SessionHarness Harness(LoggedWorkspaceStore store)
+    {
+        SessionHarness h = new([OmnichannelPermissions.Read, OmnichannelPermissions.Handle], store: store);
+        _ = h.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomsOutcome(OpStatus.Ok, [new ChatRoomSummarySnapshot(s_internal, RoomKind.PrivateChannel, "Nội bộ", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 1, 0, 0, 0)]));
+        _ = h.Socket.Messages.SyncRoomAsync(s_internal, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_internal, false, [new ChatMessageSnapshot(Guid.NewGuid(), s_internal, 1, 1, SessionHarness.Other, Guid.NewGuid(), MessageKind.User, Guid.Empty, "xin chào", [], false, 1_700_000_000_000, 0, false)]));
+        _ = h.Socket.Rooms.ListRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[]));
+        _ = h.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, (IReadOnlyList<RoomBoardItemSnapshot>)[]));
+        _ = h.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new GetChannelContactOutcome(OpStatus.NotFound, null));
+        _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationsOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_customer)]));
+        _ = h.Socket.ChannelMessages.SyncConversationAsync(s_customer, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationOutcome(OpStatus.Ok, s_customer, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
+        _ = h.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page((OpStatus.Ok, [])));
+        _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
+        _ = h.Socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>()).Returns(new ListTagsOutcome(OpStatus.Ok, []));
+        _ = h.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+        return h;
+    }
+
+    private static WorkspaceViewModel NewViewModel(SessionHarness h)
+        => new(h.Session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero)));
+
+    private static async Task<WorkspaceViewModel> OpenAsync(SessionHarness h, bool compact)
+    {
+        WorkspaceViewModel vm = NewViewModel(h);
+        vm.SetCompactLayout(compact);
+        await vm.InitializeAsync().ConfigureAwait(true);
+        return vm;
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using CancellationTokenSource limit = new(s_wait);
+        while (!condition())
+        {
+            await Task.Delay(10, limit.Token).ConfigureAwait(true);
+        }
+    }
+}

@@ -203,6 +203,28 @@ internal sealed class WorkspaceLoader
         _opener.MarkFirstLoadDone();
     }
 
+    /// <summary>The right to read customer conversations is back: the list and what its pane needs, loaded once.</summary>
+    public async Task LoadCustomerConversationsAsync()
+    {
+        (bool applied, _) = await _roomList.ReloadAsync(CancellationToken.None).ConfigureAwait(true);
+        if (!applied)
+        {
+            return;
+        }
+
+        LoadQuickRepliesResult replies = await _session.LoadQuickRepliesAsync().ConfigureAwait(true);
+        IReadOnlyList<ConversationLabelItem> labels = await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
+        if (_roomList.IsDisposed)
+        {
+            return;
+        }
+
+        _cache.ReplaceQuickReplies(replies?.Templates ?? []);
+        _composer.ShowQuickReplies(replies?.Templates ?? []);
+        _list.OmnichannelLabels.ApplyLabels(labels);
+        _list.RefreshConversationList();
+    }
+
     /// <summary>The server says the contacts changed: the rooms, the contacts and the stranger setting are read again.</summary>
     public async Task ReloadFromPushAsync()
     {
