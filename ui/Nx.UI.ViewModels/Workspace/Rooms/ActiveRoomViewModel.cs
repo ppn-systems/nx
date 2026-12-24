@@ -69,7 +69,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             loc,
             this,
             () => session.Account.MemberId,
-            () => preferences.Current.ShowOnlineStatus,
             () => this.CanManageActiveRoom,
             this.OpenMemberProfileAsync,
             id => avatars.TryGet(id, out byte[]? bytes) ? bytes : null,
@@ -175,7 +174,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomTitle = room.Title;
         this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
         this.ActiveRoomColorIndex = room.AvatarColorIndex;
-        this.ActiveRoomIsOnline = room.IsOnline;
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
         this.GroupParticipants.SetConversation(room.RoomId, room.Section == WorkspaceSection.Omnichannel && room.IsGroup);
     }
@@ -271,7 +269,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomSubtitle = string.Empty;
         this.ActiveRoomInitials = string.Empty;
         this.ActiveRoomColorIndex = 0;
-        this.ActiveRoomIsOnline = false;
         this.ActiveRoomAvatarBytes = null;
         this.IsGroupOrChannel = false;
         this.IsOverseeReadOnly = false;
@@ -628,7 +625,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     [ObservableProperty]
     public partial string ActiveRoomTitle { get; set; } = string.Empty;
 
-    /// <summary>Active room subtitle (online state, member count, or channel description).</summary>
+    /// <summary>Active room subtitle (member count or channel description; empty for a direct chat).</summary>
     [ObservableProperty]
     public partial string ActiveRoomSubtitle { get; set; } = string.Empty;
 
@@ -639,10 +636,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Avatar palette index for the active room header.</summary>
     [ObservableProperty]
     public partial int ActiveRoomColorIndex { get; set; }
-
-    /// <summary>Whether the active room peer is online.</summary>
-    [ObservableProperty]
-    public partial bool ActiveRoomIsOnline { get; set; }
 
     /// <summary>True when the active room is an omnichannel customer conversation.</summary>
     [ObservableProperty]

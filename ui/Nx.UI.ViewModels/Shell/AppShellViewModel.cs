@@ -149,7 +149,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _scopes,
             () => this.ThemePreference,
             theme => this.ThemePreference = theme,
-            () => this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus)),
             this.Settings);
 
         this.Profile = new ProfileModalViewModel(
@@ -216,7 +215,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [NotifyPropertyChangedFor(nameof(ActiveAccountInitials))]
     [NotifyPropertyChangedFor(nameof(ActiveAccountColorIndex))]
     [NotifyPropertyChangedFor(nameof(ActiveOrganizationName))]
-    [NotifyPropertyChangedFor(nameof(ShowSelfOnlineStatus))]
     public partial WorkspaceViewModel? ActiveWorkspace { get; set; }
 
     /// <summary>True when showing the Choose-Server onboarding screen.</summary>
@@ -259,9 +257,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         => this.ActiveWorkspace is null
             ? 0
             : AvatarPalette.FromId(this.ActiveWorkspace.Account.MemberId);
-
-    /// <summary>Whether the signed-in user's online presence indicator is enabled in privacy settings.</summary>
-    public bool ShowSelfOnlineStatus => this.Settings.ShowOnlineStatus;
 
     /// <summary>True when two or more server/organization scopes are active and the server switcher rail should be shown.</summary>
     public bool HasMultipleServers => this.Servers.Count > 1;

@@ -49,9 +49,6 @@ public sealed record ConversationRoomItem
     /// <summary>Avatar palette index (<c>0..5</c>).</summary>
     public int AvatarColorIndex { get; init; }
 
-    /// <summary>Whether the peer/customer is online.</summary>
-    public bool IsOnline { get; init; }
-
     /// <summary>Whether the conversation is pinned to the top.</summary>
     public bool IsPinned { get; init; }
 

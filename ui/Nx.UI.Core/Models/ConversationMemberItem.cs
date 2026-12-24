@@ -23,9 +23,6 @@ public sealed record ConversationMemberItem
     /// <summary>Room member role.</summary>
     public RoomMemberRole Role { get; init; } = RoomMemberRole.Member;
 
-    /// <summary>Whether the member is currently active/online.</summary>
-    public bool IsOnline { get; init; }
-
     /// <summary>Deterministic avatar palette index (<c>0..5</c>).</summary>
     public int AvatarColorIndex { get; init; }
 

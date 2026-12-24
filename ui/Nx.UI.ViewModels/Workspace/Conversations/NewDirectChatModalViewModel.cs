@@ -101,7 +101,6 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
                 member.DisplayName,
                 member.RoleLabel,
                 member.AvatarColorIndex,
-                member.IsOnline,
                 this.StartChatAsync,
                 relationship,
                 requestId,

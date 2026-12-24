@@ -61,7 +61,7 @@ public sealed class OmnichannelAssignmentViewModelTests
             this.Context.IsOmnichannelRoom = omnichannel;
             List<ConversationMemberItem> directory =
             [
-                new ConversationMemberItem { MemberId = s_other, DisplayName = "Nguyễn Văn Tùng", RoleLabel = "Agent", IsOnline = true },
+                new ConversationMemberItem { MemberId = s_other, DisplayName = "Nguyễn Văn Tùng", RoleLabel = "Agent" },
                 new ConversationMemberItem { MemberId = s_third, DisplayName = "Lê Hoa", RoleLabel = "Agent" },
             ];
             if (selfInDirectory)
@@ -88,7 +88,6 @@ public sealed class OmnichannelAssignmentViewModelTests
                     MemberId = s_self,
                     DisplayName = "Tôi",
                 },
-                () => true,
                 () => this.CanAssign,
                 updated =>
                 {

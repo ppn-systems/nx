@@ -18,7 +18,6 @@ internal sealed class ShellPreferencesApplier
     private readonly WorkspaceScopeRegistry _scopes;
     private readonly Func<ThemePreference> _getTheme;
     private readonly Action<ThemePreference> _setTheme;
-    private readonly Action _selfOnlineStatusChanged;
     private readonly SettingsViewModel _settings;
     private StrangerMessagesSetting? _shownStrangerMessages;
 
@@ -28,7 +27,6 @@ internal sealed class ShellPreferencesApplier
     /// <param name="scopes">Attached workspace scopes that receive the preferences.</param>
     /// <param name="getTheme">Returns the shell's current theme preference.</param>
     /// <param name="setTheme">Sets the shell's theme preference.</param>
-    /// <param name="selfOnlineStatusChanged">Raises the shell's self-online-status change notification.</param>
     /// <param name="settings">Settings screen that holds the "messages from strangers" switch.</param>
     public ShellPreferencesApplier(
         ChooseServerViewModel chooseServer,
@@ -36,7 +34,6 @@ internal sealed class ShellPreferencesApplier
         WorkspaceScopeRegistry scopes,
         Func<ThemePreference> getTheme,
         Action<ThemePreference> setTheme,
-        Action selfOnlineStatusChanged,
         SettingsViewModel settings)
     {
         _chooseServer = chooseServer;
@@ -44,7 +41,6 @@ internal sealed class ShellPreferencesApplier
         _scopes = scopes;
         _getTheme = getTheme;
         _setTheme = setTheme;
-        _selfOnlineStatusChanged = selfOnlineStatusChanged;
         _settings = settings;
         settings.StrangerMessagesChosen += chosen => _ = _shownStrangerMessages?.ChooseAsync(chosen);
     }
@@ -63,7 +59,6 @@ internal sealed class ShellPreferencesApplier
             _toast.IsVisible = false;
         }
 
-        _selfOnlineStatusChanged();
 
         if (prefs.RememberLastSignIn)
         {

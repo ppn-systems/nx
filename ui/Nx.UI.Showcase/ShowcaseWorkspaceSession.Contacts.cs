@@ -216,7 +216,6 @@ public sealed partial class ShowcaseWorkspaceSession
                     MemberId = _meId,
                     DisplayName = this.Account.DisplayName,
                     RoleLabel = "Thành viên",
-                    IsOnline = true,
                     AvatarColorIndex = 0,
                 },
                 new ConversationMemberItem
@@ -224,7 +223,6 @@ public sealed partial class ShowcaseWorkspaceSession
                     MemberId = inv.InviterMemberId,
                     DisplayName = inv.InviterDisplayName,
                     RoleLabel = "Chủ phòng",
-                    IsOnline = true,
                     AvatarColorIndex = AvatarPalette.FromId(inv.InviterMemberId),
                 },
             ];
@@ -393,11 +391,11 @@ public sealed partial class ShowcaseWorkspaceSession
         =>
         [
             .. ShowcaseSeedCatalog.CreateColleagues(_minhAnhId, _quocBaoId, _thaoVyId, _hoangNamId),
-            new ConversationMemberItem { MemberId = _anhTuanId, DisplayName = "Anh Tuấn Lê", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = AvatarPalette.FromId(_anhTuanId) },
-            new ConversationMemberItem { MemberId = _buiTruongId, DisplayName = "Bùi Trường", RoleLabel = "Thành viên", IsOnline = false, AvatarColorIndex = AvatarPalette.FromId(_buiTruongId) },
-            new ConversationMemberItem { MemberId = _vuongBaoId, DisplayName = "Vương Bảo", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = AvatarPalette.FromId(_vuongBaoId) },
-            new ConversationMemberItem { MemberId = _thaoHienId, DisplayName = "Thảo Hiền", RoleLabel = "Thành viên", IsOnline = false, AvatarColorIndex = AvatarPalette.FromId(_thaoHienId) },
-            new ConversationMemberItem { MemberId = _doThiToiId, DisplayName = "Đỗ Thị Tới", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = AvatarPalette.FromId(_doThiToiId) },
-            new ConversationMemberItem { MemberId = _thanhHungId, DisplayName = "Thanh Hùng", RoleLabel = "Thành viên", IsOnline = false, AvatarColorIndex = AvatarPalette.FromId(_thanhHungId) },
+            new ConversationMemberItem { MemberId = _anhTuanId, DisplayName = "Anh Tuấn Lê", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(_anhTuanId) },
+            new ConversationMemberItem { MemberId = _buiTruongId, DisplayName = "Bùi Trường", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(_buiTruongId) },
+            new ConversationMemberItem { MemberId = _vuongBaoId, DisplayName = "Vương Bảo", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(_vuongBaoId) },
+            new ConversationMemberItem { MemberId = _thaoHienId, DisplayName = "Thảo Hiền", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(_thaoHienId) },
+            new ConversationMemberItem { MemberId = _doThiToiId, DisplayName = "Đỗ Thị Tới", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(_doThiToiId) },
+            new ConversationMemberItem { MemberId = _thanhHungId, DisplayName = "Thanh Hùng", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(_thanhHungId) },
         ];
 }

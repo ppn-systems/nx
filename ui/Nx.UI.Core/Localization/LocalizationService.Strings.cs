@@ -428,9 +428,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized privacy activity header.</summary>
     public string SettingsPrivacyActivityHeader => this.Get(nameof(this.SettingsPrivacyActivityHeader));
 
-    /// <summary>Localized show-online label.</summary>
-    public string SettingsShowOnlineLabel => this.Get(nameof(this.SettingsShowOnlineLabel));
-
     /// <summary>Localized typing-indicator label.</summary>
     public string SettingsTypingIndicatorLabel => this.Get(nameof(this.SettingsTypingIndicatorLabel));
 
@@ -1300,12 +1297,6 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized search placeholder in the agent assignee picker.</summary>
     public string OmnichannelAssigneeSearchPlaceholder => this.Get(nameof(this.OmnichannelAssigneeSearchPlaceholder));
-
-    /// <summary>Localized online status hint for an assigned agent.</summary>
-    public string OmnichannelAssigneeOnlineHint => this.Get(nameof(this.OmnichannelAssigneeOnlineHint));
-
-    /// <summary>Localized offline status hint for an assigned agent.</summary>
-    public string OmnichannelAssigneeOfflineHint => this.Get(nameof(this.OmnichannelAssigneeOfflineHint));
 
     /// <summary>Localized tooltip for copying customer handle.</summary>
     public string OmnichannelCopyHandleTooltip => this.Get(nameof(this.OmnichannelCopyHandleTooltip));

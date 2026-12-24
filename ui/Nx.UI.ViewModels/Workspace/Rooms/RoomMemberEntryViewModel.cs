@@ -25,7 +25,6 @@ public sealed partial class RoomMemberEntryViewModel : ObservableObject
         string displayName,
         RoomMemberRole role,
         string roleBadgeText,
-        bool isOnline,
         bool isSelf,
         bool callerCanManage,
         Func<Guid, Task> onViewProfile,
@@ -38,7 +37,6 @@ public sealed partial class RoomMemberEntryViewModel : ObservableObject
         this.ColorIndex = AvatarPalette.FromId(memberId);
         this.RoleBadgeText = roleBadgeText;
         this.HasRoleBadge = !string.IsNullOrEmpty(roleBadgeText);
-        this.IsOnline = isOnline;
         this.CanManageTarget = callerCanManage && !isSelf && role != RoomMemberRole.Owner;
         this.CanPromoteToAdmin = this.CanManageTarget && role == RoomMemberRole.Member;
         this.CanDemoteToMember = this.CanManageTarget && role == RoomMemberRole.Moderator;
@@ -64,9 +62,6 @@ public sealed partial class RoomMemberEntryViewModel : ObservableObject
 
     /// <summary>True when <see cref="RoleBadgeText"/> is non-empty.</summary>
     public bool HasRoleBadge { get; }
-
-    /// <summary>True if online.</summary>
-    public bool IsOnline { get; }
 
     /// <summary>True when caller can moderate this member.</summary>
     public bool CanManageTarget { get; }

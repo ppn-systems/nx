@@ -22,9 +22,6 @@ public sealed record UserPreferences
     /// <summary>Whether to lock the workspace automatically when idle.</summary>
     public bool LockOnIdle { get; init; }
 
-    /// <summary>Whether to broadcast online presence status to teammates.</summary>
-    public bool ShowOnlineStatus { get; init; } = true;
-
     /// <summary>Whether to send typing indicators while composing.</summary>
     public bool SendTypingIndicator { get; init; } = true;
 

@@ -17,7 +17,7 @@ using Nx.UI.Core.Text;
 namespace Nx.UI.Components.Controls;
 
 /// <summary>
-/// Gradient avatar circle with initials, optional online presence indicator, and channel badge.
+/// Gradient avatar circle with initials, and optional channel badge.
 /// </summary>
 public sealed partial class AvatarBadgeControl : UserControl
 {
@@ -46,10 +46,6 @@ public sealed partial class AvatarBadgeControl : UserControl
     /// <summary>Identifies the <see cref="InitialsFontSize"/> styled property.</summary>
     public static readonly StyledProperty<double> InitialsFontSizeProperty =
         AvaloniaProperty.Register<AvatarBadgeControl, double>(nameof(InitialsFontSize), 14.0);
-
-    /// <summary>Identifies the <see cref="IsOnline"/> styled property.</summary>
-    public static readonly StyledProperty<bool> IsOnlineProperty =
-        AvaloniaProperty.Register<AvatarBadgeControl, bool>(nameof(IsOnline));
 
     /// <summary>Identifies the <see cref="ChannelBadgeText"/> styled property.</summary>
     public static readonly StyledProperty<string> ChannelBadgeTextProperty =
@@ -130,13 +126,6 @@ public sealed partial class AvatarBadgeControl : UserControl
     {
         get => this.GetValue(InitialsFontSizeProperty);
         set => this.SetValue(InitialsFontSizeProperty, value);
-    }
-
-    /// <summary>Whether to render the green online presence dot.</summary>
-    public bool IsOnline
-    {
-        get => this.GetValue(IsOnlineProperty);
-        set => this.SetValue(IsOnlineProperty, value);
     }
 
     /// <summary>External channel badge text of a <see cref="ChannelPresentationTable"/> row.</summary>
@@ -248,10 +237,6 @@ public sealed partial class AvatarBadgeControl : UserControl
             RootGrid.Width = size;
             RootGrid.Height = size;
             this.UpdateChannelBadge();
-        }
-        else if (change.Property == IsOnlineProperty)
-        {
-            OnlineDot.IsVisible = this.IsOnline;
         }
         else if (change.Property == ShowAdminKeyProperty)
         {

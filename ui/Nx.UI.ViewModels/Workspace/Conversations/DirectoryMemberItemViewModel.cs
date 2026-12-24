@@ -27,7 +27,6 @@ public sealed partial class DirectoryMemberItemViewModel : ObservableObject
         string displayName,
         string subtitle,
         int colorIndex,
-        bool isOnline,
         Func<Guid, Task> onStartChat,
         ContactRelationshipKind relationship = ContactRelationshipKind.None,
         Guid? pendingRequestId = null,
@@ -43,7 +42,6 @@ public sealed partial class DirectoryMemberItemViewModel : ObservableObject
         this.Subtitle = subtitle;
         this.Initials = VietnameseTextFolder.ExtractInitials(displayName);
         this.ColorIndex = colorIndex;
-        this.IsOnline = isOnline;
         this.Relationship = relationship;
         this.PendingRequestId = pendingRequestId;
         this.L = localization;
@@ -70,9 +68,6 @@ public sealed partial class DirectoryMemberItemViewModel : ObservableObject
 
     /// <summary>Avatar palette index (<c>0..5</c>).</summary>
     public int ColorIndex { get; }
-
-    /// <summary>Whether the colleague is online.</summary>
-    public bool IsOnline { get; }
 
     /// <summary>Current friendship/request state with this colleague.</summary>
     public ContactRelationshipKind Relationship { get; }

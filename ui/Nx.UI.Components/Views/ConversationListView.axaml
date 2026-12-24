@@ -519,7 +519,6 @@
                                                          Initials="{Binding AvatarInitials}"
                                                          ImageBytes="{Binding AvatarBytes}"
                                                          ColorIndex="{Binding AvatarColorIndex}"
-                                                         IsOnline="{Binding IsOnline}"
                                                          ChannelBadgeText="{Binding ChannelBadgeText}"
                                                          AvatarSize="44"
                                                          InitialsFontSize="14" />

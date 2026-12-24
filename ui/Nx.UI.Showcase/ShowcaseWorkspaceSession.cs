@@ -406,7 +406,6 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
                 DisplayName = this.Account.DisplayName,
                 Role = RoomMemberRole.Owner,
                 RoleLabel = "Chủ phòng",
-                IsOnline = true,
                 AvatarColorIndex = 0,
             },
         ];
@@ -576,7 +575,6 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             IsStranger = !_friends.ContainsKey(peerMemberId),
             Title = title,
             AvatarColorIndex = AvatarPalette.FromId(peerMemberId),
-            IsOnline = true,
             LastSeq = 0,
             LastReadSeq = 0,
             MemberCount = 2,
@@ -588,8 +586,8 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         _messages[created.RoomId] = [];
         _members[created.RoomId] =
         [
-            new() { MemberId = _meId, DisplayName = this.Account.DisplayName, RoleLabel = "Member", IsOnline = true, AvatarColorIndex = 0 },
-            new() { MemberId = peerMemberId, DisplayName = title, RoleLabel = "Member", IsOnline = true, AvatarColorIndex = created.AvatarColorIndex },
+            new() { MemberId = _meId, DisplayName = this.Account.DisplayName, RoleLabel = "Member", AvatarColorIndex = 0 },
+            new() { MemberId = peerMemberId, DisplayName = title, RoleLabel = "Member", AvatarColorIndex = created.AvatarColorIndex },
         ];
 
         return Task.FromResult<ConversationRoomItem?>(created);

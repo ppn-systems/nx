@@ -98,7 +98,6 @@
                                                     <controls:AvatarBadgeControl Grid.Column="0"
                                                                                  Initials="{Binding Initials}"
                                                                                  ColorIndex="{Binding ColorIndex}"
-                                                                                 IsOnline="{Binding IsOnline}"
                                                                                  AvatarSize="36"
                                                                                  InitialsFontSize="12.5" />
                                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">

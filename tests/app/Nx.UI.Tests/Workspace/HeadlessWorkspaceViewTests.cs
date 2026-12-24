@@ -182,7 +182,6 @@ public sealed class HeadlessWorkspaceViewTests
                                 .OfType<AvatarBadgeControl>()
                                 .FirstOrDefault();
                             Assert.NotNull(avatarBadge);
-                            Assert.Equal(shell.ShowSelfOnlineStatus, avatarBadge.IsOnline);
                             Flyout flyout = Assert.IsType<Flyout>(avatarButton.Flyout);
                             Assert.NotNull(flyout.FlyoutPresenterTheme);
                             avatarButton.Flyout.ShowAt(avatarButton);

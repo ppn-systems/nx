@@ -137,7 +137,7 @@ public sealed class GroupConversationComposerTests
     {
         ConversationRoomItem group = Room("Nhóm lớp", isGroup: true);
         ConversationListItemViewModel row = new(
-            group.RoomId, group.Kind, group.ExternalChannel, group.Title, "N", 0, false, false, false, string.Empty, string.Empty, string.Empty, string.Empty, 0, 0)
+            group.RoomId, group.Kind, group.ExternalChannel, group.Title, "N", 0, false, false, string.Empty, string.Empty, string.Empty, string.Empty, 0, 0)
         {
             IsGroup = true,
         };
