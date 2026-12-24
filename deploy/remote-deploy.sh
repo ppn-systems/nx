@@ -173,7 +173,7 @@ deploy_stack() {
     echo "compose up did not finish within ${up_timeout}s (a one-shot -init service did not complete). Automatic rollback to an image older than the runtime-role change (prompt 46) is not supported: older images ignore NX_MIGRATE_ONLY." >&2
     # The limit ends the compose client only: a migration goes on in its container. Stop it (it cancels and rolls
     # back) before anything else starts.
-    compose stop migrate-init || { echo "migrate-init could not be stopped and may still be migrating; not rolling back." >&2; exit 1; }
+    timeout 60 "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} stop migrate-init || { echo "migrate-init could not be stopped and may still be migrating; not rolling back." >&2; exit 1; }
   fi
   return "$rc"
 }
@@ -231,6 +231,8 @@ fi
 
 echo "Deploy or health gate failed for $version." >&2
 compose ps >&2 || true
+# The rollback recreates migrate-init, and its log goes with the old container. Reading it must change nothing.
+timeout 60 "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} logs --tail=50 migrate-init >&2 || true
 previous="$(rollback_target .env.previous "$version" || true)"
 if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
   echo "Rolling back to $previous" >&2

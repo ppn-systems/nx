@@ -57,7 +57,7 @@ public sealed class MigrateOnlyFailureLogTests
         int exitCode = await Program.RunMigrateOnlyAsync(options, logger, cancelled.Token);
 
         Assert.Equal(1, exitCode);
-        Assert.Contains("Migration cancelled", Assert.Single(logger.Entries), StringComparison.Ordinal);
+        Assert.Contains("Migration cancelled before it finished (Script=none);", Assert.Single(logger.Entries), StringComparison.Ordinal);
     }
 
     [Trait("Category", "Integration")]
@@ -102,6 +102,45 @@ public sealed class MigrateOnlyFailureLogTests
         }
     }
 
+    [Trait("Category", "Integration")]
+    [Fact]
+    public async Task CancelledWaitingForTheLock_SaysSo()
+    {
+        PostgresTestDatabase postgres = new(empty: true);
+        await postgres.StartAsync();
+        try
+        {
+            NpgsqlDataSource admin = PostgresDataSourceFactory.Create(postgres.GetConnectionString());
+            await using (admin)
+            {
+                NpgsqlConnection other = await admin.OpenConnectionAsync();
+                await using (other)
+                {
+                    using NpgsqlCommand hold = new("SELECT pg_advisory_lock(78880001);", other);
+                    _ = await hold.ExecuteNonQueryAsync();
+
+                    CapturingLogger logger = new();
+                    HostOptions options = new() { MigrateOnly = true, PostgresConnectionString = postgres.GetConnectionString() };
+                    using CancellationTokenSource cancel = new();
+                    Task<int> run = Program.RunMigrateOnlyAsync(options, logger, cancel.Token);
+                    await WaitForLockWaitersAsync(admin, 1);
+
+                    await cancel.CancelAsync();
+
+                    Assert.Equal(1, await run.WaitAsync(s_limit));
+                    Assert.Contains(
+                        "(Script=none, waiting for the migration lock)",
+                        Assert.Single(logger.Entries),
+                        StringComparison.Ordinal);
+                }
+            }
+        }
+        finally
+        {
+            await postgres.DisposeAsync();
+        }
+    }
+
     /// <summary>
     /// The real process, because the handler of SIGTERM is wired in <c>Main</c>: a stop has to end the statement on the
     /// server, not only the client, or its locks stay until the script is done.
@@ -139,7 +178,7 @@ public sealed class MigrateOnlyFailureLogTests
                         await host.WaitForExitAsync().WaitAsync(s_limit);
 
                         Assert.Equal(1, host.ExitCode);
-                        Assert.Contains("Migration cancelled", output, StringComparison.Ordinal);
+                        Assert.Contains($"(Script={LastScript})", output, StringComparison.Ordinal);
                         await WaitForLockWaitersAsync(admin, 0);
                     }
                     finally

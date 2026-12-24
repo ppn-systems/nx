@@ -93,9 +93,13 @@ public static class Program
                 await SqlMigrationRunner.MigrateAsync(dataSource, ct).ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
-            logger.MigrationCancelled();
+            // What an operator needs before raising the limit: the slow script, or another runner that holds the lock.
+            string script = ex is MigrationCancelledException cancelled
+                ? cancelled.ScriptName ?? "none, waiting for the migration lock"
+                : "none";
+            logger.MigrationCancelled(script);
             return 1;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -92,8 +92,8 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 14,
         Level = LogLevel.Warning,
-        Message = "Migration cancelled before it finished; exiting.")]
-    public static partial void MigrationCancelled(this ILogger logger);
+        Message = "Migration cancelled before it finished (Script={Script}); exiting.")]
+    public static partial void MigrationCancelled(this ILogger logger, string script);
 
     [LoggerMessage(
         EventId = 3601,

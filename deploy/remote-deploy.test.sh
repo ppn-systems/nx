@@ -54,7 +54,14 @@ case "$1" in
         # The first up outlives any limit, as with a migration that is still running.
         [ "${STUB_UP_HANGS:-0}" = 1 ] && [ "$ups" = 0 ] && exec /bin/sleep 10
         exit 0 ;;
-      *" stop migrate-init"*) [ "${STUB_STOP_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
+      *" stop migrate-init"*)
+        [ "${STUB_STOP_HANGS:-0}" = 1 ] && exec /bin/sleep 10
+        [ "${STUB_STOP_FAIL:-0}" = 1 ] && exit 1
+        exit 0 ;;
+      *" logs --tail=50 migrate-init"*)
+        [ "${STUB_LOGS_HANG:-0}" = 1 ] && exec /bin/sleep 10
+        [ "${STUB_LOGS_FAIL:-0}" = 1 ] && exit 1
+        echo "MIGRATE-INIT-LOG-LINE"; exit 0 ;;
       *" ps -q migrate-init"*) exit 0 ;;
       *" ps -q "*) echo "cid-${*##* }"; exit 0 ;;
       *" config --services"*) printf 'migrate-init\nhost\nsidecar\n'; exit 0 ;;
@@ -67,6 +74,8 @@ STUB
 cat > "$BIN/timeout" <<STUB
 #!/usr/bin/env bash
 echo "\$*" >> "\$STUB_LOG_DIR/timeout.log"
+# A case that makes a command hang cuts its 60 seconds down to one.
+if [ "\${STUB_SHORT_LIMITS:-0}" = 1 ] && [ "\$1" = 60 ]; then shift; set -- 1 "\$@"; fi
 exec "$(command -v timeout)" "\$@"
 STUB
 cat > "$BIN/sleep" <<'STUB'
@@ -551,6 +560,37 @@ case_up_timeout_without_a_stop_does_not_roll_back() {
   check $n "files left" files_gone || return
   pass $n
 }
+
+case_hanging_stop_does_not_roll_back() {
+  local n=hanging_stop_does_not_roll_back; new_case $n
+  run_deploy STUB_UP_HANGS=1 NX_DEPLOY_UP_TIMEOUT=1 STUB_STOP_HANGS=1 STUB_SHORT_LIMITS=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "limit of compose stop" has '^60 docker compose .* stop migrate-init$' "$C/timeout.log" || return
+  check $n "message" has 'not rolling back' "$C/err" || return
+  [ "$(count ' up -d' "$C/docker.log")" = 1 ] || { fail $n "an old server was started"; return; }
+  pass $n
+}
+
+case_migration_log_is_printed_before_rollback() {
+  local n=migration_log_is_printed_before_rollback; new_case $n
+  run_deploy STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "log line in the output" has '^MIGRATE-INIT-LOG-LINE$' "$C/err" || return
+  local logs second
+  logs="$(last_line ' logs --tail=50 migrate-init$' "$C/docker.log")"
+  second="$(grep -nE ' up -d' "$C/docker.log" | sed -n 2p | cut -d: -f1)"
+  [ -n "$logs" ] && [ -n "$second" ] && [ "$logs" -lt "$second" ] || { fail $n "log not read before the rollback"; return; }
+  pass $n
+}
+
+# unreadable_log_case <name> <env...>: the rollback goes on as if the log had been read.
+unreadable_log_case() {
+  local n="$1"; shift
+  rollback_case "$n" state_exited "$@"
+  check "$n" "limit of compose logs" has '^60 docker compose .* logs --tail=50 migrate-init$' "$C/timeout.log" || return
+}
+case_log_read_failure_changes_nothing() { unreadable_log_case log_read_failure_changes_nothing STUB_LOGS_FAIL=1; }
+case_log_read_hang_changes_nothing() { unreadable_log_case log_read_hang_changes_nothing STUB_LOGS_HANG=1 STUB_SHORT_LIMITS=1; }
 
 # The workflow cannot run here, so its limit is read from the file: it must hold a backup and two full
 # `compose up` (the deploy and its rollback), or the job ends while the host is still at work.

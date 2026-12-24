@@ -32,7 +32,8 @@ public static class SqlMigrationRunner
     /// <summary>
     /// Applies any pending embedded <c>.sql</c> migrations to the target PostgreSQL database.
     /// </summary>
-    /// <exception cref="MigrationFailedException">A script did not apply.</exception>
+    /// <exception cref="MigrationFailedException">A script did not apply, or is not the one that was applied.</exception>
+    /// <exception cref="MigrationCancelledException">Cancelled while waiting for the lock or in a script.</exception>
     public static async Task MigrateAsync(NpgsqlDataSource dataSource, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
@@ -50,7 +51,14 @@ public static class SqlMigrationRunner
             {
                 lockCmd.CommandTimeout = NoCommandTimeout;
                 _ = lockCmd.Parameters.AddWithValue(MigrationAdvisoryLockId);
-                _ = await lockCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    _ = await lockCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException ex)
+                {
+                    throw new MigrationCancelledException(scriptName: null, ex, ct);
+                }
             }
 
             try
@@ -85,8 +93,10 @@ public static class SqlMigrationRunner
                     {
                         if (!BitwiseOperations.FixedTimeEquals(existingChecksum, script.Checksum))
                         {
-                            throw new InvalidOperationException(
-                                $"Migration '{script.Version}' checksum mismatch. Existing schema was modified outside forward-only migrations.");
+                            throw new MigrationFailedException(
+                                script.Version,
+                                new InvalidOperationException(
+                                    $"Migration '{script.Version}' checksum mismatch. Existing schema was modified outside forward-only migrations."));
                         }
 
                         continue;
@@ -95,6 +105,10 @@ public static class SqlMigrationRunner
                     try
                     {
                         await ApplyAsync(conn, script, ct).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException ex)
+                    {
+                        throw new MigrationCancelledException(script.Version, ex, ct);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {

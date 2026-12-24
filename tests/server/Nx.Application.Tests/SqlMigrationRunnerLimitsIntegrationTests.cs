@@ -151,8 +151,44 @@ public sealed class SqlMigrationRunnerLimitsIntegrationTests : IAsyncLifetime
 
             await cancel.CancelAsync().ConfigureAwait(true);
 
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => migration.WaitAsync(s_limit)).ConfigureAwait(true);
+            MigrationCancelledException cancelled = await Assert.ThrowsAsync<MigrationCancelledException>(
+                () => migration.WaitAsync(s_limit)).ConfigureAwait(true);
+            Assert.Null(cancelled.ScriptName);
         }
+    }
+
+    [Fact]
+    public async Task Migrate_CancelledInAScript_NamesIt()
+    {
+        await this.LeaveLastScriptPendingAsync().ConfigureAwait(true);
+        NpgsqlConnection other = await _admin.OpenConnectionAsync().ConfigureAwait(true);
+        await using (other.ConfigureAwait(true))
+        {
+            await ExecAsync(other, "BEGIN; LOCK TABLE omni_channel_account IN ACCESS EXCLUSIVE MODE;").ConfigureAwait(true);
+            using CancellationTokenSource cancel = new();
+            Task migration = SqlMigrationRunner.MigrateAsync(_impatient, cancel.Token);
+            await Task.Delay(s_held).ConfigureAwait(true);
+            Assert.False(migration.IsCompleted);
+
+            await cancel.CancelAsync().ConfigureAwait(true);
+
+            MigrationCancelledException cancelled = await Assert.ThrowsAsync<MigrationCancelledException>(
+                () => migration.WaitAsync(s_limit)).ConfigureAwait(true);
+            Assert.Equal(LastScript, cancelled.ScriptName);
+        }
+    }
+
+    [Fact]
+    public async Task Migrate_ChangedScript_IsNamed()
+    {
+        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE schema_migrations SET checksum = '\\x00' WHERE version = '{LastScript}';").ConfigureAwait(true);
+
+        MigrationFailedException failure = await Assert.ThrowsAsync<MigrationFailedException>(
+            () => SqlMigrationRunner.MigrateAsync(_impatient)).ConfigureAwait(true);
+
+        Assert.Equal(LastScript, failure.ScriptName);
+        _ = Assert.IsType<InvalidOperationException>(failure.InnerException);
     }
 
     private static async Task ExecAsync(NpgsqlConnection connection, string sql)
