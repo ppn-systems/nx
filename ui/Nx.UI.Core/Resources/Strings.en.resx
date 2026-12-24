@@ -1989,6 +1989,15 @@
   <data name="AttachmentFolderTooManyFiles" xml:space="preserve">
     <value>The folder has more than {0} files, so it was not attached.</value>
   </data>
+  <data name="AttachmentFolderNotSupported" xml:space="preserve">
+    <value>Folders cannot be pasted or dropped. Use the choose folder item to attach one.</value>
+  </data>
+  <data name="AttachmentUnreadable" xml:space="preserve">
+    <value>The file could not be read, so it was not attached.</value>
+  </data>
+  <data name="ComposerDropFilesHintFormat" xml:space="preserve">
+    <value>Drop files to attach to {0}</value>
+  </data>
   <data name="AttachmentVideoOpening" xml:space="preserve">
     <value>Opening video…</value>
   </data>

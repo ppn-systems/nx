@@ -8,8 +8,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Nx.UI.Components.Services;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using SkiaSharp;
@@ -43,6 +45,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
     private readonly Func<TopLevel?> _topLevelProvider;
     private readonly Action<string>? _onFileRejected;
     private readonly Func<string> _tooLargeMessage;
+    private readonly Func<string> _unreadableMessage;
     private readonly Func<FolderRejection, string> _folderRejectedMessage;
     private readonly Func<ProcessStartInfo, bool> _startProcess;
     private int _revealInFlight;
@@ -53,17 +56,20 @@ public sealed class DesktopFilePickerService : IFilePickerService
     /// <param name="tooLargeMessage">Supplies the localized <c>AttachmentTooLarge</c> text.</param>
     /// <param name="startProcess">Launches a process and returns whether it started; <see langword="null"/> starts a real OS process.</param>
     /// <param name="folderRejectedMessage">Supplies the localized text for a refused folder.</param>
+    /// <param name="unreadableMessage">Supplies the localized <c>AttachmentUnreadable</c> text.</param>
     internal DesktopFilePickerService(
         Func<TopLevel?> topLevelProvider,
         Action<string>? onFileRejected = null,
         Func<string>? tooLargeMessage = null,
         Func<ProcessStartInfo, bool>? startProcess = null,
-        Func<FolderRejection, string>? folderRejectedMessage = null)
+        Func<FolderRejection, string>? folderRejectedMessage = null,
+        Func<string>? unreadableMessage = null)
     {
         ArgumentNullException.ThrowIfNull(topLevelProvider);
         _topLevelProvider = topLevelProvider;
         _onFileRejected = onFileRejected;
         _tooLargeMessage = tooLargeMessage ?? (() => string.Empty);
+        _unreadableMessage = unreadableMessage ?? (() => string.Empty);
         _folderRejectedMessage = folderRejectedMessage ?? (_ => string.Empty);
         _startProcess = startProcess ?? StartProcessDefault;
     }
@@ -107,7 +113,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
             AllowMultiple = true,
         }).ConfigureAwait(true);
 
-        return await ReadMultipleStorageFilesAsync(files, isImage: false, _onFileRejected, _tooLargeMessage(), ct).ConfigureAwait(true);
+        return await this.ReadPickedAsync(files, isImage: false, ct).ConfigureAwait(true);
     }
 
     /// <inheritdoc />
@@ -169,53 +175,24 @@ public sealed class DesktopFilePickerService : IFilePickerService
             FileTypeFilter = [s_imageFileType],
         }).ConfigureAwait(true);
 
-        return await ReadMultipleStorageFilesAsync(files, isImage: true, _onFileRejected, _tooLargeMessage(), ct).ConfigureAwait(true);
+        return await this.ReadPickedAsync(files, isImage: true, ct).ConfigureAwait(true);
     }
 
-    /// <summary>
-    /// Reads the picked files, skipping (and reporting through <paramref name="onRejected"/>) any file above
-    /// <see cref="FilePickerLimits.MaxFileBytes"/>: before it is opened when the platform reports its size, otherwise while it is read.
-    /// </summary>
-    internal static async Task<IReadOnlyList<PickedMediaFile>> ReadMultipleStorageFilesAsync(
-        IReadOnlyList<IStorageFile> files,
-        bool isImage,
-        Action<string>? onRejected,
-        string tooLargeMessage,
-        CancellationToken ct)
+    /// <summary>Reads the picked files; what is refused is left out and said once for each reason.</summary>
+    internal async Task<IReadOnlyList<PickedMediaFile>> ReadPickedAsync(IReadOnlyList<IStorageFile> files, bool isImage, CancellationToken ct)
     {
-        if (files.Count == 0)
+        AttachmentBatch batch = await StorageItemReader.ReadAsync(files, preferImage: isImage, ReadImageSize, ct).ConfigureAwait(true);
+        if (batch.Refusals.HasFlag(AttachmentRefusals.TooLarge))
         {
-            return [];
+            _onFileRejected?.Invoke(_tooLargeMessage());
         }
 
-        List<PickedMediaFile> result = new(files.Count);
-        for (int i = 0; i < files.Count; i++)
+        if (batch.Refusals.HasFlag(AttachmentRefusals.Unreadable))
         {
-            StorageItemProperties? properties = await files[i].GetBasicPropertiesAsync().ConfigureAwait(false);
-            ulong? size = properties?.Size;
-            if (size > FilePickerLimits.MaxFileBytes)
-            {
-                onRejected?.Invoke(tooLargeMessage);
-                continue;
-            }
-
-            byte[]? bytes;
-            Stream stream = await files[i].OpenReadAsync().ConfigureAwait(false);
-            await using (stream.ConfigureAwait(false))
-            {
-                bytes = await FilePickerReader.ReadAsync(stream, size, FilePickerLimits.MaxFileBytes, ct).ConfigureAwait(false);
-            }
-
-            if (bytes is null)
-            {
-                onRejected?.Invoke(tooLargeMessage);
-                continue;
-            }
-
-            result.Add(ToPickedFile(files[i].Name, bytes, isImage));
+            _onFileRejected?.Invoke(_unreadableMessage());
         }
 
-        return result;
+        return batch;
     }
 
     /// <inheritdoc />
@@ -466,49 +443,11 @@ public sealed class DesktopFilePickerService : IFilePickerService
         }
     }
 
-    private static PickedMediaFile ToPickedFile(string fileName, byte[] bytes, bool isImage)
-    {
-        string contentType = InferMimeType(fileName, isImage);
-        (int width, int height) = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? ReadImageSize(bytes) : (0, 0);
-
-        return new PickedMediaFile
-        {
-            FileName = fileName,
-            ContentType = contentType,
-            Data = bytes,
-            ImageWidth = width,
-            ImageHeight = height,
-        };
-    }
-
     /// <summary>The pixel size from the image header, without decoding the picture; (0, 0) when the header cannot be read.</summary>
-    private static (int Width, int Height) ReadImageSize(byte[] bytes)
+    private static PixelSize? ReadImageSize(byte[] bytes)
     {
         using MemoryStream stream = new(bytes, writable: false);
         using SKCodec? codec = SKCodec.Create(stream);
-        return codec is null ? (0, 0) : (codec.Info.Width, codec.Info.Height);
-    }
-
-    private static string InferMimeType(string fileName, bool preferImage)
-    {
-        string ext = Path.GetExtension(fileName).ToLowerInvariant();
-        return ext switch
-        {
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".webp" => "image/webp",
-            ".bmp" => "image/bmp",
-            ".gif" => "image/gif",
-            ".pdf" => "application/pdf",
-            ".txt" => "text/plain",
-            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".zip" => "application/zip",
-            ".mp4" => "video/mp4",
-            ".webm" => "video/webm",
-            ".mov" => "video/quicktime",
-            ".mkv" => "video/x-matroska",
-            _ => preferImage ? "image/png" : "application/octet-stream",
-        };
+        return codec is null ? new PixelSize(0, 0) : new PixelSize(codec.Info.Width, codec.Info.Height);
     }
 }
