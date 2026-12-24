@@ -1842,6 +1842,9 @@
   <data name="DeliveryPillSeenLabel" xml:space="preserve">
     <value>Đã xem</value>
   </data>
+  <data name="DeliveryPillWaitingLabel" xml:space="preserve">
+    <value>Đang chờ gửi</value>
+  </data>
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Đang gửi</value>
   </data>

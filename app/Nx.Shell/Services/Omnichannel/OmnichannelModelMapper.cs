@@ -169,6 +169,7 @@ internal static class OmnichannelModelMapper
                 DeliveryState.None or DeliveryState.Pending or DeliveryState.Sent => MessageDeliveryState.Sent,
                 _ => MessageDeliveryState.Sent,
             },
+            IsAwaitingPlatform = m.DeliveryState == DeliveryState.Pending && m.Direction == MessageDirection.Outbound,
             FailureReason = MapFailureReason(m),
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(m.CreatedAtUnixMs),
             Reactions = MapReactions(m, ChannelPresentationTable.For(room.ExternalChannel).Reactions),

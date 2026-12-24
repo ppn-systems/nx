@@ -11,6 +11,11 @@
                   Width="{Binding TickSize, ElementName=Root}"
                   Height="{Binding TickSize, ElementName=Root}"
                   IsVisible="False" />
+        <PathIcon x:Name="WaitingIcon"
+                  Data="{DynamicResource Nx.Icon.Clock}"
+                  Width="{Binding TickSize, ElementName=Root}"
+                  Height="{Binding TickSize, ElementName=Root}"
+                  IsVisible="False" />
         <PathIcon x:Name="DeliveredIcon"
                   Foreground="{DynamicResource Nx.Link}"
                   Data="{DynamicResource Nx.Icon.DeliveryDouble}"

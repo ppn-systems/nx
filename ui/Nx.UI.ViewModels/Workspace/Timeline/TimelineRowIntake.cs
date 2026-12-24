@@ -168,6 +168,11 @@ internal sealed class TimelineRowIntake(
     /// <summary>Takes in a new message, or a new version of a held one.</summary>
     internal void AppendOrReplaceMessage(Guid roomId, ChatMessageItem message)
     {
+        if (this.IsOvertaken(roomId, message))
+        {
+            return;
+        }
+
         Guid previousFirst = message.RoomSeq < 0 ? this.FirstCachedMessageId(roomId) : Guid.Empty;
         bool replacesCachedRow = message.RoomSeq < 0
             && cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? existing)
@@ -231,6 +236,13 @@ internal sealed class TimelineRowIntake(
             readMarker.NoteSeen(roomId, message.RoomSeq);
         }
     }
+
+    // The row built from the reply of a send says "waiting" and has no change cursor. The server's change can arrive
+    // before that reply: the row it gave says more, so the reply must not take its place.
+    private bool IsOvertaken(Guid roomId, ChatMessageItem message)
+        => message is { IsAwaitingPlatform: true, ChangeSeq: 0 }
+            && cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? rows)
+            && rows!.Exists(row => row.ChangeSeq > 0 && row.ClientMessageId == message.ClientMessageId);
 
     /// <summary>
     /// Shows the open room with its messages loaded again. The reader stays where they are; new messages below
