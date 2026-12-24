@@ -103,8 +103,11 @@ internal sealed class ChannelAccountRegistry
                 continue;
             }
 
-            ConversationRoomItem updated = room with { IsExternalSendUnavailable = unavailable };
-            _rooms[pair.Key] = updated;
+            if (_rooms.Update(pair.Key, r => r with { IsExternalSendUnavailable = unavailable }) is not { } updated)
+            {
+                continue;
+            }
+
             _ = _rooms.PersistAsync(updated);
             _rooms.RaiseRoomChanged(updated);
         }

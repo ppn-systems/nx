@@ -316,14 +316,11 @@ internal static class TimelineEntryProjector
             card.LocalSavedPath = context.SavedPathOf(msg.MessageId);
         }
 
-        if (previous is not null && ReferenceEquals(previous.Card, card) && previous.Model.IsSameRow(model))
-        {
-            // A rebuild ends the jump highlight, as it did when every row was new.
-            previous.IsHighlighted = false;
-            return previous;
-        }
-
-        return new MessageEntryViewModel(model, card, context.Actions);
+        MessageEntryViewModel row = previous is not null && ReferenceEquals(previous.Card, card) && previous.Model.IsSameRow(model)
+            ? previous
+            : new MessageEntryViewModel(model, card, context.Actions);
+        row.IsHighlighted = msg.MessageId == context.HighlightedMessageId;
+        return row;
     }
 
     private static DeliveryTickKind MapDeliveryTick(ChatMessageItem msg)

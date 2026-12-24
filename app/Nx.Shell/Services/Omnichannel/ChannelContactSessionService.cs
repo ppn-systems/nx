@@ -108,9 +108,18 @@ internal sealed class ChannelContactSessionService
                 continue;
             }
 
-            string title = string.IsNullOrWhiteSpace(contact.DisplayName) ? pair.Value.Title : contact.DisplayName;
-            ConversationRoomItem updated = pair.Value with { Title = title, ContactName = contact.DisplayName, CustomerHandle = contact.Phone };
-            _rooms[pair.Key] = updated;
+            if (_rooms.Update(
+                pair.Key,
+                r => r with
+                {
+                    Title = string.IsNullOrWhiteSpace(contact.DisplayName) ? r.Title : contact.DisplayName,
+                    ContactName = contact.DisplayName,
+                    CustomerHandle = contact.Phone,
+                }) is not { } updated)
+            {
+                continue;
+            }
+
             _ = _rooms.PersistAsync(updated);
             _rooms.RaiseRoomChanged(updated);
         }

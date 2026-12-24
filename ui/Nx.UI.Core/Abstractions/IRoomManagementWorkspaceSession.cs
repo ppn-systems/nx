@@ -92,6 +92,12 @@ public interface IRoomManagementWorkspaceSession :
     /// </summary>
     Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default);
 
+    /// <summary>
+    /// Loads up to <paramref name="limit"/> messages of an internal room around <paramref name="messageId"/>, with the
+    /// sequence they were read below. Nothing of it is written to the local store.
+    /// </summary>
+    Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default);
+
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default);
 

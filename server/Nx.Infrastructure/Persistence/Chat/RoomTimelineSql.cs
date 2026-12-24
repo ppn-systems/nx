@@ -225,4 +225,31 @@ internal static class RoomTimelineSql
         ORDER BY seq DESC
         LIMIT $4::bigint;
         """;
+
+    // GetRoomHistoryBefore with the bound taken from the message $3 (its sequence plus $6), which the member must be
+    // able to read; the bound follows the message columns. Without such a message the bound is null and no row matches.
+    internal const string GetRoomHistoryAround = $"""
+        WITH me AS (
+            SELECT cleared_before_seq
+            FROM room_member
+            WHERE organization_id = $1 AND room_id = $2 AND member_id = $5::uuid
+        ),
+        target AS (
+            SELECT seq + $6::bigint AS bound
+            FROM message
+            WHERE organization_id = $1 AND room_id = $2 AND id = $3::uuid
+              AND seq > (SELECT cleared_before_seq FROM me)
+              AND (expires_at IS NULL OR expires_at > now())
+              AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $5::uuid AND mh.message_id = message.id)
+        )
+        SELECT {MessageDeltaColumns}, (SELECT bound FROM target) AS bound
+        FROM message
+        WHERE organization_id = $1 AND room_id = $2
+          AND seq < (SELECT bound FROM target)
+          AND seq > (SELECT cleared_before_seq FROM me)
+          AND (expires_at IS NULL OR expires_at > now())
+          AND NOT EXISTS (SELECT 1 FROM message_hidden mh WHERE mh.organization_id = message.organization_id AND mh.member_id = $5::uuid AND mh.message_id = message.id)
+        ORDER BY seq DESC
+        LIMIT $4::bigint;
+        """;
 }

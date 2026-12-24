@@ -24,6 +24,7 @@ public sealed partial class MessageListView : UserControl
     private ScrollViewer? _scrollViewer;
     private SmoothWheelScrollBehavior? _smoothScroll;
     private bool _keepingPlace;
+    private bool _jumping;
 
     // How close to the oldest row the reader is when the page before it is asked for.
     private const double NearTop = 300;
@@ -67,13 +68,41 @@ public sealed partial class MessageListView : UserControl
         }
 
         double maxOffset = Math.Max(0, _scrollViewer.Extent.Height - _scrollViewer.Viewport.Height);
-        bool isAtBottom = maxOffset <= 4 || _scrollViewer.Offset.Y >= maxOffset - 24;
+        bool isAtBottom = this.IsScrolledToEnd();
+        // While a jump is on its way the layout shows the place left behind, and its scroll is not the reader's:
+        // neither says where they are, nor asks for rows that would move the target out of view.
+        if (_jumping)
+        {
+            return;
+        }
+
         if (isAtBottom != _attachedVm.MessageTimeline.IsAtBottom || (isAtBottom && _attachedVm.MessageTimeline.FloatingNewMessageCount > 0))
         {
             _attachedVm.MessageTimeline.UpdateScrollAtBottom(isAtBottom);
         }
 
         this.LoadWhatComesNear(e.OffsetDelta.Y, fits: maxOffset <= 4);
+    }
+
+    private bool IsScrolledToEnd()
+    {
+        double maxOffset = Math.Max(0, _scrollViewer!.Extent.Height - _scrollViewer.Viewport.Height);
+        return maxOffset <= 4 || _scrollViewer.Offset.Y >= maxOffset - 24;
+    }
+
+    // Reported once the scroll to the target, posted at a higher priority, is done: also when nothing moved.
+    private void OnJumpStarted()
+    {
+        _jumping = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            TimelineListBox.UpdateLayout();
+            _jumping = false;
+            if (_scrollViewer is not null && _attachedVm is not null)
+            {
+                _attachedVm.MessageTimeline.UpdateScrollAtBottom(this.IsScrolledToEnd());
+            }
+        }, DispatcherPriority.ContextIdle);
     }
 
     // A list that fits has nothing to scroll, so it asks by itself; otherwise the reader has to move towards the rows.
@@ -209,6 +238,7 @@ public sealed partial class MessageListView : UserControl
             _attachedVm.MessageTimeline.ScrollToBottomRequested -= this.OnScrollToBottomRequested;
             _attachedVm.MessageTimeline.ScrollToEntryRequested -= this.OnScrollToEntryRequested;
             _attachedVm.MessageTimeline.PlaceKeepingRequested -= this.OnPlaceKeepingRequested;
+            _attachedVm.MessageTimeline.JumpStarted -= this.OnJumpStarted;
             _attachedVm.MessageTimeline.TimelineEntries.CollectionChanged -= this.OnTimelineEntriesChanged;
         }
 
@@ -218,6 +248,7 @@ public sealed partial class MessageListView : UserControl
             _attachedVm.MessageTimeline.ScrollToBottomRequested += this.OnScrollToBottomRequested;
             _attachedVm.MessageTimeline.ScrollToEntryRequested += this.OnScrollToEntryRequested;
             _attachedVm.MessageTimeline.PlaceKeepingRequested += this.OnPlaceKeepingRequested;
+            _attachedVm.MessageTimeline.JumpStarted += this.OnJumpStarted;
             _attachedVm.MessageTimeline.TimelineEntries.CollectionChanged += this.OnTimelineEntriesChanged;
         }
     }

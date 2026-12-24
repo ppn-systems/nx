@@ -183,7 +183,7 @@ public sealed class ChannelRecallSessionServiceTests
             ChannelRoomStore rooms = new(store);
             if (register)
             {
-                rooms[s_room] = ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsOverseeReadOnly = oversee };
+                _ = rooms.Restore(ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsOverseeReadOnly = oversee });
             }
 
             IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();

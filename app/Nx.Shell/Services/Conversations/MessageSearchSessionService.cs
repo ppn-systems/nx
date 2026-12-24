@@ -76,10 +76,17 @@ internal sealed class MessageSearchSessionService
     }
 
     public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
-    {
-        RoomHistoryOutcome outcome = await _socket
+        => this.ToHistoryPage(await _socket
             .GetRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct)
-            .ConfigureAwait(false);
+            .ConfigureAwait(false));
+
+    public async Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
+        => this.ToHistoryPage(await _socket
+            .GetRoomHistoryAroundAsync(roomId, messageId, limit, ct)
+            .ConfigureAwait(false));
+
+    private RoomHistoryPage ToHistoryPage(RoomHistoryOutcome outcome)
+    {
         if (!outcome.IsOk)
         {
             return new RoomHistoryPage(outcome.Status, false, []);
@@ -91,6 +98,6 @@ internal sealed class MessageSearchSessionService
             items.Add(WorkspaceModelMapper.MapMessage(outcome.Messages[i], _state.Account.MemberId, _state.Account.DisplayName, _loc));
         }
 
-        return new RoomHistoryPage(OpStatus.Ok, outcome.HasMore, items);
+        return new RoomHistoryPage(OpStatus.Ok, outcome.HasMore, items) { BeforeRoomSeq = outcome.BeforeRoomSeq };
     }
 }

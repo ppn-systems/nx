@@ -35,14 +35,17 @@ internal sealed class TimelineRowIntake(
     Action scrollToBottom,
     Action listInvalidated,
     Action<Guid, string, string>? onIncomingNotificationCandidate,
-    Action dropEnded)
+    Action dropEnded,
+    Func<Func<bool>> watchJump,
+    Action leaveEnd)
 {
     // The window around a found message ends a little after it: history is "strictly before" a sequence.
     private const int WindowLookahead = 20;
     private const int WindowSize = 40;
 
     /// <summary>
-    /// Takes in the messages around a room sequence; false when nothing was loaded, or the room is no longer open.
+    /// Takes in the messages around a room sequence; false when nothing was loaded, the room is no longer open or a
+    /// newer jump started.
     /// </summary>
     internal async Task<bool> LoadMessageWindowAsync(Guid roomId, long roomSeq)
     {
@@ -52,11 +55,40 @@ internal sealed class TimelineRowIntake(
             return false;
         }
 
+        Func<bool> stays = watchJump();
         using RoomLoad load = cache.BeginLoad(roomId);
         long before = roomSeq + WindowLookahead;
         RoomHistoryPage page = await session.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
-        if (page.Status != OpStatus.Ok
-            || activeRoom.ActiveRoomId != roomId
+        return page.Status == OpStatus.Ok && stays() && this.TakeWindow(load, page, before);
+    }
+
+    /// <summary>
+    /// Takes in the messages around a message and shows it with <paramref name="show"/>. Returns the server's status,
+    /// and <see cref="OpStatus.NotFound"/> with <c>Gone</c> when it answered that there is no such message. An answer
+    /// that <paramref name="stays"/> turns down changes nothing and is <see cref="OpStatus.Ok"/>.
+    /// </summary>
+    internal async Task<(OpStatus Status, bool Gone)> LoadAroundAsync(Guid roomId, Guid messageId, Func<bool> stays, Func<bool> show)
+    {
+        using RoomLoad load = cache.BeginLoad(roomId);
+        RoomHistoryPage page = await session.LoadRoomHistoryAroundAsync(roomId, messageId, WindowSize).ConfigureAwait(true);
+        if (!stays())
+        {
+            return (OpStatus.Ok, false);
+        }
+
+        if (page.Status != OpStatus.Ok)
+        {
+            return (page.Status, false);
+        }
+
+        bool shown = page.BeforeRoomSeq > 0 && this.TakeWindow(load, page, page.BeforeRoomSeq) && show();
+        return shown ? (OpStatus.Ok, false) : (OpStatus.NotFound, true);
+    }
+
+    private bool TakeWindow(RoomLoad load, RoomHistoryPage page, long before)
+    {
+        Guid roomId = load.RoomId;
+        if (activeRoom.ActiveRoomId != roomId
             || cache.FindRoom(roomId) is not { } room
             || !cache.HasLoadedMessages(roomId))
         {
@@ -69,6 +101,8 @@ internal sealed class TimelineRowIntake(
             return false;
         }
 
+        // Before the rows change: a reader still counted as at the end would be taken back down to it.
+        leaveEnd();
         _ = cache.AddHistory(roomId, window, page.HasMore ? window.Min(static m => m.RoomSeq) : long.MinValue, before);
         rebuild(room);
         return true;

@@ -44,7 +44,7 @@ public sealed class ChannelRoomStoreTests
     {
         LoggedWorkspaceStore store = new();
         ChannelRoomStore rooms = new(store);
-        rooms[s_a] = Room(s_a);
+        _ = rooms.Restore(Room(s_a));
 
         await rooms.UpdateAsync(s_a, r => r with { Title = "Mới" }, CancellationToken.None).ConfigureAwait(true);
 
@@ -57,7 +57,7 @@ public sealed class ChannelRoomStoreTests
     {
         LoggedWorkspaceStore store = new() { ThrowOnUpsertRoom = true };
         ChannelRoomStore rooms = new(store);
-        rooms[s_a] = Room(s_a);
+        _ = rooms.Restore(Room(s_a));
 
         await rooms.UpdateAsync(s_a, r => r with { Title = "Mới" }, CancellationToken.None).ConfigureAwait(true);
 
@@ -69,7 +69,7 @@ public sealed class ChannelRoomStoreTests
     {
         LoggedWorkspaceStore store = new() { CancelOnUpsertRoom = true };
         ChannelRoomStore rooms = new(store);
-        rooms[s_a] = Room(s_a);
+        _ = rooms.Restore(Room(s_a));
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => rooms.UpdateAsync(s_a, r => r, CancellationToken.None)).ConfigureAwait(true);
@@ -100,12 +100,12 @@ public sealed class ChannelRoomStoreTests
     public void Entries_IsLive_SeesAWriteMadeWhileEnumerating()
     {
         ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
-        rooms[s_a] = Room(s_a);
+        _ = rooms.Restore(Room(s_a));
 
         foreach (KeyValuePair<Guid, ConversationRoomItem> pair in rooms.Entries)
         {
-            rooms[pair.Key] = pair.Value with { Title = "changed" };
-            rooms[s_b] = Room(s_b);
+            _ = rooms.Restore(pair.Value with { Title = "changed" });
+            _ = rooms.Restore(Room(s_b));
         }
 
         Assert.Equal("changed", rooms[s_a].Title);
@@ -117,7 +117,7 @@ public sealed class ChannelRoomStoreTests
     public void ApplyTags_KnownRoom_RewritesTags_UnknownRoomIsIgnored()
     {
         ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
-        rooms[s_a] = Room(s_a);
+        _ = rooms.Restore(Room(s_a));
 
         rooms.ApplyTags(s_a, tags => [.. tags, s_tag]);
         rooms.ApplyTags(s_b, tags => [.. tags, s_tag]);
@@ -130,8 +130,8 @@ public sealed class ChannelRoomStoreTests
     public void RoomIdsOfTag_ReturnsOnlyRoomsCarryingTheTag()
     {
         ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
-        rooms[s_a] = Room(s_a) with { ChannelTagIds = [s_tag] };
-        rooms[s_b] = Room(s_b);
+        _ = rooms.Restore(Room(s_a) with { ChannelTagIds = [s_tag] });
+        _ = rooms.Restore(Room(s_b));
 
         Assert.Equal([s_a], rooms.RoomIdsOfTag(s_tag));
         Assert.Empty(rooms.RoomIdsOfTag(Guid.NewGuid()));
@@ -167,11 +167,25 @@ public sealed class ChannelRoomStoreTests
     public void Clear_RemovesEveryRoom()
     {
         ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
-        rooms[s_a] = Room(s_a);
+        _ = rooms.Restore(Room(s_a));
 
         rooms.Clear();
 
         Assert.Empty(rooms.Entries);
+    }
+
+    [Fact]
+    public void MarkRead_BelowTheLoadedHead_KeepsWhatIsAboveIt_AndNeverLowersTheReadPosition()
+    {
+        ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
+        _ = rooms.Restore(Room(s_a) with { LastSeq = 10, LastReadSeq = 4, UnreadCount = 6 });
+        _ = rooms.NoteCustomerMessage(s_a, 11);
+
+        _ = rooms.MarkRead(s_a, 8);
+        Assert.Equal((3, 8L), (rooms[s_a].UnreadCount, rooms[s_a].LastReadSeq));
+
+        _ = rooms.MarkRead(s_a, 2);
+        Assert.Equal((3, 8L), (rooms[s_a].UnreadCount, rooms[s_a].LastReadSeq));
     }
 
     internal static ConversationRoomItem Room(Guid id)

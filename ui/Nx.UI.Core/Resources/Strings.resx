@@ -522,6 +522,9 @@
   <data name="NewMessagesPillFormat" xml:space="preserve">
     <value>{0} tin nhắn mới</value>
   </data>
+  <data name="NewestMessagesPill" xml:space="preserve">
+    <value>Tin nhắn mới nhất</value>
+  </data>
   <data name="MemberCountFormat" xml:space="preserve">
     <value>{0} thành viên</value>
   </data>

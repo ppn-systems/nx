@@ -1583,6 +1583,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>SearchMessageUnavailable</c>.</summary>
     public string SearchMessageUnavailable => this.Get(nameof(this.SearchMessageUnavailable));
 
+    /// <summary>Localized string <c>NewestMessagesPill</c>.</summary>
+    public string NewestMessagesPill => this.Get(nameof(this.NewestMessagesPill));
+
     /// <summary>Localized string <c>SearchSearching</c>.</summary>
     public string SearchSearching => this.Get(nameof(this.SearchSearching));
 

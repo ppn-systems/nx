@@ -132,6 +132,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             SenderName = senderName,
             SenderColorIndex = 1,
             IsMine = false,
+            IsFromCustomer = room.Section == WorkspaceSection.Omnichannel,
             MentionsMe = mentionsMe,
             Body = body,
             CreatedAtUtc = now,

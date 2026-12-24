@@ -837,6 +837,9 @@ public sealed class SettingsViewModelTests
 
         public Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
             => _inner.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct);
+
+        public Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
+            => _inner.LoadRoomHistoryAroundAsync(roomId, messageId, limit, ct);
         public System.Collections.Generic.IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId)
             => _inner.SyncedChanges(roomId);
 

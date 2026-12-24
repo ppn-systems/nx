@@ -88,6 +88,13 @@ internal static class OmnichannelModelMapper
         };
     }
 
+    /// <summary>Whether the customer wrote the message.</summary>
+    public static bool IsFromCustomer(ChannelMessageSnapshot m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        return m.Direction == MessageDirection.Inbound;
+    }
+
     /// <summary>Maps a message snapshot to a UI message item.</summary>
     public static ChatMessageItem MapMessage(
         ChannelMessageSnapshot m,
@@ -101,7 +108,7 @@ internal static class OmnichannelModelMapper
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(memberNames);
 
-        bool inbound = m.Direction == MessageDirection.Inbound;
+        bool inbound = IsFromCustomer(m);
         bool isMine = !inbound && m.SenderMemberId == selfMemberId;
         Guid senderId = inbound ? room.ChannelContactId : m.SenderMemberId;
         string senderName;
@@ -140,6 +147,7 @@ internal static class OmnichannelModelMapper
             SenderName = senderName,
             SenderColorIndex = AvatarPalette.FromId(senderId),
             IsMine = isMine,
+            IsFromCustomer = inbound,
             IsInternalNote = m.Direction == MessageDirection.InternalNote,
             IsAgentSent = !inbound && m.Direction != MessageDirection.InternalNote && m.SenderMemberId != Guid.Empty,
             Body = m.IsRecalled ? string.Empty : m.Body,

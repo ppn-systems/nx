@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
@@ -170,10 +171,58 @@ public sealed class RoomSyncService : IRoomSyncService
             Status = OpStatus.Ok,
             RoomId = roomId,
             HasMore = hasMore,
+            BeforeRoomSeq = normalizedBefore,
             Messages = ChatDomainPolicy.FilterVisibleMessages(
                 membership,
                 ChatDomainPolicy.SanitizeRecalledMessages(messages),
                 _time.GetUtcNow()),
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<GetRoomHistoryResult> GetRoomHistoryAroundAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
+            .ConfigureAwait(false);
+        if (!access.IsOk)
+        {
+            return new GetRoomHistoryResult { Status = access.Status };
+        }
+
+        RoomMemberRecord membership = access.Membership!;
+
+        int normalizedLimit = ChatDomainPolicy.ClampPageLimit(
+            limit,
+            ChatDomainPolicy.DefaultHistoryLimit,
+            ChatDomainPolicy.MaxHistoryLimit);
+
+        // Half a page of newer rows at most, so the message is always in the page.
+        (long before, bool hasMore, IReadOnlyList<MessageRecord> messages) = await _timelineStore
+            .GetRoomHistoryAroundAsync(context.OrganizationId, roomId, context.MemberId, messageId, Math.Max(1, normalizedLimit / 2), normalizedLimit, ct)
+            .ConfigureAwait(false);
+
+        IReadOnlyList<MessageRecord> visible = ChatDomainPolicy.FilterVisibleMessages(
+            membership,
+            ChatDomainPolicy.SanitizeRecalledMessages(messages),
+            _time.GetUtcNow());
+        if (!visible.Any(m => m.Id == messageId))
+        {
+            return new GetRoomHistoryResult { Status = OpStatus.Ok, RoomId = roomId };
+        }
+
+        return new GetRoomHistoryResult
+        {
+            Status = OpStatus.Ok,
+            RoomId = roomId,
+            HasMore = hasMore,
+            BeforeRoomSeq = before,
+            Messages = visible,
         };
     }
 }
