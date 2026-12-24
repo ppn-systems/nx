@@ -87,6 +87,12 @@ public static class ComposerLimits
     /// <summary>Room board item content length.</summary>
     public const int BoardContent = UpsertRoomBoardItem.MaxContent - WireBounds.TextSlack;
 
+    /// <summary>
+    /// Notes and reminders one room's board holds. The server's rule; a test ties the two, because the app does not
+    /// reference the server's domain.
+    /// </summary>
+    public const int BoardItemsPerRoom = 200;
+
     /// <summary>Message search query length.</summary>
     public const int SearchQuery = SearchRoomMessages.MaxQuery - WireBounds.TextSlack;
 

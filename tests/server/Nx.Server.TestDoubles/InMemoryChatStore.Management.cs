@@ -507,7 +507,7 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<RoomBoardItemRecord?> UpsertRoomBoardItemAsync(
+    public Task<(RoomBoardItemRecord? Item, bool BoardFull)> UpsertRoomBoardItemAsync(
         OrganizationId organizationId,
         RoomBoardItemRecord item,
         CancellationToken ct = default)
@@ -516,8 +516,21 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
+            if (_boardItems.TryGetValue((organizationId, item.Id), out RoomBoardItemRecord? existing))
+            {
+                if (existing.RoomId != item.RoomId)
+                {
+                    return Task.FromResult<(RoomBoardItemRecord?, bool)>((null, false));
+                }
+            }
+            else if (_boardItems.Values.Count(b => b.OrganizationId == organizationId && b.RoomId == item.RoomId)
+                >= ChatDomainPolicy.MaxBoardItemsPerRoom)
+            {
+                return Task.FromResult<(RoomBoardItemRecord?, bool)>((null, true));
+            }
+
             _boardItems[(organizationId, item.Id)] = item;
-            return Task.FromResult<RoomBoardItemRecord?>(item);
+            return Task.FromResult<(RoomBoardItemRecord?, bool)>((item, false));
         }
     }
 

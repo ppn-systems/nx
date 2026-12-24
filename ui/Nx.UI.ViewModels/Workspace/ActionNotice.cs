@@ -61,14 +61,14 @@ public sealed partial class ActionNotice : ObservableObject
     private void Dismiss() => this.Text = string.Empty;
 
     /// <summary>Runs an action; true when the server did it.</summary>
-    internal async Task<bool> RunAsync(Func<Task<OpStatus>> action, Func<OpStatus, string>? refusalText = null, int? turn = null)
+    internal async Task<bool> RunAsync(Func<Task<OpStatus>> action, Func<OpStatus, string?>? refusalText = null, int? turn = null)
         => (await this.RunAsync(action, static status => status, refusalText, turn).ConfigureAwait(true)).Done;
 
     /// <summary>
     /// Runs an action whose answer carries more than a status. <paramref name="turn"/> is the place it was asked from,
     /// when that is not the one shown now.
     /// </summary>
-    internal async Task<(bool Done, T? Value)> RunAsync<T>(Func<Task<T>> action, Func<T, OpStatus> statusOf, Func<OpStatus, string>? refusalText = null, int? turn = null)
+    internal async Task<(bool Done, T? Value)> RunAsync<T>(Func<Task<T>> action, Func<T, OpStatus> statusOf, Func<OpStatus, string?>? refusalText = null, int? turn = null)
     {
         int asked = turn ?? this.Turn;
         int forgotten = _forgotten;

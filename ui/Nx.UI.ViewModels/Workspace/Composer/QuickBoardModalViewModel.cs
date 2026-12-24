@@ -162,7 +162,8 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
         (bool done, _) = await this.Notice
             .RunAsync(
                 () => _session.UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true),
-                static reply => reply.Status == OpStatus.Ok && reply.Item is null ? OpStatus.Fault : reply.Status)
+                static reply => reply.Status == OpStatus.Ok && reply.Item is null ? OpStatus.Fault : reply.Status,
+                status => BoardRefusal.Text(_loc, status))
             .ConfigureAwait(true);
         if (!done)
         {

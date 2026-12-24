@@ -20,8 +20,13 @@ public interface IRoomBoardStore
         RoomId roomId,
         CancellationToken ct = default);
 
-    /// <summary>Creates or updates a board note or reminder in <see cref="RoomBoardItemRecord.RoomId"/>.</summary>
-    Task<RoomBoardItemRecord?> UpsertRoomBoardItemAsync(
+    /// <summary>
+    /// Creates or updates a board note or reminder in <see cref="RoomBoardItemRecord.RoomId"/>. Nothing is stored, and
+    /// the item is <see langword="null"/>, when the id belongs to another room, or when the id is new and the room already
+    /// holds <see cref="ChatDomainPolicy.MaxBoardItemsPerRoom"/> items (<c>BoardFull</c>). An existing item is updated
+    /// however many the room holds. Creations that run at the same moment may pass the limit by the writes in flight.
+    /// </summary>
+    Task<(RoomBoardItemRecord? Item, bool BoardFull)> UpsertRoomBoardItemAsync(
         OrganizationId organizationId,
         RoomBoardItemRecord item,
         CancellationToken ct = default);
