@@ -9,14 +9,24 @@ using Nalix.Codec.DataFrames;
 
 namespace Nx.Contracts.Identity.Units.C2S;
 
-/// <summary>Organization-admin request replacing the full assigned member set of a unit (idempotent replace-set).</summary>
+/// <summary>
+/// Organization-admin request changing the assigned members of a unit: who to add and who to remove, never the wanted list,
+/// so that a page loaded earlier does not undo what another administrator saved since. Adding who is in and removing who is
+/// not changes nothing. The same member in both lists is invalid.
+/// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class SetOrganizationUnitMembers : PacketBase<SetOrganizationUnitMembers>, IPacketStaticOpcode, IPacketValidatable
 {
-    /// <summary>Wire-level cap; must equal <c>OrganizationUnitRules.MaxAssignedMembers</c>.</summary>
-    public const int MaxMemberIds = 5000;
+    /// <summary>Most ids of one command, both lists together; must equal <c>OrganizationUnitRules.MaxAssignedMembers</c>.</summary>
+    public const int MaxChangedMemberIds = 5000;
+
+    /// <summary>Wire-level cap of <see cref="AddMemberIds"/>.</summary>
+    public const int MaxAddMemberIds = MaxChangedMemberIds;
+
+    /// <summary>Wire-level cap of <see cref="RemoveMemberIds"/>.</summary>
+    public const int MaxRemoveMemberIds = MaxChangedMemberIds;
 
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.SetOrganizationUnitMembers;
@@ -25,16 +35,32 @@ public sealed partial class SetOrganizationUnitMembers : PacketBase<SetOrganizat
     [SerializeOrder(0)]
     public Guid UnitId { get; set; }
 
-    /// <summary>Complete desired member identifiers (at most 5000).</summary>
+    /// <summary>Members to assign.</summary>
     [SerializeOrder(1)]
-    public Guid[] MemberIds { get; set; } = [];
+    public Guid[] AddMemberIds { get; set; } = [];
+
+    /// <summary>Members to unassign.</summary>
+    [SerializeOrder(2)]
+    public Guid[] RemoveMemberIds { get; set; } = [];
 
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {
-        if (this.MemberIds is null || this.MemberIds.Length > MaxMemberIds)
+        if (this.AddMemberIds is null || this.AddMemberIds.Length > MaxAddMemberIds)
         {
-            failureReason = "MemberIds exceeds the per-unit assignment cap.";
+            failureReason = "AddMemberIds exceeds the per-command cap.";
+            return false;
+        }
+
+        if (this.RemoveMemberIds is null || this.RemoveMemberIds.Length > MaxRemoveMemberIds)
+        {
+            failureReason = "RemoveMemberIds exceeds the per-command cap.";
+            return false;
+        }
+
+        if (this.AddMemberIds.Length + this.RemoveMemberIds.Length > MaxChangedMemberIds)
+        {
+            failureReason = "AddMemberIds and RemoveMemberIds together exceed the per-command cap.";
             return false;
         }
 

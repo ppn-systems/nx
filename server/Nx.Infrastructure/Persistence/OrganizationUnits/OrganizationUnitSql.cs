@@ -70,7 +70,7 @@ internal static class OrganizationUnitSql
         """;
 
     /// <summary>
-    /// Counts and locks (<c>FOR SHARE</c>, ordered by id) the desired members that are acceptable: Invited or Active,
+    /// Counts and locks (<c>FOR SHARE</c>, ordered by id) the members to add that are acceptable: Invited or Active,
     /// or already assigned to this unit ($3), and never erased. A concurrent status UPDATE conflicts with the share lock.
     /// </summary>
     internal const string CountAcceptableMembers = $"""
@@ -92,10 +92,16 @@ internal static class OrganizationUnitSql
             FOR SHARE OF m) AS acceptable;
         """;
 
-    internal const string DeleteDroppedAssignments = """
+    internal const string DeleteAssignments = """
         DELETE FROM organization_unit_member
-        WHERE organization_id = $1 AND unit_id = $2 AND NOT (member_id = ANY($3::uuid[]))
+        WHERE organization_id = $1 AND unit_id = $2 AND member_id = ANY($3::uuid[])
         RETURNING member_id;
+        """;
+
+    internal const string CountUnitMembers = """
+        SELECT count(*)::integer
+        FROM organization_unit_member
+        WHERE organization_id = $1 AND unit_id = $2;
         """;
 
     internal const string InsertAssignments = """

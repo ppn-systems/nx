@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.SDK.Options;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Application.Identity;
@@ -129,7 +130,17 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 NullLogger.Instance,
                 new InMemoryStorageObjectStore(),
-                presence));
+                presence),
+            memberAdminFactory: realtime => new MemberAdminService(
+                _store,
+                _store,
+                _store,
+                new MemberPermissionResolver(_store, _store, _store, realtime, _time),
+                realtime,
+                _time,
+                new InMemoryPushDeviceRegistry(),
+                new InMemoryDataSubjectStore(),
+                _store));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
@@ -179,7 +190,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             Assert.NotEqual(Guid.Empty, roomId);
 
             (OpStatus setStatus, int added, int removed) = await owner
-                .Units.SetOrganizationUnitMembersAsync(unitId, [aliceId]).ConfigureAwait(true);
+                .Units.ChangeOrganizationUnitMembersAsync(unitId, [aliceId], []).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, setStatus);
             Assert.Equal(1, added);
             Assert.Equal(0, removed);
@@ -220,7 +231,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             (OpStatus createStatus, Guid unitId, _) = await owner.Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Cap").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, createStatus);
 
-            Guid[] tooMany = new Guid[SetOrganizationUnitMembers.MaxMemberIds + 1];
+            Guid[] tooMany = new Guid[SetOrganizationUnitMembers.MaxChangedMemberIds + 1];
             for (int i = 0; i < tooMany.Length; i++)
             {
                 tooMany[i] = Guid.NewGuid();
@@ -228,13 +239,13 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
             // The dispatcher answers a FAIL directive (MALFORMED_PACKET), never a SetOrganizationUnitMembersReply, so the request cannot complete normally.
-            Exception? failure = await Record.ExceptionAsync(() => owner.Units.SetOrganizationUnitMembersAsync(unitId, tooMany, cts.Token)).ConfigureAwait(true);
+            Exception? failure = await Record.ExceptionAsync(() => owner.Units.ChangeOrganizationUnitMembersAsync(unitId, tooMany, [], cts.Token)).ConfigureAwait(true);
             bool gotReply = failure is null;
 
             Assert.False(gotReply, "An oversized request must not produce a SetOrganizationUnitMembersReply.");
             Assert.Equal(0, _units.SetCalls);
 
-            (OpStatus status, int added, int _) = await owner.Units.SetOrganizationUnitMembersAsync(unitId, [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()]).ConfigureAwait(true);
+            (OpStatus status, int added, int _) = await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()], []).ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, status);
             Assert.Equal(0, added);
             Assert.Equal(1, _units.SetCalls);
@@ -254,13 +265,13 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
             (_, Guid unitId, _) = await owner.Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Max").ConfigureAwait(true);
 
-            Guid[] atMax = new Guid[SetOrganizationUnitMembers.MaxMemberIds];
+            Guid[] atMax = new Guid[SetOrganizationUnitMembers.MaxChangedMemberIds];
             for (int i = 0; i < atMax.Length; i++)
             {
                 atMax[i] = Guid.NewGuid();
             }
 
-            (OpStatus status, _, _) = await owner.Units.SetOrganizationUnitMembersAsync(unitId, atMax).ConfigureAwait(true);
+            (OpStatus status, _, _) = await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, atMax, []).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Invalid, status);
             Assert.Equal(1, _units.SetCalls);
@@ -268,6 +279,62 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
         finally
         {
             await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    // Both commands on the wire: what they change, who is refused, and that another organization's ids reach nothing.
+    [Fact]
+    public async Task ChangeUnitMembersAndEditMember_ThroughTheSocket_RefuseAPlainMemberAndAnotherOrganization()
+    {
+        _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
+        {
+            OrganizationSlug = "other-organization",
+            OrganizationName = "Other Organization",
+            OwnerEmail = "owner@other.vn",
+            OwnerDisplayName = "Other Owner",
+            OwnerPassword = "Owner-Password-123!",
+        }).ConfigureAwait(true);
+        SocketSession owner = this.CreateClient();
+        SocketSession plain = this.CreateClient();
+        SocketSession foreign = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "owner@unit.vn", "Owner-Password-123!").ConfigureAwait(true);
+            (_, Guid bobId, _) = await owner.Members
+                .ProvisionMemberAsync("bob@unit.vn", "Bob", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .ConfigureAwait(true);
+            (_, Guid carolId, _) = await owner.Members
+                .ProvisionMemberAsync("carol@unit.vn", "Carol", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
+                .ConfigureAwait(true);
+            (_, Guid unitId, _) = await owner.Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Wire").ConfigureAwait(true);
+
+            Assert.Equal((OpStatus.Ok, 2, 0), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [bobId, carolId], []).ConfigureAwait(true));
+            Assert.Equal((OpStatus.Ok, 0, 1), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [bobId], [carolId]).ConfigureAwait(true));
+            Assert.Equal((OpStatus.Invalid, 0, 0), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [carolId], [carolId]).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await owner.Members.UpdateMemberByAdminAsync(carolId, "Carol Renamed", string.Empty).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await owner.Members.UpdateMemberByAdminAsync(carolId, string.Empty, "carol2@unit.vn").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await owner.Members.UpdateMemberByAdminAsync(carolId, string.Empty, string.Empty).ConfigureAwait(true));
+
+            await SignInAsync(plain, "bob@unit.vn", "Temp-Password-123!").ConfigureAwait(true);
+            _ = await Assert.ThrowsAsync<RequestRejectedException>(async () =>
+                await plain.Units.ChangeOrganizationUnitMembersAsync(unitId, [carolId], []).ConfigureAwait(true)).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Forbidden, await plain.Members.UpdateMemberByAdminAsync(carolId, "Taken", string.Empty).ConfigureAwait(true));
+
+            Assert.True((await foreign.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Assert.Equal(OpStatus.Ok, (await foreign.DeviceSessions.SignInWithPasswordAsync("other-organization", "owner@other.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop").ConfigureAwait(true)).Status);
+            Assert.Equal((OpStatus.NotFound, 0, 0), await foreign.Units.ChangeOrganizationUnitMembersAsync(unitId, [], [bobId]).ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await foreign.Members.UpdateMemberByAdminAsync(carolId, "Taken", string.Empty).ConfigureAwait(true));
+
+            (_, Guid[] left) = await owner.Units.ListOrganizationUnitMembersAsync(unitId).ConfigureAwait(true);
+            Assert.Equal([bobId], left);
+            (_, Nx.Socket.Identity.MemberProfileSnapshot? carol) = await owner.Members.GetMemberProfileAsync(carolId).ConfigureAwait(true);
+            Assert.Equal(("Carol Renamed", "carol2@unit.vn"), (carol!.DisplayName, carol.Email));
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await plain.DisposeAsync().ConfigureAwait(true);
+            await foreign.DisposeAsync().ConfigureAwait(true);
         }
     }
 
@@ -312,7 +379,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
     }
 }
 
-/// <summary>Delegating organization-unit store that counts <see cref="IOrganizationUnitStore.SetUnitMembersAsync"/> calls.</summary>
+/// <summary>Delegating organization-unit store that counts <see cref="IOrganizationUnitStore.ChangeUnitMembersAsync"/> calls.</summary>
 internal sealed class CountingOrganizationUnitStore(IOrganizationUnitStore inner) : IOrganizationUnitStore
 {
     private int _setCalls;
@@ -331,10 +398,10 @@ internal sealed class CountingOrganizationUnitStore(IOrganizationUnitStore inner
     public Task<OrganizationUnitMutationOutcome> RenameUnitAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, string name, DateTimeOffset nowUtc, CancellationToken ct = default)
         => inner.RenameUnitAsync(organizationId, actorId, unitId, name, nowUtc, ct);
 
-    public Task<OrganizationUnitMutationOutcome> SetUnitMembersAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, IReadOnlyList<MemberId> desiredMemberIds, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public Task<OrganizationUnitMutationOutcome> ChangeUnitMembersAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, IReadOnlyList<MemberId> addMemberIds, IReadOnlyList<MemberId> removeMemberIds, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         _ = Interlocked.Increment(ref this._setCalls);
-        return inner.SetUnitMembersAsync(organizationId, actorId, unitId, desiredMemberIds, nowUtc, ct);
+        return inner.ChangeUnitMembersAsync(organizationId, actorId, unitId, addMemberIds, removeMemberIds, nowUtc, ct);
     }
 
     public Task<OrganizationUnitMutationOutcome> DeleteUnitAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, DateTimeOffset nowUtc, CancellationToken ct = default)

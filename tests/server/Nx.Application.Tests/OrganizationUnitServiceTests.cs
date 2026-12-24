@@ -44,7 +44,7 @@ internal sealed class OrganizationUnitHarness
         this.Chat = new InMemoryChatStore(this.Time, this.Identity);
         this.Realtime = new RecordingOrganizationUnitRealtime();
         this.Units = new InMemoryOrganizationUnitStore(this.Chat, this.Identity);
-        this.Service = new OrganizationUnitService(this.Units, this.Realtime, this.Realtime, this.Time, NullLogger.Instance, Substitute.For<IRoomStore>());
+        this.Service = new OrganizationUnitService(this.Units, this.Realtime, this.Realtime, this.Time, NullLogger.Instance, this.Chat);
         this.ChatService = ChatRoomServiceComposer.Create(this.Chat, this.Identity, this.Realtime, this.Time);
     }
 
@@ -206,14 +206,20 @@ internal sealed class RecordingOrganizationUnitRealtime : IRealtimePublisher
 
     public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;
 
-    public Task AddMemberToRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
+    /// <summary>Runs as a member is joined to a room group: what commits at the same moment.</summary>
+    internal Func<MemberId, Task>? OnJoin { get; set; }
+
+    public async Task AddMemberToRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
     {
+        if (this.OnJoin is { } onJoin)
+        {
+            await onJoin(memberId).ConfigureAwait(false);
+        }
+
         lock (this._gate)
         {
             this._joins.Add((memberId, roomId));
         }
-
-        return Task.CompletedTask;
     }
 
     public Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
@@ -329,7 +335,7 @@ public sealed class OrganizationUnitServiceTests
             Assert.Equal(OpStatus.Forbidden, (await this._h.Service.UpsertUnitAsync(ctx, unitId, OrganizationUnitKind.Class, "Renamed").ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.Forbidden, await this._h.Service.DeleteUnitAsync(ctx, unitId).ConfigureAwait(true));
             Assert.Equal(OpStatus.Forbidden, (await this._h.Service.ListUnitMembersAsync(ctx, unitId).ConfigureAwait(true)).Status);
-            Assert.Equal(OpStatus.Forbidden, (await this._h.Service.SetUnitMembersAsync(ctx, unitId, [this._a]).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Forbidden, (await this._h.Service.ChangeUnitMembersAsync(ctx, unitId, [this._a], []).ConfigureAwait(true)).Status);
         }
 
         Assert.Equal(auditBefore, this._h.Units.AuditEntries.Count);
@@ -377,7 +383,7 @@ public sealed class OrganizationUnitServiceTests
     {
         (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
 
-        (OpStatus s1, int added1, int removed1) = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b, this._c]).ConfigureAwait(true);
+        (OpStatus s1, int added1, int removed1) = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b, this._c], []).ConfigureAwait(true);
         Assert.Equal((OpStatus.Ok, 3, 0), (s1, added1, removed1));
         IReadOnlyList<RoomMemberRecord> roomMembers = await this._h.Chat.ListRoomMembersAsync(this._organizationA, roomId).ConfigureAwait(true);
         Assert.Equal(3, roomMembers.Count);
@@ -388,12 +394,12 @@ public sealed class OrganizationUnitServiceTests
         Assert.Equal(1, audit);
 
         int eventsBefore = this._h.Realtime.Events.Count;
-        (OpStatus s2, int added2, int removed2) = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._c, this._b, this._a, this._a]).ConfigureAwait(true);
+        (OpStatus s2, int added2, int removed2) = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._c, this._b, this._a, this._a], []).ConfigureAwait(true);
         Assert.Equal((OpStatus.Ok, 0, 0), (s2, added2, removed2));
         Assert.Equal(eventsBefore, this._h.Realtime.Events.Count);
         Assert.Equal(audit, this._h.Units.AuditEntries.Count(e => e.Action == AuditAction.OrganizationUnitMembersChanged));
 
-        (OpStatus s3, int added3, int removed3) = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b]).ConfigureAwait(true);
+        (OpStatus s3, int added3, int removed3) = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [], [this._c]).ConfigureAwait(true);
         Assert.Equal((OpStatus.Ok, 0, 1), (s3, added3, removed3));
         Assert.Null(await this._h.Chat.GetRoomMemberAsync(this._organizationA, roomId, this._c).ConfigureAwait(true));
         Assert.Contains(this._h.Realtime.Events, e => e.Member == this._c && e.Kind == RoomListChangeKind.Left);
@@ -408,17 +414,74 @@ public sealed class OrganizationUnitServiceTests
     public async Task SetMembers_UnknownMember_AboveMax_OrOtherOrganizationMember_AreInvalid_AndChangeNothing()
     {
         (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
-        _ = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a]).ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Invalid, (await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, MemberId.NewVersion7()]).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._outsiderB]).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [MemberId.Empty]).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, MemberId.NewVersion7()], []).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._outsiderB], []).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [MemberId.Empty], []).ConfigureAwait(true)).Status);
 
         MemberId[] tooMany = [.. Enumerable.Range(0, OrganizationUnitRules.MaxAssignedMembers + 1).Select(_ => MemberId.NewVersion7())];
-        Assert.Equal(OpStatus.Invalid, (await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, tooMany).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, tooMany, []).ConfigureAwait(true)).Status);
 
         _ = Assert.Single(await this._h.Chat.ListRoomMembersAsync(this._organizationA, roomId).ConfigureAwait(true));
         Assert.Equal(1, this._h.Units.AuditEntries.Count(e => e.Action == AuditAction.OrganizationUnitMembersChanged));
+    }
+
+    [Fact]
+    public async Task ChangeMembers_SameMemberInBothLists_IsInvalid_AndChangesNothing()
+    {
+        (_, Guid unitId, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b], [this._a]).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [], [MemberId.Empty]).ConfigureAwait(true)).Status);
+
+        Assert.Equal([this._a], (await this._h.Service.ListUnitMembersAsync(this.AdminCtx, unitId).ConfigureAwait(true)).MemberIds);
+    }
+
+    [Fact]
+    public async Task ChangeMembers_TheCommandBoundIsOfBothListsTogether()
+    {
+        (_, Guid unitId, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        MemberId[] absent = [.. Enumerable.Range(0, OrganizationUnitRules.MaxAssignedMembers).Select(_ => MemberId.NewVersion7())];
+
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], absent).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], absent[1..]).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task ChangeMembers_AMemberTheRoomHadLost_IsJoinedAgain_ThoughTheCommandDoesNotNameThem()
+    {
+        (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
+        _ = await this._h.Chat.LeaveRoomAsync(this._organizationA, roomId, this._a).ConfigureAwait(true);
+        int joinsBefore = this._h.Realtime.Joins.Count(j => j.Member == this._a);
+
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._b], []).ConfigureAwait(true)).Status);
+
+        Assert.Equal(joinsBefore + 1, this._h.Realtime.Joins.Count(j => j.Member == this._a));
+        Assert.DoesNotContain(this._h.Realtime.Leaves, l => l.Member == this._a);
+    }
+
+    [Fact]
+    public async Task ChangeMembers_AHealedMemberRemovedAtTheSameMoment_DoesNotStayInTheRoomGroup()
+    {
+        (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
+        _ = await this._h.Chat.LeaveRoomAsync(this._organizationA, roomId, this._a).ConfigureAwait(true);
+        this._h.Realtime.OnJoin = async member =>
+        {
+            if (member == this._a)
+            {
+                _ = await this._h.Chat.LeaveRoomAsync(this._organizationA, roomId, this._a).ConfigureAwait(false);
+            }
+        };
+        int joinedPushes = this._h.Realtime.Events.Count(e => e.Member == this._a && e.Kind == RoomListChangeKind.Joined);
+
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._b], []).ConfigureAwait(true)).Status);
+
+        Assert.Contains(this._h.Realtime.Leaves, l => l.Member == this._a && l.Room == roomId);
+        Assert.Equal(joinedPushes, this._h.Realtime.Events.Count(e => e.Member == this._a && e.Kind == RoomListChangeKind.Joined));
     }
 
     [Fact]
@@ -431,16 +494,16 @@ public sealed class OrganizationUnitServiceTests
         _ = await this._h.Identity.DisableMemberAsync(this._organizationA, disabledNew, SessionRevokeReason.AccountDisabled, OrganizationUnitHarness.Start, new AuditLogEntry { OrganizationId = this._organizationA, Id = Guid.CreateVersion7(), ActorMemberId = this._a, TargetMemberId = disabledNew, Action = AuditAction.MemberDisabled, CreatedAt = OrganizationUnitHarness.Start }).ConfigureAwait(true);
         (_, Guid unitId, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A2").ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Invalid, (await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, disabledNew]).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, invited]).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, disabledNew], []).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, invited], []).ConfigureAwait(true)).Status);
 
-        // Already assigned, then disabled later: a full-list resend still succeeds (tolerated), omitting it removes it.
+        // Already assigned, then disabled later: adding it again still succeeds (tolerated), and it can be removed.
         _ = await this._h.Identity.DisableMemberAsync(this._organizationA, invited, SessionRevokeReason.AccountDisabled, OrganizationUnitHarness.Start, new AuditLogEntry { OrganizationId = this._organizationA, Id = Guid.CreateVersion7(), ActorMemberId = this._a, TargetMemberId = invited, Action = AuditAction.MemberDisabled, CreatedAt = OrganizationUnitHarness.Start }).ConfigureAwait(true);
-        (OpStatus resend, int added, int removed) = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, invited]).ConfigureAwait(true);
+        (OpStatus resend, int added, int removed) = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, invited], []).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, resend);
         Assert.Equal(0, added);
         Assert.Equal(0, removed);
-        (OpStatus drop, _, int dropped) = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a]).ConfigureAwait(true);
+        (OpStatus drop, _, int dropped) = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [], [invited]).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, drop);
         Assert.Equal(1, dropped);
     }
@@ -451,7 +514,7 @@ public sealed class OrganizationUnitServiceTests
         (_, Guid unitId, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Team, "Ops").ConfigureAwait(true);
         this._h.Realtime.FailPublish = true;
 
-        (OpStatus status, int added, _) = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a]).ConfigureAwait(true);
+        (OpStatus status, int added, _) = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(1, added);
@@ -461,7 +524,7 @@ public sealed class OrganizationUnitServiceTests
     public async Task Rename_UpdatesRoomName_PushesMetadataToMembers_AndSameNameIsNoOp()
     {
         (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Team, "Ops").ConfigureAwait(true);
-        _ = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b]).ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b], []).ConfigureAwait(true);
         int before = this._h.Realtime.Events.Count;
 
         (OpStatus renamed, _, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, unitId, OrganizationUnitKind.Class, "Operations").ConfigureAwait(true);
@@ -482,7 +545,7 @@ public sealed class OrganizationUnitServiceTests
     public async Task DeleteUnit_PushesRoomDeletedToEveryFormerMember_AfterCommit_AndSecondDeleteIsNotFound()
     {
         (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
-        _ = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b, this._c]).ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b, this._c], []).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, await this._h.Service.DeleteUnitAsync(this.AdminCtx, unitId).ConfigureAwait(true));
 
@@ -508,7 +571,7 @@ public sealed class OrganizationUnitServiceTests
         h.SeedMember(this._organizationA, this._a, "A", OrganizationRole.Member);
         RequestContext ctx = OrganizationUnitHarness.ContextFor(this._organizationA, this._admin, OrganizationRole.Admin);
         (_, Guid unitId, _) = await service.UpsertUnitAsync(ctx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
-        _ = await service.SetUnitMembersAsync(ctx, unitId, [this._a]).ConfigureAwait(true);
+        _ = await service.ChangeUnitMembersAsync(ctx, unitId, [this._a], []).ConfigureAwait(true);
         int before = h.Realtime.Events.Count;
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteUnitAsync(ctx, unitId)).ConfigureAwait(true);
@@ -521,7 +584,7 @@ public sealed class OrganizationUnitServiceTests
     public async Task RoomsOfOrganizationA_NeverAppearInOrganizationBSyncRooms()
     {
         (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
-        _ = await this._h.Service.SetUnitMembersAsync(this.AdminCtx, unitId, [this._a]).ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
 
         SyncRoomsResult memberSync = await this._h.ChatService.SyncRoomsAsync(OrganizationUnitHarness.ContextFor(this._organizationA, this._a, OrganizationRole.Member)).ConfigureAwait(true);
         Assert.Contains(memberSync.Rooms, r => r.RoomId == roomId);
@@ -531,7 +594,7 @@ public sealed class OrganizationUnitServiceTests
 
         RequestContext organizationBAdmin = OrganizationUnitHarness.ContextFor(this._organizationB, this._outsiderB, OrganizationRole.Owner);
         Assert.Empty((await this._h.Service.ListUnitsAsync(organizationBAdmin).ConfigureAwait(true)).Units);
-        Assert.Equal(OpStatus.NotFound, (await this._h.Service.SetUnitMembersAsync(organizationBAdmin, unitId, [this._outsiderB]).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await this._h.Service.ChangeUnitMembersAsync(organizationBAdmin, unitId, [this._outsiderB], []).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, await this._h.Service.DeleteUnitAsync(organizationBAdmin, unitId).ConfigureAwait(true));
     }
 
@@ -549,7 +612,7 @@ public sealed class OrganizationUnitServiceTests
 
         public Task<OrganizationUnitMutationOutcome> RenameUnitAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, string name, DateTimeOffset nowUtc, CancellationToken ct = default) => this._inner.RenameUnitAsync(organizationId, actorId, unitId, name, nowUtc, ct);
 
-        public Task<OrganizationUnitMutationOutcome> SetUnitMembersAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, IReadOnlyList<MemberId> desiredMemberIds, DateTimeOffset nowUtc, CancellationToken ct = default) => this._inner.SetUnitMembersAsync(organizationId, actorId, unitId, desiredMemberIds, nowUtc, ct);
+        public Task<OrganizationUnitMutationOutcome> ChangeUnitMembersAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, IReadOnlyList<MemberId> addMemberIds, IReadOnlyList<MemberId> removeMemberIds, DateTimeOffset nowUtc, CancellationToken ct = default) => this._inner.ChangeUnitMembersAsync(organizationId, actorId, unitId, addMemberIds, removeMemberIds, nowUtc, ct);
 
         public Task<OrganizationUnitMutationOutcome> DeleteUnitAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, DateTimeOffset nowUtc, CancellationToken ct = default)
             => throw new InvalidOperationException("transaction failed");

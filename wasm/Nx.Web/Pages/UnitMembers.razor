@@ -32,6 +32,10 @@ else
     {
         <p class="error" role="alert">@L[_screen.SaveErrorKey]</p>
     }
+    @if (_screen.HasTooManyChanges)
+    {
+        <p class="error" role="alert">@L["Units_Error_TooManyChanges"]</p>
+    }
     @if (_screen.LastResult is { } result)
     {
         <p class="notice notice--info" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_Saved"].Value, result.Added, result.Removed)</p>
@@ -45,7 +49,7 @@ else
                 @foreach (var m in _screen.Assigned)
                 {
                     <tr>
-                        <td class="cell-name">@m.DisplayName</td>
+                        <td class="cell-name">@Name(m)</td>
                         <td data-label="@L["Members_Email"]">@m.Email</td>
                         <td class="actions">
                             @if (_screen.CanManage)
@@ -59,8 +63,12 @@ else
         </table>
         <ListState IsEmpty="_screen.Assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]" />
     </div>
+    @if (_screen.HasUnreadNames)
+    {
+        <button id="unit-members-names" type="button" class="@("btn btn--secondary btn--sm" + (_screen.IsNaming ? " is-loading" : string.Empty))" disabled="@_screen.IsNaming" @onclick="() => _screen.LoadMoreNamesAsync()">@L["UnitMembers_LoadNames"]</button>
+    }
 
-    @if (_screen.CanManage)
+    @if (_screen.CanSearch)
     {
         <h2 class="section-title">@L["UnitMembers_Add"]</h2>
         <div class="table-wrap">
@@ -70,7 +78,7 @@ else
                     @foreach (var m in _screen.Candidates)
                     {
                         <tr>
-                            <td class="cell-name">@m.DisplayName</td>
+                            <td class="cell-name">@Name(m)</td>
                             <td data-label="@L["Members_Email"]">@m.Email</td>
                             <td class="actions">
                                 <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.Add(m.MemberId)">@L["UnitMembers_AddButton"]</button>
@@ -79,8 +87,12 @@ else
                     }
                 </tbody>
             </table>
-            <ListState IsEmpty="_screen.Candidates.Count == 0" EmptyText="@L[_screen.CandidatesEmptyKey]" />
+            <ListState IsEmpty="_screen.ShowsCandidatesEmpty" EmptyText="@L[_screen.CandidatesEmptyKey]" />
         </div>
+        @if (_screen.Search is { } search)
+        {
+            <MemberSearchStatus Search="search" />
+        }
     }
 }
 
@@ -89,6 +101,8 @@ else
     public Guid UnitId { get; set; }
 
     private OrganizationUnitMembersScreen _screen = default!;
+
+    private string Name(MemberRow member) => member.DisplayName.Length > 0 ? member.DisplayName : L["UnitMembers_Unnamed"].Value;
 
     protected override bool CanReload => !_screen.IsDirty;
 
@@ -124,6 +138,7 @@ else
         if (disposing)
         {
             _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
             _ = Updates.SetBusyAsync("unit-members", false);
         }
 

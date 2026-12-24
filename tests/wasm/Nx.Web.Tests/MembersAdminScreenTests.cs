@@ -100,7 +100,58 @@ public sealed class MembersAdminScreenTests
         Assert.False(ok);
         Assert.NotNull(screen.Edit.Target);
         Assert.Equal("MemberAdmin_Error_EmailInUse", screen.Edit.ErrorKey);
-        _ = await client.Members.Received(1).UpdateMemberByAdminAsync(s_other, "An", "owner@acme.vn", Arg.Any<CancellationToken>());
+        _ = await client.Members.Received(1).UpdateMemberByAdminAsync(s_other, string.Empty, "owner@acme.vn", Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("  Ann ", "an@acme.vn", "Ann", "")]
+    [InlineData("An", "ann@acme.vn", "", "ann@acme.vn")]
+    public async Task Edit_SendsOnlyTheFieldThatWasChanged(string typedName, string typedEmail, string sentName, string sentEmail)
+    {
+        ArgumentNullException.ThrowIfNull(typedName);
+        ISocketSession client = NewClient();
+        _ = client.Members.UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        MembersScreen screen = await LoadedAsync(client);
+        screen.Edit.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Edit.Draft.DisplayName = typedName;
+        screen.Edit.Draft.Email = typedEmail;
+
+        Assert.True(await screen.Edit.SubmitAsync());
+
+        _ = await client.Members.Received(1).UpdateMemberByAdminAsync(s_other, sentName, sentEmail, Arg.Any<CancellationToken>());
+        MemberRow row = Assert.Single(screen.Visible, r => r.MemberId == s_other);
+        Assert.Equal((typedName.Trim(), typedEmail), (row.DisplayName, row.Email));
+    }
+
+    [Fact]
+    public async Task Edit_WithNothingChanged_SendsNothing_AndCloses()
+    {
+        ISocketSession client = NewClient();
+        MembersScreen screen = await LoadedAsync(client);
+        screen.Edit.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+
+        Assert.True(await screen.Edit.SubmitAsync());
+
+        Assert.Null(screen.Edit.Target);
+        _ = await client.Members.DidNotReceive().UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("", "ann@acme.vn")]
+    [InlineData("Ann", " ")]
+    public async Task Edit_AClearedField_IsRefused_NotSentAsUnchanged(string typedName, string typedEmail)
+    {
+        ISocketSession client = NewClient();
+        MembersScreen screen = await LoadedAsync(client);
+        screen.Edit.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Edit.Draft.DisplayName = typedName;
+        screen.Edit.Draft.Email = typedEmail;
+
+        Assert.False(await screen.Edit.SubmitAsync());
+
+        Assert.NotNull(screen.Edit.Target);
+        Assert.NotNull(screen.Edit.ErrorKey);
+        _ = await client.Members.DidNotReceive().UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

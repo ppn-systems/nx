@@ -94,21 +94,28 @@ internal sealed class OrganizationUnitSocketClient : IOrganizationUnitSocketClie
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, int Added, int Removed)> SetOrganizationUnitMembersAsync(
+    public async Task<(OpStatus Status, int Added, int Removed)> ChangeOrganizationUnitMembersAsync(
         Guid unitId,
-        Guid[] memberIds,
+        Guid[] addMemberIds,
+        Guid[] removeMemberIds,
         CancellationToken ct = default)
     {
         _channel.ThrowIfDisposed();
 
         using PacketScope<SetOrganizationUnitMembers> lease = PacketFactory<SetOrganizationUnitMembers>.Acquire();
-        lease.Value.UnitId = unitId;
-        lease.Value.MemberIds = memberIds ?? [];
+        PopulateSetOrganizationUnitMembers(lease.Value, unitId, addMemberIds, removeMemberIds);
 
         using SetOrganizationUnitMembersReply reply = await _channel
             .RequestAsync<SetOrganizationUnitMembersReply>(lease.Value, RequestTimeouts.Default, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.Added, reply.Removed);
+    }
+
+    internal static void PopulateSetOrganizationUnitMembers(SetOrganizationUnitMembers packet, Guid unitId, Guid[]? addMemberIds, Guid[]? removeMemberIds)
+    {
+        packet.UnitId = unitId;
+        packet.AddMemberIds = addMemberIds ?? [];
+        packet.RemoveMemberIds = removeMemberIds ?? [];
     }
 }

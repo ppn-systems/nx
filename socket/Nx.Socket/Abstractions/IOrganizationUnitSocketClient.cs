@@ -28,9 +28,10 @@ public interface IOrganizationUnitSocketClient
     /// <summary>Lists the member identifiers assigned to a unit.</summary>
     Task<(OpStatus Status, Guid[] MemberIds)> ListOrganizationUnitMembersAsync(Guid unitId, CancellationToken ct = default);
 
-    /// <summary>Replaces the full assigned member set of a unit.</summary>
-    Task<(OpStatus Status, int Added, int Removed)> SetOrganizationUnitMembersAsync(
+    /// <summary>Assigns and unassigns members of a unit; the counts are of what really changed.</summary>
+    Task<(OpStatus Status, int Added, int Removed)> ChangeOrganizationUnitMembersAsync(
         Guid unitId,
-        Guid[] memberIds,
+        Guid[] addMemberIds,
+        Guid[] removeMemberIds,
         CancellationToken ct = default);
 }

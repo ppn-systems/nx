@@ -241,7 +241,7 @@ public sealed class RoomJoinRaceTests : IDisposable
                 OrganizationUnitMutationOutcome unit = await units.CreateUnitAsync(_organization, _owner, OrganizationUnitKind.Team, "Team", DateTimeOffset.UtcNow).ConfigureAwait(true);
                 room = unit.RoomId;
                 OrganizationUnitService service = new(units, Substitute.For<IChatRealtimeNotifier>(), racing, TimeProvider.System, NullLogger.Instance, _rooms);
-                Assert.Equal(OpStatus.Ok, (await service.SetUnitMembersAsync(this.Context(_owner), unit.UnitId, [_member]).ConfigureAwait(true)).Status);
+                Assert.Equal(OpStatus.Ok, (await service.ChangeUnitMembersAsync(this.Context(_owner), unit.UnitId, [_member], []).ConfigureAwait(true)).Status);
                 break;
         }
 
@@ -403,12 +403,12 @@ public sealed class RoomJoinRaceTests : IDisposable
                 }
             });
         (OrganizationUnitService service, Guid unitId, RoomId room) = await this.SeedUnitAsync(groups, request, cancelledAt == "removal notification").ConfigureAwait(true);
-        _ = await service.SetUnitMembersAsync(this.Context(_owner), unitId, [_member, other]).ConfigureAwait(true);
+        _ = await service.ChangeUnitMembersAsync(this.Context(_owner), unitId, [_member, other], []).ConfigureAwait(true);
         await _groups.AddMemberToRoomGroupAsync(_organization, _member, room).ConfigureAwait(true);
         await _groups.AddMemberToRoomGroupAsync(_organization, other, room).ConfigureAwait(true);
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.SetUnitMembersAsync(this.Context(_owner), unitId, [joining], request.Token)).ConfigureAwait(true);
+            () => service.ChangeUnitMembersAsync(this.Context(_owner), unitId, [joining], [_member, other], request.Token)).ConfigureAwait(true);
 
         Assert.True(request.IsCancellationRequested);
         Assert.False(this.InGroup(room));
@@ -422,7 +422,7 @@ public sealed class RoomJoinRaceTests : IDisposable
         TestConnection otherConnection = _kit.Connect(_organization, other);
         using CancellationTokenSource request = new();
         (OrganizationUnitService service, Guid unitId, RoomId room) = await this.SeedUnitAsync(_groups, request, cancelOnRemoval: true).ConfigureAwait(true);
-        _ = await service.SetUnitMembersAsync(this.Context(_owner), unitId, [_member, other]).ConfigureAwait(true);
+        _ = await service.ChangeUnitMembersAsync(this.Context(_owner), unitId, [_member, other], []).ConfigureAwait(true);
         Assert.True(this.InGroup(room));
 
         Assert.Equal(OpStatus.Ok, await service.DeleteUnitAsync(this.Context(_owner), unitId, request.Token).ConfigureAwait(true));
