@@ -35,7 +35,7 @@
 
     <!-- Omnichannel -->
     <ItemGroup>
-        <PackageVersion Include="Zalo.Net" Version="1.1.1" />
+        <PackageVersion Include="Zalo.Net" Version="1.1.2" />
     </ItemGroup>
 
     <!-- Storage -->
