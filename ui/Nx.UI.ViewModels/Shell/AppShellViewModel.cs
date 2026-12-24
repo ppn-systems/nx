@@ -113,6 +113,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _dispatcher,
             this.OnHeldSessionEnded);
         this.PrivacyNotice.PropertyChanged += this.OnPrivacyNoticeChanged;
+        this.RequiredPassword.PropertyChanged += this.OnRequiredPasswordChanged;
 
         this.ChooseServer = new ChooseServerViewModel(
             connectionGateway,
@@ -713,6 +714,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _disposed = true;
         this.DropPushTarget();
         this.PrivacyNotice.PropertyChanged -= this.OnPrivacyNoticeChanged;
+        this.RequiredPassword.PropertyChanged -= this.OnRequiredPasswordChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Settings.PreferencesChanged -= this.OnPreferencesChanged;
         this.Settings.PropertyChanged -= this.OnSettingsPropertyChanged;
