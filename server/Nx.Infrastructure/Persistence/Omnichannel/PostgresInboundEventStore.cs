@@ -60,6 +60,31 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
     }
 
     /// <inheritdoc />
+    public async Task<bool> InboundEventExistsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerEventKey,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerEventKey);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboundEventSql.InboundEventExists);
+            Add(first, organizationId.Value);
+            Add(first, channelAccountId);
+            Add(first, providerEventKey);
+
+            object? exists = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return exists is true;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<InboundEventRecord>> ClaimInboundEventsAsync(
         OrganizationId organizationId,
         int limit,

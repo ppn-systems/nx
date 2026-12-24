@@ -178,6 +178,9 @@ public sealed class MessengerWebhookAttachmentSplitTests
             return Task.FromResult(true);
         }
 
+        public Task<bool> InboundEventExistsAsync(OrganizationId organizationId, Guid channelAccountId, string providerEventKey, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
         public Task<IReadOnlyList<InboundEventRecord>> ClaimInboundEventsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
             => throw new NotSupportedException();
 

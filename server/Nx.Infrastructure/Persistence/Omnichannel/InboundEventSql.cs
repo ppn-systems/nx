@@ -15,6 +15,12 @@ internal static class InboundEventSql
         ON CONFLICT (organization_id, channel_account_id, provider_event_key) DO NOTHING;
         """;
 
+    internal const string InboundEventExists = """
+        SELECT EXISTS (
+            SELECT 1 FROM omni_inbound_event
+            WHERE organization_id = $1 AND channel_account_id = $2 AND provider_event_key = $3);
+        """;
+
     internal const string ClaimInboundEvents = $"""
         WITH claimed AS (
             UPDATE omni_inbound_event AS e

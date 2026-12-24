@@ -115,6 +115,96 @@ public sealed class ZaloMediaPipelineTests
         Assert.Equal(0, _blobs.Puts);
     }
 
+    [Fact]
+    public async Task ReplayedMessageWithAttachments_IsADuplicate_WithNoDownloadUploadOrGroupLookup()
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        ZaloMessageEvent message = TestData.Message(type: ZaloThreadType.Group) with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
+        _ = _inboundEvents.InboundEventExistsAsync(_organization, _account, ZaloInboundMapper.ProviderEventKey(message), Arg.Any<CancellationToken>())
+            .Returns(true);
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler), groups: new ZaloGroupDirectory(api, _time, NullLogger.Instance));
+
+        InboundOutcome outcome = await mapper
+            .HandleAsync(_organization, _account, message, default, TestData.Session(TestData.Material()))
+            .ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Duplicate, outcome);
+        Assert.Empty(handler.Requests);
+        Assert.Equal(0, _blobs.Puts);
+        Assert.Empty(_media.ReceivedCalls());
+        Assert.Empty(api.ReceivedCalls());
+        _ = _inboundEvents.DidNotReceiveWithAnyArgs().TryEnqueueInboundEventAsync(default, default, default!, default!, default);
+    }
+
+    // Another copy was stored between the question and the insert: the insert decides.
+    [Fact]
+    public async Task CopyStoredAfterTheQuestion_IsADuplicate()
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        _ = _inboundEvents.InboundEventExistsAsync(default, default, default!, default).ReturnsForAnyArgs(false);
+        _ = _inboundEvents.TryEnqueueInboundEventAsync(default, default, default!, default!, default).ReturnsForAnyArgs(false);
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
+
+        InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Duplicate, outcome);
+        Assert.Equal(1, _blobs.Puts);
+    }
+
+    [Fact]
+    public async Task QuestionThatFailsOnce_StillStoresTheMessageWithItsMedia()
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        _ = _inboundEvents.InboundEventExistsAsync(default, default, default!, default)
+            .ReturnsForAnyArgs(Task.FromException<bool>(new Npgsql.NpgsqlException("db down")), Task.FromResult(false));
+        string? enqueued = null;
+        _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
+            .Returns(true);
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
+
+        InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        Assert.Equal(1, _blobs.Puts);
+        InboundEventAttachment attachment = Assert.Single(JsonSerializer.Deserialize(enqueued!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!.Attachments!);
+        Assert.NotEqual(Guid.Empty, attachment.ObjectId);
+    }
+
+    [Fact]
+    public async Task CancelledQuestion_GetsOut_AndNothingIsStored()
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        using CancellationTokenSource stop = new();
+        await stop.CancelAsync().ConfigureAwait(true);
+        _ = _inboundEvents.InboundEventExistsAsync(default, default, default!, default)
+            .ReturnsForAnyArgs(Task.FromCanceled<bool>(stop.Token));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => mapper.HandleAsync(_organization, _account, message, stop.Token)).ConfigureAwait(true);
+
+        Assert.Empty(handler.Requests);
+        Assert.Equal(0, _blobs.Puts);
+        _ = _inboundEvents.DidNotReceiveWithAnyArgs().TryEnqueueInboundEventAsync(default, default, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task TextMessage_DoesNotAskWhetherItIsStored()
+    {
+        _ = _inboundEvents.TryEnqueueInboundEventAsync(default, default, default!, default!, default).ReturnsForAnyArgs(true);
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(new ScriptedHandler()));
+
+        InboundOutcome outcome = await mapper
+            .HandleAsync(_organization, _account, TestData.Message(content: System.Text.Json.Nodes.JsonNode.Parse("\"xin chào\"")) with { Attachments = [] }, default)
+            .ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        _ = _inboundEvents.DidNotReceiveWithAnyArgs().InboundEventExistsAsync(default, default, default!, default);
+    }
+
     // A media message is not replayed by the history backfill, so a failed insert must not stop the enqueue.
     [Fact]
     public async Task DatabaseFailureOnTheMediaInsert_StillEnqueuesTheMessageWithAPlaceholder()
