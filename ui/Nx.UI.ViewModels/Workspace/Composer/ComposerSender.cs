@@ -151,12 +151,18 @@ internal sealed class ComposerSender
             {
                 OutgoingMessage message = messages[i];
 
+                // What was waiting to leave when its room was taken away is not sent.
+                if (!_cache.IsKept(message.ClientMessageId))
+                {
+                    continue;
+                }
+
                 // Once one is held on this device, the following ones are held unsent too, so that they stay in order.
                 ChatMessageItem sent = held is { } reason
                     ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = reason }
                     : await message.SendAsync(_session, _time).ConfigureAwait(true);
 
-                if (!_closed && held is null && !isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.Count == 0 ? [] : queued.GetRange(i, queued.Count - i)))
+                if (!_closed && held is null && !isNote && _cache.IsKept(message.ClientMessageId) && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.Count == 0 ? [] : queued.GetRange(i, queued.Count - i)))
                 {
                     this.Withdraw(room, messages.GetRange(i, messages.Count - i), sent);
                     break;
@@ -200,7 +206,7 @@ internal sealed class ComposerSender
 
         await _order.RunAsync(room.RoomId, async held =>
         {
-            if (_closed)
+            if (_closed || !_cache.IsKept(message.ClientMessageId))
             {
                 return held;
             }
@@ -295,7 +301,9 @@ internal sealed class ComposerSender
             return held;
         }
 
-        if (_cache.Settle(message, result) is not { } row)
+        // No longer held: the server's copy arrived meanwhile, or the room was taken away, which keeps nothing, also
+        // once it is back.
+        if (!_cache.IsKept(message.ClientMessageId) || _cache.Settle(message, result) is not { } row)
         {
             this.AddSentPicture(message, result);
             return held;

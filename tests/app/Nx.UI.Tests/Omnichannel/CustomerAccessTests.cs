@@ -32,6 +32,7 @@ using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -417,6 +418,132 @@ public sealed class CustomerAccessTests
 
     private static int MarkCalls(SessionHarness h)
         => h.Socket.Conversations.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(h.Socket.Conversations.MarkConversationReadAsync));
+
+    public enum SendAnswer
+    {
+        Stored,
+        Refused,
+        RefusedAsLate,
+        Limited,
+        None,
+    }
+
+    [Theory]
+    [InlineData(SendAnswer.Stored, false)]
+    [InlineData(SendAnswer.Stored, true)]
+    [InlineData(SendAnswer.Refused, false)]
+    [InlineData(SendAnswer.Refused, true)]
+    [InlineData(SendAnswer.RefusedAsLate, false)]
+    [InlineData(SendAnswer.RefusedAsLate, true)]
+    [InlineData(SendAnswer.Limited, false)]
+    [InlineData(SendAnswer.Limited, true)]
+    [InlineData(SendAnswer.None, false)]
+    [InlineData(SendAnswer.None, true)]
+    public async Task ReplyOnItsWayWhenTheRightIsLost_LeavesNoRowAndNoKeptCopy(SendAnswer answer, bool answeredOnceTheRightIsBack)
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        TaskCompletionSource<SendChannelMessageOutcome> send = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.ChannelMessages.SendChannelMessageAsync(default, default, default!, default, default!, default).ReturnsForAnyArgs(send.Task);
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenCustomerAsync(h).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                vm.MessageComposer.ComposerText = "đang gửi";
+                Task sending = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+                Assert.False(sending.IsCompleted);
+
+                h.PushMemberPermissions();
+                await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+                Assert.Empty(await store.LoadKeptMessagesAsync().ConfigureAwait(true));
+                if (answeredOnceTheRightIsBack)
+                {
+                    await GiveBackAsync(h, vm).ConfigureAwait(true);
+                }
+
+                if (answer == SendAnswer.None)
+                {
+                    send.SetException(new TimeoutException());
+                }
+                else
+                {
+                    OpStatus status = answer == SendAnswer.Stored ? OpStatus.Ok : answer == SendAnswer.Limited ? OpStatus.RateLimited : OpStatus.Forbidden;
+                    send.SetResult(new SendChannelMessageOutcome(status, Guid.NewGuid(), 2, 1_700_000_000_000, answer == SendAnswer.RefusedAsLate));
+                }
+
+                await sending.WaitAsync(s_wait).ConfigureAwait(true);
+                Assert.Empty(await store.LoadKeptMessagesAsync().ConfigureAwait(true));
+                if (!answeredOnceTheRightIsBack)
+                {
+                    await GiveBackAsync(h, vm).ConfigureAwait(true);
+                }
+
+                await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+                Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), static m => m.Message.Body == "đang gửi");
+                Assert.Empty(vm.MessageComposer.ComposerText);
+                Assert.Empty(await store.LoadKeptMessagesAsync().ConfigureAwait(true));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ReplyWaitingBehindAnotherWhenTheRightIsLost_IsNotSent(bool answeredOnceTheRightIsBack, bool sticker)
+    {
+        SessionHarness h = Harness(new LoggedWorkspaceStore());
+        TaskCompletionSource<SendChannelMessageOutcome> send = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.ChannelMessages.SendChannelMessageAsync(default, default, default!, default, default!, default).ReturnsForAnyArgs(send.Task);
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenCustomerAsync(h).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                vm.MessageComposer.ComposerText = "đi trước";
+                Task first = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+                Task second = Task.CompletedTask;
+                if (sticker)
+                {
+                    // A body that did not come from the text box takes the other way out of the composer.
+                    vm.MessageComposer.StickerEmojiPicker.FilteredStickers[0].SelectCommand.Execute(null);
+                }
+                else
+                {
+                    vm.MessageComposer.ComposerText = "đang chờ";
+                    second = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+                }
+
+                h.PushMemberPermissions();
+                await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+                if (answeredOnceTheRightIsBack)
+                {
+                    await GiveBackAsync(h, vm).ConfigureAwait(true);
+                }
+
+                send.SetResult(new SendChannelMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 2, 1_700_000_000_000, false));
+                await Task.WhenAll(first, second).WaitAsync(s_wait).ConfigureAwait(true);
+
+                _ = Assert.Single(h.Socket.ChannelMessages.ReceivedCalls(), static c => c.GetMethodInfo().Name == nameof(h.Socket.ChannelMessages.SendChannelMessageAsync));
+            }
+        }
+    }
+
+    private static async Task<WorkspaceViewModel> OpenCustomerAsync(SessionHarness h)
+    {
+        WorkspaceViewModel vm = await OpenAsync(h, compact: false).ConfigureAwait(true);
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+        await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+        return vm;
+    }
+
+    private static async Task GiveBackAsync(SessionHarness h, WorkspaceViewModel vm)
+    {
+        h.PushMemberPermissions(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await WaitUntilAsync(() => vm.ConversationList.Conversations.Count == 1).ConfigureAwait(true);
+    }
 
     [Fact]
     public async Task BeforeTheServerSaidAnything_CachedConversationsAreShownOffline()
