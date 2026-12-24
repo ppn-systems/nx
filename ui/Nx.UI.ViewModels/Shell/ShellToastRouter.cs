@@ -79,7 +79,12 @@ public sealed class ShellToastRouter
 
         if (this.Announces(scopeKey, roomId))
         {
-            this.ShowMessageToast(scopeKey, roomId, roomTitle, senderName);
+            _toast.ShowArrival(
+                scopeKey,
+                roomId,
+                _loc.Format("ToastNewMessageTitleFormat", senderName),
+                _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+                playSound: _settings.EnableNotificationSound);
         }
     }
 
@@ -97,7 +102,7 @@ public sealed class ShellToastRouter
 
         if (this.Announces(scopeKey, roomId))
         {
-            _toast.Show(
+            _toast.ShowArrival(
                 scopeKey,
                 roomId,
                 _loc.Get("ToastReminderDueTitle"),
@@ -139,11 +144,12 @@ public sealed class ShellToastRouter
             roomTitle = "PPN Systems";
         }
 
-        this.ShowMessageToast(
+        _toast.Show(
             active?.Account.ScopeKey ?? string.Empty,
             active?.Room.ActiveRoomId ?? Guid.Empty,
-            roomTitle,
-            _loc.Get("ToastTestSenderName"));
+            _loc.Format("ToastNewMessageTitleFormat", _loc.Get("ToastTestSenderName")),
+            _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+            playSound: _settings.EnableNotificationSound);
     }
 
     /// <summary>Says that a screenshot was attached.</summary>
@@ -169,12 +175,4 @@ public sealed class ShellToastRouter
     /// <param name="subtitleKey">Resource key of the explanation.</param>
     public void ShowFailure(string titleKey, string subtitleKey)
         => _toast.ShowNotice(_loc.Get(titleKey), _loc.Get(subtitleKey));
-
-    private void ShowMessageToast(string scopeKey, Guid roomId, string roomTitle, string senderName)
-        => _toast.Show(
-            scopeKey,
-            roomId,
-            _loc.Format("ToastNewMessageTitleFormat", senderName),
-            _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
-            playSound: _settings.EnableNotificationSound);
 }

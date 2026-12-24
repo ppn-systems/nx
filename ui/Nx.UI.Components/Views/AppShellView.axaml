@@ -53,12 +53,18 @@
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Left">
                     <StackPanel Spacing="2">
+                        <StackPanel.Styles>
+                            <Style Selector="TextBlock.wrap">
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                            </Style>
+                        </StackPanel.Styles>
                         <TextBlock Text="{Binding Toast.Title}"
                                    FontSize="13"
                                    FontWeight="Bold"
                                    TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding Toast.Subtitle}"
+                                   Classes.wrap="{Binding Toast.IsStandingNotice}"
                                    FontSize="12"
                                    TextTrimming="CharacterEllipsis"
                                    Foreground="{DynamicResource Nx.TextSecondary}" />

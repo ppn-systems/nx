@@ -2001,6 +2001,9 @@
   <data name="SessionEndedMessage" xml:space="preserve">
     <value>Please sign in again to continue.</value>
   </data>
+  <data name="SessionEndedToastSubtitleFormat" xml:space="preserve">
+    <value>Sign in again to {0}.</value>
+  </data>
   <data name="ReactionLikeName" xml:space="preserve">
     <value>Like</value>
   </data>
