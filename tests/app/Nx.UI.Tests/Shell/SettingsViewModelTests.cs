@@ -695,6 +695,12 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct);
 
+        public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<DeviceSessionItem> Sessions)> ListOwnDeviceSessionsAsync(CancellationToken ct = default)
+            => _inner.ListOwnDeviceSessionsAsync(ct);
+
+        public Task<OpStatus> RevokeOwnDeviceSessionAsync(Guid deviceSessionId, CancellationToken ct = default)
+            => _inner.RevokeOwnDeviceSessionAsync(deviceSessionId, ct);
+
         public event Action<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>>? LabelsChanged
         {
             add => _inner.LabelsChanged += value;

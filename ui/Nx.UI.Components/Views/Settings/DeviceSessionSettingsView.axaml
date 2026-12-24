@@ -1,0 +1,173 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Settings.DeviceSessionSettingsView"
+             x:DataType="vm:DeviceSessionsViewModel">
+    <StackPanel Spacing="10">
+        <TextBlock Text="{Binding L.SettingsDevicesHeader}"
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Margin="0,4,0,0"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource Nx.Radius}"
+                Padding="16">
+            <StackPanel Spacing="12">
+                <TextBlock Text="{Binding L.SettingsDevicesKeepNote}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+
+                <TextBlock x:Name="DeviceSessionsLoadingText"
+                           IsVisible="{Binding IsLoading}"
+                           Text="{Binding L.SettingsDevicesLoading}"
+                           FontSize="12.5"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+
+                <StackPanel Spacing="8" IsVisible="{Binding HasLoadError}">
+                    <TextBlock Text="{Binding L.SettingsDevicesLoadFailed}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.Danger}" />
+                    <Button x:Name="DeviceSessionsRetryButton"
+                            Command="{Binding LoadCommand}"
+                            Content="{Binding L.SettingsDevicesRetry}"
+                            Padding="14,7"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                            FontSize="12.5"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource Nx.SurfacePill}"
+                            Foreground="{DynamicResource Nx.TextPrimary}" />
+                </StackPanel>
+
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DeviceSessionRowViewModel">
+                            <Border BorderBrush="{DynamicResource Nx.Border}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,10">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,12,Auto">
+                                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Border IsVisible="{Binding IsCurrent}"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{DynamicResource Nx.SurfacePill}"
+                                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                                    Padding="8,2">
+                                                <TextBlock Text="{Binding L.SettingsDeviceThis}"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding SignedInText}"
+                                                       FontSize="12"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Text="{Binding LastActiveText}"
+                                                       FontSize="12"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2"
+                                                Classes="deviceSignOut"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding ShowsSignOut}"
+                                                IsEnabled="{Binding IsIdle}"
+                                                Command="{Binding AskCommand}"
+                                                Content="{Binding L.SettingsDeviceSignOut}"
+                                                Padding="14,7"
+                                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                                FontSize="12.5"
+                                                FontWeight="SemiBold"
+                                                Background="{DynamicResource Nx.SurfacePill}"
+                                                Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Grid>
+
+                                    <StackPanel Spacing="6" IsVisible="{Binding IsConfirming}">
+                                        <TextBlock Text="{Binding L.SettingsDeviceConfirm}"
+                                                   FontSize="12.5"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <WrapPanel>
+                                            <Button Classes="deviceConfirm"
+                                                    Command="{Binding ConfirmCommand}"
+                                                    Content="{Binding L.SettingsDeviceSignOut}"
+                                                    Margin="0,0,8,0"
+                                                    Padding="14,7"
+                                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                                    FontSize="12.5"
+                                                    FontWeight="SemiBold"
+                                                    Background="{DynamicResource Nx.SurfacePill}"
+                                                    Foreground="{DynamicResource Nx.Danger}" />
+                                            <Button Classes="deviceCancel"
+                                                    Command="{Binding CancelCommand}"
+                                                    Content="{Binding L.CancelButton}"
+                                                    Padding="14,7"
+                                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                                    FontSize="12.5"
+                                                    Background="Transparent"
+                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <TextBlock IsVisible="{Binding HasError}"
+                                               Text="{Binding L.SettingsDeviceSignOutFailed}"
+                                               FontSize="12.5"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.Danger}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Button x:Name="SignOutOtherDevicesButton"
+                        IsVisible="{Binding ShowsSignOutOthers}"
+                        IsEnabled="{Binding IsIdle}"
+                        Command="{Binding AskOthersCommand}"
+                        Content="{Binding L.SettingsDevicesSignOutOthers}"
+                        Padding="14,8"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Background="{DynamicResource Nx.SurfacePill}"
+                        Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                <StackPanel Spacing="6" IsVisible="{Binding IsConfirmingOthers}">
+                    <TextBlock Text="{Binding L.SettingsDevicesConfirmOthers}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <WrapPanel>
+                        <Button x:Name="ConfirmSignOutOtherDevicesButton"
+                                Command="{Binding SignOutOthersCommand}"
+                                Content="{Binding L.SettingsDevicesSignOutOthers}"
+                                Margin="0,0,8,0"
+                                Padding="14,7"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                FontSize="12.5"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.SurfacePill}"
+                                Foreground="{DynamicResource Nx.Danger}" />
+                        <Button x:Name="CancelSignOutOtherDevicesButton"
+                                Command="{Binding CancelOthersCommand}"
+                                Content="{Binding L.CancelButton}"
+                                Padding="14,7"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                FontSize="12.5"
+                                Background="Transparent"
+                                Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </WrapPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
@@ -22,11 +23,13 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Storage;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
@@ -348,7 +351,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
         string[] names = [.. zip.Entries.Select(static e => e.FullName).Order(StringComparer.Ordinal)];
         Assert.Equal(
-            ["announcement-confirmations.json", "announcements.json", "answered-waits.json", "attachments.json", "audit-events.json", "manifest.json", "memberships.json", "messages-0001.json", "poll-votes.json", "polls.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "reply-counts.json", "sessions.json"],
+            ["announcement-confirmations.json", "announcements.json", "answered-waits.json", "attachments.json", "audit-events.json", "board-items.json", "conversation-labels.json", "friend-requests.json", "manifest.json", "memberships.json", "messages-0001.json", "poll-votes.json", "polls.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "reactions.json", "reply-counts.json", "sessions.json"],
             names);
         foreach (ZipArchiveEntry entry in zip.Entries)
         {
@@ -372,6 +375,100 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
                 }
             }
         }
+    }
+
+    [Fact]
+    public async Task Export_HoldsWhatTheMemberWrote_AndNothingOfOthers()
+    {
+        (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("ds-wrote").ConfigureAwait(true);
+        (_, OrganizationId elsewhere, _) = await this.SeedAsync("ds-wrote-b").ConfigureAwait(true);
+        WrittenSeed seed = await this.SeedWrittenAsync(organization, member).ConfigureAwait(true);
+        DataSubjectRequest request = await ClaimedAsync(store.DataSubjects.Requests, organization, member, DataSubjectRequestKind.Export).ConfigureAwait(true);
+
+        using MemoryStream buffer = new();
+        _ = await new DataSubjectExportBuilder(store.DataSubjects.Exports, new FakeTimeProvider(s_now))
+            .BuildAsync(request, buffer, DataSubjectPolicy.DefaultExportMaxBytes, CancellationToken.None).ConfigureAwait(true);
+        buffer.Position = 0;
+        using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
+
+        using JsonDocument board = await ReadEntryAsync(zip, "board-items.json").ConfigureAwait(true);
+        Assert.Equal([seed.NoteId, seed.ReminderInDeletedRoomId], board.RootElement.EnumerateArray().Select(static e => e.GetProperty("boardItemId").GetGuid()));
+        JsonElement note = board.RootElement[0];
+        Assert.Equal(seed.Room, note.GetProperty("roomId").GetGuid());
+        Assert.Equal(1, note.GetProperty("kind").GetInt16());
+        Assert.Equal("own note", note.GetProperty("title").GetString());
+        Assert.Equal("own content", note.GetProperty("content").GetString());
+        Assert.Equal(JsonValueKind.Null, note.GetProperty("dueAt").ValueKind);
+        Assert.True(note.GetProperty("pinned").GetBoolean());
+        Assert.Equal("2026-12-17T10:00:00Z", note.GetProperty("createdAt").GetString());
+        Assert.Equal("2026-12-17T11:00:00Z", note.GetProperty("updatedAt").GetString());
+        JsonElement reminder = board.RootElement[1];
+        Assert.Equal(seed.DeletedRoom, reminder.GetProperty("roomId").GetGuid());
+        Assert.Equal("2026-12-20T08:00:00Z", reminder.GetProperty("dueAt").GetString());
+        Assert.False(reminder.GetProperty("pinned").GetBoolean());
+
+        using JsonDocument requests = await ReadEntryAsync(zip, "friend-requests.json").ConfigureAwait(true);
+        Assert.Equal(2, requests.RootElement.GetArrayLength());
+        JsonElement sent = requests.RootElement[0];
+        Assert.Equal("sent", sent.GetProperty("direction").GetString());
+        Assert.Equal(seed.Other, sent.GetProperty("otherMemberId").GetGuid());
+        Assert.Equal("own greeting", sent.GetProperty("greeting").GetString());
+        Assert.Equal("own source", sent.GetProperty("source").GetString());
+        Assert.Equal(2, sent.GetProperty("status").GetInt16());
+        Assert.Equal("2026-12-17T10:00:00Z", sent.GetProperty("createdAt").GetString());
+        Assert.Equal("2026-12-17T11:00:00Z", sent.GetProperty("updatedAt").GetString());
+        JsonElement received = requests.RootElement[1];
+        Assert.Equal("received", received.GetProperty("direction").GetString());
+        Assert.Equal(seed.Third, received.GetProperty("otherMemberId").GetGuid());
+        Assert.False(received.TryGetProperty("greeting", out _));
+        Assert.False(received.TryGetProperty("source", out _));
+
+        // Not only unwritten: the statement does not hand the other person's words to the process.
+        IReadOnlyList<DataSubjectExportFriendRequest> rows = await store.DataSubjects.Exports
+            .ListExportFriendRequestsAsync(organization, member).ConfigureAwait(true);
+        Assert.Null(rows[1].Greeting);
+        Assert.Null(rows[1].Source);
+
+        using JsonDocument labels = await ReadEntryAsync(zip, "conversation-labels.json").ConfigureAwait(true);
+        JsonElement label = Assert.Single(labels.RootElement.EnumerateArray());
+        Assert.Equal(seed.LabelId, label.GetProperty("labelId").GetGuid());
+        Assert.Equal("own label", label.GetProperty("name").GetString());
+        Assert.Equal(3, label.GetProperty("colorIndex").GetInt16());
+        Assert.Equal(7, label.GetProperty("sortOrder").GetInt32());
+        Assert.Equal("2026-12-17T10:00:00Z", label.GetProperty("updatedAt").GetString());
+
+        using JsonDocument reactions = await ReadEntryAsync(zip, "reactions.json").ConfigureAwait(true);
+        JsonElement reaction = Assert.Single(reactions.RootElement.EnumerateArray());
+        Assert.Equal(seed.Room, reaction.GetProperty("roomId").GetGuid());
+        Assert.Equal(seed.Message, reaction.GetProperty("messageId").GetGuid());
+        Assert.Equal("own", reaction.GetProperty("emoji").GetString());
+        Assert.Equal("2026-12-17T10:00:00Z", reaction.GetProperty("reactedAt").GetString());
+
+        // A superuser reads past row-level security, so only the organization in each statement keeps these empty.
+        PostgresDataSubjectExportReader unguarded = new(_adminDataSource!);
+        Assert.Empty(await unguarded.ListExportBoardItemsAsync(elsewhere, member).ConfigureAwait(true));
+        Assert.Empty(await unguarded.ListExportFriendRequestsAsync(elsewhere, member).ConfigureAwait(true));
+        Assert.Empty(await unguarded.ListExportConversationLabelsAsync(elsewhere, member).ConfigureAwait(true));
+        Assert.Empty(await unguarded.ListExportReactionsAsync(elsewhere, member).ConfigureAwait(true));
+        Assert.Equal(2, (await unguarded.ListExportBoardItemsAsync(organization, member).ConfigureAwait(true)).Count);
+    }
+
+    [Fact]
+    public async Task Erasure_KeepsTheBoardItem_WithoutTheAuthorsName()
+    {
+        (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("ds-board").ConfigureAwait(true);
+        WrittenSeed seed = await this.SeedWrittenAsync(organization, member).ConfigureAwait(true);
+        PostgresRoomBoardStore board = new(_runtimeDataSource!);
+        RoomBoardItemRecord before = Assert.Single(await board.ListRoomBoardItemsAsync(organization, new RoomId(seed.Room)).ConfigureAwait(true), i => i.AuthorId == member);
+        Assert.Equal("Member", before.AuthorName);
+        DataSubjectRequest request = await ClaimedAsync(store.DataSubjects.Requests, organization, member, DataSubjectRequestKind.MemberErasure).ConfigureAwait(true);
+
+        _ = await new DataSubjectErasureRunner(store.DataSubjects.Requests, store.DataSubjects.State, store.DataSubjects.Erasure, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(request, CancellationToken.None).ConfigureAwait(true);
+
+        RoomBoardItemRecord after = Assert.Single(await board.ListRoomBoardItemsAsync(organization, new RoomId(seed.Room)).ConfigureAwait(true), i => i.AuthorId == member);
+        Assert.Equal(seed.NoteId, after.Id.Value);
+        Assert.Equal("own content", after.Content);
+        Assert.Equal(string.Empty, after.AuthorName);
     }
 
     [Fact]
@@ -930,6 +1027,99 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
 
         public Task NotifyMemberPermissionsChangedAsync(OrganizationId organizationId, MemberId memberId, EffectivePermissionSet permissions, int permissionEpoch, CancellationToken ct = default)
             => Task.CompletedTask;
+    }
+
+    private static async Task<JsonDocument> ReadEntryAsync(ZipArchive zip, string name)
+    {
+        Stream stream = await zip.GetEntry(name)!.OpenAsync().ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            return await JsonDocument.ParseAsync(stream).ConfigureAwait(false);
+        }
+    }
+
+    private sealed record WrittenSeed(Guid Room, Guid DeletedRoom, Guid Other, Guid Third, Guid Message, Guid NoteId, Guid ReminderInDeletedRoomId, Guid LabelId);
+
+    // The member and two others in one room, each of the four kinds written by the member and by somebody else.
+    private async Task<WrittenSeed> SeedWrittenAsync(OrganizationId organization, MemberId member)
+    {
+        Guid o = organization.Value;
+        Guid m = member.Value;
+        WrittenSeed seed = new(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
+        DateTimeOffset at = s_now.AddHours(-2);
+        DateTimeOffset later = s_now.AddHours(-1);
+        foreach ((Guid id, string mail) in new[] { (seed.Other, "other"), (seed.Third, "third") })
+        {
+            await this.ExecAsync(
+                "INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, created_at) VALUES (@o, @x, 'Other', @e, 1, 2, now())",
+                ("o", o),
+                ("x", id),
+                ("e", $"{mail}-{o:N}@x.vn")).ConfigureAwait(false);
+        }
+
+        await this.ExecAsync("INSERT INTO room (organization_id, id, kind, name, created_by) VALUES (@o, @r, 3, 'room', @m)", ("o", o), ("r", seed.Room), ("m", m)).ConfigureAwait(false);
+        await this.ExecAsync("INSERT INTO room (organization_id, id, kind, name, created_by, archived_at) VALUES (@o, @r, 3, 'gone', @m, now())", ("o", o), ("r", seed.DeletedRoom), ("m", m)).ConfigureAwait(false);
+        await this.ExecAsync(
+            "INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, created_at) VALUES (@o, @i, @r, 1, 1, @w, 0, 'hello', now())",
+            ("o", o),
+            ("r", seed.Room),
+            ("i", seed.Message),
+            ("w", seed.Other)).ConfigureAwait(false);
+
+        const string Board = "INSERT INTO room_board_item (organization_id, id, room_id, author_id, kind, title, content, due_at, is_pinned, created_at, updated_at) VALUES (@o, @i, @r, @w, @k, @t, @c, @d, @p, @a, @u)";
+        foreach ((Guid id, Guid room, Guid author, short kind, string title, string content, object due, bool pinned, DateTimeOffset created) in new[]
+        {
+            (seed.NoteId, seed.Room, m, (short)1, "own note", "own content", (object)DBNull.Value, true, at),
+            (seed.ReminderInDeletedRoomId, seed.DeletedRoom, m, (short)2, "own reminder", "", new DateTimeOffset(2026, 12, 20, 8, 0, 0, TimeSpan.Zero), false, later),
+            (Guid.CreateVersion7(), seed.Room, seed.Other, (short)1, "their note", "their content", DBNull.Value, false, at),
+        })
+        {
+            await this.ExecAsync(Board, ("o", o), ("i", id), ("r", room), ("w", author), ("k", kind), ("t", title), ("c", content), ("d", due), ("p", pinned), ("a", created), ("u", later)).ConfigureAwait(false);
+        }
+
+        const string Request = "INSERT INTO friend_request (organization_id, id, sender_id, recipient_id, greeting, source, status, created_at, updated_at) VALUES (@o, @i, @s, @r, @g, @c, @t, @a, @u)";
+        foreach ((Guid sender, Guid recipient, string greeting, string source, short status, DateTimeOffset created) in new[]
+        {
+            (m, seed.Other, "own greeting", "own source", (short)2, at),
+            (seed.Third, m, "received greeting", "their source", (short)1, later),
+            (seed.Other, seed.Third, "greeting between others", "their source", (short)1, at),
+        })
+        {
+            await this.ExecAsync(Request, ("o", o), ("i", Guid.CreateVersion7()), ("s", sender), ("r", recipient), ("g", greeting), ("c", source), ("t", status), ("a", created), ("u", later)).ConfigureAwait(false);
+        }
+
+        foreach ((Guid owner, Guid id, string name) in new[] { (m, seed.LabelId, "own label"), (seed.Other, Guid.CreateVersion7(), "their label") })
+        {
+            await this.ExecAsync(
+                "INSERT INTO conversation_label (organization_id, member_id, id, name, color_index, sort_order, updated_at) VALUES (@o, @w, @i, @n, 3, 7, @a)",
+                ("o", o),
+                ("w", owner),
+                ("i", id),
+                ("n", name),
+                ("a", at)).ConfigureAwait(false);
+        }
+
+        foreach ((Guid who, string emoji) in new[] { (m, "own"), (seed.Other, "theirs") })
+        {
+            await this.ExecAsync(
+                "INSERT INTO message_reaction (organization_id, room_id, message_id, member_id, emoji, created_at) VALUES (@o, @r, @i, @w, @e, @a)",
+                ("o", o),
+                ("r", seed.Room),
+                ("i", seed.Message),
+                ("w", who),
+                ("e", emoji),
+                ("a", at)).ConfigureAwait(false);
+        }
+
+        return seed;
     }
 
     private async Task<(PostgresIdentityStores Store, OrganizationId Organization, MemberId Member)> SeedAsync(string slug)
