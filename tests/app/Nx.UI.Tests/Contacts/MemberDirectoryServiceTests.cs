@@ -121,6 +121,9 @@ public sealed class MemberDirectoryServiceTests
         Fixture f = new();
         _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
         _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
+
+        // That listing starts lookups it does not wait for; a late one would ask about the names learnt next.
+        await f.Service.IdleAsync().ConfigureAwait(true);
         f.Service.Learn([.. Enumerable.Range(0, 60).Select(static i => new ConversationMemberItem { MemberId = Guid.CreateVersion7(), DisplayName = $"Seen {i}" })]);
         _ = f.Socket.Members.GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(static call => (OpStatus.Ok, Profile(call.Arg<Guid>(), "Xa")));
