@@ -6,7 +6,9 @@
     <WrapPanel HorizontalAlignment="Center"
                Orientation="Horizontal">
         <!-- Search in Chat -->
-        <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
+        <Button x:Name="QuickActionSearchButton"
+                Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
+                IsVisible="{Binding !Room.IsOverseeReadOnly}"
                 Width="52"
                 VerticalAlignment="Top"
                 Padding="2,6"

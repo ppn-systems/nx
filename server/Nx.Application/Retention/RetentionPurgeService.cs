@@ -25,6 +25,7 @@ namespace Nx.Application.Retention;
 /// <param name="NotificationsDeleted">Push outbox rows removed.</param>
 /// <param name="CareFiguresDeleted">Customer-care wait and counter rows removed.</param>
 /// <param name="AnnouncementsDeleted">Ended announcements removed.</param>
+/// <param name="ConnectorCommandsDeleted">Connector command rows removed.</param>
 /// <param name="StepsFailed">Steps that threw; when above zero the other counts cover only the work that was committed.</param>
 public readonly record struct RetentionPassResult(
     int MessagesTombstoned,
@@ -36,11 +37,12 @@ public readonly record struct RetentionPassResult(
     int NotificationsDeleted,
     int CareFiguresDeleted,
     int AnnouncementsDeleted,
+    int ConnectorCommandsDeleted,
     int StepsFailed);
 
 /// <summary>
 /// Applies the retention policy: tombstones expired and cleared messages, queues unsent chat files, unheld customer media and unused profile pictures, deletes stored objects through a durable retry queue
-/// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit and push outbox records. Organizations under legal hold
+/// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit, push outbox and connector command records. Organizations under legal hold
 /// are skipped. Each step of an organization runs on its own, so a failing one does not stop the others.
 /// Logs carry only the organization id, step and exception type names, and counts.
 /// </summary>
@@ -89,6 +91,14 @@ public sealed class RetentionPurgeService
     /// produce a notification.
     /// </summary>
     internal static readonly TimeSpan NotificationOutboxRetention = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// How long a connector command is kept after it expired. Its result holds personal data (a phone number and greeting until it is
+    /// carried out, then the name found), and no reader needs an older row: the realtime relay reads a row when it changes, a QR sign-in
+    /// and a proxy check are read only while they run, and the name of a phone lookup is usable for minutes
+    /// (<c>ChannelFriendRequestPolicy.LookupValidity</c>).
+    /// </summary>
+    internal static readonly TimeSpan ConnectorCommandRetention = TimeSpan.FromHours(24);
 
     /// <summary>How long the customer-care figures (figures about members at work) are kept.</summary>
     public static readonly TimeSpan CareFiguresRetention = TimeSpan.FromDays(400);
@@ -219,6 +229,14 @@ public sealed class RetentionPurgeService
             return deleted;
         }), ct).ConfigureAwait(false);
 
+        DateTimeOffset commandCutoff = now - ConnectorCommandRetention;
+        await this.RunStepAsync(organizationId, RetentionStep.ConnectorCommands, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
+        {
+            int deleted = await _retention.PurgeConnectorCommandsAsync(organizationId, commandCutoff, RecordBatchSize, ct).ConfigureAwait(false);
+            counts.CommandsDeleted += deleted;
+            return deleted;
+        }), ct).ConfigureAwait(false);
+
         DateTimeOffset careCutoff = now - CareFiguresRetention;
         await this.RunStepAsync(organizationId, RetentionStep.CareFigures, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
         {
@@ -276,7 +294,7 @@ public sealed class RetentionPurgeService
         }
 
         if (pass.MessagesTombstoned + pass.ObjectsQueued + pass.ObjectsDeleted + pass.AuditRowsDeleted + pass.DeviceSessionsDeleted
-            + pass.NotificationsDeleted + pass.CareFiguresDeleted + pass.AnnouncementsDeleted > 0)
+            + pass.NotificationsDeleted + pass.CareFiguresDeleted + pass.AnnouncementsDeleted + pass.ConnectorCommandsDeleted > 0)
         {
             _logger.RetentionPassCompleted(
                 organizationId.Value,
@@ -286,7 +304,8 @@ public sealed class RetentionPurgeService
                 pass.AuditRowsDeleted,
                 pass.DeviceSessionsDeleted,
                 pass.NotificationsDeleted,
-                pass.CareFiguresDeleted);
+                pass.CareFiguresDeleted,
+                pass.ConnectorCommandsDeleted);
         }
 
         if (pass.ObjectsDeferred > 0)
@@ -441,9 +460,10 @@ public sealed class RetentionPurgeService
         public int NotificationsDeleted;
         public int CareDeleted;
         public int AnnouncementsDeleted;
+        public int CommandsDeleted;
         public int StepsFailed;
 
         public RetentionPassResult ToResult()
-            => new(Tombstoned, Queued, ObjectsDeleted, ObjectsDeferred, AuditDeleted, SessionsDeleted, NotificationsDeleted, CareDeleted, AnnouncementsDeleted, StepsFailed);
+            => new(Tombstoned, Queued, ObjectsDeleted, ObjectsDeferred, AuditDeleted, SessionsDeleted, NotificationsDeleted, CareDeleted, AnnouncementsDeleted, CommandsDeleted, StepsFailed);
     }
 }
