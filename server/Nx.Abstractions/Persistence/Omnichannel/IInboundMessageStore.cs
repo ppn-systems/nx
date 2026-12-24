@@ -15,5 +15,10 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 public interface IInboundMessageStore
 {
     /// <summary>Applies one inbound provider message exactly once (identity, contact, conversation, message) in one transaction.</summary>
+    /// <remarks>
+    /// A blank <see cref="InboundMessageInput.DisplayName"/> means the provider gave no name: it renames neither the identity nor
+    /// the contact, and only a new direct contact and identity are named by the thread id. A name from a customer renames the
+    /// identity; it renames a merged contact only while that contact's name is the thread id of one of its identities.
+    /// </remarks>
     Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default);
 }

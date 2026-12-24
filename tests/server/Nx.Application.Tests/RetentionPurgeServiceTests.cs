@@ -128,7 +128,23 @@ public sealed class RetentionPurgeServiceTests
         _ = await _retention.Received(2).PurgeConnectorCommandsAsync(
             _organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         string completed = Assert.Single(_logger.Messages);
-        Assert.Contains("ConnectorCommandsDeleted=1003.", completed, StringComparison.Ordinal);
+        Assert.Contains("ConnectorCommandsDeleted=1003,", completed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PurgeOrganization_DeletesPushRegistrationsSevenDaysAfterTheyEnded_AndLogsAPassThatDidOnlyThat()
+    {
+        DateTimeOffset cutoff = _time.GetUtcNow() - TimeSpan.FromDays(7);
+        _ = _retention.PurgeInvalidatedPushDevicesAsync(_organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>())
+            .Returns(RetentionPurgeService.RecordBatchSize, 3);
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(RetentionPurgeService.RecordBatchSize + 3, result.PushDevicesDeleted);
+        _ = await _retention.Received(2).PurgeInvalidatedPushDevicesAsync(
+            _organizationA, cutoff, RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        string completed = Assert.Single(_logger.Messages);
+        Assert.Contains("PushDevicesDeleted=1003.", completed, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -404,6 +420,7 @@ public sealed class RetentionPurgeServiceTests
         "Announcements",
         "NotificationOutbox",
         "ConnectorCommands",
+        "PushDevices",
         "CareFigures",
         "RecalledAttachments",
         "UnusedProfilePictures",
@@ -538,6 +555,7 @@ public sealed class RetentionPurgeServiceTests
         nameof(IRetentionStore.PurgeAnnouncementsAsync),
         nameof(IRetentionStore.PurgeNotificationOutboxAsync),
         nameof(IRetentionStore.PurgeConnectorCommandsAsync),
+        nameof(IRetentionStore.PurgeInvalidatedPushDevicesAsync),
         nameof(IRetentionStore.PurgeCareFiguresAsync),
         nameof(IRetentionStore.QueueRecalledAttachmentsAsync),
         nameof(IRetentionStore.QueueUnusedProfilePicturesAsync),
@@ -585,6 +603,9 @@ public sealed class RetentionPurgeServiceTests
                 break;
             case "ConnectorCommands":
                 _ = _retention.PurgeConnectorCommandsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "PushDevices":
+                _ = _retention.PurgeInvalidatedPushDevicesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
                 break;
             case "CareFigures":
                 _ = _retention.PurgeCareFiguresAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
