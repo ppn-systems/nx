@@ -54,7 +54,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private const int MessageQueueCapacity = 1024;
 
     /// <summary>How long a listener that is not connected may report nothing.</summary>
-    // Zalo.Net 1.1.1 reports before each wait and after each login of RunWithReconnectAsync, so its longest normal silence
+    // Zalo.Net 1.1.2 reports before each wait and after each login of RunWithReconnectAsync, so its longest normal silence
     // is its longest wait (60 s and 1.5 s of jitter) followed by the three requests of a login, one after the other:
     // getLoginInfo on its first host, getLoginInfo on its fallback host, then getServerInfo, each bounded by HttpClient's
     // default of 100 s: 361.5 s. The WebSocket connect after that has no limit of its own. The limit stays below
@@ -86,7 +86,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         });
 
     // Not single-reader: that channel cannot be peeked, and a newer status supersedes a failing state write.
-    private readonly Channel<ZaloConnectionStatus> _statuses = Channel.CreateUnbounded<ZaloConnectionStatus>();
+    private readonly Channel<StatusReport> _statuses = Channel.CreateUnbounded<StatusReport>();
 
     private Task? _runTask;
     private volatile Task? _listener;
@@ -103,6 +103,10 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private bool _wasDown;
     private bool _hasConnected;
     private int _faultRecorded;
+
+    // Only the listener thread touches these two. Zero while no connection is established.
+    private long _connectedSince;
+    private int _losses;
 
     public ZaloAccountRuntime(
         ZaloRuntimeServices services,
@@ -453,13 +457,37 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         };
         if (terminal is null)
         {
-            _ = _statuses.Writer.TryWrite(status.Status);
+            _ = _statuses.Writer.TryWrite(new StatusReport(status.Status, this.TrackConnection(status.Status)));
             _silence.CancelAfter(status.Status == ZaloConnectionStatus.Connected ? Timeout.InfiniteTimeSpan : SilenceLimit);
             return;
         }
 
         this.EnterTerminal(terminal);
         _ = _listening.CancelAsync();
+    }
+
+    // Measured here, on the listener thread: the status reader can be held up by a slow state write. A loss is the first
+    // status after an established connection that is not Connected; what the library reports during its own stop is none.
+    private LostConnection? TrackConnection(ZaloConnectionStatus status)
+    {
+        if (status == ZaloConnectionStatus.Connected)
+        {
+            if (_connectedSince == 0)
+            {
+                _connectedSince = _services.Time.GetTimestamp();
+            }
+
+            return null;
+        }
+
+        if (_connectedSince == 0 || _listening.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        TimeSpan lasted = _services.Time.GetElapsedTime(_connectedSince);
+        _connectedSince = 0;
+        return new LostConnection(lasted, ++_losses);
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: a failed write is recovered by the listener's history replay, so one bad message must not stop the reader.")]
@@ -499,8 +527,13 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: one failed state write must not end status handling; it is retried.")]
     private async Task ReadStatusesAsync(CancellationToken ct)
     {
-        await foreach (ZaloConnectionStatus status in _statuses.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+        await foreach ((ZaloConnectionStatus status, LostConnection? loss) in _statuses.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
         {
+            if (loss is { } lost)
+            {
+                _services.Logger.ConnectionLost(_channelAccountId, (long)lost.Lasted.TotalSeconds, lost.Count);
+            }
+
             bool connected = status == ZaloConnectionStatus.Connected;
             _wasDown |= !connected;
             while (_terminalReason is null && !ct.IsCancellationRequested)
@@ -612,4 +645,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             // Cancelled on stop.
         }
     }
+
+    private readonly record struct LostConnection(TimeSpan Lasted, int Count);
+
+    private readonly record struct StatusReport(ZaloConnectionStatus Status, LostConnection? Loss);
 }
