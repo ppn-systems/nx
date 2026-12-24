@@ -448,6 +448,31 @@ public sealed class RestoreEveryAccountShellTests
     }
 
     [SingleThreadFact]
+    public async Task ASignInOfAWaitingAccount_ClosesItsStoredSessionAtOnce()
+    {
+        _ = this.Add("a");
+        Stored b = this.Add("b").RequirePassword().Hold();
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Task restore = shell.RestoreLastSessionAsync();
+            await b.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
+            shell.ShowAddServerCommand.Execute(null);
+            b.Answer();
+            await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+            Assert.Equal(0, b.Probe.Disposals);
+            ConnectedSessionProbe signedIn = Probe(b.ScopeKey);
+            _ = signedIn.Session.IsPasswordChangeRequired.Returns(true);
+
+            // Its own password screen stays up, so nothing else would come to close the stored one.
+            await this.SignInAsync(shell, signedIn).ConfigureAwait(true);
+
+            Assert.Equal(1, b.Probe.Disposals);
+            Assert.Equal(0, signedIn.Disposals);
+        }
+    }
+
+    [SingleThreadFact]
     public async Task ASignInElsewhere_SetsTheWaitingAccountAside_WithoutSigningItOut()
     {
         _ = this.Add("a");
