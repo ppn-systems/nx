@@ -44,7 +44,7 @@ public sealed class RoomListMuteTests
 
         public bool ExpireMutes(DateTimeOffset now) => ((IRoomMuteStore)_cache).ExpireMutes(now);
 
-        public DateTimeOffset? NextMuteExpiry(DateTimeOffset now) => ((IRoomMuteStore)_cache).NextMuteExpiry(now);
+        public DateTimeOffset? NextMuteExpiry() => ((IRoomMuteStore)_cache).NextMuteExpiry();
     }
 
     private static CacheHandle Cache(params ConversationRoomItem[] rooms) => new(rooms);
@@ -153,7 +153,7 @@ public sealed class RoomListMuteTests
             Room(Guid.NewGuid()) with { IsMuted = false, MutedUntilUtc = s_now.AddMinutes(1) },
             Room(Guid.NewGuid()));
 
-        Assert.Equal(s_now.AddHours(1), cache.NextMuteExpiry(s_now));
-        Assert.Null(Cache(Room(Guid.NewGuid())).NextMuteExpiry(s_now));
+        Assert.Equal(s_now.AddHours(1), cache.NextMuteExpiry());
+        Assert.Null(Cache(Room(Guid.NewGuid())).NextMuteExpiry());
     }
 }

@@ -55,6 +55,25 @@ public sealed class DisappearingTimelineTests
     }
 
     [Fact]
+    public async Task AfterATickWithTwoEnds_TheTimerWaitsForTheSecond_AndNoneIsLeftAfterIt()
+    {
+        ChatMessageItem stays = Row(1);
+        Scene scene = await Scene.OpenAsync([stays, Row(2, endsAfter: 60), Row(3, endsAfter: 120)]).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+
+        await scene.AdvanceUntilAsync(61, () => scene.Shown().Length == 2).ConfigureAwait(true);
+
+        // One timer, at the longest wait of this check, not the one-second wait of an end already handled.
+        Assert.Equal(1, scene.Time.ShortTimers);
+        Assert.Equal(TimeSpan.FromSeconds(5), scene.Time.LastShortWait);
+
+        await scene.AdvanceUntilAsync(60, () => scene.Shown().Length == 1).ConfigureAwait(true);
+
+        Assert.Equal([stays.MessageId], scene.Held(s_first));
+        Assert.Equal(0, scene.Time.ShortTimers);
+    }
+
+    [Fact]
     public async Task LoadedRoomThatIsNotOpen_LosesTheRow_AndItsListPreview()
     {
         ChatMessageItem stays = Row(1) with { Body = "còn lại" };
@@ -511,6 +530,8 @@ public sealed class DisappearingTimelineTests
 
         public int ShortTimers => Volatile.Read(ref _short);
 
+        public TimeSpan LastShortWait { get; private set; }
+
         public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + this.Jump;
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
@@ -521,6 +542,7 @@ public sealed class DisappearingTimelineTests
                 return timer;
             }
 
+            this.LastShortWait = dueTime;
             _ = Interlocked.Increment(ref _short);
             return new Counted(timer, () => Interlocked.Decrement(ref _short));
         }
