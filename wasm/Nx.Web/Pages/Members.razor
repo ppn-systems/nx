@@ -39,6 +39,20 @@
                 <option value="Disabled">@L["Members_Status_Disabled"]</option>
             </select>
         </div>
+        <div class="field">
+            <label class="field__label visually-hidden" for="members-check">@L["Members_Check"]</label>
+            <select id="members-check" value="@AccountChecks.Value(_screen.AppliedCheck)" @onchange="OnCheck">
+                <option value="">@L["Members_CheckAll"]</option>
+                <option value="@AccountChecks.Value(AccountCheck.NotYetIn)">@L["Overview_NotYetIn"]</option>
+                <option value="@AccountChecks.Value(AccountCheck.Unseen30Days)">@L["Members_Check_Unseen30"]</option>
+                <option value="@AccountChecks.Value(AccountCheck.Unseen90Days)">@L["Members_Check_Unseen90"]</option>
+                <option value="@AccountChecks.Value(AccountCheck.RoleEnding)">@L["Members_Check_RoleEnding"]</option>
+                @if (_screen.CanCheckElevated)
+                {
+                    <option value="@AccountChecks.Value(AccountCheck.Elevated)">@L["Members_Check_Elevated"]</option>
+                }
+            </select>
+        </div>
     }
     @if (_screen.Bulk.CanSelect && _screen.Bulk.SelectableCount > 0)
     {
@@ -174,6 +188,8 @@
         _screen.Changed += OnRunChanged;
         _screen.Bulk.Runner.Changed += OnRunChanged;
         _screen.Import.Runner.Changed += OnRunChanged;
+        _screen.Check = AccountChecks.FromAddress(Nav.ToBaseRelativePath(Nav.Uri));
+        Nav.LocationChanged += OnLocationChanged;
         await _screen.LoadAsync();
     }
 
@@ -205,6 +221,22 @@
             "Disabled" => MemberStatus.Disabled,
             _ => null,
         };
+
+    // The address holds the choice: picking one navigates, and the location change applies it.
+    private void OnCheck(ChangeEventArgs e) => Nav.NavigateTo(AccountChecks.Address(AccountChecks.Parse(e.Value?.ToString())));
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        string relative = Nav.ToBaseRelativePath(e.Location);
+        if (AccountChecks.IsListAddress(relative))
+        {
+            _ = InvokeAsync(() =>
+            {
+                _screen.Check = AccountChecks.FromAddress(relative);
+                StateHasChanged();
+            });
+        }
+    }
 
     private bool HasMoreActions(MemberRow member)
         => _screen.CanAssignRoles || _screen.CanSeeDevices(member) || _screen.CanEdit(member) || _screen.CanExport(member) || _screen.CanLock(member) || _screen.CanErase(member);
@@ -239,6 +271,7 @@
     {
         if (disposing)
         {
+            Nav.LocationChanged -= OnLocationChanged;
             _screen.Changed -= OnRunChanged;
             _screen.Search.Dispose();
             _screen.Bulk.Runner.Changed -= OnRunChanged;

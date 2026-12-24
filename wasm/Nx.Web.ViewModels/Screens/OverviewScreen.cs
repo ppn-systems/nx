@@ -309,7 +309,7 @@ public sealed class OverviewScreen
             Count(static m => m.Status == MemberStatus.Active),
             Count(static m => m.Status == MemberStatus.Invited),
             Count(static m => m.Status == MemberStatus.Disabled),
-            Count(static m => m.Status != MemberStatus.Disabled && (m.LastSeenAtUnixMs <= 0 || m.MustChangePassword)),
+            Count(static m => AccountChecks.IsNotYetIn(m.Status, m.LastSeenAtUnixMs, m.MustChangePassword)),
             new OverviewCount(members.Sum(static m => m.ActiveSessionCount), capped)));
     }
 
