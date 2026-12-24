@@ -2292,6 +2292,9 @@
   <data name="SidebarSearchMessagesHeader" xml:space="preserve">
     <value>Tin nhắn</value>
   </data>
+  <data name="SidebarSearchCustomerNotSearched" xml:space="preserve">
+    <value>Không tìm được trong tin nhắn với khách hàng. Chỉ tìm theo tên và tiêu đề.</value>
+  </data>
   <data name="SidebarSearchNoMessages" xml:space="preserve">
     <value>Không tìm thấy tin nhắn nào</value>
   </data>
