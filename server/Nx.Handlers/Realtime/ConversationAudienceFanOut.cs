@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
@@ -101,6 +102,81 @@ internal sealed class ConversationAudienceFanOut
         return audiences;
     }
 
+    // To those who could see the conversation before its assignees were replaced and cannot now; managers always can. An
+    // audience that cannot be resolved tells nobody, so it is thrown to the caller instead of falling back. Returns
+    // whether the assignees moved on while the packet was being sent.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Per-recipient isolation: one failing connection must not skip the remaining recipients.")]
+    internal async Task<bool> SendRemovedAsync<TPacket>(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<Guid> replaced,
+        TPacket packet,
+        CancellationToken ct)
+        where TPacket : class, IPacket
+    {
+        Audience after = await _audienceResolver.ResolveAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        if (after.Visibility == VisibilityMode.All)
+        {
+            return false;
+        }
+
+        // With no assignee before, only AssignedAndUnassigned showed it to anybody: to everybody.
+        IEnumerable<Guid> before = replaced.Count > 0
+            ? replaced.Distinct()
+            : after.Visibility == VisibilityMode.AssignedAndUnassigned
+                ? _registry.ListOpenSessions()
+                    .Where(session => session.OrganizationId == organizationId)
+                    .Select(static session => session.MemberId.Value)
+                    .Distinct()
+                : [];
+
+        bool sent = false;
+        foreach (Guid member in before)
+        {
+            if (VisibilityPolicy.CanSee(after.Visibility, false, after.AssigneeMemberIds, member))
+            {
+                continue;
+            }
+
+            IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, new MemberId(member));
+            for (int i = 0; i < connections.Count; i++)
+            {
+                if (!this.ReadsWithoutAssigning(connections[i]))
+                {
+                    continue;
+                }
+
+                sent = true;
+                try
+                {
+                    await connections[i].SendAsync(packet, true, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    _failures.Report(RealtimeOperation.ConversationRemoved, organizationId, ex);
+                }
+            }
+        }
+
+        if (!sent)
+        {
+            return false;
+        }
+
+        Audience now = await _audienceResolver.ResolveAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        return !now.AssigneeMemberIds.ToHashSet().SetEquals(after.AssigneeMemberIds);
+    }
+
+    private bool ReadsWithoutAssigning(IConnection connection)
+        => !connection.IsDisposed
+            && _registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
+            && principal is not null
+            && principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead)
+            && !principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+
     // Per-connection visibility filtering: previews never reach agents outside the inbox visibility mode.
     [SuppressMessage(
         "Design",
@@ -136,11 +212,7 @@ internal sealed class ConversationAudienceFanOut
             for (int j = 0; j < connections.Count; j++)
             {
                 IConnection connection = connections[j];
-                if (connection.IsDisposed
-                    || !_registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
-                    || principal is null
-                    || !principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead)
-                    || principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+                if (!this.ReadsWithoutAssigning(connection))
                 {
                     // Managers already received the packet through their group.
                     continue;

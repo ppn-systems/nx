@@ -72,6 +72,12 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         }
 
         await this.PublishMessageAndSummaryAsync(organizationId, result, ct).ConfigureAwait(false);
+        if (result.ClearedAssignees is { Count: > 0 } cleared)
+        {
+            // After routing, which can have given the conversation straight back.
+            await this.PublishRemovalAsync(organizationId, result.ConversationId, cleared, ct).ConfigureAwait(false);
+        }
+
         if (result.ContactChanged)
         {
             await this.PublishContactAsync(organizationId, result, ct).ConfigureAwait(false);
@@ -155,6 +161,24 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         {
             _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "publish");
             return null;
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    private async Task PublishRemovalAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<Guid> cleared, CancellationToken ct)
+    {
+        try
+        {
+            await ConversationRemovalPublishing
+                .PublishAsync(_conversations, _realtime, organizationId, conversationId, cleared, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.InboundFanOutFailed(ex, organizationId.Value, conversationId, "removal");
         }
     }
 

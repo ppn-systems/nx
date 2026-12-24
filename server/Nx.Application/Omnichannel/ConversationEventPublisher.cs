@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -61,6 +62,31 @@ public sealed class ConversationEventPublisher
         try
         {
             await ConversationSummaryPublishing.PublishChangedAsync(_conversations, _realtime, organizationId, conversationId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.RealtimePublishFailed(ex, organizationId.Value, conversationId);
+        }
+    }
+
+    /// <summary>
+    /// Tells the members who lost the conversation when its assignees were replaced; failures are logged, never thrown.
+    /// </summary>
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    public async Task PublishConversationRemovedAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<Guid> replacedAssigneeMemberIds,
+        CancellationToken ct)
+    {
+        try
+        {
+            await ConversationRemovalPublishing
+                .PublishAsync(_conversations, _realtime, organizationId, conversationId, replacedAssigneeMemberIds, ct)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

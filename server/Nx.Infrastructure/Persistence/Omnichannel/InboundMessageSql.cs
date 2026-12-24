@@ -88,7 +88,7 @@ internal static class InboundMessageSql
 
     // The conversation is locked before its contact is written: the lock order of a contact merge.
     internal const string LockConversationByThread = """
-        SELECT id, last_seq, kind, contact_id
+        SELECT id, last_seq, kind, contact_id, assignee_member_ids
         FROM omni_conversation
         WHERE organization_id = $1 AND channel_account_id = $2 AND provider_thread_id = $3
         FOR UPDATE;

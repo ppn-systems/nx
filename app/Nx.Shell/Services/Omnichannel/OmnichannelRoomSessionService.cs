@@ -62,6 +62,7 @@ internal sealed class OmnichannelRoomSessionService(
     {
         try
         {
+            long askedAt = channelRooms.RemovalMark;
             SyncConversationsOutcome outcome = await conversations
                 .SyncConversationsAsync(ConversationSyncLimit, ct)
                 .ConfigureAwait(false);
@@ -118,7 +119,7 @@ internal sealed class OmnichannelRoomSessionService(
                     listed.Add(room);
                 }
 
-                rooms.AddRange(channelRooms.Replace(listed, full ? this.CarryOver(known.Values, listed) : []));
+                rooms.AddRange(channelRooms.Replace(listed, full ? this.CarryOver(known.Values, listed) : [], askedAt));
 
                 List<(Guid RoomId, long LastModSeq)> changes = new(outcome.Conversations.Count);
                 for (int i = 0; i < outcome.Conversations.Count; i++)
@@ -166,6 +167,39 @@ internal sealed class OmnichannelRoomSessionService(
         }
 
         return missing;
+    }
+
+    /// <summary>
+    /// The server says the member can no longer see the conversation: it goes as a gone one does. Nothing happens for a
+    /// conversation that is not held.
+    /// </summary>
+    public async Task DropRemovedAsync(Guid roomId)
+    {
+        if (!channelRooms.Take(roomId))
+        {
+            return;
+        }
+
+        // Asked of the store before anything of a later push, so that a conversation given back at once stays.
+        Task removal = this.RemoveStoredAsync(roomId);
+        if (!state.IsDisposed)
+        {
+            this.ConversationGone?.Invoke(roomId);
+        }
+
+        await removal.ConfigureAwait(false);
+    }
+
+    private async Task RemoveStoredAsync(Guid roomId)
+    {
+        try
+        {
+            await store.RemoveRoomAsync(roomId, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Best-effort cache write; the mark keeps what stayed on disk from being given back in this session.
+        }
     }
 
     // NotFound and Forbidden are the server's word that the conversation is not the member's any more.

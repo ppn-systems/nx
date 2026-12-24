@@ -502,7 +502,7 @@ public sealed class RoutingSweepSnapshotTests
         public Task<long?> MarkConversationReadAsync(OrganizationId organizationId, Guid conversationId, MemberId memberId, long upToSeq, CancellationToken ct = default)
             => _inner.MarkConversationReadAsync(organizationId, conversationId, memberId, upToSeq, ct);
 
-        public Task<bool> SetConversationAssigneesAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<Guid> assigneeMemberIds, MemberId actingMemberId, CancellationToken ct = default)
+        public Task<IReadOnlyList<Guid>?> SetConversationAssigneesAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<Guid> assigneeMemberIds, MemberId actingMemberId, CancellationToken ct = default)
             => _inner.SetConversationAssigneesAsync(organizationId, conversationId, assigneeMemberIds, actingMemberId, ct);
     }
 

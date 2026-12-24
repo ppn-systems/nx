@@ -324,9 +324,10 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
                 {
                     this.Results.Clear();
                     this.CanLoadMore = false;
-                    this.HasNoResults = false;
                 }
 
+                // Pages that found nothing said so; beside the error line that would be a second answer.
+                this.HasNoResults = false;
                 this.HasFailed = true;
                 return;
             }

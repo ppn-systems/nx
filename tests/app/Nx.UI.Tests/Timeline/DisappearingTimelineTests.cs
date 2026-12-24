@@ -308,6 +308,30 @@ public sealed class DisappearingTimelineTests
         Assert.True(search.HasFailed);
     }
 
+    // The hits shown end while the next page is asked for, and that page fails: the error is the only answer.
+    [Fact]
+    public async Task SearchResultsAllEndedWhileTheNextPageFails_SayOnlyThatItFailed()
+    {
+        Scene scene = await Scene.OpenAsync([Row(100)]).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        ChatMessageItem[] page = [.. Enumerable.Range(1, RoomInChatSearchViewModel.PageSize).Select(i => Row(i, endsAfter: 60) with { Body = "báo cáo" })];
+        TaskCompletionSource<MessageSearchPage> next = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = scene.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, page)), next.Task);
+        RoomInChatSearchViewModel search = scene.Vm.MessageTimeline.InChatSearch;
+        search.Query = "báo cáo";
+        await search.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Task loading = search.LoadMoreCommand.ExecuteAsync(null);
+        await scene.AdvanceUntilAsync(61, () => search.Results.Count == 0).ConfigureAwait(true);
+        Assert.True(search.HasNoResults);
+
+        next.SetResult(new MessageSearchPage(OpStatus.Fault, []));
+        await loading.ConfigureAwait(true);
+
+        Assert.True(search.HasFailed);
+        Assert.False(search.HasNoResults);
+    }
+
     [Fact]
     public async Task FileOfAnEndedMessage_IsNeitherOpenedNorSaved_ByACommandStillHeld()
     {

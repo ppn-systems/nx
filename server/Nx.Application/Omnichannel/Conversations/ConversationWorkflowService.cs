@@ -106,15 +106,22 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
             ids.Add(active[i].Value);
         }
 
-        bool updated = await _conversations
+        IReadOnlyList<Guid>? replaced = await _conversations
             .SetConversationAssigneesAsync(context.OrganizationId, conversationId, ids, context.MemberId, ct)
             .ConfigureAwait(false);
-        if (!updated)
+        if (replaced is null)
         {
             return OpStatus.NotFound;
         }
 
         await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+
+        // Without a change of assignees nobody lost it, and the event would only say that it is active.
+        if (!new HashSet<Guid>(replaced).SetEquals(ids))
+        {
+            await _publisher.PublishConversationRemovedAsync(context.OrganizationId, conversationId, replaced, ct).ConfigureAwait(false);
+        }
+
         return OpStatus.Ok;
     }
 

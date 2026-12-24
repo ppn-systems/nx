@@ -240,6 +240,46 @@ public sealed class InboundMessageFanOutTests
         Assert.True(calls >= 8, $"expected the full fan-out to run, saw {calls} port calls.");
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task ClearedAssignees_TellsThoseWhoLostIt_AndPublishesAgainWhenTheAssigneesMovedMeanwhile(bool moved, int summaries)
+    {
+        Guid replaced = Guid.CreateVersion7();
+        ApplyInboundResult result = this.Arrange(contactChanged: false) with { ClearedAssignees = [replaced] };
+        _ = this._realtime.PublishConversationRemovedAsync(default, default, default!, default).ReturnsForAnyArgs(moved);
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await this._realtime.Received(1)
+            .PublishConversationRemovedAsync(this._organization, this._conversationId, Arg.Is<IReadOnlyList<Guid>>(x => x.Count == 1 && x[0] == replaced), Arg.Any<CancellationToken>())
+            .ConfigureAwait(true);
+        await this._realtime.Received(summaries - 1).PublishConversationChangedAsync(this._organization, Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task NothingCleared_TellsNobodyThatItLeft()
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: false);
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await this._realtime.DidNotReceiveWithAnyArgs().PublishConversationRemovedAsync(default, default, default!, default).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ClearedAssignees_TheRemovalFails_TheContactIsStillPublished()
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: true) with { ClearedAssignees = [Guid.CreateVersion7()] };
+        _ = this._realtime.PublishConversationRemovedAsync(default, default, default!, default).ThrowsAsyncForAnyArgs(new InvalidOperationException(SecretText));
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        await this.Contacts.Received(1).PublishChannelContactChangedAsync(this._organization, Arg.Any<ContactProfile>(), Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal("Stage=removal", this.StageOf(Assert.Single(this._logger.Entries)));
+    }
+
     [Fact]
     public void Constructor_NullRequiredPort_Throws()
     {

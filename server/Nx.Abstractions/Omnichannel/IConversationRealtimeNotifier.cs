@@ -23,6 +23,18 @@ public interface IConversationRealtimeNotifier
     Task PublishConversationChangedAsync(OrganizationId organizationId, ConversationSummary conversation, CancellationToken ct = default);
 
     /// <summary>
+    /// Tells the members who could see the conversation before its assignees were replaced and cannot now that it is
+    /// theirs no longer, by id only. <paramref name="replacedAssigneeMemberIds"/> are the assignees the change replaced.
+    /// Returns <see langword="true"/> when the assignees changed again while this was being sent: the event can then
+    /// have reached a member after the change that gave the conversation back, and the caller publishes it once more.
+    /// </summary>
+    Task<bool> PublishConversationRemovedAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<Guid> replacedAssigneeMemberIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Publishes one customer message and then its conversation, resolving the audience once for both. Either part is
     /// skipped when <see langword="null"/>; a failure of one does not stop the other. Both must belong to the same
     /// conversation and have been read after the change committed.

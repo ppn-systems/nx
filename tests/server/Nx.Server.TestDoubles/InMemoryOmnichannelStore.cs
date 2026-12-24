@@ -1616,7 +1616,7 @@ public sealed class InMemoryOmnichannelStore :
     /// <summary>The acting member the last <see cref="SetConversationAssigneesAsync"/> call was given.</summary>
     public MemberId? LastAssigningMemberId { get; private set; }
 
-    public Task<bool> SetConversationAssigneesAsync(
+    public Task<IReadOnlyList<Guid>?> SetConversationAssigneesAsync(
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
@@ -1629,7 +1629,7 @@ public sealed class InMemoryOmnichannelStore :
             this.LastAssigningMemberId = actingMemberId;
             if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation))
             {
-                return Task.FromResult(false);
+                return Task.FromResult<IReadOnlyList<Guid>?>(null);
             }
 
             _conversations[(organizationId, conversationId)] = conversation with
@@ -1637,7 +1637,7 @@ public sealed class InMemoryOmnichannelStore :
                 AssigneeMemberIds = [.. assigneeMemberIds],
                 PreviousAssigneeMemberIds = conversation.AssigneeMemberIds.Count > 0 ? conversation.AssigneeMemberIds : conversation.PreviousAssigneeMemberIds,
             };
-            return Task.FromResult(true);
+            return Task.FromResult<IReadOnlyList<Guid>?>([.. conversation.AssigneeMemberIds]);
         }
     }
 

@@ -395,6 +395,110 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Theory]
+    [InlineData(VisibilityMode.All)]
+    [InlineData(VisibilityMode.AssignedAndUnassigned)]
+    [InlineData(VisibilityMode.AssignedOnly)]
+    public async Task AssigneeChange_TellsOnlyThoseWhoLoseTheConversationThatItLeft(VisibilityMode mode)
+    {
+        SocketSession owner = this.CreateClient();
+        SocketSession agent1 = this.CreateClient();
+        SocketSession agent2 = this.CreateClient();
+        SocketSession plain = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "route-a", "owner@route-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent1, "route-a", "agent1@route-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
+            await SignInAsync(plain, "route-a", "plain@route-a.vn").ConfigureAwait(true);
+
+            WireOmni.Routing.RoutingSettingsWire settings = new()
+            {
+                ChannelAccountId = _accountId,
+                Mode = RoutingMode.Manual,
+                Visibility = mode,
+                OnlinePolicy = OnlinePolicy.IgnoreOnline,
+                OffHoursPolicy = OffHoursPolicy.AssignAnyway,
+            };
+            using MutationResult saved = await CallAsync<SetRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, saved.Status);
+            Guid conversationId = await this.IngestInboundAsync("thread-r", "r1", "Xin chào").ConfigureAwait(true);
+
+            SocketSession[] everyone = [owner, agent1, agent2, plain];
+            using ConversationPushes ownerPushes = new(owner, conversationId);
+            using ConversationPushes agent1Pushes = new(agent1, conversationId);
+            using ConversationPushes agent2Pushes = new(agent2, conversationId);
+            using ConversationPushes plainPushes = new(plain, conversationId);
+            ConversationPushes[] pushes = [ownerPushes, agent1Pushes, agent2Pushes, plainPushes];
+
+            // What the inbound message itself pushed is not part of the check.
+            await PassAllAsync(everyone).ConfigureAwait(true);
+            foreach (ConversationPushes item in pushes)
+            {
+                _ = item.Take();
+            }
+
+            // Unassigned to agent 1: only an unassigned-queue reader other than agent 1 loses it.
+            await AssignAsync(owner, everyone, conversationId, _agent1.Value).ConfigureAwait(true);
+            string agent2Gets = mode == VisibilityMode.All ? "change" : mode == VisibilityMode.AssignedAndUnassigned ? "removal" : "";
+            AssertPushes(pushes, ["change", "change", agent2Gets, ""]);
+
+            // Agent 1 to agent 2: agent 1 loses it wherever assignment decides who sees it.
+            await AssignAsync(owner, everyone, conversationId, _agent2.Value).ConfigureAwait(true);
+            AssertPushes(pushes, mode == VisibilityMode.All
+                ? ["change", "change", "change", ""]
+                : ["change", "removal", "change", ""]);
+
+            // The same assignees again and an ordinary message tell nobody that it left.
+            await AssignAsync(owner, everyone, conversationId, _agent2.Value).ConfigureAwait(true);
+            _ = await this.IngestInboundAsync("thread-r", "r2", "Còn ai không").ConfigureAwait(true);
+            await PassAllAsync(everyone).ConfigureAwait(true);
+            foreach (ConversationPushes item in pushes)
+            {
+                Assert.True(item.Take() is "change" or "", "nobody loses the conversation when its assignees do not change");
+            }
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await agent1.DisposeAsync().ConfigureAwait(true);
+            await agent2.DisposeAsync().ConfigureAwait(true);
+            await plain.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private static async Task AssignAsync(SocketSession manager, SocketSession[] everyone, Guid conversationId, Guid assignee)
+    {
+        await PassAllAsync(everyone).ConfigureAwait(false);
+        using MutationResult result = await CallAsync<SetConversationAssignees, MutationResult>(manager, p =>
+        {
+            p.ConversationId = conversationId;
+            p.AssigneeMemberIds = [assignee];
+        }).ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, result.Status);
+        await PassAllAsync(everyone).ConfigureAwait(false);
+    }
+
+    private static async Task PassAllAsync(SocketSession[] sessions)
+    {
+        foreach (SocketSession session in sessions)
+        {
+            await SocketFence.PassAsync(session).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Checks what each client got since the last check: a change, a removal, or neither.</summary>
+    private static void AssertPushes(ConversationPushes[] pushes, string[] expected)
+    {
+        List<string> actual = [];
+        foreach (ConversationPushes item in pushes)
+        {
+            actual.Add(item.Take());
+        }
+
+        Assert.Equal(expected, actual);
+    }
+
     private AgentAvailability AgentAvailabilityOf(MemberId member)
         => _routingStore!.GetAvailabilityAsync(_organization, member).GetAwaiter().GetResult();
 
@@ -544,6 +648,52 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
+    }
+
+    /// <summary>Records which of the two conversation pushes one client got for one conversation.</summary>
+    private sealed class ConversationPushes : IDisposable
+    {
+        private readonly IDisposable _changes;
+        private readonly IDisposable _removals;
+        private int _changed;
+        private int _removed;
+
+        public ConversationPushes(SocketSession session, Guid conversationId)
+        {
+            _changes = session.Subscribe<ConversationChangedEvent>(e =>
+            {
+                if (e.Conversation.ConversationId == conversationId)
+                {
+                    _ = Interlocked.Increment(ref _changed);
+                }
+            });
+            _removals = session.Conversations.SubscribeConversationRemovals(id =>
+            {
+                if (id == conversationId)
+                {
+                    _ = Interlocked.Increment(ref _removed);
+                }
+            });
+        }
+
+        /// <summary>What arrived since the last call: "change", "removal", "both" or nothing.</summary>
+        public string Take()
+        {
+            bool changed = Interlocked.Exchange(ref _changed, 0) > 0;
+            bool removed = Interlocked.Exchange(ref _removed, 0) > 0;
+            if (changed && removed)
+            {
+                return "both";
+            }
+
+            return changed ? "change" : removed ? "removal" : string.Empty;
+        }
+
+        public void Dispose()
+        {
+            _changes.Dispose();
+            _removals.Dispose();
+        }
     }
 
     private sealed class AlwaysOnlinePresence : IAgentPresence

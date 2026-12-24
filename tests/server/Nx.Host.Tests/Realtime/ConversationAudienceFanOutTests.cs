@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Omnichannel;
 using Nalix.Codec.Pooling;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Domain.Identifiers;
@@ -104,5 +105,70 @@ public sealed class ConversationAudienceFanOutTests
         _ = Assert.Single(agentConnection.Received);
         Assert.Empty(noReadConnection.Received);
         Assert.Empty(foreignAgent.Received);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Removal_ReportsWhetherTheAssigneesMovedWhileItWasSent(bool moved)
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId agent = RealtimeIds.NewMember();
+        TestConnection connection = _kit.Connect(organization, agent, Permissions.OmnichannelConversationRead);
+        IAudienceResolver resolver = Substitute.For<IAudienceResolver>();
+        Audience sent = new(VisibilityMode.AssignedOnly, new List<Guid> { Guid.NewGuid() });
+        Audience later = moved ? new(VisibilityMode.AssignedOnly, new List<Guid> { agent.Value }) : sent;
+        _ = resolver.ResolveAsync(default, default, default).ReturnsForAnyArgs(sent, later);
+        ConversationRealtimeNotifier notifier = new(this.Create(resolver), RealtimeFailureLog.Disabled);
+
+        bool again = await notifier.PublishConversationRemovedAsync(organization, Guid.NewGuid(), [agent.Value], CancellationToken.None);
+
+        Assert.Equal(moved, again);
+        Assert.Equal([ConversationRemovedEvent.StaticOpCode], connection.OpCodes);
+    }
+
+    [Fact]
+    public async Task Removal_ToAMemberGivenBackBeforeTheSend_IsNotSent()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId agent = RealtimeIds.NewMember();
+        TestConnection connection = _kit.Connect(organization, agent, Permissions.OmnichannelConversationRead);
+        IAudienceResolver resolver = Substitute.For<IAudienceResolver>();
+        _ = resolver.ResolveAsync(default, default, default).ReturnsForAnyArgs(new Audience(VisibilityMode.AssignedOnly, new List<Guid> { agent.Value }));
+        ConversationRealtimeNotifier notifier = new(this.Create(resolver), RealtimeFailureLog.Disabled);
+
+        Assert.False(await notifier.PublishConversationRemovedAsync(organization, Guid.NewGuid(), [agent.Value], CancellationToken.None));
+        Assert.Empty(connection.Received);
+    }
+
+    [Fact]
+    public async Task Removal_UnderTheUnassignedQueue_StaysInsideTheOrganization()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        OrganizationId other = RealtimeIds.NewOrganization();
+        TestConnection loses = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        TestConnection foreign = _kit.Connect(other, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        IAudienceResolver resolver = Substitute.For<IAudienceResolver>();
+        _ = resolver.ResolveAsync(default, default, default).ReturnsForAnyArgs(new Audience(VisibilityMode.AssignedAndUnassigned, new List<Guid> { Guid.NewGuid() }));
+        ConversationRealtimeNotifier notifier = new(this.Create(resolver), RealtimeFailureLog.Disabled);
+
+        _ = await notifier.PublishConversationRemovedAsync(organization, Guid.NewGuid(), [], CancellationToken.None);
+
+        _ = Assert.Single(loses.Received);
+        Assert.Empty(foreign.Received);
+    }
+
+    [Fact]
+    public async Task Removal_TheAudienceCannotBeRead_SendsNothingAndDoesNotThrow()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId agent = RealtimeIds.NewMember();
+        TestConnection connection = _kit.Connect(organization, agent, Permissions.OmnichannelConversationRead);
+        IAudienceResolver resolver = Substitute.For<IAudienceResolver>();
+        _ = resolver.ResolveAsync(default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+        ConversationRealtimeNotifier notifier = new(this.Create(resolver), RealtimeFailureLog.Disabled);
+
+        Assert.False(await notifier.PublishConversationRemovedAsync(organization, Guid.NewGuid(), [agent.Value], CancellationToken.None));
+        Assert.Empty(connection.Received);
     }
 }

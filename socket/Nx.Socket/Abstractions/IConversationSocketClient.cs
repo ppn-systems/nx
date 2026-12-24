@@ -35,6 +35,9 @@ public interface IConversationSocketClient
     /// <summary>Subscribes to live omnichannel conversation change pushes.</summary>
     IDisposable SubscribeConversationChanges(Action<ConversationSnapshot> callback);
 
+    /// <summary>Subscribes to the ids of conversations the member could see and no longer can.</summary>
+    IDisposable SubscribeConversationRemovals(Action<Guid> callback);
+
     /// <summary>Subscribes to live conversation marker (pin, mute, manual-unread) pushes.</summary>
     IDisposable SubscribeConversationMarkerChanges(Action<ConversationMarkerSnapshot> callback);
 }

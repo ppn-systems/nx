@@ -971,7 +971,7 @@ public sealed class CustomerAccessTests
         _ = rooms.Push(s_customer, _ => CachedCustomer(), 0);
 
         Assert.False(rooms.Contains(s_customer));
-        Assert.Empty(rooms.Replace([CachedCustomer()], []));
+        Assert.Empty(rooms.Replace([CachedCustomer()], [], rooms.RemovalMark));
 
         rooms.Open();
         _ = rooms.Restore(CachedCustomer());
@@ -985,6 +985,242 @@ public sealed class CustomerAccessTests
             new OutgoingMessage(roomId, id, "chưa gửi"),
             new ChatMessageItem { MessageId = id, ClientMessageId = id, RoomId = roomId, Body = "chưa gửi", SenderName = "Tôi", SenderId = SessionHarness.Me, RoomSeq = 0 },
             1);
+    }
+
+    [Fact]
+    public async Task ARemovedConversation_TheStoreTakesNothingBack_GivesNoKeptMessage_AndKeepsTheQuoteOfItsDraft()
+    {
+        LoggedWorkspaceStore inner = new();
+        CustomerStoreGate gate = new(inner, inner.ScopeKey, TimeProvider.System) { IsTaken = static id => id == s_customer };
+        QuoteReplyPreview quote = new(Guid.NewGuid(), "Khách", "trước");
+        Guid client = Guid.NewGuid();
+        ChatMessageItem row = new()
+        {
+            MessageId = client,
+            ClientMessageId = client,
+            RoomId = s_customer,
+            RoomSeq = 0,
+            SenderId = Guid.NewGuid(),
+            SenderName = "Tôi",
+            CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            Body = "chờ gửi",
+            DeliveryState = MessageDeliveryState.NotConfirmed,
+            IsKept = true,
+        };
+        await inner.SaveKeptMessageAsync(new KeptMessage(new OutgoingMessage(s_customer, client, "chờ gửi"), row, 1)).ConfigureAwait(true);
+
+        await gate.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
+        await gate.SaveDraftAsync(s_customer, new RoomDraftState("nháp", quote, ComposerMode.PublicReply)).ConfigureAwait(true);
+
+        Assert.DoesNotContain(await inner.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+        Assert.Empty(await gate.LoadKeptMessagesAsync().ConfigureAwait(true));
+        Assert.Equal(quote, (await inner.LoadDraftsAsync().ConfigureAwait(true))[s_customer].QuoteReply);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConversationRemoved_WhileOpen_LeavesTheListTheStoreAndTheScreen_AndKeepsTheDraft(bool compact)
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenAsync(h, compact).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+                Assert.NotEmpty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+                vm.MessageComposer.ComposerText = "đang soạn";
+                List<Guid> gone = [];
+                h.Session.OmnichannelConversationGone += gone.Add;
+
+                h.PushConversationRemoved(s_customer);
+                h.PushConversationRemoved(s_customer);
+
+                Assert.Equal([s_customer], gone);
+                Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
+                Assert.Empty(vm.ConversationList.Conversations);
+                Assert.Empty(vm.MessageTimeline.TimelineEntries);
+                Assert.True(vm.RemovedRoomNotice.IsVisible);
+                Assert.DoesNotContain(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+                Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+
+                h.PushConversation(ChannelSnapshots.Conv(s_customer));
+
+                Assert.Equal([s_customer], vm.ConversationList.Conversations.Select(static c => c.RoomId));
+                Assert.Contains(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+                await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+                Assert.Equal("đang soạn", vm.MessageComposer.ComposerText);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ConversationRemoved_WhileNotOpen_LeavesTheListAndTheStore_WithoutANotice()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenAsync(h, compact: false).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
+                Assert.NotEqual(s_customer, vm.Room.ActiveRoomId);
+
+                h.PushConversationRemoved(s_customer);
+
+                Assert.False(vm.RemovedRoomNotice.IsVisible);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                Assert.Empty(vm.ConversationList.Conversations);
+                Assert.DoesNotContain(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ConversationRemoved_ForOneNotHeld_DoesNothing()
+    {
+        Guid unknown = Guid.Parse("01930000-0000-7000-8000-00000000c009");
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            // A row of the store that the session does not hold.
+            await store.UpsertRoomAsync(CachedCustomer() with { RoomId = unknown }).ConfigureAwait(true);
+            List<Guid> gone = [];
+            h.Session.OmnichannelConversationGone += gone.Add;
+
+            h.PushConversationRemoved(unknown);
+
+            Assert.Empty(gone);
+            Assert.Equal(0, store.RemoveRoomCalls);
+        }
+    }
+
+    [Fact]
+    public async Task ConversationRemoved_WhenTheStoreCannotRemoveIt_GivesTheCachedCopyBackToNobody()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
+            _ = await h.Session.LoadMessagesAsync(s_customer).ConfigureAwait(true);
+            store.ThrowOnRemoveRoom = true;
+            List<Guid> gone = [];
+            h.Session.OmnichannelConversationGone += gone.Add;
+
+            h.PushConversationRemoved(s_customer);
+
+            Assert.Equal([s_customer], gone);
+            Assert.DoesNotContain(await h.Session.LoadCachedRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+            Assert.Empty(await h.Session.LoadMessagesAsync(s_customer).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task ARemovedConversation_ThatALaterListHoldsAgain_IsKeptOnTheDeviceAgain()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            h.PushConversationRemoved(s_customer);
+
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+
+            Assert.Contains(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+            Assert.NotEmpty(await h.Session.LoadMessagesAsync(s_customer).ConfigureAwait(true));
+            Assert.NotEmpty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task ConversationRemoved_WhileItsMessagesLoad_PutsNothingBack()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        TaskCompletionSource<SyncConversationOutcome> load = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.ChannelMessages.SyncConversationAsync(s_customer, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(load.Task);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            Task<IReadOnlyList<ChatMessageItem>> loading = h.Session.LoadMessagesAsync(s_customer);
+
+            h.PushConversationRemoved(s_customer);
+            h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 2));
+            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, s_customer, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
+
+            Assert.Empty(await loading.WaitAsync(s_wait).ConfigureAwait(true));
+            Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+            Assert.DoesNotContain(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+        }
+    }
+
+    [Fact]
+    public async Task ConversationRemoved_WhileASendIsUnderWay_PutsNothingBack()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        TaskCompletionSource<SendChannelMessageOutcome> send = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Socket.ChannelMessages.SendChannelMessageAsync(default, default, default!, default, default!, default).ReturnsForAnyArgs(send.Task);
+        await using (h.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = await OpenCustomerAsync(h).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                vm.MessageComposer.ComposerText = "trả lời";
+                Task sending = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+
+                h.PushConversationRemoved(s_customer);
+                send.SetResult(new SendChannelMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 2, 1_700_000_000_000, false));
+                await sending.WaitAsync(s_wait).ConfigureAwait(true);
+
+                Assert.Empty(vm.MessageTimeline.TimelineEntries);
+                Assert.Empty(vm.ConversationList.Conversations);
+                Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+                Assert.Empty(await store.LoadKeptMessagesAsync().ConfigureAwait(true));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ConversationRemoved_WhileTheListIsAskedFor_StaysAwayUntilALaterListHoldsIt()
+    {
+        LoggedWorkspaceStore store = new();
+        SessionHarness h = Harness(store);
+        TaskCompletionSource<SyncConversationsOutcome> list = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+            _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(list.Task);
+            Task<IReadOnlyList<ConversationRoomItem>> loading = h.Session.LoadRoomsAsync();
+
+            h.PushConversationRemoved(s_customer);
+            list.SetResult(new SyncConversationsOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_customer)]));
+
+            Assert.DoesNotContain(await loading.WaitAsync(s_wait).ConfigureAwait(true), r => r.RoomId == s_customer);
+            Assert.DoesNotContain(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+
+            // Given back while this device was not told: the next list asked for holds it.
+            Assert.Contains(await h.Session.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_customer);
+        }
+    }
+
+    [Fact]
+    public void ARemovedConversation_IsNotCarriedPastAFullListPage()
+    {
+        ChannelRoomStore rooms = new(new InMemoryLocalWorkspaceStore("0123456789abcdef"));
+        _ = rooms.Take(s_customer);
+
+        Assert.Empty(rooms.Replace([], [CachedCustomer()], rooms.RemovalMark));
     }
 
     private static ConversationRoomItem CachedCustomer()

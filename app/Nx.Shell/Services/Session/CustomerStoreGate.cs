@@ -25,6 +25,9 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
 
     public bool IsWithheld => _withheld;
 
+    /// <summary>Whether one conversation was taken away from the member; set by the owner of the rooms.</summary>
+    public Func<Guid, bool> IsTaken { get; set; } = static _ => false;
+
     public string ScopeKey => _inner.ScopeKey;
 
     public void Withhold(IEnumerable<Guid> roomIds)
@@ -77,7 +80,9 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
     public IRoomListReplacement BeginRoomListReplacement() => new Replacement(_inner.BeginRoomListReplacement(), this);
 
     public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
-        => _withheld && room.Section == WorkspaceSection.Omnichannel ? Task.CompletedTask : _inner.UpsertRoomAsync(room, ct);
+        => this.IsTaken(room.RoomId) || (_withheld && room.Section == WorkspaceSection.Omnichannel)
+            ? Task.CompletedTask
+            : _inner.UpsertRoomAsync(room, ct);
 
     public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => _inner.RemoveRoomAsync(roomId, ct);
 
@@ -126,12 +131,12 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
     public Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default) => _inner.LoadDraftsAsync(ct);
 
     public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
-        => _inner.SaveDraftAsync(roomId, draft is not null && this.Holds(roomId) ? draft with { QuoteReply = null } : draft, ct);
+        => _inner.SaveDraftAsync(roomId, draft is not null && _withheld && _rooms.ContainsKey(roomId) ? draft with { QuoteReply = null } : draft, ct);
 
     public async Task<IReadOnlyList<KeptMessage>> LoadKeptMessagesAsync(CancellationToken ct = default)
     {
         IReadOnlyList<KeptMessage> kept = await _inner.LoadKeptMessagesAsync(ct).ConfigureAwait(false);
-        return _withheld ? [.. kept.Where(k => !this.Holds(k.Message.RoomId))] : kept;
+        return [.. kept.Where(k => !this.Holds(k.Message.RoomId))];
     }
 
     public Task SaveKeptMessageAsync(KeptMessage kept, CancellationToken ct = default)
@@ -145,7 +150,7 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
 
     public ValueTask DisposeAsync() => _inner.DisposeAsync();
 
-    private bool Holds(Guid roomId) => _withheld && _rooms.ContainsKey(roomId);
+    private bool Holds(Guid roomId) => this.IsTaken(roomId) || (_withheld && _rooms.ContainsKey(roomId));
 
     private void Note(IEnumerable<Guid> roomIds)
     {
@@ -156,7 +161,7 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
     }
 
     private IReadOnlyList<ConversationRoomItem> Allowed(IReadOnlyList<ConversationRoomItem> rooms)
-        => _withheld ? [.. rooms.Where(static r => r.Section != WorkspaceSection.Omnichannel)] : rooms;
+        => [.. rooms.Where(r => !this.IsTaken(r.RoomId) && (!_withheld || r.Section != WorkspaceSection.Omnichannel))];
 
     private async Task<bool> RemoveAsync(Guid roomId, RoomDraftState? draft)
     {
