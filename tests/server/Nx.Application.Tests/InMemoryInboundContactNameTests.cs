@@ -64,9 +64,11 @@ public sealed class InMemoryInboundContactNameTests
     [Fact]
     public async Task MergedContactWithoutAnyName_TakesTheCustomersName()
     {
-        ApplyInboundResult group = await this.ReceiveAsync(_zalo, "g-1", name: "", kind: ChannelConversationKind.Group).ConfigureAwait(true);
+        ApplyInboundResult zalo = await this.ReceiveAsync(_zalo, ZaloThread, "Lan Zalo").ConfigureAwait(true);
         ApplyInboundResult messenger = await this.ReceiveAsync(_messenger, MessengerThread, name: "").ConfigureAwait(true);
-        await this.MergeAsync(target: group, source: messenger).ConfigureAwait(true);
+        await this.MergeAsync(target: zalo, source: messenger).ConfigureAwait(true);
+        _store.SeedConversation((await _store.GetConversationAsync(_organization, zalo.ConversationId).ConfigureAwait(true))!, string.Empty);
+        Assert.Equal(string.Empty, await this.NameAsync(messenger).ConfigureAwait(true));
 
         _ = await this.ReceiveAsync(_messenger, MessengerThread, "Lan").ConfigureAwait(true);
 
@@ -98,6 +100,21 @@ public sealed class InMemoryInboundContactNameTests
         _ = await this.ReceiveAsync(_messenger, MessengerThread, "Lan").ConfigureAwait(true);
 
         Assert.Equal("Chị Lan", await this.NameAsync(first).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ClearedTypedName_WithoutAProviderName_StaysOnShow_UntilTheProviderNamesIt()
+    {
+        ApplyInboundResult first = await this.ReceiveAsync(_zalo, "g-1", name: "", kind: ChannelConversationKind.Group).ConfigureAwait(true);
+        Guid contact = await this.ContactOfAsync(first).ConfigureAwait(true);
+        _ = await _query.UpdateContactAsync(_organization, contact, "Chị Lan", null, s_now).ConfigureAwait(true);
+        _ = await _query.UpdateContactAsync(_organization, contact, null, null, s_now).ConfigureAwait(true);
+
+        Assert.Equal("Chị Lan", await this.NameAsync(first).ConfigureAwait(true));
+
+        _ = await this.ReceiveAsync(_zalo, "g-1", "Nhóm bán hàng", kind: ChannelConversationKind.Group).ConfigureAwait(true);
+
+        Assert.Equal("Nhóm bán hàng", await this.NameAsync(first).ConfigureAwait(true));
     }
 
     [Fact]

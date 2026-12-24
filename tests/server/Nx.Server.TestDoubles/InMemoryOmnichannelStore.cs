@@ -54,6 +54,7 @@ public sealed class InMemoryOmnichannelStore :
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ChannelAccountRecord> _accounts = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ConversationRecord> _conversations = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _contactNames = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _keptNames = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _contactNameOverrides = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid AccountId, string ProviderUserId), (Guid ContactId, string Name)> _identities = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), (string Phone, bool AgentSet)> _contactPhones = [];
@@ -1022,7 +1023,12 @@ public sealed class InMemoryOmnichannelStore :
         {
             if (name is null)
             {
-                _ = _contactNameOverrides.Remove((organizationId, contactId));
+                // As the SQL does: without a provider name, the typed one stays on show.
+                if (_contactNameOverrides.Remove((organizationId, contactId), out string? typed)
+                    && _contactNames.GetValueOrDefault((organizationId, contactId), string.Empty).Length == 0)
+                {
+                    _keptNames[(organizationId, contactId)] = typed;
+                }
             }
             else
             {
@@ -1720,6 +1726,18 @@ public sealed class InMemoryOmnichannelStore :
         return _stamped[key] = message with { ModSeq = next };
     }
 
+    // Caller holds _gate. The typed name, else the provider's, else a cleared typed one that had no provider name behind it.
+    private string ShownName(OrganizationId organizationId, Guid contactId)
+    {
+        if (_contactNameOverrides.TryGetValue((organizationId, contactId), out string? typed))
+        {
+            return typed;
+        }
+
+        string provider = _contactNames.GetValueOrDefault((organizationId, contactId), string.Empty);
+        return provider.Length > 0 ? provider : _keptNames.GetValueOrDefault((organizationId, contactId), string.Empty);
+    }
+
     private ConversationSummary Summarize(ConversationRecord conversation, MemberId memberId)
     {
         List<ChannelMessageRecord> messages = _messages.TryGetValue((conversation.OrganizationId, conversation.Id), out List<ChannelMessageRecord>? list)
@@ -1730,8 +1748,7 @@ public sealed class InMemoryOmnichannelStore :
         return new ConversationSummary
         {
             Conversation = conversation with { LastModSeq = this.LastModSeq(conversation.OrganizationId, conversation.Id) },
-            ContactDisplayName = _contactNameOverrides.GetValueOrDefault((conversation.OrganizationId, conversation.ContactId))
-                ?? _contactNames.GetValueOrDefault((conversation.OrganizationId, conversation.ContactId), string.Empty),
+            ContactDisplayName = this.ShownName(conversation.OrganizationId, conversation.ContactId),
             LastReadSeq = lastRead,
             // As the SQL does: a group event (empty member) has no read state, and a member's count is capped at 100.
             UnreadCount = memberId.IsEmpty ? 0 : Math.Min(100, messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead)),
