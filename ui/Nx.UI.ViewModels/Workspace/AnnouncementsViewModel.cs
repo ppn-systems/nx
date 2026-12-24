@@ -61,7 +61,7 @@ public sealed partial class AnnouncementsViewModel : ObservableObject, IDisposab
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
-        _ends = new DeadlineTimer(time, dispatcher.Post, this.NextEnd, this.Show, s_maxWait, armFirst: true);
+        _ends = new DeadlineTimer(time, dispatcher.Post, this.NextEnd, this.Show, s_maxWait);
         _session.AnnouncementsChanged += this.OnChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
         _ = this.LoadAsync();

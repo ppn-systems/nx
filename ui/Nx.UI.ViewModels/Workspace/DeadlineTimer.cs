@@ -10,18 +10,15 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>
 /// One timer set for the next moment something ends, and none while nothing can. <paramref name="maxDelay"/> bounds how
 /// long a sleeping computer or a changed clock can leave a moment unnoticed.
-/// With <paramref name="armFirst"/> a tick arms the next timer before <paramref name="due"/> looks at the clock, for a
-/// <paramref name="next"/> that no longer names a moment once it has passed: armed afterwards, one that passed while
-/// <paramref name="due"/> ran would have no timer. A <paramref name="next"/> that names a moment until <paramref name="due"/>
-/// has dealt with it must not arm first, or it arms for the one being dealt with.
+/// A tick arms the next timer before it runs <paramref name="due"/>, so that a moment passing while <paramref name="due"/>
+/// runs still has a timer.
 /// </summary>
 internal sealed class DeadlineTimer(
     TimeProvider time,
     Action<Action> post,
     Func<DateTimeOffset?> next,
     Action due,
-    TimeSpan maxDelay,
-    bool armFirst = false) : IDisposable
+    TimeSpan maxDelay) : IDisposable
 {
     private static readonly TimeSpan s_minDelay = TimeSpan.FromSeconds(1);
 
@@ -77,16 +74,8 @@ internal sealed class DeadlineTimer(
                 return;
             }
 
-            if (armFirst)
-            {
-                this.Rearm();
-                due();
-            }
-            else
-            {
-                due();
-                this.Rearm();
-            }
+            this.Rearm();
+            due();
         });
     }
 }

@@ -464,9 +464,8 @@ internal sealed class RoomList : IRoomMuteStore
     }
 
     /// <inheritdoc />
-    public DateTimeOffset? NextMuteExpiry(DateTimeOffset nowUtc)
+    public DateTimeOffset? NextMuteExpiry()
     {
-        _ = nowUtc;
         DateTimeOffset? earliest = null;
         for (int i = 0; i < _rooms.Count; i++)
         {
