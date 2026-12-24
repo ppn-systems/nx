@@ -40,6 +40,27 @@ public sealed class PushTargetTests
     }
 
     [Theory]
+    [InlineData(Room, true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("00000000-0000-0000-0000-000000000000", false)]
+    public void Parse_ReadsTheConversationPayload_OnlyWithAConversation(string? conversation, bool isTarget)
+    {
+        Dictionary<string, string?> values = new()
+        {
+            ["v"] = "1",
+            ["kind"] = "conversation",
+            ["organization"] = Organization,
+            ["conversation"] = conversation,
+            ["reason"] = "7",
+        };
+
+        PushTarget? target = PushTarget.Parse(key => values.GetValueOrDefault(key));
+
+        Assert.Equal(isTarget ? new ConversationPushTarget(Guid.Parse(Organization), Guid.Parse(Room)) : null, target);
+    }
+
+    [Theory]
     [InlineData(null, "chat", Organization, Room)]
     [InlineData("2", "chat", Organization, Room)]
     [InlineData("1", null, Organization, Room)]

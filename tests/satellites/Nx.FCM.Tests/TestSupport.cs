@@ -67,6 +67,7 @@ internal static class Samples
         MemberId = new MemberId(Guid.Parse("33333333-3333-3333-3333-333333333333")),
         RoomId = new RoomId(Guid.Parse("44444444-4444-4444-4444-444444444444")),
         RoomSeq = 42,
+        ConversationId = Guid.Parse("55555555-5555-5555-5555-555555555555"),
         Reason = reason,
         Attempts = attempts,
     };

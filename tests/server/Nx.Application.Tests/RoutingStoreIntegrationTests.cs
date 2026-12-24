@@ -278,8 +278,8 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Guid first = await this.NewConversationAsync(organization, account, "l1").ConfigureAwait(true);
         Guid second = await this.NewConversationAsync(organization, account, "l2").ConfigureAwait(true);
         Guid third = await this.NewConversationAsync(organization, account, "l3").ConfigureAwait(true);
-        _ = await _stores!.Conversations.SetConversationAssigneesAsync(organization, first, [a]).ConfigureAwait(true);
-        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, second, [b]).ConfigureAwait(true);
+        _ = await _stores!.Conversations.SetConversationAssigneesAsync(organization, first, [a], MemberId.NewVersion7()).ConfigureAwait(true);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, second, [b], MemberId.NewVersion7()).ConfigureAwait(true);
 
         // a has one unreplied conversation: a cap of 1 makes only b eligible for the next pick.
         AutoAssignResult capped = await _autoAssign!.TryAutoAssignAsync(organization, third, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a], MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
@@ -312,7 +312,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
             true,
             actor).ConfigureAwait(true);
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "esc", "u", "e1", "hi", sentAt: At(0))).ConfigureAwait(true);
-        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [a]).ConfigureAwait(true);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [a], MemberId.NewVersion7()).ConfigureAwait(true);
 
         Assert.Empty(await _queue!.ListEscalationCandidatesAsync(organization, At(5), 10).ConfigureAwait(true));
         EscalationCandidate candidate = Assert.Single(await _queue.ListEscalationCandidatesAsync(organization, At(15), 10).ConfigureAwait(true));
@@ -327,7 +327,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
 
         // A read by an assignee also removes a conversation from the candidate list.
         ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "esc2", "u2", "e2", "hi", sentAt: At(0))).ConfigureAwait(true);
-        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, second.ConversationId, [a]).ConfigureAwait(true);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, second.ConversationId, [a], MemberId.NewVersion7()).ConfigureAwait(true);
         _ = await _stores.Conversations.MarkConversationReadAsync(organization, second.ConversationId, new MemberId(a), second.Seq).ConfigureAwait(true);
         Assert.DoesNotContain(await _queue.ListEscalationCandidatesAsync(organization, At(60), 10).ConfigureAwait(true), c => c.ConversationId == second.ConversationId);
     }

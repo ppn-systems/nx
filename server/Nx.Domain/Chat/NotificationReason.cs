@@ -27,4 +27,10 @@ public enum NotificationReason : short
 
     /// <summary>An important announcement to everybody in the organization started.</summary>
     Announcement = 6,
+
+    /// <summary>A customer wrote in a conversation that is assigned to the member.</summary>
+    CustomerMessage = 7,
+
+    /// <summary>The member was added to the assignees of a customer conversation by somebody else or by the system.</summary>
+    ConversationAssigned = 8,
 }

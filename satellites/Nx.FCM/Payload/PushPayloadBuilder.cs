@@ -12,7 +12,7 @@ namespace Nx.FCM.Payload;
 internal static class PushPayloadBuilder
 {
     /// <summary>The only data keys a payload may carry.</summary>
-    public static readonly string[] AllowedKeys = ["v", "kind", "organization", "room", "seq", "reason"];
+    public static readonly string[] AllowedKeys = ["v", "kind", "organization", "room", "seq", "conversation", "reason"];
 
     private const string Title = "Nx";
 
@@ -25,12 +25,16 @@ internal static class PushPayloadBuilder
         KeyValuePair<string, string> organization = new("organization", entry.OrganizationId.Value.ToString("D"));
         KeyValuePair<string, string> reason = new("reason", ((int)entry.Reason).ToString(CultureInfo.InvariantCulture));
 
-        // An announcement belongs to no room: its data names only the organization.
+        KeyValuePair<string, string> version = new("v", "1");
+
+        // An announcement and a customer conversation belong to no chat room.
         KeyValuePair<string, string>[] data = entry.Reason == NotificationReason.Announcement
-            ? [new("v", "1"), new("kind", "announcement"), organization, reason]
+            ? [version, new("kind", "announcement"), organization, reason]
+            : entry.Reason is NotificationReason.CustomerMessage or NotificationReason.ConversationAssigned
+            ? [version, new("kind", "conversation"), organization, new("conversation", entry.ConversationId.ToString("D")), reason]
             :
             [
-                new("v", "1"),
+                version,
                 new("kind", "chat"),
                 organization,
                 new("room", entry.RoomId.Value.ToString("D")),
@@ -48,6 +52,8 @@ internal static class PushPayloadBuilder
         NotificationReason.QuoteReply => "Có người trả lời tin nhắn của bạn",
         NotificationReason.ChannelMessage => "Có tin nhắn mới trong kênh",
         NotificationReason.Announcement => "Có thông báo quan trọng mới",
+        NotificationReason.CustomerMessage => "Khách hàng vừa gửi tin nhắn mới",
+        NotificationReason.ConversationAssigned => "Bạn được giao một cuộc trò chuyện với khách hàng",
         _ => "Bạn có thông báo mới",
     };
 
@@ -59,6 +65,8 @@ internal static class PushPayloadBuilder
         NotificationReason.QuoteReply => "Someone replied to your message",
         NotificationReason.ChannelMessage => "New message in a channel",
         NotificationReason.Announcement => "There is a new important announcement",
+        NotificationReason.CustomerMessage => "A customer sent a new message",
+        NotificationReason.ConversationAssigned => "A customer conversation was assigned to you",
         _ => "You have a new notification",
     };
 }

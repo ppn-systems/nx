@@ -48,10 +48,14 @@ public interface IConversationStore
         long upToSeq,
         CancellationToken ct = default);
 
-    /// <summary>Replaces the assignees; returns <see langword="false"/> when the conversation does not exist.</summary>
+    /// <summary>
+    /// Replaces the assignees; returns <see langword="false"/> when the conversation does not exist. Each member it adds,
+    /// except <paramref name="actingMemberId"/>, gets a push row in the same transaction.
+    /// </summary>
     Task<bool> SetConversationAssigneesAsync(
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
+        MemberId actingMemberId,
         CancellationToken ct = default);
 }
