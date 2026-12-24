@@ -303,14 +303,11 @@ public sealed class VideoAttachmentTests
     {
         IStorageFile big = FakeFile("big.mp4", (ulong)ChatAttachmentPreview.MaxChatAttachmentBytes + 1);
         IStorageFile ok = FakeFile("ok.mp4", ChatAttachmentPreview.MaxChatAttachmentBytes);
-        List<string> rejected = [];
-
-        IReadOnlyList<PickedMediaFile> result = await new DesktopFilePickerService(() => null, rejected.Add, () => "too large")
+        AttachmentBatch result = await new DesktopFilePickerService(() => null)
             .ReadPickedAsync([big, ok], isImage: false, CancellationToken.None)
             .ConfigureAwait(true);
 
-        _ = Assert.Single(rejected);
-        Assert.Equal("too large", rejected[0]);
+        Assert.Equal(AttachmentRefusals.TooLarge, result.Refusals);
         _ = await big.DidNotReceive().OpenReadAsync().ConfigureAwait(true);
         _ = await ok.Received(1).OpenReadAsync().ConfigureAwait(true);
         _ = Assert.Single(result);

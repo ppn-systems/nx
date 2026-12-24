@@ -17,7 +17,7 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// <remarks>
 /// A position the member has seen is owed to the server until it answers for it. A room gets one request at once and
 /// then at most one per <see cref="s_interval"/>, with the newest owed position; only leaving the view does not wait.
-/// Nothing is retried by time alone. While a room loads nothing new is owed for it, and after a load that brought
+/// Nothing is retried by time alone, and a position the server refuses for good is never sent again. While a room loads nothing new is owed for it, and after a load that brought
 /// nothing, nothing above a gap in its rows is.
 /// </remarks>
 internal sealed class RoomReadMarker : IDisposable
@@ -336,10 +336,20 @@ internal sealed class RoomReadMarker : IDisposable
             }
         }
 
-        // Without the server's Ok the position stays owed and goes with the next thing that happens.
-        if (status == OpStatus.Ok && !_disposed)
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (status == OpStatus.Ok)
         {
             this.TakeAnswer(roomId, mark, upToSeq);
+        }
+        else if (status is OpStatus.NotFound or OpStatus.Forbidden)
+        {
+            // The room is gone or no longer the member's to read. Any other answer keeps the position owed, and it goes
+            // with the next thing that happens.
+            mark.Refuse(upToSeq);
         }
     }
 
@@ -400,6 +410,9 @@ internal sealed class RoomReadMarker : IDisposable
         /// <summary>How far the server has said the room is read.</summary>
         public long Answered { get; set; }
 
+        /// <summary>How far the server has refused for good to mark the room: nothing up to here is owed again.</summary>
+        public long Refused { get; private set; }
+
         /// <summary>The position of the request that is running.</summary>
         public long? Sending { get; set; }
 
@@ -413,8 +426,20 @@ internal sealed class RoomReadMarker : IDisposable
 
         public void Owe(long roomSeq)
         {
-            this.Owed = Math.Max(this.Owed ?? roomSeq, roomSeq);
             this.Seen = Math.Max(this.Seen, roomSeq);
+            if (roomSeq > this.Refused)
+            {
+                this.Owed = Math.Max(this.Owed ?? roomSeq, roomSeq);
+            }
+        }
+
+        public void Refuse(long upToSeq)
+        {
+            this.Refused = Math.Max(this.Refused, upToSeq);
+            if (this.Owed <= upToSeq)
+            {
+                this.Owed = null;
+            }
         }
 
         public void StopWaiting()

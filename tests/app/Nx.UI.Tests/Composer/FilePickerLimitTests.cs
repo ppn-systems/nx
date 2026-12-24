@@ -35,13 +35,11 @@ public sealed class FilePickerLimitTests : IDisposable
     [Fact]
     public async Task UnknownSize_AboveLimit_IsRejected_AndExactlyAtLimit_IsAccepted()
     {
-        List<string> rejected = [];
-
-        IReadOnlyList<PickedMediaFile> result = await new DesktopFilePickerService(() => null, rejected.Add, () => "too large")
+        AttachmentBatch result = await new DesktopFilePickerService(() => null)
             .ReadPickedAsync([UnsizedFile("big.bin", Limit + 1), UnsizedFile("ok.bin", Limit)], isImage: false, CancellationToken.None)
             .ConfigureAwait(true);
 
-        Assert.Equal(["too large"], rejected);
+        Assert.Equal(AttachmentRefusals.TooLarge, result.Refusals);
         PickedMediaFile file = Assert.Single(result);
         Assert.Equal("ok.bin", file.FileName);
         Assert.Equal(Limit, file.Data.Length);
@@ -50,17 +48,16 @@ public sealed class FilePickerLimitTests : IDisposable
     [Fact]
     public async Task AFileThatCannotBeRead_IsSaid_AndTheOthersArePicked()
     {
-        List<string> rejected = [];
         IStorageFile locked = Substitute.For<IStorageFile>();
         _ = locked.Name.Returns("locked.bin");
         _ = locked.GetBasicPropertiesAsync().Returns(Task.FromResult(new StorageItemProperties(1, null, null)));
         _ = locked.OpenReadAsync().Returns(Task.FromException<Stream>(new UnauthorizedAccessException()));
 
-        IReadOnlyList<PickedMediaFile> result = await new DesktopFilePickerService(() => null, rejected.Add, () => "too large", unreadableMessage: () => "unreadable")
+        AttachmentBatch result = await new DesktopFilePickerService(() => null)
             .ReadPickedAsync([locked, UnsizedFile("ok.bin", 3)], isImage: false, CancellationToken.None)
             .ConfigureAwait(true);
 
-        Assert.Equal(["unreadable"], rejected);
+        Assert.Equal(AttachmentRefusals.Unreadable, result.Refusals);
         Assert.Equal("ok.bin", Assert.Single(result).FileName);
     }
 
@@ -247,13 +244,16 @@ public sealed class FilePickerLimitTests : IDisposable
         Assert.Equal([1, 2, 3], unreadable.Data);
     }
 
+    private static async Task<IReadOnlyList<PickedMediaFile>> ReadAsync(IStorageFile file)
+        => await new DesktopFilePickerService(() => null).ReadPickedAsync([file], isImage: true, CancellationToken.None).ConfigureAwait(true);
+
     private static Task<IReadOnlyList<PickedMediaFile>> PickImageFileAsync(string name, byte[] content)
     {
         IStorageFile file = Substitute.For<IStorageFile>();
         _ = file.Name.Returns(name);
         _ = file.GetBasicPropertiesAsync().Returns(Task.FromResult(new StorageItemProperties((ulong)content.Length, null, null)));
         _ = file.OpenReadAsync().Returns(_ => Task.FromResult<Stream>(new MemoryStream(content)));
-        return new DesktopFilePickerService(() => null).ReadPickedAsync([file], isImage: true, CancellationToken.None);
+        return ReadAsync(file);
     }
 
     /// <summary>A JPEG with an EXIF segment that states <paramref name="orientation"/> (6 is a photo taken with the phone upright).</summary>

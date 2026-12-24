@@ -113,6 +113,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             () => navigation.IsCompactLayout,
             () => this.IsDirectRoom,
             () => this.CanManageActiveRoom,
+            () => this.IsOverseeReadOnly,
             () => navigation.IsDetailsPaneOpen = true,
             open => navigation.IsMobileDetailsOpen = open);
         this.DetailsDrawer.BoardOpened += () => _ = this.Board.ReloadStoredAsync(this.ActiveRoomId);
@@ -670,6 +671,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>True when the active room is in audited read-only Oversee mode.</summary>
     [ObservableProperty]
     public partial bool IsOverseeReadOnly { get; set; }
+
+    partial void OnIsOverseeReadOnlyChanged(bool value)
+    {
+        _ = value;
+        this.DetailsDrawer.NotifyRoomKindChanged();
+    }
 
     /// <summary>True when the member may not post in the active room.</summary>
     [ObservableProperty]
