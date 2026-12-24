@@ -17,8 +17,8 @@ namespace Nx.UI.Components.Behaviors;
 
 /// <summary>
 /// The keyboard of a dialog drawn over other content. A dialog is open while its root is shown. It then takes the focus,
-/// keeps Tab inside, lets no key reach what it covers, closes on Escape, confirms on Enter in a single-line input and
-/// gives the focus back when it goes. Of several open dialogs only the one drawn on top acts.
+/// keeps Tab inside, lets no key reach what it covers, closes on Escape, confirms on Enter in an input of what is
+/// confirmed and gives the focus back when it goes. Of several open dialogs only the one drawn on top acts.
 /// </summary>
 public static class DialogBehavior
 {
@@ -31,8 +31,9 @@ public static class DialogBehavior
         AvaloniaProperty.RegisterAttached<Control, ICommand?>("Close", typeof(DialogBehavior));
 
     /// <summary>
-    /// What Enter in a single-line input runs. Set on the dialog's root, or on a part of it whose inputs confirm
-    /// something else. Never set for a confirm that deletes, recalls or removes something.
+    /// What Enter in a single-line input runs. Set on the dialog's root, or on the part of it that holds the inputs
+    /// whose text is part of what is confirmed: never above an input that searches, filters or picks. Never set for a
+    /// confirm that deletes, recalls or removes something.
     /// </summary>
     public static readonly AttachedProperty<ICommand?> ConfirmProperty =
         AvaloniaProperty.RegisterAttached<Control, ICommand?>("Confirm", typeof(DialogBehavior));
@@ -456,6 +457,10 @@ public static class DialogBehavior
                     case Button { Flyout: { IsOpen: true } flyout }:
                         flyout.Hide();
                         return true;
+                    // A picker without such a property, like the time picker, draws a popup of its template.
+                    case Popup { IsOpen: true } popup:
+                        popup.IsOpen = false;
+                        return true;
                     default:
                         break;
                 }
@@ -495,11 +500,19 @@ public static class DialogBehavior
 
         private void OnGettingFocus(object? sender, FocusChangingEventArgs e)
         {
+            if (this.Top() is not { } top || e.NewFocusedElement is not Visual next)
+            {
+                return;
+            }
+
+            // A click or a tap on blank space of the dialog would take the focus, and a composition, from its input.
+            bool fromInput = e.NavigationMethod == NavigationMethod.Pointer
+                && ReferenceEquals(next, top.Root)
+                && e.OldFocusedElement is TextBox input
+                && IsWithin(input, top.Root);
+
             // What holds the dialog covers nothing: a composition in it is ended by parking the focus there.
-            if (this.Top() is { } top
-                && e.NewFocusedElement is Visual next
-                && !IsWithin(next, top.Root)
-                && !next.IsVisualAncestorOf(top.Root))
+            if (fromInput || (!IsWithin(next, top.Root) && !next.IsVisualAncestorOf(top.Root)))
             {
                 _ = e.TryCancel();
             }

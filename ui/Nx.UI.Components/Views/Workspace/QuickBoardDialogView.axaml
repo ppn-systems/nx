@@ -7,7 +7,7 @@
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
     <Border IsVisible="{Binding MessageComposer.QuickBoardModal.IsOpen, FallbackValue=False}"
-            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageComposer.QuickBoardModal.CloseCommand}" behaviors:DialogBehavior.Confirm="{Binding MessageComposer.QuickBoardModal.ConfirmCommand}">
+            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageComposer.QuickBoardModal.CloseCommand}">
         <Border MaxWidth="400"
                 Margin="16"
                 Background="{DynamicResource Nx.SidebarBg}"
@@ -25,8 +25,10 @@
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>
-                <TextBox Text="{Binding MessageComposer.QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
-                <TextBox Text="{Binding MessageComposer.QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
+                <StackPanel Spacing="12" behaviors:DialogBehavior.Confirm="{Binding MessageComposer.QuickBoardModal.ConfirmCommand}">
+                    <TextBox Text="{Binding MessageComposer.QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                    <TextBox Text="{Binding MessageComposer.QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
+                </StackPanel>
                 <Grid ColumnDefinitions="*,*" IsVisible="{Binding MessageComposer.QuickBoardModal.IsReminder, FallbackValue=False}">
                     <CalendarDatePicker x:Name="QuickDateField" SelectedDate="{Binding MessageComposer.QuickBoardModal.Due.Date, Mode=TwoWay}" SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding L.BoardDueDateLabel}" />
                     <TimePicker x:Name="QuickTimeField" Grid.Column="1" Margin="8,0,0,0" SelectedTime="{Binding MessageComposer.QuickBoardModal.Due.Time, Mode=TwoWay}" ClockIdentifier="24HourClock" MinWidth="0" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding L.BoardDueTimeLabel}" />

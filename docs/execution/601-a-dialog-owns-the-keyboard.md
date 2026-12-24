@@ -22,7 +22,7 @@
 - Opening: remember what had focus, focus the first text input, or the dialog itself when it has none. On Android and iOS focus the dialog itself, so that the soft keyboard does not jump up.
 - While open: Tab and Shift+Tab stay inside, and nothing in what it covers takes focus or a key. Two dialogs over each other: only the top one acts, and closing it gives focus back to the one below.
 - Escape runs the close command, exactly as the close button does (busy dialogs keep their rule). It does nothing while an input method is composing, and closes an open drop-down, date picker or flyout before the dialog.
-- Enter in a single-line input runs the confirm command when it can run. In a multi-line input it stays a new line; on a focused button it presses that button. A dialog whose confirm deletes, recalls or removes something has no Enter default.
+- Enter confirms only from a single-line input whose text is part of what is confirmed (a name, a topic, a description, a new password), and runs the confirm command when it can run. An input that searches, filters or picks never confirms the dialog. In a multi-line input Enter stays a new line; on a focused button it presses that button. A dialog whose confirm deletes, recalls or removes something has no Enter default.
 - Closing by any way puts focus back where it was, or into the composer when that is gone and the layout is wide.
 - The gates that must not be closed (privacy notice, required password, workspace lock) keep refusing Escape, and Tab stays inside them too.
 - The workspace shortcuts do nothing while any dialog is open. This includes Ctrl+V.

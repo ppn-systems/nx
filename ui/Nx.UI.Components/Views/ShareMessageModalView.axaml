@@ -5,7 +5,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ShareMessageModalView"
              x:DataType="timeline:ShareMessageModalViewModel">
-    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" behaviors:DialogBehavior.Confirm="{Binding ConfirmShareCommand}">
+    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}">
         <Border MaxWidth="440"
                 MaxHeight="620"
                 Margin="16"
@@ -238,7 +238,7 @@
                 <!-- Forwarded Message Preview + Optional Description -->
                 <StackPanel Grid.Row="4"
                             Margin="16,6,16,8"
-                            Spacing="8">
+                            Spacing="8" behaviors:DialogBehavior.Confirm="{Binding ConfirmShareCommand}">
                     <Border Background="{DynamicResource Nx.Surface}"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="1"
