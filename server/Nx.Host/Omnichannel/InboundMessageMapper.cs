@@ -50,8 +50,9 @@ internal static class InboundMessageMapper
         }
         else
         {
-            // A direct thread is keyed by the peer; the account's own messages must not rename the contact after itself.
-            displayName = payload.IsSelf || string.IsNullOrWhiteSpace(payload.ContactName) ? payload.ThreadId : payload.ContactName;
+            // The name on the account's own message is not the peer's. Empty means no name was given; only the store may
+            // fall back to the thread id, and only for a new contact.
+            displayName = payload.IsSelf || string.IsNullOrWhiteSpace(payload.ContactName) ? string.Empty : payload.ContactName;
         }
 
         string body;
