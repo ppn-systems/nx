@@ -157,8 +157,7 @@ internal sealed class ComposerSender
 
         return _order.RunAsync(room.RoomId, async held =>
         {
-            // A message still waiting for a room the member has left or deleted is not sent.
-            for (int i = 0; i < messages.Count && !_closed && _drafts.ForgetCount(room.RoomId) == forgetCount; i++)
+            for (int i = 0; i < messages.Count && !_closed; i++)
             {
                 OutgoingMessage message = messages[i];
 
@@ -219,7 +218,7 @@ internal sealed class ComposerSender
 
         await _order.RunAsync(room.RoomId, async held =>
         {
-            if (_closed || _drafts.ForgetCount(roomId) != forgetCount || this.IsTakenAway(message, since))
+            if (_closed || this.IsTakenAway(message, since))
             {
                 return held;
             }
