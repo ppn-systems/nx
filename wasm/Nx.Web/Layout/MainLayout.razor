@@ -72,9 +72,9 @@
                                 <a class="@("area area--" + area.Key)" href="@area.Href" aria-current="@(area.Key == current?.Key ? "true" : null)">
                                     <span class="area__glyph" aria-hidden="true"><span class="area__icon"></span></span>
                                     <span>@L[area.LabelKey]</span>
-                                    @if (area.Key == "channels" && Channels.NeedsReloginCount > 0)
+                                    @if (area.Key == "channels" && Channels.AttentionCount > 0)
                                     {
-                                        <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.NeedsReloginCount</span>
+                                        <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.AttentionCount</span>
                                     }
                                 </a>
                             }
@@ -112,11 +112,11 @@
                 }
             </header>
             <main class="content">
-                @if (Channels.CanManage && Channels.NeedsReloginCount > 0)
+                @if (Channels.CanManage && Channels.AttentionCount > 0)
                 {
                     <div id="relogin-notice" class="notice notice--warning" role="alert">
-                        <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ReloginNotice"].Value, Channels.NeedsReloginCount)</span>
-                        <a href="channels">@L["Layout_ReloginNotice_Action"]</a>
+                        <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ChannelNotice"].Value, Channels.AttentionCount)</span>
+                        <a href="channels">@L["Layout_ChannelNotice_Action"]</a>
                     </div>
                 }
                 @Body

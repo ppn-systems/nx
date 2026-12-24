@@ -60,6 +60,8 @@ internal static class OmnichannelWireMapper
             LastConnectedAtUnixMs = account.LastConnectedAt?.ToUnixTimeMilliseconds() ?? 0,
             ManagerMemberId = account.ManagerMemberId?.Value ?? Guid.Empty,
             EgressProxyId = account.EgressProxyId ?? Guid.Empty,
+            DownSinceUnixMs = (account.UnservedSince ?? account.DownSince)?.ToUnixTimeMilliseconds() ?? 0,
+            IsUnserved = account.UnservedSince is not null,
         };
     }
 

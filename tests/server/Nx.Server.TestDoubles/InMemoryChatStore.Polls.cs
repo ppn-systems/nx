@@ -50,7 +50,12 @@ public sealed partial class InMemoryChatStore : IPollStore
             }
 
             RoomRecord room = _rooms[(organizationId, roomId)];
-            if (room.ClosedAt is not null || room.ArchivedAt is not null || PollPolicy.IsClosed(poll.ClosedAt, poll.ClosesAt, nowUtc))
+            if (room.ArchivedAt is not null)
+            {
+                return Task.FromResult(new PollVoteResult(PollStoreStatus.NotFound, null));
+            }
+
+            if (room.ClosedAt is not null || PollPolicy.IsClosed(poll.ClosedAt, poll.ClosesAt, nowUtc))
             {
                 return Task.FromResult(new PollVoteResult(PollStoreStatus.Closed, null));
             }
@@ -93,12 +98,13 @@ public sealed partial class InMemoryChatStore : IPollStore
         lock (_gate)
         {
             if (this.PollSeenBy(organizationId, roomId, messageId, actorId, nowUtc) is not { } poll
-                || !this.TryFindForMutation(organizationId, roomId, messageId, out RoomRecord? room, out List<MessageRecord>? msgs, out int idx))
+                || !this.TryFindForMutation(organizationId, roomId, messageId, out RoomRecord? room, out List<MessageRecord>? msgs, out int idx)
+                || room!.ArchivedAt is not null)
             {
                 return Task.FromResult(new PollCloseResult(PollStoreStatus.NotFound, null, MessageHiddenMembers.Nobody));
             }
 
-            if (room!.ClosedAt is not null || room.ArchivedAt is not null)
+            if (room.ClosedAt is not null)
             {
                 return Task.FromResult(new PollCloseResult(PollStoreStatus.Closed, null, MessageHiddenMembers.Nobody));
             }
@@ -138,7 +144,8 @@ public sealed partial class InMemoryChatStore : IPollStore
             return Task.FromResult(
                 _polls.TryGetValue((organizationId, messageId), out StoredPoll? poll)
                 && poll.RoomId == roomId
-                && this.TryFindForMutation(organizationId, roomId, messageId, out _, out List<MessageRecord>? msgs, out int idx)
+                && this.TryFindForMutation(organizationId, roomId, messageId, out RoomRecord? room, out List<MessageRecord>? msgs, out int idx)
+                && room!.ArchivedAt is null
                     ? new PollSnapshot(poll.ToRecord(viewer: null), this.HiddenFrom(msgs![idx]))
                     : null);
         }

@@ -128,7 +128,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         {
             BeginJump = this.BeginJump,
             WatchJump = this.WatchJump,
-        });
+        }, () => _cache.ActiveMembers);
         this.WatchForLeaving();
         _room.DetailsDrawer.PropertyChanged += (_, e) =>
         {
@@ -193,7 +193,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     internal void RequestScrollToBottom() => this.ScrollToBottomRequested?.Invoke();
 
     /// <summary>Re-reads the localized texts.</summary>
-    internal void NotifyLocaleChanged() => this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
+    internal void NotifyLocaleChanged()
+    {
+        this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
+        this.InChatSearch.NotifyLocaleChanged();
+    }
 
     /// <inheritdoc />
     public void Dispose()
@@ -406,19 +410,25 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
-        bool updated = false;
+        bool found = false;
         for (int i = 0; i < messages.Count; i++)
         {
             ChatMessageItem msg = messages[i];
             if (msg.MessageId == messageId && msg.Attachment is { } att)
             {
-                messages[i] = msg with { Attachment = att with { ImageBytes = bytes } };
-                updated = true;
+                // The reply of a send can have given the row the picture while this one was read. Another copy of it
+                // would only make the screen draw it again.
+                if (att.ImageBytes is null)
+                {
+                    messages[i] = msg with { Attachment = att with { ImageBytes = bytes } };
+                }
+
+                found = true;
                 break;
             }
         }
 
-        if (!updated)
+        if (!found)
         {
             return;
         }

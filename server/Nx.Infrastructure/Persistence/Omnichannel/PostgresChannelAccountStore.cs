@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -219,6 +220,27 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             Add(first, channelAccountId);
             Add(first, (short)state);
             Add(first, reason);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task MarkChannelAccountsServedAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<Guid> channelAccountIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(channelAccountIds);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.MarkChannelAccountsServed);
+            Add(first, organizationId.Value);
+            Add(first, channelAccountIds.ToArray());
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }

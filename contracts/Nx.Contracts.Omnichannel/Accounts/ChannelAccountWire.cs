@@ -47,4 +47,17 @@ public sealed partial class ChannelAccountWire
     /// <summary>Assigned egress proxy, or <see cref="Guid.Empty"/>; only set for callers who can manage channel accounts.</summary>
     [SerializeOrder(7)]
     public Guid EgressProxyId { get; set; }
+
+    /// <summary>
+    /// Since when the account is down, or not served, in Unix milliseconds; <c>0</c> otherwise. Only set for callers who can
+    /// manage channel accounts.
+    /// </summary>
+    [SerializeOrder(8)]
+    public long DownSinceUnixMs { get; set; }
+
+    /// <summary>
+    /// Whether the account is Active and no connector serves it. Only set for callers who can manage channel accounts.
+    /// </summary>
+    [SerializeOrder(9)]
+    public bool IsUnserved { get; set; }
 }

@@ -57,7 +57,7 @@ public sealed class RoomPresenceService : IRoomPresenceService
 
         RoomRecord room = access.Room;
 
-        if (room.ArchivedAt is not null || room.ClosedAt is not null || !ChatReceiptPolicy.CanFanOutTyping(room.MemberCount))
+        if (room.ClosedAt is not null || !ChatReceiptPolicy.CanFanOutTyping(room.MemberCount))
         {
             return OpStatus.Ok;
         }

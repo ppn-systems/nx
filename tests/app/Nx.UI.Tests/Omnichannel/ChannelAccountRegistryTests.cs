@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Abstractions;
@@ -75,7 +76,7 @@ public sealed class ChannelAccountRegistryTests
     }
 
     [Fact]
-    public async Task Notices_OnlyForManagers_OnlyZaloNeedsRelogin_SortedByName()
+    public async Task Notices_OnlyForManagers_OnlyNeedsRelogin_SortedByName()
     {
         Fixture f = new();
         _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(
@@ -100,6 +101,23 @@ public sealed class ChannelAccountRegistryTests
         await f.Registry.RefreshAsync(CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(["A", "b"], (await f.Registry.LoadChannelAccountNoticesAsync().ConfigureAwait(true)).Select(n => n.DisplayName));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Notices_TokenLinkedAccountNeedingSignIn_ShowsToAManagerAndNobodyElse(bool manages)
+    {
+        Fixture f = new();
+        _ = f.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(new ListChannelAccountsOutcome(
+            OpStatus.Ok,
+            [ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin, name: "Page") with { Kind = ChannelKind.FacebookPage }],
+            manages));
+        await f.Registry.RefreshAsync(CancellationToken.None).ConfigureAwait(true);
+
+        IReadOnlyList<ChannelAccountNoticeItem> notices = await f.Registry.LoadChannelAccountNoticesAsync().ConfigureAwait(true);
+
+        Assert.Equal(manages ? ["Page"] : [], notices.Select(static n => n.DisplayName));
     }
 
     [Fact]

@@ -65,7 +65,7 @@ public sealed class RoomMessageActionService : IRoomMessageActionService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, requireActiveRoom: true, ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {
@@ -112,7 +112,7 @@ public sealed class RoomMessageActionService : IRoomMessageActionService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, requireActiveRoom: true, ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
             .ConfigureAwait(false);
         if (!access.IsOk)
         {

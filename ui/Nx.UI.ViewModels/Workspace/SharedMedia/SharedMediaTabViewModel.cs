@@ -15,6 +15,11 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 /// <summary>Filtered, date-grouped view over one shared-media list (photos/videos, files or links).</summary>
 public sealed partial class SharedMediaTabViewModel : ObservableObject
 {
+    // The days a filter can ask for. A picker takes typed dates: before 1970 an instant is negative on the wire, which
+    // reads as no bound, and at the ends of the calendar the day arithmetic throws.
+    private static readonly DateTime s_firstDay = new(1970, 1, 2);
+    private static readonly DateTime s_lastDay = new(9999, 1, 1);
+
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly SharedMediaSenderOption _allSenders;
@@ -168,17 +173,17 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(entries);
         _source = entries;
 
-        List<SharedMediaSenderOption> options = [_allSenders];
+        SharedMediaSenderOption? me = null;
         SharedMediaEntryViewModel? mine = entries.FirstOrDefault(static e => e.IsMine);
         HashSet<Guid> seen = [];
         if (mine is not null)
         {
-            options.Add(new SharedMediaSenderOption(
+            me = new SharedMediaSenderOption(
                 mine.SenderId,
                 _loc.MediaStorageSenderYouOption,
                 true,
                 VietnameseTextFolder.ExtractInitials(mine.SenderName),
-                mine.SenderColorIndex));
+                mine.SenderColorIndex);
             _ = seen.Add(mine.SenderId);
         }
 
@@ -196,8 +201,24 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
             }
         }
 
-        others.Sort(static (a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Label, b.Label));
-        options.AddRange(others);
+        this.SetSenders(me, others);
+        this.Apply();
+    }
+
+    /// <summary>
+    /// Replaces the Sender choices: all, then <paramref name="mine"/>, then <paramref name="others"/> by name. A selected
+    /// sender who is not among them falls back to all.
+    /// </summary>
+    public void SetSenders(SharedMediaSenderOption? mine, IEnumerable<SharedMediaSenderOption> others)
+    {
+        ArgumentNullException.ThrowIfNull(others);
+        List<SharedMediaSenderOption> options = [_allSenders];
+        if (mine is not null)
+        {
+            options.Add(mine);
+        }
+
+        options.AddRange(others.OrderBy(static o => o.Label, StringComparer.CurrentCultureIgnoreCase));
         this.SenderOptions.ReplaceAll(options);
         this.ApplySenderSearch();
 
@@ -211,8 +232,23 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
             // Setter re-applies through the changed hook.
             this.SelectedSender = next;
         }
+    }
 
-        this.Apply();
+    /// <summary>
+    /// The Time filter as instants, both inclusive, for a search the server runs: a picked day reaches from its start to
+    /// its last millisecond in the local time zone.
+    /// </summary>
+    public (DateTimeOffset? FromUtc, DateTimeOffset? ToUtc) TimeWindow()
+    {
+        if (this.SelectedTime.Range != SharedMediaTimeRange.Custom)
+        {
+            return (this.Cutoff(_time.GetUtcNow()), null);
+        }
+
+        (DateTime? from, DateTime? to) = this.CustomDays();
+        return (
+            from is { } first ? this.StartOfDay(first) : null,
+            to is { } last ? this.StartOfDay(last.AddDays(1)).AddMilliseconds(-1) : null);
     }
 
     /// <summary>Selects a sender from the picker and clears the picker search.</summary>
@@ -260,15 +296,8 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
 
     private DateTime LocalDate(DateTimeOffset utc) => TimeZoneInfo.ConvertTime(utc, _time.LocalTimeZone).Date;
 
-    private void Apply()
-    {
-        if (!_initialized)
-        {
-            return;
-        }
-
-        DateTimeOffset now = _time.GetUtcNow();
-        DateTimeOffset? cutoff = this.SelectedTime.Range switch
+    private DateTimeOffset? Cutoff(DateTimeOffset now)
+        => this.SelectedTime.Range switch
         {
             SharedMediaTimeRange.Last7Days => now.AddDays(-7),
             SharedMediaTimeRange.Last30Days => now.AddDays(-30),
@@ -278,18 +307,44 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
             _ => null,
         };
 
-        DateTime? from = null;
-        DateTime? to = null;
-        bool custom = this.SelectedTime.Range == SharedMediaTimeRange.Custom;
-        if (custom)
+    // The picked days within the range a filter can ask for, swapped when they were picked in reverse.
+    private (DateTime? From, DateTime? To) CustomDays()
+    {
+        DateTime? from = Clamp(this.CustomFrom);
+        DateTime? to = Clamp(this.CustomTo);
+        return from > to ? (to, from) : (from, to);
+
+        static DateTime? Clamp(DateTime? picked)
+            => picked?.Date is not { } day ? null : day < s_firstDay ? s_firstDay : day > s_lastDay ? s_lastDay : day;
+    }
+
+    private DateTimeOffset StartOfDay(DateTime day)
+    {
+        TimeZoneInfo zone = _time.LocalTimeZone;
+        DateTime local = DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified);
+
+        // Where the clock jumps over midnight the day starts when it lands; where midnight comes twice, at the first.
+        while (zone.IsInvalidTime(local))
         {
-            from = this.CustomFrom?.Date;
-            to = this.CustomTo?.Date;
-            if (from is not null && to is not null && from > to)
-            {
-                (from, to) = (to, from);
-            }
+            local = local.AddMinutes(30);
         }
+
+        TimeSpan offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
+        return new DateTimeOffset(local, offset).ToUniversalTime();
+    }
+
+    private void Apply()
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        DateTimeOffset? cutoff = this.Cutoff(now);
+
+        bool custom = this.SelectedTime.Range == SharedMediaTimeRange.Custom;
+        (DateTime? from, DateTime? to) = custom ? this.CustomDays() : (null, null);
 
         SharedMediaKind? wantedKind = this.SupportsTypeFilter ? this.SelectedType.Kind : null;
 

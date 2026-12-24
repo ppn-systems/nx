@@ -32,8 +32,11 @@ public sealed record MemberFigures(
 /// </summary>
 public sealed record RequestFigures(OverviewCount Open, OverviewCount Failed, OverviewCount Blocked, OverviewCount Overdue, bool OlderNotChecked);
 
-/// <summary>Channel accounts by state.</summary>
-public sealed record ChannelFigures(int Active, int Connecting, int Degraded, int NeedsRelogin, int Disabled);
+/// <summary>
+/// Channel accounts by state. <see cref="Unserved"/> counts the active accounts that no connector serves; they are not in
+/// <see cref="Active"/>.
+/// </summary>
+public sealed record ChannelFigures(int Active, int Connecting, int Degraded, int NeedsRelogin, int Disabled, int Unserved = 0);
 
 /// <summary>Failed sign-ins and lockouts of the last seven days, and the lockouts of the last 24 hours.</summary>
 public sealed record SignInFigures(OverviewCount FailedSevenDays, OverviewCount LockoutsSevenDays, OverviewCount LockoutsLastDay);

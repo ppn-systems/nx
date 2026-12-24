@@ -140,8 +140,8 @@ public sealed class ReminderServiceTests
         (_, RoomBoardItemRecord? item) = await this.ReminderAsync(_alice, room, null, s_now.AddDays(1)).ConfigureAwait(true);
         _chat.SeedRoom((await _chat.GetRoomAsync(_organization, room).ConfigureAwait(true))! with { ArchivedAt = s_now });
 
-        Assert.Equal(OpStatus.Forbidden, (await this.ReminderAsync(_alice, room, null, s_now.AddDays(1)).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, await _service.DeleteRoomBoardItemAsync(this.Context(_alice), room, item!.Id).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, (await this.ReminderAsync(_alice, room, null, s_now.AddDays(1)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, await _service.DeleteRoomBoardItemAsync(this.Context(_alice), room, item!.Id).ConfigureAwait(true));
     }
 
     [Fact]

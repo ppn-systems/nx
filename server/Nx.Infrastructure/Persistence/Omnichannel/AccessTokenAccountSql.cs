@@ -30,14 +30,17 @@ internal static class AccessTokenAccountSql
                 state_reason = ''::text,
                 session_material_encrypted = EXCLUDED.session_material_encrypted,
                 updated_at = EXCLUDED.updated_at,
-                last_connected_at = EXCLUDED.updated_at
+                last_connected_at = EXCLUDED.updated_at,
+                down_since = CASE EXCLUDED.state {ChannelAccountHealthFragments.DownSinceArms} END,
+                served_at = CASE EXCLUDED.state {ChannelAccountHealthFragments.ServedAtArms} END
             WHERE omni_channel_account.channel_kind = $8::smallint
         RETURNING id;
         """;
 
     internal const string DisconnectAccessTokenAccount = $"""
         UPDATE omni_channel_account
-        SET state = {EnumValues.StateDisabled}::smallint, state_reason = 'disconnected'::text, session_material_encrypted = NULL, updated_at = $3::timestamptz
+        SET state = {EnumValues.StateDisabled}::smallint, state_reason = 'disconnected'::text, session_material_encrypted = NULL, updated_at = $3::timestamptz,
+            down_since = CASE {EnumValues.StateDisabled}::smallint {ChannelAccountHealthFragments.DownSinceArms} END
         WHERE organization_id = $1::uuid AND id = $2::uuid AND channel_kind = $4::smallint
           AND (state <> {EnumValues.StateDisabled} OR session_material_encrypted IS NOT NULL)
         RETURNING id;
