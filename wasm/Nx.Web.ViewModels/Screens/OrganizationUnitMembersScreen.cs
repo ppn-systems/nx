@@ -41,7 +41,8 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
     private string _foldedQuery = string.Empty;
     private bool _fromDirectory = true;
     private bool _namesRefused;
-    private bool _naming;
+    private long _loadedTicket;
+    private long _namingTicket;
     private readonly Dictionary<Guid, Person> _people = [];
     private readonly HashSet<Guid> _nameless = [];
     private readonly MemberSearch _search;
@@ -120,7 +121,7 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
     public bool HasUnreadNames => !_fromDirectory && !_namesRefused && this.Unread().Any();
 
     /// <summary>Gets a value indicating whether names are being asked for.</summary>
-    public bool IsNaming => _naming;
+    public bool IsNaming => _namingTicket != 0 && _namingTicket == _loadedTicket;
 
     /// <summary>Gets a value indicating whether the edits are more than one command carries.</summary>
     public bool HasTooManyChanges => this.ChangeCount > SetOrganizationUnitMembers.MaxChangedMemberIds;
@@ -208,6 +209,7 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
 
                     this.Rebuild();
                     loaded = ticket;
+                    _loadedTicket = ticket;
                 }
             },
             ct).ConfigureAwait(false);
@@ -232,17 +234,24 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
     public async Task LoadMoreNamesAsync(CancellationToken ct = default)
     {
         IMemberSocketClient? identity = _identity();
-        if (identity is null || _fromDirectory || _naming)
+        // One reading per load: a newer load starts its own, and the older one stops.
+        long load = _loadedTicket;
+        if (identity is null || _fromDirectory || _namingTicket == load)
         {
             return;
         }
 
-        _naming = true;
+        _namingTicket = load;
         try
         {
             foreach (Guid id in this.Unread().Take(MemberReading.LookupBudget).ToList())
             {
                 (OpStatus status, MemberProfileSnapshot? profile) = await identity.GetMemberProfileAsync(id, ct).ConfigureAwait(false);
+                if (load != _loadedTicket)
+                {
+                    break;
+                }
+
                 if (status == OpStatus.Ok && profile is not null && !string.IsNullOrWhiteSpace(profile.DisplayName))
                 {
                     this.Know(id, profile.DisplayName, profile.Email);
@@ -265,7 +274,10 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
         }
         finally
         {
-            _naming = false;
+            if (_namingTicket == load)
+            {
+                _namingTicket = 0;
+            }
         }
 
         this.Rebuild();

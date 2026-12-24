@@ -44,7 +44,7 @@ internal sealed class OrganizationUnitHarness
         this.Chat = new InMemoryChatStore(this.Time, this.Identity);
         this.Realtime = new RecordingOrganizationUnitRealtime();
         this.Units = new InMemoryOrganizationUnitStore(this.Chat, this.Identity);
-        this.Service = new OrganizationUnitService(this.Units, this.Realtime, this.Realtime, this.Time, NullLogger.Instance, Substitute.For<IRoomStore>());
+        this.Service = new OrganizationUnitService(this.Units, this.Realtime, this.Realtime, this.Time, NullLogger.Instance, this.Chat);
         this.ChatService = ChatRoomServiceComposer.Create(this.Chat, this.Identity, this.Realtime, this.Time);
     }
 
@@ -206,14 +206,20 @@ internal sealed class RecordingOrganizationUnitRealtime : IRealtimePublisher
 
     public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;
 
-    public Task AddMemberToRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
+    /// <summary>Runs as a member is joined to a room group: what commits at the same moment.</summary>
+    internal Func<MemberId, Task>? OnJoin { get; set; }
+
+    public async Task AddMemberToRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
     {
+        if (this.OnJoin is { } onJoin)
+        {
+            await onJoin(memberId).ConfigureAwait(false);
+        }
+
         lock (this._gate)
         {
             this._joins.Add((memberId, roomId));
         }
-
-        return Task.CompletedTask;
     }
 
     public Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
@@ -454,6 +460,28 @@ public sealed class OrganizationUnitServiceTests
         Assert.Equal(OpStatus.Ok, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._b], []).ConfigureAwait(true)).Status);
 
         Assert.Equal(joinsBefore + 1, this._h.Realtime.Joins.Count(j => j.Member == this._a));
+        Assert.DoesNotContain(this._h.Realtime.Leaves, l => l.Member == this._a);
+    }
+
+    [Fact]
+    public async Task ChangeMembers_AHealedMemberRemovedAtTheSameMoment_DoesNotStayInTheRoomGroup()
+    {
+        (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
+        _ = await this._h.Chat.LeaveRoomAsync(this._organizationA, roomId, this._a).ConfigureAwait(true);
+        this._h.Realtime.OnJoin = async member =>
+        {
+            if (member == this._a)
+            {
+                _ = await this._h.Chat.LeaveRoomAsync(this._organizationA, roomId, this._a).ConfigureAwait(false);
+            }
+        };
+        int joinedPushes = this._h.Realtime.Events.Count(e => e.Member == this._a && e.Kind == RoomListChangeKind.Joined);
+
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._b], []).ConfigureAwait(true)).Status);
+
+        Assert.Contains(this._h.Realtime.Leaves, l => l.Member == this._a && l.Room == roomId);
+        Assert.Equal(joinedPushes, this._h.Realtime.Events.Count(e => e.Member == this._a && e.Kind == RoomListChangeKind.Joined));
     }
 
     [Fact]

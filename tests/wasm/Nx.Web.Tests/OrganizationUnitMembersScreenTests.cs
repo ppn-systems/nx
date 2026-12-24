@@ -406,6 +406,123 @@ public sealed class OrganizationUnitMembersScreenTests
     }
 
     [Fact]
+    public async Task RemovedMemberWhoIsAlsoFoundBySearch_IsListedOnce()
+    {
+        Guid assigned = Guid.NewGuid();
+        IMemberSocketClient identity = WithoutAdminList([Found(assigned, "Nguyễn An")], _ => (OpStatus.NotFound, null));
+        (OrganizationUnitMembersScreen screen, _) = Limited([assigned], identity, AdminPermissions.UnitManage, AdminPermissions.MemberRead);
+        await screen.LoadAsync();
+
+        screen.Remove(assigned);
+
+        Assert.Equal([assigned], [.. screen.Candidates.Select(m => m.MemberId)]);
+    }
+
+    [Theory]
+    [InlineData("all assigned", true)]
+    [InlineData("nobody matches", false)]
+    [InlineData("more pages", false)]
+    [InlineData("failed", false)]
+    public async Task WithoutTheAdminList_NobodyToAdd_IsSaidOnlyWhenTheSearchDoesNotSayIt(string answer, bool shown)
+    {
+        Guid assigned = Guid.NewGuid();
+        IMemberSocketClient identity = WithoutAdminList([], _ => (OpStatus.NotFound, null));
+        _ = identity.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(answer switch
+            {
+                "all assigned" => new MemberSearchSnapshot(OpStatus.Ok, [Found(assigned, "Nguyễn An")], false, string.Empty, Guid.Empty),
+                "more pages" => new MemberSearchSnapshot(OpStatus.Ok, [Found(assigned, "Nguyễn An")], true, "an", assigned),
+                "failed" => new MemberSearchSnapshot(OpStatus.Unavailable, [], false, string.Empty, Guid.Empty),
+                _ => new MemberSearchSnapshot(OpStatus.Ok, [], false, string.Empty, Guid.Empty),
+            });
+        (OrganizationUnitMembersScreen screen, _) = Limited([assigned], identity, AdminPermissions.UnitManage, AdminPermissions.MemberRead);
+
+        await screen.LoadAsync();
+
+        Assert.Empty(screen.Candidates);
+        Assert.Equal(shown, screen.ShowsCandidatesEmpty);
+    }
+
+    [Fact]
+    public async Task WithoutTheAdminList_NobodyToAdd_IsNotSaidWhileTheSearchIsRunning()
+    {
+        IMemberSocketClient identity = WithoutAdminList([], _ => (OpStatus.NotFound, null));
+        TaskCompletionSource<MemberSearchSnapshot> answer = new();
+        _ = identity.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => answer.Task);
+        (OrganizationUnitMembersScreen screen, _) = Limited([], identity, AdminPermissions.UnitManage, AdminPermissions.MemberRead);
+
+        Task load = screen.LoadAsync();
+
+        Assert.True(screen.Search!.IsLoading);
+        Assert.False(screen.ShowsCandidatesEmpty);
+        answer.SetResult(new MemberSearchSnapshot(OpStatus.Ok, [], false, string.Empty, Guid.Empty));
+        await load.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Reload_ForgetsTheNamesReadBefore_AndWhoHadNone()
+    {
+        Guid renamed = Guid.NewGuid();
+        Guid named = Guid.NewGuid();
+        bool later = false;
+        IMemberSocketClient identity = WithoutAdminList([], id => id == renamed != later
+            ? (OpStatus.Ok, Profile(id, "Nguyễn An"))
+            : (OpStatus.NotFound, null));
+        (OrganizationUnitMembersScreen screen, _) = Limited([renamed, named], identity, AdminPermissions.UnitManage);
+        await screen.LoadAsync();
+
+        later = true;
+        await screen.LoadAsync();
+
+        Assert.Equal("Nguyễn An", screen.Assigned.Single(m => m.MemberId == named).DisplayName);
+        Assert.Equal(string.Empty, screen.Assigned.Single(m => m.MemberId == renamed).DisplayName);
+    }
+
+    [Fact]
+    public async Task Reload_OffersNamesAgain_AfterARefusal()
+    {
+        Guid[] assigned = [.. Enumerable.Range(0, MemberReading.LookupBudget + 1).Select(_ => Guid.NewGuid())];
+        OpStatus answer = OpStatus.Forbidden;
+        IMemberSocketClient identity = WithoutAdminList([], id => (answer, answer == OpStatus.Ok ? Profile(id, "An") : null));
+        (OrganizationUnitMembersScreen screen, _) = Limited(assigned, identity, AdminPermissions.UnitManage);
+        await screen.LoadAsync();
+        Assert.False(screen.HasUnreadNames);
+
+        answer = OpStatus.Ok;
+        await screen.LoadAsync();
+
+        Assert.True(screen.HasUnreadNames);
+    }
+
+    [Fact]
+    public async Task Save_WhileNamesAreBeingRead_ReadsThemAllForTheNewLoad()
+    {
+        Guid[] assigned = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        TaskCompletionSource<(OpStatus, MemberProfileSnapshot?)> first = new();
+        int asked = 0;
+        IMemberSocketClient identity = WithoutAdminList([], id => (OpStatus.Ok, Profile(id, "An")));
+        _ = identity.GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => ++asked == 1
+            ? first.Task
+            : Task.FromResult<(OpStatus, MemberProfileSnapshot?)>((OpStatus.Ok, Profile(call.Arg<Guid>(), "An"))));
+        (OrganizationUnitMembersScreen screen, IOrganizationUnitSocketClient units) = Limited(assigned, identity, AdminPermissions.UnitManage);
+        Task load = screen.LoadAsync();
+        Assert.True(screen.IsNaming);
+
+        screen.Remove(assigned[0]);
+        _ = units.ListOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, assigned[1..]));
+        Assert.True(await screen.SaveAsync());
+
+        Assert.All(screen.Assigned, m => Assert.Equal("An", m.DisplayName));
+        Assert.False(screen.HasUnreadNames);
+        first.SetResult((OpStatus.NotFound, null));
+        await load.ConfigureAwait(true);
+        Assert.False(screen.IsNaming);
+        Assert.Equal(3, asked);
+        Assert.All(screen.Assigned, m => Assert.Equal("An", m.DisplayName));
+    }
+
+    [Fact]
     public async Task AdminListRefused_FallsBackToSearchAndProfiles()
     {
         Guid assigned = Guid.NewGuid();

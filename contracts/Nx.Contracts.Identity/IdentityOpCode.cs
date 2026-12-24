@@ -140,7 +140,7 @@ public static class IdentityOpCode
     /// <summary>Server reply carrying the members assigned to a unit.</summary>
     public const ushort ListOrganizationUnitMembersReply = 0x1047;
 
-    /// <summary>Organization-admin request replacing the assigned member set of a unit.</summary>
+    /// <summary>Organization-admin request adding and removing members of a unit.</summary>
     public const ushort SetOrganizationUnitMembers = 0x1048;
 
     /// <summary>Server reply to <see cref="SetOrganizationUnitMembers"/>.</summary>

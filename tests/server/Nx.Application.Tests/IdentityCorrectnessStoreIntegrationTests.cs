@@ -400,6 +400,42 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpdateMember_TwoAdministratorsTypingTheSameNewName_LeaveOneAuditRow()
+    {
+        Seeded s = await this.SeedAsync("edit-twice").ConfigureAwait(true);
+        MemberId second = await s.AddMemberAsync("second@x.vn", "Second", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+        MemberId target = await s.AddMemberAsync("t@x.vn", "Old Name", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberAdminService service = this.CreateAdminService(s);
+        RequestContext a = await ContextAsync(s, s.Owner, SystemRoleCatalog.OwnerSlug).ConfigureAwait(true);
+        RequestContext b = await ContextAsync(s, second, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+
+        NpgsqlConnection gate = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (gate.ConfigureAwait(true))
+        {
+            NpgsqlTransaction hold = await gate.BeginTransactionAsync().ConfigureAwait(true);
+            await using (hold.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand lockRow = new("SELECT 1 FROM member WHERE organization_id = $1 AND id = $2 FOR UPDATE", gate, hold))
+                {
+                    _ = lockRow.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = s.Organization.Value });
+                    _ = lockRow.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = target.Value });
+                    _ = await lockRow.ExecuteScalarAsync().ConfigureAwait(true);
+                }
+
+                Task<OpStatus> first = service.UpdateAsync(a, target, "New Name", string.Empty);
+                Task<OpStatus> other = service.UpdateAsync(b, target, "New Name", string.Empty);
+                await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                await hold.CommitAsync().ConfigureAwait(true);
+
+                Assert.Equal(OpStatus.Ok, await first.ConfigureAwait(true));
+                Assert.Equal(OpStatus.Ok, await other.ConfigureAwait(true));
+            }
+        }
+
+        _ = Assert.Single(await this.MemberUpdateAuditAsync(s, target).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task UpdateMemberIdentity_SameValues_WritesNoAudit_AndATakenEmailIsAConflict()
     {
         Seeded s = await this.SeedAsync("edit-same").ConfigureAwait(true);

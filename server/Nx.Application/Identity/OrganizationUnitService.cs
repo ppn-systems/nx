@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -266,7 +267,8 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
             foreach (MemberId memberId in outcome.RoomAddedMemberIds)
             {
                 // The reconcile can also restore a missing room row of a member this command did not name.
-                if (!watches.TryGetValue(memberId, out IRoomGroupWatch? watch))
+                bool healed = !watches.TryGetValue(memberId, out IRoomGroupWatch? watch);
+                if (watch is null)
                 {
                     watch = _groups.WatchMemberRooms(context.OrganizationId, memberId);
                     watches[memberId] = watch;
@@ -281,6 +283,13 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                         await _groups
                             .AddMemberAndSettleAsync(watch, _rooms, context.OrganizationId, memberId, outcome.RoomId, token)
                             .ConfigureAwait(false);
+
+                        // A healed member's watch opened after the commit, so it cannot have seen a removal made since.
+                        if (healed && await this.LeaveIfRemovedAsync(context.OrganizationId, memberId, outcome.RoomId).ConfigureAwait(false))
+                        {
+                            return;
+                        }
+
                         await _notifier.PublishRoomListChangedAsync(
                             context.OrganizationId,
                             memberId,
@@ -325,6 +334,18 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         }
 
         return context.Permissions.HasPermission(Permissions.OrganizationUnitManage) ? OpStatus.Ok : OpStatus.Forbidden;
+    }
+
+    private async Task<bool> LeaveIfRemovedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId)
+    {
+        IReadOnlyList<RoomId> rooms = await _rooms.ListActiveMemberRoomIdsAsync(organizationId, memberId, CancellationToken.None).ConfigureAwait(false);
+        if (rooms.Contains(roomId))
+        {
+            return false;
+        }
+
+        await _groups.RemoveMemberFromRoomGroupAsync(organizationId, memberId, roomId, CancellationToken.None).ConfigureAwait(false);
+        return true;
     }
 
     private async Task SafeAsync(
