@@ -246,6 +246,55 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
         Assert.Equal(new AgentLoad(member, 0), Assert.Single(await _availability.GetLoadsAsync(organizationB, [member]).ConfigureAwait(true)));
     }
 
+    [Fact]
+    public async Task GetLoads_WaitingGroups_DoNotCount_AndAnAgentWithOnlyGroupsKeepsARow()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("loads-groups").ConfigureAwait(true);
+        Guid mixed = Guid.CreateVersion7();
+        Guid groupsOnly = Guid.CreateVersion7();
+        for (int i = 0; i < 3; i++)
+        {
+            _ = await this.AssignedGroupAsync(organization, account, "g" + i, mixed, groupsOnly).ConfigureAwait(true);
+        }
+
+        _ = await this.AssignedAsync(organization, account, "direct", mixed).ConfigureAwait(true);
+
+        IReadOnlyList<AgentLoad> loads = await _availability!.GetLoadsAsync(organization, [mixed, groupsOnly]).ConfigureAwait(true);
+
+        Assert.Equal(2, loads.Count);
+        Assert.Equal(new AgentLoad(mixed, 1), loads.Single(l => l.MemberId == mixed));
+        Assert.Equal(new AgentLoad(groupsOnly, 0), loads.Single(l => l.MemberId == groupsOnly));
+    }
+
+    [Fact]
+    public async Task MaxUnrepliedCap_WaitingGroups_DoNotKeepACustomerAway()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("cap-groups").ConfigureAwait(true);
+        (Guid a, _) = await this.TwoAgentsAsync(organization, account, RoutingMode.RoundRobin).ConfigureAwait(true);
+        _ = await this.AssignedGroupAsync(organization, account, "g1", a).ConfigureAwait(true);
+        _ = await this.AssignedGroupAsync(organization, account, "g2", a).ConfigureAwait(true);
+        Guid queued = await this.NewConversationAsync(organization, account, "queued").ConfigureAwait(true);
+
+        AutoAssignResult result = await _autoAssign!.TryAutoAssignAsync(organization, queued, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a], MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
+
+        Assert.Equal(a, result.AssignedMemberId);
+    }
+
+    [Fact]
+    public async Task LoadBalancedPick_WaitingGroups_WeighLessThanOneWaitingCustomer()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("pick-groups").ConfigureAwait(true);
+        (Guid a, Guid b) = await this.TwoAgentsAsync(organization, account, RoutingMode.LoadBalanced).ConfigureAwait(true);
+        _ = await this.AssignedAsync(organization, account, "a1", a).ConfigureAwait(true);
+        _ = await this.AssignedGroupAsync(organization, account, "g1", b).ConfigureAwait(true);
+        _ = await this.AssignedGroupAsync(organization, account, "g2", b).ConfigureAwait(true);
+        Guid queued = await this.NewConversationAsync(organization, account, "queued").ConfigureAwait(true);
+
+        AutoAssignResult result = await _autoAssign!.TryAutoAssignAsync(organization, queued, new AutoAssignRequest { Mode = RoutingMode.LoadBalanced, Candidates = [a, b] }).ConfigureAwait(true);
+
+        Assert.Equal(b, result.AssignedMemberId);
+    }
+
     private static DateTimeOffset At(int minutes) => new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero).AddMinutes(minutes);
 
     private static InboundMessageInput NewInbound(Guid account, string thread, string user, string messageId, string body, DateTimeOffset? sentAt = null)
@@ -284,6 +333,16 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
         Guid conversation = await this.NewConversationAsync(organization, account, thread).ConfigureAwait(false);
         _ = await _stores!.Conversations.SetConversationAssigneesAsync(organization, conversation, assignees, MemberId.NewVersion7()).ConfigureAwait(false);
         return conversation;
+    }
+
+    private async Task<Guid> AssignedGroupAsync(OrganizationId organization, Guid account, string thread, params Guid[] assignees)
+    {
+        ApplyInboundResult result = await _stores!.InboundMessages.ApplyInboundMessageAsync(
+            organization,
+            NewInbound(account, thread, "user-" + thread, "msg-" + thread, "xin chào") with { Kind = ChannelConversationKind.Group }).ConfigureAwait(false);
+        Assert.Equal(ChannelConversationKind.Group, result.Kind);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, result.ConversationId, assignees, MemberId.NewVersion7()).ConfigureAwait(false);
+        return result.ConversationId;
     }
 
     private async Task<Guid> NewConversationAsync(OrganizationId organization, Guid account, string thread)
