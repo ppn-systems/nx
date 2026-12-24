@@ -284,6 +284,39 @@ public sealed class DialogConversationTests
             Assert.NotEqual(ids[0], ids[2]);
         });
 
+    [Theory]
+    [InlineData("question")]
+    [InlineData("option")]
+    [InlineData("multiple")]
+    [InlineData("anonymous")]
+    [InlineData("end")]
+    public Task Poll_EditedAfterAnUnansweredSend_IsSentUnderANewClientMessageId(string edited)
+        => RunAsync(s_groupA, async (vm, session) =>
+        {
+            List<Guid> ids = [];
+            _ = session.CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).Returns(call =>
+            {
+                ids.Add(call.ArgAt<Guid>(1));
+                return Task.FromException<OpStatus>(new TimeoutException());
+            });
+            CreatePollModalViewModel poll = FilledPoll(vm);
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+            switch (edited)
+            {
+                case "question": poll.Question = "Ngày nào?"; break;
+                case "option": poll.Options[1].Text = "Tối"; break;
+                case "multiple": poll.IsMultiple = true; break;
+                case "anonymous": poll.IsAnonymous = true; break;
+                default: poll.SelectedEndIndex = 1; break;
+            }
+
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.NotEqual(ids[0], ids[1]);
+            Assert.Equal(ids[1], ids[2]);
+        });
+
     [Fact]
     public Task Poll_AForcedDialogOverACustomerConversation_MakesNothing()
         => RunAsync(s_customerA, async (vm, session) =>

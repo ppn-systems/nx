@@ -57,13 +57,13 @@
                                     FontSize="11"
                                     Foreground="{DynamicResource Nx.Accent}" />
                             <TextBlock Classes="poll-voter-names"
-                                       Text="{Binding VotersText}"
-                                       IsVisible="{Binding HasVoters}"
+                                       Text="{Binding Voters.VotersText}"
+                                       IsVisible="{Binding Voters.HasVoters}"
                                        TextWrapping="Wrap"
                                        FontSize="11"
                                        Foreground="{DynamicResource Nx.TextSecondary}" />
                             <Button Command="{Binding MoreVotersCommand}"
-                                    IsVisible="{Binding HasMoreVoters}"
+                                    IsVisible="{Binding Voters.HasMoreVoters}"
                                     Content="{Binding MoreVotersText}"
                                     Background="Transparent"
                                     Padding="0,2"

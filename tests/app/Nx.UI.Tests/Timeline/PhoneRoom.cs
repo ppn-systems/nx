@@ -80,7 +80,8 @@ internal static class PhoneRoom
         IReadOnlyList<ChatMessageItem> messages,
         bool compact = true,
         IWorkspaceSession? session = null,
-        Func<ConversationRoomItem, ConversationRoomItem>? shape = null)
+        Func<ConversationRoomItem, ConversationRoomItem>? shape = null,
+        FakeTimeProvider? time = null)
     {
         session ??= Substitute.For<IWorkspaceSession>();
         _ = session.Account.Returns(new ServerAccountDescriptor
@@ -120,7 +121,7 @@ internal static class PhoneRoom
                 [.. messages.Where(static m => m.IsKept).Select(static m => new KeptMessage(new OutgoingMessage(s_room, m.ClientMessageId, m.Body), m, 1))]));
         _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<byte[]?>(picture));
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time ?? new FakeTimeProvider(s_now));
         await vm.InitializeAsync().ConfigureAwait(true);
         vm.Navigation.IsCompactLayout = compact;
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);

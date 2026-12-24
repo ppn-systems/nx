@@ -30,6 +30,9 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
     // One per opening, so a retry after an unanswered request cannot make a second poll.
     private Guid _clientMessageId;
 
+    // What was sent under that id. An edited form is another poll, so it is sent under a new one.
+    private string? _sentContent;
+
     /// <summary>Initializes a new <see cref="CreatePollModalViewModel"/>.</summary>
     public CreatePollModalViewModel(
         LocalizationService localization,
@@ -115,6 +118,7 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
         this.OnPropertyChanged(nameof(this.CanAddOption));
         this.OnPropertyChanged(nameof(this.CanCreate));
         _clientMessageId = Guid.CreateVersion7();
+        _sentContent = null;
         _submit = _bindSubmit();
         this.IsOpen = true;
     }
@@ -148,6 +152,14 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
             return;
         }
 
+        // A line break cannot be typed into a question or an option, so it keeps the parts apart.
+        string content = string.Join('\n', [this.Question.Trim(), .. this.FilledOptions(), $"{this.IsMultiple} {this.IsAnonymous} {this.SelectedEndIndex}"]);
+        if (_sentContent is not null && !string.Equals(_sentContent, content, StringComparison.Ordinal))
+        {
+            _clientMessageId = Guid.CreateVersion7();
+        }
+
+        _sentContent = content;
         Guid clientMessageId = _clientMessageId;
         this.ErrorText = string.Empty;
         TimeSpan? endsIn = s_endsIn[Math.Clamp(this.SelectedEndIndex, 0, s_endsIn.Length - 1)];

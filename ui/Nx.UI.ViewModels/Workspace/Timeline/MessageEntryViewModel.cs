@@ -98,7 +98,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
                 model.Labels.Poll,
                 mask => actions.VotePollAsync(this, mask),
                 () => actions.ClosePollAsync(this),
-                (option, after) => actions.ListPollVotersAsync(this, option, after));
+                (option, after) => actions.ListPollVotersAsync(this, option, after),
+                option => actions.PollVoters(this, option));
         }
 
         ReactionChipViewModel[] chips = new ReactionChipViewModel[message.Reactions.Count];

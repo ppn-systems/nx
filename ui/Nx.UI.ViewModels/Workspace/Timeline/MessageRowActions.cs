@@ -18,6 +18,9 @@ internal sealed class MessageRowActions(
     MessageForwarder forwarder,
     Func<Guid, Task>? openMemberProfile) : IMessageRowActions
 {
+    // Per message and option, for the room on screen.
+    private readonly Dictionary<(Guid MessageId, int Option), PollVoterList> _pollVoters = [];
+
     public bool CanCopyText => operations.CanCopyText;
 
     public bool CanOpenSenderProfile => openMemberProfile is not null;
@@ -49,6 +52,20 @@ internal sealed class MessageRowActions(
 
     public Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?> ListPollVotersAsync(MessageEntryViewModel row, int optionIndex, Guid afterMemberId)
         => operations.ListPollVotersAsync(row.Model.Rights.RoomId, row.MessageId, optionIndex, afterMemberId);
+
+    public PollVoterList PollVoters(MessageEntryViewModel row, int optionIndex)
+    {
+        if (!_pollVoters.TryGetValue((row.MessageId, optionIndex), out PollVoterList? voters))
+        {
+            voters = new PollVoterList();
+            _pollVoters.Add((row.MessageId, optionIndex), voters);
+        }
+
+        return voters;
+    }
+
+    // Another room is shown: its lists start closed.
+    internal void DropPollVoters() => _pollVoters.Clear();
 
     public Task TogglePinAsync(MessageEntryViewModel row) => operations.TogglePinAsync(row.MessageId, !row.IsPinned);
 

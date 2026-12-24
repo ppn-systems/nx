@@ -14,6 +14,7 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
@@ -157,6 +158,34 @@ public sealed class SocketWorkspacePollTests
             Assert.Null(Assert.Single(received).Poll!.ClosesAtUtc);
             Assert.Equal(["Phở", "Cơm"], (await HeldAsync(store).ConfigureAwait(true)).Options);
         }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AStoredSnapshot_WithoutAMaskOrWithAnOlderPoll_KeepsWhatIsHeld(bool sqlite, bool older)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "nx-poll-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(directory);
+        ILocalWorkspaceStore store = sqlite
+            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
+            : new InMemoryLocalWorkspaceStore(ScopeKey);
+        StoredMessage held = WorkspaceModelMapper.MapStoredMessage(Asking(Poll(4, 1, 1, 0)), s_me, "Tôi", new LocalizationService());
+        ChatPollSnapshot next = older ? Poll(2, 2, 0, 1) : Poll(5, null, 3, 2);
+        StoredMessage incoming = WorkspaceModelMapper.MapStoredMessage(Asking(next) with { ModSeq = 9 }, s_me, "Tôi", new LocalizationService());
+
+        await store.UpsertMessagesAsync(s_room, [held]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(s_room, [incoming]).ConfigureAwait(true);
+
+        PollItem poll = await HeldAsync(store).ConfigureAwait(true);
+        Assert.Equal(1, poll.ViewerMask);
+        Assert.Equal(older ? [1, 0] : [3, 2], poll.Counts);
+
+        (store as IDisposable)?.Dispose();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Directory.Delete(directory, recursive: true);
     }
 
     private static async Task<PollItem> HeldAsync(ILocalWorkspaceStore store)

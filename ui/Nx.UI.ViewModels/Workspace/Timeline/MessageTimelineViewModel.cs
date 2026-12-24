@@ -51,6 +51,10 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // Short, so that a computer that slept or a clock that moved is noticed; armed only while something can end.
     private static readonly TimeSpan s_expiryCheck = TimeSpan.FromSeconds(5);
     private readonly DeadlineTimer _expiry;
+
+    // The next end time of an open poll on screen: its row is built again then, to stop offering the vote.
+    private readonly DeadlineTimer _pollEnds;
+    private DateTimeOffset? _nextPollEnd;
     private bool _droppingEnded;
 
     internal MessageTimelineViewModel(
@@ -157,6 +161,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         room.RestrictedRoomShown += this.EndEditOfRoom;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
         _expiry = new DeadlineTimer(_time, _dispatcher.Post, this.NextEnd, this.DropEnded, s_expiryCheck);
+        _pollEnds = new DeadlineTimer(_time, _dispatcher.Post, () => _nextPollEnd, this.ShowEndedPolls, s_expiryCheck);
         _session.PollChanged += this.OnPollChanged;
         _cache.NextEndChanged += _expiry.Rearm;
         this.InChatSearch.ResultsChanged += _expiry.Rearm;
@@ -196,6 +201,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _disposed = true;
         _session.PollChanged -= this.OnPollChanged;
         _expiry.Dispose();
+        _pollEnds.Dispose();
         _operations.Dispose();
         this.ReadMarker.Dispose();
         this.History.Dispose();
@@ -298,6 +304,14 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
     }
 
+    private void ShowEndedPolls()
+    {
+        if (_nextPollEnd is { } end && end <= _time.GetUtcNow() && _cache.FindRoom(_room.ActiveRoomId) is { } open)
+        {
+            this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+        }
+    }
+
     internal void RebuildTimeline(ConversationRoomItem room)
     {
         // Also the check at the next activity, when the timer has not fired yet.
@@ -320,10 +334,16 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         bool isSameRoom = _entriesRoomId == room.RoomId;
         IReadOnlyList<ChatMessageItem> seen = _room.Presence.ApplySeen(room, messages);
         this.MessageDetails.Follow(seen);
+        if (!isSameRoom)
+        {
+            _rowActions.DropPollVoters();
+        }
+
+        TimelineProjectionContext context = this.CreateProjectionContext(room);
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
             seen,
-            this.CreateProjectionContext(room),
+            context,
             isSameRoom ? this.TimelineEntries : []);
 
         if (isSameRoom)
@@ -335,6 +355,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _entriesRoomId = room.RoomId;
             this.TimelineEntries.ReplaceAll(entries);
         }
+
+        _nextPollEnd = messages.Min(m => m.Poll is { ClosedAtUtc: null, ClosesAtUtc: { } end } && end > context.NowUtc ? end : (DateTimeOffset?)null);
+        _pollEnds.Rearm();
 
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
         _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);

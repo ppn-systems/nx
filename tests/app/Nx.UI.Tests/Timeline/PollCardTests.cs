@@ -11,6 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -282,12 +283,12 @@ public sealed class PollCardTests
             }
 
             await option.ShowVotersCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal("Lan", option.VotersText);
-            Assert.True(option.HasMoreVoters);
+            Assert.Equal("Lan", option.Voters.VotersText);
+            Assert.True(option.Voters.HasMoreVoters);
 
             await option.MoreVotersCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal("Lan, Hoa", option.VotersText);
-            Assert.False(option.HasMoreVoters);
+            Assert.Equal("Lan, Hoa", option.Voters.VotersText);
+            Assert.False(option.Voters.HasMoreVoters);
         }
     }
 
@@ -335,6 +336,119 @@ public sealed class PollCardTests
             Assert.Equal(s_now.AddDays(1), sent.ClosesAtUtc);
             Assert.False(vm.MessageComposer.PollModal.IsOpen);
         }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task WhenTheEndTimePasses_TheCardStopsOfferingTheVote_WithNothingElseChanging()
+    {
+        IWorkspaceSession session = Session();
+        FakeTimeProvider time = new(s_now);
+        Guid later = Guid.CreateVersion7();
+        ChatMessageItem first = Asking(Poll() with { ClosesAtUtc = s_now.AddMinutes(1) }, mine: true);
+        ChatMessageItem second = Asking(Poll() with { ClosesAtUtc = s_now.AddMinutes(10) }, mine: true) with { MessageId = later, RoomSeq = 2 };
+        WorkspaceViewModel vm = await PhoneRoom.OpenAsync([first, second], compact: false, session, time: time).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            PollCardViewModel Later() => vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(r => r.MessageId == later).Poll!;
+            Assert.True(Card(vm).Options[1].VoteCommand.CanExecute(null));
+            Assert.True(Later().CanClose);
+
+            time.Advance(TimeSpan.FromMinutes(2));
+            await UntilAsync(() => !Card(vm).CanClose).ConfigureAwait(true);
+
+            Assert.False(Card(vm).Options[1].VoteCommand.CanExecute(null));
+            Assert.True(Later().Options[1].VoteCommand.CanExecute(null));
+
+            time.Advance(TimeSpan.FromMinutes(10));
+            await UntilAsync(() => !Later().CanClose).ConfigureAwait(true);
+
+            Assert.False(Later().Options[1].VoteCommand.CanExecute(null));
+        }
+    }
+
+    [Fact]
+    public async Task AnOpenedVoterList_StaysOpenWhenTheCountsChange_AndKeepsItsNamesWhenTheReadFails()
+    {
+        IWorkspaceSession session = Session();
+        IReadOnlyList<PollVoterItem> names = [new(Guid.CreateVersion7(), "Lan")];
+        OpStatus status = OpStatus.Ok;
+        _ = session.ListPollVotersAsync(default, default, default, default, default)
+            .ReturnsForAnyArgs(_ => Task.FromResult<(OpStatus, IReadOnlyList<PollVoterItem>, bool)>((status, names, false)));
+        WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await Card(vm).Options[0].ShowVotersCommand.ExecuteAsync(null).ConfigureAwait(true);
+            PollCardViewModel before = Card(vm);
+
+            names = [.. names, new(Guid.CreateVersion7(), "Hoa")];
+            RaisePoll(session, Poll(version: 3, mask: null, counts: [2, 0]));
+
+            Assert.NotSame(before, Card(vm));
+            Assert.Equal("Lan, Hoa", Card(vm).Options[0].Voters.VotersText);
+
+            status = OpStatus.Unavailable;
+            names = [];
+            RaisePoll(session, Poll(version: 4, mask: null, counts: [3, 0]));
+
+            Assert.Equal("Lan, Hoa", Card(vm).Options[0].Voters.VotersText);
+            // A list that was never opened asks for nothing.
+            Assert.Empty(Card(vm).Options[1].Voters.VotersText);
+        }
+    }
+
+    [Theory]
+    [InlineData("push", false)]
+    [InlineData("push", true)]
+    [InlineData("page", false)]
+    [InlineData("page", true)]
+    [InlineData("changes", false)]
+    [InlineData("changes", true)]
+    public async Task AMessageSnapshot_WithoutAMaskOrWithAnOlderPoll_KeepsWhatIsHeld(string path, bool older)
+    {
+        IWorkspaceSession session = Session();
+        ChatMessageItem held = Asking(Poll(version: 4)) with { ModSeq = 1 };
+        // A reaction, a pin or a close pushes the whole message again.
+        ChatMessageItem incoming = held with
+        {
+            ModSeq = 9,
+            IsPinned = true,
+            Poll = older ? Poll(version: 2, mask: 2, counts: [0, 1]) : Poll(version: 5, mask: null, counts: [3, 2]),
+        };
+        ChatMessageItem newest = held with { MessageId = Guid.CreateVersion7(), ClientMessageId = Guid.CreateVersion7(), RoomSeq = 2, Poll = null };
+        WorkspaceViewModel vm = await PhoneRoom.OpenAsync([held, newest], compact: false, session).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            if (path == "push")
+            {
+                session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(incoming);
+            }
+            else
+            {
+                // The reload of a reconnect: the message is in the page, or below it and among the changes.
+                vm.MessageTimeline.UpdateScrollAtBottom(false);
+                _ = session.LoadMessagesAsync(PhoneRoom.Room, Arg.Any<CancellationToken>())
+                    .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(path == "page" ? [incoming, newest] : [newest]));
+                _ = session.SyncedChanges(PhoneRoom.Room).Returns(path == "page" ? [] : [incoming]);
+                ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
+                connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
+                connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+            }
+
+            await UntilAsync(() => Row(vm).IsPinned).ConfigureAwait(true);
+
+            Assert.True(Card(vm).Options[0].IsMine);
+            Assert.False(Card(vm).Options[1].IsMine);
+            Assert.Equal(older ? 100 : 60, Card(vm).Options[0].Share);
+        }
+    }
+
+    private static async Task UntilAsync(Func<bool> reached)
+    {
+        using CancellationTokenSource bound = new(TimeSpan.FromSeconds(5));
+        while (!reached())
+        {
+            await Task.Delay(10, bound.Token).ConfigureAwait(true);
+        }
     }
 
     private static T Named<T>(Control root, string name)

@@ -23,7 +23,8 @@ public sealed class PollCardViewModel
         PollLabels labels,
         Func<int, Task> vote,
         Func<Task> close,
-        Func<int, Guid, Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?>> listVoters)
+        Func<int, Guid, Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?>> listVoters,
+        Func<int, PollVoterList> voterList)
     {
         PollOptionViewModel[] options = new PollOptionViewModel[poll.Options.Count];
         int mine = poll.ViewerMask ?? 0;
@@ -33,6 +34,8 @@ public sealed class PollCardViewModel
             int bit = 1 << i;
             int count = i < poll.Counts.Count ? poll.Counts[i] : 0;
             int next = poll.Multiple ? mine ^ bit : (mine & bit) != 0 ? 0 : bit;
+            PollVoterList voters = voterList(option);
+            voters.Follow(poll.Version, !poll.Anonymous && rights.CanListVoters ? after => listVoters(option, after) : null);
             options[i] = new PollOptionViewModel(
                 poll.Options[i],
                 count,
@@ -41,7 +44,7 @@ public sealed class PollCardViewModel
                 labels,
                 new AsyncRelayCommand(() => this.RunAsync(() => vote(next)), () => rights.CanVote && !_busy),
                 !poll.Anonymous && rights.CanListVoters && count > 0,
-                after => listVoters(option, after));
+                voters);
         }
 
         this.Options = options;
