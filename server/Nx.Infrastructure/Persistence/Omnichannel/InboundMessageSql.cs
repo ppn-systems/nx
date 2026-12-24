@@ -20,12 +20,28 @@ internal static class InboundMessageSql
         """;
 
     // Provider data writes provider_display_name only; the effective name keeps an agent override (never overwritten).
+    // This one is for a group title; a customer's name goes through UpdateContactCustomerName.
     internal const string UpdateContactProviderName = """
         UPDATE omni_contact
         SET provider_display_name = $3,
             display_name = COALESCE(display_name_override, $3),
             updated_at = $4
         WHERE organization_id = $1 AND id = $2 AND provider_display_name <> $3;
+        """;
+
+    // A customer's name, from one identity of the contact. A contact with one identity follows its provider. A merged contact
+    // keeps the name it has, unless that name is only the thread id (the provider user id) of one of its identities.
+    internal const string UpdateContactCustomerName = """
+        UPDATE omni_contact AS c
+        SET provider_display_name = $3,
+            display_name = COALESCE(c.display_name_override, $3),
+            updated_at = $4
+        WHERE c.organization_id = $1 AND c.id = $2 AND c.provider_display_name <> $3
+          AND (c.provider_display_name = ''
+               OR (SELECT COUNT(*) FROM omni_channel_identity AS i WHERE i.organization_id = $1 AND i.contact_id = c.id) <= 1
+               OR EXISTS (SELECT 1
+                          FROM omni_channel_identity AS t
+                          WHERE t.organization_id = $1 AND t.contact_id = c.id AND t.provider_user_id = c.provider_display_name));
         """;
 
     // Detection never overwrites an agent-entered phone (phone_source = 2).
@@ -49,7 +65,7 @@ internal static class InboundMessageSql
 
     internal const string UpdateIdentityProfile = """
         UPDATE omni_channel_identity
-        SET display_name = $4, avatar_url = COALESCE($5, avatar_url)
+        SET display_name = COALESCE(NULLIF($4, ''), display_name), avatar_url = COALESCE($5, avatar_url)
         WHERE organization_id = $1 AND channel_account_id = $2 AND provider_user_id = $3;
         """;
 
