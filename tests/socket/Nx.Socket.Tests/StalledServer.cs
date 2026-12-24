@@ -17,6 +17,8 @@ internal sealed class StalledServer : IDisposable
 {
     private readonly HttpListener _listener = new();
     private readonly ConcurrentQueue<byte[]> _messages = new();
+    private int _accepted;
+    private int _closed;
 
     public StalledServer()
     {
@@ -37,6 +39,12 @@ internal sealed class StalledServer : IDisposable
     /// <summary>Gets the number of messages received on every connection together.</summary>
     public int Received => _messages.Count;
 
+    /// <summary>Gets the number of connections the server has accepted.</summary>
+    public int Accepted => Volatile.Read(ref _accepted);
+
+    /// <summary>Gets the number of accepted connections that have since ended.</summary>
+    public int Closed => Volatile.Read(ref _closed);
+
     public void Dispose() => _listener.Close();
 
     private async Task AcceptAsync()
@@ -47,6 +55,7 @@ internal sealed class StalledServer : IDisposable
             {
                 HttpListenerContext context = await _listener.GetContextAsync().ConfigureAwait(false);
                 HttpListenerWebSocketContext socket = await context.AcceptWebSocketAsync(subProtocol: null).ConfigureAwait(false);
+                _ = Interlocked.Increment(ref _accepted);
                 _ = this.RecordAsync(socket.WebSocket);
             }
         }
@@ -85,6 +94,7 @@ internal sealed class StalledServer : IDisposable
         finally
         {
             socket.Dispose();
+            _ = Interlocked.Increment(ref _closed);
         }
     }
 }
