@@ -358,13 +358,7 @@ public sealed class DataRequestsScreen : IDisposable
                     _namesStale = true;
                 }
 
-                foreach (DataSubjectRequestSnapshot item in _items)
-                {
-                    if (item.Kind == DataSubjectRequestKind.MemberErasure && item.Status == DataSubjectRequestStatus.Completed)
-                    {
-                        _profiles.NoteErasure(item.RequestId, item.SubjectMemberId);
-                    }
-                }
+                this.NoteCompletedErasures();
 
                 // A list that was refused is asked again by an explicit load only, never by a refresh.
                 if (_namesStale && (alwaysRefreshNames || !_listRefused))
@@ -518,6 +512,8 @@ public sealed class DataRequestsScreen : IDisposable
                 HashSet<Guid> known = [.. _items.Select(static i => i.RequestId)];
                 _items = [.. _items, .. page.Where(i => !known.Contains(i.RequestId))];
                 this.HasMore = page.Count >= PageSize;
+                this.NoteCompletedErasures();
+                this.StartNaming();
             },
             ct).ConfigureAwait(false);
     }
@@ -662,6 +658,18 @@ public sealed class DataRequestsScreen : IDisposable
             }
 
             throw;
+        }
+    }
+
+    // A name read before a listed erasure completed is read again.
+    private void NoteCompletedErasures()
+    {
+        foreach (DataSubjectRequestSnapshot item in _items)
+        {
+            if (item.Kind == DataSubjectRequestKind.MemberErasure && item.Status == DataSubjectRequestStatus.Completed)
+            {
+                _profiles.NoteErasure(item.RequestId, item.SubjectMemberId);
+            }
         }
     }
 

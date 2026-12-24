@@ -551,6 +551,51 @@ public sealed class DataRequestsScreenTests
         Assert.Equal(SubjectState.Erased, screen.Subject(running).State);
     }
 
+    private static async Task<DataRequestsScreen> OpenWithOlderPageAsync(
+        ISocketSession client, FakeTimeProvider time, DataSubjectRequestSnapshot[] first, DataSubjectRequestSnapshot older)
+    {
+        Serve(client, OpStatus.Forbidden, first);
+        _ = client.Compliance.ListDataSubjectRequestsAsync(Arg.Any<int>(), first[^1].RequestId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (IReadOnlyList<DataSubjectRequestSnapshot>)[older])));
+        DataRequestsScreen screen = Open(client, time);
+        await screen.LoadAsync().ConfigureAwait(true);
+        await UntilAsync(() =>
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            return first.All(i => screen.Subject(i).State == SubjectState.Named);
+        }).ConfigureAwait(true);
+        time.Advance(SubjectProfiles.Window);
+        return screen;
+    }
+
+    [Fact]
+    public async Task ListRefused_SubjectsOfAnOlderPageAreNamed()
+    {
+        DataSubjectRequestSnapshot older = About(Guid.CreateVersion7(), requested: TimeSpan.FromDays(-30));
+        ISocketSession client = Substitute.For<ISocketSession>();
+        using DataRequestsScreen screen = await OpenWithOlderPageAsync(client, new FakeTimeProvider(s_now), Many(50), older);
+
+        await screen.LoadMoreAsync();
+
+        Assert.Equal(SubjectState.Named, screen.Subject(older).State);
+        Assert.Equal(51, Lookups(client));
+    }
+
+    [Fact]
+    public async Task ErasureListedOnAnOlderPage_DropsANameReadBefore()
+    {
+        DataSubjectRequestSnapshot[] first = Many(50);
+        DataSubjectRequestSnapshot older = About(first[0].SubjectMemberId, DataSubjectRequestKind.MemberErasure, requested: TimeSpan.FromDays(-30));
+        ISocketSession client = Substitute.For<ISocketSession>();
+        using DataRequestsScreen screen = await OpenWithOlderPageAsync(client, new FakeTimeProvider(s_now), first, older);
+        _ = client.Members.GetMemberProfileAsync(older.SubjectMemberId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Profile(older.SubjectMemberId, string.Empty)));
+
+        await screen.LoadMoreAsync();
+
+        Assert.Equal(SubjectState.Erased, screen.Subject(first[0]).State);
+    }
+
     [Fact]
     public async Task Answers_BelongToTheSignIn()
     {
