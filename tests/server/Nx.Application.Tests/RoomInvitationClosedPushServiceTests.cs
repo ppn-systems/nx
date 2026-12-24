@@ -96,12 +96,12 @@ public sealed class RoomInvitationClosedPushServiceTests
         Assert.Equal(OpStatus.Ok, created);
 
         RoomInvitationId settled = await this.InviteAsync(room).ConfigureAwait(true);
-        _ = await service.SetUnitMembersAsync(admin, unitId, [s_member]).ConfigureAwait(true);
+        _ = await service.ChangeUnitMembersAsync(admin, unitId, [s_member], []).ConfigureAwait(true);
         this.AssertPushed(settled);
 
         _notifier.ClearReceivedCalls();
         RoomInvitationId cancelled = await this.InviteAsync(room).ConfigureAwait(true);
-        _ = await service.SetUnitMembersAsync(admin, unitId, []).ConfigureAwait(true);
+        _ = await service.ChangeUnitMembersAsync(admin, unitId, [], [s_member]).ConfigureAwait(true);
         this.AssertPushed(cancelled);
     }
 

@@ -101,6 +101,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.DetailsCustomerHandle = room.CustomerHandle;
         this.IsEditingCustomerInfo = false;
         this.IsCustomerHandleCopied = false;
+        this.OnPropertyChanged(nameof(this.CanMergeCustomer));
     }
 
     /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
@@ -298,6 +299,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     /// <summary>True when the member may edit the customer name and phone.</summary>
     public bool CanEditCustomerInfo => _channelPermissions.CanHandle;
+
+    /// <summary>True when the open customer may be offered a merge: the member handles conversations and it is no group.</summary>
+    public bool CanMergeCustomer => this.CanEditCustomerInfo && this.OmnichannelMerge.OffersOpenCustomer;
 
     /// <summary>
     /// True when the inline customer info editor can be saved. A name may stay empty only when the contact has none,
@@ -498,6 +502,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));
         this.OnPropertyChanged(nameof(this.CanManageSharedQuickReplies));
         this.OnPropertyChanged(nameof(this.CanEditCustomerInfo));
+        this.OnPropertyChanged(nameof(this.CanMergeCustomer));
         this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
         this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
         this.PermissionsChanged?.Invoke();

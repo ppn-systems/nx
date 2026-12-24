@@ -139,14 +139,14 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
         RoomInvitationId invitation = await this.InviteAsync(s, unit.RoomId, s.Invitee).ConfigureAwait(true);
         RoomInvitationId unassigned = await this.InviteAsync(s, unit.RoomId, s.Other).ConfigureAwait(true);
 
-        OrganizationUnitMutationOutcome added = await units.SetUnitMembersAsync(s.Organization, s.Owner, unit.UnitId, [s.Invitee], _db.Now).ConfigureAwait(true);
+        OrganizationUnitMutationOutcome added = await units.ChangeUnitMembersAsync(s.Organization, s.Owner, unit.UnitId, [s.Invitee], [], _db.Now).ConfigureAwait(true);
 
         Assert.Equal([new ClosedRoomInvitation(s.Invitee, invitation)], added.ClosedInvitations);
         Assert.Equal(Accepted, await this.StatusAsync(invitation).ConfigureAwait(true));
         Assert.Equal(Pending, await this.StatusAsync(unassigned).ConfigureAwait(true));
 
         RoomInvitationId late = await this.SeedInvitationOfMemberAsync(s, unit.RoomId, s.Invitee).ConfigureAwait(true);
-        OrganizationUnitMutationOutcome removed = await units.SetUnitMembersAsync(s.Organization, s.Owner, unit.UnitId, [], _db.Now).ConfigureAwait(true);
+        OrganizationUnitMutationOutcome removed = await units.ChangeUnitMembersAsync(s.Organization, s.Owner, unit.UnitId, [], [s.Invitee], _db.Now).ConfigureAwait(true);
 
         Assert.Equal([s.Invitee], removed.RoomRemovedMemberIds);
         Assert.Equal([new ClosedRoomInvitation(s.Invitee, late)], removed.ClosedInvitations);

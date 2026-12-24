@@ -13,7 +13,7 @@ using Nx.Domain.Omnichannel.Inbox;
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
 /// <summary>Result of folding contacts into a survivor.</summary>
-/// <param name="Status"><see cref="OpStatus.Ok"/>, <see cref="OpStatus.NotFound"/> (unknown or other-organization id) or <see cref="OpStatus.Invalid"/> (nothing to merge).</param>
+/// <param name="Status"><see cref="OpStatus.Ok"/>, <see cref="OpStatus.NotFound"/> (unknown or other-organization id) or <see cref="OpStatus.Invalid"/> (nothing to merge, or a contact with a group conversation).</param>
 /// <param name="Survivor">The surviving profile after the merge; <see langword="null"/> unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
 /// <param name="MovedConversationIds">Conversations whose <c>contact_id</c> moved to the survivor.</param>
 /// <param name="MergedContactIds">Roots that were folded into the survivor.</param>
@@ -69,7 +69,7 @@ public interface IInboxQueryStore
     /// Folds the sources into the target in one organization-scoped transaction: both are resolved to their roots, identities and
     /// conversations move to the survivor, every contact that pointed at a source is re-pointed at the survivor (chains stay depth 1),
     /// and one merge-log row per merged root plus one audit row (ids only) are written. Nothing is written unless the status is
-    /// <see cref="OpStatus.Ok"/>.
+    /// <see cref="OpStatus.Ok"/>. A contact with a group conversation is neither survivor nor source.
     /// </summary>
     Task<MergeContactsOutcome> MergeContactsAsync(
         OrganizationId organizationId,

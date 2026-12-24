@@ -197,6 +197,21 @@ public sealed class PostgresInboundContactNameIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ClearedTypedName_WithoutAProviderName_StaysOnShow_UntilTheProviderNamesIt()
+    {
+        ApplyInboundResult first = await this.ReceiveAsync(_zalo, "g-1", name: "", kind: ChannelConversationKind.Group).ConfigureAwait(true);
+        Guid contact = await this.ContactOfAsync(first).ConfigureAwait(true);
+        _ = await _query!.UpdateContactAsync(_organization, contact, "Chị Lan", null, s_now).ConfigureAwait(true);
+        _ = await _query.UpdateContactAsync(_organization, contact, null, null, s_now).ConfigureAwait(true);
+
+        Assert.Equal("Chị Lan", await this.EventNameAsync(first).ConfigureAwait(true));
+
+        _ = await this.ReceiveAsync(_zalo, "g-1", "Nhóm bán hàng", kind: ChannelConversationKind.Group).ConfigureAwait(true);
+
+        Assert.Equal("Nhóm bán hàng", await this.EventNameAsync(first).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Group_FollowsItsTitle_AndStaysUnnamedOrUnchangedWithoutOne()
     {
         ApplyInboundResult first = await this.ReceiveAsync(_zalo, "g-1", name: "", kind: ChannelConversationKind.Group).ConfigureAwait(true);

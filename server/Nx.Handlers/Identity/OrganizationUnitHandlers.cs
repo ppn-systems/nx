@@ -164,7 +164,7 @@ public sealed class OrganizationUnitHandlers
             });
     }
 
-    /// <summary>Opcode <c>0x1048</c>. Replaces the assigned member set of a unit.</summary>
+    /// <summary>Opcode <c>0x1048</c>. Adds members to a unit and removes members from it.</summary>
     [PacketOpcode(IdentityOpCode.SetOrganizationUnitMembers)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
@@ -176,21 +176,16 @@ public sealed class OrganizationUnitHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         Guid unitId = context.Packet.UnitId;
-        Guid[] wireIds = context.Packet.MemberIds;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<SetOrganizationUnitMembers, SetOrganizationUnitMembersReply, (IOrganizationUnitService Service, Guid UnitId, Guid[] WireIds), (OpStatus Status, int Added, int Removed)>(
+        Guid[] addIds = context.Packet.AddMemberIds;
+        Guid[] removeIds = context.Packet.RemoveMemberIds;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SetOrganizationUnitMembers, SetOrganizationUnitMembersReply, (IOrganizationUnitService Service, Guid UnitId, Guid[] AddIds, Guid[] RemoveIds), (OpStatus Status, int Added, int Removed)>(
             context,
             _registry,
-            (_service, unitId, wireIds),
+            (_service, unitId, addIds, removeIds),
             static async (rc, state, ct) =>
             {
-                MemberId[] memberIds = new MemberId[state.WireIds.Length];
-                for (int i = 0; i < memberIds.Length; i++)
-                {
-                    memberIds[i] = new MemberId(state.WireIds[i]);
-                }
-
                 (OpStatus status, int added, int removed) = await state.Service
-                    .SetUnitMembersAsync(rc, state.UnitId, memberIds, ct)
+                    .ChangeUnitMembersAsync(rc, state.UnitId, ToMemberIds(state.AddIds), ToMemberIds(state.RemoveIds), ct)
                     .ConfigureAwait(false);
                 return (status, added, removed);
             },
@@ -208,4 +203,14 @@ public sealed class OrganizationUnitHandlers
             });
     }
 
+    private static MemberId[] ToMemberIds(Guid[] wireIds)
+    {
+        MemberId[] memberIds = new MemberId[wireIds.Length];
+        for (int i = 0; i < memberIds.Length; i++)
+        {
+            memberIds[i] = new MemberId(wireIds[i]);
+        }
+
+        return memberIds;
+    }
 }

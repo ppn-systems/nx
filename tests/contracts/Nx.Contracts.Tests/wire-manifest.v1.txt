@@ -41,7 +41,7 @@
 0x1044 Nx.Contracts.Identity.Units.C2S.DeleteOrganizationUnit | 0:UnitId:Guid
 0x1046 Nx.Contracts.Identity.Units.C2S.ListOrganizationUnitMembers | 0:UnitId:Guid
 0x1047 Nx.Contracts.Identity.Units.S2C.ListOrganizationUnitMembersReply | 0:Status:OpStatus | 1:MemberIds:Guid[]
-0x1048 Nx.Contracts.Identity.Units.C2S.SetOrganizationUnitMembers | 0:UnitId:Guid | 1:MemberIds:Guid[]
+0x1048 Nx.Contracts.Identity.Units.C2S.SetOrganizationUnitMembers | 0:UnitId:Guid | 1:AddMemberIds:Guid[] | 2:RemoveMemberIds:Guid[]
 0x1049 Nx.Contracts.Identity.Units.S2C.SetOrganizationUnitMembersReply | 0:Status:OpStatus | 1:Added:Int32 | 2:Removed:Int32
 0x104A Nx.Contracts.Identity.DataSubjects.C2S.CreateDataSubjectRequest | 0:Kind:DataSubjectRequestKind | 1:TargetMemberId:Guid | 2:TargetContactId:Guid | 3:Confirmation:String | 4:TargetChannelAccountId:Guid | 5:TargetProviderUserId:String
 0x104B Nx.Contracts.Identity.DataSubjects.S2C.CreateDataSubjectRequestReply | 0:Status:OpStatus | 1:RequestId:Guid

@@ -295,12 +295,12 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
     public Task<MemberMutationOutcome> UpdateMemberIdentityAsync(
         OrganizationId organizationId,
         MemberId memberId,
-        string displayName,
-        string emailNormalized,
-        AuditLogEntry auditEntry,
+        string? displayName,
+        string? emailNormalized,
+        Func<bool, bool, AuditLogEntry> auditFor,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(auditEntry);
+        ArgumentNullException.ThrowIfNull(auditFor);
         _ = ct;
         lock (_gate)
         {
@@ -309,7 +309,14 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.NotFound));
             }
 
-            bool duplicate = _members.Values.Any(m =>
+            bool nameChanges = displayName is not null && !string.Equals(member.DisplayName, displayName, StringComparison.Ordinal);
+            bool emailChanges = emailNormalized is not null && !string.Equals(member.EmailNormalized, emailNormalized, StringComparison.Ordinal);
+            if (!nameChanges && !emailChanges)
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Unchanged));
+            }
+
+            bool duplicate = emailChanges && _members.Values.Any(m =>
                 m.OrganizationId == organizationId
                 && m.Id != memberId
                 && string.Equals(m.EmailNormalized, emailNormalized, StringComparison.OrdinalIgnoreCase));
@@ -318,8 +325,12 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Conflict));
             }
 
-            _members[(organizationId, memberId)] = member with { DisplayName = displayName, EmailNormalized = emailNormalized };
-            _audits.Add(auditEntry);
+            _members[(organizationId, memberId)] = member with
+            {
+                DisplayName = nameChanges ? displayName! : member.DisplayName,
+                EmailNormalized = emailChanges ? emailNormalized! : member.EmailNormalized,
+            };
+            _audits.Add(auditFor(nameChanges, emailChanges));
             return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Applied));
         }
     }
