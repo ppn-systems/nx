@@ -258,6 +258,7 @@
   <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>Mã vai trò này đã được dùng.</value></data>
   <data name="Roles_Error_Forbidden" xml:space="preserve"><value>Máy chủ từ chối: vai trò phải thấp hơn cấp của bạn và chỉ gồm quyền bạn đang có.</value></data>
   <data name="Roles_Error_Inherited" xml:space="preserve"><value>Không xóa được vì còn vai trò khác kế thừa vai trò này.</value></data>
+  <data name="Roles_Error_Limit" xml:space="preserve"><value>Tổ chức đã có đủ số vai trò tự tạo cho phép. Hãy xóa bớt trước khi thêm mới.</value></data>
   <data name="Roles_Warn_NoApp" xml:space="preserve"><value>Vai trò này không có quyền sử dụng ứng dụng: người chỉ giữ vai trò này sẽ không chat được.</value></data>
   <data name="Roles_Warn_Rank" xml:space="preserve"><value>Độ ưu tiên {0} thấp hơn 200 nên vai trò này không dùng được: {1} (trừ khi người đó còn giữ vai trò khác từ 200 trở lên).</value></data>
   <data name="Roles_BelowAdminRank" xml:space="preserve"><value>Cấp của bạn thấp hơn 200 nên máy chủ không cho bạn tạo, sửa hay xóa vai trò.</value></data>

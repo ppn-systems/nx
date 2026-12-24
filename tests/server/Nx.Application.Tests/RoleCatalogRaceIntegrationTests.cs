@@ -194,6 +194,24 @@ public sealed class RoleCatalogRaceIntegrationTests : IAsyncLifetime
         Assert.Equal(2, _store.Reads);
     }
 
+    [Fact]
+    public async Task TwoRolesCreatedAtOnceForTheLastPlace_OneIsAConflict_AndTheLimitHolds()
+    {
+        // The arrangement holds two custom roles; fill up to one below the limit.
+        for (int i = 3; i < RoleAuthorizationPolicy.MaxCustomRoles; i++)
+        {
+            await this.SaveAsync(_rival, _owner, $"filler-{i}", 5, [Permissions.ChatMessagePost]).ConfigureAwait(true);
+        }
+
+        _store.Once(() => this.SaveAsync(_rival, _owner, "first", 5, [Permissions.ChatMessagePost]));
+
+        UpsertOrganizationRoleOutcome outcome = await this.UpsertAsync(_rbac, _owner, "second", 5, [Permissions.ChatMessagePost]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Conflict, outcome.Status);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(_owner.OrganizationId).ConfigureAwait(true);
+        Assert.Equal(RoleAuthorizationPolicy.MaxCustomRoles, roles.Count(static r => !r.IsSystem));
+    }
+
     [Theory]
     [InlineData("upsert")]
     [InlineData("delete")]

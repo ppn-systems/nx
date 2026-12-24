@@ -29,6 +29,12 @@ public static class RoleAuthorizationPolicy
     public const int MaxCustomRoleInherits = 16;
 
     /// <summary>
+    /// Maximum number of custom roles in one organization. The whole catalog is compiled for permission decisions and listed
+    /// in one reply. System roles do not count.
+    /// </summary>
+    public const int MaxCustomRoles = 100;
+
+    /// <summary>
     /// Returns <see langword="true"/> when the assignments hold the owner role without an expiry. An owner role that expires
     /// does not count for the last-owner guard: once it lapses the organization would have no owner.
     /// </summary>

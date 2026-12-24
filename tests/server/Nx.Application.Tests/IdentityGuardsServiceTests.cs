@@ -214,7 +214,7 @@ public sealed class IdentityGuardsServiceTests
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
 
-        // Fewer than 256 distinct nodes exist; IsValidGrantEntry accepts repeated valid entries, so the boundary uses repeats.
+        // Fewer than 256 distinct nodes exist; a repeat is accepted and counts toward the cap as sent, so the boundary uses repeats.
         UpsertOrganizationRoleOutcome outcome = await h.Rbac.UpsertOrganizationRoleAsync(
             h.Owner,
             new UpsertOrganizationRoleCommand
@@ -226,6 +226,65 @@ public sealed class IdentityGuardsServiceTests
             }).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
+        Assert.Equal([Permissions.ChatMessagePost], (await h.RoleAsync("max-perms").ConfigureAwait(true)).Permissions);
+        AuditLogEntry audit = Assert.Single(h.Store.AuditEntriesSnapshot(), static a => a.Action == AuditAction.CustomRoleUpserted);
+        Assert.Equal(2, audit.DetailJson!.Split(Permissions.ChatMessagePost).Length);
+    }
+
+    [Fact]
+    public async Task UpsertOrganizationRole_RepeatedPermissions_AreStoredOnceInTheOrderFirstSent()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+
+        OpStatus status = (await h.SaveRoleAsync(
+            "repeats",
+            [Permissions.ChatMessagePost, Permissions.ChatMentionAll, $" {Permissions.ChatMessagePost.ToUpperInvariant()} "]).ConfigureAwait(true)).Status;
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal([Permissions.ChatMessagePost, Permissions.ChatMentionAll], (await h.RoleAsync("repeats").ConfigureAwait(true)).Permissions);
+    }
+
+    [Fact]
+    public async Task UpsertOrganizationRole_PastTheCustomRoleLimit_IsAConflict_AndNothingIsWritten()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        _ = await h.CreateRolesAsync(RoleAuthorizationPolicy.MaxCustomRoles - 1).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, (await h.SaveRoleAsync("last-that-fits", [Permissions.ChatMessagePost]).ConfigureAwait(true)).Status);
+        int audits = h.Store.AuditEntriesSnapshot().Count;
+
+        OpStatus status = (await h.SaveRoleAsync("one-too-many", [Permissions.ChatMessagePost]).ConfigureAwait(true)).Status;
+
+        Assert.Equal(OpStatus.Conflict, status);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await h.Store.ListOrganizationRolesAsync(h.Owner.OrganizationId).ConfigureAwait(true);
+        Assert.Equal(RoleAuthorizationPolicy.MaxCustomRoles, roles.Count(static r => !r.IsSystem));
+        Assert.DoesNotContain(roles, static r => r.Slug == "one-too-many");
+        Assert.Equal(audits, h.Store.AuditEntriesSnapshot().Count);
+    }
+
+    [Fact]
+    public async Task UpsertOrganizationRole_AboveTheCustomRoleLimit_StillChangesARoleThatExists()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        List<string> slugs = await h.CreateRolesAsync(RoleAuthorizationPolicy.MaxCustomRoles + 1).ConfigureAwait(true);
+        OrganizationRoleDefinition existing = await h.RoleAsync(slugs[0]).ConfigureAwait(true);
+
+        OpStatus status = (await h.SaveRoleAsync(slugs[0], [Permissions.ChatMentionAll], existing.Revision).ConfigureAwait(true)).Status;
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal([Permissions.ChatMentionAll], (await h.RoleAsync(slugs[0]).ConfigureAwait(true)).Permissions);
+    }
+
+    [Fact]
+    public async Task UpsertOrganizationRole_AfterADeletionAtTheCustomRoleLimit_CreatesAgain()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        List<string> slugs = await h.CreateRolesAsync(RoleAuthorizationPolicy.MaxCustomRoles).ConfigureAwait(true);
+        OrganizationRoleDefinition doomed = await h.RoleAsync(slugs[0]).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await h.Rbac.DeleteOrganizationRoleAsync(h.Owner, doomed.Slug, doomed.Revision).ConfigureAwait(true));
+
+        OpStatus status = (await h.SaveRoleAsync("in-its-place", [Permissions.ChatMessagePost]).ConfigureAwait(true)).Status;
+
+        Assert.Equal(OpStatus.Ok, status);
     }
 
     [Fact]
@@ -345,6 +404,21 @@ public sealed class IdentityGuardsServiceTests
                 },
                 AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now), null).ConfigureAwait(false);
         }
+
+        public Task<UpsertOrganizationRoleOutcome> SaveRoleAsync(string slug, string[] permissions, long baseRevision = 0)
+            => this.Rbac.UpsertOrganizationRoleAsync(
+                this.Owner,
+                new UpsertOrganizationRoleCommand
+                {
+                    Slug = slug,
+                    DisplayName = slug,
+                    Priority = 10,
+                    Permissions = permissions,
+                    BaseRevision = baseRevision,
+                });
+
+        public async Task<OrganizationRoleDefinition> RoleAsync(string slug)
+            => (await this.Store.ListOrganizationRolesAsync(this.Owner.OrganizationId).ConfigureAwait(false)).Single(r => r.Slug == slug);
 
         public async Task<List<string>> CreateRolesAsync(int count)
         {
