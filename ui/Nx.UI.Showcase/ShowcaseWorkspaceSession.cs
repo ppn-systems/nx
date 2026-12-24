@@ -167,6 +167,15 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
+    public bool LastRoomListLoadFailed => false;
+
+    /// <inheritdoc />
+    public bool LastConversationListLoadFailed => false;
+
+    /// <inheritdoc />
+    public bool HasNoChannelAccount => false;
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
         this.MessageLoadCount++;

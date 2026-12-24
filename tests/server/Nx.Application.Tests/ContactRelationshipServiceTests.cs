@@ -287,6 +287,9 @@ public sealed class ContactRelationshipServiceTests
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
+        public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, MessageHiddenMembers hiddenFrom, CancellationToken ct = default)
             => Task.CompletedTask;
 

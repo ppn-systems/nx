@@ -26,8 +26,18 @@ public interface IRoomAdministrationSocketClient
         int limit = 50,
         CancellationToken ct = default);
 
-    /// <summary>Lists a page of one channel's members; <paramref name="afterMemberId"/> empty asks for the first page.</summary>
-    Task<AdministeredRoomMembersOutcome> ListMembersAsync(Guid roomId, Guid afterMemberId, int limit = 50, CancellationToken ct = default);
+    /// <summary>
+    /// Lists a page of one channel's members whose name matches <paramref name="query"/>, owners first, then by name;
+    /// <paramref name="afterMemberId"/> empty asks for the first page, otherwise it and <paramref name="afterRole"/> are
+    /// the last row shown.
+    /// </summary>
+    Task<AdministeredRoomMembersOutcome> ListMembersAsync(
+        Guid roomId,
+        string query,
+        Guid afterMemberId,
+        RoomMemberRole afterRole,
+        int limit = 50,
+        CancellationToken ct = default);
 
     /// <summary>Appoints a member of the room as owner, or makes an owner a plain member.</summary>
     Task<OpStatus> SetRoleAsync(Guid roomId, Guid memberId, RoomMemberRole role, CancellationToken ct = default);

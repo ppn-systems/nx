@@ -67,6 +67,19 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Gets the older-history call of omnichannel conversations. Null means unsupported (offline showcase) and the UI hides the strip.</summary>
     IConversationHistoryClient? ConversationHistoryClient { get; }
 
+    /// <summary>
+    /// True when the last <see cref="IChatWorkspaceSession.LoadRoomsAsync"/> got no answer about the customer
+    /// conversations, so that the ones it returned are only what this device had stored.
+    /// </summary>
+    bool LastConversationListLoadFailed { get; }
+
+    /// <summary>
+    /// True only when the server has answered which channel accounts there are and none of them is connected. False
+    /// while that is not known, also for a member who may not read the accounts. <see cref="ChannelAccountNoticesChanged"/>
+    /// is raised when it may have changed.
+    /// </summary>
+    bool HasNoChannelAccount { get; }
+
     /// <summary>Raised when the channel accounts that need a manager's attention changed.</summary>
     event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 

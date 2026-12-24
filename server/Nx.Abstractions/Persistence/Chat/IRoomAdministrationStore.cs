@@ -26,14 +26,18 @@ public interface IRoomAdministrationStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns up to <c>limit + 1</c> members of a channel ordered by id. Reading the members of a private channel
-    /// writes an audit row in the same transaction.
+    /// Returns up to <c>limit + 1</c> members of a channel whose folded display name holds <c>nameQuery</c> (empty:
+    /// all), ordered by role from owner down, then folded name, then id. The page after <c>afterMemberId</c> starts at
+    /// that person's name and <c>afterRole</c>, whether or not they are still in the room. Reading the members of a
+    /// private channel writes an audit row in the same transaction; the search text is not part of it.
     /// </summary>
     Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members)> ListMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId actorId,
+        string nameQuery,
         MemberId afterMemberId,
+        RoomMemberRole afterRole,
         int limit,
         DateTimeOffset nowUtc,
         CancellationToken ct = default);

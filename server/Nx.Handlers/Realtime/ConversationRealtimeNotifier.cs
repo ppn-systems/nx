@@ -73,6 +73,33 @@ internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifi
         await this.SendConversationAsync(organizationId, audience, conversation, ct).ConfigureAwait(false);
     }
 
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
+    public async Task<bool> PublishConversationRemovedAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<Guid> replacedAssigneeMemberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(replacedAssigneeMemberIds);
+
+        try
+        {
+            using PacketScope<ConversationRemovedEvent> lease = PacketFactory<ConversationRemovedEvent>.Acquire();
+            lease.Value.ConversationId = conversationId;
+            return await _fanOut
+                .SendRemovedAsync(organizationId, conversationId, replacedAssigneeMemberIds, lease.Value, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.ConversationRemoved, organizationId, ex);
+            return false;
+        }
+    }
+
     public async Task PublishMessageAndConversationAsync(
         OrganizationId organizationId,
         ChannelMessageRecord? message,

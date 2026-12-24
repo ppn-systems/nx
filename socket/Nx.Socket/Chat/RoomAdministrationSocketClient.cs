@@ -73,15 +73,20 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
 
     public async Task<AdministeredRoomMembersOutcome> ListMembersAsync(
         Guid roomId,
+        string query,
         Guid afterMemberId,
+        RoomMemberRole afterRole,
         int limit = 50,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(query);
         _channel.ThrowIfDisposed();
 
         using PacketScope<ListAdministeredRoomMembers> lease = PacketFactory<ListAdministeredRoomMembers>.Acquire();
         lease.Value.RoomId = roomId;
+        lease.Value.Query = query;
         lease.Value.AfterMemberId = afterMemberId;
+        lease.Value.AfterRole = afterRole;
         lease.Value.Limit = limit;
 
         using ListAdministeredRoomMembersReply reply = await _channel

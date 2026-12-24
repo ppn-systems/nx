@@ -21,6 +21,7 @@ internal enum RealtimeOperation
     SessionRevoked,
     ChannelMessage,
     ConversationChanged,
+    ConversationRemoved,
     ConversationMarkerChanged,
     ConversationHistoryFetchFinished,
     RoutingSettingsChanged,
@@ -38,6 +39,7 @@ internal enum RealtimeOperation
     OrganizationProfileChanged,
     AnnouncementsChanged,
     PasswordGateReleased,
+    RoomMembersChanged,
 }
 
 /// <summary>

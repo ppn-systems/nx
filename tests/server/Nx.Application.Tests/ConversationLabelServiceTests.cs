@@ -205,6 +205,9 @@ public sealed class ConversationLabelServiceTests
 
     private sealed class StubRealtimePublisher : IRealtimePublisher
     {
+        public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, MessageHiddenMembers hiddenFrom, CancellationToken ct = default)
             => Task.CompletedTask;
 

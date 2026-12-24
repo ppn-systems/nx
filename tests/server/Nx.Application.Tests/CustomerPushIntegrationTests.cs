@@ -507,8 +507,8 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
             resetCycle: true,
             MemberId.NewVersion7()).ConfigureAwait(false);
 
-    private Task<bool> AssignAsync(Organization tenant, Guid conversation, Guid actor, params Guid[] assignees)
-        => _conversations!.SetConversationAssigneesAsync(tenant.Id, conversation, assignees, new MemberId(actor));
+    private async Task<bool> AssignAsync(Organization tenant, Guid conversation, Guid actor, params Guid[] assignees)
+        => await _conversations!.SetConversationAssigneesAsync(tenant.Id, conversation, assignees, new MemberId(actor)).ConfigureAwait(false) is not null;
 
     private Task<ApplyInboundResult> ReceiveAsync(
         Organization tenant,

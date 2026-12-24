@@ -96,7 +96,9 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
         OrganizationId organizationId,
         RoomId roomId,
         MemberId actorId,
+        string nameQuery,
         MemberId afterMemberId,
+        RoomMemberRole afterRole,
         int limit,
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
@@ -112,8 +114,32 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
             return (access, []);
         }
 
-        IReadOnlyList<RoomMemberSummaryRecord> members = await this.ListRoomMemberSummariesAsync(organizationId, roomId, ct).ConfigureAwait(false);
-        return (OpStatus.Ok, [.. members.Where(m => m.MemberId.Value.CompareTo(afterMemberId.Value) > 0).OrderBy(static m => m.MemberId.Value).Take(limit + 1)]);
+        // The room store's double makes names up; a search needs the real ones.
+        List<RoomMemberSummaryRecord> members = [];
+        foreach (RoomMemberSummaryRecord member in await this.ListRoomMemberSummariesAsync(organizationId, roomId, ct).ConfigureAwait(false))
+        {
+            MemberRecord? named = await _memberDirectory.GetMemberAsync(organizationId, member.MemberId, ct).ConfigureAwait(false);
+            members.Add(named is null ? member : member with { DisplayName = named.DisplayName });
+        }
+
+        MemberRecord? last = afterMemberId.IsEmpty
+            ? null
+            : await _memberDirectory.GetMemberAsync(organizationId, afterMemberId, ct).ConfigureAwait(false);
+        if (!afterMemberId.IsEmpty && last is null)
+        {
+            return (OpStatus.Ok, []);
+        }
+
+        (int, string, Guid) after = last is null ? default : (-(int)afterRole, Fold(last.DisplayName), afterMemberId.Value);
+        return (OpStatus.Ok,
+        [
+            .. members
+                .Select(static m => (Member: m, Key: (-(int)m.Role, Name: Fold(m.DisplayName), m.MemberId.Value)))
+                .Where(m => m.Key.Name.Contains(Fold(nameQuery), StringComparison.Ordinal) && (last is null || m.Key.CompareTo(after) > 0))
+                .OrderBy(static m => m.Key)
+                .Select(static m => m.Member)
+                .Take(limit + 1),
+        ]);
     }
 
     public Task<AdministeredRoomChange> SetRoleAsync(

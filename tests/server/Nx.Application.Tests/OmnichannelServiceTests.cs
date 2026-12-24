@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
@@ -691,6 +693,40 @@ public sealed class OmnichannelServiceTests
         ConversationRecord? stored = await _store.GetConversationAsync(s_organizationA, s_conversationId).ConfigureAwait(true);
         Assert.Equal([s_otherAgent.Value], stored!.AssigneeMemberIds);
         _ = Assert.Single(_realtime.Conversations);
+    }
+
+    [Fact]
+    public async Task SetAssignees_TellsWhoWasReplaced_OnlyWhenTheAssigneesChange()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext supervisor = Ctx(s_admin, Permissions.OmnichannelConversationAssign);
+        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
+        int before = _realtime.Removals.Count;
+
+        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
+        Assert.Equal(before, _realtime.Removals.Count);
+
+        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_otherAgent.Value]).ConfigureAwait(true));
+        Assert.Equal(before + 1, _realtime.Removals.Count);
+        Assert.Equal(s_organizationA, _realtime.Removals[^1].OrganizationId);
+        Assert.Equal(s_conversationId, _realtime.Removals[^1].ConversationId);
+        Assert.Equal([s_agent.Value], _realtime.Removals[^1].Replaced);
+    }
+
+    [Fact]
+    public async Task SetAssignees_TheRemovalFails_TheChangeStillSucceeds()
+    {
+        IConversationRealtimeNotifier failing = Substitute.For<IConversationRealtimeNotifier>();
+        _ = failing.PublishConversationRemovedAsync(default, default, default!, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+        _ = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelService service = OmnichannelServiceComposer.Create(_store, _identity, failing, _time, new InMemoryRoutingStore(_store, _time));
+
+        OpStatus status = await service
+            .SetAssigneesAsync(Ctx(s_admin, Permissions.OmnichannelConversationAssign), s_conversationId, [s_otherAgent.Value])
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        _ = await failing.ReceivedWithAnyArgs(1).PublishConversationRemovedAsync(default, default, default!, default).ConfigureAwait(true);
     }
 
     private static readonly MemberId s_invited = new(Guid.Parse("01930000-0000-7000-8000-00000000c105"));

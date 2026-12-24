@@ -17,7 +17,7 @@ internal sealed partial class PrivacyGateCoordinator
 {
     private readonly RequiredPasswordViewModel _password;
     private readonly IUIDispatcher _dispatcher;
-    private readonly Action _sessionEnded;
+    private readonly Action<ServerAccountDescriptor> _sessionEnded;
 
     // Set while the held session is held for its password: takes the screen down.
     private Action? _leavePasswordScreen;
@@ -104,8 +104,9 @@ internal sealed partial class PrivacyGateCoordinator
         if (!_hasActiveWorkspace())
         {
             _setShowingChooseServer(true);
-            _sessionEnded();
         }
+
+        _sessionEnded(session.Account);
 
         await this.DiscardAsync(session).ConfigureAwait(true);
     }

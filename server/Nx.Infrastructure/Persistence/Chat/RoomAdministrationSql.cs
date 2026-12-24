@@ -57,14 +57,20 @@ internal static class RoomAdministrationSql
         LIMIT $10;
         """;
 
+    // $1 organization, $2 room, $3 name part, $4 cursor member (null = first page), $5 cursor role, $6 limit. Owner is the
+    // highest role, so the role is negated to compare the whole key one way. The cursor's name is read from member, which keeps
+    // a person who has left the room; the role left with the membership, so the caller says which one it was shown.
     internal const string ListMembers = """
         SELECT rm.member_id, m.display_name, rm.role, m.avatar_object_id, rm.joined_at
         FROM room_member rm
         INNER JOIN member m
             ON m.organization_id = rm.organization_id AND m.id = rm.member_id
-        WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id > $3
-        ORDER BY rm.member_id
-        LIMIT $4;
+        WHERE rm.organization_id = $1 AND rm.room_id = $2
+          AND ($3 = '' OR m.name_search LIKE '%' || replace(replace(replace(lower(nx_unaccent($3)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+          AND ($4::uuid IS NULL OR (-rm.role, m.name_search, rm.member_id) > (
+                SELECT -$5::smallint, c.name_search, c.id FROM member c WHERE c.organization_id = $1 AND c.id = $4))
+        ORDER BY rm.role DESC, m.name_search, rm.member_id
+        LIMIT $6;
         """;
 
     internal const string GetRoom = $"""

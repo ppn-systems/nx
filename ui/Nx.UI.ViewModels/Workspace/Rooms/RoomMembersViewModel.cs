@@ -64,6 +64,9 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         this.Notice = new ActionNotice(localization);
     }
 
+    /// <summary>Raised with the room's id and size after its members were read for the count.</summary>
+    public event Action<Guid, int>? Counted;
+
     /// <summary>Why a role change or a removal was not done.</summary>
     public ActionNotice Notice { get; }
 
@@ -135,31 +138,40 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         this.Entries.ReplaceAll(entries);
     }
 
-    /// <summary>Reloads the active room's members, stores them in the host and rebuilds the entries.</summary>
-    public async Task<IReadOnlyList<ConversationMemberItem>> ReloadAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Reloads the active room's members, stores them in the host and rebuilds the entries. Null, with nothing changed,
+    /// when the server did not answer or another room was opened meanwhile.
+    /// </summary>
+    public async Task<IReadOnlyList<ConversationMemberItem>?> ReloadAsync(CancellationToken ct = default)
     {
         Guid roomId = _room.ActiveRoomId;
-        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
+        (bool answered, IReadOnlyList<ConversationMemberItem> members) = _session is IRoomMembersWorkspaceSession memberships
+            ? await memberships.ReloadMembersAsync(roomId, ct).ConfigureAwait(true)
+            : (true, await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true));
 
-        // Another room is on screen by now: its list stays.
-        if (_room.ActiveRoomId == roomId)
+        // Another room is on screen by now: its list stays. A stored copy does not replace what is on screen either.
+        if (!answered || _room.ActiveRoomId != roomId)
         {
-            _storeMembers(members);
-            this.ShowRows(roomId, members, _canManage());
+            return null;
         }
 
+        _storeMembers(members);
+        this.ShowRows(roomId, members, _canManage());
         return members;
     }
 
-    /// <summary>Reloads the members and refreshes the count label from the loaded list.</summary>
-    public async Task ReloadAndCountAsync(CancellationToken ct = default)
+    /// <summary>Reloads the members and refreshes the count from the loaded list; false when nothing changed.</summary>
+    public async Task<bool> ReloadAndCountAsync(CancellationToken ct = default)
     {
         Guid roomId = _room.ActiveRoomId;
-        IReadOnlyList<ConversationMemberItem> members = await this.ReloadAsync(ct).ConfigureAwait(true);
-        if (_room.ActiveRoomId == roomId)
+        if (await this.ReloadAsync(ct).ConfigureAwait(true) is not { } members)
         {
-            this.CountText = _loc.FormatMemberCount(members.Count);
+            return false;
         }
+
+        this.CountText = _loc.FormatMemberCount(members.Count);
+        this.Counted?.Invoke(roomId, members.Count);
+        return true;
     }
 
     private async Task SetRoleAsync(Guid roomId, Guid targetMemberId, RoomMemberRole role)
@@ -173,7 +185,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
             && _room.ActiveRoomId == roomId)
         {
             // The change is stored: a list that cannot be read again is not a refused change.
-            _ = await SaveCall.RunAsync(() => this.ReloadAsync(), []).ConfigureAwait(true);
+            _ = await SaveCall.RunAsync(() => this.ReloadAsync(), null).ConfigureAwait(true);
         }
     }
 
@@ -191,7 +203,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
                 .RunAsync(
                     async () =>
                     {
-                        await this.ReloadAndCountAsync().ConfigureAwait(true);
+                        _ = await this.ReloadAndCountAsync().ConfigureAwait(true);
                         return true;
                     },
                     false)

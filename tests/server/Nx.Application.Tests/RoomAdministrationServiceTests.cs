@@ -260,6 +260,34 @@ public sealed class RoomAdministrationServiceTests
             await _chat.GetRoomMemberAsync(_organization, room, _owner).ConfigureAwait(true)));
     }
 
+    [Fact]
+    public async Task MemberSearch_IsTrimmed_AndReachesTheStore()
+    {
+        RoomId room = this.SeedRoom(RoomKind.PublicChannel);
+
+        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members, _) = await _service
+            .ListMembersAsync(this.Administrator(), room, "  own ", MemberId.Empty, default, 50).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal([_owner], members.Select(static m => m.MemberId));
+    }
+
+    [Theory]
+    [InlineData((byte)0, OpStatus.Invalid)]
+    [InlineData((byte)4, OpStatus.Invalid)]
+    [InlineData((byte)RoomMemberRole.Member, OpStatus.Ok)]
+    [InlineData((byte)RoomMemberRole.Moderator, OpStatus.Ok)]
+    [InlineData((byte)RoomMemberRole.Owner, OpStatus.Ok)]
+    public async Task MemberPageAfterARow_NeedsThatRowsRole(byte role, OpStatus expected)
+    {
+        RoomId room = this.SeedRoom(RoomKind.PublicChannel);
+
+        (OpStatus status, _, _) = await _service
+            .ListMembersAsync(this.Administrator(), room, string.Empty, _member, (RoomMemberRole)role, 50).ConfigureAwait(true);
+
+        Assert.Equal(expected, status);
+    }
+
     private static SendMessageCommand Hello(RoomId room) => new() { RoomId = room, ClientMessageId = Guid.CreateVersion7(), Body = "hello" };
 
     private RequestContext Administrator() => this.Context(_organization, _admin, Permissions.ChatRoomAdminister);
@@ -272,7 +300,7 @@ public sealed class RoomAdministrationServiceTests
     private async Task<OpStatus> RunAsync(string action, RequestContext context, RoomId room) => action switch
     {
         "list" => (await this.ListAsync(context).ConfigureAwait(false)).Status,
-        "members" => (await _service.ListMembersAsync(context, room, MemberId.Empty, 50).ConfigureAwait(false)).Status,
+        "members" => (await _service.ListMembersAsync(context, room, string.Empty, MemberId.Empty, default, 50).ConfigureAwait(false)).Status,
         "appoint" => await _service.SetRoleAsync(context, room, _member, RoomMemberRole.Owner).ConfigureAwait(false),
         "demote" => await _service.SetRoleAsync(context, room, _owner, RoomMemberRole.Member).ConfigureAwait(false),
         "add" => await _service.AddMembersAsync(context, room, [_outsider]).ConfigureAwait(false),

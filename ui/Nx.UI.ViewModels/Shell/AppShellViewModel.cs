@@ -42,8 +42,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly ShellPreferencesApplier _preferences;
     private readonly WorkspaceFactory _workspaceFactory;
     private readonly ShellToastRouter _toasts;
+    private readonly EndedSessionNotice _endedSessions;
     private readonly IServerConnectionGateway _gateway;
     private bool _disposed;
+
+    // Accounts the server ended whose scope is still closing: they count as remaining for one ending at the same time.
+    private int _endingByServer;
 
     /// <summary>Initializes a new <see cref="AppShellViewModel"/>.</summary>
     public AppShellViewModel(
@@ -145,6 +149,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ActivateScopeIfKnown,
             roomId => this.ActiveWorkspace is { } ws ? ws.SelectRoomAsync(roomId) : Task.CompletedTask,
             () => this.Settings.IsOpen = false);
+        _endedSessions = new EndedSessionNotice(this.Toast, _loc, this.SignInAgain);
 
         _alerts = this.CreateDesktopAlerts(desktopNotifier);
         _toasts = new ShellToastRouter(
@@ -406,14 +411,29 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         _idleLockMonitor.RecordActivity();
         this.ChooseServer.CanCancel = _scopes.Count > 0;
-
-        string slug = string.IsNullOrWhiteSpace(session.Account.OrganizationSlug)
-            ? session.Account.OrganizationName
-            : session.Account.OrganizationSlug;
-        this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, slug, session.Account.Email);
+        _endedSessions.Forget(scopeKey);
+        this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, SignInSlug(session.Account), session.Account.Email);
         _scopes.RefreshRailBadges();
         _ = this.RefreshActiveAccountAvatarAsync(session);
         _ = this.TryOpenPushTargetAsync();
+    }
+
+    private static string SignInSlug(ServerAccountDescriptor account)
+        => string.IsNullOrWhiteSpace(account.OrganizationSlug) ? account.OrganizationName : account.OrganizationSlug;
+
+    // The choose-server screen for an account the server signed out; the other accounts stay signed in.
+    private void SignInAgain(ServerAccountDescriptor account)
+    {
+        this.ShowAddServer();
+
+        // Cleared first: a server pinned on the screen for another account must not receive this one's password.
+        this.ChooseServer.ClearRememberedAccount();
+        if (this.Settings.RememberLastSignIn)
+        {
+            this.ChooseServer.ApplyRememberedAccount(account.Server.DisplayHost, SignInSlug(account), account.Email);
+        }
+
+        this.ChooseServer.ShowSessionEndedNotice();
     }
 
     private bool IsAbandoned(WorkspaceScope scope, object claim)
@@ -596,7 +616,29 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         // Before the sign-out is waited for: the dialog closes at once.
         this.Profile.ForgetAccount(scopeKey);
 
-        if (await _scopes.RemoveAsync(scopeKey, signOut).ConfigureAwait(true) is not { } removed)
+        // Read before the scope goes. A single account that ends leaves the screen as it always did.
+        WorkspaceViewModel? ended = null;
+        bool anotherRemains = false;
+        if (endedByServer && _scopes.TryGet(scopeKey, out ended))
+        {
+            anotherRemains = _scopes.Count > 1 || _endingByServer > 0;
+            _endingByServer++;
+        }
+
+        RemovedScope? outcome;
+        try
+        {
+            outcome = await _scopes.RemoveAsync(scopeKey, signOut).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (ended is not null)
+            {
+                _endingByServer--;
+            }
+        }
+
+        if (outcome is not { } removed)
         {
             return;
         }
@@ -607,13 +649,29 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
+        if (ended is not null)
+        {
+            if (removed.WasActive)
+            {
+                // Settings belongs to the account that was shown; nothing typed there reaches the next one.
+                this.Settings.Close();
+            }
+
+            // A newer sign-in of the account that is still loading has taken it over.
+            if ((anotherRemains || _endedSessions.IsUp) && !_scopes.Contains(scopeKey))
+            {
+                _endedSessions.Add(ended.Account, ended.OrganizationName, removed.WasActive);
+            }
+        }
+
         if (!removed.WasActive)
         {
             _scopes.RebuildServerRail(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty);
             _scopes.RefreshRailBadges();
 
-            // A sign-in or restore the server ended before it was shown: say so on the screen that is still up.
-            if (endedByServer && removed.WasLoading && this.IsShowingChooseServer)
+            // A sign-in or restore the server ended before it was shown: say so on the screen that is still up. So too for
+            // the last account, ended while the sign-out of the shown one still waits: that screen comes next.
+            if (endedByServer && (removed.NextScopeKey is null || (removed.WasLoading && this.IsShowingChooseServer)))
             {
                 this.ChooseServer.ShowSessionEndedNotice();
             }
@@ -622,7 +680,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.ActiveWorkspace = null;
-        this.IsWorkspaceLocked = false;
+
+        // Whoever locked the app did not unlock it: the account that takes an ended one's place stays behind the lock.
+        this.IsWorkspaceLocked = this.IsWorkspaceLocked && endedByServer && removed.NextScopeKey is not null;
         if (removed.NextScopeKey is { } nextScopeKey)
         {
             _scopes.RebuildServerRail(nextScopeKey);
@@ -633,13 +693,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _scopes.ClearServerRail();
             this.ChooseServer.CanCancel = false;
             UserPreferences prefs = this.Settings.ToPreferences();
+
+            // Cleared first, remembered or not: a pinned server or a typed password on the screen is another account's.
+            this.ChooseServer.ClearRememberedAccount();
             if (prefs.RememberLastSignIn)
             {
                 this.ChooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
-            }
-            else
-            {
-                this.ChooseServer.ClearRememberedAccount();
             }
 
             this.IsShowingChooseServer = true;
@@ -780,7 +839,20 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
-    private void OnHeldSessionEnded() => this.ChooseServer.ShowSessionEndedNotice();
+    // A session held for a new password covered the screen, so it counts as the one the user was looking at.
+    private void OnHeldSessionEnded(ServerAccountDescriptor account)
+    {
+        if (this.ActiveWorkspace is null)
+        {
+            this.ChooseServer.ShowSessionEndedNotice();
+        }
+
+        // A newer sign-in of an attached account that was held says nothing about the attached one.
+        if ((this.ActiveWorkspace is not null || _endedSessions.IsUp) && !_scopes.Contains(account.ScopeKey))
+        {
+            _endedSessions.Add(account, account.OrganizationName, wasOnScreen: true);
+        }
+    }
 
     private void OnPrivacyNoticeChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -856,7 +928,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         => _showcaseSessionFactory is null ? Task.CompletedTask : this.AttachSessionAsync(_showcaseSessionFactory());
 
     private void OnLocaleChanged()
-        => this.OnPropertyChanged(nameof(this.LocaleDisplayName));
+    {
+        this.OnPropertyChanged(nameof(this.LocaleDisplayName));
+        _endedSessions.Relocalize();
+    }
 
     private void OnOwnProfileUpdated(MemberProfileModel profile)
     {

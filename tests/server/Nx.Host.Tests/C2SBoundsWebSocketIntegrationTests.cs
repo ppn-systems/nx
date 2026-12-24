@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -9,16 +11,27 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Codec.Security.Hashing;
+using Nalix.SDK.Options;
 using NSubstitute;
 using Nx.Abstractions.Chat;
+using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Identity;
+using Nx.Contracts.Chat.Administration.C2S;
 using Nx.Contracts.Chat.Messages.C2S;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
@@ -41,6 +54,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
     private readonly InMemoryIdentityStore _store = new();
     private readonly IRoomMembershipService _membership = Substitute.For<IRoomMembershipService>();
     private readonly IRoomMessagingService _messaging = Substitute.For<IRoomMessagingService>();
+    private readonly IRoomAdministrationService _administration = Substitute.For<IRoomAdministrationService>();
     private readonly IOmnichannelService _omnichannel = Substitute.For<IOmnichannelService>();
     private readonly ConnectionAuthThrottle _authThrottle = new();
     private string _tempDir = string.Empty;
@@ -122,7 +136,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
                 Presence = Substitute.For<IRoomPresenceService>(),
                 MessageActions = Substitute.For<IRoomMessageActionService>(),
                 Reactions = Substitute.For<IRoomReactionService>(),
-                Administration = Substitute.For<IRoomAdministrationService>(),
+                Administration = this._administration,
                 Polls = Substitute.For<IRoomPollService>(),
             },
             omnichannelFactory: _ => this._omnichannel);
@@ -243,6 +257,96 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
         finally
         {
             await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task AdministeredMemberSearch_ReachesTheServiceWithTextAndCursor_AndItsAnswerComesBack()
+    {
+        Guid room = Guid.CreateVersion7();
+        Guid after = Guid.CreateVersion7();
+        Guid found = Guid.CreateVersion7();
+        _ = this._administration.ListMembersAsync(default!, default, default!, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult<(OpStatus, IReadOnlyList<RoomMemberSummaryRecord>, bool)>((
+                OpStatus.Ok,
+                [new RoomMemberSummaryRecord { MemberId = new MemberId(found), DisplayName = "Mai", Role = RoomMemberRole.Moderator, JoinedAt = _time.GetUtcNow() }],
+                true)));
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner).ConfigureAwait(true);
+            string atMax = new('a', ListAdministeredRoomMembers.MaxQuery);
+
+            Nx.Socket.Chat.AdministeredRoomMembersOutcome page = await owner.RoomAdministration
+                .ListMembersAsync(room, atMax, after, RoomMemberRole.Moderator, 25).ConfigureAwait(true);
+
+            Assert.Equal((OpStatus.Ok, room, true), (page.Status, page.RoomId, page.HasMore));
+            Assert.Equal((found, "Mai", RoomMemberRole.Moderator), (page.Members[0].MemberId, page.Members[0].DisplayName, page.Members[0].Role));
+            _ = await this._administration.Received(1)
+                .ListMembersAsync(Arg.Any<RequestContext>(), new RoomId(room), atMax, new MemberId(after), RoomMemberRole.Moderator, 25, Arg.Any<CancellationToken>())
+                .ConfigureAwait(true);
+
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
+            Exception? failure = await Record.ExceptionAsync(
+                () => owner.RoomAdministration.ListMembersAsync(room, atMax + "a", Guid.Empty, default, 25, cts.Token)).ConfigureAwait(true);
+
+            Assert.NotNull(failure);
+            _ = await this._administration.ReceivedWithAnyArgs(1).ListMembersAsync(default!, default, default!, default, default, default, default).ConfigureAwait(true);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task AdministeredMemberSearch_WithoutTheRight_NeverReachesTheService()
+    {
+        const string email = "plain@bounds.vn";
+        OrganizationRecord organization = (await _store.GetOrganizationBySlugAsync(OrganizationSlug).ConfigureAwait(true))!;
+        RoleId memberRole = (await _store.ListOrganizationRolesAsync(organization.Id).ConfigureAwait(true))
+            .First(static r => r.Slug == SystemRoleCatalog.MemberSlug).Id;
+        await _store.CreateProvisionedMemberAsync(
+            organization.Id,
+            new MemberRecord
+            {
+                OrganizationId = organization.Id,
+                Id = MemberId.NewVersion7(),
+                DisplayName = "Plain Member",
+                EmailNormalized = email,
+                Role = OrganizationRole.Member,
+                Status = MemberStatus.Active,
+                PasswordHash = Pbkdf2.Encoded.Hash(OwnerPassword),
+                CreatedAt = _time.GetUtcNow(),
+            },
+            [new MemberRoleAssignment(memberRole, null)],
+            new AuditLogEntry
+            {
+                OrganizationId = organization.Id,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = MemberId.Empty,
+                TargetMemberId = MemberId.Empty,
+                Action = AuditAction.MemberProvisioned,
+                CreatedAt = _time.GetUtcNow(),
+            }).ConfigureAwait(true);
+        SocketSession client = this.CreateClient();
+        try
+        {
+            Assert.True((await client.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await client
+                .DeviceSessions.SignInWithPasswordAsync(OrganizationSlug, email, OwnerPassword, Guid.NewGuid(), "Desktop")
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, signIn.Status);
+
+            Exception? failure = await Record.ExceptionAsync(
+                () => client.RoomAdministration.ListMembersAsync(Guid.CreateVersion7(), "mai", Guid.Empty, default, 25)).ConfigureAwait(true);
+
+            _ = Assert.IsType<RequestRejectedException>(failure);
+            _ = await this._administration.DidNotReceiveWithAnyArgs().ListMembersAsync(default!, default, default!, default, default, default, default).ConfigureAwait(true);
+        }
+        finally
+        {
+            await client.DisposeAsync().ConfigureAwait(true);
         }
     }
 

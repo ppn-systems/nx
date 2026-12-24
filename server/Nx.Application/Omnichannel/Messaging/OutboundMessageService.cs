@@ -229,7 +229,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
 
         if (needsClaim)
         {
-            OpStatus claimed = await ConversationClaim
+            (OpStatus claimed, IReadOnlyList<Guid>? replaced) = await ConversationClaim
                 .TryClaimAsync(_conversations, _autoAssign, context.OrganizationId, conversation, context.MemberId, ct)
                 .ConfigureAwait(false);
             if (claimed != OpStatus.Ok)
@@ -238,6 +238,10 @@ public sealed class OutboundMessageService : IOutboundMessageService
             }
 
             await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversation.Id, ct).ConfigureAwait(false);
+            if (replaced is not null)
+            {
+                await _publisher.PublishConversationRemovedAsync(context.OrganizationId, conversation.Id, replaced, ct).ConfigureAwait(false);
+            }
         }
 
         AppendOutboundResult? appended = await _outbound

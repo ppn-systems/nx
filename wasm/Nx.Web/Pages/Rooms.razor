@@ -131,6 +131,12 @@ else
     }
 
     <h2 class="section-title">@L["Rooms_Members"]</h2>
+    <div class="form-column">
+        <div class="field">
+            <label class="field__label" for="room-members-query">@L["Rooms_MemberSearch"]</label>
+            <input id="room-members-query" type="search" autocomplete="off" maxlength="@RoomsScreen.MaxQueryLength" value="@_screen.MemberQuery" @oninput="SearchMembersAsync" />
+        </div>
+    </div>
     <div class="table-wrap">
         <table class="grid" id="room-members">
             <thead>
@@ -164,7 +170,8 @@ else
             </tbody>
         </table>
         <ListState IsLoading="_screen.IsLoadingMembers && _screen.Members.Count == 0" SkeletonRows="3" ErrorKey="@_screen.MembersErrorKey" OnRetry="LoadMembersAsync"
-                   IsEmpty="!_screen.IsLoadingMembers && _screen.Members.Count == 0" EmptyText="@L["Rooms_NoMembers"]" />
+                   IsEmpty="!_screen.IsLoadingMembers && _screen.Members.Count == 0"
+                   EmptyText="@L[_screen.IsMemberSearchAnswer ? "Rooms_NoMemberMatch" : "Rooms_NoMembers"]" />
     </div>
     @if (_screen.HasMoreMembers)
     {
@@ -216,6 +223,8 @@ else
     private Task LoadMembersAsync() => _screen.LoadMembersAsync();
 
     private Task LoadMoreMembersAsync() => _screen.LoadMoreMembersAsync();
+
+    private Task SearchMembersAsync(ChangeEventArgs e) => _screen.SetMemberQueryAsync(e.Value?.ToString());
 
     private Task SetKindAsync(ChangeEventArgs e) => _screen.SetKindAsync(Enum.Parse<AdministeredRoomKindFilter>((string)e.Value!));
 

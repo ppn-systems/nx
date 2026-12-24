@@ -321,6 +321,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
         _ = value;
         this.RefreshConversationList();
         this.MessageSearch.SetQuery(value);
+        this.RefreshEmptyState();
     }
 
     internal void RebuildFilterTabs()
@@ -404,6 +405,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 : internalLabelColors ??= this.Labels.BuildPrimaryLabelColorIndex();
             bool hasLabel = labelColors.TryGetValue(r.RoomId, out int labelColor);
             string unitBadge = UnitBadgeFormatter.Format(r.ManagedUnitKind, _loc);
+            string muteText = RoomMuteState.Describe(r, now, _time.LocalTimeZone, _loc);
             if (existing.TryGetValue(r.RoomId, out ConversationListItemViewModel? reused)
                 && reused.HasSameImmutableShape(r, unitBadge))
             {
@@ -418,7 +420,8 @@ public sealed partial class ConversationListViewModel : ObservableObject
                     hasLabel,
                     labelColor,
                     RoomMuteState.IsActive(r, now),
-                    r.IsMarkedUnread);
+                    r.IsMarkedUnread,
+                    muteText);
                 items.Add(reused);
                 continue;
             }
@@ -446,6 +449,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 UnitBadgeText = unitBadge,
                 IsGroup = r.IsGroup,
                 IsMuted = RoomMuteState.IsActive(r, now),
+                MuteText = muteText,
                 IsMarkedUnread = r.IsMarkedUnread,
                 OffersMarkers = ThreadMarkerPolicy.Offers(r),
             };
@@ -476,6 +480,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
             _suppressSelectionCallback = false;
         }
 
+        this.RefreshEmptyState();
         this.Refreshed?.Invoke();
     }
 

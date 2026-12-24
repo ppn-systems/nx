@@ -1,11 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
              xmlns:chan="clr-namespace:Nx.UI.Core.Channels;assembly=Nx.UI.Core"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              x:Class="Nx.UI.Components.Views.ChannelFriendRequestModalView"
              x:DataType="omnichannel:ChannelFriendRequestModalViewModel">
-    <Border Background="{DynamicResource Nx.BackdropScrim}"
+    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
             PointerPressed="OnBackdropPointerPressed">
         <Border MaxWidth="420"
                 Margin="16"
@@ -27,7 +28,7 @@
                     </Grid>
                 </Border>
                 <StackPanel Margin="16" Spacing="10">
-                    <StackPanel Spacing="8" IsVisible="{Binding IsPhoneEntryVisible}">
+                    <StackPanel Spacing="8" IsVisible="{Binding IsPhoneEntryVisible}" behaviors:DialogBehavior.Confirm="{Binding FindCommand}">
                         <TextBlock Text="{Binding L.FriendRequestPhoneLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <TextBox Text="{Binding PhoneInput, Mode=TwoWay}"
                                  MaxLength="{x:Static chan:FriendRequestAvailability.MaxPhoneChars}"
@@ -41,7 +42,7 @@
 
                     <TextBlock Text="{Binding BusyText}" IsVisible="{Binding IsBusy}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
 
-                    <StackPanel Spacing="8" IsVisible="{Binding IsFoundVisible}">
+                    <StackPanel Spacing="8" IsVisible="{Binding IsFoundVisible}" behaviors:DialogBehavior.Confirm="{Binding SendCommand}">
                         <TextBlock Text="{Binding L.FriendRequestFoundPrompt}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <Grid ColumnDefinitions="Auto,10,*">
                             <Border Width="40" Height="40" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}">

@@ -102,24 +102,29 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
     public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore)> ListMembersAsync(
         RequestContext context,
         RoomId roomId,
+        string query,
         MemberId afterMemberId,
+        RoomMemberRole afterRole,
         int limit,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(query);
+
         OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return (gate, [], false);
         }
 
-        if (roomId.IsEmpty)
+        if (roomId.IsEmpty
+            || (!afterMemberId.IsEmpty && afterRole is not (RoomMemberRole.Member or RoomMemberRole.Moderator or RoomMemberRole.Owner)))
         {
             return (OpStatus.Invalid, [], false);
         }
 
         int size = ChatDomainPolicy.ClampPageLimit(limit, MaxPageSize, MaxPageSize);
         (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members) = await _store
-            .ListMembersAsync(context.OrganizationId, roomId, context.MemberId, afterMemberId, size, _time.GetUtcNow(), ct)
+            .ListMembersAsync(context.OrganizationId, roomId, context.MemberId, query.Trim(), afterMemberId, afterRole, size, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
         return members.Count > size ? (status, [.. members.Take(size)], true) : (status, members, false);

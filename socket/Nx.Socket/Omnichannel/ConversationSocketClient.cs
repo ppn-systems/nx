@@ -82,6 +82,13 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
     }
 
     /// <inheritdoc />
+    public IDisposable SubscribeConversationRemovals(Action<Guid> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _channel.Subscribe<ConversationRemovedEvent>(pkt => callback(pkt.ConversationId));
+    }
+
+    /// <inheritdoc />
     public IDisposable SubscribeConversationMarkerChanges(Action<ConversationMarkerSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);

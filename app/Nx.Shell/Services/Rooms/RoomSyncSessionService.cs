@@ -153,6 +153,9 @@ internal sealed class RoomSyncSessionService(
     public IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId)
         => _changes.TryGetValue(roomId, out IReadOnlyList<ChatMessageItem>? changes) ? changes : [];
 
+    /// <summary>Whether the latest load of the room list was answered from the cache for want of the server.</summary>
+    public bool LastRoomListFailed { get; private set; }
+
     /// <summary>Syncs the room list, then merges the omnichannel rooms; falls back to the cache on any failure.</summary>
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct)
     {
@@ -181,6 +184,7 @@ internal sealed class RoomSyncSessionService(
 
             // One merged replace: it deletes every cached room missing from the list.
             await replacement.ReplaceAsync(rooms, ct).ConfigureAwait(false);
+            this.LastRoomListFailed = false;
             return rooms;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -221,7 +225,7 @@ internal sealed class RoomSyncSessionService(
     }
 
     /// <summary>Loads the members of a room, replacing the cached copy; falls back to the cache on failure.</summary>
-    public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct)
+    public async Task<(bool Answered, IReadOnlyList<ConversationMemberItem> Members)> LoadMembersAsync(Guid roomId, CancellationToken ct)
     {
         try
         {
@@ -231,7 +235,7 @@ internal sealed class RoomSyncSessionService(
 
             if (status != OpStatus.Ok)
             {
-                return await store.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+                return (false, await store.LoadMembersAsync(roomId, ct).ConfigureAwait(false));
             }
 
             List<ConversationMemberItem> result = new(members.Count);
@@ -241,11 +245,11 @@ internal sealed class RoomSyncSessionService(
             }
 
             await store.ReplaceMembersAsync(roomId, result, ct).ConfigureAwait(false);
-            return result;
+            return (true, result);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return await store.LoadMembersAsync(roomId, ct).ConfigureAwait(false);
+            return (false, await store.LoadMembersAsync(roomId, ct).ConfigureAwait(false));
         }
     }
 
@@ -332,6 +336,7 @@ internal sealed class RoomSyncSessionService(
 
     private async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsFallbackAsync(CancellationToken ct)
     {
+        this.LastRoomListFailed = true;
         IReadOnlyList<ConversationRoomItem> cached = await store.LoadRoomsAsync(ct).ConfigureAwait(false);
         for (int i = 0; i < cached.Count; i++)
         {

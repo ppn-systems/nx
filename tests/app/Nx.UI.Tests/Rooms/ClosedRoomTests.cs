@@ -11,6 +11,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Socket.Chat;
 using Nx.Shell.Services.Session;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -84,6 +85,13 @@ public sealed class ClosedRoomTests
                 Body = "Quản trị viên của trường đã thêm thành viên vào nhóm.",
                 CreatedAtUtc = DateTimeOffset.UnixEpoch,
             });
+
+            // The read comes after a short wait, so that a burst of events makes one.
+            scene.Time.Advance(TimeSpan.FromSeconds(2));
+            for (int i = 0; i < 3000 && !scene.Session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IWorkspaceSession.LoadMembersAsync)); i++)
+            {
+                await Task.Delay(10).ConfigureAwait(true);
+            }
 
             _ = scene.Session.Received(1).LoadMembersAsync(PostingRestrictionScene.RoomId, Arg.Any<CancellationToken>());
         }
