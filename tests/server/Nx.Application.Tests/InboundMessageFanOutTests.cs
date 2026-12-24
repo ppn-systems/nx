@@ -100,6 +100,17 @@ public sealed class InboundMessageFanOutTests
     }
 
     [Fact]
+    public async Task PublishCommitted_ForAnAccountMessage_SkipsRoutingButStillPublishes()
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: false) with { FromAccount = true };
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await this._routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
+        await this._realtime.Received(1).PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task PublishCommitted_ContactChanged_PublishesTheContactLast()
     {
         ApplyInboundResult result = this.Arrange(contactChanged: true);
