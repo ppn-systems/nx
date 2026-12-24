@@ -12,6 +12,8 @@ namespace Nx.UI.ViewModels.Shell;
 /// <remarks>Public so the test assembly can reach it without <c>InternalsVisibleTo</c>; not part of the app's API surface.</remarks>
 public sealed class ShellToastRouter
 {
+    private readonly Func<bool>? _isInFront;
+    private readonly DesktopAlerts? _alerts;
     private readonly NotificationToastViewModel _toast;
     private readonly LocalizationService _loc;
     private readonly SettingsViewModel _settings;
@@ -30,6 +32,18 @@ public sealed class ShellToastRouter
         SettingsViewModel settings,
         Func<WorkspaceViewModel?> active,
         Func<bool> isLocked)
+        : this(toast, localization, settings, active, isLocked, isInFront: null, alerts: null)
+    {
+    }
+
+    internal ShellToastRouter(
+        NotificationToastViewModel toast,
+        LocalizationService localization,
+        SettingsViewModel settings,
+        Func<WorkspaceViewModel?> active,
+        Func<bool> isLocked,
+        Func<bool>? isInFront,
+        DesktopAlerts? alerts)
     {
         ArgumentNullException.ThrowIfNull(toast);
         ArgumentNullException.ThrowIfNull(localization);
@@ -42,16 +56,33 @@ public sealed class ShellToastRouter
         _settings = settings;
         _active = active;
         _isLocked = isLocked;
+        _isInFront = isInFront;
+        _alerts = alerts;
     }
 
-    /// <summary>Announces a message of a scope, unless the member is reading it or notifications are off.</summary>
+    /// <summary>
+    /// Announces a message of a scope, unless the member is reading it or notifications are off: with the operating
+    /// system's notification while the app is not in front and the platform has one, else with the toast.
+    /// </summary>
     /// <param name="scopeKey">The scope that received it.</param>
     /// <param name="roomId">The room.</param>
     /// <param name="roomTitle">The room title.</param>
     /// <param name="senderName">The sender.</param>
     public void NotifyIncomingMessage(string scopeKey, Guid roomId, string roomTitle, string senderName)
     {
-        if (!_settings.EnableNotifications || _isLocked())
+        if (!_settings.EnableNotifications)
+        {
+            return;
+        }
+
+        // Never both. The lock does not stop the operating system's notification, which names nothing.
+        if (_alerts is not null && _isInFront?.Invoke() == false)
+        {
+            _alerts.Notify(scopeKey, roomId);
+            return;
+        }
+
+        if (_isLocked())
         {
             return;
         }

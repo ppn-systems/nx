@@ -55,6 +55,23 @@
                                   OffContent="" />
                 </Grid>
 
+                <StackPanel IsVisible="{Binding HasTray}">
+                    <Border Height="1" Background="{DynamicResource Nx.Border}" />
+
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding L.SettingsCloseToTrayLabel}"
+                                   FontSize="13.5"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsCloseToTrayLabel}" Grid.Column="1"
+                                      IsChecked="{Binding CloseToTray, Mode=TwoWay}"
+                                      OnContent=""
+                                      OffContent="" />
+                    </Grid>
+                </StackPanel>
+
                 <Border Height="1" Background="{DynamicResource Nx.Border}" />
 
                 <Grid ColumnDefinitions="*,Auto" Margin="0,8">

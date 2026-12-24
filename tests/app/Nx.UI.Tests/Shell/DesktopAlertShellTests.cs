@@ -1,0 +1,252 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests.Shell;
+
+[Collection("Headless")]
+[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]
+public sealed class DesktopAlertShellTests
+{
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
+    private readonly DesktopAccount _first = new("scope-first", Guid.Parse("01930000-0000-7000-8000-000000000001"));
+    private readonly DesktopAccount _second = new("scope-second", Guid.Parse("01930000-0000-7000-8000-000000000002"));
+    private readonly FakeDesktopNotifier _notifier = new();
+    private readonly INotificationService _sound = Substitute.For<INotificationService>();
+
+    [Theory]
+    [InlineData(false, "Bạn có tin nhắn mới")]
+    [InlineData(true, "Khách hàng vừa gửi tin nhắn mới")]
+    public async Task NotInFront_OneNotificationThatNamesNothing_AndNoToastOrSound(bool customer, string text)
+    {
+        ConversationRoomItem room = _first.AddRoom("Phòng Kín", customer);
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+
+            _first.Receive(room, _time.GetUtcNow());
+
+            FakeDesktopNotification notification = Assert.Single(_notifier.Created);
+            Assert.Equal(("Nx", text), Assert.Single(notification.Shown));
+            Assert.False(shell.Toast.IsVisible);
+            _sound.DidNotReceive().PlayNotificationSound();
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public async Task InFront_OrWithoutNotifications_TheToast(bool inFront, bool hasNotifier)
+    {
+        ConversationRoomItem room = _first.AddRoom("Phòng Kín");
+        AppShellViewModel shell = this.CreateShell(hasNotifier ? _notifier : null);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(inFront);
+
+            // Behind Settings, where an app in front has not read the room.
+            shell.Settings.IsOpen = true;
+            _first.Receive(room, _time.GetUtcNow());
+
+            Assert.True(shell.Toast.IsVisible);
+            _sound.Received(1).PlayNotificationSound();
+            Assert.Empty(_notifier.Created);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true, false, 0)]
+    [InlineData(false, false, false, 0)]
+    [InlineData(false, true, true, 1)]
+    public async Task MutedOrTurnedOff_None_AndLocked_One(bool muted, bool enabled, bool locked, int expected)
+    {
+        ConversationRoomItem room = _first.AddRoom("Phòng Kín", muted: muted);
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.Settings.EnableNotifications = enabled;
+            shell.IsWorkspaceLocked = locked;
+            shell.SetAppInFront(false);
+
+            _first.Receive(room, _time.GetUtcNow());
+
+            Assert.Equal(expected, _notifier.Created.Count);
+            Assert.False(shell.Toast.IsVisible);
+        }
+    }
+
+    [Fact]
+    public async Task OneConversation_IsShownOnceAMinute_OnItsOwnNotification()
+    {
+        ConversationRoomItem room = _first.AddRoom("một");
+        ConversationRoomItem other = _first.AddRoom("hai");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+
+            _first.Receive(room, _time.GetUtcNow(), seq: 6);
+            _time.Advance(TimeSpan.FromSeconds(59));
+            _first.Receive(room, _time.GetUtcNow(), seq: 7);
+            _first.Receive(other, _time.GetUtcNow());
+
+            Assert.Equal(2, _notifier.Created.Count);
+            _ = Assert.Single(_notifier.Created[0].Shown);
+            _ = Assert.Single(_notifier.Created[1].Shown);
+
+            _time.Advance(TimeSpan.FromSeconds(1));
+            _first.Receive(room, _time.GetUtcNow(), seq: 8);
+
+            Assert.Equal(2, _notifier.Created.Count);
+            Assert.Equal(2, _notifier.Created[0].Shown.Count);
+        }
+    }
+
+    [Fact]
+    public async Task ComingToTheFront_ClosesWhatWasShown_AndStartsTheLimitAgain()
+    {
+        ConversationRoomItem room = _first.AddRoom("một");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+            _first.Receive(room, _time.GetUtcNow(), seq: 6);
+
+            shell.SetAppInFront(true);
+            shell.SetAppInFront(true);
+            FakeDesktopNotification notification = Assert.Single(_notifier.Created);
+            Assert.Equal(1, notification.Closed);
+
+            shell.SetAppInFront(false);
+            _first.Receive(room, _time.GetUtcNow(), seq: 7);
+
+            Assert.Equal(2, notification.Shown.Count);
+        }
+    }
+
+    [Fact]
+    public async Task AnAccountThatIsNotTheActiveOne_GetsTheTextOfItsOwnRoom()
+    {
+        ConversationRoomItem customer = _second.AddRoom("khách", customer: true);
+        _ = _first.AddRoom("nội bộ");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_second.Session).ConfigureAwait(true);
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+
+            _second.Receive(customer, _time.GetUtcNow());
+
+            Assert.Equal(("Nx", "Khách hàng vừa gửi tin nhắn mới"), Assert.Single(Assert.Single(_notifier.Created).Shown));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AClick_ComesToTheFront_AndOpensThatRoomOfThatAccount(bool locked)
+    {
+        ConversationRoomItem wanted = _second.AddRoom("cần mở");
+        _ = _first.AddRoom("đang mở");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        int broughtToFront = 0;
+        shell.BringToFrontRequested = () => broughtToFront++;
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_second.Session).ConfigureAwait(true);
+            WorkspaceViewModel target = shell.ActiveWorkspace!;
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+            _second.Receive(wanted, _time.GetUtcNow());
+            shell.IsWorkspaceLocked = locked;
+
+            // The click may bring the app forward before its activation arrives.
+            shell.SetAppInFront(true);
+            shell.Settings.OpenAt(SettingsSection.General);
+            _notifier.Click(_notifier.Created[0]);
+
+            Assert.Equal(1, broughtToFront);
+            if (locked)
+            {
+                Assert.NotSame(target, shell.ActiveWorkspace);
+                shell.UnlockWorkspace();
+            }
+
+            Assert.Same(target, shell.ActiveWorkspace);
+            Assert.False(shell.Settings.IsOpen);
+            Assert.Equal(wanted.RoomId, target.Room.ActiveRoomId);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheUnreadSignal_FollowsTheRailBadges_UntilReadOrSignedOut(bool signOut)
+    {
+        ConversationRoomItem room = _first.AddRoom("một");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        int raised = 0;
+        shell.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(shell.HasUnread) ? 1 : 0;
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+            Assert.False(shell.HasUnread);
+
+            _first.Receive(room, _time.GetUtcNow());
+
+            Assert.True(shell.HasUnread);
+            Assert.Equal(shell.Servers.Single().BadgeCount > 0, shell.HasUnread);
+
+            if (signOut)
+            {
+                await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+            else
+            {
+                // Read on another device.
+                _first.Session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(room.RoomId, 6L, 0);
+            }
+
+            Assert.False(shell.HasUnread);
+            Assert.Equal(2, raised);
+        }
+    }
+
+    private AppShellViewModel CreateShell(IDesktopNotifier? notifier)
+        => new(
+            new SynchronousUIDispatcher(),
+            Substitute.For<IServerConnectionGateway>(),
+            new LocalizationService(),
+            new InMemoryUserPreferencesStore(),
+            new SimulatedStorageUsageService(_time),
+            new InMemoryStartupRegistrationService(),
+            _sound,
+            new InMemoryScreenCaptureService(),
+            new InMemoryClipboardService(),
+            new InMemoryFilePickerService(),
+            _time,
+            desktopNotifier: notifier);
+}

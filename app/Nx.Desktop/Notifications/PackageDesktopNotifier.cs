@@ -1,0 +1,78 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+using Avalonia.Labs.Notifications;
+using Avalonia.Logging;
+using Nx.UI.Core.Abstractions;
+
+namespace Nx.Desktop.Notifications;
+
+/// <summary><see cref="IDesktopNotifier"/> over the notifications of Windows and macOS.</summary>
+internal sealed class PackageDesktopNotifier : IDesktopNotifier
+{
+    private readonly INativeNotificationManager _manager;
+    private readonly ConcurrentDictionary<uint, Notification> _shown = new();
+
+    public PackageDesktopNotifier(INativeNotificationManager manager)
+    {
+        _manager = manager;
+        manager.NotificationCompleted += (_, e) =>
+        {
+            if (e.IsActivated && e.NotificationId is { } id && _shown.TryGetValue(id, out Notification? notification))
+            {
+                this.Activated?.Invoke(notification);
+            }
+        };
+    }
+
+    public event Action<IDesktopNotification>? Activated;
+
+    public IDesktopNotification Create() => new Notification(this);
+
+    // No id and no text: the type of the failure is all that is written.
+    private static void LogFailure(Exception failure)
+        => Logger.TryGet(LogEventLevel.Warning, "Notifications")?.Log(null, "A notification failed: {Failure}", failure.GetType().Name);
+
+    private sealed class Notification(PackageDesktopNotifier owner) : IDesktopNotification
+    {
+        private INativeNotification? _native;
+
+        [SuppressMessage("Design", "CA1031", Justification = "A notification the system refuses must not stop the message that raised it; it is logged.")]
+        public void Show(string title, string text)
+        {
+            try
+            {
+                _native ??= owner._manager.CreateNotification(null);
+                if (_native is null)
+                {
+                    return;
+                }
+
+                _native.Title = title;
+                _native.Message = text;
+                owner._shown[_native.Id] = this;
+                _native.Show();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogFailure(ex);
+            }
+        }
+
+        [SuppressMessage("Design", "CA1031", Justification = "Removing a notification is best effort; it is logged.")]
+        public void Close()
+        {
+            try
+            {
+                _native?.Close();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogFailure(ex);
+            }
+        }
+    }
+}

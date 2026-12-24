@@ -1,0 +1,202 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.ComponentModel;
+using System.IO;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Nx.Shell.Theme;
+using Nx.UI.ViewModels.Shell;
+
+namespace Nx.Shell.Platform;
+
+/// <summary>
+/// The desktop around the main window: the tray icon where there is one, hiding instead of closing, and the one way the
+/// app comes to the front.
+/// </summary>
+internal sealed class DesktopShell : IDisposable
+{
+    private const string AppName = "Nx";
+    private const int IconSize = 64;
+
+    private readonly Application _application;
+    private readonly Window _window;
+    private readonly AppShellViewModel _shell;
+    private readonly NativeMenuItem _open = new();
+    private readonly NativeMenuItem _quit = new();
+    private WindowState _shownState = WindowState.Normal;
+
+    private DesktopShell(Application application, Window window, AppShellViewModel shell)
+    {
+        _application = application;
+        _window = window;
+        _shell = shell;
+    }
+
+    /// <summary>The tray icon; <see langword="null"/> where there is no tray.</summary>
+    internal TrayIcon? Tray { get; private set; }
+
+    /// <summary>The icon while nothing is unread.</summary>
+    internal WindowIcon? IdleIcon { get; private set; }
+
+    /// <summary>The icon while something is unread.</summary>
+    internal WindowIcon? UnreadIcon { get; private set; }
+
+    /// <summary>Wires the window, the tray and the signals that ask the app to show itself.</summary>
+    /// <param name="application">Owns the tray icon.</param>
+    /// <param name="window">The main window.</param>
+    /// <param name="shell">The shell of the app.</param>
+    /// <param name="hasTray">True on Windows and macOS.</param>
+    /// <param name="activatable">Reports a click on the Dock icon, or <see langword="null"/>.</param>
+    /// <param name="instance">Reports a second start, or <see langword="null"/>.</param>
+    public static DesktopShell Attach(
+        Application application,
+        Window window,
+        AppShellViewModel shell,
+        bool hasTray,
+        IActivatableLifetime? activatable,
+        SingleInstance? instance)
+    {
+        DesktopShell desktop = new(application, window, shell);
+        window.Closing += desktop.OnClosing;
+        window.PropertyChanged += desktop.OnWindowPropertyChanged;
+        shell.BringToFrontRequested = desktop.BringToFront;
+        activatable?.Activated += desktop.OnActivated;
+
+        instance?.OnShowRequested(() => Dispatcher.UIThread.Post(desktop.BringToFront));
+        if (hasTray)
+        {
+            desktop.ShowTray();
+        }
+
+        return desktop;
+    }
+
+    /// <summary>
+    /// Whether a closing main window is hidden instead: only when the member asked it to close. A shutdown the system or
+    /// the app asks for always goes through.
+    /// </summary>
+    internal static bool HidesOnClose(WindowCloseReason reason, bool isProgrammatic, bool closeToTray, bool hasTray)
+        => hasTray && closeToTray && !isProgrammatic && reason == WindowCloseReason.WindowClosing;
+
+    /// <summary>The logo with a dot, in the colour of the unread badge, in its upper right corner.</summary>
+    internal static RenderTargetBitmap DrawUnread(Bitmap logo)
+    {
+        RenderTargetBitmap bitmap = new(new PixelSize(IconSize, IconSize));
+        using DrawingContext context = bitmap.CreateDrawingContext();
+        context.DrawImage(logo, new Rect(0, 0, IconSize, IconSize));
+        ClientStyles theme = new();
+        context.DrawEllipse(BrushOf(theme, "Nx.UnreadBadge"), new Pen(BrushOf(theme, "Nx.TextOnDanger"), 3), new Point(46, 18), 15, 15);
+        return bitmap;
+    }
+
+    /// <summary>Shows the window, restores it when minimised and activates it, behind the lock when its time has come.</summary>
+    public void BringToFront()
+    {
+        // Before the window shows anything.
+        _ = _shell.EvaluateIdleLock();
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized)
+        {
+            _window.WindowState = _shownState;
+        }
+
+        _window.Activate();
+    }
+
+    /// <summary>Removes the tray icon and ends the subscriptions to the shell.</summary>
+    public void Dispose()
+    {
+        _window.Closing -= this.OnClosing;
+        _window.PropertyChanged -= this.OnWindowPropertyChanged;
+        if (this.Tray is { } tray)
+        {
+            _shell.PropertyChanged -= this.OnShellPropertyChanged;
+            _shell.L.LocaleChanged -= this.ShowTrayState;
+            TrayIcon.SetIcons(_application, []);
+            tray.Dispose();
+        }
+    }
+
+    // The tray is outside every window, so its colours are read from the palette itself; the badge is one in both themes.
+    private static IBrush BrushOf(ClientStyles theme, string key)
+        => theme.TryGetResource(key, ThemeVariant.Light, out object? value) && value is IBrush brush
+            ? brush
+            : throw new InvalidOperationException("The theme resources hold no " + key + ".");
+
+    private void ShowTray()
+    {
+        using (Stream stream = AssetLoader.Open(new Uri("avares://Nx.UI.Components/Assets/logo.ico")))
+        {
+            using Bitmap logo = new(stream);
+            using RenderTargetBitmap unread = DrawUnread(logo);
+            this.IdleIcon = new WindowIcon(logo);
+            this.UnreadIcon = new WindowIcon(unread);
+        }
+
+        _open.Click += (_, _) => this.BringToFront();
+        _quit.Click += (_, _) => _shell.QuitApplicationCommand.Execute(null);
+        this.Tray = new TrayIcon { Menu = new NativeMenu { _open, _quit } };
+
+        // Raised on Windows only; on macOS the icon opens its menu.
+        this.Tray.Clicked += (_, _) => this.BringToFront();
+        this.ShowTrayState();
+        _shell.PropertyChanged += this.OnShellPropertyChanged;
+        _shell.L.LocaleChanged += this.ShowTrayState;
+        TrayIcon.SetIcons(_application, [this.Tray]);
+        _shell.Settings.HasTray = true;
+    }
+
+    private void ShowTrayState()
+    {
+        _open.Header = _shell.L.Get("TrayOpenLabel");
+        _quit.Header = _shell.L.MenuQuitLabel;
+        if (this.Tray is { } tray)
+        {
+            tray.Icon = _shell.HasUnread ? this.UnreadIcon : this.IdleIcon;
+            tray.ToolTipText = _shell.HasUnread ? _shell.L.Get("TrayUnreadTooltip") : AppName;
+        }
+    }
+
+    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppShellViewModel.HasUnread))
+        {
+            this.ShowTrayState();
+        }
+    }
+
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (HidesOnClose(e.CloseReason, e.IsProgrammatic, _shell.Settings.CloseToTray, this.Tray is not null))
+        {
+            e.Cancel = true;
+            _shell.ClosePhotoViewers();
+            _window.Hide();
+        }
+    }
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty && _window.WindowState != WindowState.Minimized)
+        {
+            _shownState = _window.WindowState;
+        }
+    }
+
+    // macOS reports a click on the Dock icon as a reopen.
+    private void OnActivated(object? sender, ActivatedEventArgs e)
+    {
+        if (e.Kind == ActivationKind.Reopen)
+        {
+            this.BringToFront();
+        }
+    }
+}

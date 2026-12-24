@@ -192,6 +192,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool StartOnSystemStartup { get; set; }
 
+    /// <summary>Whether closing the window hides it to the tray.</summary>
+    [ObservableProperty]
+    public partial bool CloseToTray { get; set; }
+
+    /// <summary>True where the app has a tray icon; set by the head's shell.</summary>
+    [ObservableProperty]
+    public partial bool HasTray { get; set; }
+
     /// <summary>Whether to remember the last signed-in account.</summary>
     [ObservableProperty]
     public partial bool RememberLastSignIn { get; set; } = true;
@@ -521,6 +529,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             Locale = this.SelectedLanguageIndex == 1 ? AppLocale.English : AppLocale.Vietnamese,
             StartOnSystemStartup = this.StartOnSystemStartup,
+            CloseToTray = this.CloseToTray,
             RememberLastSignIn = this.RememberLastSignIn,
             LockOnIdle = this.LockOnIdle,
             SendTypingIndicator = this.SendTypingIndicator,
@@ -570,6 +579,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _loc.Locale = prefs.Locale;
             this.SelectedLanguageIndex = prefs.Locale == AppLocale.English ? 1 : 0;
             this.StartOnSystemStartup = prefs.StartOnSystemStartup;
+            this.CloseToTray = prefs.CloseToTray;
             this.RememberLastSignIn = prefs.RememberLastSignIn;
             this.LockOnIdle = prefs.LockOnIdle;
             this.SendTypingIndicator = prefs.SendTypingIndicator;
@@ -636,6 +646,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _loc.Locale = target;
         this.NotifyAndSave();
     }
+
+    partial void OnCloseToTrayChanged(bool value) { _ = value; this.NotifyAndSave(); }
 
     partial void OnStartOnSystemStartupChanged(bool value)
     {

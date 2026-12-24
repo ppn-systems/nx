@@ -2730,4 +2730,19 @@
   <data name="PublicGroupChoice" xml:space="preserve">
     <value>Công khai: mọi người trong tổ chức đều tìm thấy và tham gia được</value>
   </data>
+  <data name="SettingsCloseToTrayLabel" xml:space="preserve">
+    <value>Đóng cửa sổ thì ứng dụng vẫn chạy nền</value>
+  </data>
+  <data name="TrayOpenLabel" xml:space="preserve">
+    <value>Mở Nx</value>
+  </data>
+  <data name="TrayUnreadTooltip" xml:space="preserve">
+    <value>Nx — có tin chưa đọc</value>
+  </data>
+  <data name="DesktopNewMessageText" xml:space="preserve">
+    <value>Bạn có tin nhắn mới</value>
+  </data>
+  <data name="DesktopCustomerMessageText" xml:space="preserve">
+    <value>Khách hàng vừa gửi tin nhắn mới</value>
+  </data>
 </root>
