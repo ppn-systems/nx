@@ -374,6 +374,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized start-on-boot label.</summary>
     public string SettingsStartOnBootLabel => this.Get(nameof(this.SettingsStartOnBootLabel));
 
+    /// <summary>Label of the switch that keeps the app in the tray when its window is closed.</summary>
+    public string SettingsCloseToTrayLabel => this.Get(nameof(this.SettingsCloseToTrayLabel));
+
     /// <summary>Localized remember-account label.</summary>
     public string SettingsRememberAccountLabel => this.Get(nameof(this.SettingsRememberAccountLabel));
 

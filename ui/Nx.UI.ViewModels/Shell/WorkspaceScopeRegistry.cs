@@ -31,7 +31,7 @@ internal sealed class WorkspaceScopeRegistry
     /// <param name="privacyClients">Privacy client source released with each removed session, or <see langword="null"/>.</param>
     /// <param name="active">Returns the currently active workspace.</param>
     /// <param name="onSelect">Invoked with the scope key when a rail item is selected.</param>
-    /// <param name="serversChanged">Invoked after the rail contents were replaced or cleared.</param>
+    /// <param name="serversChanged">Invoked after the rail, or a badge on it, may have changed.</param>
     /// <param name="time">Bounds how long a sign-out is waited for.</param>
     public WorkspaceScopeRegistry(
         IVideoPlaybackFactory? videoPlayback,
@@ -179,6 +179,8 @@ internal sealed class WorkspaceScopeRegistry
                 item.BadgeCount = workspace.ConversationList.ScopePriorityBadgeCount;
             }
         }
+
+        _serversChanged();
     }
 
     /// <summary>

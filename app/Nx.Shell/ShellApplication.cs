@@ -67,6 +67,10 @@ public sealed class ShellApplication : Application
     }
 
     /// <inheritdoc />
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "The desktop shell lives as long as the app and is disposed when the lifetime ends.")]
     public override void OnFrameworkInitializationCompleted()
     {
         // Platform heads install a real token source before the shell starts; desktop keeps the no-op default.
@@ -110,7 +114,8 @@ public sealed class ShellApplication : Application
             showcaseSessionFactory: ShowcaseHost.SessionFactory,
             videoPlayback: videoPlayback,
             privacyAckStore: privacyAckStore,
-            privacyNoticeClients: gateway);
+            privacyNoticeClients: gateway,
+            desktopNotifier: DesktopHost.Notifier);
 
         if (ShowcaseHost.SessionFactory is { } createShowcase)
         {
@@ -149,6 +154,14 @@ public sealed class ShellApplication : Application
                 Content = _rootView,
             };
             desktop.MainWindow = _mainWindow;
+            DesktopShell desktopShell = DesktopShell.Attach(
+                this,
+                _mainWindow,
+                _shellViewModel,
+                hasTray: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
+                this.TryGetFeature<IActivatableLifetime>(),
+                DesktopHost.Instance);
+            desktop.Exit += (_, _) => desktopShell.Dispose();
             _mainWindow.Opened += (_, _) => ContentProtectionHost.Reapply();
             AppForegroundBinder.BindWindow(_mainWindow, this.SetAppInFront);
             if (!ContentProtectionHost.IsInstalled)

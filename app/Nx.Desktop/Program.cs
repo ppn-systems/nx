@@ -3,8 +3,11 @@
 
 using System;
 using Avalonia;
+using Avalonia.Labs.Notifications;
+using Nx.Desktop.Notifications;
 using Nx.Shell;
 using Nx.Shell.Platform;
+using Nx.UI.Core.Storage;
 using Nx.UI.Showcase;
 
 namespace Nx.Desktop;
@@ -14,12 +17,37 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        if (Array.IndexOf(args, "--showcase") >= 0)
+        bool isShowcase = Array.IndexOf(args, "--showcase") >= 0;
+        if (isShowcase)
         {
             ShowcaseHost.SessionFactory = static () => new ShowcaseWorkspaceSession();
         }
 
-        _ = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        // Before Avalonia: a second start must not open the session vault and the local store again.
+        if (!SingleInstance.TryStart(ClientStoragePaths.AppDataRootDirectory, isShowcase, out SingleInstance? instance))
+        {
+            return;
+        }
+
+        using (instance)
+        {
+            DesktopHost.Instance = instance;
+            AppBuilder builder = BuildAvaloniaApp();
+
+            // Not for the demo: it would share the running app's identity and remove its notifications on exit. Not on
+            // Linux either, where the package registers a manager too and the app keeps its in-app toast.
+            if (!isShowcase && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
+            {
+                builder = builder.WithAppNotifications(new AppNotificationOptions { AppName = "Nx", ClearOnAppClose = true });
+            }
+
+            if (NativeNotificationManager.Current is { } manager)
+            {
+                DesktopHost.Notifier = new PackageDesktopNotifier(manager);
+            }
+
+            _ = builder.StartWithClassicDesktopLifetime(args);
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp()
