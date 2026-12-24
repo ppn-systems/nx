@@ -430,7 +430,6 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 r.Title,
                 VietnameseTextFolder.ExtractInitials(r.Title),
                 r.AvatarColorIndex,
-                r.IsOnline,
                 r.IsPinned,
                 r.IsOverseeReadOnly,
                 timestampText,

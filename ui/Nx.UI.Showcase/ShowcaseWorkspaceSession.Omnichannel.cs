@@ -381,7 +381,6 @@ public sealed partial class ShowcaseWorkspaceSession
                 MemberId = _meId,
                 DisplayName = this.Account.DisplayName,
                 RoleLabel = "Quản trị viên",
-                IsOnline = true,
                 AvatarColorIndex = AvatarPalette.FromId(_meId),
             };
         }

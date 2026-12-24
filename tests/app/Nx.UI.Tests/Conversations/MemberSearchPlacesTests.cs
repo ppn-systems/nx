@@ -168,7 +168,6 @@ public sealed class MemberSearchPlacesTests
                         loc,
                         context,
                         Account,
-                        static () => false,
                         static () => true,
                         static _ => { },
                         static _ => { },

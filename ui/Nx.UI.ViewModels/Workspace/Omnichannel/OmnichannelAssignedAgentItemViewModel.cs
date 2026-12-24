@@ -19,17 +19,13 @@ public sealed class OmnichannelAssignedAgentItemViewModel
     public OmnichannelAssignedAgentItemViewModel(
         Guid memberId,
         string displayName,
-        string statusOrRoleText,
         int colorIndex,
-        bool isOnline,
         Func<Guid, Task> onRemove)
     {
         this.MemberId = memberId;
         this.DisplayName = displayName;
-        this.StatusOrRoleText = statusOrRoleText;
         this.Initials = VietnameseTextFolder.ExtractInitials(displayName);
         this.ColorIndex = colorIndex;
-        this.IsOnline = isOnline;
         _onRemove = onRemove;
         this.RemoveCommand = new AsyncRelayCommand(() => _onRemove(this.MemberId));
     }
@@ -40,17 +36,11 @@ public sealed class OmnichannelAssignedAgentItemViewModel
     /// <summary>Assigned colleague display name.</summary>
     public string DisplayName { get; }
 
-    /// <summary>Localized online/role subtitle.</summary>
-    public string StatusOrRoleText { get; }
-
     /// <summary>Avatar initials.</summary>
     public string Initials { get; }
 
     /// <summary>Avatar palette index.</summary>
     public int ColorIndex { get; }
-
-    /// <summary>True when the colleague is currently online.</summary>
-    public bool IsOnline { get; }
 
     /// <summary>Removes this colleague from the active omnichannel conversation's assignees.</summary>
     public IAsyncRelayCommand RemoveCommand { get; }

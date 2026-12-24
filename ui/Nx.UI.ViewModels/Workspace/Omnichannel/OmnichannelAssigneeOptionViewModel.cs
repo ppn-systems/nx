@@ -22,7 +22,6 @@ public sealed partial class OmnichannelAssigneeOptionViewModel : ObservableObjec
         string displayName,
         string roleLabel,
         int colorIndex,
-        bool isOnline,
         bool isSelected,
         bool isSelf,
         Func<Guid, Task> onToggle)
@@ -32,7 +31,6 @@ public sealed partial class OmnichannelAssigneeOptionViewModel : ObservableObjec
         this.RoleLabel = roleLabel;
         this.Initials = VietnameseTextFolder.ExtractInitials(displayName);
         this.ColorIndex = colorIndex;
-        this.IsOnline = isOnline;
         this.IsSelected = isSelected;
         this.IsSelf = isSelf;
         _onToggle = onToggle;
@@ -53,9 +51,6 @@ public sealed partial class OmnichannelAssigneeOptionViewModel : ObservableObjec
 
     /// <summary>Avatar palette index.</summary>
     public int ColorIndex { get; }
-
-    /// <summary>True when the colleague is currently online.</summary>
-    public bool IsOnline { get; }
 
     /// <summary>True when this colleague is currently assigned to the active conversation.</summary>
     [ObservableProperty]

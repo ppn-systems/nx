@@ -26,7 +26,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly IActiveRoomContext _room;
     private readonly Func<ServerAccountDescriptor> _account;
-    private readonly Func<bool> _showSelfOnlineStatus;
     private readonly Func<bool> _canAssign;
     private readonly Action<ConversationRoomItem> _applyRoom;
     private readonly Action<Guid> _clearError;
@@ -47,7 +46,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         LocalizationService localization,
         IActiveRoomContext room,
         Func<ServerAccountDescriptor> account,
-        Func<bool> showSelfOnlineStatus,
         Func<bool> canAssign,
         Action<ConversationRoomItem> applyRoom,
         Action<Guid> clearError,
@@ -59,7 +57,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(account);
-        ArgumentNullException.ThrowIfNull(showSelfOnlineStatus);
         ArgumentNullException.ThrowIfNull(canAssign);
         ArgumentNullException.ThrowIfNull(applyRoom);
         ArgumentNullException.ThrowIfNull(clearError);
@@ -68,7 +65,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         _loc = localization;
         _room = room;
         _account = account;
-        _showSelfOnlineStatus = showSelfOnlineStatus;
         _canAssign = canAssign;
         _applyRoom = applyRoom;
         _clearError = clearError;
@@ -305,16 +301,11 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 unknown.Add(memberId);
             }
 
-            bool isOnline = isSelf && _showSelfOnlineStatus();
-            string statusText = isOnline ? _loc.OmnichannelAssigneeOnlineHint : _loc.OmnichannelAssigneeOfflineHint;
-
             // An agent whose name is not here yet is still an assignee, and is shown as one.
             assigned.Add(new OmnichannelAssignedAgentItemViewModel(
                 memberId,
                 name ?? _loc.AgentAvailabilityUnknownMember,
-                statusText,
                 AvatarPalette.FromId(memberId),
-                isOnline,
                 id => this.RemoveAgentAsync(room.RoomId, id)));
         }
 
@@ -350,7 +341,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 _account().DisplayName,
                 _loc.OmnichannelAssignToMeButton,
                 AvatarPalette.FromId(_account().MemberId),
-                _showSelfOnlineStatus(),
                 ContainsGuid(assignedIds, _account().MemberId),
                 isSelf: true,
                 Toggle));
@@ -369,7 +359,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 member.DisplayName,
                 member.RoleLabel,
                 member.AvatarColorIndex,
-                member.IsOnline,
                 ContainsGuid(assignedIds, member.MemberId),
                 isSelf: false,
                 Toggle));

@@ -233,7 +233,6 @@ internal static class WorkspaceModelMapper
             MemberId = member.MemberId,
             DisplayName = string.IsNullOrWhiteSpace(member.DisplayName) ? member.Email : member.DisplayName,
             RoleLabel = member.Email,
-            IsOnline = false,
             AvatarColorIndex = AvatarPalette.FromId(member.MemberId),
         };
 

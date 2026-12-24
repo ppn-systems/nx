@@ -159,7 +159,7 @@ internal static class ConversationSidebarFilter
 
         if (room.Kind == ConversationKind.Direct)
         {
-            return room.IsOnline ? loc.Get("PresenceOnline") : loc.Get("PresenceOffline");
+            return string.Empty;
         }
 
         if (room.Section == WorkspaceSection.Omnichannel)

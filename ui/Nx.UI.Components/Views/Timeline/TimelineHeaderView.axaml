@@ -36,7 +36,6 @@
                 <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
                                              ColorIndex="{Binding Room.ActiveRoomColorIndex}"
                                              ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
-                                             IsOnline="{Binding Room.ActiveRoomIsOnline}"
                                              ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
                                              AvatarSize="38"
                                              InitialsFontSize="13" />

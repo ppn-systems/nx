@@ -38,7 +38,6 @@ public sealed class RoomMembersViewModelTests
 
         public LocalizationService Loc { get; } = new();
 
-        public bool ShowSelfOnline { get; set; } = true;
 
         public bool CanManage { get; set; } = true;
 
@@ -64,7 +63,6 @@ public sealed class RoomMembersViewModelTests
                 this.Loc,
                 this.Context,
                 () => s_me,
-                () => this.ShowSelfOnline,
                 () => this.CanManage,
                 _ => Task.CompletedTask,
                 _ => this.CachedAvatar,
@@ -81,8 +79,8 @@ public sealed class RoomMembersViewModelTests
                 .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(members));
     }
 
-    private static ConversationMemberItem Member(Guid id, string name, RoomMemberRole role, bool online = true, Guid avatar = default)
-        => new() { MemberId = id, DisplayName = name, Role = role, IsOnline = online, AvatarObjectId = avatar };
+    private static ConversationMemberItem Member(Guid id, string name, RoomMemberRole role, Guid avatar = default)
+        => new() { MemberId = id, DisplayName = name, Role = role, AvatarObjectId = avatar };
 
     [Fact]
     public void ShowCount_UsesTheLargerOfRoomAndLoadedMemberCount()
@@ -113,18 +111,6 @@ public sealed class RoomMembersViewModelTests
         Assert.False(h.Vm.Entries[2].HasRoleBadge);
         Assert.False(h.Vm.Entries[1].CanManageTarget);
         Assert.True(h.Vm.Entries[2].CanManageTarget);
-    }
-
-    [Fact]
-    public void Rebuild_SelfRowOnlineFollowsShowSelfOnlineStatus()
-    {
-        Harness h = new() { ShowSelfOnline = false };
-        ConversationMemberItem[] members = [Member(s_me, "Me", RoomMemberRole.Member, online: true), Member(s_other, "Other", RoomMemberRole.Member, online: true)];
-
-        h.Vm.ShowRows(h.Context.ActiveRoomId, members, callerIsAdmin: false);
-
-        Assert.False(h.Vm.Entries[0].IsOnline);
-        Assert.True(h.Vm.Entries[1].IsOnline);
     }
 
     [Fact]

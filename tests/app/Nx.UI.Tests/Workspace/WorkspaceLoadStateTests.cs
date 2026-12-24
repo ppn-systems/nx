@@ -178,18 +178,33 @@ public sealed class WorkspaceLoadStateTests
     [Fact]
     public async Task ALanguageChangeAfterDispose_RepaintsNothing()
     {
-        this.Serve([Room() with { Kind = ConversationKind.Direct }]);
+        this.Serve([Room() with { MemberCount = 3 }]);
         LocalizationService localization = new() { Locale = AppLocale.Vietnamese };
         WorkspaceViewModel vm = this.Create(localization: localization);
         await vm.InitializeAsync().ConfigureAwait(true);
         string subtitle = vm.Room.ActiveRoomSubtitle;
-        Assert.Equal(localization.Get("PresenceOffline"), subtitle);
+        Assert.Equal(localization.FormatMemberCount(3), subtitle);
 
         await vm.DisposeAsync().ConfigureAwait(true);
         localization.Locale = AppLocale.English;
 
-        Assert.NotEqual(subtitle, localization.Get("PresenceOffline"));
+        Assert.NotEqual(subtitle, localization.FormatMemberCount(3));
         Assert.Equal(subtitle, vm.Room.ActiveRoomSubtitle);
+    }
+
+    [Fact]
+    public async Task ADirectRoom_HasNoSubtitle_InEitherLanguage()
+    {
+        this.Serve([Room() with { Kind = ConversationKind.Direct, MemberCount = 2 }]);
+        LocalizationService localization = new() { Locale = AppLocale.Vietnamese };
+        await using WorkspaceViewModel vm = this.Create(localization: localization);
+        await vm.InitializeAsync().ConfigureAwait(true);
+        Assert.Equal(s_room, vm.Room.ActiveRoomId);
+        Assert.Equal(string.Empty, vm.Room.ActiveRoomSubtitle);
+
+        localization.Locale = AppLocale.English;
+
+        Assert.Equal(string.Empty, vm.Room.ActiveRoomSubtitle);
     }
 
     private WorkspaceViewModel Create(IUIDispatcher? dispatcher = null, LocalizationService? localization = null)

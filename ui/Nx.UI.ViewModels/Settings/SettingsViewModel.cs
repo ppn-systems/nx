@@ -200,10 +200,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool LockOnIdle { get; set; }
 
-    /// <summary>Whether to show online presence status.</summary>
-    [ObservableProperty]
-    public partial bool ShowOnlineStatus { get; set; } = true;
-
     /// <summary>Whether to send typing indicators.</summary>
     [ObservableProperty]
     public partial bool SendTypingIndicator { get; set; } = true;
@@ -527,7 +523,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             StartOnSystemStartup = this.StartOnSystemStartup,
             RememberLastSignIn = this.RememberLastSignIn,
             LockOnIdle = this.LockOnIdle,
-            ShowOnlineStatus = this.ShowOnlineStatus,
             SendTypingIndicator = this.SendTypingIndicator,
             AutoPreloadMediaOnSync = this.AutoPreloadMediaOnSync,
             Theme = this.Theme,
@@ -577,7 +572,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             this.StartOnSystemStartup = prefs.StartOnSystemStartup;
             this.RememberLastSignIn = prefs.RememberLastSignIn;
             this.LockOnIdle = prefs.LockOnIdle;
-            this.ShowOnlineStatus = prefs.ShowOnlineStatus;
             this.SendTypingIndicator = prefs.SendTypingIndicator;
             this.AutoPreloadMediaOnSync = prefs.AutoPreloadMediaOnSync;
             this.Theme = prefs.Theme;
@@ -666,7 +660,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     partial void OnLockOnIdleChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnShowOnlineStatusChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnSendTypingIndicatorChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnAllowStrangerMessagesChanged(bool value)
     {

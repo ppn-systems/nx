@@ -41,7 +41,6 @@ public sealed class ReadReceiptsPreferenceRemovedTests
 
             UserPreferences loaded = await store.LoadAsync().ConfigureAwait(true);
 
-            Assert.False(loaded.ShowOnlineStatus);
             Assert.False(loaded.SendTypingIndicator);
             Assert.False(loaded.AutoRestoreDrafts);
             Assert.True(loaded.EnableEmojiShortcuts);

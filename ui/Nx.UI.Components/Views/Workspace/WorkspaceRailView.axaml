@@ -30,8 +30,7 @@
                                              ColorIndex="{Binding ActiveAccountColorIndex}"
                                              ImageBytes="{Binding ActiveAccountAvatarBytes}"
                                              AvatarSize="40"
-                                             InitialsFontSize="14"
-                                             IsOnline="{Binding ShowSelfOnlineStatus}" />
+                                             InitialsFontSize="14" />
                 <Button.Flyout>
                     <Flyout Placement="RightEdgeAlignedTop"
                             HorizontalOffset="8"

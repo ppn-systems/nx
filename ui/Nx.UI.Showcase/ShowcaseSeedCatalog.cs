@@ -24,10 +24,10 @@ internal static class ShowcaseSeedCatalog
         Guid hoangNamId)
         =>
         [
-            new ConversationMemberItem { MemberId = minhAnhId, DisplayName = "Nguyễn Minh Anh", RoleLabel = "Điều phối", IsOnline = true, AvatarColorIndex = 1 },
-            new ConversationMemberItem { MemberId = quocBaoId, DisplayName = "Trần Quốc Bảo", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = 2 },
-            new ConversationMemberItem { MemberId = thaoVyId, DisplayName = "Lê Thảo Vy", RoleLabel = "Thành viên", IsOnline = false, AvatarColorIndex = 3 },
-            new ConversationMemberItem { MemberId = hoangNamId, DisplayName = "Phạm Hoàng Nam", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = 4 },
+            new ConversationMemberItem { MemberId = minhAnhId, DisplayName = "Nguyễn Minh Anh", RoleLabel = "Điều phối", AvatarColorIndex = 1 },
+            new ConversationMemberItem { MemberId = quocBaoId, DisplayName = "Trần Quốc Bảo", RoleLabel = "Thành viên", AvatarColorIndex = 2 },
+            new ConversationMemberItem { MemberId = thaoVyId, DisplayName = "Lê Thảo Vy", RoleLabel = "Thành viên", AvatarColorIndex = 3 },
+            new ConversationMemberItem { MemberId = hoangNamId, DisplayName = "Phạm Hoàng Nam", RoleLabel = "Thành viên", AvatarColorIndex = 4 },
         ];
 
     public static void Populate(
@@ -44,7 +44,7 @@ internal static class ShowcaseSeedCatalog
     {
         List<ConversationMemberItem> teamMembers =
         [
-            new ConversationMemberItem { MemberId = meId, DisplayName = "Nguyễn Văn Đạt", RoleLabel = "Chủ phòng", IsOnline = true, AvatarColorIndex = 0 },
+            new ConversationMemberItem { MemberId = meId, DisplayName = "Nguyễn Văn Đạt", RoleLabel = "Chủ phòng", AvatarColorIndex = 0 },
             .. CreateColleagues(minhAnhId, quocBaoId, thaoVyId, hoangNamId),
         ];
 
@@ -168,9 +168,7 @@ internal static class ShowcaseSeedCatalog
             PeerMemberId = minhAnhId,
             IsStranger = false,
             Title = "Nguyễn Minh Anh",
-            Topic = "Đang hoạt động",
             AvatarColorIndex = 1,
-            IsOnline = true,
             LastSeq = 2,
             LastReadSeq = 2,
             MemberCount = 2,
@@ -378,9 +376,7 @@ internal static class ShowcaseSeedCatalog
             PeerMemberId = vuongBaoId,
             IsStranger = true,
             Title = "Vương Bảo",
-            Topic = "Đang hoạt động",
             AvatarColorIndex = AvatarPalette.FromId(vuongBaoId),
-            IsOnline = true,
             LastSeq = 1,
             LastReadSeq = 0,
             UnreadCount = 1,
@@ -392,7 +388,7 @@ internal static class ShowcaseSeedCatalog
         members[dmVuongBaoId] =
         [
             teamMembers[0],
-            new ConversationMemberItem { MemberId = vuongBaoId, DisplayName = "Vương Bảo", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = AvatarPalette.FromId(vuongBaoId) },
+            new ConversationMemberItem { MemberId = vuongBaoId, DisplayName = "Vương Bảo", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(vuongBaoId) },
         ];
         messages[dmVuongBaoId] =
         [
@@ -419,9 +415,7 @@ internal static class ShowcaseSeedCatalog
             PeerMemberId = thaoHienId,
             IsStranger = true,
             Title = "Thảo Hiền",
-            Topic = "Đang hoạt động",
             AvatarColorIndex = AvatarPalette.FromId(thaoHienId),
-            IsOnline = false,
             LastSeq = 1,
             LastReadSeq = 1,
             UnreadCount = 0,
@@ -433,7 +427,7 @@ internal static class ShowcaseSeedCatalog
         members[dmThaoHienId] =
         [
             teamMembers[0],
-            new ConversationMemberItem { MemberId = thaoHienId, DisplayName = "Thảo Hiền", RoleLabel = "Thành viên", IsOnline = false, AvatarColorIndex = AvatarPalette.FromId(thaoHienId) },
+            new ConversationMemberItem { MemberId = thaoHienId, DisplayName = "Thảo Hiền", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(thaoHienId) },
         ];
         messages[dmThaoHienId] =
         [
@@ -464,7 +458,6 @@ internal static class ShowcaseSeedCatalog
             ChannelAccountId = ShowcaseChannelAccountId,
             Topic = "Zalo cá nhân · Đã hợp nhất hồ sơ Messenger",
             AvatarColorIndex = 0,
-            IsOnline = true,
             IsPinned = true,
             LastSeq = 3,
             LastReadSeq = 2,
@@ -529,7 +522,6 @@ internal static class ShowcaseSeedCatalog
             ChannelAccountId = ShowcaseChannelAccountId,
             Topic = "Facebook Messenger · Trang chính thức",
             AvatarColorIndex = 3,
-            IsOnline = true,
             LastSeq = 2,
             LastReadSeq = 2,
             LastMessageSenderPrefix = "Bạn: ",

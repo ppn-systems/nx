@@ -446,7 +446,6 @@ public sealed class RefusedActionTests
                 context,
                 static () => s_self,
                 static () => true,
-                static () => true,
                 static _ => Task.CompletedTask,
                 static _ => null,
                 static (_, _) => { },
