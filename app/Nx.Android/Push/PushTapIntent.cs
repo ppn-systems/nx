@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using Android.Content;
-using Android.OS;
 using Nx.Shell.Push;
 
 namespace Nx.Android.Push;
