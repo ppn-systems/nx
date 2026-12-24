@@ -44,6 +44,7 @@ internal sealed class RoomCloser
         WorkspaceSection section = _room.IsOmnichannelRoom ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat;
         bool onScreen = this.IsSectionOnScreen(section);
         _composer.LeaveActiveRoom();
+        this.ForgetReadRefusal(roomId);
         _cache.ForgetMessages(roomId);
         this.CloseActive(closeDetails: true);
         _composer.Drafts.Restore(Guid.Empty);
@@ -67,6 +68,7 @@ internal sealed class RoomCloser
 
         bool onScreen = this.IsSectionOnScreen(WorkspaceSection.InternalChat);
         _composer.LeaveActiveRoom();
+        this.ForgetReadRefusal(roomId);
         _cache.RemoveRoom(roomId);
         _composer.Drafts.Forget(roomId);
         this.CloseActive(closeDetails: !byThisDevice);
@@ -80,10 +82,14 @@ internal sealed class RoomCloser
     /// <summary>Removes a room from the list, with its draft.</summary>
     public void Forget(Guid roomId)
     {
+        this.ForgetReadRefusal(roomId);
         _cache.RemoveRoom(roomId);
         _composer.Drafts.Forget(roomId);
         _list.RefreshConversationList();
     }
+
+    /// <inheritdoc cref="RoomReadMarker.ForgetRefusal" />
+    public void ForgetReadRefusal(Guid roomId) => _timeline.ReadMarker.ForgetRefusal(roomId);
 
     // Leaves no room selected and nothing of the closed one on screen.
     public void CloseActive(bool closeDetails)
