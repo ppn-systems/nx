@@ -32,7 +32,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 - Administration (`RoomAdministrationPolicy`) covers channels only and reads no message, topic or read position. An administrator never adds or appoints themselves into a room, and whoever they add to a private channel reads from then on only, whatever `AllowNewMemberHistory` says. A room with a `ManagedSource` changes only through its unit. Demotion is for owners only.
 - History floor (`room.history_floor_seq`): every administrator add to, or owner appointment in, a private channel raises it to `last_seq` in that transaction, and it never falls. Every new `room_member` row, by any path (add, invitation, join, unit sync), takes `cleared_before_seq >= history_floor_seq`, so somebody let in by the administrator cannot hand the earlier history on. A new insert path must do the same.
 - A closed room also refuses changes of name, topic, avatar, management settings and sharing, and cannot be deleted until it is reopened. The store re-checks `closed_at` under the lock for add, join, reaction and pin.
-- Each change posts a `MessageKind.System` message whose body is a `RoomSystemEventCodes` code, which clients put into words. A system message is never a preview or a search result, counts as no unread and no notification, and cannot be edited, recalled, reacted to, pinned or replied to.
+- Each change posts a `MessageKind.System` message whose body is a `RoomSystemEventCodes` code, which clients put into words. A system message is never a preview or a search result, counts as no unread and raises no notification (`reminder.due` is the one that does), and cannot be edited, recalled, reacted to, pinned or replied to.
 
 ## Sending
 
@@ -61,6 +61,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 - A statement that recounts runs after the member's row is locked, as its own statement: a count inside the statement that waits for the row misses a send that commits during the wait.
 - Typing indicators and per-member read receipts are sent only below the room-size limits in `ChatReceiptPolicy`, and one organization setting switches both off.
 - Notification rows and push payloads carry ids and a numeric reason only (D17).
+- A due reminder is marked fired, written to the timeline and queued for push in one transaction (`PostgresRoomBoardStore.FireReminderAsync`).
 
 ## Search and oversee
 

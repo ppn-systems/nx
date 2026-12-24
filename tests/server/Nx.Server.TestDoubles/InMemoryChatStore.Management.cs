@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -18,6 +19,7 @@ namespace Nx.Server.TestDoubles;
 public sealed partial class InMemoryChatStore
 {
     private readonly Dictionary<(OrganizationId OrganizationId, BoardItemId ItemId), RoomBoardItemRecord> _boardItems = [];
+    private readonly HashSet<(OrganizationId OrganizationId, BoardItemId ItemId)> _firedReminders = [];
 
     public Task<IReadOnlyList<RoomMemberSummaryRecord>> ListRoomMemberSummariesAsync(
         OrganizationId organizationId,
@@ -507,7 +509,21 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<(RoomBoardItemRecord? Item, bool BoardFull)> UpsertRoomBoardItemAsync(
+    public Task<RoomBoardItemRecord?> GetRoomBoardItemAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        BoardItemId itemId,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            return Task.FromResult(
+                _boardItems.TryGetValue((organizationId, itemId), out RoomBoardItemRecord? item) && item.RoomId == roomId ? item : null);
+        }
+    }
+
+    public Task<(RoomBoardItemRecord? Item, bool BoardFull)> CreateRoomBoardItemAsync(
         OrganizationId organizationId,
         RoomBoardItemRecord item,
         CancellationToken ct = default)
@@ -516,21 +532,129 @@ public sealed partial class InMemoryChatStore
         _ = ct;
         lock (_gate)
         {
-            if (_boardItems.TryGetValue((organizationId, item.Id), out RoomBoardItemRecord? existing))
-            {
-                if (existing.RoomId != item.RoomId)
-                {
-                    return Task.FromResult<(RoomBoardItemRecord?, bool)>((null, false));
-                }
-            }
-            else if (_boardItems.Values.Count(b => b.OrganizationId == organizationId && b.RoomId == item.RoomId)
+            if (_boardItems.Values.Count(b => b.OrganizationId == organizationId && b.RoomId == item.RoomId)
                 >= ChatDomainPolicy.MaxBoardItemsPerRoom)
             {
                 return Task.FromResult<(RoomBoardItemRecord?, bool)>((null, true));
             }
 
-            _boardItems[(organizationId, item.Id)] = item;
-            return Task.FromResult<(RoomBoardItemRecord?, bool)>((item, false));
+            bool added = _boardItems.TryAdd((organizationId, item.Id), item);
+            return Task.FromResult<(RoomBoardItemRecord?, bool)>((added ? item : null, false));
+        }
+    }
+
+    public Task<RoomBoardItemRecord?> UpdateRoomBoardItemAsync(
+        OrganizationId organizationId,
+        RoomBoardItemRecord item,
+        bool keepDueAt,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_boardItems.TryGetValue((organizationId, item.Id), out RoomBoardItemRecord? existing) || existing.RoomId != item.RoomId)
+            {
+                return Task.FromResult<RoomBoardItemRecord?>(null);
+            }
+
+            RoomBoardItemRecord updated = item with
+            {
+                AuthorId = existing.AuthorId,
+                AuthorName = existing.AuthorName,
+                CreatedAt = existing.CreatedAt,
+                DueAt = keepDueAt ? existing.DueAt : item.DueAt,
+            };
+            if (updated.DueAt != existing.DueAt)
+            {
+                _ = _firedReminders.Remove((organizationId, item.Id));
+            }
+
+            _boardItems[(organizationId, item.Id)] = updated;
+            return Task.FromResult<RoomBoardItemRecord?>(updated);
+        }
+    }
+
+    public Task<IReadOnlyList<DueReminder>> ListDueRemindersAsync(
+        OrganizationId organizationId,
+        DateTimeOffset now,
+        DueReminder? after,
+        int limit,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            List<DueReminder> due =
+            [
+                .. _boardItems.Values
+                    .Where(b => b.OrganizationId == organizationId && b.Kind == RoomBoardItemKind.Reminder
+                        && b.DueAt <= now && !_firedReminders.Contains((organizationId, b.Id)))
+                    .Select(static b => new DueReminder(b.Id, b.RoomId, b.DueAt!.Value))
+                    .Where(d => after is not { } last
+                        || d.DueAt > last.DueAt
+                        || (d.DueAt == last.DueAt && d.ItemId.Value.CompareTo(last.ItemId.Value) > 0))
+                    .OrderBy(static d => d.DueAt)
+                    .ThenBy(static d => d.ItemId.Value)
+                    .Take(limit),
+            ];
+            return Task.FromResult<IReadOnlyList<DueReminder>>(due);
+        }
+    }
+
+    // The direct-message rule is left to the PostgreSQL store and its tests: the double alerts both members.
+    public Task<MessageRecord?> FireReminderAsync(
+        OrganizationId organizationId,
+        DueReminder reminder,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_boardItems.TryGetValue((organizationId, reminder.ItemId), out RoomBoardItemRecord? item)
+                || item.RoomId != reminder.RoomId
+                || item.DueAt is not { } dueAt
+                || dueAt > now
+                || !_rooms.TryGetValue((organizationId, reminder.RoomId), out RoomRecord? room)
+                || !_firedReminders.Add((organizationId, reminder.ItemId))
+                || room.ClosedAt is not null
+                || room.ArchivedAt is not null
+                || ReminderPolicy.IsTooLate(dueAt, now))
+            {
+                return Task.FromResult<MessageRecord?>(null);
+            }
+
+            long seq = room.LastSeq + 1;
+            MessageRecord line = new()
+            {
+                OrganizationId = organizationId,
+                Id = MessageId.NewVersion7(),
+                RoomId = reminder.RoomId,
+                RoomSeq = seq,
+                ModSeq = seq,
+                SenderId = item.AuthorId,
+                Kind = MessageKind.System,
+                Body = RoomSystemEventCodes.ReminderDue,
+                CreatedAt = now,
+            };
+            _messages[(organizationId, reminder.RoomId)].Add(line);
+            _rooms[(organizationId, reminder.RoomId)] = room with { LastSeq = seq };
+            RoomMemberRecord[] members = [.. _members.Values.Where(m => m.OrganizationId == organizationId && m.RoomId == reminder.RoomId)];
+            foreach (MemberId member in ReminderPolicy.Recipients(members, item.AuthorId, now))
+            {
+                _outbox.Add(new NotificationOutboxEntry
+                {
+                    OrganizationId = organizationId,
+                    Id = Guid.CreateVersion7(),
+                    MemberId = member,
+                    RoomId = reminder.RoomId,
+                    RoomSeq = seq,
+                    Reason = NotificationReason.ReminderDue,
+                });
+            }
+
+            return Task.FromResult<MessageRecord?>(line);
         }
     }
 

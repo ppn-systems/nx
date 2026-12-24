@@ -58,6 +58,23 @@ public sealed class MentionPushPayloadTests
     }
 
     [Theory]
+    [InlineData("vi-VN", "Đã đến giờ một lời nhắc")]
+    [InlineData("en-US", "A reminder is due")]
+    public void PayloadBuilder_DueReminder_CarriesTheChatKeysAndFixedText(string locale, string body)
+    {
+        NotificationOutboxEntry entry = Samples.Entry(NotificationReason.ReminderDue);
+
+        PushMessage message = PushPayloadBuilder.Build(entry, locale);
+
+        Assert.Equal("Nx", message.Title);
+        Assert.Equal(body, message.Body);
+        Assert.Equal(["v", "kind", "organization", "room", "seq", "reason"], message.Data.Select(static p => p.Key));
+        Assert.Equal(
+            ["1", "chat", entry.OrganizationId.Value.ToString("D"), entry.RoomId.Value.ToString("D"), entry.RoomSeq.ToString(CultureInfo.InvariantCulture), "9"],
+            message.Data.Select(static p => p.Value));
+    }
+
+    [Theory]
     [InlineData(NotificationReason.CustomerMessage, "vi-VN", "Khách hàng vừa gửi tin nhắn mới")]
     [InlineData(NotificationReason.CustomerMessage, "en-US", "A customer sent a new message")]
     [InlineData(NotificationReason.ConversationAssigned, "vi-VN", "Bạn được giao một cuộc trò chuyện với khách hàng")]

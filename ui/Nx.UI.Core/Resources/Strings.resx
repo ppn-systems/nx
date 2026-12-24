@@ -2745,6 +2745,45 @@
   <data name="DesktopCustomerMessageText" xml:space="preserve">
     <value>Khách hàng vừa gửi tin nhắn mới</value>
   </data>
+  <data name="SystemEventReminderDue" xml:space="preserve">
+    <value>Đã đến giờ một lời nhắc, xem trong Bảng tin</value>
+  </data>
+  <data name="ToastReminderDueTitle" xml:space="preserve">
+    <value>Đã đến giờ một lời nhắc</value>
+  </data>
+  <data name="BoardDueDateLabel" xml:space="preserve">
+    <value>Ngày nhắc</value>
+  </data>
+  <data name="BoardDueTimeLabel" xml:space="preserve">
+    <value>Giờ nhắc</value>
+  </data>
+  <data name="BoardReminderTimeRequired" xml:space="preserve">
+    <value>Hãy chọn ngày và giờ nhắc.</value>
+  </data>
+  <data name="BoardReminderTimeSkipped" xml:space="preserve">
+    <value>Giờ này không tồn tại trong ngày đã chọn do đổi giờ.</value>
+  </data>
+  <data name="BoardReminderTimePast" xml:space="preserve">
+    <value>Thời gian nhắc đã qua. Hãy chọn một thời điểm sắp tới.</value>
+  </data>
+  <data name="BoardTitleRequired" xml:space="preserve">
+    <value>Hãy nhập tiêu đề.</value>
+  </data>
+  <data name="BoardDueFormat" xml:space="preserve">
+    <value>{0:HH:mm dd/MM/yyyy}</value>
+  </data>
+  <data name="BoardReminderPostFormat" xml:space="preserve">
+    <value>{0} (nhắc lúc {1})</value>
+  </data>
+  <data name="BoardReminderPassed" xml:space="preserve">
+    <value>Đã qua</value>
+  </data>
+  <data name="BoardEditItemButton" xml:space="preserve">
+    <value>Sửa</value>
+  </data>
+  <data name="BoardSaveItemButton" xml:space="preserve">
+    <value>Lưu thay đổi</value>
+  </data>
   <data name="RequiredPasswordTitle" xml:space="preserve">
     <value>Đổi mật khẩu tạm thời</value>
   </data>

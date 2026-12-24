@@ -201,6 +201,83 @@ public sealed class DesktopAlertShellTests
     }
 
     [Theory]
+    [InlineData(false, true, 1)]
+    [InlineData(true, true, 1)]
+    [InlineData(false, false, 0)]
+    public async Task ADueReminder_NotInFront_IsOneNotification_AlsoWhileLocked_AndOffWithTheSwitch(bool locked, bool enabled, int expected)
+    {
+        ConversationRoomItem room = _first.AddRoom("Phòng Kín");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.Settings.EnableNotifications = enabled;
+            shell.IsWorkspaceLocked = locked;
+            shell.SetAppInFront(false);
+
+            _first.Receive(room, _time.GetUtcNow(), isDueReminder: true);
+
+            Assert.Equal(expected, _notifier.Created.Count);
+            Assert.All(_notifier.Created, notification => Assert.Equal(("Nx", "Đã đến giờ một lời nhắc"), Assert.Single(notification.Shown)));
+            Assert.False(shell.Toast.IsVisible);
+            _sound.DidNotReceive().PlayNotificationSound();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADueReminder_InFrontOrWithoutNotifications_IsTheToast(bool inFront)
+    {
+        ConversationRoomItem room = _first.AddRoom("Phòng Kín");
+        AppShellViewModel shell = this.CreateShell(inFront ? _notifier : null);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(inFront);
+            shell.Settings.IsOpen = true;
+
+            _first.Receive(room, _time.GetUtcNow(), isDueReminder: true);
+
+            Assert.Equal(shell.L.ToastReminderDueTitle, shell.Toast.Title);
+            Assert.True(shell.Toast.IsVisible);
+            Assert.Empty(_notifier.Created);
+        }
+    }
+
+    [Fact]
+    public async Task ADueReminder_NeitherUsesUpNorWaitsForTheMinuteOfItsRoom_AndItsClickOpensTheRoom()
+    {
+        ConversationRoomItem room = _first.AddRoom("một");
+        ConversationRoomItem later = _first.AddRoom("hai");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+
+            // A message, then reminders inside its minute.
+            _first.Receive(room, _time.GetUtcNow(), seq: 6);
+            _first.Receive(room, _time.GetUtcNow(), seq: 7, isDueReminder: true);
+            _first.Receive(room, _time.GetUtcNow(), seq: 8, isDueReminder: true);
+
+            // A reminder, then a message.
+            _first.Receive(later, _time.GetUtcNow(), seq: 6, isDueReminder: true);
+            _first.Receive(later, _time.GetUtcNow(), seq: 7);
+
+            Assert.Equal([1, 2, 1, 1], _notifier.Created.Select(static notification => notification.Shown.Count));
+
+            _notifier.Click(_notifier.Created[1]);
+
+            Assert.Equal(room.RoomId, shell.ActiveWorkspace!.Room.ActiveRoomId);
+
+            shell.SetAppInFront(true);
+
+            Assert.All(_notifier.Created, static notification => Assert.Equal(1, notification.Closed));
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task TheUnreadSignal_FollowsTheRailBadges_UntilReadOrSignedOut(bool signOut)

@@ -36,31 +36,27 @@ public sealed class PostgresRoomBoardStoreIntegrationTests : IAsyncLifetime
         for (int i = 0; i < ChatDomainPolicy.MaxBoardItemsPerRoom; i++)
         {
             RoomBoardItemRecord item = this.Item(organization, room, owner, i % 2 == 0 ? RoomBoardItemKind.Note : RoomBoardItemKind.Reminder);
-            (RoomBoardItemRecord? saved, bool full) = await _store.UpsertRoomBoardItemAsync(organization, item).ConfigureAwait(true);
+            (RoomBoardItemRecord? saved, bool full) = await _store.CreateRoomBoardItemAsync(organization, item).ConfigureAwait(true);
             Assert.Equal((item.Id, false), (saved!.Id, full));
             stored.Add(item);
         }
 
         RoomBoardItemRecord extra = this.Item(organization, room, owner);
-        Assert.Equal((null, true), await _store.UpsertRoomBoardItemAsync(organization, extra).ConfigureAwait(true));
+        Assert.Equal((null, true), await _store.CreateRoomBoardItemAsync(organization, extra).ConfigureAwait(true));
         Assert.Equal(ChatDomainPolicy.MaxBoardItemsPerRoom, (await _store.ListRoomBoardItemsAsync(organization, room).ConfigureAwait(true)).Count);
 
-        // An item of this board sent for another room is "not there", full board or not.
-        Assert.Equal(
-            (null, false),
-            await _store.UpsertRoomBoardItemAsync(organization, stored[0] with { RoomId = neighbor }).ConfigureAwait(true));
-        (RoomBoardItemRecord? elsewhere, _) = await _store.UpsertRoomBoardItemAsync(organization, this.Item(organization, neighbor, owner)).ConfigureAwait(true);
+        // An item of this board sent for another room is "not there", and nothing is stored.
+        Assert.Null(await _store.UpdateRoomBoardItemAsync(organization, stored[0] with { RoomId = neighbor }, keepDueAt: false).ConfigureAwait(true));
+        (RoomBoardItemRecord? elsewhere, _) = await _store.CreateRoomBoardItemAsync(organization, this.Item(organization, neighbor, owner)).ConfigureAwait(true);
         Assert.NotNull(elsewhere);
-        Assert.Equal(
-            (null, false),
-            await _store.UpsertRoomBoardItemAsync(organization, elsewhere! with { RoomId = room }).ConfigureAwait(true));
+        Assert.Null(await _store.UpdateRoomBoardItemAsync(organization, elsewhere! with { RoomId = room }, keepDueAt: false).ConfigureAwait(true));
 
-        (RoomBoardItemRecord? changed, bool changedFull) = await _store
-            .UpsertRoomBoardItemAsync(organization, stored[0] with { Title = "changed", DueAt = _db.Now }).ConfigureAwait(true);
-        Assert.Equal(("changed", false), (changed!.Title, changedFull));
+        RoomBoardItemRecord? changed = await _store
+            .UpdateRoomBoardItemAsync(organization, stored[0] with { Title = "changed", DueAt = _db.Now }, keepDueAt: false).ConfigureAwait(true);
+        Assert.Equal("changed", changed!.Title);
 
         Assert.True(await _store.DeleteRoomBoardItemAsync(organization, room, stored[1].Id).ConfigureAwait(true));
-        (RoomBoardItemRecord? afterDelete, bool afterDeleteFull) = await _store.UpsertRoomBoardItemAsync(organization, extra).ConfigureAwait(true);
+        (RoomBoardItemRecord? afterDelete, bool afterDeleteFull) = await _store.CreateRoomBoardItemAsync(organization, extra).ConfigureAwait(true);
         Assert.Equal((extra.Id, false), (afterDelete!.Id, afterDeleteFull));
     }
 
@@ -74,11 +70,11 @@ public sealed class PostgresRoomBoardStoreIntegrationTests : IAsyncLifetime
             + $"SELECT '{organization.Value}', gen_random_uuid(), '{room.Value}', '{owner.Value}', 1, 'old ' || n FROM generate_series(1, {Held}) n").ConfigureAwait(true);
 
         IReadOnlyList<RoomBoardItemRecord> items = await _store.ListRoomBoardItemsAsync(organization, room).ConfigureAwait(true);
-        (RoomBoardItemRecord? changed, _) = await _store.UpsertRoomBoardItemAsync(organization, items[0] with { Title = "changed" }).ConfigureAwait(true);
+        RoomBoardItemRecord? changed = await _store.UpdateRoomBoardItemAsync(organization, items[0] with { Title = "changed" }, keepDueAt: false).ConfigureAwait(true);
 
         Assert.Equal(Held, items.Count);
         Assert.Equal("changed", changed!.Title);
-        Assert.Equal((null, true), await _store.UpsertRoomBoardItemAsync(organization, this.Item(organization, room, owner)).ConfigureAwait(true));
+        Assert.Equal((null, true), await _store.CreateRoomBoardItemAsync(organization, this.Item(organization, room, owner)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -101,10 +97,10 @@ public sealed class PostgresRoomBoardStoreIntegrationTests : IAsyncLifetime
             + $"SELECT '{organizationA.Value}', gen_random_uuid(), '{roomA.Value}', '{ownerA.Value}', 1, 'a ' || n FROM generate_series(1, {ChatDomainPolicy.MaxBoardItemsPerRoom - 1}) n").ConfigureAwait(true);
 
         RoomBoardItemRecord last = this.Item(organizationA, roomA, ownerA);
-        (RoomBoardItemRecord? saved, bool full) = await _store.UpsertRoomBoardItemAsync(organizationA, last).ConfigureAwait(true);
+        (RoomBoardItemRecord? saved, bool full) = await _store.CreateRoomBoardItemAsync(organizationA, last).ConfigureAwait(true);
 
         Assert.Equal((last.Id, false), (saved!.Id, full));
-        Assert.Equal((null, true), await _store.UpsertRoomBoardItemAsync(organizationA, this.Item(organizationA, roomA, ownerA)).ConfigureAwait(true));
+        Assert.Equal((null, true), await _store.CreateRoomBoardItemAsync(organizationA, this.Item(organizationA, roomA, ownerA)).ConfigureAwait(true));
         Assert.Equal(ChatDomainPolicy.MaxBoardItemsPerRoom, (await _store.ListRoomBoardItemsAsync(organizationA, roomA).ConfigureAwait(true)).Count);
     }
 

@@ -2159,6 +2159,45 @@ public sealed partial class LocalizationService
     /// <summary>Localized <c>PublicGroupChoice</c>.</summary>
     public string PublicGroupChoice => this.Get(nameof(this.PublicGroupChoice));
 
+    /// <summary>Room event line of a reminder whose time came.</summary>
+    public string SystemEventReminderDue => this.Get(nameof(this.SystemEventReminderDue));
+
+    /// <summary>Title of the notification of a due reminder.</summary>
+    public string ToastReminderDueTitle => this.Get(nameof(this.ToastReminderDueTitle));
+
+    /// <summary>Date field of a reminder.</summary>
+    public string BoardDueDateLabel => this.Get(nameof(this.BoardDueDateLabel));
+
+    /// <summary>Time field of a reminder.</summary>
+    public string BoardDueTimeLabel => this.Get(nameof(this.BoardDueTimeLabel));
+
+    /// <summary>Refusal: a date or time field is empty.</summary>
+    public string BoardReminderTimeRequired => this.Get(nameof(this.BoardReminderTimeRequired));
+
+    /// <summary>Refusal: the local time falls in a clock change gap.</summary>
+    public string BoardReminderTimeSkipped => this.Get(nameof(this.BoardReminderTimeSkipped));
+
+    /// <summary>Refusal: the chosen time is not in the future.</summary>
+    public string BoardReminderTimePast => this.Get(nameof(this.BoardReminderTimePast));
+
+    /// <summary>Refusal: a board item needs a title.</summary>
+    public string BoardTitleRequired => this.Get(nameof(this.BoardTitleRequired));
+
+    /// <summary>Date and time of a reminder.</summary>
+    public string BoardDueFormat => this.Get(nameof(this.BoardDueFormat));
+
+    /// <summary>Room message about a new reminder: text, then date and time.</summary>
+    public string BoardReminderPostFormat => this.Get(nameof(this.BoardReminderPostFormat));
+
+    /// <summary>Mark of a reminder whose time has passed.</summary>
+    public string BoardReminderPassed => this.Get(nameof(this.BoardReminderPassed));
+
+    /// <summary>Button that edits a reminder.</summary>
+    public string BoardEditItemButton => this.Get(nameof(this.BoardEditItemButton));
+
+    /// <summary>Button that saves an edited board item.</summary>
+    public string BoardSaveItemButton => this.Get(nameof(this.BoardSaveItemButton));
+
     /// <summary>Title of the screen that holds an account with a temporary password.</summary>
     public string RequiredPasswordTitle => this.Get(nameof(this.RequiredPasswordTitle));
 

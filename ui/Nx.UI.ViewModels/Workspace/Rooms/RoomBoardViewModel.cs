@@ -29,6 +29,9 @@ public sealed partial class RoomBoardViewModel : ObservableObject
     // The room the typed item was written for.
     private Guid _draftFor;
 
+    // The stored item the form changes, or none while it writes a new one.
+    private RoomBoardEntryItem? _editing;
+
     /// <summary>Creates the board over the active-room context.</summary>
     public RoomBoardViewModel(
         IWorkspaceSession session,
@@ -45,10 +48,17 @@ public sealed partial class RoomBoardViewModel : ObservableObject
         _time = time;
         _room = room;
         this.Notice = new ActionNotice(localization);
+        this.Due = new ReminderTimeViewModel(time, localization);
     }
 
     /// <summary>Why an item was not stored or deleted.</summary>
     public ActionNotice Notice { get; }
+
+    /// <summary>Date and time of the typed reminder.</summary>
+    public ReminderTimeViewModel Due { get; }
+
+    /// <summary>True while the form changes a stored item.</summary>
+    public bool IsEditing => _editing is not null;
 
     /// <summary>Notes and reminders rendered in the <c>&lt; Board</c> sub-pane.</summary>
     public ObservableRangeList<RoomBoardEntryViewModel> Items { get; } = [];
@@ -87,7 +97,10 @@ public sealed partial class RoomBoardViewModel : ObservableObject
                 item.Content,
                 item.AuthorName,
                 RelativeTimeFormatter.FormatShort(item.UpdatedAtUtc, now, _loc),
-                id => this.DeleteItemAsync(roomId, id)));
+                id => this.DeleteItemAsync(roomId, id),
+                () => this.Edit(item),
+                item is { Kind: RoomBoardItemKind.Reminder, DueAtUtc: { } due } ? ReminderTimeViewModel.Text(due, _time, _loc) : string.Empty,
+                item.Kind == RoomBoardItemKind.Reminder && item.DueAtUtc <= now));
         }
 
         this.Items.ReplaceAll(vms);
@@ -96,11 +109,71 @@ public sealed partial class RoomBoardViewModel : ObservableObject
     /// <summary>Drops the typed item: another room takes the place of the one it was written for.</summary>
     internal void DropDraft()
     {
-        if (_draftFor != _room.ActiveRoomId)
+        // Leaving the room ends an edit, also one whose fields were emptied.
+        if (_draftFor != _room.ActiveRoomId || (_editing is { } edited && edited.RoomId != _room.ActiveRoomId))
         {
-            this.NewItemTitle = string.Empty;
-            this.NewItemContent = string.Empty;
-            this.NewItemIsReminder = false;
+            this.ClearForm();
+        }
+    }
+
+    /// <summary>Reads a stored board again: a board that cannot be read is not a refused change.</summary>
+    internal async Task ReloadStoredAsync(Guid roomId)
+        => _ = await SaveCall
+            .RunAsync(
+                async () =>
+                {
+                    await this.ReloadAsync(roomId).ConfigureAwait(true);
+                    return true;
+                },
+                false)
+            .ConfigureAwait(true);
+
+    // Puts a stored item into the form.
+    private void Edit(RoomBoardEntryItem item)
+    {
+        if (_room.ActiveRoomId != item.RoomId)
+        {
+            return;
+        }
+
+        this.Notice.Clear();
+        this.SetEditing(item);
+        _draftFor = item.RoomId;
+        this.NewItemTitle = item.Title;
+        this.NewItemContent = item.Content;
+        this.NewItemIsReminder = item.Kind == RoomBoardItemKind.Reminder;
+        if (item is { Kind: RoomBoardItemKind.Reminder, DueAtUtc: { } due })
+        {
+            this.Due.Load(due);
+        }
+    }
+
+    [RelayCommand]
+    private void CancelEdit()
+    {
+        this.Notice.Clear();
+        this.ClearForm();
+    }
+
+    private void ClearForm()
+    {
+        this.SetEditing(null);
+        this.NewItemTitle = string.Empty;
+        this.NewItemContent = string.Empty;
+        this.NewItemIsReminder = false;
+    }
+
+    private void SetEditing(RoomBoardEntryItem? item)
+    {
+        _editing = item;
+        this.OnPropertyChanged(nameof(this.IsEditing));
+    }
+
+    partial void OnNewItemIsReminderChanged(bool value)
+    {
+        if (value)
+        {
+            this.Due.Preset();
         }
     }
 
@@ -137,11 +210,29 @@ public sealed partial class RoomBoardViewModel : ObservableObject
             return;
         }
 
+        if (title.Length == 0)
+        {
+            this.Notice.Show(_loc.Get("BoardTitleRequired"));
+            return;
+        }
+
         RoomBoardItemKind kind = this.NewItemIsReminder ? RoomBoardItemKind.Reminder : RoomBoardItemKind.Note;
-        DateTimeOffset? dueAt = this.NewItemIsReminder ? _time.GetUtcNow().AddHours(2) : null;
+        DateTimeOffset? dueAt = null;
+        if (this.NewItemIsReminder)
+        {
+            if (!this.Due.TryRead(out DateTimeOffset due, out string refusal))
+            {
+                this.Notice.Show(refusal);
+                return;
+            }
+
+            dueAt = due;
+        }
+
+        RoomBoardEntryItem? edited = _editing;
         (bool done, _) = await this.Notice
             .RunAsync(
-                () => _session.UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true),
+                () => _session.UpsertRoomBoardItemAsync(edited?.ItemId ?? Guid.Empty, room.RoomId, kind, title, content, dueAt, edited?.IsPinned ?? true),
                 static reply => reply.Status == OpStatus.Ok && reply.Item is null ? OpStatus.Fault : reply.Status,
                 status => BoardRefusal.Text(_loc, status))
             .ConfigureAwait(true);
@@ -152,11 +243,25 @@ public sealed partial class RoomBoardViewModel : ObservableObject
         }
 
         // The stored draft goes, whichever room is open now; one typed over it meanwhile stays.
-        if (string.Equals((this.NewItemTitle ?? string.Empty).Trim(), title, StringComparison.Ordinal)
-            && string.Equals((this.NewItemContent ?? string.Empty).Trim(), content, StringComparison.Ordinal))
+        bool isUntouched = string.Equals((this.NewItemTitle ?? string.Empty).Trim(), title, StringComparison.Ordinal)
+            && string.Equals((this.NewItemContent ?? string.Empty).Trim(), content, StringComparison.Ordinal);
+        if (ReferenceEquals(_editing, edited))
+        {
+            this.SetEditing(null);
+        }
+
+        if (isUntouched)
         {
             this.NewItemTitle = string.Empty;
             this.NewItemContent = string.Empty;
+            if (edited is not null)
+            {
+                this.NewItemIsReminder = false;
+            }
+            else if (this.NewItemIsReminder)
+            {
+                this.Due.Preset();
+            }
         }
 
         if (_room.ActiveRoomId == room.RoomId)
@@ -173,22 +278,17 @@ public sealed partial class RoomBoardViewModel : ObservableObject
             return;
         }
 
-        if (await this.Notice.RunAsync(() => _session.DeleteRoomBoardItemAsync(roomId, itemId)).ConfigureAwait(true)
-            && _room.ActiveRoomId == roomId)
+        if (await this.Notice.RunAsync(() => _session.DeleteRoomBoardItemAsync(roomId, itemId)).ConfigureAwait(true))
         {
-            await this.ReloadStoredAsync(roomId).ConfigureAwait(true);
+            if (_editing?.ItemId == itemId)
+            {
+                this.ClearForm();
+            }
+
+            if (_room.ActiveRoomId == roomId)
+            {
+                await this.ReloadStoredAsync(roomId).ConfigureAwait(true);
+            }
         }
     }
-
-    // The change is stored: a board that cannot be read again is not a refused change.
-    private async Task ReloadStoredAsync(Guid roomId)
-        => _ = await SaveCall
-            .RunAsync(
-                async () =>
-                {
-                    await this.ReloadAsync(roomId).ConfigureAwait(true);
-                    return true;
-                },
-                false)
-            .ConfigureAwait(true);
 }

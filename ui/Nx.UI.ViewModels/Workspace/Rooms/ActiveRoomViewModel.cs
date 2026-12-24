@@ -115,6 +115,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             () => this.CanManageActiveRoom,
             () => navigation.IsDetailsPaneOpen = true,
             open => navigation.IsMobileDetailsOpen = open);
+        this.DetailsDrawer.BoardOpened += () => _ = this.Board.ReloadStoredAsync(this.ActiveRoomId);
         this.Relationship = new RoomPeerRelationshipViewModel(
             session,
             loc,

@@ -21,7 +21,7 @@ internal sealed class DesktopAlerts
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Func<string, Guid, AlertSubject?> _describe;
-    private readonly Dictionary<(string ScopeKey, Guid RoomId), Alert> _alerts = [];
+    private readonly Dictionary<(string ScopeKey, Guid RoomId, bool IsReminder), Alert> _alerts = [];
 
     /// <summary>Initializes a new <see cref="DesktopAlerts"/>.</summary>
     /// <param name="notifier">The platform's notifications.</param>
@@ -60,25 +60,53 @@ internal sealed class DesktopAlerts
     /// <param name="roomId">The room.</param>
     public void Notify(string scopeKey, Guid roomId)
     {
+        if (this.AlertOf(scopeKey, roomId, isReminder: false) is not var (alert, subject))
+        {
+            return;
+        }
+
+        if (_time.GetUtcNow() - alert.ShownAt < s_limit)
+        {
+            return;
+        }
+
+        this.Show(alert, subject.IsCustomer ? "DesktopCustomerMessageText" : "DesktopNewMessageText");
+    }
+
+    /// <summary>
+    /// Raises the notification that a reminder's time came. It is one of its own beside the conversation's, so that
+    /// neither replaces the other, and the limit of one a minute does not apply.
+    /// </summary>
+    /// <param name="scopeKey">The scope that received it.</param>
+    /// <param name="roomId">The room.</param>
+    public void NotifyDueReminder(string scopeKey, Guid roomId)
+    {
+        if (this.AlertOf(scopeKey, roomId, isReminder: true) is var (alert, _))
+        {
+            this.Show(alert, "ToastReminderDueTitle");
+        }
+    }
+
+    private (Alert Alert, AlertSubject Subject)? AlertOf(string scopeKey, Guid roomId, bool isReminder)
+    {
         if (_describe(scopeKey, roomId) is not { } subject)
         {
-            return;
+            return null;
         }
 
-        if (!_alerts.TryGetValue((scopeKey, roomId), out Alert? alert))
+        if (!_alerts.TryGetValue((scopeKey, roomId, isReminder), out Alert? alert))
         {
             alert = new Alert(_notifier.Create(), new RoomPushTarget(subject.OrganizationId, roomId));
-            _alerts.Add((scopeKey, roomId), alert);
+            _alerts.Add((scopeKey, roomId, isReminder), alert);
         }
 
-        DateTimeOffset now = _time.GetUtcNow();
-        if (now - alert.ShownAt < s_limit)
-        {
-            return;
-        }
+        return (alert, subject);
+    }
 
-        alert.ShownAt = now;
-        alert.Notification.Show(Title, _loc.Get(subject.IsCustomer ? "DesktopCustomerMessageText" : "DesktopNewMessageText"));
+    private void Show(Alert alert, string textKey)
+    {
+        alert.ShownAt = _time.GetUtcNow();
+        alert.Notification.Show(Title, _loc.Get(textKey));
     }
 
     /// <summary>

@@ -8,10 +8,18 @@
     <StackPanel Spacing="10" Margin="14,12">
         <TextBox Text="{Binding Room.Board.NewItemTitle, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
         <TextBox Text="{Binding Room.Board.NewItemContent, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="*,*" IsVisible="{Binding Room.Board.NewItemIsReminder}">
+            <CalendarDatePicker x:Name="BoardDateField" SelectedDate="{Binding Room.Board.Due.Date, Mode=TwoWay}" SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding L.BoardDueDateLabel}" />
+            <TimePicker x:Name="BoardTimeField" Grid.Column="1" Margin="8,0,0,0" SelectedTime="{Binding Room.Board.Due.Time, Mode=TwoWay}" ClockIdentifier="24HourClock" MinWidth="0" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding L.BoardDueTimeLabel}" />
+        </Grid>
+        <Button Command="{Binding Room.Board.CancelEditCommand}" IsVisible="{Binding Room.Board.IsEditing}" Content="{Binding L.CancelButton}" HorizontalAlignment="Right" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}" />
         <Grid ColumnDefinitions="*,Auto">
             <CheckBox IsChecked="{Binding Room.Board.NewItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
             <Button Classes="primary" Grid.Column="1" Command="{Binding Room.Board.CreateCommand}" Padding="12,6" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
-                <TextBlock Text="{Binding L.BoardAddNoteButton}" FontSize="12.5" FontWeight="SemiBold" />
+                <Panel>
+                    <TextBlock Text="{Binding L.BoardAddNoteButton}" IsVisible="{Binding !Room.Board.IsEditing}" FontSize="12.5" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding L.BoardSaveItemButton}" IsVisible="{Binding Room.Board.IsEditing}" FontSize="12.5" FontWeight="SemiBold" />
+                </Panel>
             </Button>
         </Grid>
         <TextBlock Text="{Binding Room.Board.Notice.Text}" IsVisible="{Binding Room.Board.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
@@ -23,13 +31,27 @@
                             <StackPanel Spacing="3">
                                 <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <TextBlock Text="{Binding Content}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsReminder}">
+                                    <TextBlock Text="{Binding DueText}" FontSize="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.BoardReminderPassed}" IsVisible="{Binding IsDuePassed}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
                                 <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
                                     <Run Text="{Binding AuthorDisplayName}" />
                                     <Run Text=" · " />
                                     <Run Text="{Binding TimestampText}" />
                                 </TextBlock>
                             </StackPanel>
-                            <Button Grid.Column="1" Command="{Binding DeleteCommand}" Width="24" Height="24" Padding="0" Background="Transparent">
+                            <StackPanel Grid.Column="1" VerticalAlignment="Top">
+                            <Button Command="{Binding EditCommand}" IsVisible="{Binding IsReminder}" Padding="6,2" Background="Transparent">
+                                <AutomationProperties.Name>
+                                    <MultiBinding StringFormat="{}{0}: {1}">
+                                        <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.BoardEditItemButton" />
+                                        <Binding Path="Title" />
+                                    </MultiBinding>
+                                </AutomationProperties.Name>
+                                <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.BoardEditItemButton}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Button>
+                            <Button Command="{Binding DeleteCommand}" Width="24" Height="24" Padding="0" Background="Transparent" HorizontalAlignment="Right">
                                 <AutomationProperties.Name>
                                     <MultiBinding StringFormat="{}{0}: {1}">
                                         <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.DeleteItemButton" />
@@ -38,6 +60,7 @@
                                 </AutomationProperties.Name>
                                 <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Button>
+                            </StackPanel>
                         </Grid>
                     </Border>
                 </DataTemplate>

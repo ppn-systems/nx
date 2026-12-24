@@ -70,21 +70,50 @@ public sealed class ShellToastRouter
     /// <param name="senderName">The sender.</param>
     public void NotifyIncomingMessage(string scopeKey, Guid roomId, string roomTitle, string senderName)
     {
-        if (!_settings.EnableNotifications)
-        {
-            return;
-        }
-
         // Never both. The lock does not stop the operating system's notification, which names nothing.
-        if (_alerts is not null && _isInFront?.Invoke() == false)
+        if (_settings.EnableNotifications && this.Native is { } native)
         {
-            _alerts.Notify(scopeKey, roomId);
+            native.Notify(scopeKey, roomId);
             return;
         }
 
-        if (_isLocked())
+        if (this.Announces(scopeKey, roomId))
         {
+            this.ShowMessageToast(scopeKey, roomId, roomTitle, senderName);
+        }
+    }
+
+    /// <summary>Announces that a reminder's time came, under the same rules as a message and with a text of its own.</summary>
+    /// <param name="scopeKey">The scope that received it.</param>
+    /// <param name="roomId">The room.</param>
+    /// <param name="roomTitle">The room title.</param>
+    public void NotifyDueReminder(string scopeKey, Guid roomId, string roomTitle)
+    {
+        if (_settings.EnableNotifications && this.Native is { } native)
+        {
+            native.NotifyDueReminder(scopeKey, roomId);
             return;
+        }
+
+        if (this.Announces(scopeKey, roomId))
+        {
+            _toast.Show(
+                scopeKey,
+                roomId,
+                _loc.Get("ToastReminderDueTitle"),
+                _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+                playSound: _settings.EnableNotificationSound);
+        }
+    }
+
+    // The operating system's notifications, while they stand in for the toast.
+    private DesktopAlerts? Native => _isInFront?.Invoke() == false ? _alerts : null;
+
+    private bool Announces(string scopeKey, Guid roomId)
+    {
+        if (!_settings.EnableNotifications || _isLocked())
+        {
+            return false;
         }
 
         WorkspaceViewModel? active = _active();
@@ -92,12 +121,7 @@ public sealed class ShellToastRouter
             && string.Equals(active.Account.ScopeKey, scopeKey, StringComparison.Ordinal)
             && active.MessageTimeline.ReadMarker.IsSeen(roomId);
 
-        if (viewingActiveRoomBottom)
-        {
-            return;
-        }
-
-        this.ShowMessageToast(scopeKey, roomId, roomTitle, senderName);
+        return !viewingActiveRoomBottom;
     }
 
     /// <summary>Shows the sample notification of the Settings screen.</summary>
