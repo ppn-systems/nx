@@ -44,6 +44,13 @@
                    FontSize="12.5"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource Nx.TextMuted}" />
+        <TextBlock x:Name="InChatSearchFailed"
+                   Text="{Binding L.MemberSearchFailed}"
+                   IsVisible="{Binding MessageTimeline.InChatSearch.HasFailed}"
+                   AutomationProperties.LiveSetting="Polite"
+                   FontSize="12.5"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource Nx.Danger}" />
         <TextBlock Text="{Binding MessageTimeline.InChatSearch.Notice}"
                    IsVisible="{Binding MessageTimeline.InChatSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                    FontSize="12.5"
