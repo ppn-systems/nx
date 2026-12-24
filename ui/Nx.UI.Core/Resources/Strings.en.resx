@@ -2238,6 +2238,9 @@
   <data name="BoardFullFormat" xml:space="preserve">
     <value>The board is full: it holds at most {0} notes and reminders. Delete one before adding another.</value>
   </data>
+  <data name="ForwardTextTooLongNotice" xml:space="preserve">
+    <value>Not forwarded: the message you added is too long.</value>
+  </data>
   <data name="TextLimitExceededFormat" xml:space="preserve">
     <value>This message is too long: at most {0} characters.</value>
   </data>

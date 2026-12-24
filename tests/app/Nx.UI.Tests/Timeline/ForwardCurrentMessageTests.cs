@@ -44,6 +44,7 @@ public sealed class ForwardCurrentMessageTests
     private static readonly Guid s_second = Guid.Parse("01930000-0000-7000-8000-00000000f003");
     private static readonly Guid s_customer = Guid.Parse("01930000-0000-7000-8000-00000000f004");
     private static readonly Guid s_me = Guid.Parse("01930000-0000-7000-8000-00000000f100");
+    private static readonly Guid s_page = Guid.Parse("01930000-0000-7000-8000-00000000f005");
     private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-00000000f200");
     private static readonly DateTimeOffset s_now = new(2026, 12, 22, 9, 0, 0, TimeSpan.Zero);
 
@@ -339,6 +340,148 @@ public sealed class ForwardCurrentMessageTests
         }
     }
 
+    [Theory]
+    [InlineData(2001, 4)]
+    [InlineData(4, 2001)]
+    public async Task TooLongForOneCustomer_SendsNothingToAnyoneAndKeepsTheDialog(int typed, int source)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(body: new string('s', source)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(s_customer);
+            h.Select(s_page);
+            h.Modal.DescriptionText = new string('t', typed);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.True(h.Modal.IsOpen);
+            Assert.Equal(new string('t', typed), h.Modal.DescriptionText);
+            Assert.Equal("Tin nhắn quá dài: tối đa 2000 ký tự.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task ExactlyAtTheLimit_IsSent()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        string source = new('s', 2000);
+        string typed = new('t', 2000);
+        Harness h = await Harness.CreateAsync(body: source).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_page);
+            h.Modal.DescriptionText = typed;
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal([(s_page, source), (s_page, typed)], h.Sent);
+            Assert.False(h.Modal.IsOpen);
+        }
+    }
+
+    [Theory]
+    [InlineData(4000, true)]
+    [InlineData(4001, false)]
+    public async Task APlatformWithoutACapOfItsOwn_TakesTheGeneralLimit(int length, bool sent)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_customer);
+            h.Modal.DescriptionText = new string('t', length);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal(sent ? 2 : 0, h.Sent.Count);
+            Assert.Equal(sent ? string.Empty : "Tin nhắn quá dài: tối đa 4000 ký tự.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task DecomposedVietnamese_IsCountedAndSentComposed()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        string decomposed = string.Concat(Enumerable.Repeat("a\u0301", 2000));
+        Harness h = await Harness.CreateAsync(body: decomposed).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_page);
+            h.Modal.DescriptionText = decomposed;
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            string composed = new('\u00E1', 2000);
+            Assert.Equal([(s_page, composed), (s_page, composed)], h.Sent);
+        }
+    }
+
+    [Fact]
+    public async Task ACustomerThatLeftTheCache_IsHeldToTheSmallestLimit()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_customer);
+            h.Modal.DescriptionText = new string('t', 2001);
+            h.Remove(s_customer);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.Equal("Tin nhắn quá dài: tối đa 2000 ký tự.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(8192, true)]
+    [InlineData(8193, false)]
+    public async Task ATypedTextForAnInternalRoom_TakesTheChatLimit(int length, bool sent)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Modal.DescriptionText = new string('t', length);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal(sent ? 2 : 0, h.Sent.Count);
+            Assert.Equal(!sent, h.Modal.IsOpen);
+            Assert.Equal(sent ? string.Empty : "Lời nhắn quá dài nên chưa chuyển tiếp được.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task EditedTooLongBetweenTargets_StopsBeforeTheCustomer()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(s_page);
+            h.AfterFirstSend = () => h.Push(h.Source with { Body = new string('s', 2001), IsEdited = true, ModSeq = 2 });
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal([(s_first, "original")], h.Sent);
+            Assert.Equal("Tin nhắn quá dài: tối đa 2000 ký tự.", h.Vm.ActionBanner.Text);
+        }
+    }
+
     private static string Card(AppLocale language)
         => new LocalizationService { Locale = language }.ContactCardPrefix + " Tùng (tung@truong.example)";
 
@@ -447,6 +590,7 @@ public sealed class ForwardCurrentMessageTests
                 Room(s_first, "first"),
                 Room(s_second, "second"),
                 Room(s_customer, "customer", ChannelKind.ZaloPersonal),
+                Room(s_page, "page", ChannelKind.FacebookPage),
             ];
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));

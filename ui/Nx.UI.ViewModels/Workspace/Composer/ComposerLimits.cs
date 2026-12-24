@@ -160,6 +160,40 @@ public static class ComposerLimits
             : ChannelBodyLength;
     }
 
+    /// <summary>The smallest limit of a reply on any platform: what a customer whose platform is not known is held to.</summary>
+    public static int SmallestCustomerTextLimit
+    {
+        get
+        {
+            int smallest = ChannelBodyLength;
+            for (int i = 0; i < ChannelCapabilitiesTable.All.Count; i++)
+            {
+                smallest = Math.Min(smallest, CustomerTextLimit(ChannelCapabilitiesTable.All[i].Kind, isInternalNote: false));
+            }
+
+            return smallest;
+        }
+    }
+
+    /// <summary>
+    /// Returns <paramref name="text"/> in the form it leaves in and is counted in: trimmed and composed, which an input
+    /// method does not always deliver. The server and the connectors count its UTF-16 code units.
+    /// </summary>
+    /// <param name="text">Candidate text.</param>
+    /// <returns>The text to send.</returns>
+    public static string SentForm(string? text)
+    {
+        try
+        {
+            return VietnameseTextFolder.NormalizeForSend(text);
+        }
+        catch (ArgumentException)
+        {
+            // Half of a surrogate pair, while it is typed: it cannot be composed yet.
+            return text?.Trim() ?? string.Empty;
+        }
+    }
+
     /// <summary>Returns whether a composer body fits the limit of the destination kind.</summary>
     /// <param name="body">Candidate text.</param>
     /// <param name="isOmnichannelRoom">True for an omnichannel conversation.</param>
@@ -170,7 +204,7 @@ public static class ComposerLimits
     {
         string text = body ?? string.Empty;
         return isOmnichannelRoom || isInternalNote
-            ? SentLength(text) <= CustomerTextLimit(channel, isInternalNote)
+            ? SentForm(text).Length <= CustomerTextLimit(channel, isInternalNote)
             : ChatBodyFits(text);
     }
 
@@ -192,19 +226,4 @@ public static class ComposerLimits
     /// <returns>The body to send.</returns>
     public static string PreferIfFits(string expanded, string original, bool isOmnichannelRoom, bool isInternalNote, ChannelKind? channel)
         => BodyFits(expanded, isOmnichannelRoom, isInternalNote, channel) ? expanded : original;
-
-    // Counted as the server and the connectors count it: the text in the form it leaves in (trimmed and composed, which
-    // an input method does not always deliver), in UTF-16 code units.
-    private static int SentLength(string text)
-    {
-        try
-        {
-            return VietnameseTextFolder.NormalizeForSend(text).Length;
-        }
-        catch (ArgumentException)
-        {
-            // Half of a surrogate pair, while it is typed: it cannot be composed yet.
-            return text.Trim().Length;
-        }
-    }
 }
