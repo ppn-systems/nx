@@ -74,8 +74,8 @@ public sealed record DataSubjectExportAnsweredWait(Guid ConversationId, DateTime
 /// <summary>The member's replies to customers in one quarter hour.</summary>
 public sealed record DataSubjectExportReplyCount(DateTimeOffset QuarterHourStart, Guid ChannelAccountId, int Replies);
 
-/// <summary>One vote of the member. An anonymous poll carries no choice and no time.</summary>
-public sealed record DataSubjectExportPollVote(Guid RoomId, Guid MessageId, bool Anonymous, IReadOnlyList<string> ChosenOptions, DateTimeOffset? VotedAt);
+/// <summary>One vote of the member on a poll with names. Votes on anonymous polls are not exported.</summary>
+public sealed record DataSubjectExportPollVote(Guid RoomId, Guid MessageId, IReadOnlyList<string> ChosenOptions, DateTimeOffset VotedAt);
 
 /// <summary>The options of one poll the member created; the question is the message.</summary>
 public sealed record DataSubjectExportPoll(Guid RoomId, Guid MessageId, IReadOnlyList<string> Options);

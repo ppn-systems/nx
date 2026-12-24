@@ -99,19 +99,17 @@ internal static partial class DataSubjectSql
         ORDER BY created_at, announcement_id;
         """;
 
-    // An export is downloaded by the administrator who asked for it, so an anonymous poll gives neither the choice nor its time,
-    // and the order is by ids, not by time.
+    // An export is downloaded by the administrator who asked for it, so a vote in an anonymous poll is not read at all:
+    // that the member voted is already something nobody may learn.
     internal const string ListExportPollVotes = """
-        SELECT p.room_id, v.message_id, p.anonymous,
-               CASE WHEN p.anonymous THEN '{}'::text[]
-                    ELSE ARRAY(SELECT o.option FROM unnest(p.options) WITH ORDINALITY AS o(option, position)
-                               WHERE v.option_mask & (1 << (o.position::int - 1)) <> 0
-                               ORDER BY o.position)
-               END,
-               CASE WHEN p.anonymous THEN NULL ELSE v.voted_at END
+        SELECT p.room_id, v.message_id,
+               ARRAY(SELECT o.option FROM unnest(p.options) WITH ORDINALITY AS o(option, position)
+                     WHERE v.option_mask & (1 << (o.position::int - 1)) <> 0
+                     ORDER BY o.position),
+               v.voted_at
         FROM poll_vote v
         JOIN poll p ON p.organization_id = v.organization_id AND p.message_id = v.message_id
-        WHERE v.organization_id = $1 AND v.member_id = $2
+        WHERE v.organization_id = $1 AND v.member_id = $2 AND p.anonymous = false
         ORDER BY p.room_id, v.message_id;
         """;
 

@@ -106,9 +106,8 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
             static r => new DataSubjectExportPollVote(
                 r.GetGuid(0),
                 r.GetGuid(1),
-                r.GetBoolean(2),
-                r.GetFieldValue<string[]>(3),
-                r.IsDBNull(4) ? null : r.GetFieldValue<DateTimeOffset>(4)),
+                r.GetFieldValue<string[]>(2),
+                r.GetFieldValue<DateTimeOffset>(3)),
             ct);
 
     /// <inheritdoc />

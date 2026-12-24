@@ -34,6 +34,10 @@ public sealed class DataSubjectExportTooLargeException : Exception
 /// </summary>
 public sealed class DataSubjectExportBuilder
 {
+    // Said in every export, so that a missing vote is not read as "did not vote".
+    private const string AnonymousVotesNote =
+        "Votes in anonymous polls are not included, because an administrator downloads this file.";
+
     /// <summary>Maximum message objects per <c>messages-NNNN.json</c> file.</summary>
     public const int MessagesPerFile = 5000;
 
@@ -223,7 +227,7 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "replyCounts", replyCounts.Count, null);
                     WriteSection(w, "announcements", announcements.Count, null);
                     WriteSection(w, "announcementConfirmations", receipts.Count, null);
-                    WriteSection(w, "pollVotes", pollVotes.Count, null);
+                    WriteSection(w, "pollVotes", pollVotes.Count, null, AnonymousVotesNote);
                     WriteSection(w, "polls", polls.Count, null);
                     w.WriteEndObject();
                     w.WriteEndObject();
@@ -269,7 +273,7 @@ public sealed class DataSubjectExportBuilder
         }
     }
 
-    private static void WriteSection(Utf8JsonWriter w, string name, long count, int? files)
+    private static void WriteSection(Utf8JsonWriter w, string name, long count, int? files, string? note = null)
     {
         w.WriteStartObject(name);
         w.WriteNumber("count", count);
@@ -279,6 +283,11 @@ public sealed class DataSubjectExportBuilder
         }
 
         w.WriteBoolean("complete", true);
+        if (note is not null)
+        {
+            w.WriteString("note", note);
+        }
+
         w.WriteEndObject();
     }
 
@@ -428,7 +437,6 @@ public sealed class DataSubjectExportBuilder
         w.WriteEndArray();
     }
 
-    // A vote on an anonymous poll is listed by its ids only: the administrator who asked for the export downloads it.
     private static void WritePollVotes(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportPollVote> rows)
     {
         w.WriteStartArray();
@@ -438,13 +446,8 @@ public sealed class DataSubjectExportBuilder
             w.WriteStartObject();
             w.WriteString("roomId", vote.RoomId);
             w.WriteString("messageId", vote.MessageId);
-            w.WriteBoolean("anonymous", vote.Anonymous);
-            if (!vote.Anonymous)
-            {
-                WriteStrings(w, "chosenOptions", vote.ChosenOptions);
-                WriteNullableDate(w, "votedAt", vote.VotedAt);
-            }
-
+            WriteStrings(w, "chosenOptions", vote.ChosenOptions);
+            w.WriteString("votedAt", Iso(vote.VotedAt));
             w.WriteEndObject();
         }
 

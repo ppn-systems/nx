@@ -202,12 +202,13 @@ public sealed class PostgresPollStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Erasure_DeletesTheMembersVotesInBatches_AndTheExportListsThemWithoutAnAnonymousChoice()
+    public async Task Erasure_DeletesTheMembersVotesInBatches_AndTheExportLeavesOutAnonymousVotes()
     {
         Seeded seeded = await this.SeedAsync("eras", 3).ConfigureAwait(true);
-        MessageId anonymous = await this.PollAsync(seeded.Organization, seeded.Room, seeded.Members[1], anonymous: true).ConfigureAwait(true);
+        RoomId other = await _db.CreateChannelAsync(seeded.Organization, RoomKind.PrivateChannel, seeded.Members[1], seeded.Members).ConfigureAwait(true);
+        MessageId anonymous = await this.PollAsync(seeded.Organization, other, seeded.Members[1], anonymous: true).ConfigureAwait(true);
         _ = await this.VoteAsync(seeded, seeded.Members[1], 2).ConfigureAwait(true);
-        _ = await _store.VoteAsync(seeded.Organization, seeded.Room, anonymous, seeded.Members[1], 1, _db.Now).ConfigureAwait(true);
+        _ = await _store.VoteAsync(seeded.Organization, other, anonymous, seeded.Members[1], 1, _db.Now).ConfigureAwait(true);
         _ = await this.VoteAsync(seeded, seeded.Members[2], 1).ConfigureAwait(true);
 
         IReadOnlyList<DataSubjectExportPollVote> votes = await _db.Identity.DataSubjects.Exports
@@ -215,13 +216,9 @@ public sealed class PostgresPollStoreIntegrationTests : IAsyncLifetime
         IReadOnlyList<DataSubjectExportPoll> created = await _db.Identity.DataSubjects.Exports
             .ListExportPollsAsync(seeded.Organization, seeded.Members[1]).ConfigureAwait(true);
 
-        Assert.Equal(2, votes.Count);
-        DataSubjectExportPollVote named = Assert.Single(votes, static v => !v.Anonymous);
+        DataSubjectExportPollVote named = Assert.Single(votes);
+        Assert.Equal((seeded.Room.Value, seeded.Message.Value), (named.RoomId, named.MessageId));
         Assert.Equal(["Cơm"], named.ChosenOptions);
-        _ = Assert.NotNull(named.VotedAt);
-        DataSubjectExportPollVote hidden = Assert.Single(votes, static v => v.Anonymous);
-        Assert.Empty(hidden.ChosenOptions);
-        Assert.Null(hidden.VotedAt);
         Assert.Equal(anonymous.Value, Assert.Single(created).MessageId);
 
         while (await _db.Identity.DataSubjects.Erasure.DeleteMemberRelationsBatchAsync(seeded.Organization, seeded.Members[1], 1).ConfigureAwait(true) > 0)

@@ -33,7 +33,7 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Purpose:** members of an internal room collect a choice. Stored: the question (the message), the options, and per voter the account id, the chosen options and the time.
 - **Who sees a choice:** in a named poll, whoever may read the message. In an anonymous poll nobody is shown who voted, neither the author, an administrator nor an overseer. The database still holds the choice per account, so "anonymous" means hidden from other people, not from whoever operates the database (verify the wording with counsel).
 - **Retention:** recalling the message and both retention tombstones delete the poll and its votes. A legal hold keeps them.
-- **Erasure and export:** an erased member's votes are deleted; polls they created stay, like their other messages. A member's export holds their votes on named polls and the options of the polls they created. For an anonymous poll it names only the room and the message, because the export is downloaded by an administrator.
+- **Erasure and export:** an erased member's votes are deleted; polls they created stay, like their other messages. A member's export holds their votes on named polls and the options of the polls they created. Votes in anonymous polls are left out entirely (no room, message, option, time or count), because an administrator downloads the file, and the manifest says so. Accepted residual: erasing a member lowers a poll's counts by their vote, so whoever compares the counts before and after can see which option that member had chosen.
 
 ## Residual data, for counsel to confirm
 
