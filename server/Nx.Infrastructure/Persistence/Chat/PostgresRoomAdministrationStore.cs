@@ -108,11 +108,15 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
         OrganizationId organizationId,
         RoomId roomId,
         MemberId actorId,
+        string nameQuery,
         MemberId afterMemberId,
+        RoomMemberRole afterRole,
         int limit,
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(nameQuery);
+
         OrganizationDbSession session = await OrganizationDbSession
             .OpenAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
@@ -130,7 +134,13 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             {
                 _ = cmd.Parameters.AddWithValue(organizationId.Value);
                 _ = cmd.Parameters.AddWithValue(roomId.Value);
-                _ = cmd.Parameters.AddWithValue(afterMemberId.Value);
+                _ = cmd.Parameters.AddWithValue(nameQuery);
+                _ = cmd.Parameters.Add(new NpgsqlParameter
+                {
+                    NpgsqlDbType = NpgsqlDbType.Uuid,
+                    Value = afterMemberId.IsEmpty ? DBNull.Value : afterMemberId.Value,
+                });
+                _ = cmd.Parameters.AddWithValue((short)afterRole);
                 _ = cmd.Parameters.AddWithValue((long)limit + 1);
 
                 NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);

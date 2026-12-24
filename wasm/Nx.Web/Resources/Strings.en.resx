@@ -1080,6 +1080,8 @@
   <data name="Rooms_Role_Owner" xml:space="preserve"><value>Owner</value></data>
   <data name="Rooms_Role_Moderator" xml:space="preserve"><value>Deputy</value></data>
   <data name="Rooms_Role_Member" xml:space="preserve"><value>Member</value></data>
+  <data name="Rooms_MemberSearch" xml:space="preserve"><value>Find a member by name</value></data>
+  <data name="Rooms_NoMemberMatch" xml:space="preserve"><value>Nobody matches</value></data>
   <data name="Rooms_NoMembers" xml:space="preserve"><value>This room has no members</value></data>
   <data name="Rooms_Do_AppointOwner" xml:space="preserve"><value>Make owner</value></data>
   <data name="Rooms_Do_RemoveOwner" xml:space="preserve"><value>Remove as owner</value></data>

@@ -138,7 +138,7 @@
 0x2092 Nx.Contracts.Chat.Rooms.C2S.SetRoomBlockSharing | 0:RoomId:Guid | 1:IsBlocked:Boolean
 0x20A0 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRooms | 0:Query:String | 1:Kind:AdministeredRoomKindFilter | 2:Filter:AdministeredRoomFilter | 3:AfterRoomId:Guid | 4:Limit:Int32
 0x20A1 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomsReply | 0:Status:OpStatus | 1:Rooms:AdministeredRoomWire[] | 2:HasMore:Boolean
-0x20A2 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers | 0:RoomId:Guid | 1:AfterMemberId:Guid | 2:Limit:Int32
+0x20A2 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers | 0:RoomId:Guid | 1:AfterMemberId:Guid | 2:Limit:Int32 | 3:Query:String | 4:AfterRole:RoomMemberRole
 0x20A3 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomMembersReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Members:RoomMemberWire[] | 3:HasMore:Boolean
 0x20A4 Nx.Contracts.Chat.Administration.C2S.SetAdministeredRoomRole | 0:RoomId:Guid | 1:MemberId:Guid | 2:Role:RoomMemberRole
 0x20A6 Nx.Contracts.Chat.Administration.C2S.AddAdministeredRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
