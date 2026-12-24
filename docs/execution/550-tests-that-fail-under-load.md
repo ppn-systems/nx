@@ -41,3 +41,7 @@ The four projects and `Nx.Architecture.Tests` as `AGENTS.md` says, plus the repe
 ## Out of scope
 
 Server and satellite tests, tests that need Docker, and the two decode paths named in the review of #719 (`ThumbnailImage`, `AvatarBadgeControl`) unless a run under load fails there.
+
+## Amendment (2026-12-24, coordinator)
+
+The third item of the Definition of done, the same number of runs under the same load after the fixes, is replaced: each of the four projects runs at least once after the fix, and the PR states the number of runs done. Reason: the baseline runs under load reproduced no failure, so repeating them shows nothing about the fix; the fix is shown by delaying the expiry step.
