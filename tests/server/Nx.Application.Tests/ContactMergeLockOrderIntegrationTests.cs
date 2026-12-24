@@ -9,6 +9,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Migrations;
@@ -173,28 +174,31 @@ public sealed class ContactMergeLockOrderIntegrationTests : IAsyncLifetime
         Assert.Equal(target, await this.ContactOfAsync(applied.ConversationId).ConfigureAwait(true));
     }
 
-    [Fact]
-    public async Task Merge_WhenAConversationJoinsASourceAfterItsLocks_TakesItInTheSameOrder()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Merge_WhenAConversationJoinsAContactAfterItsLocks_TakesItInTheSameOrder(bool joinsTheSurvivor)
     {
         Guid source = await this.NewContactAsync().ConfigureAwait(true);
         Guid target = await this.NewContactAsync().ConfigureAwait(true);
+        Guid joined = joinsTheSurvivor ? target : source;
         await this.NewConversationAsync(s_low, source, "low").ConfigureAwait(true);
 
         using Holder contactHolder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
         await contactHolder.ExecAsync(
             "SELECT 1 FROM omni_contact WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE",
             _organization.Value,
-            source).ConfigureAwait(true);
+            joined).ConfigureAwait(true);
         Task<MergeContactsOutcome> merge = this.MergeAsync(target, source);
         await this.WaitForBlockedByAsync(contactHolder.ProcessId).ConfigureAwait(true);
-        await this.NewConversationAsync(s_high, source, "high").ConfigureAwait(true);
+        await this.NewConversationAsync(s_high, joined, "high").ConfigureAwait(true);
 
         // A writer that holds the new conversation and then writes its contact, as an inbound message does.
         using Holder writer = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
         await writer.ExecAsync("SELECT 1 FROM omni_conversation WHERE organization_id = $1 AND id = $2 FOR UPDATE", _organization.Value, s_high).ConfigureAwait(true);
         await contactHolder.CommitAsync().ConfigureAwait(true);
         await this.WaitForBlockedByAsync(writer.ProcessId).ConfigureAwait(true);
-        await writer.ExecAsync("UPDATE omni_contact SET updated_at = now() WHERE organization_id = $1 AND id = $2", _organization.Value, source).ConfigureAwait(true);
+        await writer.ExecAsync("UPDATE omni_contact SET updated_at = now() WHERE organization_id = $1 AND id = $2", _organization.Value, joined).ConfigureAwait(true);
         await writer.CommitAsync().ConfigureAwait(true);
 
         MergeContactsOutcome outcome = await merge.ConfigureAwait(true);
@@ -358,6 +362,116 @@ public sealed class ContactMergeLockOrderIntegrationTests : IAsyncLifetime
 
         await erasure.ConfigureAwait(true);
         Assert.Equal($"erased:{s_high:D}", await this.ThreadOfAsync(s_high).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData("survivor")]
+    [InlineData("source")]
+    [InlineData("one of several")]
+    [InlineData("behind a merged id")]
+    public async Task Merge_WithAGroup_IsInvalidAndWritesNothing(string groupIs)
+    {
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+        Guid direct = await this.NewContactAsync().ConfigureAwait(true);
+        Guid stale = await this.NewContactAsync().ConfigureAwait(true);
+        await this.NewConversationAsync(s_low, target, "target").ConfigureAwait(true);
+        await this.NewConversationAsync(s_high, direct, "direct").ConfigureAwait(true);
+        ApplyInboundResult applied = await this.ApplyGroupAsync("g-1", "m1").ConfigureAwait(true);
+        Guid group = await this.ContactOfAsync(applied.ConversationId).ConfigureAwait(true);
+        await this.ExecAsync(
+            "UPDATE omni_contact SET merged_into_id = @root WHERE organization_id = @o AND id = @id",
+            ("o", _organization.Value),
+            ("id", stale),
+            ("root", group)).ConfigureAwait(true);
+
+        (Guid survivor, Guid[] sources) = groupIs switch
+        {
+            "survivor" => (group, new[] { direct }),
+            "source" => (target, [group]),
+            "one of several" => (target, [direct, group]),
+            _ => (target, [stale]),
+        };
+        string before = await this.MergeStateAsync().ConfigureAwait(true);
+
+        MergeContactsOutcome outcome = await _query!.MergeContactsAsync(_organization, MemberId.NewVersion7(), survivor, sources, s_now).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, outcome.Status);
+        Assert.Equal(before, await this.MergeStateAsync().ConfigureAwait(true));
+    }
+
+    // The group message is stopped at its commit: it holds its contact and its conversation is not visible yet.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Merge_AfterAGroupMessageThatIsNotCommittedYet_IsInvalidAndDoesNotDeadlock(bool groupIsSurvivor)
+    {
+        _ = await this.ApplyAsync("u-other", "m1", "Other").ConfigureAwait(true);
+        Guid group = await this.NewContactAsync().ConfigureAwait(true);
+        await this.NewIdentityAsync(group, GroupIdentityKey.For("g-1")).ConfigureAwait(true);
+        Guid direct = await this.NewContactAsync().ConfigureAwait(true);
+
+        using Holder holder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await holder.ExecAsync("SELECT 1 FROM omni_change_counter WHERE organization_id = $1 FOR UPDATE", _organization.Value).ConfigureAwait(true);
+        Task<ApplyInboundResult> inbound = this.ApplyGroupAsync("g-1", "m2");
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        Task<MergeContactsOutcome> merge = groupIsSurvivor ? this.MergeAsync(group, direct) : this.MergeAsync(direct, group);
+        await this.WaitForBlockedAsync(2).ConfigureAwait(true);
+        await holder.CommitAsync().ConfigureAwait(true);
+
+        ApplyInboundResult applied = await inbound.ConfigureAwait(true);
+        Assert.Equal(OpStatus.Invalid, (await merge.ConfigureAwait(true)).Status);
+        Assert.Equal(group, await this.ContactOfAsync(applied.ConversationId).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Merge_WhileAGroupSendsItsFirstMessage_LeavesTheGroupOnItsOwnContact()
+    {
+        Guid source = await this.NewContactAsync().ConfigureAwait(true);
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+        await this.NewConversationAsync(s_low, source, "source").ConfigureAwait(true);
+        await this.NewIdentityAsync(source, "u-source").ConfigureAwait(true);
+
+        // The merge is stopped at the identity, with its conversation and contact locks held and nothing committed.
+        using Holder holder = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await holder.ExecAsync("SELECT 1 FROM omni_channel_identity WHERE organization_id = $1 FOR UPDATE", _organization.Value).ConfigureAwait(true);
+        Task<MergeContactsOutcome> merge = this.MergeAsync(target, source);
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        ApplyInboundResult applied = await this.ApplyGroupAsync("g-new", "m1").WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        await holder.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await merge.ConfigureAwait(true)).Status);
+        Guid group = await this.ContactOfAsync(applied.ConversationId).ConfigureAwait(true);
+        Assert.NotEqual(target, group);
+        Assert.NotEqual(source, group);
+    }
+
+    private Task<ApplyInboundResult> ApplyGroupAsync(string thread, string messageId)
+        => Task.Run(() => _stores!.InboundMessages.ApplyInboundMessageAsync(_organization, new InboundMessageInput
+        {
+            ChannelAccountId = _account,
+            ProviderThreadId = thread,
+            ProviderUserId = GroupIdentityKey.For(thread),
+            DisplayName = "Nhóm",
+            ProviderMessageId = messageId,
+            Body = "hello",
+            SentAt = s_now,
+            Kind = ChannelConversationKind.Group,
+        }));
+
+    // Everything a merge writes: who owns each conversation and identity, the merge pointers, the merge log and the audit.
+    private async Task<string> MergeStateAsync()
+    {
+        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(
+            """
+            SELECT concat_ws('|',
+                (SELECT string_agg(id::text || contact_id::text, ',' ORDER BY id) FROM omni_conversation WHERE organization_id = $1),
+                (SELECT string_agg(id::text || contact_id::text, ',' ORDER BY id) FROM omni_channel_identity WHERE organization_id = $1),
+                (SELECT string_agg(id::text || COALESCE(merged_into_id::text, '-') || updated_at::text, ',' ORDER BY id) FROM omni_contact WHERE organization_id = $1),
+                (SELECT count(*) FROM omni_contact_merge_log WHERE organization_id = $1),
+                (SELECT count(*) FROM audit_log WHERE organization_id = $1));
+            """);
+        _ = cmd.Parameters.AddWithValue(_organization.Value);
+        return (string)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
     }
 
     private Task EraseAsync(Guid contactId)

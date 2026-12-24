@@ -59,6 +59,10 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         this.Attempt = new ActionNotice(localization);
     }
 
+    // A group's contact is never merged, so neither is a contact that has a group conversation among the loaded ones.
+    internal bool OffersOpenCustomer
+        => _room.ActiveRoom is not { ChannelContactId: var contact } || !_rooms().Any(r => r.IsGroup && r.ChannelContactId == contact);
+
     // Its turn is the dialog on screen; a failure that arrives after it was left is raised to the workspace.
     internal ActionNotice Attempt { get; }
 
@@ -136,7 +140,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
     [RelayCommand]
     private void OpenMergeCustomer()
     {
-        if (!_canHandle() || _room.ActiveRoom is not { ChannelContactId: var contact } || contact == Guid.Empty)
+        if (!_canHandle() || !this.OffersOpenCustomer || _room.ActiveRoom is not { ChannelContactId: var contact } || contact == Guid.Empty)
         {
             return;
         }
@@ -270,6 +274,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
             .. _rooms()
                 .Where(r => r.Section == WorkspaceSection.Omnichannel && r.ChannelContactId != Guid.Empty && r.ChannelContactId != currentContact)
                 .GroupBy(static r => r.ChannelContactId)
+                .Where(static g => !g.Any(static r => r.IsGroup))
                 .Select(g => new OmnichannelMergeCandidateViewModel(
                     g.Key,
                     g.First().Title,
