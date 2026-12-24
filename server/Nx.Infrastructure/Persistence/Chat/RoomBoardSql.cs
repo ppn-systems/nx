@@ -42,7 +42,7 @@ internal static class RoomBoardSql
                 kind = $4,
                 title = $5,
                 content = $6,
-                due_at = CASE WHEN $9::boolean THEN due_at ELSE $7::timestamptz END,
+                due_at = CASE WHEN $9::boolean THEN COALESCE(due_at, $7::timestamptz) ELSE $7::timestamptz END,
                 fired_at = CASE WHEN NOT $9::boolean AND due_at IS DISTINCT FROM $7::timestamptz THEN NULL ELSE fired_at END,
                 is_pinned = $8,
                 updated_at = $10

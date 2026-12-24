@@ -143,21 +143,35 @@ public sealed class PostgresReminderStoreIntegrationTests : IAsyncLifetime
         _ = Assert.Single(await this.PassAsync(organization).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task KeepingTheTimeOfAnItemSavedAsANoteMeanwhile_StoresTheTimeSent()
+    {
+        (OrganizationId organization, MemberId owner, RoomId room) = await this.SeedRoomAsync("remkeep").ConfigureAwait(true);
+        RoomBoardItemRecord item = await this.AddAsync(organization, room, owner, _db.Now).ConfigureAwait(true);
+        _ = await _store.UpdateRoomBoardItemAsync(organization, item with { Kind = RoomBoardItemKind.Note, DueAt = null }, keepDueAt: false).ConfigureAwait(true);
+
+        RoomBoardItemRecord? saved = await _store.UpdateRoomBoardItemAsync(organization, item, keepDueAt: true).ConfigureAwait(true);
+
+        Assert.Equal(item.DueAt, saved!.DueAt);
+        _ = Assert.Single(await this.PassAsync(organization).ConfigureAwait(true));
+    }
+
     [Theory]
-    [InlineData(false, 1)]
+    [InlineData(false, 0)]
     [InlineData(true, 2)]
-    public async Task DirectRoom_AlertsTheOtherPerson_OnlyWhileMessagesAreAllowed(bool allowed, int rows)
+    public async Task DirectRoom_AlertsNobody_OnceMessagesAreNoLongerAllowed(bool allowed, int rows)
     {
         (OrganizationId organization, List<MemberId> m) = await _db.SeedOrganizationAsync("remdm", 2).ConfigureAwait(true);
         RoomId room = await _db.OpenDirectAsync(organization, m[0], m[1]).ConfigureAwait(true);
         await _db.ExecAdminAsync($"UPDATE member SET allow_stranger_messages = {allowed} WHERE id = '{m[1].Value}'").ConfigureAwait(true);
         _ = await this.AddAsync(organization, room, m[0], _db.Now).ConfigureAwait(true);
 
-        _ = Assert.Single(await this.PassAsync(organization).ConfigureAwait(true));
+        List<MessageRecord> lines = await this.PassAsync(organization).ConfigureAwait(true);
 
-        List<(Guid Organization, Guid Member, long Seq, short Reason)> queued = await this.OutboxAsync().ConfigureAwait(true);
-        Assert.Equal(rows, queued.Count);
-        Assert.Contains(queued, row => row.Member == m[0].Value);
+        Assert.Equal(allowed ? 1 : 0, lines.Count);
+        Assert.Equal(allowed ? 1L : 0L, await this.LinesAsync(room).ConfigureAwait(true));
+        Assert.Equal(rows, (await this.OutboxAsync().ConfigureAwait(true)).Count);
+        Assert.True(await _db.AdminScalarAsync<bool>("SELECT bool_and(fired_at IS NOT NULL) FROM room_board_item WHERE room_id = $1", room.Value).ConfigureAwait(true));
     }
 
     private async Task<(OrganizationId Organization, MemberId Owner, RoomId Room)> SeedRoomAsync(string slug)

@@ -105,6 +105,35 @@ public sealed class ReminderServiceTests
     }
 
     [Fact]
+    public async Task LargeRoom_AllowsAModerator_AndAnOrganizationAdminWhoIsAPlainMember()
+    {
+        RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
+        _chat.SeedRoom((await _chat.GetRoomAsync(_organization, room).ConfigureAwait(true))! with { MemberCount = ChatDomainPolicy.LargeChannelMemberThreshold });
+
+        (OpStatus admin, _) = await _service
+            .UpsertRoomBoardItemAsync(this.Context(_bob, OrganizationRole.Admin), null, room, RoomBoardItemKind.Reminder, "t", "c", s_now.AddDays(1), false)
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, admin);
+
+        Assert.Equal(OpStatus.Ok, await _service.SetRoomMemberRoleAsync(this.Context(_alice), room, _bob, RoomMemberRole.Moderator).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, (await this.ReminderAsync(_bob, room, null, s_now.AddDays(1)).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task LargeRoom_DoesNotLetAPlainMemberTurnAReminderIntoANote()
+    {
+        RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
+        (_, RoomBoardItemRecord? item) = await this.ReminderAsync(_alice, room, null, s_now.AddDays(1)).ConfigureAwait(true);
+        _chat.SeedRoom((await _chat.GetRoomAsync(_organization, room).ConfigureAwait(true))! with { MemberCount = ChatDomainPolicy.LargeChannelMemberThreshold });
+
+        (OpStatus status, _) = await _service
+            .UpsertRoomBoardItemAsync(this.Context(_bob), item!.Id, room, RoomBoardItemKind.Note, "t", "c", null, false)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+    }
+
+    [Fact]
     public async Task ArchivedRoom_TakesNoChange()
     {
         RoomId room = await this.CreateRoomAsync().ConfigureAwait(true);
@@ -136,7 +165,7 @@ public sealed class ReminderServiceTests
         Assert.Equal(OpStatus.Forbidden, (await this.ReminderAsync(_alice, room, null, s_now.AddDays(1)).ConfigureAwait(true)).Status);
     }
 
-    private RequestContext Context(MemberId member)
+    private RequestContext Context(MemberId member, OrganizationRole role = OrganizationRole.Member)
     {
         IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(_organization, s_now);
         OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
@@ -145,7 +174,7 @@ public sealed class ReminderServiceTests
             member,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
-            OrganizationRole.Member,
+            role,
             OrganizationCapabilities.None,
             EffectivePermissionSet.FromDefinitions(assigned),
             1,

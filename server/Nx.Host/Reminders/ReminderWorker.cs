@@ -28,8 +28,14 @@ internal sealed class ReminderWorker(
 {
     internal static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
-    /// <summary>How many reminders of one organization a pass fires at most; a failed one takes no place among them.</summary>
+    /// <summary>How many due reminders of one organization a pass reads.</summary>
     internal const int MaxHandledPerPass = 200;
+
+    /// <summary>After this many failed reminders a pass leaves the organization until the next one.</summary>
+    internal const int MaxFailedPerPass = 20;
+
+    // Where the next pass of an organization goes on, after one that stopped on failures.
+    private readonly Dictionary<OrganizationId, DueReminder> _resumeAfter = [];
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -72,38 +78,55 @@ internal sealed class ReminderWorker(
         }
     }
 
-    // Oldest due first, read in pages after the last one seen, so that one that fails is passed over and not met again
-    // until the next pass.
+    // Oldest due first. A pass that stops on failures is gone on with after the last one, so that reminders that fail
+    // every time do not hold back those behind them; the pass after the end starts with the oldest again.
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A reminder that fails must not hold back the later ones.")]
     private async Task FireDueAsync(OrganizationId organization, CancellationToken ct)
     {
-        DateTimeOffset dueBy = time.GetUtcNow();
-        DueReminder? after = null;
-        int handled = 0;
-        IReadOnlyList<DueReminder> page;
-        do
+        DueReminder? after = _resumeAfter.TryGetValue(organization, out DueReminder resume) ? resume : null;
+        IReadOnlyList<DueReminder> due = await store
+            .ListDueRemindersAsync(organization, time.GetUtcNow(), after, MaxHandledPerPass, ct)
+            .ConfigureAwait(false);
+        _ = _resumeAfter.Remove(organization);
+
+        int failed = 0;
+        for (int i = 0; i < due.Count && failed < MaxFailedPerPass; i++)
         {
-            page = await store.ListDueRemindersAsync(organization, dueBy, after, MaxHandledPerPass, ct).ConfigureAwait(false);
-            for (int i = 0; i < page.Count && handled < MaxHandledPerPass; i++)
+            DueReminder reminder = due[i];
+            MessageRecord? line;
+            try
             {
-                DueReminder reminder = page[i];
-                after = reminder;
-                try
+                line = await store.FireReminderAsync(organization, reminder, time.GetUtcNow(), ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+            {
+                logger.ReminderFailed(organization.Value, reminder.ItemId.Value, ex.GetType().Name);
+                if (++failed == MaxFailedPerPass)
                 {
-                    MessageRecord? line = await store.FireReminderAsync(organization, reminder, time.GetUtcNow(), ct).ConfigureAwait(false);
-                    handled++;
-                    if (line is not null)
-                    {
-                        // Committed: the publish is not cancelled with the worker.
-                        await realtime.PublishRoomMessageCreatedAsync(organization, line, excludeConnectionKey: null, CancellationToken.None).ConfigureAwait(false);
-                    }
+                    _resumeAfter[organization] = reminder;
                 }
-                catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-                {
-                    logger.ReminderFailed(organization.Value, reminder.ItemId.Value, ex.GetType().Name);
-                }
+
+                continue;
+            }
+
+            if (line is not null)
+            {
+                await this.AnnounceAsync(organization, reminder, line).ConfigureAwait(false);
             }
         }
-        while (page.Count == MaxHandledPerPass && handled < MaxHandledPerPass);
+    }
+
+    // Committed: the publish is not cancelled with the worker.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "The reminder is fired; clients that miss the event sync the line.")]
+    private async Task AnnounceAsync(OrganizationId organization, DueReminder reminder, MessageRecord line)
+    {
+        try
+        {
+            await realtime.PublishRoomMessageCreatedAsync(organization, line, excludeConnectionKey: null, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            logger.ReminderNotAnnounced(organization.Value, reminder.ItemId.Value, ex.GetType().Name);
+        }
     }
 }

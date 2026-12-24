@@ -100,4 +100,10 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "Reminder not fired OrganizationId={OrganizationId} BoardItemId={BoardItemId} ExceptionType={ExceptionType}.")]
     public static partial void ReminderFailed(this ILogger logger, Guid organizationId, Guid boardItemId, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 3603,
+        Level = LogLevel.Warning,
+        Message = "Reminder fired but not announced live OrganizationId={OrganizationId} BoardItemId={BoardItemId} ExceptionType={ExceptionType}.")]
+    public static partial void ReminderNotAnnounced(this ILogger logger, Guid organizationId, Guid boardItemId, string exceptionType);
 }

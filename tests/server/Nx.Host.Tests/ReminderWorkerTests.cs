@@ -3,8 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -87,6 +89,70 @@ public sealed class ReminderWorkerTests
         await this.Worker().RunPassAsync(CancellationToken.None).ConfigureAwait(true);
 
         _ = await _store.Received(1).FireReminderAsync(_first, later, s_now, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task TwentyThatAlwaysFail_EndThePass_AndTheNextOneGoesOnBehindThem()
+    {
+        List<DueReminder> broken = [.. Enumerable.Range(0, ReminderWorker.MaxFailedPerPass).Select(i => Reminder(s_now.AddMinutes(-30).AddSeconds(i)))];
+        DueReminder good = Reminder(s_now.AddMinutes(-1));
+        List<DueReminder> due = [.. broken, good];
+        _ = _store.ListDueRemindersAsync(_first, Arg.Any<DateTimeOffset>(), Arg.Any<DueReminder?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult<IReadOnlyList<DueReminder>>(
+                call.ArgAt<DueReminder?>(2) is { } after ? [.. due.Where(d => d.DueAt > after.DueAt)] : [.. due]));
+        _ = _store.ListDueRemindersAsync(_second, Arg.Any<DateTimeOffset>(), Arg.Any<DueReminder?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<DueReminder>>([]));
+        _ = _store.FireReminderAsync(_first, Arg.Is<DueReminder>(d => d.ItemId != good.ItemId), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("always"));
+        ReminderWorker worker = this.Worker();
+
+        await worker.RunPassAsync(CancellationToken.None).ConfigureAwait(true);
+        _ = await _store.DidNotReceive().FireReminderAsync(_first, good, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        await worker.RunPassAsync(CancellationToken.None).ConfigureAwait(true);
+        _ = await _store.Received(1).FireReminderAsync(_first, good, s_now, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        // The end was reached: the oldest are tried again.
+        _store.ClearReceivedCalls();
+        await worker.RunPassAsync(CancellationToken.None).ConfigureAwait(true);
+        _ = await _store.Received(1).FireReminderAsync(_first, broken[0], s_now, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task APublishThatThrows_IsLoggedAsFiredButNotAnnounced_AndTheNextStillFires()
+    {
+        DueReminder first = Reminder(s_now.AddMinutes(-2));
+        DueReminder second = Reminder(s_now.AddMinutes(-1));
+        MessageRecord line = new() { OrganizationId = _first, Id = MessageId.NewVersion7(), RoomId = first.RoomId, SenderId = MemberId.NewVersion7(), Body = "reminder.due" };
+        _ = _store.ListDueRemindersAsync(_first, Arg.Any<DateTimeOffset>(), Arg.Any<DueReminder?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<DueReminder>>([first, second]));
+        _ = _store.ListDueRemindersAsync(_second, Arg.Any<DateTimeOffset>(), Arg.Any<DueReminder?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<DueReminder>>([]));
+        _ = _store.FireReminderAsync(_first, Arg.Any<DueReminder>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<MessageRecord?>(line));
+        _ = _realtime.PublishRoomMessageCreatedAsync(_first, line, null, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("offline"));
+        EventIdLogger logger = new();
+        ReminderWorker worker = new(_store, _realtime, _ => Task.FromResult<IReadOnlyList<OrganizationId>>([_first]), _time, logger);
+
+        await worker.RunPassAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal([3603, 3603], logger.EventIds);
+        _ = await _store.Received(1).FireReminderAsync(_first, second, s_now, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    private sealed class EventIdLogger : ILogger
+    {
+        public List<int> EventIds { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => this.EventIds.Add(eventId.Id);
     }
 
     private static DueReminder Reminder(DateTimeOffset dueAt) => new(BoardItemId.NewVersion7(), RoomId.NewVersion7(), dueAt);

@@ -19,13 +19,12 @@ public static class ReminderPolicy
 
     /// <summary>
     /// Who is alerted among the members of the room at the time it fires: everybody who neither muted the room nor set it
-    /// to notify nothing, and the creator whatever they set. With <paramref name="creatorOnly"/> only the creator. A
+    /// to notify nothing, and the creator whatever they set. A
     /// creator who is no longer a member is not in <paramref name="members"/> and gets nothing.
     /// </summary>
     public static List<MemberId> Recipients(
         IReadOnlyList<RoomMemberRecord> members,
         MemberId creatorId,
-        bool creatorOnly,
         DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(members);
@@ -35,7 +34,7 @@ public static class ReminderPolicy
         {
             RoomMemberRecord member = members[i];
             if (member.MemberId == creatorId
-                || (!creatorOnly && member.NotifyLevel != NotifyLevel.None && !(member.MutedUntil > now)))
+                || (member.NotifyLevel != NotifyLevel.None && !(member.MutedUntil > now)))
             {
                 recipients.Add(member.MemberId);
             }

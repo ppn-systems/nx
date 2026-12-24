@@ -641,7 +641,7 @@ public sealed partial class InMemoryChatStore
             _messages[(organizationId, reminder.RoomId)].Add(line);
             _rooms[(organizationId, reminder.RoomId)] = room with { LastSeq = seq };
             RoomMemberRecord[] members = [.. _members.Values.Where(m => m.OrganizationId == organizationId && m.RoomId == reminder.RoomId)];
-            foreach (MemberId member in ReminderPolicy.Recipients(members, item.AuthorId, creatorOnly: false, now))
+            foreach (MemberId member in ReminderPolicy.Recipients(members, item.AuthorId, now))
             {
                 _outbox.Add(new NotificationOutboxEntry
                 {

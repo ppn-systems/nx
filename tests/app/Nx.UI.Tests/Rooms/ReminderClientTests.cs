@@ -13,14 +13,20 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Chat.Board;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Chat;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Workspace;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Workspace;
+using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Xunit;
 
@@ -73,6 +79,50 @@ public sealed class ReminderClientTests
             Assert.Empty(h.Candidates);
         }
     }
+
+    [Fact]
+    public void TheMapper_MarksOnlyTheDueLine_AndPutsItIntoWords()
+    {
+        LocalizationService loc = new();
+
+        ChatMessageItem due = Mapped(RoomSystemEventCodes.ReminderDue, loc);
+        ChatMessageItem other = Mapped(RoomSystemEventCodes.AdministratorReopenedRoom, loc);
+
+        Assert.Equal((true, loc.SystemEventReminderDue), (due.IsDueReminder, due.Body));
+        Assert.False(other.IsDueReminder);
+    }
+
+    [Fact]
+    public async Task LiveDueLine_InAWorkspaceOfTheShell_RaisesTheReminderToast()
+    {
+        NotifyLevelWorkspaceHarness h = new(
+        [
+            NotifyLevelWorkspaceHarness.Room(s_active, ConversationKind.PublicChannel, NotifyLevel.Default),
+            NotifyLevelWorkspaceHarness.Room(s_other, ConversationKind.PublicChannel, NotifyLevel.Default),
+        ]);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+            await using (shell.ConfigureAwait(true))
+            {
+                await shell.AttachSessionAsync(h.Session).ConfigureAwait(true);
+                shell.Settings.EnableNotifications = true;
+
+                h.Push(DueLine(s_other, 2, mine: false));
+
+                Assert.True(shell.Toast.IsVisible);
+                Assert.Equal(shell.L.ToastReminderDueTitle, shell.Toast.Title);
+            }
+        }
+    }
+
+    private static ChatMessageItem Mapped(string code, LocalizationService loc)
+        => WorkspaceModelMapper.MapMessage(
+            new ChatMessageSnapshot(
+                Guid.CreateVersion7(), s_active, 2, 2, Guid.CreateVersion7(), Guid.Empty, MessageKind.System, Guid.Empty, code, [], false, 1_790_000_000_000, 0, false),
+            Guid.CreateVersion7(),
+            "Tôi",
+            loc);
 
     [Fact]
     public async Task OtherRoomEvents_ReadRows_AndRoomsTheListDoesNotHold_StaySilent()

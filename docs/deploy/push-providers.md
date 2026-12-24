@@ -82,7 +82,7 @@ Chỉ báo cho cuộc trò chuyện với một khách (không báo nhóm) và c
 
 - Được báo: mọi thành viên của phòng tại lúc đến giờ, kể cả người chỉ nhận thông báo khi được nhắc tên. Người đặt lời nhắc luôn được báo, kể cả khi đang tắt thông báo phòng.
 - Không báo: người đang tắt thông báo phòng hoặc chọn mức "không thông báo" (trừ người đặt), người đã rời phòng.
-- Cuộc trò chuyện riêng không còn được phép nhắn tin: chỉ người đặt được báo.
+- Cuộc trò chuyện riêng mà người đặt không còn được phép nhắn: không ai được báo, kể cả người đặt; không có dòng hệ thống nào, lời nhắc chỉ được đánh dấu đã xử lý.
 - Phòng đã đóng hoặc lưu trữ, hoặc trễ quá 1 giờ (ví dụ máy chủ ngừng chạy): lời nhắc chỉ được đánh dấu đã xử lý, không báo ai. Khi nâng cấp, các lời nhắc cũ đã quá giờ cũng được đánh dấu như vậy.
 
 ## Client setup (đăng ký thiết bị push)

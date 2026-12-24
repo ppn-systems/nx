@@ -49,7 +49,7 @@ public sealed class ShellToastRouterTests
         await using (shell.ConfigureAwait(true))
         {
             NotificationToastViewModel toast = CreateToast();
-            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => null, () => locked, () => false);
+            ShellToastRouter router = new(toast, shell.L, shell.Settings, () => null, () => locked);
 
             router.NotifyDueReminder(Scope, Guid.CreateVersion7(), "Phòng A");
 

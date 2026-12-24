@@ -256,21 +256,22 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
                 }
             }
 
-            if (isShut || ReminderPolicy.IsTooLate(dueAt, now))
+            // A direct room that no longer lets the creator write alerts nobody, as a shut room does.
+            bool isSilent = isShut || ReminderPolicy.IsTooLate(dueAt, now);
+            if (!isSilent && kind == RoomKind.Direct)
+            {
+                using NpgsqlCommand allowed = Command(session, RoomSendPrecheckSql.GetDirectMessageAllowedForRoom, organizationId.Value, reminder.RoomId.Value, creatorId.Value);
+                isSilent = await allowed.ExecuteScalarAsync(ct).ConfigureAwait(false) is false;
+            }
+
+            if (isSilent)
             {
                 await session.CommitAsync(ct).ConfigureAwait(false);
                 return null;
             }
 
-            bool creatorOnly = false;
-            if (kind == RoomKind.Direct)
-            {
-                using NpgsqlCommand allowed = Command(session, RoomSendPrecheckSql.GetDirectMessageAllowedForRoom, organizationId.Value, reminder.RoomId.Value, creatorId.Value);
-                creatorOnly = await allowed.ExecuteScalarAsync(ct).ConfigureAwait(false) is false;
-            }
-
             List<RoomMemberRecord> members = await ReadMembersAsync(session, organizationId, reminder.RoomId, ct).ConfigureAwait(false);
-            IReadOnlyList<MemberId> recipients = ReminderPolicy.Recipients(members, creatorId, creatorOnly, now);
+            IReadOnlyList<MemberId> recipients = ReminderPolicy.Recipients(members, creatorId, now);
             MessageRecord line = await RoomSystemEventAppender
                 .AppendAsync(session, organizationId, reminder.RoomId, creatorId, RoomSystemEventCodes.ReminderDue, now, ct)
                 .ConfigureAwait(false);
