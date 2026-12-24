@@ -120,6 +120,7 @@ internal sealed class WorkspaceScopeRegistry
         foreach (WorkspaceScope scope in _scopes.Values.ToArray())
         {
             await scope.DisposeAsync().ConfigureAwait(true);
+            _privacyClients?.Release(scope.Workspace.Session);
         }
 
         _scopes.Clear();

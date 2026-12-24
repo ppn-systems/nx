@@ -13,9 +13,10 @@ public sealed partial class WorkspaceViewModel
     internal bool HasRoom(Guid roomId) => _cache.FindRoom(roomId) is not null;
 
     // Unlike switching the section from the bar, this opens no room on the way, so that none is marked read.
-    internal void ShowConversationList(WorkspaceSection section)
+    internal void ShowConversationList(WorkspaceSection section, Guid wanted = default)
     {
         _opener.MarkFirstLoadDone();
+        this.LeaveRoomTheSwitchWouldShow(section, wanted);
         this.Navigation.IsMobileDetailsOpen = false;
         this.MessageComposer.Panels.CloseAll();
         this.Navigation.IsMobileConversationOpen = false;
@@ -40,7 +41,7 @@ public sealed partial class WorkspaceViewModel
             return Task.CompletedTask;
         }
 
-        this.ShowConversationList(room.Section);
+        this.ShowConversationList(room.Section, roomId);
         if (this.Room.ActiveRoomId != roomId)
         {
             return this.SelectRoomAsync(roomId);
@@ -49,5 +50,21 @@ public sealed partial class WorkspaceViewModel
         this.Navigation.IsMobileConversationOpen = true;
         this.ConversationList.Select(roomId);
         return Task.CompletedTask;
+    }
+
+    // The wide layout shows the open room beside any conversation list, and what is shown is marked read. So before the
+    // section changes, the open room is left, unless it is the wanted one or is already on screen in that section.
+    private void LeaveRoomTheSwitchWouldShow(WorkspaceSection section, Guid wanted)
+    {
+        Guid open = this.Room.ActiveRoomId;
+        if (this.Navigation.IsCompactLayout || open == Guid.Empty || open == wanted
+            || (this.Navigation.ActiveSection == section && _cache.FindRoom(open)?.Section == section))
+        {
+            return;
+        }
+
+        this.MessageComposer.LeaveActiveRoom();
+        _closer.CloseActive(closeDetails: wanted == Guid.Empty);
+        this.MessageComposer.Drafts.Restore(Guid.Empty);
     }
 }

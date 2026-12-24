@@ -313,18 +313,25 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
                 _time);
 
-            IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
+            SocketWorkspaceSession workspaceSession = new(
                 descriptor,
                 session,
                 _loc,
                 _time,
                 localStore: localStore,
                 lifecycle: lifecycle);
-            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
+            bool isOnlySession = _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
             SessionLifecycle started = lifecycle;
             session = null;
             localStore = null;
             lifecycle = null;
+
+            // An account that already has a live session keeps it: a second one would resume with the same stored token.
+            if (!isOnlySession)
+            {
+                await workspaceSession.DisposeAsync().ConfigureAwait(false);
+                return null;
+            }
 
             // Resume only after the workspace session is subscribed to the lifecycle events; no network call is awaited here.
             started.Resume(entry);

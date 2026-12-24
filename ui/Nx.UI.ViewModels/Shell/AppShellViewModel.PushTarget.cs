@@ -55,6 +55,15 @@ public sealed partial class AppShellViewModel
         this.DropPushTarget();
     }
 
+    // A restored session that is released or discarded is never attached: nothing is kept for it.
+    private void ForgetRestoredForPushTarget(IWorkspaceSession session)
+    {
+        if (ReferenceEquals(session, _restoredForPushTarget))
+        {
+            _restoredForPushTarget = null;
+        }
+    }
+
     // Called whenever one of the things a target waits for has ended.
     private async Task TryOpenPushTargetAsync()
     {
@@ -211,45 +220,46 @@ public sealed partial class AppShellViewModel
         pending.IsRestoreAsked = true;
         _isOrganizationRestoreRunning = true;
         int signOuts = _explicitSignOuts;
+        Guid organizationId = pending.Target.OrganizationId;
+
+        // Something else came to stand for this organization, or for the shell, while the session was being restored.
+        bool IsSuperseded()
+        {
+            bool superseded = _disposed || signOuts != _explicitSignOuts
+                // Holding this one would sign the held one out.
+                || _privacyGate.IsHolding
+                // A sign-in made meanwhile wins over the stored session.
+                || _scopes.Scopes.Any(scope => scope.Workspace.Account.OrganizationId == organizationId);
+            if (superseded)
+            {
+                pending.IsRestoreAsked = false;
+            }
+
+            return superseded;
+        }
+
         try
         {
-            Guid organizationId = pending.Target.OrganizationId;
-
             // Off the UI thread, as the start-up restore is.
             IWorkspaceSession? session = await Task.Run(() => restore.RestoreSessionAsync(organizationId)).ConfigureAwait(true);
-            if (session is null)
+            if (session is not null)
             {
-                return;
+                // Attaching this session does not unlock the workspace, should it have been locked meanwhile.
+                _restoredForPushTarget = session;
+                await _privacyGate.AttachOrHoldRestoredAsync(session, CancellationToken.None, IsSuperseded).ConfigureAwait(true);
             }
-
-            if (_disposed || signOuts != _explicitSignOuts)
-            {
-                await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
-                return;
-            }
-
-            if (_privacyGate.IsHolding)
-            {
-                // A session came to be held meanwhile; holding this one would sign that one out. Asked again later.
-                pending.IsRestoreAsked = false;
-                await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
-                return;
-            }
-
-            // Attaching this session does not unlock the workspace, should it have been locked meanwhile.
-            _restoredForPushTarget = session;
-            await _privacyGate.AttachOrHoldRestoredAsync(session, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            // A restore that fails leaves the target waiting for a sign-in.
         }
         finally
         {
             _isOrganizationRestoreRunning = false;
         }
 
-        // A newer target may have been waiting for this restore to end.
-        if (!ReferenceEquals(_pushTarget, pending))
-        {
-            await this.TryOpenPushTargetAsync().ConfigureAwait(true);
-        }
+        // However the restore ended, a newer target may have been waiting for it, or an account may now be there.
+        await this.TryOpenPushTargetAsync().ConfigureAwait(true);
     }
 
     private sealed class PendingPushTarget(PushTarget target, DateTimeOffset tappedAt)

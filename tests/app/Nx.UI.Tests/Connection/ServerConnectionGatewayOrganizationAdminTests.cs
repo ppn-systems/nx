@@ -247,6 +247,49 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         Assert.Equal(other, await vault.ReadAsync(other.Key).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task RestoreSessionAsync_OfAnAccountThatSignedInMeanwhile_GivesNothingAndKeepsItsPrivacyClient()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
+        ISocketSession socket = NewSocket();
+        _ = socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInWithPasswordOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "issued-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                [],
+                false,
+                string.Empty));
+        IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
+        _ = hosts.GetAsync(HostKey, Arg.Any<CancellationToken>())
+            .Returns(new KnownHostRecord(HostKey, Url, ServerKey, DateTimeOffset.UnixEpoch));
+        InMemorySessionTokenVault vault = new();
+        ServerConnectionGateway gateway = new(hosts, (_, _) => socket, new FakeTimeProvider(), sessionVault: vault);
+        PinnedServerEndpoint server = new() { HostKey = HostKey, WebSocketUrl = Url, ServerPublicKeyHex = ServerKey };
+        PasswordSignInOutcome outcome = await gateway.SignInWithPasswordAsync(server, "acme", "me@example.test", "pw").ConfigureAwait(true);
+        IWorkspaceSession fresh = outcome.Session!;
+        await using (fresh.ConfigureAwait(true))
+        {
+            IPrivacyNoticeClient? client = gateway.Find(fresh.Account.ScopeKey);
+
+            Assert.Null(await gateway.RestoreSessionAsync(s_organization).ConfigureAwait(true));
+
+            Assert.NotNull(client);
+            Assert.Same(client, gateway.Find(fresh.Account.ScopeKey));
+            Assert.NotNull(await vault.ReadMostRecentOfOrganizationAsync(s_organization).ConfigureAwait(true));
+        }
+    }
+
     private static SessionVaultEntry StoredEntry(string slug, Guid organizationId, long lastUsed)
         => new(SessionVaultKey.Create(ServerKey, slug, s_member), HostKey, Url, organizationId, "Tôi", "me@example.test", "stored-token", lastUsed);
 

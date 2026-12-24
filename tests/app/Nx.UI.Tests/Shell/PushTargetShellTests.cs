@@ -296,6 +296,188 @@ public sealed class PushTargetShellTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdleTimeoutPassedWithNoWorkspaceOnScreen_TheRestoredAccountIsLocked(bool duringTheRestore)
+    {
+        ConversationRoomItem theirs = _second.AddRoom("của-họ");
+        TaskCompletionSource<IWorkspaceSession?> stored = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = this.Restore.RestoreSessionAsync(_second.OrganizationId, Arg.Any<CancellationToken>()).Returns(stored.Task);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.Settings.LockOnIdle = true;
+            if (!duringTheRestore)
+            {
+                shell.ShowAddServerCommand.Execute(null);
+                _time.Advance(TimeSpan.FromMinutes(6));
+            }
+
+            Task opening = shell.OpenPushTargetAsync(new RoomPushTarget(_second.OrganizationId, theirs.RoomId));
+            if (duringTheRestore)
+            {
+                _time.Advance(TimeSpan.FromMinutes(6));
+            }
+
+            stored.SetResult(_second.Session);
+            await opening.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            Assert.True(shell.IsWorkspaceLocked);
+            Assert.NotEqual(theirs.RoomId, shell.ActiveWorkspace!.Room.ActiveRoomId);
+
+            await this.UnlockAndWaitForRoomAsync(shell, theirs.RoomId).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SignInMadeWhileTheAccountIsRestored_Wins()
+    {
+        Account fresh = new("scope-second", _second.OrganizationId);
+        ConversationRoomItem theirs = fresh.AddRoom("của-họ");
+        TaskCompletionSource<IWorkspaceSession?> stored = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = this.Restore.RestoreSessionAsync(_second.OrganizationId, Arg.Any<CancellationToken>()).Returns(stored.Task);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Task opening = shell.OpenPushTargetAsync(new RoomPushTarget(_second.OrganizationId, theirs.RoomId));
+            await shell.AttachSessionAsync(fresh.Session).ConfigureAwait(true);
+
+            stored.SetResult(_second.Session);
+            await opening.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            await _second.Session.Received(1).DisposeAsync().ConfigureAwait(true);
+            await fresh.Session.DidNotReceive().DisposeAsync().ConfigureAwait(true);
+            Assert.Same(fresh.Session.Account, shell.ActiveWorkspace!.Account);
+            Assert.Equal(theirs.RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestoreThatGivesNothing_TheNewerTargetIsStillRestored(bool fails)
+    {
+        ConversationRoomItem theirs = _second.AddRoom("của-họ");
+        TaskCompletionSource<IWorkspaceSession?> stored = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = this.Restore.RestoreSessionAsync(_first.OrganizationId, Arg.Any<CancellationToken>()).Returns(stored.Task);
+        this.StoredAccount(_second);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Task first = shell.OpenPushTargetAsync(new AnnouncementPushTarget(_first.OrganizationId));
+            await shell.OpenPushTargetAsync(new RoomPushTarget(_second.OrganizationId, theirs.RoomId)).ConfigureAwait(true);
+
+            if (fails)
+            {
+                stored.SetException(new InvalidOperationException("The store cannot be read."));
+            }
+            else
+            {
+                stored.SetResult(null);
+            }
+
+            await first.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            Assert.Equal(_second.OrganizationId, shell.ActiveWorkspace!.Account.OrganizationId);
+            Assert.Equal(theirs.RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
+        }
+    }
+
+    [Fact]
+    public async Task HeldRestore_StaysLocked_AlthoughAnotherAccountAttachedMeanwhile()
+    {
+        ConversationRoomItem mine = _first.AddRoom("của-tôi");
+        this.StoredAccount(_first);
+        AppShellViewModel shell = await this.CreateGatedShellAsync().ConfigureAwait(true);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.OpenPushTargetAsync(new RoomPushTarget(_first.OrganizationId, mine.RoomId)).ConfigureAwait(true);
+            Assert.Equal(PrivacyNoticeGateState.Required, shell.PrivacyNotice.State);
+            await shell.AttachSessionAsync(_second.Session).ConfigureAwait(true);
+            shell.IsWorkspaceLocked = true;
+
+            shell.PrivacyNotice.IsAcceptChecked = true;
+            await shell.PrivacyNotice.AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(_first.OrganizationId, shell.ActiveWorkspace!.Account.OrganizationId);
+            Assert.True(shell.IsWorkspaceLocked);
+            Assert.NotEqual(mine.RoomId, shell.ActiveWorkspace.Room.ActiveRoomId);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WideLayout_ARoomBehindAnotherSection_IsNotBroughtBackAsRead(bool targetIsListed)
+    {
+        ConversationRoomItem open = _first.AddRoom("đang-mở", unread: 2);
+        ConversationRoomItem wanted = targetIsListed ? _first.AddRoom("kênh-cần") : Account.Room("chưa-có");
+        _ = _first.Session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Unavailable));
+        AppShellViewModel shell = this.CreateShell();
+        shell.SetCompactLayout(false);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            await workspace.SelectRoomAsync(open.RoomId).ConfigureAwait(true);
+            workspace.MessageComposer.ComposerText = "đang gõ dở";
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+            _first.Session.ClearReceivedCalls();
+
+            await shell.OpenPushTargetAsync(new RoomPushTarget(_first.OrganizationId, wanted.RoomId)).ConfigureAwait(true);
+
+            _ = await _first.Session.DidNotReceive().MarkReadAsync(open.RoomId, Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(WorkspaceSection.InternalChat, workspace.Navigation.ActiveSection);
+            Assert.Equal(targetIsListed ? wanted.RoomId : Guid.Empty, workspace.Room.ActiveRoomId);
+
+            await workspace.SelectRoomAsync(open.RoomId).ConfigureAwait(true);
+            Assert.Equal("đang gõ dở", workspace.MessageComposer.ComposerText);
+        }
+    }
+
+    [Fact]
+    public async Task WideLayout_UnknownRoom_ClosesTheCustomerConversationBesideTheList()
+    {
+        ConversationRoomItem customer = Account.Room("khách") with { Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer };
+        _first.Rooms.Add(customer);
+        AppShellViewModel shell = this.CreateShell();
+        shell.SetCompactLayout(false);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            Assert.Equal(customer.RoomId, workspace.Room.ActiveRoomId);
+
+            await shell.OpenPushTargetAsync(new RoomPushTarget(_first.OrganizationId, Guid.CreateVersion7())).ConfigureAwait(true);
+
+            Assert.Equal(WorkspaceSection.InternalChat, workspace.Navigation.ActiveSection);
+            Assert.Equal(Guid.Empty, workspace.Room.ActiveRoomId);
+        }
+    }
+
+    [Fact]
+    public async Task WideLayout_UnknownRoom_LeavesTheRoomOnScreenAsItIs()
+    {
+        ConversationRoomItem open = _first.AddRoom("đang-mở");
+        AppShellViewModel shell = this.CreateShell();
+        shell.SetCompactLayout(false);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            await workspace.SelectRoomAsync(open.RoomId).ConfigureAwait(true);
+            workspace.MessageComposer.ComposerText = "đang gõ dở";
+
+            await shell.OpenPushTargetAsync(new RoomPushTarget(_first.OrganizationId, Guid.CreateVersion7())).ConfigureAwait(true);
+
+            Assert.Equal(open.RoomId, workspace.Room.ActiveRoomId);
+            Assert.Equal("đang gõ dở", workspace.MessageComposer.ComposerText);
+        }
+    }
+
     private static Task WaitForRoomAsync(AppShellViewModel shell, Guid roomId)
     {
         TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);

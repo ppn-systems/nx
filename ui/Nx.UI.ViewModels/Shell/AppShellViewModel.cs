@@ -106,7 +106,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             () => this.SignOutActiveScopeCommand.ExecuteAsync(null),
             value => this.IsShowingChooseServer = value,
             () => this.ActiveWorkspace is not null,
-            this.DropPushTargetOnSignOut);
+            this.DropPushTargetOnSignOut,
+            this.ForgetRestoredForPushTarget);
         this.PrivacyNotice.PropertyChanged += this.OnPrivacyNoticeChanged;
 
         this.ChooseServer = new ChooseServerViewModel(
@@ -312,6 +313,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         ArgumentNullException.ThrowIfNull(session);
 
         string scopeKey = session.Account.ScopeKey;
+        bool isRestoredForPushTarget = ReferenceEquals(session, _restoredForPushTarget);
+        if (isRestoredForPushTarget)
+        {
+            _restoredForPushTarget = null;
+        }
+
         object claim = _scopes.Claim(scopeKey);
         WorkspaceViewModel? workspace = null;
         try
@@ -370,8 +377,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.ActiveWorkspace = workspace;
         this.UpdateSettingsAccountSummary(workspace);
         this.IsShowingChooseServer = false;
-        this.IsWorkspaceLocked = this.IsWorkspaceLocked && ReferenceEquals(session, _restoredForPushTarget);
-        _restoredForPushTarget = null;
+        this.IsWorkspaceLocked = this.IsWorkspaceLocked && isRestoredForPushTarget;
+        if (isRestoredForPushTarget)
+        {
+            // No member signed in here, so the idle time still counts: evaluated before the activity is recorded.
+            _ = this.EvaluateIdleLock();
+        }
+
         _idleLockMonitor.RecordActivity();
         this.ChooseServer.CanCancel = _scopes.Count > 0;
 
