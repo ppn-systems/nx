@@ -300,6 +300,21 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
         Assert.False(presence.IsOnline(organization, member));
     }
 
+    [Fact]
+    public async Task DisconnectingTheMember_ReachesAFlaggedConnectionToo()
+    {
+        RealtimeTestKit kit = new();
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId member = RealtimeIds.NewMember();
+        TestConnection connection = kit.Connect(organization, member);
+        Assert.True(kit.Registry.TryGetPrincipal(connection.Id, out AuthenticatedPrincipal? principal));
+        kit.Registry.BindPrincipal(connection.Connection, principal! with { MustChangePassword = true });
+
+        await kit.Publisher.DisconnectMemberAsync(organization, member, SessionRevokeReason.AccountDisabled).ConfigureAwait(true);
+
+        _ = Assert.Single(connection.Disconnects);
+    }
+
     private static async Task AssertHeldAsync(SocketSession session, Guid memberId, Guid otherDeviceSessionId)
     {
         RequestRejectedException read = await Assert.ThrowsAsync<RequestRejectedException>(() => session.Rooms.SyncRoomsAsync()).ConfigureAwait(true);
