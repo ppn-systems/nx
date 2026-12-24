@@ -52,7 +52,7 @@ internal sealed partial class PrivacyGateCoordinator
         Action<IWorkspaceSession> released,
         RequiredPasswordViewModel password,
         IUIDispatcher dispatcher,
-        Action sessionEnded)
+        Action<ServerAccountDescriptor> sessionEnded)
     {
         _gate = gate;
         _time = time;

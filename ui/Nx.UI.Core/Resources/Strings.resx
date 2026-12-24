@@ -2001,6 +2001,9 @@
   <data name="SessionEndedMessage" xml:space="preserve">
     <value>Vui lòng đăng nhập lại để tiếp tục.</value>
   </data>
+  <data name="SessionEndedToastSubtitleFormat" xml:space="preserve">
+    <value>Đăng nhập lại vào {0}.</value>
+  </data>
   <data name="ReactionLikeName" xml:space="preserve">
     <value>Thích</value>
   </data>
