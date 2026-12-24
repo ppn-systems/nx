@@ -158,8 +158,8 @@ public static class ComposerKeyboardBehavior
 
         if (shouldSend)
         {
-            // A key that cannot send is left to the input, which writes with it: it is never swallowed.
-            if (sendCommand is not null && sendCommand.CanExecute(null))
+            // The key stays taken when the composer cannot send, so it writes no line break into the message.
+            if (sendCommand is not null)
             {
                 sendCommand.Execute(null);
                 e.Handled = true;

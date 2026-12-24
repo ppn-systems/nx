@@ -223,7 +223,8 @@ public sealed class ChannelRecallMenuTimelineTests
             RoomMemberRole role = RoomMemberRole.Member,
             bool group = false,
             int groupMemberCount = 5,
-            string contactName = "")
+            string contactName = "",
+            Guid secondRoomId = default)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
             _ = session.Account.Returns(new ServerAccountDescriptor
@@ -271,7 +272,8 @@ public sealed class ChannelRecallMenuTimelineTests
                 LastActivityAtUtc = s_now,
             };
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-            _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+            _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(
+                secondRoomId == Guid.Empty ? [room] : [room, room with { RoomId = secondRoomId, Title = "Phòng hai" }]));
             _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([message]));
             _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             LocalizationService loc = new();

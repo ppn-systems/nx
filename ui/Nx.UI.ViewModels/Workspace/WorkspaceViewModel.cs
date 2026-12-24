@@ -398,6 +398,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public Task SelectRoomAsync(Guid roomId, CancellationToken ct = default)
         => _opener.SelectAsync(roomId, false, ct);
 
+    /// <summary>Keeps what the composer holds; ends when the drafts written so far are stored.</summary>
+    internal Task StoreDraftAsync() => this.MessageComposer.Drafts.StoreActive();
+
     /// <summary>Changes the signed-in member's own password on the active session.</summary>
     public Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
