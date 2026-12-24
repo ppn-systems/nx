@@ -65,6 +65,11 @@ internal static class OrganizationMemberValidator
         IReadOnlySet<MemberId> presentIds,
         CancellationToken ct)
     {
+        if (candidateIds.Count > ChatDomainPolicy.MaxMemberIdsPerRequest)
+        {
+            return (OpStatus.Invalid, []);
+        }
+
         IReadOnlyDictionary<MemberId, MemberStatus> statuses = await ReadStatusesAsync(memberDirectory, organizationId, candidateIds, ct)
             .ConfigureAwait(false);
 
