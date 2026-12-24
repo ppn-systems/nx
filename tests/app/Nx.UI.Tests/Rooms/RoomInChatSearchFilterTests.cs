@@ -9,6 +9,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -88,7 +89,7 @@ public sealed class RoomInChatSearchFilterTests
                         call.ArgAt<DateTimeOffset?>(4),
                         call.ArgAt<MessageSearchCursor?>(6)));
                     ChatMessageItem[] rows = this.Rows ?? [.. Enumerable.Range(0, this.Hits).Select(i => Row($"hit {i}", null, i))];
-                    return Task.FromResult<IReadOnlyList<ChatMessageItem>>(rows);
+                    return Task.FromResult(new MessageSearchPage(OpStatus.Ok, rows));
                 });
             FakeActiveRoomContext context = new()
             {

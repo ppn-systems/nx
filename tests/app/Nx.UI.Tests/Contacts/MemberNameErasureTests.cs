@@ -169,7 +169,7 @@ public sealed class MemberNameErasureTests
                 new(Guid.CreateVersion7(), s_room, 1, 1, s_lan, Guid.Empty, Nx.Contracts.Chat.Messages.MessageKind.User, Guid.Empty, "noi dung", [], false, 1, 0, false),
             ]));
 
-        Assert.Equal("Lan", Assert.Single(await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
     }
 
     [Fact]

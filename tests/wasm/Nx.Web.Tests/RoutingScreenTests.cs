@@ -351,4 +351,94 @@ public sealed class RoutingScreenTests
         await screen.LoadAvailabilityAsync();
         Assert.True(screen.AvailabilityForbidden);
     }
+
+    [Theory]
+    [InlineData("mode")]
+    [InlineData("online")]
+    [InlineData("shuffle")]
+    [InlineData("firstReplier")]
+    [InlineData("keepReturning")]
+    [InlineData("maxUnreplied")]
+    [InlineData("applyNow")]
+    [InlineData("weight")]
+    [InlineData("add")]
+    [InlineData("remove")]
+    [InlineData("order")]
+    public async Task IsChanged_FollowsEachEdit_AndGoesWhenItIsTakenBack(string edit)
+    {
+        (RoutingScreen screen, _, _) = Create();
+        Assert.False(screen.IsChanged);
+        await screen.LoadAsync();
+        Assert.False(screen.IsChanged);
+
+        Action back;
+        switch (edit)
+        {
+            case "mode":
+                screen.Mode = RoutingMode.Manual;
+                back = () => screen.Mode = s_loaded.Mode;
+                break;
+            case "online":
+                screen.OnlinePolicy = OnlinePolicy.OnlineOnly;
+                back = () => screen.OnlinePolicy = s_loaded.OnlinePolicy;
+                break;
+            case "shuffle":
+                screen.ShuffleEachCycle = true;
+                back = () => screen.ShuffleEachCycle = false;
+                break;
+            case "firstReplier":
+                screen.AutoAssignFirstReplier = false;
+                back = () => screen.AutoAssignFirstReplier = true;
+                break;
+            case "keepReturning":
+                screen.KeepReturningCustomerAgent = true;
+                back = () => screen.KeepReturningCustomerAgent = false;
+                break;
+            case "maxUnreplied":
+                screen.MaxUnrepliedPerAgent = 6;
+                back = () => screen.MaxUnrepliedPerAgent = 5;
+                break;
+            case "applyNow":
+                screen.ApplyNewWeightsNow = true;
+                back = () => screen.ApplyNewWeightsNow = false;
+                break;
+            case "weight":
+                screen.Agents[0].Weight = 3;
+                back = () => screen.Agents[0].Weight = 2;
+                break;
+            case "add":
+                Assert.True(screen.AddAgent(s_m2));
+                back = () => screen.RemoveAgent(2);
+                break;
+            case "remove":
+                screen.RemoveAgent(1);
+                back = () =>
+                {
+                    Assert.True(screen.AddAgent(s_gone));
+                    screen.Agents[1].Weight = 4;
+                };
+                break;
+            default:
+                screen.MoveUp(1);
+                back = () => screen.MoveUp(1);
+                break;
+        }
+
+        Assert.True(screen.IsChanged);
+        back();
+        Assert.False(screen.IsChanged);
+    }
+
+    [Fact]
+    public async Task IsChanged_IsGoneAfterASave()
+    {
+        (RoutingScreen screen, _, _) = Create();
+        await screen.LoadAsync();
+        screen.MoveUp(1);
+        screen.ApplyNewWeightsNow = true;
+
+        Assert.True(await screen.SaveAsync());
+
+        Assert.False(screen.IsChanged);
+    }
 }

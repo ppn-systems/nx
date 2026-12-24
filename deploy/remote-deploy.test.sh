@@ -18,9 +18,11 @@ failures=0
 cat > "$BIN/docker" <<'STUB'
 #!/usr/bin/env bash
 # argv only is logged, never stdin.
-echo "$*" >> "$STUB_LOG_DIR/docker.log"
+argv="$*"; echo "${argv//$'\n'/ }" >> "$STUB_LOG_DIR/docker.log"
 phase_file="$STUB_LOG_DIR/up.count"
 ups=0; [ -f "$phase_file" ] && ups="$(cat "$phase_file")"
+# Probes since the last `up -d`: 0 while the first probe runs.
+probes=0; [ -f "$STUB_LOG_DIR/probe.count" ] && probes="$(cat "$STUB_LOG_DIR/probe.count")"
 scenario="${STUB_SCENARIO:-healthy}"
 [ "$ups" -ge 2 ] && scenario="${STUB_ROLLBACK_SCENARIO:-healthy}"
 case "$1" in
@@ -35,13 +37,46 @@ case "$1" in
       inspect) awk -v id="$5" '$1 == id {print $3}' "$STUB_LOG_DIR/images.txt"; exit 0 ;;
     esac
     exit 0 ;;
-  run) [ "$scenario" = healthz_curl_fails ] && exit 1; exit 0 ;;
+  run)
+    echo $((probes + 1)) > "$STUB_LOG_DIR/probe.count"
+    # The probe script itself runs here, with the curl and nc stubs.
+    while [ $# -gt 0 ] && [ "$1" != -c ]; do shift; done
+    script="$2"; shift 2
+    STUB_NOW="$scenario" exec sh -c "$script" "$@" ;;
   volume) [ -f "$STUB_LOG_DIR/volumes.txt" ] && cat "$STUB_LOG_DIR/volumes.txt"; exit 0 ;;
   inspect)
+    cid="$4"
+    # As docker does: two ids in one argument name no object.
+    case "$cid" in *$'\n'*) exit 1 ;; esac
     case "$3" in
-      *State.Status*) [ "$scenario" = state_exited ] && echo exited || echo running ;;
-      *RestartCount*) [ "$scenario" = restart_count_nonzero ] && echo 3 || echo 0 ;;
-      *Health*) [ "$scenario" = health_unhealthy ] && echo unhealthy || echo healthy ;;
+      *compose.oneoff*) case "$cid" in cid-oneoff-*) echo True ;; *) echo False ;; esac ;;
+      *State.Status*)
+        if [ "$scenario" = state_exited ] && [ "$cid" != cid-postgres ]; then echo exited
+        elif [ "$scenario" = stopped_with_oneoff ] && [ "$cid" = cid-host ]; then echo exited
+        elif [ "$scenario" = dies_at_third_probe ] && [ "$probes" -ge 2 ] && [ "${cid#cid-host}" != "$cid" ]; then echo restarting
+        else echo running; fi ;;
+      *RestartCount*)
+        n=0
+        case "$scenario:$cid" in
+          restart_count_nonzero:*) [ "$ups" -ge 1 ] && n=3 ;;
+          # The host restarts once between the second and the third probe.
+          crash_at_third_probe:cid-host) [ "$ups" -ge 1 ] && [ "$probes" -ge 2 ] && n=1 ;;
+          new_container_restarted:cid-host-new) n=1 ;;
+          new_container_restarted:cid-host) n=5 ;;
+          count_reset:cid-host) if [ "$ups" = 0 ]; then n=5; else n=1; fi ;;
+          stopped_then_restarted:cid-host) n=1 ;;
+        esac
+        # postgres: an old count (STUB_OLD_RESTARTS), and in restarts_in_first_deploy two more that then stand still.
+        if [ "$cid" = cid-postgres ]; then
+          n="${STUB_OLD_RESTARTS:-0}"
+          [ "${STUB_SCENARIO:-}" = restarts_in_first_deploy ] && [ "$ups" -ge 1 ] && n=$((n + 2))
+        fi
+        echo "$n" ;;
+      *Health*)
+        if [ "$scenario" = health_unhealthy ]; then echo unhealthy
+        elif [ "$scenario" = slow_start ] && [ "$probes" -lt 12 ]; then echo starting
+        elif [ "$scenario" = fails_sixth_probe ] && [ "$probes" = 5 ]; then echo starting
+        else echo healthy; fi ;;
     esac
     exit 0 ;;
   compose)
@@ -50,7 +85,7 @@ case "$1" in
       *" run --rm --no-deps db-backup "*) [ "${STUB_BACKUP_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
       *" ps -q postgres"*) [ "${STUB_NO_POSTGRES:-0}" = 1 ] && exit 0; echo "cid-postgres"; exit 0 ;;
       *" up -d"*)
-        echo $((ups + 1)) > "$phase_file"
+        echo $((ups + 1)) > "$phase_file"; rm -f "$STUB_LOG_DIR/probe.count"
         # The first up outlives any limit, as with a migration that is still running.
         [ "${STUB_UP_HANGS:-0}" = 1 ] && [ "$ups" = 0 ] && exec /bin/sleep 10
         exit 0 ;;
@@ -62,9 +97,33 @@ case "$1" in
         [ "${STUB_LOGS_HANG:-0}" = 1 ] && exec /bin/sleep 10
         [ "${STUB_LOGS_FAIL:-0}" = 1 ] && exit 1
         echo "MIGRATE-INIT-LOG-LINE"; exit 0 ;;
-      *" ps -q migrate-init"*) exit 0 ;;
-      *" ps -q "*) echo "cid-${*##* }"; exit 0 ;;
-      *" config --services"*) printf 'migrate-init\nhost\nsidecar\n'; exit 0 ;;
+      *" ps -q migrate-init"*|*" ps -a -q migrate-init"*) exit 0 ;;
+      *" ps -q "*|*" ps -a -q "*)
+        svc="${!#}"
+        # Without -a compose lists no stopped container.
+        case "$*" in
+          *" ps -q "*)
+            [ "$scenario" = state_exited ] && [ "$svc" != postgres ] && exit 0
+            [ "$scenario" = stopped_with_oneoff ] && [ "$svc" = host ] && exit 0
+            [ "$scenario" = only_oneoff ] && [ "$svc" = host ] && exit 0
+            [ "$scenario" = stopped_then_restarted ] && [ "$svc" = host ] && [ "$ups" = 0 ] && exit 0 ;;
+        esac
+        [ "$scenario" = no_container ] && [ "$svc" = host ] && exit 0
+        [ "$scenario" = new_container_restarted ] && [ "$svc" = host ] && [ "$ups" -ge 1 ] && svc=host-new
+        # With -a compose also lists the one-off containers of a service, here before its own.
+        case "$*" in
+          *" ps -a -q "*)
+            case "$scenario:$svc" in
+              only_oneoff:host) echo cid-oneoff-host; exit 0 ;;
+              oneoff_running:*|stopped_with_oneoff:host) echo "cid-oneoff-$svc" ;;
+            esac ;;
+        esac
+        echo "cid-$svc"; exit 0 ;;
+      *" config --services"*)
+        [ "$scenario" = no_services ] && exit 0
+        printf 'migrate-init\npostgres\nhost\nsidecar\n'
+        [ "$scenario" = services_fail ] && exit 1
+        exit 0 ;;
       *) exit 0 ;;
     esac ;;
 esac
@@ -80,6 +139,7 @@ exec "$(command -v timeout)" "\$@"
 STUB
 cat > "$BIN/sleep" <<'STUB'
 #!/usr/bin/env bash
+[ -n "${STUB_LOG_DIR:-}" ] && echo "$*" >> "$STUB_LOG_DIR/sleep.log"
 exit 0
 STUB
 cat > "$BIN/df" <<'STUB'
@@ -103,6 +163,14 @@ exit 0
 STUB
 cat > "$BIN/curl" <<'STUB'
 #!/usr/bin/env bash
+[ -n "${STUB_LOG_DIR:-}" ] && echo "$*" >> "$STUB_LOG_DIR/curl.log"
+[ "${STUB_NOW:-}" = healthz_curl_fails ] && exit 22
+exit 0
+STUB
+cat > "$BIN/nc" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$STUB_LOG_DIR/nc.log"
+[ "${STUB_NOW:-}" = port_closed ] && exit 1
 exit 0
 STUB
 chmod +x "$BIN"/*
@@ -179,8 +247,8 @@ case_healthz_curl_fails() { rollback_case healthz_curl_fails healthz_curl_fails;
 
 case_init_service_exited_is_ignored() {
   local n=init_service_exited_is_ignored; new_case $n
-  # `ps -q migrate-init` prints nothing in the stub: the gate must skip *-init services.
-  run_deploy NX_GATE_ATTEMPTS=1
+  # The stub lists no container for migrate-init, with or without -a: the gate must skip *-init services.
+  run_deploy NX_GATE_ATTEMPTS=1 NX_GATE_ROW=1
   [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
   pass $n
 }
@@ -276,6 +344,7 @@ case_trap_precedes_lib_sourcing() {
 
 case_ghcr_login_is_never_evaluated() {
   local n=ghcr_login_is_never_evaluated; new_case $n
+  # shellcheck disable=SC2016 # the file must hold the command substitutions as text
   printf 'GHCR_USER=ci\nGHCR_TOKEN=%s\n$(touch %s/pwned)\n`touch %s/pwned2`\n' "$SENTINEL" "$C" "$C" > "$C/.ghcr-login"
   run_deploy
   [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
@@ -390,7 +459,7 @@ case_production_without_backup_target_skips_backup() {
   DEPLOY_TARGET=production run_deploy
   [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
   if has 'pull db-backup|db-backup once|up -d.*backup' "$C/docker.log"; then fail $n "db-backup pulled/run"; return; fi
-  if grep 'profile backup' "$C/docker.log" | grep -qv 'profile backup rm -sf db-backup$'; then fail $n "backup profile enabled"; return; fi
+  if grep -qv 'profile backup rm -sf db-backup$' <<<"$(grep 'profile backup' "$C/docker.log")" && has 'profile backup' "$C/docker.log"; then fail $n "backup profile enabled"; return; fi
   pass $n
 }
 
@@ -399,7 +468,7 @@ case_staging_without_backup_target_skips_backup() {
   [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
   # Only the cleanup `rm -sf db-backup` may mention it: never pulled, run or started.
   if has 'pull db-backup|db-backup once|up -d.*backup' "$C/docker.log"; then fail $n "db-backup pulled/run"; return; fi
-  if grep 'profile backup' "$C/docker.log" | grep -qv 'profile backup rm -sf db-backup$'; then fail $n "backup profile enabled"; return; fi
+  if grep -qv 'profile backup rm -sf db-backup$' <<<"$(grep 'profile backup' "$C/docker.log")" && has 'profile backup' "$C/docker.log"; then fail $n "backup profile enabled"; return; fi
   pass $n
 }
 
@@ -598,12 +667,142 @@ case_job_limit_holds_backup_and_two_ups() {
   local n=job_limit_holds_backup_and_two_ups job backup up
   job="$(sed -n 's/^ *timeout-minutes: *\([0-9]*\).*/\1/p' "$SRC/../.github/workflows/deploy.yml")"
   backup="$(sed -n 's/.*&& timeout \([0-9]*\) .*/\1/p' "$SRC/remote-deploy.sh")"
+  # shellcheck disable=SC2016 # the pattern names the variable, it does not expand it
   up="$(sed -n 's/^up_timeout="${NX_DEPLOY_UP_TIMEOUT:-\([0-9]*\)}"$/\1/p' "$SRC/remote-deploy.sh")"
   [ -n "$job" ] && [ -n "$backup" ] && [ -n "$up" ] || { fail $n "limits not found (job=$job backup=$backup up=$up)"; return; }
-  # Five minutes for the pulls and the two health gates.
-  [ $((job * 60)) -ge $((backup + 2 * up + 300)) ] || { fail $n "job ${job}min cannot hold backup ${backup}s and 2 x ${up}s"; return; }
+  # Five minutes for the pulls, and two health gates of 30 probes 5 s apart.
+  [ $((job * 60)) -ge $((backup + 2 * up + 2 * 150 + 300)) ] || { fail $n "job ${job}min cannot hold backup ${backup}s and 2 x ${up}s"; return; }
   pass $n
 }
+
+# ---- prompt 594: the gate judges the release ----
+# probes: probes since the last `up -d`.
+probes() { cat "$C/probe.count" 2>/dev/null || echo 0; }
+kept_last_good() { [ "$(cat "$C/.env.previous")" = "NX_IMAGE_TAG='1.0.0'" ]; }
+
+case_old_restart_count_that_stands_still_passes() {
+  local n=old_restart_count_that_stands_still_passes; new_case $n; run_deploy STUB_OLD_RESTARTS=3
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  [ "$(probes)" = 6 ] || { fail $n "expected 6 probes in a row, got $(probes)"; return; }
+  [ "$(count '^5$' "$C/sleep.log")" = 5 ] || { fail $n "probes are not 5 seconds apart"; return; }
+  pass $n
+}
+
+case_old_restart_count_passes_in_rollback() {
+  local n=old_restart_count_passes_in_rollback; new_case $n
+  run_deploy STUB_OLD_RESTARTS=3 STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=6
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "no rollback" has 'Rolling back to 1\.0\.0' "$C/err" || return
+  if has 'also unhealthy|postgres:' "$C/err"; then fail $n "the old count failed a gate"; return; fi
+  pass $n
+}
+
+# postgres restarts during the failed deploy and then stands still: the rollback takes its own notes.
+case_rollback_takes_its_own_notes() {
+  local n=rollback_takes_its_own_notes; new_case $n
+  run_deploy STUB_SCENARIO=restarts_in_first_deploy NX_GATE_ATTEMPTS=6
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "reason" has '^postgres: state=running restarts since the deploy=2 health=healthy$' "$C/err" || return
+  if has 'also unhealthy' "$C/err"; then fail $n "rollback judged by the notes of the failed deploy"; return; fi
+  pass $n
+}
+
+# restart_fails <case> <scenario> <restarts since the deploy>
+restart_fails() {
+  local n="$1"; new_case "$n"; run_deploy STUB_SCENARIO="$2" NX_GATE_ATTEMPTS=8
+  [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return; }
+  check "$n" "reason" has "^host: state=running restarts since the deploy=$3 health=healthy$" "$C/err" || return
+  check "$n" "no rollback" has 'Rolling back to 1\.0\.0' "$C/err" || return
+  check "$n" ".env.previous" kept_last_good || return
+  pass "$n"
+}
+case_rising_count_fails() { restart_fails rising_count_fails restart_count_nonzero 3; }
+case_crash_at_third_probe_fails() { restart_fails crash_at_third_probe_fails crash_at_third_probe 1; }
+case_new_container_with_one_restart_fails() { restart_fails new_container_with_one_restart_fails new_container_restarted 1; }
+case_reset_count_is_all_new() { restart_fails reset_count_is_all_new count_reset 1; }
+case_stopped_container_counts_from_zero() { restart_fails stopped_container_counts_from_zero stopped_then_restarted 1; }
+
+case_dies_at_third_probe_rolls_back() {
+  local n=dies_at_third_probe_rolls_back; new_case $n
+  run_deploy STUB_SCENARIO=dies_at_third_probe NX_GATE_ATTEMPTS=8
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "reason" has '^host: state=restarting restarts since the deploy=0 health=healthy$' "$C/err" || return
+  check $n "no rollback" has 'Rolling back to 1\.0\.0' "$C/err" || return
+  check $n ".env.previous" kept_last_good || return
+  pass $n
+}
+
+case_slow_service_passes() {
+  local n=slow_service_passes; new_case $n; run_deploy STUB_SCENARIO=slow_start
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  # 12 probes of 5 seconds that fail, then the row of 6.
+  [ "$(probes)" = 18 ] || { fail $n "probes $(probes)"; return; }
+  pass $n
+}
+
+case_failed_probe_starts_the_row_again() {
+  local n=failed_probe_starts_the_row_again; new_case $n; run_deploy STUB_SCENARIO=fails_sixth_probe
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  [ "$(probes)" = 12 ] || { fail $n "probes $(probes)"; return; }
+  pass $n
+}
+
+case_row_is_settable_and_attempts_are_bounded() {
+  local n=row_is_settable_and_attempts_are_bounded; new_case $n; run_deploy NX_GATE_ROW=3
+  [ "$RC" = 0 ] && [ "$(probes)" = 3 ] || { fail $n "row of 3: exit $RC, probes $(probes)"; return; }
+  new_case ${n}_never; run_deploy STUB_SCENARIO=state_exited STUB_ROLLBACK_SCENARIO=state_exited
+  [ "$RC" = 1 ] && [ "$(probes)" = 30 ] || { fail $n "default limit: exit $RC, probes $(probes)"; return; }
+  pass $n
+}
+
+case_probe_asks_sidecar_and_opens_host_port() {
+  local n=probe_asks_sidecar_and_opens_host_port; new_case $n; run_deploy NX_GATE_ROW=1
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  check $n "network" has '^run --rm --network nx_default --entrypoint sh curlimages/curl' "$C/docker.log" || return
+  check $n "healthz" has ' http://sidecar:8080/healthz$' "$C/curl.log" || return
+  check $n "default port" has '^-z -w 5 host 57300$' "$C/nc.log" || return
+  new_case ${n}_invalid; printf 'NX_WS_PORT=70000\n' >> "$C/.env.fragment"; run_deploy NX_GATE_ROW=1
+  check $n "invalid port means the default" has '^-z -w 5 host 57300$' "$C/nc.log" || return
+  pass $n
+}
+
+# The port comes from the .env of the release that is judged: the new one, then the restored one.
+case_closed_host_port_fails() {
+  local n=closed_host_port_fails; new_case $n
+  printf 'NX_WS_PORT=6123\n' >> "$C/.env.fragment"
+  printf "NX_WS_PORT='7123'\n" >> "$C/.env.previous"
+  run_deploy STUB_SCENARIO=port_closed NX_GATE_ATTEMPTS=2
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "reason" has '^host: its port did not accept a connection$' "$C/err" || return
+  check $n "no rollback" has 'Rolling back to 1\.0\.0' "$C/err" || return
+  check $n "port of the release" has '^-z -w 5 host 6123$' "$C/nc.log" || return
+  check $n "port of the rollback" has '^-z -w 5 host 7123$' "$C/nc.log" || return
+  if has '6123|7123' "$C/out" || has '6123|7123' "$C/err"; then fail $n "a value of .env was printed"; return; fi
+  pass $n
+}
+
+# reason_case <case> <scenario> <line the output must have>
+reason_case() {
+  local n="$1"; new_case "$n"; run_deploy STUB_SCENARIO="$2" NX_GATE_ATTEMPTS=1
+  [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return; }
+  check "$n" "reason" has "$3" "$C/err" || return
+  pass "$n"
+}
+case_reason_exited() { reason_case reason_exited state_exited '^host: state=exited restarts since the deploy=0 health=healthy$'; }
+case_reason_unhealthy() { reason_case reason_unhealthy health_unhealthy '^sidecar: state=running restarts since the deploy=0 health=unhealthy$'; }
+case_reason_no_container() { reason_case reason_no_container no_container '^host: no container$'; }
+case_reason_healthz() { reason_case reason_healthz healthz_curl_fails '^sidecar: GET /healthz did not answer$'; }
+
+# A `compose run` container that is up during the deploy fails nothing.
+case_running_oneoff_container_passes() {
+  local n=running_oneoff_container_passes; new_case $n; run_deploy STUB_SCENARIO=oneoff_running NX_GATE_ATTEMPTS=6
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  pass $n
+}
+case_reason_stopped_beside_oneoff() { reason_case reason_stopped_beside_oneoff stopped_with_oneoff '^host: state=exited restarts since the deploy=0 health=healthy$'; }
+case_reason_only_oneoff() { reason_case reason_only_oneoff only_oneoff '^host: no container$'; }
+case_reason_services_fail() { reason_case reason_services_fail services_fail '^compose: the services of the project could not be listed$'; }
+case_reason_no_services() { reason_case reason_no_services no_services '^compose: the services of the project could not be listed$'; }
 
 for fn in $(compgen -A function | grep '^case_'); do "$fn"; done
 

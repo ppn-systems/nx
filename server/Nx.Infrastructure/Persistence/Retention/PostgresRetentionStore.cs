@@ -403,6 +403,25 @@ public sealed class PostgresRetentionStore : IRetentionStore
         }
     }
 
+    /// <inheritdoc />
+    public async Task<int> PurgeInvalidatedPushDevicesAsync(OrganizationId organizationId, DateTimeOffset invalidatedBefore, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(RetentionSql.PurgeInvalidatedPushDevices, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(invalidatedBefore.ToUniversalTime());
+            _ = cmd.Parameters.AddWithValue(limit);
+
+            int deleted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return deleted;
+        }
+    }
+
     private async Task<OrganizationDbSession> OpenAsync(OrganizationId organizationId, CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);

@@ -136,7 +136,7 @@ internal sealed class SessionResumeFlow
             return Failed(resumeGate);
         }
 
-        EffectivePermissionSet permissions = MemberPermissionResolver.ComposeEffectivePermissions(member, snapshot.Permissions, _timeProvider.GetUtcNow());
+        EffectivePermissionSet permissions = MemberPermissionComposer.Compose(member.OrganizationId, member.Role, member.Capabilities, snapshot.Permissions, _timeProvider.GetUtcNow());
 
         DateTimeOffset newIdleExpiresAt = session.ComputeClampedIdleExpiry(now, rules);
 

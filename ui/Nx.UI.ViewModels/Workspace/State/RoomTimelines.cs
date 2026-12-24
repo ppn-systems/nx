@@ -478,16 +478,36 @@ internal sealed class RoomTimelines(KeptMessages kept)
     }
 
     /// <summary>
-    /// Takes the result of a send. A message without an answer, or refused for a reason that can pass, is held
-    /// and comes back flagged. <see langword="null"/> when the server's copy is in the room already.
+    /// Takes a message as it is sent (<see cref="MessageDeliveryState.Sending"/>), then the result of that send. A
+    /// message being sent, without an answer, or refused for a reason that can pass, is held and comes back flagged.
+    /// <see langword="null"/> when the server's copy is in the room already.
     /// </summary>
     public ChatMessageItem? Settle(OutgoingMessage message, ChatMessageItem result, int disappearingSeconds)
     {
-        // A held message is never lost to a later refusal: its text and file stay until the member removes them.
+        if (result.DeliveryState == MessageDeliveryState.Sending)
+        {
+            return _kept.Begin(message, result, disappearingSeconds);
+        }
+
+        // The server's copy settled it already, and may say more by now than this answer.
+        (bool isFirst, bool hasArrived) = _kept.Answered(message.ClientMessageId);
+        if (hasArrived)
+        {
+            return null;
+        }
+
+        // A message held since an earlier attempt is never lost to a later refusal: its text and file stay until the
+        // member removes them. The first attempt's final refusal is shown and not held.
         bool keep = result.DeliveryState == MessageDeliveryState.NotConfirmed
-            || (result.DeliveryState == MessageDeliveryState.Failed && (result.IsRefusalTransient || _kept.Contains(message.ClientMessageId)));
+            || (result.DeliveryState == MessageDeliveryState.Failed
+                && (result.IsRefusalTransient || (!isFirst && _kept.Contains(message.ClientMessageId))));
         if (!keep)
         {
+            if (isFirst)
+            {
+                _kept.Drop(message.ClientMessageId);
+            }
+
             return result;
         }
 
@@ -640,7 +660,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
         // The server's row, or a final refusal, takes the place of the one held here.
         if (!message.IsKept && message.ClientMessageId != Guid.Empty)
         {
-            _kept.Drop(message.ClientMessageId);
+            _kept.Arrived(message.ClientMessageId);
         }
 
         message = this.Dated(roomId, message);
@@ -832,7 +852,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
             if (item.ClientMessageId != Guid.Empty && _kept.Contains(item.ClientMessageId))
             {
                 // The original of a kept message, further back than the newest page: it takes the row's place.
-                _kept.Drop(item.ClientMessageId);
+                _kept.Arrived(item.ClientMessageId);
                 _ = list.RemoveAll(m => m.IsKept && m.ClientMessageId == item.ClientMessageId);
                 added = true;
             }

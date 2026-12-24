@@ -30,6 +30,10 @@ internal sealed class ZaloConnectorOptions
     private const int SecretKeyLength = 32;
     private const int MaxCallTimeoutSeconds = 40;
 
+    // The sweep stamps served_at and the server calls an active account not served once the stamp is 5 minutes old, so the
+    // interval plus the duration of the sweep itself has to stay well under that.
+    private const int MaxSweepSeconds = 120;
+
     public required string ConnectionString { get; init; }
 
     public required byte[] SecretKey { get; init; }
@@ -93,7 +97,7 @@ internal sealed class ZaloConnectorOptions
             SecretKey = key,
             ChannelProxyKey = lookup(ProxyKeyVariable) is { Length: > 0 } proxyKey ? proxyKey : null,
             Environment = lookup("NX_ENVIRONMENT") is { Length: > 0 } environment ? environment : "production",
-            SweepInterval = TimeSpan.FromSeconds(reader.ReadInt("NX_ZALO_SWEEP_SECONDS", 30, 1)),
+            SweepInterval = TimeSpan.FromSeconds(reader.ReadRange("NX_ZALO_SWEEP_SECONDS", 30, 1, MaxSweepSeconds)),
             MaxAccounts = reader.ReadInt("NX_ZALO_MAX_ACCOUNTS", 50, 1),
             SendMinInterval = TimeSpan.FromMilliseconds(reader.ReadInt("NX_ZALO_SEND_MIN_INTERVAL_MS", 1500, 0)),
             CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),

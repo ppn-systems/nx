@@ -8,6 +8,7 @@ deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version> <staging|produ
 
 # Installed before anything else can fail (version check, cd, sourcing the lib, login): runs on every
 # exit path so the registry credential and the config fragment never stay on the host.
+# shellcheck disable=SC2329 # called by the trap
 cleanup() {
   local rc=$?
   rm -f -- "$deploy_path/.env.fragment" "$deploy_path/.ghcr-login"
@@ -58,6 +59,7 @@ printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdi
 
 # Backup configuration guard (same rules as the workflow step, again on the host). .env is sourced in a
 # subshell only (values are single-quoted by the upsert above); no value is ever printed.
+# shellcheck disable=SC1091 # .env exists on the host only
 ( set -a; . ./.env; TARGET="$target" sh ./backup/check-config.sh ) || { echo "Backup configuration is invalid; deploy aborted before any change." >&2; exit 1; }
 
 compose_base=(docker compose -f docker-compose.yml --env-file .env)
@@ -168,6 +170,7 @@ deploy_stack() {
   local rc=0
   compose pull || return 1
   stop_deselected_connectors || return 1
+  note_restarts
   timeout "$up_timeout" "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} up -d --remove-orphans || rc=$?
   if [ "$rc" -eq 124 ]; then
     echo "compose up did not finish within ${up_timeout}s (a one-shot -init service did not complete). Automatic rollback to an image older than the runtime-role change (prompt 46) is not supported: older images ignore NX_MIGRATE_ONLY." >&2
@@ -191,7 +194,7 @@ predeploy_backup() {
     return 1
   fi
   if [ -z "$(compose ps -q postgres 2>/dev/null || true)" ]; then
-    if docker volume ls -q | grep -Eq '(^|_)nx_postgres_data$'; then
+    if grep -Eq '(^|_)nx_postgres_data$' <<<"$(docker volume ls -q)"; then
       echo "The PostgreSQL volume exists but postgres is not running; refusing to deploy without a backup." >&2
       return 1
     fi
@@ -222,7 +225,7 @@ pre_deploy_checks() {
 
 pre_deploy_checks || exit 1
 
-if deploy_stack && gate; then
+if deploy_stack && gate "$(env_value NX_WS_PORT)"; then
   cp .env .env.previous
   prune_unused_images "$(rollback_tag_of .env)" "$(rollback_tag_of .env.previous)"
   echo "Deployed version $version: healthy."
@@ -238,7 +241,7 @@ if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
   echo "Rolling back to $previous" >&2
   cp .env.previous .env
   resolve_profiles
-  deploy_stack && gate || echo "Rollback to $previous is also unhealthy." >&2
+  deploy_stack && gate "$(env_value NX_WS_PORT)" || echo "Rollback to $previous is also unhealthy." >&2
 else
   echo "No previous tag to roll back to." >&2
 fi

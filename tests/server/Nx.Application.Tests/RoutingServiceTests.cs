@@ -330,6 +330,46 @@ public sealed class RoutingServiceTests
     }
 
     [Fact]
+    public async Task UnrepliedCap_WaitingGroups_DoNotKeepACustomerAway()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)], static s => s with { MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
+        _ = this.SeedGroup(s_a1);
+        _ = this.SeedGroup(s_a1);
+
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task LoadBalanced_WaitingGroups_WeighLessThanOneWaitingCustomer()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        _ = this.SeedAssigned(s_a1);
+        _ = this.SeedGroup(s_a2);
+        _ = this.SeedGroup(s_a2);
+
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ListAvailability_WaitingGroups_AreNotUnreplied()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        _ = this.SeedGroup(s_a1);
+        _ = this.SeedAssigned(s_a1);
+        _ = this.SeedGroup(s_a2);
+
+        AgentAvailabilityResult list = await service.ListAvailabilityAsync(AdminCtx).ConfigureAwait(true);
+
+        Assert.Equal(1, Assert.Single(list.Agents, r => r.MemberId == s_a1.Value).Unreplied);
+        Assert.Equal(0, Assert.Single(list.Agents, r => r.MemberId == s_a2.Value).Unreplied);
+        IReadOnlyList<AgentLoad> loads = await _routing.GetLoadsAsync(s_organization, [s_a2.Value]).ConfigureAwait(true);
+        Assert.Equal([new AgentLoad(s_a2.Value, 0)], loads);
+    }
+
+    [Fact]
     public async Task RoundRobin_IgnoresAnswerState_ForOrdering()
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
@@ -714,7 +754,15 @@ public sealed class RoutingServiceTests
     private Guid SeedAnswered(MemberId member)
         => this.Seed([member.Value], [], null);
 
-    private Guid Seed(IReadOnlyList<Guid> assignees, IReadOnlyList<Guid> previous, DateTimeOffset? waitingSince, ConversationState state = ConversationState.Open)
+    private Guid SeedGroup(MemberId member)
+        => this.Seed([member.Value], [], _time.GetUtcNow(), kind: ChannelConversationKind.Group);
+
+    private Guid Seed(
+        IReadOnlyList<Guid> assignees,
+        IReadOnlyList<Guid> previous,
+        DateTimeOffset? waitingSince,
+        ConversationState state = ConversationState.Open,
+        ChannelConversationKind kind = ChannelConversationKind.Direct)
     {
         Guid id = Guid.CreateVersion7();
         _store.SeedConversation(
@@ -726,6 +774,7 @@ public sealed class RoutingServiceTests
                 ContactId = Guid.CreateVersion7(),
                 ProviderThreadId = "thread-" + id.ToString("N"),
                 State = state,
+                Kind = kind,
                 AssigneeMemberIds = assignees,
                 PreviousAssigneeMemberIds = previous,
                 WaitingSince = waitingSince,

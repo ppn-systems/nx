@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -76,7 +77,7 @@ public sealed class SidebarMessageSearchViewModelTests
 
         public void Returns(string query, params ChatMessageItem[] hits)
             => _ = this.Session.SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(hits));
+                .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, hits)));
     }
 
     private static ConversationRoomItem Room(Guid id, string title, WorkspaceSection section)
@@ -150,7 +151,7 @@ public sealed class SidebarMessageSearchViewModelTests
     public async Task SetQuery_NewQueryWhileSearchInFlight_CancelsStaleCall_AndDiscardsItsResults()
     {
         Harness h = new();
-        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> first = new();
+        TaskCompletionSource<MessageSearchPage> first = new();
         CancellationToken firstToken = default;
         _ = h.Session.SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -170,7 +171,7 @@ public sealed class SidebarMessageSearchViewModelTests
         h.Time.Advance(SidebarMessageSearchViewModel.Debounce);
         await h.Vm.Settled.ConfigureAwait(true);
 
-        first.SetResult([Hit("báo cáo cũ", s_roomA)]);
+        first.SetResult(new MessageSearchPage(OpStatus.Ok, [Hit("báo cáo cũ", s_roomA)]));
         await firstRun.ConfigureAwait(true);
 
         SidebarMessageHitViewModel row = Assert.Single(h.Vm.Results);
@@ -285,7 +286,7 @@ public sealed class SidebarMessageSearchViewModelTests
     public async Task CustomerSection_EnteredWhileASearchRuns_CancelsItAndStopsSearching()
     {
         Harness h = new();
-        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> answer = new();
+        TaskCompletionSource<MessageSearchPage> answer = new();
         CancellationToken token = default;
         _ = h.Session.SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -301,7 +302,7 @@ public sealed class SidebarMessageSearchViewModelTests
         h.Section = WorkspaceSection.Omnichannel;
         h.Vm.SetQuery("báo cáo");
         Assert.True(token.IsCancellationRequested);
-        answer.SetResult([Hit("báo cáo", s_roomA)]);
+        answer.SetResult(new MessageSearchPage(OpStatus.Ok, [Hit("báo cáo", s_roomA)]));
         await run.ConfigureAwait(true);
 
         Assert.False(h.Vm.IsSearching);
