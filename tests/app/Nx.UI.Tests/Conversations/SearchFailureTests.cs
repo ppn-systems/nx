@@ -397,7 +397,7 @@ public sealed class SearchFailureTests
         => new() { RoomId = SessionHarness.Room, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" };
 
     private static MessageJumpCoordinator Jump(FakeActiveRoomContext context)
-        => new(context, _ => Task.CompletedTask, _ => true, (_, _) => Task.FromResult(false));
+        => new(context, _ => Task.CompletedTask, _ => true, (_, _) => Task.FromResult(OpStatus.Ok));
 
     private static SidebarMessageSearchViewModel Sidebar(IWorkspaceSession session, FakeTimeProvider time, Func<WorkspaceSection>? section = null)
         => new(

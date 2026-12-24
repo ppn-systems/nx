@@ -14,6 +14,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.State;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
@@ -35,6 +36,12 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     private readonly Func<WorkspaceSection> _activeSection;
     private CancellationTokenSource? _inFlight;
     private string _query = string.Empty;
+
+    // The last hit the server returned, shown or not: the next page follows it.
+    private MessageSearchCursor? _next;
+
+    // What left the member's view while the running request was out: its answer can predate that.
+    private List<MessageRemoval>? _missed;
 
     /// <summary>Creates the sidebar message search.</summary>
     public SidebarMessageSearchViewModel(
@@ -77,7 +84,11 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasNoResults { get; set; }
 
-    /// <summary>True when the latest search did not work: refused, failed or unanswered.</summary>
+    /// <summary>True when the last page was full, so another page may exist.</summary>
+    [ObservableProperty]
+    public partial bool CanLoadMore { get; set; }
+
+    /// <summary>True when the latest search or page load did not work: refused, failed or unanswered.</summary>
     [ObservableProperty]
     public partial bool HasFailed { get; set; }
 
@@ -89,15 +100,24 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial string Notice { get; set; } = string.Empty;
 
-    // Messages that ended since the search.
-    internal void Remove(IReadOnlySet<Guid> ended)
+    // Messages that left the member's view since the search.
+    internal void Remove(MessageRemoval removal)
     {
+        _missed?.Add(removal);
+        bool removed = false;
         for (int i = this.Results.Count - 1; i >= 0; i--)
         {
-            if (ended.Contains(this.Results[i].MessageId))
+            SidebarMessageHitViewModel hit = this.Results[i];
+            if (removal.Covers(hit.RoomId, hit.MessageId, hit.RoomSeq))
             {
                 this.Results.RemoveAt(i);
+                removed = true;
             }
+        }
+
+        if (removed && this.Results.Count == 0)
+        {
+            this.HasNoResults = !this.IsSearching && !this.HasFailed && !this.CanLoadMore;
         }
     }
 
@@ -125,6 +145,8 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         this.HasNoResults = false;
         this.HasFailed = false;
         this.Notice = string.Empty;
+        // The hits on screen answered the earlier query: there is no further page of the new one yet.
+        this.CanLoadMore = false;
 
         // The server searches internal messages only, so a customer section is not asked: "nothing found" would be untrue.
         this.IsNotSearched = section == WorkspaceSection.Omnichannel;
@@ -137,7 +159,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         }
 
         _query = query;
-        this.Start(Debounce);
+        this.Start(Debounce, before: null);
     }
 
     /// <summary>Clears the in-memory results and cancels any search; never touches local data.</summary>
@@ -153,24 +175,39 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     {
         this.CancelInFlight();
         this.HasFailed = false;
-        this.Start(TimeSpan.Zero);
+        // A further page that failed is asked for again; what is shown stays.
+        this.Start(TimeSpan.Zero, this.CanLoadMore ? _next : null);
     }
 
-    private void Start(TimeSpan delay)
+    [RelayCommand]
+    private void LoadMore()
+    {
+        if (!this.CanLoadMore || this.IsSearching || _next is not { } next)
+        {
+            return;
+        }
+
+        this.HasFailed = false;
+        this.Start(TimeSpan.Zero, next);
+    }
+
+    private void Start(TimeSpan delay, MessageSearchCursor? before)
     {
         this.IsSearching = true;
         CancellationTokenSource cts = new();
         _inFlight = cts;
-        this.Settled = this.RunAsync(_query, delay, cts);
+        this.Settled = this.RunAsync(_query, delay, before, cts);
     }
 
-    private async Task RunAsync(string query, TimeSpan delay, CancellationTokenSource cts)
+    private async Task RunAsync(string query, TimeSpan delay, MessageSearchCursor? before, CancellationTokenSource cts)
     {
+        List<MessageRemoval> missed = [];
         try
         {
             await Task.Delay(delay, _time, cts.Token).ConfigureAwait(true);
+            _missed = missed;
             MessageSearchPage page = await _session
-                .SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, PageSize, null, cts.Token)
+                .SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, PageSize, before, cts.Token)
                 .ConfigureAwait(true);
             if (cts.IsCancellationRequested)
             {
@@ -179,8 +216,13 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
 
             if (page.Status != OpStatus.Ok)
             {
-                // The hits on screen answered an earlier query.
-                this.Results.Clear();
+                // The hits on screen answered an earlier query, unless it was a further page of this one.
+                if (before is null)
+                {
+                    this.Results.Clear();
+                }
+
+                this.HasNoResults = false;
                 this.HasFailed = true;
                 return;
             }
@@ -193,7 +235,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
             {
                 ChatMessageItem hit = hits[i];
                 ConversationRoomItem? room = _findRoom(hit.RoomId);
-                if (room is null || room.Section != section)
+                if (room is null || room.Section != section || missed.Exists(r => r.Covers(hit.RoomId, hit.MessageId, hit.RoomSeq)))
                 {
                     continue;
                 }
@@ -209,8 +251,22 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
                     this.OnJump));
             }
 
-            this.Results.ReplaceAll(vms);
-            this.HasNoResults = vms.Count == 0;
+            if (before is null)
+            {
+                this.Results.ReplaceAll(vms);
+            }
+            else
+            {
+                foreach (SidebarMessageHitViewModel vm in vms)
+                {
+                    this.Results.Add(vm);
+                }
+            }
+
+            // From what the server returned: a page of which nothing is shown still leads to the next one.
+            _next = hits.Count > 0 ? new MessageSearchCursor(hits[^1].CreatedAtUtc, hits[^1].MessageId) : null;
+            this.CanLoadMore = hits.Count >= PageSize;
+            this.HasNoResults = this.Results.Count == 0 && !this.CanLoadMore;
         }
         catch (OperationCanceledException)
         {
@@ -222,6 +278,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
             {
                 this.IsSearching = false;
                 _inFlight = null;
+                _missed = null;
             }
 
             cts.Dispose();
@@ -232,14 +289,11 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
 
     private async Task JumpAsync(Guid roomId, Guid messageId, long roomSeq)
     {
-        bool found = await _jump.JumpAsync(roomId, messageId, roomSeq).ConfigureAwait(true);
-        if (found)
+        this.Notice = string.Empty;
+        string failure = await _jump.JumpAsync(roomId, messageId, roomSeq, _loc).ConfigureAwait(true);
+        if (failure.Length > 0)
         {
-            this.Notice = string.Empty;
-        }
-        else
-        {
-            this.Notice = _loc.Get("SearchMessageUnavailable");
+            this.Notice = failure;
         }
     }
 
@@ -258,6 +312,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         this.HasNoResults = false;
         this.HasFailed = false;
         this.IsNotSearched = false;
+        this.CanLoadMore = false;
         this.Notice = string.Empty;
         this.Settled = Task.CompletedTask;
     }

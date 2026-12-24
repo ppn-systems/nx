@@ -18,6 +18,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
+using Nx.UI.ViewModels.Workspace.State;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
@@ -48,6 +49,12 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     private readonly Func<IReadOnlyList<ConversationMemberItem>> _members;
     private CancellationTokenSource? _inFlight;
     private SearchRequest _last;
+
+    // The last hit the server returned, shown or not: the next page follows it.
+    private MessageSearchCursor? _next;
+
+    // What left the member's view while the running request was out: its answer can predate that.
+    private List<MessageRemoval>? _missed;
 
     /// <summary>Creates the search over the active-room context.</summary>
     public RoomInChatSearchViewModel(
@@ -83,14 +90,16 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     /// <summary>When the next shown hit ends; <see langword="null"/> when none can.</summary>
     internal DateTimeOffset? NextEnd => this.Results.Min(static hit => hit.ExpiresAtUtc);
 
-    // Messages that ended: by id, or by the end their own hit carries, held in the timeline or not.
-    internal void Remove(IReadOnlySet<Guid> ended)
+    // Messages that left the member's view, or that ended by the end their own hit carries, held in the timeline or not.
+    internal void Remove(MessageRemoval removal)
     {
+        _missed?.Add(removal);
         DateTimeOffset now = _time.GetUtcNow();
         bool removed = false;
         for (int i = this.Results.Count - 1; i >= 0; i--)
         {
-            if (ended.Contains(this.Results[i].MessageId) || this.Results[i].ExpiresAtUtc <= now)
+            RoomSearchHitViewModel hit = this.Results[i];
+            if (removal.Covers(hit.RoomId, hit.MessageId, hit.RoomSeq) || hit.ExpiresAtUtc <= now)
             {
                 this.Results.RemoveAt(i);
                 removed = true;
@@ -104,8 +113,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
 
         if (this.Results.Count == 0)
         {
-            this.CanLoadMore = false;
-            this.HasNoResults = !this.HasFailed;
+            this.HasNoResults = !this.IsSearching && !this.HasFailed && !this.CanLoadMore;
         }
 
         this.ResultsChanged?.Invoke();
@@ -140,7 +148,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
 
     /// <summary>True when <see cref="HintText"/> should be shown: before a search, or while a short text is left out.</summary>
     public bool ShowHint
-        => !this.IsSearching && (this.LeavesTextOut || (!this.HasFailed && !this.HasNoResults && this.Results.Count == 0));
+        => !this.IsSearching && (this.LeavesTextOut || (!this.HasFailed && !this.HasNoResults && !this.CanLoadMore && this.Results.Count == 0));
 
     /// <summary>What a search needs, or what it will leave out.</summary>
     public string HintText
@@ -213,6 +221,12 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         this.OnPropertyChanged(nameof(this.ShowHint));
     }
 
+    partial void OnCanLoadMoreChanged(bool value)
+    {
+        _ = value;
+        this.OnPropertyChanged(nameof(this.ShowHint));
+    }
+
     partial void OnQueryChanged(string value)
     {
         _ = value;
@@ -266,13 +280,12 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadMoreAsync()
     {
-        if (!this.CanLoadMore || this.IsSearching || this.Results.Count == 0)
+        if (!this.CanLoadMore || this.IsSearching || _next is not { } next)
         {
             return;
         }
 
-        RoomSearchHitViewModel last = this.Results[^1];
-        await this.RunAsync(_last, new MessageSearchCursor(last.CreatedAtUtc, last.MessageId), append: true).ConfigureAwait(true);
+        await this.RunAsync(_last, next, append: true).ConfigureAwait(true);
     }
 
     private static string NormalizeQuery(string? raw)
@@ -307,6 +320,8 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         _inFlight = cts;
         this.IsSearching = true;
         this.HasFailed = false;
+        List<MessageRemoval> missed = [];
+        _missed = missed;
         try
         {
             MessageSearchPage page = await _session
@@ -338,7 +353,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
             for (int i = 0; i < hits.Count; i++)
             {
                 ChatMessageItem hit = hits[i];
-                if (hit.ExpiresAtUtc <= now)
+                if (hit.ExpiresAtUtc <= now || missed.Exists(r => r.Covers(hit.RoomId, hit.MessageId, hit.RoomSeq)))
                 {
                     continue;
                 }
@@ -369,8 +384,9 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
                 this.Results.ReplaceAll(vms);
             }
 
+            _next = hits.Count > 0 ? new MessageSearchCursor(hits[^1].CreatedAtUtc, hits[^1].MessageId) : null;
             this.CanLoadMore = hits.Count >= PageSize;
-            this.HasNoResults = this.Results.Count == 0;
+            this.HasNoResults = this.Results.Count == 0 && !this.CanLoadMore;
             this.ResultsChanged?.Invoke();
         }
         catch (OperationCanceledException)
@@ -383,6 +399,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
             {
                 this.IsSearching = false;
                 _inFlight = null;
+                _missed = null;
             }
 
             cts.Dispose();
@@ -393,8 +410,12 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
 
     private async Task JumpAsync(Guid roomId, Guid messageId, long roomSeq)
     {
-        bool found = await _jump.JumpAsync(roomId, messageId, roomSeq).ConfigureAwait(true);
-        this.Notice = found ? string.Empty : _loc.Get("SearchMessageUnavailable");
+        this.Notice = string.Empty;
+        string failure = await _jump.JumpAsync(roomId, messageId, roomSeq, _loc).ConfigureAwait(true);
+        if (failure.Length > 0)
+        {
+            this.Notice = failure;
+        }
     }
 
     private void CancelInFlight()
@@ -414,6 +435,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         this.HasFailed = false;
         this.Notice = string.Empty;
         _last = default;
+        _next = null;
     }
 
     // What a search asked for, so that a further page asks for the same, whatever the controls say by then.

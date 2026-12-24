@@ -65,7 +65,7 @@ public sealed class SidebarMessageSearchViewModelTests
                     return Task.CompletedTask;
                 },
                 _ => this.HighlightResult,
-                (_, _) => Task.FromResult(false));
+                (_, _) => Task.FromResult(OpStatus.Ok));
             this.Vm = new SidebarMessageSearchViewModel(
                 this.Session,
                 new LocalizationService(),

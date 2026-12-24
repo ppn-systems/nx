@@ -820,6 +820,16 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <Button x:Name="SidebarSearchLoadMore"
+                                Command="{Binding ConversationList.MessageSearch.LoadMoreCommand}"
+                                IsVisible="{Binding ConversationList.MessageSearch.CanLoadMore}"
+                                Content="{Binding L.SearchLoadMore}"
+                                AutomationProperties.Name="{Binding L.SearchLoadMore}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Padding="8,7"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                Background="{DynamicResource Nx.Surface}" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

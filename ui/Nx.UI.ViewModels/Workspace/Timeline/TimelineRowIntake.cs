@@ -38,29 +38,35 @@ internal sealed class TimelineRowIntake(
     Action dropEnded,
     Func<Func<bool>> watchJump,
     Action leaveEnd,
-    Action<Guid, string>? onDueReminderCandidate)
+    Action<Guid, string>? onDueReminderCandidate,
+    Action<Guid, IReadOnlyList<ChatMessageItem>> removeRecalled)
 {
     // The window around a found message ends a little after it: history is "strictly before" a sequence.
     private const int WindowLookahead = 20;
     private const int WindowSize = 40;
 
     /// <summary>
-    /// Takes in the messages around a room sequence; false when nothing was loaded, the room is no longer open or a
-    /// newer jump started.
+    /// Takes in the messages around a room sequence and returns the server's status. An answer for a room that is no
+    /// longer open, or after a newer jump started, changes nothing.
     /// </summary>
-    internal async Task<bool> LoadMessageWindowAsync(Guid roomId, long roomSeq)
+    internal async Task<OpStatus> LoadMessageWindowAsync(Guid roomId, long roomSeq)
     {
         // An overseen room keeps its own audited read and asks for nothing more.
         if (cache.FindRoom(roomId) is { IsOverseeReadOnly: true })
         {
-            return false;
+            return OpStatus.Forbidden;
         }
 
         Func<bool> stays = watchJump();
         using RoomLoad load = cache.BeginLoad(roomId);
         long before = roomSeq + WindowLookahead;
         RoomHistoryPage page = await session.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
-        return page.Status == OpStatus.Ok && stays() && this.TakeWindow(load, page, before);
+        if (page.Status == OpStatus.Ok && stays())
+        {
+            _ = this.TakeWindow(load, page, before);
+        }
+
+        return page.Status;
     }
 
     /// <summary>
@@ -283,6 +289,12 @@ internal sealed class TimelineRowIntake(
         if (!loadFailed && !fromLocalStore)
         {
             photoViewer.PageLoaded(room.RoomId, loaded);
+        }
+
+        // A change of an old message is not always among the rows shown.
+        if (changes is not null)
+        {
+            removeRecalled(room.RoomId, changes);
         }
 
         // Rows above the reader can go: what they are reading stays where it is.

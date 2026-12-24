@@ -323,7 +323,8 @@ public sealed class DisappearingTimelineTests
         await search.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         Task loading = search.LoadMoreCommand.ExecuteAsync(null);
         await scene.AdvanceUntilAsync(61, () => search.Results.Count == 0).ConfigureAwait(true);
-        Assert.True(search.HasNoResults);
+        // More pages can be asked for, so nothing is said about what was found.
+        Assert.False(search.HasNoResults);
 
         next.SetResult(new MessageSearchPage(OpStatus.Fault, []));
         await loading.ConfigureAwait(true);

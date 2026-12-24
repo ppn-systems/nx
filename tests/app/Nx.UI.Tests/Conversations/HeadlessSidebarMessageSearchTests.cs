@@ -6,8 +6,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
@@ -101,6 +103,43 @@ public sealed class HeadlessSidebarMessageSearchTests
             Control results = view.GetVisualDescendants().OfType<Control>().First(c => c.Name == "SidebarSearchResults");
             Assert.False(results.IsVisible);
             Assert.Empty(vm.ConversationList.MessageSearch.Results);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task SidebarSearch_AFullPage_OffersTheNext_ByKeyboard_UnderItsName()
+    {
+        await RunAsync(async (vm, view, showcase, time) =>
+        {
+            Guid roomId = vm.Room.ActiveRoomId;
+            for (int i = 0; i < SidebarMessageSearchViewModel.PageSize + 2; i++)
+            {
+                time.Advance(TimeSpan.FromSeconds(1));
+                _ = showcase.SimulateIncomingMessage(roomId, "An", "báo cáo tuần " + i);
+            }
+
+            TextBox box = view.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "SearchInput");
+            box.Text = "bao cao tuan";
+            Pump();
+            time.Advance(SidebarMessageSearchViewModel.Debounce);
+            await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
+            Pump();
+            Button more = view.GetVisualDescendants().OfType<Button>().First(b => b.Name == "SidebarSearchLoadMore");
+            Assert.True(more.IsEffectivelyVisible);
+            Assert.Equal(vm.L.SearchLoadMore, AutomationProperties.GetName(more));
+            Assert.Equal(SidebarMessageSearchViewModel.PageSize, vm.ConversationList.MessageSearch.Results.Count);
+
+            Assert.True(more.Focus(NavigationMethod.Tab));
+            Window window = (Window)TopLevel.GetTopLevel(view)!;
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Pump();
+            time.Advance(TimeSpan.FromMilliseconds(1));
+            await vm.ConversationList.MessageSearch.Settled.ConfigureAwait(true);
+            Pump();
+
+            Assert.Equal(SidebarMessageSearchViewModel.PageSize + 2, vm.ConversationList.MessageSearch.Results.Count);
+            Assert.False(more.IsEffectivelyVisible);
         }).ConfigureAwait(true);
     }
 

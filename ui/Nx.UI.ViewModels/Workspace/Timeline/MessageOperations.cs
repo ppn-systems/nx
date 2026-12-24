@@ -11,6 +11,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
+using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -27,7 +28,8 @@ internal sealed class MessageOperations(
     RoomSharedMediaViewModel sharedMedia,
     TimelineRowIntake intake,
     Action<ConversationRoomItem> rebuild,
-    Action listInvalidated) : IDisposable
+    Action listInvalidated,
+    Action<MessageRemoval> removeFromSearches) : IDisposable
 {
     private bool _disposed;
 
@@ -250,6 +252,8 @@ internal sealed class MessageOperations(
         {
             return;
         }
+
+        removeFromSearches(new MessageRemoval(roomId, new HashSet<Guid> { messageId }));
 
         // Also when no rows of the room are held: an action of the viewer can still hold the picture.
         photoViewer.Withdraw(roomId, messageId);

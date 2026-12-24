@@ -24,6 +24,7 @@ using Nx.UI.ViewModels.Workspace.Refresh;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Sections;
 using Nx.UI.ViewModels.Workspace.SessionEvents;
+using Nx.UI.ViewModels.Workspace.State;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -226,7 +227,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageComposer.DialogSendRefused += this.ActionBanner.Show;
         this.MessageTimeline.QuoteReplyRequested += this.MessageComposer.StartQuoteReply;
         this.MessageTimeline.MessagesEnded += this.MessageComposer.BlankQuote;
-        this.MessageTimeline.MessagesEnded += (_, ended) => messageSearch.Remove(ended);
+        this.MessageTimeline.MessagesEnded += (_, ended) => messageSearch.Remove(new MessageRemoval(Guid.Empty, ended));
+        this.MessageTimeline.MessagesRemoved += messageSearch.Remove;
+        _cache.RoomList.Gone += roomId => this.MessageTimeline.RemoveFromSearches(new MessageRemoval(roomId, new HashSet<Guid>(), IsWholeRoom: true));
+        this.Room.HistoryCleared += room => this.MessageTimeline.RemoveFromSearches(new MessageRemoval(room.RoomId, new HashSet<Guid>(), room.LastSeq));
         this.CustomerInfo.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);
         this.CustomerInfo.ChannelOpened += roomId => _sections!.OpenCustomerChannelAsync(roomId);
         this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();

@@ -12,6 +12,7 @@ using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.State;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.SessionEvents;
@@ -114,6 +115,11 @@ internal sealed class RoomSessionEvents : IDisposable
             }
 
             _timeline.Intake.AppendOrReplaceMessage(message.RoomId, message);
+            // Also of a room that is not open or not loaded, and of the member's own recall: the server pushes it back.
+            if (message.IsRecalled)
+            {
+                _timeline.RemoveFromSearches(new MessageRemoval(message.RoomId, new HashSet<Guid> { message.MessageId }));
+            }
 
             if (message.IsDueReminder && message.RoomId == _room.ActiveRoomId)
             {
