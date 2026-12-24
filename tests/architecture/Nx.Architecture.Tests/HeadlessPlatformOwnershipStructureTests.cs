@@ -13,6 +13,9 @@ namespace Nx.Architecture.Tests;
 /// Nx.UI.Tests has exactly one sanctioned way to get an Avalonia platform: the shared headless session declared in
 /// <c>HeadlessCollection.cs</c>, used from classes in the "Headless" collection. Any other test class that touches an Avalonia
 /// static runs in parallel with that session's start and teardown, so this guard rejects every other construct structurally.
+/// The collection also runs alone: the session leaves Avalonia without a UI thread between resetting the dispatcher and
+/// setting the application up for a dispatch, and a test of another collection that creates an Avalonia object then, also
+/// indirectly through the code it tests, takes that place and makes the dispatch fail.
 /// </summary>
 public sealed partial class HeadlessPlatformOwnershipStructureTests
 {
@@ -33,7 +36,7 @@ public sealed partial class HeadlessPlatformOwnershipStructureTests
     [
         "class SharedHeadless" + "Session",
         "class HeadlessTest" + "App",
-        "[CollectionDefinition(\"Head" + "less\")]",
+        "[CollectionDefinition(\"Head" + "less\", DisableParallelization = true)]",
     ];
 
     private static readonly string[] s_xunitIntegration =
