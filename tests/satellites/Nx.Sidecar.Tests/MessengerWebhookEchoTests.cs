@@ -24,6 +24,8 @@ public sealed class MessengerWebhookEchoTests
     [Theory]
     [InlineData("26390203743090")]
     [InlineData("263902037430900")]
+    [InlineData("\"26390203743090\"")]
+    [InlineData("\"263902037430900\"")]
     public async Task PageInboxEcho_IsStagedAsAnAccountMessageInTheRecipientsThread(string appId)
     {
         MessengerWebhookResult result = await this.ProcessAsync(Echo(",\"app_id\":" + appId + ",\"reply_to\":{\"mid\":\"mid.quoted\"}", customer: false)).ConfigureAwait(true);
@@ -57,6 +59,11 @@ public sealed class MessengerWebhookEchoTests
     [InlineData(",\"app_id\":1234567890")]
     [InlineData("")]
     [InlineData(",\"app_id\":{\"id\":26390203743090}")]
+    [InlineData(",\"app_id\":\"1234567890\"")]
+    [InlineData(",\"app_id\":\"\"")]
+    [InlineData(",\"app_id\":\" 26390203743090\"")]
+    [InlineData(",\"app_id\":\"+26390203743090\"")]
+    [InlineData(",\"app_id\":\"99999999999999999999\"")]
     public async Task AnotherEcho_StagesNothing_AndTheCustomerMessageBesideItIsStaged(string extra)
     {
         MessengerWebhookResult result = await this.ProcessAsync(Echo(extra)).ConfigureAwait(true);

@@ -1270,7 +1270,7 @@
   <data name="Audit_Detail_maxDevices" xml:space="preserve"><value>Devices per person</value></data>
   <data name="Nav_Statistics" xml:space="preserve"><value>Statistics</value></data>
   <data name="Stats_Title" xml:space="preserve"><value>Customer-care statistics</value></data>
-  <data name="Stats_Help" xml:space="preserve"><value>Single customers only; group chats are not counted. A wait runs from the first unanswered message to the reply. A reply that later fails to be delivered is still counted. Replies sent from the phone or typed in the page's own inbox are in the totals but count for no member. Automatic replies and messages sent by other apps are not seen, so such a wait stays open. Figures are recorded from when this page became available and kept for 400 days.</value></data>
+  <data name="Stats_Help" xml:space="preserve"><value>Single customers only; group chats are not counted. A wait runs from the first unanswered message to the reply. A reply that later fails to be delivered is still counted. Replies sent from the phone or typed in the page's own inbox are in the totals but count for no member. On a Facebook Page, automatic replies and messages sent by other apps are not seen, so such a wait stays open. Figures are recorded from when this page became available and kept for 400 days.</value></data>
   <data name="Stats_NoRight" xml:space="preserve"><value>You may not see the statistics. Ask an administrator for the permission “See customer-care statistics”.</value></data>
   <data name="Stats_Period" xml:space="preserve"><value>Period</value></data>
   <data name="Stats_Period_Today" xml:space="preserve"><value>Today</value></data>

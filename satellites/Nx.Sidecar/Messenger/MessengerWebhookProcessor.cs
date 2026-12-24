@@ -273,9 +273,14 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
         return new MessengerWebhookResult(staged, duplicate, skipped, unknownPage, false);
     }
 
-    // Read as a raw element, so that an app_id of another JSON type skips its item instead of making the body unreadable.
+    // Meta's reference shows app_id as a number in its examples and types it as a string, so a number and a string of digits are
+    // both accepted. It is read as a raw element: any other type or text skips its item instead of making the body unreadable.
     private static bool IsFromPageInbox(JsonElement appId)
-        => appId.ValueKind == JsonValueKind.Number
-            && appId.TryGetInt64(out long value)
-            && value is PageInboxAppId or PageInboxHandoverAppId;
+    {
+        long value = 0;
+        bool read = appId.ValueKind == JsonValueKind.Number
+            ? appId.TryGetInt64(out value)
+            : appId.ValueKind == JsonValueKind.String && long.TryParse(appId.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out value);
+        return read && value is PageInboxAppId or PageInboxHandoverAppId;
+    }
 }
