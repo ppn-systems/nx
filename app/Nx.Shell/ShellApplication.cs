@@ -151,14 +151,14 @@ public sealed class ShellApplication : Application
                 Content = _rootView,
             };
             desktop.MainWindow = _mainWindow;
-            DesktopShell desktopShell = DesktopShell.Attach(
+            _ = DesktopShell.Attach(
                 this,
                 _mainWindow,
                 _shellViewModel,
+                desktop,
                 hasTray: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
                 this.TryGetFeature<IActivatableLifetime>(),
                 DesktopHost.Instance);
-            desktop.Exit += (_, _) => desktopShell.Dispose();
             _mainWindow.Opened += (_, _) => ContentProtectionHost.Reapply();
             AppForegroundBinder.BindWindow(_mainWindow, this.SetAppInFront);
             if (!ContentProtectionHost.IsInstalled)

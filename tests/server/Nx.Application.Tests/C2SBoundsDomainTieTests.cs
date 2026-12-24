@@ -73,7 +73,8 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("RegisterPushDevice.Token", RegisterPushDevice.MaxToken, Private(typeof(PushDeviceService), "MaxTokenLength"), false);
         rows.Add("RegisterPushDevice.AppId", RegisterPushDevice.MaxAppId, Private(typeof(PushDeviceService), "MaxAppIdLength"), false);
         rows.Add("ResetMemberPassword.NewPassword", ResetMemberPassword.MaxNewPassword, IdentityValidationPolicy.MaxPasswordLength, false);
-        rows.Add("SetOrganizationUnitMembers.MemberIds", SetOrganizationUnitMembers.MaxMemberIds, OrganizationUnitRules.MaxAssignedMembers, false);
+        rows.Add("SetOrganizationUnitMembers.AddMemberIds", SetOrganizationUnitMembers.MaxAddMemberIds, OrganizationUnitRules.MaxAssignedMembers, false);
+        rows.Add("SetOrganizationUnitMembers.RemoveMemberIds", SetOrganizationUnitMembers.MaxRemoveMemberIds, OrganizationUnitRules.MaxAssignedMembers, false);
         rows.Add("SignInWithPassword.OrganizationSlug", SignInWithPassword.MaxOrganizationSlug, IdentityValidationPolicy.MaxSlugLength, false);
         rows.Add("SignInWithPassword.Email", SignInWithPassword.MaxEmail, IdentityValidationPolicy.MaxEmailLength, false);
         rows.Add("SignInWithPassword.Password", SignInWithPassword.MaxPassword, IdentityValidationPolicy.MaxPasswordLength, false);

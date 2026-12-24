@@ -74,7 +74,22 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 - Không bao giờ chạy `docker compose down -v` trên stack `nx`.
 - Sao lưu: `docker run --rm -v nx_nx_host_identity:/src:ro -v "$PWD":/out alpine tar -C /src -czf /out/nx-host-identity.tgz .` rồi mã hóa trước khi lưu.
 - Mất khóa = mọi client phải tin cậy lại và phải cập nhật `ADMIN_SERVER_PUBLIC_KEY` (nếu có ghim sẵn).
-- `remote-deploy.sh` giới hạn `compose up` bằng `NX_DEPLOY_UP_TIMEOUT` (mặc định 300 giây) và báo lỗi rõ ràng thay vì treo.
+- `remote-deploy.sh` giới hạn `compose up` (gồm cả migration) ở 900 giây và báo lỗi rõ ràng thay vì treo; job `deploy.yml` có giới hạn 50 phút. Khi hết giới hạn, script dừng container `migrate-init` rồi mới rollback: migration đang chạy bị hủy và transaction của nó được rollback, các script đã xong trước đó vẫn giữ nguyên. Nếu trong 60 giây không dừng được container thì script không rollback. Trước khi rollback, script in 50 dòng cuối của log `migrate-init` vào output của lần deploy (dòng log đó nêu tên script đang chạy hoặc đang lỗi).
+- `NX_DEPLOY_UP_TIMEOUT` (giây) chỉ đặt được trong shell trên server khi chạy `remote-deploy.sh` bằng tay. `deploy.yml` không truyền biến này (đặt trong GitHub environment không có tác dụng) và script không đọc nó từ `.env`. Dùng khi một migration cần hơn 900 giây: trong thư mục deploy (đã có file của đúng phiên bản do lần deploy trước tải lên), tạo lại hai file mà mỗi lần chạy đều xóa (lần deploy lỗi đã khôi phục `.env` cũ: nếu bản mới cần biến cấu hình mới thì thêm cả chúng vào `.env.fragment`), rồi chạy. Đọc token trước bằng lệnh sau, chạy riêng một mình (token không hiện ra và không vào lịch sử shell):
+
+  ```bash
+  read -rs GHCR_TOKEN   # token có quyền read:packages
+  ```
+
+  Sau đó:
+
+  ```bash
+  umask 077
+  printf 'NX_IMAGE_TAG=<version>\n' > .env.fragment
+  printf 'GHCR_USER=<user>\nGHCR_TOKEN=%s\n' "$GHCR_TOKEN" > .ghcr-login
+  unset GHCR_TOKEN
+  NX_DEPLOY_UP_TIMEOUT=3600 bash remote-deploy.sh "$PWD" <version> <staging|production>
+  ```
 
 ## Rollback
 

@@ -37,10 +37,14 @@ public interface IOrganizationUnitService
         Guid unitId,
         CancellationToken ct = default);
 
-    /// <summary>Replaces the assigned member set of a unit (idempotent).</summary>
-    Task<(OpStatus Status, int Added, int Removed)> SetUnitMembersAsync(
+    /// <summary>
+    /// Assigns <paramref name="addMemberIds"/> and unassigns <paramref name="removeMemberIds"/> (idempotent); the counts are
+    /// of what really changed. An id in both lists is <see cref="OpStatus.Invalid"/>.
+    /// </summary>
+    Task<(OpStatus Status, int Added, int Removed)> ChangeUnitMembersAsync(
         RequestContext context,
         Guid unitId,
-        IReadOnlyList<MemberId> memberIds,
+        IReadOnlyList<MemberId> addMemberIds,
+        IReadOnlyList<MemberId> removeMemberIds,
         CancellationToken ct = default);
 }

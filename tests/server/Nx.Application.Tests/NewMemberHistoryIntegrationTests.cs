@@ -142,7 +142,7 @@ public sealed class NewMemberHistoryIntegrationTests : IAsyncLifetime
             PostgresOrganizationUnitStore units = new(_db.Runtime);
             OrganizationUnitMutationOutcome unit = await units.CreateUnitAsync(organization, owner, OrganizationUnitKind.Class, "10A1", _db.Now).ConfigureAwait(false);
             (room, unitId) = (unit.RoomId, unit.UnitId);
-            _ = await units.SetUnitMembersAsync(organization, owner, unitId, [owner], _db.Now).ConfigureAwait(false);
+            _ = await units.ChangeUnitMembersAsync(organization, owner, unitId, [owner], [], _db.Now).ConfigureAwait(false);
         }
         else
         {
@@ -188,7 +188,7 @@ public sealed class NewMemberHistoryIntegrationTests : IAsyncLifetime
             case Way.UnitGroup:
             default:
                 PostgresOrganizationUnitStore units = new(_db.Runtime);
-                _ = await units.SetUnitMembersAsync(s.Organization, s.Owner, s.UnitId, [s.Owner, s.Newcomer], _db.Now).ConfigureAwait(false);
+                _ = await units.ChangeUnitMembersAsync(s.Organization, s.Owner, s.UnitId, [s.Owner, s.Newcomer], [], _db.Now).ConfigureAwait(false);
                 break;
         }
     }

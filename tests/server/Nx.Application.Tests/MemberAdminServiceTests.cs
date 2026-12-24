@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
@@ -146,6 +147,33 @@ public sealed class MemberAdminServiceTests
         // An identical second request changes nothing and writes no further audit row.
         Assert.Equal(OpStatus.Ok, await f.Service.UpdateAsync(f.Owner, target, "Franklin Secret", "frank@admin.vn").ConfigureAwait(true));
         _ = Assert.Single(await f.AuditsAsync(AuditAction.MemberUpdatedByAdmin).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Update_AnEmptyField_LeavesTheStoredValue_AndTheAuditNamesTheOtherOnly()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        MemberId target = await f.AddMemberAsync("typo@admin.vn", "Frank", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await f.Service.UpdateAsync(f.Owner, target, string.Empty, "right@admin.vn").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await f.Service.UpdateAsync(f.Owner, target, "Franklin", string.Empty).ConfigureAwait(true));
+
+        MemberRecord stored = (await f.Store.GetMemberAsync(f.Owner.OrganizationId, target).ConfigureAwait(true))!;
+        Assert.Equal(("Franklin", "right@admin.vn"), (stored.DisplayName, stored.EmailNormalized));
+        IReadOnlyList<AuditLogListItem> audits = await f.AuditsAsync(AuditAction.MemberUpdatedByAdmin).ConfigureAwait(true);
+        Assert.Equal(
+            ["{\"fields\":[\"displayName\"]}", "{\"fields\":[\"email\"]}"],
+            audits.Select(a => a.Entry.DetailJson!).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Update_BothFieldsEmpty_IsInvalid()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        MemberId target = await f.AddMemberAsync("frank@admin.vn", "Frank", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, await f.Service.UpdateAsync(f.Owner, target, string.Empty, string.Empty).ConfigureAwait(true));
+        Assert.Empty(await f.AuditsAsync(AuditAction.MemberUpdatedByAdmin).ConfigureAwait(true));
     }
 
     [Fact]

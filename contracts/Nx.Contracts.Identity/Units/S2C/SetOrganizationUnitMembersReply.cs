@@ -21,11 +21,11 @@ public sealed partial class SetOrganizationUnitMembersReply : PacketBase<SetOrga
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Members newly assigned.</summary>
+    /// <summary>Members this command newly assigned.</summary>
     [SerializeOrder(1)]
     public int Added { get; set; }
 
-    /// <summary>Members unassigned.</summary>
+    /// <summary>Members this command unassigned.</summary>
     [SerializeOrder(2)]
     public int Removed { get; set; }
 }

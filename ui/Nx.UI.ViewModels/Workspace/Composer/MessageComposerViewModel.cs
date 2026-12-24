@@ -59,7 +59,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         _preferences = preferences;
         _draftStore = draftStore;
         _omnichannel = omnichannel;
-        this.Drafts = new ComposerDrafts(this, session, room, preferences, draftStore, () => this.ListInvalidated?.Invoke());
+        this.Drafts = new ComposerDrafts(this, session, room, preferences, draftStore, () => this.ListInvalidated?.Invoke(), time);
         _sender = new ComposerSender(
             this,
             session,
@@ -347,7 +347,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public bool HasComposerContent
         => !string.IsNullOrWhiteSpace(this.ComposerText) || !string.IsNullOrWhiteSpace(this.ComposerPreeditText) || this.Attachments.HasPendingAttachment;
 
-    private string ComposerTextWithPreedit
+    /// <summary>What the composer will hold once the IME composition is committed. Reading it writes nothing.</summary>
+    internal string ComposerTextWithPreedit
     {
         get
         {
@@ -500,6 +501,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public void Dispose()
     {
         _sender.Close();
+        this.Drafts.Dispose();
         _draftStore.ClearAll();
         this.Attachments.Close();
         this.Autocomplete.Dispose();
@@ -606,6 +608,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             case nameof(WorkspaceNavigationViewModel.IsCompactLayout):
                 this.Panels.NotifyLayoutChanged();
+                break;
+            // The app may be ended from here on without a further word.
+            case nameof(WorkspaceNavigationViewModel.IsInView) when !_navigation.IsInView:
+            case nameof(WorkspaceNavigationViewModel.IsMobileConversationOpen) when !_navigation.IsMobileConversationOpen:
+                this.Drafts.SaveActive();
                 break;
             default:
                 break;
@@ -751,12 +758,21 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     {
         _ = value;
         this.NotifyPlaceholderNoticeChanged();
+        // A note that is lost here must not come back as a reply to the customer.
+        this.Drafts.StoreSoon();
+    }
+
+    partial void OnActiveQuoteReplyChanged(QuoteReplyPreview? value)
+    {
+        _ = value;
+        this.Drafts.StoreSoon();
     }
 
     partial void OnComposerPreeditTextChanged(string value)
     {
         _ = value;
         this.CloseToolPanelWhenComposing();
+        this.Drafts.StoreSoon();
     }
 
     // The compact row drops the "more" button once there is content, so its panel closes with it. The sticker
@@ -774,6 +790,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.CloseToolPanelWhenComposing();
         this.Autocomplete.OnTextChanged(value, this.ComposerCaretIndex);
         this.UpdateTypingState();
+        this.Drafts.StoreSoon();
         this.ClipboardLink.OnTextChanged(value);
         _placeholderStoppedSend = false;
         this.NotifyPlaceholderNoticeChanged();

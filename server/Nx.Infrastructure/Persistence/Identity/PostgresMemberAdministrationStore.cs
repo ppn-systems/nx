@@ -106,39 +106,61 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
     public async Task<MemberMutationOutcome> UpdateMemberIdentityAsync(
         OrganizationId organizationId,
         MemberId memberId,
-        string displayName,
-        string emailNormalized,
-        AuditLogEntry auditEntry,
+        string? displayName,
+        string? emailNormalized,
+        Func<bool, bool, AuditLogEntry> auditFor,
         CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
-        ArgumentException.ThrowIfNullOrWhiteSpace(emailNormalized);
-        ArgumentNullException.ThrowIfNull(auditEntry);
+        ArgumentNullException.ThrowIfNull(auditFor);
 
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            MemberStatus? current = await ReadLockedStatusAsync(db, organizationId, memberId, ct).ConfigureAwait(false);
-            if (current is null)
+            string storedName;
+            string storedEmail;
             {
-                return MemberMutationOutcome.Of(MemberMutationStatus.NotFound);
+                using NpgsqlCommand read = new(MemberSql.LockMemberIdentity, db.Connection, db.Transaction);
+                _ = read.Parameters.AddWithValue(organizationId.Value);
+                _ = read.Parameters.AddWithValue(memberId.Value);
+                NpgsqlDataReader reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return MemberMutationOutcome.Of(MemberMutationStatus.NotFound);
+                    }
+
+                    storedName = reader.GetString(0);
+                    // An erased member keeps no email.
+                    storedEmail = await reader.IsDBNullAsync(1, ct).ConfigureAwait(false) ? string.Empty : reader.GetString(1);
+                }
+            }
+
+            bool nameChanges = displayName is not null && !string.Equals(storedName, displayName, StringComparison.Ordinal);
+            bool emailChanges = emailNormalized is not null && !string.Equals(storedEmail, emailNormalized, StringComparison.Ordinal);
+            if (!nameChanges && !emailChanges)
+            {
+                return MemberMutationOutcome.Of(MemberMutationStatus.Unchanged);
             }
 
             try
             {
-                using NpgsqlCommand cmd = new(MemberSql.UpdateMemberIdentity, db.Connection, db.Transaction);
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(memberId.Value);
-                _ = cmd.Parameters.AddWithValue(displayName);
-                _ = cmd.Parameters.AddWithValue(emailNormalized);
-                _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                if (nameChanges)
+                {
+                    await WriteColumnAsync(db, MemberSql.UpdateMemberDisplayName, organizationId, memberId, displayName!, ct).ConfigureAwait(false);
+                }
+
+                if (emailChanges)
+                {
+                    await WriteColumnAsync(db, MemberSql.UpdateMemberEmail, organizationId, memberId, emailNormalized!, ct).ConfigureAwait(false);
+                }
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
             {
                 return MemberMutationOutcome.Of(MemberMutationStatus.Conflict);
             }
 
-            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
+            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditFor(nameChanges, emailChanges), ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
             return MemberMutationOutcome.Of(MemberMutationStatus.Applied);
         }
@@ -181,6 +203,21 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
             await db.CommitAsync(ct).ConfigureAwait(false);
             return new MemberMutationOutcome(MemberMutationStatus.Applied, revoked);
         }
+    }
+
+    private static async Task WriteColumnAsync(
+        OrganizationDbSession db,
+        string sql,
+        OrganizationId organizationId,
+        MemberId memberId,
+        string value,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(sql, db.Connection, db.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(memberId.Value);
+        _ = cmd.Parameters.AddWithValue(value);
+        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static async Task<MemberStatus?> ReadLockedStatusAsync(

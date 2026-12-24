@@ -76,12 +76,17 @@ public interface IOrganizationUnitStore
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 
-    /// <summary>Replaces the assigned member set of a unit and reconciles the managed room's membership in the same transaction.</summary>
-    Task<OrganizationUnitMutationOutcome> SetUnitMembersAsync(
+    /// <summary>
+    /// Assigns and unassigns the given members and reconciles the managed room's membership in the same transaction, under the
+    /// unit's row lock. Returns <see cref="OpStatus.Invalid"/>, changing nothing, when an added member cannot be assigned or the
+    /// unit would hold more than <c>OrganizationUnitRules.MaxAssignedMembers</c> afterwards.
+    /// </summary>
+    Task<OrganizationUnitMutationOutcome> ChangeUnitMembersAsync(
         OrganizationId organizationId,
         MemberId actorId,
         Guid unitId,
-        IReadOnlyList<MemberId> desiredMemberIds,
+        IReadOnlyList<MemberId> addMemberIds,
+        IReadOnlyList<MemberId> removeMemberIds,
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 

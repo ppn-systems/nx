@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -50,6 +52,67 @@ public sealed class DesktopShellHeadlessTests
     public void OnlyAMembersClose_Hides(WindowCloseReason reason, bool programmatic, bool preference, bool tray, bool hides)
         => Assert.Equal(hides, DesktopShell.HidesOnClose(reason, programmatic, preference, tray));
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheEndOfTheApp_WaitsForTheDraftToBeStored(bool storeAnswers)
+        => _ = await SharedHeadlessSession.Instance.Dispatch<bool>(
+            async () =>
+            {
+                ConversationRoomItem room = _account.AddRoom("Nhóm");
+                ConcurrentDictionary<Guid, string> disk = new();
+
+                // As the local store: one write at a time, in the order of the calls.
+                Task tail = Task.CompletedTask;
+                async Task StoreAfterAsync(Task previous, Guid roomId, string text)
+                {
+                    await previous.ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMilliseconds(400)).ConfigureAwait(false);
+                    disk[roomId] = text;
+                }
+
+                _ = _account.Session.SaveDraftAsync(Arg.Any<Guid>(), Arg.Any<RoomDraftState?>(), Arg.Any<CancellationToken>())
+                    .Returns(call =>
+                    {
+                        Guid roomId = call.ArgAt<Guid>(0);
+                        string text = call.ArgAt<RoomDraftState?>(1)?.Text ?? string.Empty;
+
+                        // A slow disk, or one that never answers.
+                        return storeAnswers
+                            ? tail = StoreAfterAsync(tail, roomId, text)
+                            : new TaskCompletionSource().Task;
+                    });
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, startInWorkspace: false);
+                await using (shell.ConfigureAwait(true))
+                {
+                    await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+                    await shell.ActiveWorkspace!.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+                    shell.ActiveWorkspace.MessageComposer.ComposerText = "đang viết dở";
+                    Window window = Open();
+                    IClassicDesktopStyleApplicationLifetime lifetime = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
+                    using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, lifetime, hasTray: true, activatable: null, instance: null);
+
+                    Stopwatch waited = Stopwatch.StartNew();
+                    lifetime.Exit += Raise.EventWith(new ControlledApplicationLifetimeExitEventArgs(0));
+                    waited.Stop();
+
+                    if (storeAnswers)
+                    {
+                        Assert.Equal("đang viết dở", disk[room.RoomId]);
+                    }
+                    else
+                    {
+                        Assert.InRange(waited.Elapsed, TimeSpan.FromSeconds(1.9), TimeSpan.FromSeconds(30));
+                    }
+
+                    Assert.Empty(TrayIcon.GetIcons(Application.Current!)!);
+                    window.Close();
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
     [Fact]
     public Task TheTray_ShowsUnread_AndFollowsReadingSignOutAndLanguage()
         => RunAsync(async () =>
@@ -61,7 +124,7 @@ public sealed class DesktopShellHeadlessTests
                 await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
                 shell.SetAppInFront(false);
                 Window window = Open();
-                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, hasTray: true, activatable: null, instance: null);
+                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, Substitute.For<IClassicDesktopStyleApplicationLifetime>(), hasTray: true, activatable: null, instance: null);
                 TrayIcon tray = desktop.Tray!;
                 Assert.Same(tray, Assert.Single(TrayIcon.GetIcons(Application.Current!)!));
                 Assert.True(shell.Settings.HasTray);
@@ -135,7 +198,7 @@ public sealed class DesktopShellHeadlessTests
                 Window window = Open();
                 bool closed = false;
                 window.Closed += (_, _) => closed = true;
-                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, hasTray: true, activatable: null, instance: null);
+                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, Substitute.For<IClassicDesktopStyleApplicationLifetime>(), hasTray: true, activatable: null, instance: null);
                 shell.Settings.CloseToTray = true;
                 shell.ActiveWorkspace!.MessageTimeline.PhotoViewer.IsOpen = true;
 
@@ -163,7 +226,7 @@ public sealed class DesktopShellHeadlessTests
             await using (shell.ConfigureAwait(true))
             {
                 Window window = Open();
-                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, hasTray: true, activatable: null, instance: null);
+                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, Substitute.For<IClassicDesktopStyleApplicationLifetime>(), hasTray: true, activatable: null, instance: null);
                 shell.Settings.CloseToTray = preference;
 
                 Assert.Equal(!closes, CloseAsTheSystemDoes(window, reason));
@@ -192,7 +255,7 @@ public sealed class DesktopShellHeadlessTests
                 {
                     await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
                     Window window = Open();
-                    using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, hasTray: true, activatable, instance);
+                    using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, Substitute.For<IClassicDesktopStyleApplicationLifetime>(), hasTray: true, activatable, instance);
                     shell.SetAppInFront(false);
                     _account.Receive(room, _time.GetUtcNow());
                     window.WindowState = WindowState.Maximized;
@@ -239,7 +302,7 @@ public sealed class DesktopShellHeadlessTests
             await using (shell.ConfigureAwait(true))
             {
                 Window window = Open();
-                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, hasTray: false, activatable: null, instance: null);
+                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, Substitute.For<IClassicDesktopStyleApplicationLifetime>(), hasTray: false, activatable: null, instance: null);
                 shell.Settings.CloseToTray = true;
 
                 Assert.Null(desktop.Tray);

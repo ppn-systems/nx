@@ -4,6 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -54,7 +55,10 @@ public sealed class MemberEditDialog
         this.Draft = new MemberEditDraft();
     }
 
-    /// <summary>Saves name and email; a duplicate email shows "Email đã được dùng".</summary>
+    /// <summary>
+    /// Sends only what was changed in the dialog, so that a list loaded earlier does not write an old value back; a duplicate
+    /// email shows "Email đã được dùng".
+    /// </summary>
     public async Task<bool> SubmitAsync(CancellationToken ct = default)
     {
         MemberRow? target = this.Target;
@@ -65,6 +69,22 @@ public sealed class MemberEditDialog
 
         string name = this.Draft.DisplayName.Trim();
         string email = this.Draft.Email.Trim();
+
+        // An empty field means "leave it" on the wire, so a field the administrator cleared is refused here.
+        if ((name.Length == 0 && target.DisplayName.Length > 0) || (email.Length == 0 && target.Email.Length > 0))
+        {
+            this.ErrorKey = ScreenErrors.ForStatus(OpStatus.Invalid);
+            return false;
+        }
+
+        string changedName = string.Equals(name, target.DisplayName, StringComparison.Ordinal) ? string.Empty : name;
+        string changedEmail = string.Equals(email, target.Email, StringComparison.Ordinal) ? string.Empty : email;
+        if (changedName.Length == 0 && changedEmail.Length == 0)
+        {
+            this.Close();
+            return true;
+        }
+
         if (!_gate.IsAvailable(_members))
         {
             return false;
@@ -72,7 +92,7 @@ public sealed class MemberEditDialog
 
         this.ErrorKey = null;
         MemberDialogOutcome outcome = await _gate
-            .SendAsync(_members, c => c.UpdateMemberByAdminAsync(target.MemberId, name, email, ct), "MemberAdmin_Error_EmailInUse", ct)
+            .SendAsync(_members, c => c.UpdateMemberByAdminAsync(target.MemberId, changedName, changedEmail, ct), "MemberAdmin_Error_EmailInUse", ct)
             .ConfigureAwait(false);
         this.ErrorKey = outcome.ErrorKey;
         if (!outcome.Succeeded)

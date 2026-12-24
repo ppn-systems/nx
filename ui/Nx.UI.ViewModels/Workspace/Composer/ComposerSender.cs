@@ -35,6 +35,9 @@ internal sealed class ComposerSender
     private readonly Action _sendCompleted;
     private readonly LocalizationService _loc;
     private readonly RoomSendOrder _order = new();
+
+    // What the list showed for a room at the last press at which this device held no message of it.
+    private readonly Dictionary<Guid, ConversationRoomItem> _previews = [];
     private readonly TakenRooms _taken;
     private bool _closed;
 
@@ -141,6 +144,7 @@ internal sealed class ComposerSender
         _composer.Autocomplete.Clear();
 
         int forgetCount = _drafts.ForgetCount(room.RoomId);
+        this.RememberPreview(room);
         TakenRooms.Since since = _taken.Now(room.RoomId);
         for (int i = 0; i < messages.Count; i++)
         {
@@ -170,7 +174,7 @@ internal sealed class ComposerSender
 
                 if (!_closed && held is null && !isNote && !this.IsTakenAway(message, since) && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.Count == 0 ? [] : queued.GetRange(i, queued.Count - i)))
                 {
-                    this.Withdraw(room, messages.GetRange(i, messages.Count - i), sent);
+                    this.Withdraw(room.RoomId, messages.GetRange(i, messages.Count - i), sent);
                     break;
                 }
 
@@ -204,6 +208,7 @@ internal sealed class ComposerSender
 
         OutgoingMessage message = new(room.RoomId, Guid.CreateVersion7(), body.Trim()) { IsInternalNote = isNote };
         int forgetCount = _drafts.ForgetCount(room.RoomId);
+        this.RememberPreview(room);
         TakenRooms.Since since = _taken.Now(room.RoomId);
         this.ShowSending(message);
         if (_room.ActiveRoomId == roomId)
@@ -347,16 +352,27 @@ internal sealed class ComposerSender
         }
     }
 
+    private void RememberPreview(ConversationRoomItem room)
+    {
+        if (!_cache.HasKept(room.RoomId))
+        {
+            _previews[room.RoomId] = room;
+        }
+    }
+
     // Takes out the rows of messages that stored nothing and are back in the composer, with their copies on this
-    // device. The list shows again what it showed before them.
-    private void Withdraw(ConversationRoomItem before, List<OutgoingMessage> messages, ChatMessageItem refusal)
+    // device. The list shows again what the room holds: its newest row, or what it showed before anything unsent.
+    private void Withdraw(Guid roomId, List<OutgoingMessage> messages, ChatMessageItem refusal)
     {
         for (int i = 0; i < messages.Count; i++)
         {
-            _ = _cache.RemoveMessageLocal(before.RoomId, messages[i].ClientMessageId, _loc);
+            _ = _cache.RemoveMessageLocal(roomId, messages[i].ClientMessageId, _loc);
         }
 
-        if (_cache.FindRoom(before.RoomId) is { } now && now.LastSeq == before.LastSeq && !_cache.HasKept(before.RoomId))
+        if (_previews.TryGetValue(roomId, out ConversationRoomItem? before)
+            && _cache.FindRoom(roomId) is { } now
+            && now.LastSeq == before.LastSeq
+            && !_cache.HasKept(roomId))
         {
             _cache.UpdateRoom(now with
             {
@@ -370,7 +386,7 @@ internal sealed class ComposerSender
             });
         }
 
-        _messageSent(before.RoomId, refusal with { IsWithdrawn = true });
+        _messageSent(roomId, refusal with { IsWithdrawn = true });
     }
 
     // A reply refused as too late was never stored, so what the agent wrote goes back into the composer instead of the

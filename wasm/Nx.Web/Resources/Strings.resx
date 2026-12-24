@@ -767,6 +767,7 @@
   <data name="Units_Error_NameRequired" xml:space="preserve"><value>Vui lòng nhập tên nhóm.</value></data>
   <data name="Units_Error_NameInUse" xml:space="preserve"><value>Tên nhóm đã tồn tại.</value></data>
   <data name="Units_Error_TooManyMembers" xml:space="preserve"><value>Số thành viên vượt quá giới hạn.</value></data>
+  <data name="Units_Error_TooManyChanges" xml:space="preserve"><value>Thay đổi quá nhiều trong một lần lưu. Hãy lưu từng phần.</value></data>
   <data name="UnitKind_Class" xml:space="preserve"><value>Lớp</value></data>
   <data name="UnitKind_Campus" xml:space="preserve"><value>Cơ sở</value></data>
   <data name="UnitKind_Team" xml:space="preserve"><value>Đội nhóm</value></data>
@@ -779,6 +780,8 @@
   <data name="UnitMembers_AddButton" xml:space="preserve"><value>Thêm</value></data>
   <data name="UnitMembers_Remove" xml:space="preserve"><value>Bỏ</value></data>
   <data name="UnitMembers_Saved" xml:space="preserve"><value>Đã lưu: thêm {0}, bỏ {1}.</value></data>
+  <data name="UnitMembers_Unnamed" xml:space="preserve"><value>Thành viên chưa đọc được tên</value></data>
+  <data name="UnitMembers_LoadNames" xml:space="preserve"><value>Đọc thêm tên</value></data>
   <data name="Toast_UnitDeleted" xml:space="preserve"><value>Đã xóa nhóm.</value></data>
   <data name="Toast_UnitMembersSaved" xml:space="preserve"><value>Đã lưu thành viên nhóm.</value></data>
   <data name="Audit_Name_31" xml:space="preserve"><value>Đã tạo nhóm tổ chức</value></data>

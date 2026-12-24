@@ -35,7 +35,7 @@ jobs:
   deploy:
     name: Deploy ${{ inputs.target }} ${{ inputs.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     environment: ${{ inputs.target }}
     env:
       VERSION: ${{ inputs.version }}

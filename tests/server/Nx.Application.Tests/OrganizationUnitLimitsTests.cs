@@ -12,5 +12,5 @@ public sealed class OrganizationUnitLimitsTests
 {
     [Fact]
     public void WireCap_EqualsDomainCap()
-        => Assert.Equal(OrganizationUnitRules.MaxAssignedMembers, SetOrganizationUnitMembers.MaxMemberIds);
+        => Assert.Equal(OrganizationUnitRules.MaxAssignedMembers, SetOrganizationUnitMembers.MaxChangedMemberIds);
 }

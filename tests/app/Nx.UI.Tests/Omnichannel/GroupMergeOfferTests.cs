@@ -73,6 +73,7 @@ public sealed class GroupMergeOfferTests
 
                 Assert.False(vm.CustomerInfo.CanMergeCustomer);
                 Assert.False(vm.CustomerInfo.OmnichannelMerge.IsOpen);
+                Assert.False(vm.CustomerInfo.CustomerChannels.ShowLinkHint);
             }
 
             await vm.SelectRoomAsync(s_direct).ConfigureAwait(true);
