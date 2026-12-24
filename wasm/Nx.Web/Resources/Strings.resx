@@ -72,6 +72,7 @@
   <data name="ChangePassword_Submit" xml:space="preserve"><value>Đổi mật khẩu</value></data>
   <data name="ChangePassword_Error_Mismatch" xml:space="preserve"><value>Mật khẩu nhập lại không khớp.</value></data>
   <data name="ChangePassword_Error_Conflict" xml:space="preserve"><value>Chưa lưu được mật khẩu vì tài khoản vừa thay đổi. Vui lòng đăng nhập lại.</value></data>
+  <data name="ChangePassword_Error_Same" xml:space="preserve"><value>Mật khẩu mới không được trùng với mật khẩu tạm thời.</value></data>
   <data name="Error_Network" xml:space="preserve"><value>Mất kết nối hoặc máy chủ không phản hồi.</value></data>
   <data name="Error_Unauthorized" xml:space="preserve"><value>Phiên đăng nhập không còn hiệu lực.</value></data>
   <data name="Error_Forbidden" xml:space="preserve"><value>Bạn không có quyền thực hiện thao tác này.</value></data>

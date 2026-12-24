@@ -156,7 +156,7 @@ public sealed class IdentityHandlers
                 reply.Failure = outcome.Failure;
                 reply.SessionToken = outcome.SessionToken;
                 reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.OrganizationName, outcome.OrganizationLogoObjectId, bound.Permissions ?? EffectivePermissionSet.Empty);
-                reply.MustChangePassword = outcome.MustChangePassword;
+                reply.MustChangePassword = bound.MustChangePassword;
                 reply.HomeNodeWebSocketUrl = outcome.HomeWebSocketUrl;
                 await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
             }
@@ -270,6 +270,7 @@ public sealed class IdentityHandlers
                 reply.Failure = outcome.Failure;
                 reply.RotatedSessionToken = rotatedToken;
                 reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.OrganizationName, outcome.OrganizationLogoObjectId, bound.Permissions ?? EffectivePermissionSet.Empty);
+                reply.MustChangePassword = bound.MustChangePassword;
                 await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
             }
             catch
@@ -376,11 +377,14 @@ public sealed class IdentityHandlers
             return BindResult.Refused(check);
         }
 
+        // A connection that has to change the password joins nothing; the change joins it.
+        bool held = principal.MustChangePassword && !check.PasswordChanged;
+
         await _realtimeGroups
             .JoinAuthenticatedGroupsAsync(connection.ConnectionId, principal.OrganizationId, principal.MemberId, ct)
             .ConfigureAwait(false);
 
-        if (_roomBinder is not null && _registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
+        if (!held && _roomBinder is not null && _registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await _roomBinder.BindConnectionRoomsAsync(rc, ct).ConfigureAwait(false);
         }
@@ -393,7 +397,13 @@ public sealed class IdentityHandlers
             return BindResult.Refused(check);
         }
 
-        return new BindResult { Permissions = check.Permissions ?? principal.Permissions };
+        // Read back: the password can be changed while the joins run.
+        return new BindResult
+        {
+            Permissions = check.Permissions ?? principal.Permissions,
+            MustChangePassword = _registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? current)
+                && current is { MustChangePassword: true },
+        };
     }
 
     // What became of a bind: the permissions the connection holds, or why it holds none.
@@ -408,6 +418,8 @@ public sealed class IdentityHandlers
         public SessionRevokeReason Reason { get; init; }
 
         public bool Unjudged { get; init; }
+
+        public bool MustChangePassword { get; init; }
 
         public static BindResult Refused(AuthenticationCheck check)
             => new()
@@ -428,7 +440,8 @@ public sealed class IdentityHandlers
             outcome.Role,
             outcome.Capabilities,
             outcome.Permissions,
-            outcome.RevocationEpoch);
+            outcome.RevocationEpoch,
+            outcome.MustChangePassword);
 
     private static AuthenticatedPrincipal PrincipalOf(AuthenticateSessionOutcome outcome)
         => new(
@@ -439,7 +452,8 @@ public sealed class IdentityHandlers
             outcome.Role,
             outcome.Capabilities,
             outcome.Permissions,
-            outcome.RevocationEpoch);
+            outcome.RevocationEpoch,
+            outcome.MustChangePassword);
 
     private static SignInWithPasswordCommand BuildPasswordSignInCommand(ulong connectionId, SignInWithPassword packet)
         => new()

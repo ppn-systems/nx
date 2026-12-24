@@ -39,7 +39,7 @@ internal static class HandlerRegistration
         if (identityServices is not null && realtimePublisher is not null)
         {
             _ = builder.MapHandlers(() => new IdentityHandlers(identityServices.Sessions, registry, realtimePublisher, services.Chat?.RoomBinder));
-            _ = builder.MapHandlers(() => new MemberAccountHandlers(identityServices.Members, registry));
+            _ = builder.MapHandlers(() => new MemberAccountHandlers(identityServices.Members, registry, realtimePublisher, services.Chat?.RoomBinder));
         }
 
         if (services.PushDevices is { } pushDeviceService)

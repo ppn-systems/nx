@@ -127,6 +127,7 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
         {
             OrganizationName = organizationName,
             OrganizationLogoObjectId = organizationLogoObjectId,
+            MustChangePassword = reply.MustChangePassword,
         };
     }
 

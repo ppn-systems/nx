@@ -37,6 +37,7 @@ internal enum RealtimeOperation
     RoomTyping, RoomReadReceipt,
     OrganizationProfileChanged,
     AnnouncementsChanged,
+    PasswordGateReleased,
 }
 
 /// <summary>

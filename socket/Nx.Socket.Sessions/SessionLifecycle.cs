@@ -42,6 +42,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
     // This session as the server knows it, and its own latest entry, whatever the vault holds by now.
     private Guid _deviceSessionId;
     private SessionVaultEntry? _current;
+    private volatile bool _mustChangePassword;
     private readonly IDisposable _revokedSubscription;
 
     private volatile SessionState _state = SessionState.SignedOut;
@@ -86,6 +87,12 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
     /// <summary>Gets the authenticated principal, or <see langword="null"/> when signed out.</summary>
     public SessionPrincipal? Principal => _principal;
+
+    /// <summary>
+    /// Gets whether the member must change the password: from the sign-in or the stored session, then from each resume
+    /// reply, until <see cref="PasswordChangedAsync"/>.
+    /// </summary>
+    public bool MustChangePassword => _mustChangePassword;
 
     /// <summary>Raised only when <see cref="State"/> changes.</summary>
     public event Action<SessionState>? StateChanged;
@@ -181,6 +188,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     DeviceSessionId = reply.DeviceSessionId,
                     OrganizationName = reply.OrganizationName,
                     OrganizationLogoObjectId = reply.OrganizationLogoObjectId,
+                    MustChangePassword = reply.MustChangePassword,
                 };
                 _current = entry;
                 SessionVaultEntry? superseded = null;
@@ -203,6 +211,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             }
 
             _key = key;
+            _mustChangePassword = reply.MustChangePassword;
             signedIn = ToPrincipal(reply);
             _principal = signedIn;
             _state = SessionState.Connected;
@@ -233,6 +242,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             _key = entry.Key;
             this.BeginSession(entry.Token, entry.DeviceSessionId);
             _current = entry;
+            _mustChangePassword = entry.MustChangePassword;
             _state = SessionState.Reconnecting;
             _ = Interlocked.Exchange(ref _ended, 0);
             this.PublishState();
@@ -351,6 +361,35 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     _pending = changed;
                     await this.TryPersistPendingAsync(ct).ConfigureAwait(false);
                 }
+            }
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Records that the server accepted a new password, so that the stored session no longer asks for one. Does nothing
+    /// when signed out.
+    /// </summary>
+    public async Task PasswordChangedAsync(CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_state == SessionState.SignedOut || _signedOutByMember)
+            {
+                return;
+            }
+
+            _mustChangePassword = false;
+            if (_current is { MustChangePassword: true } current)
+            {
+                SessionVaultEntry changed = current with { MustChangePassword = false };
+                _current = changed;
+                _pending = changed;
+                await this.TryPersistPendingAsync(ct).ConfigureAwait(false);
             }
         }
         finally
@@ -693,8 +732,10 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     _deviceSessionId = reply.DeviceSessionId;
                 }
 
-                SessionVaultEntry authenticated = WithOrganization(entry, reply.OrganizationName, reply.OrganizationLogoObjectId);
-                bool organizationChanged = authenticated != entry;
+                _mustChangePassword = reply.MustChangePassword;
+                SessionVaultEntry named = WithOrganization(entry, reply.OrganizationName, reply.OrganizationLogoObjectId);
+                SessionVaultEntry authenticated = named with { MustChangePassword = reply.MustChangePassword };
+                bool storedFieldsChanged = authenticated != entry;
                 _current = authenticated with { DeviceSessionId = reply.DeviceSessionId };
                 if (!string.IsNullOrEmpty(reply.SessionToken))
                 {
@@ -714,8 +755,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
                 }
                 else
                 {
-                    // The overlap branch keeps the token; a name or logo that changed meanwhile is still stored.
-                    _pending = organizationChanged ? _current : null;
+                    // The overlap branch keeps the token; a name, logo or password flag that changed meanwhile is still stored.
+                    _pending = storedFieldsChanged ? _current : null;
                     await this.TryPersistPendingAsync(ct).ConfigureAwait(false);
                 }
 

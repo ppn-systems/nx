@@ -32,6 +32,11 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
         _onChangePasswordRequested = onChangePasswordRequested;
     }
 
+    /// <summary>
+    /// Refuses the current password as the new one, and says so: a temporary password has to be replaced.
+    /// </summary>
+    public bool RefusesCurrentPassword { get; init; }
+
     /// <summary>Current password input in the Change Password card.</summary>
     [ObservableProperty]
     public partial string CurrentPasswordInput { get; set; } = string.Empty;
@@ -98,6 +103,14 @@ public sealed partial class PasswordChangeViewModel : ObservableObject
         {
             this.IsPasswordChangeSucceeded = false;
             this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMismatchError");
+            return;
+        }
+
+        if (this.RefusesCurrentPassword
+            && string.Equals(this.NewPasswordInput, this.CurrentPasswordInput, StringComparison.Ordinal))
+        {
+            this.IsPasswordChangeSucceeded = false;
+            this.PasswordChangeFeedback = _loc.Get("RequiredPasswordSameError");
             return;
         }
 

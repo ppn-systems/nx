@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
@@ -49,6 +51,27 @@ public sealed class SessionChangedDuringJoinTests
         Assert.False(_kit.Registry.TryGetPrincipal(connection.Id, out _));
         Assert.Contains(SessionRevokedEvent.StaticOpCode, connection.OpCodes);
         Assert.Contains("session revoked", connection.Disconnects);
+    }
+
+    [Fact]
+    public async Task PasswordChangedWhileTheSignInRuns_LeavesTheConnectionReleasedAndInItsRooms()
+    {
+        TestConnection connection = this.Anonymous(_kit);
+        IIdentitySessionService service = this.Service(
+            () => _ = _kit.Registry.ReleasePasswordGate(_organization, _member),
+            mustChangePassword: true);
+        IConnectionRoomBinder roomBinder = Substitute.For<IConnectionRoomBinder>();
+        bool? repliedMustChange = null;
+
+        (OpStatus status, _) = await this.SignInAsync(
+            _kit, connection, service, Substitute.For<IRealtimeGroupManager>(), roomBinder: roomBinder, replied: r => repliedMustChange = r.MustChangePassword);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.False(repliedMustChange);
+        Assert.True(_kit.Registry.TryGetPrincipal(connection.Id, out AuthenticatedPrincipal? principal));
+        Assert.False(principal!.MustChangePassword);
+        Assert.Contains(connection.Connection, _kit.Registry.FindConnectionsByMember(_organization, _member));
+        await roomBinder.Received(1).BindConnectionRoomsAsync(Arg.Any<RequestContext>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -130,7 +153,7 @@ public sealed class SessionChangedDuringJoinTests
         return connection;
     }
 
-    private IIdentitySessionService Service(Action afterCommit)
+    private IIdentitySessionService Service(Action afterCommit, bool mustChangePassword = false)
     {
         IIdentitySessionService service = Substitute.For<IIdentitySessionService>();
         _ = service.SignInWithPasswordAsync(Arg.Any<SignInWithPasswordCommand>(), Arg.Any<CancellationToken>())
@@ -146,6 +169,7 @@ public sealed class SessionChangedDuringJoinTests
                     MemberId = _member,
                     DeviceSessionId = _session,
                     Permissions = RealtimeTestKit.Permissions(_organization),
+                    MustChangePassword = mustChangePassword,
                 };
             });
         return service;
@@ -156,7 +180,9 @@ public sealed class SessionChangedDuringJoinTests
         TestConnection connection,
         IIdentitySessionService service,
         IRealtimeGroupManager groups,
-        bool replyThrows = false)
+        bool replyThrows = false,
+        IConnectionRoomBinder? roomBinder = null,
+        Action<SignInWithPasswordReply>? replied = null)
     {
         (OpStatus Status, string Token) reply = default;
         IPacketSender sender = Substitute.For<IPacketSender>();
@@ -170,6 +196,7 @@ public sealed class SessionChangedDuringJoinTests
 
             SignInWithPasswordReply sent = (SignInWithPasswordReply)call.Arg<IPacket>();
             reply = (sent.Status, sent.SessionToken);
+            replied?.Invoke(sent);
             return ValueTask.CompletedTask;
         });
 #pragma warning restore CA2012
@@ -179,7 +206,7 @@ public sealed class SessionChangedDuringJoinTests
         _ = context.Connection.Returns(connection.Connection);
         _ = context.Sender.Returns(sender);
 
-        await new IdentityHandlers(service, kit.Registry, groups).HandleSignInWithPasswordAsync(context).ConfigureAwait(false);
+        await new IdentityHandlers(service, kit.Registry, groups, roomBinder).HandleSignInWithPasswordAsync(context).ConfigureAwait(false);
         return reply;
     }
 

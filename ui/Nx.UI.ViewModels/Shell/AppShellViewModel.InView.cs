@@ -24,7 +24,8 @@ public sealed partial class AppShellViewModel
             && !this.IsWorkspaceLocked
             && !this.IsShowingChooseServer
             && !this.Settings.IsOpen
-            && !this.PrivacyNotice.IsBlocking;
+            && !this.PrivacyNotice.IsBlocking
+            && !this.RequiredPassword.IsBlocking;
         foreach (WorkspaceViewModel workspace in _scopes.Values)
         {
             workspace.Navigation.IsInView = uncovered && ReferenceEquals(workspace, this.ActiveWorkspace);
@@ -45,6 +46,14 @@ public sealed partial class AppShellViewModel
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SettingsViewModel.IsOpen))
+        {
+            this.TellWhoIsInView();
+        }
+    }
+
+    private void OnRequiredPasswordChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RequiredPasswordViewModel.IsBlocking))
         {
             this.TellWhoIsInView();
         }

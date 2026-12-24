@@ -101,6 +101,39 @@ public sealed class InViewShellTests
         }
     }
 
+    [Fact]
+    public async Task APushUnderThePasswordScreenOfAnotherAccount_IsUnread_AndReportedWhenTheScreenGoes()
+    {
+        Guid organization = Guid.CreateVersion7();
+        IWorkspaceSession held = Session("fedcba9876543210");
+        ServerAccountDescriptor heldAccount = held.Account with { OrganizationId = organization };
+        _ = held.Account.Returns(heldAccount);
+        _ = held.IsPasswordChangeRequired.Returns(true);
+        IServerConnectionGateway gateway = Substitute.For<IServerConnectionGateway, ISessionRestoreGateway>();
+        _ = ((ISessionRestoreGateway)gateway).RestoreSessionAsync(organization, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IWorkspaceSession?>(held));
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
+            new SynchronousUIDispatcher(), _time, startInWorkspace: false, connectionGateway: gateway);
+        await using (shell.ConfigureAwait(true))
+        {
+            IWorkspaceSession session = Session("0123456789abcdef");
+            await shell.AttachSessionAsync(session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+
+            await shell.OpenPushTargetAsync(new RoomPushTarget(organization, Guid.CreateVersion7())).ConfigureAwait(true);
+            Assert.True(shell.RequiredPassword.IsBlocking);
+            Push(session, 2);
+
+            Assert.Equal(1, workspace.ConversationList.Conversations.Single(c => c.RoomId == s_room).UnreadCount);
+            _ = await session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            ((ISessionConnectionWorkspaceSession)held).SessionEnded += Raise.Event<Action>();
+
+            Assert.False(shell.RequiredPassword.IsBlocking);
+            _ = await session.Received(1).MarkReadAsync(s_room, 2, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -146,7 +179,8 @@ public sealed class InViewShellTests
     private static IWorkspaceSession Session(string scopeKey)
     {
         IWorkspaceSession session = NotifyLevelWorkspaceHarness.CreateSession(
-            [NotifyLevelWorkspaceHarness.Room(s_room, ConversationKind.PrivateChannel, NotifyLevel.All)]);
+            [NotifyLevelWorkspaceHarness.Room(s_room, ConversationKind.PrivateChannel, NotifyLevel.All)],
+            Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>());
         ServerAccountDescriptor account = session.Account with { ScopeKey = scopeKey };
         _ = session.Account.Returns(account);
         return session;

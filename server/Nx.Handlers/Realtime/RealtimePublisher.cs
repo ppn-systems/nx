@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
+using Nx.Abstractions.Chat;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
@@ -137,6 +138,9 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         SessionRevokeReason reason,
         CancellationToken ct = default)
         => _sessions.DisconnectMemberAsync(organizationId, memberId, reason, ct);
+
+    public Task ReleasePasswordGateAsync(OrganizationId organizationId, MemberId memberId, IConnectionRoomBinder? roomBinder)
+        => _sessions.ReleasePasswordGateAsync(organizationId, memberId, roomBinder);
 
     public Task NotifyMemberPermissionsChangedAsync(
         OrganizationId organizationId,

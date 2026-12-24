@@ -482,6 +482,16 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         return this.BuildShowcaseDirectory().FirstOrDefault(m => m.MemberId == memberId);
     }
 
+    /// <inheritdoc />
+    public bool IsPasswordChangeRequired => false;
+
+    /// <inheritdoc />
+    public event Action? PasswordChangeRequirementEnded
+    {
+        add { }
+        remove { }
+    }
+
     /// <summary>True if the most recent showcase password change requested revoking other sessions.</summary>
     public bool LastPasswordChangeRevokedOthers { get; private set; }
 

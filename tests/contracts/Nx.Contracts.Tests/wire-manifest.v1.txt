@@ -1,5 +1,5 @@
 0x1004 Nx.Contracts.Identity.Sessions.C2S.AuthenticateSession | 0:SessionToken:String | 1:DeviceId:Guid
-0x1005 Nx.Contracts.Identity.Sessions.S2C.AuthenticateSessionReply | 0:Status:OpStatus | 1:Failure:IdentityAuthFailure | 2:RotatedSessionToken:String | 3:Principal:SessionPrincipalWire
+0x1005 Nx.Contracts.Identity.Sessions.S2C.AuthenticateSessionReply | 0:Status:OpStatus | 1:Failure:IdentityAuthFailure | 2:RotatedSessionToken:String | 3:Principal:SessionPrincipalWire | 4:MustChangePassword:Boolean
 0x1006 Nx.Contracts.Identity.Sessions.C2S.SignOutSession | 0:AllDevices:Boolean
 0x1008 Nx.Contracts.Identity.Sessions.C2S.RevokeDeviceSession | 0:TargetMemberId:Guid | 1:TargetDeviceSessionId:Guid
 0x100A Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword | 0:OrganizationSlug:String | 1:Email:String | 2:Password:String | 3:DeviceId:Guid | 4:DeviceName:String

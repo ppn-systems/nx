@@ -211,6 +211,15 @@ public sealed class StandaloneAuthAndRbacTests
         }).ConfigureAwait(true);
         Assert.NotEqual(OpStatus.Ok, badCurrent);
 
+        // The temporary password is not a new password: nothing is written and the change is still required.
+        (OpStatus reused, _) = await accounts.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
+        {
+            CurrentPassword = "Temp-Password-123!",
+            NewPassword = "Temp-Password-123!",
+        }).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Invalid, reused);
+        Assert.True((await store.GetMemberAsync(organizationId, provisioned.MemberId).ConfigureAwait(true))!.MustChangePassword);
+
         (OpStatus changed, _) = await accounts.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
         {
             CurrentPassword = "Temp-Password-123!",

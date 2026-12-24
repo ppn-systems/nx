@@ -155,5 +155,8 @@
 
         <!-- Blocking privacy notice gate: above every other overlay -->
         <views:PrivacyNoticeGateView DataContext="{Binding PrivacyNotice}" />
+
+        <!-- A temporary password comes before the notice: the account is held here until it is changed -->
+        <views:RequiredPasswordView DataContext="{Binding RequiredPassword}" />
     </Grid>
 </UserControl>
