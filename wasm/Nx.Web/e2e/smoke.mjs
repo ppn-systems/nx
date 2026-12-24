@@ -1712,6 +1712,18 @@ async function roomsFlow(page, pg) {
     await memberRow('Cô Mai').locator('.act-demote').waitFor({ timeout: 15000 });
     check('an owner is appointed from the members', true);
 
+    const shown = () => page.locator('#room-members tbody td.cell-name').allInnerTexts();
+    check('the owner is listed first', (await shown())[0] === 'Cô Mai', (await shown()).join(', '));
+    await page.fill('#room-members-query', 'nguyen van');
+    await memberRow('Cô Mai').waitFor({ state: 'detached', timeout: 15000 });
+    check('the member search ignores accents', (await shown()).join() === 'Nguyễn Văn An');
+    await page.fill('#room-members-query', 'khong co ai');
+    await page.locator('.state--empty:has-text("Không có ai khớp")').waitFor({ timeout: 15000 });
+    check('a search nobody matches says so', (await shown()).length === 0);
+    await page.fill('#room-members-query', '');
+    await memberRow('Cô Mai').waitFor({ timeout: 15000 });
+    check('clearing the search shows everybody', (await shown()).length === 2);
+
     await page.click('#room-close');
     await confirm();
     await page.waitForSelector('#room-reopen', { timeout: 15000 });

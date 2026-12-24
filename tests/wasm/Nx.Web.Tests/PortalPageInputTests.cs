@@ -12,17 +12,21 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.RenderTree;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 using NSubstitute;
+using Nx.Contracts.Chat.Administration;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Socket.Storage;
@@ -48,6 +52,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
 
     private readonly ISocketSession _client = SessionFactoryFake.NewSession();
     private readonly RecordingJs _js = new();
+    private readonly FakeTimeProvider _time = new();
     private readonly List<AdminSession> _created = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -164,6 +169,51 @@ public sealed class PortalPageInputTests : IAsyncLifetime
         Assert.False(this._js.Busy("storage"));
     }
 
+    [Fact]
+    public async Task Rooms_SearchesTheMembersOfTheOpenRoom_AndShowsThemAsTheyCome()
+    {
+        Guid room = Guid.CreateVersion7();
+        AdministeredRoomSnapshot listed = new(room, RoomKind.PublicChannel, "Lop", 2, 0, [], 1, 1, false, false, false, false);
+        static Task<AdministeredRoomMembersOutcome> Page(Guid room, params string[] names)
+            => Task.FromResult(new AdministeredRoomMembersOutcome(
+                OpStatus.Ok, room, [.. names.Select(static n => new RoomMemberSnapshot(Guid.CreateVersion7(), n, RoomMemberRole.Member, Guid.Empty))], false));
+        _ = this._client.RoomAdministration
+            .ListRoomsAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed], false)));
+        _ = this._client.RoomAdministration
+            .ListMembersAsync(room, string.Empty, Guid.Empty, default, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Page(room, "Zed", "An"));
+        _ = this._client.RoomAdministration
+            .ListMembersAsync(room, "zz", Guid.Empty, default, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Page(room));
+        AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
+        using ServiceProvider provider = this.Services(admin);
+        using PageRenderer renderer = new(provider);
+        await renderer.RenderAsync<Rooms>().ConfigureAwait(true);
+
+        await renderer.RaiseAsync(static e => e.Class.Contains("act-open", StringComparison.Ordinal), "onclick", new MouseEventArgs()).ConfigureAwait(true);
+        Assert.Equal(
+            ["Zed", "An"],
+            (await renderer.ElementsAsync().ConfigureAwait(true)).Where(static e => e.Class == "cell-name").Select(static e => e.Text.ToString().Trim()));
+
+        Task typed = renderer.RaiseAsync(static e => e.Id == "room-members-query", "oninput", new ChangeEventArgs { Value = "zz" });
+        // The handler ends only after the pause, which the page's clock has to pass.
+        for (int i = 0; i < 3000 && !typed.IsCompleted; i++)
+        {
+            this._time.Advance(MemberSearch.Debounce);
+            await Task.Delay(10).ConfigureAwait(true);
+        }
+
+        await typed.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        List<Element> shown = await renderer.ElementsAsync().ConfigureAwait(true);
+        Assert.DoesNotContain(shown, static e => e.Class == "cell-name");
+        Assert.Equal("zz", shown.Single(static e => e.Id == "room-members-query").Attributes["value"]);
+        // Announced: the focus stays in the search box, so nothing else says that the list emptied.
+        Element empty = Assert.Single(shown, static e => e.Class == "state state--empty" && e.Text.ToString().Contains("Rooms_NoMemberMatch", StringComparison.Ordinal));
+        Assert.Equal("status", empty.Attributes.GetValueOrDefault("role") as string);
+    }
+
     private void ServeRequests()
     {
         static DataSubjectRequestSnapshot About(Guid member)
@@ -216,7 +266,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
         _ = services.AddLogging();
         _ = services.AddLocalization();
         _ = services.AddSingleton(admin);
-        _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+        _ = services.AddSingleton<TimeProvider>(this._time);
         _ = services.AddSingleton<IJSRuntime>(this._js);
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider()));

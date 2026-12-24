@@ -30,6 +30,7 @@ public sealed class RoomsScreen : IDisposable
     private readonly ScreenCommand _command = new();
     private readonly Func<IRoomAdministrationSocketClient?> _client;
     private readonly Func<Guid> _callerId;
+    private readonly TimeProvider _time;
     private readonly List<AdministeredRoomSnapshot> _rooms = [];
     private readonly List<RoomMemberSnapshot> _members = [];
 
@@ -37,7 +38,7 @@ public sealed class RoomsScreen : IDisposable
     /// <param name="client">Accessor of the live room-administration client.</param>
     /// <param name="directory">Accessor of the live member client, for the person search.</param>
     /// <param name="callerId">Accessor of the signed-in member's id.</param>
-    /// <param name="time">Clock of the person search.</param>
+    /// <param name="time">Clock of the person search and of the member search.</param>
     public RoomsScreen(
         Func<IRoomAdministrationSocketClient?> client,
         Func<IMemberSocketClient?> directory,
@@ -49,6 +50,7 @@ public sealed class RoomsScreen : IDisposable
         ArgumentNullException.ThrowIfNull(callerId);
         _client = client;
         _callerId = callerId;
+        _time = time ?? TimeProvider.System;
         this.Search = new MemberSearch(directory, time);
     }
 
@@ -82,9 +84,14 @@ public sealed class RoomsScreen : IDisposable
     /// <summary>Gets the room shown in the panel, or null while the list is shown.</summary>
     public AdministeredRoomSnapshot? Selected { get; private set; }
 
-    /// <summary>Gets the loaded members of <see cref="Selected"/>, owners first, then by name.</summary>
-    public IReadOnlyList<RoomMemberSnapshot> Members
-        => [.. _members.OrderBy(static m => m.Role == RoomMemberRole.Owner ? 0 : 1).ThenBy(static m => m.DisplayName, StringComparer.CurrentCultureIgnoreCase)];
+    /// <summary>Gets the loaded members of <see cref="Selected"/>, in the server's order: owners first, then by name.</summary>
+    public IReadOnlyList<RoomMemberSnapshot> Members => _members;
+
+    /// <summary>Gets the text searched for among the members of <see cref="Selected"/>, as typed.</summary>
+    public string MemberQuery { get; private set; } = string.Empty;
+
+    /// <summary>Gets a value indicating whether the last answer was to a search, so an empty one means nobody matches.</summary>
+    public bool IsMemberSearchAnswer { get; private set; }
 
     /// <summary>Gets a value indicating whether another page of members exists.</summary>
     public bool HasMoreMembers { get; private set; }
@@ -209,6 +216,8 @@ public sealed class RoomsScreen : IDisposable
         this.ActionErrorKey = null;
         this.PickNoticeKey = null;
         this.Search.Close();
+        this.MemberQuery = string.Empty;
+        this.IsMemberSearchAnswer = false;
         _members.Clear();
         this.HasMoreMembers = false;
         return this.LoadMembersAsync(ct);
@@ -225,14 +234,27 @@ public sealed class RoomsScreen : IDisposable
         _members.Clear();
     }
 
-    /// <summary>Loads the first page of the members of the open room again.</summary>
-    public Task LoadMembersAsync(CancellationToken ct = default) => this.FetchMembersAsync(Guid.Empty, ct);
+    /// <summary>Loads the first page of the members of the open room again, for the same search.</summary>
+    public Task LoadMembersAsync(CancellationToken ct = default) => this.FetchMembersAsync(after: null, TimeSpan.Zero, ct);
+
+    /// <summary>Searches the members of the open room for <paramref name="text"/> once typing pauses.</summary>
+    public Task SetMemberQueryAsync(string? text, CancellationToken ct = default)
+    {
+        string query = text ?? string.Empty;
+        if (this.Selected is null || query == this.MemberQuery)
+        {
+            return Task.CompletedTask;
+        }
+
+        bool same = Sent(query) == Sent(this.MemberQuery);
+        this.MemberQuery = query;
+        return same ? Task.CompletedTask : this.FetchMembersAsync(after: null, MemberSearch.Debounce, ct);
+    }
 
     /// <summary>Appends the next page of members.</summary>
-    // The server pages by member id; the list here keeps the order it arrived in.
     public Task LoadMoreMembersAsync(CancellationToken ct = default)
         => this.HasMoreMembers && !this.IsLoadingMembers && _members.Count > 0
-            ? this.FetchMembersAsync(_members[^1].MemberId, ct)
+            ? this.FetchMembersAsync(_members[^1], TimeSpan.Zero, ct)
             : Task.CompletedTask;
 
     /// <summary>Takes the person picked in the search: asks to confirm, or says why they cannot be added.</summary>
@@ -264,7 +286,12 @@ public sealed class RoomsScreen : IDisposable
     public void Cancel() => this.Pending = null;
 
     /// <inheritdoc />
-    public void Dispose() => this.Search.Dispose();
+    public void Dispose()
+    {
+        // A member search still waiting for its pause is not sent.
+        _ = _memberLoads.Begin();
+        this.Search.Dispose();
+    }
 
     /// <summary>Sends the confirmed change; a refusal stays on the confirmation, in words.</summary>
     public async Task<bool> ConfirmAsync(CancellationToken ct = default)
@@ -316,19 +343,17 @@ public sealed class RoomsScreen : IDisposable
             _ => ScreenErrors.ForStatus(status),
         };
 
-    private Task<AdministeredRoomsOutcome> ListAsync(IRoomAdministrationSocketClient client, string query, Guid after, CancellationToken ct)
+    private static string Sent(string query)
     {
         string text = query.Trim();
-        return client.ListRoomsAsync(
-            text.Length > MaxQueryLength ? text[..MaxQueryLength] : text,
-            this.Kind,
-            this.Filter,
-            after,
-            PageSize,
-            ct);
+        return text.Length > MaxQueryLength ? text[..MaxQueryLength] : text;
     }
 
-    private Task FetchMembersAsync(Guid after, CancellationToken ct)
+    private Task<AdministeredRoomsOutcome> ListAsync(IRoomAdministrationSocketClient client, string query, Guid after, CancellationToken ct)
+        => client.ListRoomsAsync(Sent(query), this.Kind, this.Filter, after, PageSize, ct);
+
+    // The ticket is taken before the pause, so an answer to an earlier text is dropped as soon as the text changes.
+    private Task FetchMembersAsync(RoomMemberSnapshot? after, TimeSpan pause, CancellationToken ct)
     {
         IRoomAdministrationSocketClient? client = _client();
         if (client is null || this.Selected is not { } room)
@@ -341,16 +366,41 @@ public sealed class RoomsScreen : IDisposable
             k => this.MembersErrorKey = k,
             async ticket =>
             {
-                AdministeredRoomMembersOutcome page = await client.ListMembersAsync(room.RoomId, after, PageSize, ct).ConfigureAwait(false);
+                if (pause > TimeSpan.Zero)
+                {
+                    await Task.Delay(pause, _time, ct).ConfigureAwait(false);
+                    if (!_memberLoads.IsCurrent(ticket))
+                    {
+                        return;
+                    }
+                }
+
+                string query = Sent(this.MemberQuery);
+                AdministeredRoomMembersOutcome page;
+                try
+                {
+                    page = await client
+                        .ListMembersAsync(room.RoomId, query, after?.MemberId ?? Guid.Empty, after?.Role ?? default, PageSize, ct)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (after is null && _memberLoads.IsCurrent(ticket) && ScreenErrors.IsTransport(ex, ct))
+                {
+                    // The rows of an earlier text are not an answer to this one.
+                    _members.Clear();
+                    this.HasMoreMembers = false;
+                    throw;
+                }
+
                 if (!_memberLoads.IsCurrent(ticket))
                 {
                     return;
                 }
 
-                if (after == Guid.Empty)
+                if (after is null)
                 {
                     _members.Clear();
                     this.HasMoreMembers = false;
+                    this.IsMemberSearchAnswer = query.Length > 0;
                 }
 
                 if (page.Status != OpStatus.Ok)
@@ -359,6 +409,9 @@ public sealed class RoomsScreen : IDisposable
                     return;
                 }
 
+                // A role or a name changed between two pages can bring a row back; the newer one is the one kept.
+                HashSet<Guid> again = [.. page.Members.Select(static m => m.MemberId)];
+                _ = _members.RemoveAll(m => again.Contains(m.MemberId));
                 _members.AddRange(page.Members);
                 this.HasMoreMembers = page.HasMore;
             },

@@ -29,11 +29,17 @@ public interface IRoomAdministrationService
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>A keyset page of one channel's members.</summary>
+    /// <summary>
+    /// A keyset page of one channel's members whose name matches <paramref name="query"/>, owners first, then
+    /// moderators, then by folded name. <paramref name="afterMemberId"/> and <paramref name="afterRole"/> are the last
+    /// row of the page before.
+    /// </summary>
     Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore)> ListMembersAsync(
         RequestContext context,
         RoomId roomId,
+        string query,
         MemberId afterMemberId,
+        RoomMemberRole afterRole,
         int limit,
         CancellationToken ct = default);
 
