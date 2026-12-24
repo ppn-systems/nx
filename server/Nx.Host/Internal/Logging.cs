@@ -74,8 +74,8 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 11,
         Level = LogLevel.Critical,
-        Message = "Migration failed ({ExceptionType}); exiting.")]
-    public static partial void MigrationFailed(this ILogger logger, string exceptionType);
+        Message = "Migration failed (Script={Script}, ExceptionType={ExceptionType}, InnerExceptionType={InnerExceptionType}, SqlState={SqlState}); exiting.")]
+    public static partial void MigrationFailed(this ILogger logger, string script, string exceptionType, string innerExceptionType, string sqlState);
 
     [LoggerMessage(
         EventId = 12,
@@ -88,6 +88,12 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "No organization exists and the first-organization bootstrap was skipped, so nobody can sign in. Missing variables: {VariableNames}.")]
     public static partial void BootstrapSkippedWithoutOrganization(this ILogger logger, string variableNames);
+
+    [LoggerMessage(
+        EventId = 14,
+        Level = LogLevel.Warning,
+        Message = "Migration cancelled before it finished (Script={Script}); exiting.")]
+    public static partial void MigrationCancelled(this ILogger logger, string script);
 
     [LoggerMessage(
         EventId = 3601,

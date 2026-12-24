@@ -88,6 +88,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
             if (room.RoomId == _room.ActiveRoomId)
             {
                 _room.ApplyMarkers(room);
+                _customerInfo.FollowPushedCustomer(room);
                 if (!_customerInfo.IsEditingCustomerInfo)
                 {
                     _room.ActiveRoomTitle = room.Title;
