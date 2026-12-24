@@ -42,6 +42,12 @@ internal static class PollSql
 
     internal const string ListStates = SelectState + ";";
 
+    // A push has no member and so no access guard before it: it leaves a deleted room out itself.
+    internal const string ListStatesForPush = SelectState + """
+
+          AND (SELECT r.archived_at FROM room r WHERE r.organization_id = p.organization_id AND r.id = p.room_id) IS NULL;
+        """;
+
     // The member sees the message: joined to their row of the room, neither cleared, hidden, expired nor recalled. $5 is the clock.
     internal const string ListStatesVisibleToMember = SelectState + """
 
@@ -71,7 +77,7 @@ internal static class PollSql
     // then deletes the vote.
     internal const string GetMemberOfPoll = $"""
         SELECT r.kind,
-               r.closed_at IS NOT NULL OR r.archived_at IS NOT NULL,
+               r.closed_at IS NOT NULL,
                rm.role,
                m.sender_id,
                coalesce((SELECT v.option_mask FROM poll_vote v
@@ -81,6 +87,7 @@ internal static class PollSql
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         JOIN message m ON m.organization_id = rm.organization_id AND m.room_id = rm.room_id AND m.id = $3
         WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.member_id = $4
+          AND r.archived_at IS NULL
           AND mb.status = {MemberStatusActive} AND mb.erased_at IS NULL
           AND m.recalled_at IS NULL
           AND m.seq > rm.cleared_before_seq

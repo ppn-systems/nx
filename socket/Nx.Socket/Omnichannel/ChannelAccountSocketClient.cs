@@ -222,5 +222,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
             w.StateReason ?? string.Empty,
             w.LastConnectedAtUnixMs,
             w.ManagerMemberId,
-            w.EgressProxyId);
+            w.EgressProxyId,
+            w.DownSinceUnixMs,
+            w.IsUnserved);
 }

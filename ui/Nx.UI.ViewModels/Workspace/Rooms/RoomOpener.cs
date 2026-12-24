@@ -81,6 +81,13 @@ internal sealed class RoomOpener : IDisposable
             return;
         }
 
+        // The members and the search of the room left, before anything of the chosen one loads.
+        if (_room.ActiveRoomId != roomId)
+        {
+            _cache.SetActiveMembers([]);
+            _timeline.InChatSearch.Reset();
+        }
+
         _room.ShowIdentity(room);
 
         // Now, not after the load: an answer about the room that was open must not be shown in this one.

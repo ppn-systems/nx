@@ -436,6 +436,38 @@ public sealed class AccessTokenAccountServiceTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListChannelAccounts_HealthFields_ReachOnlyAccountManagers(bool manages)
+    {
+        OmnichannelService service = await this._h.CreateAsync().ConfigureAwait(true);
+        DateTimeOffset since = this._h.Time.GetUtcNow();
+        this._h.Store.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = AccessTokenHarness.OrganizationA,
+            Id = Guid.CreateVersion7(),
+            Kind = ChannelKind.FacebookPage,
+            DisplayName = AccessTokenHarness.PageName,
+            State = ChannelAccountState.Degraded,
+            DownSince = since,
+            UnservedSince = since,
+            CreatedByMemberId = AccessTokenHarness.ManagerA,
+        });
+        string[] permissions = manages
+            ? [Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage]
+            : [Permissions.OmnichannelConversationRead];
+
+        ListChannelAccountsResult list = await service
+            .ListChannelAccountsAsync(AccessTokenHarness.Ctx(AccessTokenHarness.OrganizationA, AccessTokenHarness.AgentA, permissions))
+            .ConfigureAwait(true);
+
+        ChannelAccountRecord account = Assert.Single(list.Accounts);
+        DateTimeOffset? expected = manages ? since : null;
+        Assert.Equal(expected, account.DownSince);
+        Assert.Equal(expected, account.UnservedSince);
+    }
+
     private Task<OpStatus> Connect(OmnichannelService service)
         => service.ConnectAccessTokenAccountAsync(AccessTokenHarness.Manager(), ChannelKind.FacebookPage, Guid.Empty, AccessTokenHarness.PageId, AccessTokenHarness.PageName, AccessTokenHarness.Token);
 }

@@ -9,6 +9,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using NSubstitute;
@@ -180,36 +181,49 @@ public sealed class WaitingReplyTests
         Assert.False(note.IsAwaitingPlatform);
     }
 
-    [Theory]
-    [InlineData(DeliveryState.Sent, DeliveryTickKind.Sent)]
-    [InlineData(DeliveryState.Failed, DeliveryTickKind.Alert)]
-    public async Task ChangeThatArrivesBeforeTheReplyOfAPictureSend_KeepsThePictureJustSent(DeliveryState state, DeliveryTickKind tick)
+    // The pushed row has no picture, so the timeline reads the uploaded one back. Here that read ends after the reply.
+    [SingleThreadTheory]
+    [InlineData(DeliveryState.Sent, DeliveryTickKind.Sent, true)]
+    [InlineData(DeliveryState.Failed, DeliveryTickKind.Alert, true)]
+    [InlineData(DeliveryState.Sent, DeliveryTickKind.Sent, false)]
+    public async Task ChangeThatArrivesBeforeTheReplyOfAPictureSend_KeepsThePictureJustSent(DeliveryState state, DeliveryTickKind tick, bool preload)
     {
-        Workspace w = await Workspace.OpenAsync().ConfigureAwait(true);
+        BackgroundPostsWait dispatcher = new();
+        Workspace w = await Workspace.OpenAsync(dispatcher).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable wScope = w.ConfigureAwait(true);
+        w.Vm.ApplyPreferences(new UserPreferences { AutoPreloadMediaOnSync = preload });
         TaskCompletionSource<SendChannelMessageOutcome> reply = w.ServerHoldsFile();
-        PickedMediaFile picture = ContactAndManagementBehaviourTests.File("a.png", "image/png");
-        w.Picker.NextImages.Add(picture);
-        await w.Vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        Task send = w.SendAsync(string.Empty);
-        await w.ReplyAsked.ConfigureAwait(true);
-        w.Push(w.LastSent(state, modSeq: 9) with
-        {
-            Body = string.Empty,
-            AttachmentObjectId = w.UploadedObjectId,
-            AttachmentFileName = "a.png",
-            AttachmentContentType = "image/png",
-            AttachmentSizeBytes = picture.Data.LongLength,
-        });
+        (PickedMediaFile picture, Task send) = await w.SendPictureAsync(state).ConfigureAwait(true);
         reply.SetResult(w.Answer);
         await send.ConfigureAwait(true);
 
+        await dispatcher.RunNextAsync().ConfigureAwait(true);
+
         Assert.Same(picture.Data, w.Row.AttachmentImageBytes);
+        // A picture read from this device shows also when pictures are not loaded on their own.
+        Assert.True(w.Row.IsAttachmentPreviewLoaded);
         Assert.Equal(tick, w.Row.DeliveryTick);
         Assert.False(w.Row.Message.IsAwaitingPlatform);
         Assert.Equal(s_message, w.Row.MessageId);
         Assert.Equal(9, w.Row.Message.ChangeSeq);
+    }
+
+    [SingleThreadFact]
+    public async Task PictureReadBeforeTheReplyOfTheSend_IsNotReplacedByTheReply()
+    {
+        BackgroundPostsWait dispatcher = new();
+        Workspace w = await Workspace.OpenAsync(dispatcher).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable wScope = w.ConfigureAwait(true);
+        TaskCompletionSource<SendChannelMessageOutcome> reply = w.ServerHoldsFile();
+        (PickedMediaFile picture, Task send) = await w.SendPictureAsync(DeliveryState.Sent).ConfigureAwait(true);
+        await dispatcher.RunNextAsync().ConfigureAwait(true);
+        byte[]? read = w.Row.AttachmentImageBytes;
+        Assert.Equal(picture.Data, read);
+
+        reply.SetResult(w.Answer);
+        await send.ConfigureAwait(true);
+
+        Assert.Same(read, w.Row.AttachmentImageBytes);
     }
 
     [Theory]
@@ -361,6 +375,33 @@ public sealed class WaitingReplyTests
             Reaction.None)
         { ModSeq = 1 };
 
+    // The app's UI thread for a test on one thread, except that what background work posts waits for the test to run it.
+    private sealed class BackgroundPostsWait : IUIDispatcher
+    {
+        private readonly Channel<Action> _held = Channel.CreateUnbounded<Action>();
+
+        public void Post(Action action)
+        {
+            if (SingleThreadContext.OfCurrentThread is null)
+            {
+                _ = _held.Writer.TryWrite(action);
+            }
+            else
+            {
+                action();
+            }
+        }
+
+        /// <summary>Waits for the one post of background work and runs it.</summary>
+        public async Task RunNextAsync()
+        {
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+            Action next = await _held.Reader.ReadAsync(timeout.Token).ConfigureAwait(true);
+            Assert.Equal(0, _held.Reader.Count);
+            next();
+        }
+    }
+
     private sealed class Workspace : IAsyncDisposable
     {
         private readonly HttpClient _http;
@@ -386,7 +427,10 @@ public sealed class WaitingReplyTests
 
         public MessageEntryViewModel Row => Assert.Single(this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
 
-        public static async Task<Workspace> OpenAsync(params ChannelMessageSnapshot[] history)
+        public static Task<Workspace> OpenAsync(params ChannelMessageSnapshot[] history)
+            => OpenAsync(new SynchronousUIDispatcher(), history);
+
+        public static async Task<Workspace> OpenAsync(IUIDispatcher dispatcher, params ChannelMessageSnapshot[] history)
         {
             Workspace w = new(new HttpClient(new FakeSidecarHandler()));
             _ = w.Harness.Socket.ChannelMessages.SyncConversationAsync(s_omni, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
@@ -399,7 +443,7 @@ public sealed class WaitingReplyTests
                     ChannelSessionFixture.Conv(s_omni, ChannelSessionFixture.ContactA) with { LastSeq = history.Length },
                     ChannelSessionFixture.Conv(s_other, Guid.CreateVersion7()))
                 .ConfigureAwait(true);
-            w.Vm = new WorkspaceViewModel(w.Harness.Session, new SynchronousUIDispatcher(), new LocalizationService(), w.Picker, TimeProvider.System);
+            w.Vm = new WorkspaceViewModel(w.Harness.Session, dispatcher, new LocalizationService(), w.Picker, TimeProvider.System);
             await w.Vm.InitializeAsync().ConfigureAwait(true);
             await w.Vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             await w.Vm.SelectRoomAsync(s_omni).ConfigureAwait(true);
@@ -443,6 +487,26 @@ public sealed class WaitingReplyTests
             => Message(state, MessageDirection.Outbound) with { ClientMessageId = _clientMessageId, ModSeq = modSeq };
 
         public void Push(ChannelMessageSnapshot message) => this.Harness.PushChannelMessage(message);
+
+        /// <summary>Sends a picture and pushes the server's change of it while the reply is still on its way.</summary>
+        public async Task<(PickedMediaFile Picture, Task Send)> SendPictureAsync(DeliveryState state)
+        {
+            PickedMediaFile picture = ContactAndManagementBehaviourTests.File("a.png", "image/png");
+            this.Picker.NextImages.Add(picture);
+            await this.Vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Task send = this.SendAsync(string.Empty);
+            await this.ReplyAsked.ConfigureAwait(true);
+            this.Push(this.LastSent(state, modSeq: 9) with
+            {
+                Body = string.Empty,
+                AttachmentObjectId = this.UploadedObjectId,
+                AttachmentFileName = "a.png",
+                AttachmentContentType = "image/png",
+                AttachmentSizeBytes = picture.Data.LongLength,
+            });
+            return (picture, send);
+        }
 
         public async Task SendAsync(string text)
         {

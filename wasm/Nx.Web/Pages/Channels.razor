@@ -42,7 +42,8 @@
         <tbody>
             @foreach (ChannelAccountSnapshot row in Screen.Rows)
             {
-                (string modifier, string labelKey) = ChannelAccountsScreen.StateBadge(row.State);
+                (string modifier, string labelKey) = ChannelAccountsScreen.RowBadge(row);
+                (string lineKey, long lineAtUnixMs) = ChannelAccountsScreen.ConnectionLine(row);
                 string? reasonKey = ChannelAccountsScreen.ReasonKey(row.StateReason);
                 AccessTokenTextKeys? tokenTexts = ChannelPresentationTable.For(row.Kind).AccessToken;
                 <tr @key="row.ChannelAccountId">
@@ -85,6 +86,10 @@
                     </td>
                     <td data-label="@L["Channels_Col_State"]">
                         <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
+                        @if (row.IsUnserved)
+                        {
+                            <p class="field__help">@L["Channels_Unserved_Help"]</p>
+                        }
                         @if (reasonKey is not null)
                         {
                             <p class="field__help">@L[reasonKey]</p>
@@ -97,7 +102,7 @@
                         {
                             <p class="field__help">@L[tokenTexts.TokenRejectedHint]</p>
                         }
-                        <p class="field__help">@(row.LastConnectedAtUnixMs == 0 ? L["Channels_NeverConnected"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_LastConnected"].Value, TimeText.Format(row.LastConnectedAtUnixMs, TimeZoneInfo.Local)))</p>
+                        <p class="field__help">@(lineAtUnixMs == 0 ? L[lineKey].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L[lineKey].Value, TimeText.Format(lineAtUnixMs, TimeZoneInfo.Local)))</p>
                     </td>
                     <td class="actions">
                         @{

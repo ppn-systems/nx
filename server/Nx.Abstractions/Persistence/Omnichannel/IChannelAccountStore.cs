@@ -44,6 +44,12 @@ public interface IChannelAccountStore
         string reason,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Records that the calling connector serves these accounts now. Ids of another organization are ignored, and no
+    /// account notification is sent.
+    /// </summary>
+    Task MarkChannelAccountsServedAsync(OrganizationId organizationId, IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default);
+
     /// <summary>Stores ciphertext session material plus the provider account uid and display name.</summary>
     Task SaveSessionMaterialAsync(
         OrganizationId organizationId,

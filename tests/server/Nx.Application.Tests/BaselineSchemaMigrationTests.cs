@@ -99,7 +99,7 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0046_unheld_customer_media.sql",
             "Nx.Infrastructure.Migrations.Scripts.0047_customer_push.sql",
             "Nx.Infrastructure.Migrations.Scripts.0048_reminder_due.sql",
-            "Nx.Infrastructure.Migrations.Scripts.0049_poll.sql"], sqlResources);
+            "Nx.Infrastructure.Migrations.Scripts.0049_poll.sql", "Nx.Infrastructure.Migrations.Scripts.0050_channel_account_health.sql"], sqlResources);
     }
 
     [Fact]

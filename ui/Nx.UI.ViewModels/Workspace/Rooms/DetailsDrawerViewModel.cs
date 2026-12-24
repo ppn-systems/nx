@@ -153,8 +153,20 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
         this.OnPropertyChanged(nameof(this.HeaderTitle));
     }
 
-    /// <summary>Called by the host after the active-room kind changed so the header title is re-read.</summary>
-    public void NotifyRoomKindChanged() => this.OnPropertyChanged(nameof(this.HeaderTitle));
+    /// <summary>
+    /// Called by the host after the active-room kind changed: the header title is re-read, and a customer conversation
+    /// closes the search, which finds internal messages only.
+    /// </summary>
+    public void NotifyRoomKindChanged()
+    {
+        if (_room.IsOmnichannelRoom && this.IsSearchInChat)
+        {
+            this.SubPane = DetailsSubPane.Overview;
+        }
+
+        this.OpenSearchInChatCommand.NotifyCanExecuteChanged();
+        this.OnPropertyChanged(nameof(this.HeaderTitle));
+    }
 
     [RelayCommand]
     private void Back()
@@ -195,7 +207,9 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     [RelayCommand]
     private void ToggleAssignee() => this.IsAssigneeExpanded = !this.IsAssigneeExpanded;
 
-    [RelayCommand]
+    private bool CanSearchInChat() => !_room.IsOmnichannelRoom;
+
+    [RelayCommand(CanExecute = nameof(CanSearchInChat))]
     private void OpenSearchInChat()
     {
         _showPane();

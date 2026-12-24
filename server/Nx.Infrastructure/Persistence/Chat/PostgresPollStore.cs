@@ -198,7 +198,7 @@ public sealed class PostgresPollStore : IPollStore
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlBatch batch = new(session.Connection, session.Transaction);
-            batch.BatchCommands.Add(PollReader.CreateStateCommand(PollSql.ListStates, organizationId, [messageId.Value], MemberId.Empty));
+            batch.BatchCommands.Add(PollReader.CreateStateCommand(PollSql.ListStatesForPush, organizationId, [messageId.Value], MemberId.Empty));
             NpgsqlBatchCommand hidden = new(MessageHydrationSql.ListMembersWhoMayNotSeeMessage);
             _ = hidden.Parameters.AddWithValue(organizationId.Value);
             _ = hidden.Parameters.AddWithValue(roomId.Value);

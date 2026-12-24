@@ -94,13 +94,13 @@ public sealed class RoomSendPrecheckStatusTests
     }
 
     [Fact]
-    public async Task SendMessage_ArchivedRoom_ReturnsForbidden()
+    public async Task SendMessage_ArchivedRoom_ReturnsNotFound()
     {
         RoomId room = await this.CreateChannelAsync(RoomKind.PublicChannel, [_bob]).ConfigureAwait(true);
         OpStatus deleted = await _service.DeleteRoomAsync(this.Context(_alice), room).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, deleted);
         SendMessageResult result = await this.SendAsync(_bob, room).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Forbidden, result.Status);
+        Assert.Equal(OpStatus.NotFound, result.Status);
     }
 
     [Fact]
