@@ -122,7 +122,7 @@ public sealed class WorkspaceReloadTests
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            vm.Navigation.IsAppInFront = false;
+            vm.Navigation.IsInView = false;
             _session.ClearReceivedCalls();
             this.ArriveWhileOffline(3, 4);
 
@@ -132,7 +132,7 @@ public sealed class WorkspaceReloadTests
             Assert.Equal(2, vm.ConversationList.Conversations.Single(c => c.RoomId == s_first).UnreadCount);
             _ = await _session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-            vm.Navigation.IsAppInFront = true;
+            vm.Navigation.IsInView = true;
 
             _ = await _session.Received(1).MarkReadAsync(s_first, 4, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
@@ -154,11 +154,11 @@ public sealed class WorkspaceReloadTests
                 vm.BackToConversationListCommand.Execute(null);
             }
 
-            vm.Navigation.IsAppInFront = false;
+            vm.Navigation.IsInView = false;
             _session.ClearReceivedCalls();
             _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(s_first, 3));
 
-            vm.Navigation.IsAppInFront = true;
+            vm.Navigation.IsInView = true;
 
             _ = await _session.Received(marks).MarkReadAsync(s_first, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }

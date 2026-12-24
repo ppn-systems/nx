@@ -173,10 +173,11 @@ internal sealed class TimelineRowIntake(
             && cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? existing)
             && existing is not null
             && existing.Exists(m => m.MessageId == message.MessageId);
+        bool isSeen = readMarker.IsSeen(roomId);
         (bool isNewMessage, string roomTitle, bool isSuppressed) = cache.AppendOrReplaceMessage(
             roomId,
             message,
-            readMarker.IsSeen(roomId) ? roomId : Guid.Empty,
+            isSeen ? roomId : Guid.Empty,
             arrivals.IsAtBottom,
             loc);
 
@@ -223,6 +224,11 @@ internal sealed class TimelineRowIntake(
                     scrollToBottom();
                 }
             }
+        }
+
+        if (isSeen && isNewMessage && !message.IsMine && !message.IsSystem && message.RoomSeq > 0)
+        {
+            readMarker.NoteSeen(roomId, message.RoomSeq);
         }
     }
 

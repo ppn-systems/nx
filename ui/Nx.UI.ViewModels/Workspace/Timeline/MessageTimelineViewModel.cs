@@ -95,7 +95,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _attachments = attachments;
         _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, _time, (roomId, message) => this.Intake!.AppendOrReplaceMessage(roomId, message), actionBanner, dispatcher);
         _arrivals.PropertyChanged += this.OnArrivalsChanged;
-        this.ReadMarker = new RoomReadMarker(_session, _cache, _dispatcher, navigation, _room, _arrivals, () => this.ListInvalidated?.Invoke());
+        this.ReadMarker = new RoomReadMarker(_session, _cache, _dispatcher, navigation, _room, _arrivals, () => this.ListInvalidated?.Invoke(), _time);
 
         this.History = new ConversationHistoryViewModel(
             _session.ConversationHistoryClient,

@@ -131,6 +131,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ShowAddServer,
             () => this.SignOutActiveScopeCommand.ExecuteAsync(null));
         this.Settings.PreferencesChanged += this.OnPreferencesChanged;
+        this.Settings.PropertyChanged += this.OnSettingsPropertyChanged;
         this.Settings.OrganizationLogo = new OrganizationLogoViewModel(_loc, _filePickerService);
 
         this.Toast = new NotificationToastViewModel(
@@ -144,8 +145,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _loc,
             this.Settings,
             () => this.ActiveWorkspace,
-            () => this.IsWorkspaceLocked,
-            () => this.IsShowingChooseServer);
+            () => this.IsWorkspaceLocked);
 
         _preferences = new ShellPreferencesApplier(
             this.ChooseServer,
@@ -290,8 +290,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return false;
         }
 
-        this.Settings.IsOpen = false;
+        // Locked first: closing Settings must not show the workspace for a moment.
         this.IsWorkspaceLocked = true;
+        this.Settings.IsOpen = false;
         return true;
     }
 
@@ -347,7 +348,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        workspace.Navigation.IsAppInFront = this.IsAppInFront;
+        // Not in view until it is the one shown.
+        workspace.Navigation.IsInView = false;
         workspace.OrganizationProfileApplied += this.OnOrganizationProfileApplied;
         WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected);
         _scopes.Set(scope);
@@ -375,14 +377,19 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         scope.IsLoading = false;
         _scopes.RebuildServerRail(scopeKey);
-        this.ActiveWorkspace = workspace;
-        this.UpdateSettingsAccountSummary(workspace);
-        this.IsShowingChooseServer = false;
-        this.IsWorkspaceLocked = this.IsWorkspaceLocked && isRestoredForPushTarget;
-        if (isRestoredForPushTarget)
+
+        // Told once, after the lock is decided.
+        using (this.HoldInView())
         {
-            // No member signed in here, so the idle time still counts: evaluated before the activity is recorded.
-            _ = this.EvaluateIdleLock();
+            this.ActiveWorkspace = workspace;
+            this.UpdateSettingsAccountSummary(workspace);
+            this.IsShowingChooseServer = false;
+            this.IsWorkspaceLocked = this.IsWorkspaceLocked && isRestoredForPushTarget;
+            if (isRestoredForPushTarget)
+            {
+                // No member signed in here, so the idle time still counts: evaluated before the activity is recorded.
+                _ = this.EvaluateIdleLock();
+            }
         }
 
         _idleLockMonitor.RecordActivity();
@@ -495,11 +502,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Tells every workspace whether the app is in front; until a head says otherwise it is.</summary>
     public void SetAppInFront(bool isInFront)
     {
-        this.IsAppInFront = isInFront;
-        foreach (WorkspaceViewModel workspace in _scopes.Values)
+        // Before any workspace is told it is in view: a return after the idle time shows the lock, not the room.
+        if (isInFront)
         {
-            workspace.Navigation.IsAppInFront = isInFront;
+            _ = this.EvaluateIdleLock();
         }
+
+        this.IsAppInFront = isInFront;
+        this.TellWhoIsInView();
     }
 
     /// <summary>Opens the Settings modal at the specified <paramref name="section"/>.</summary>
@@ -630,8 +640,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        this.Settings.IsOpen = false;
         this.IsWorkspaceLocked = true;
+        this.Settings.IsOpen = false;
     }
 
     /// <summary>Unlocks the workspace and resets the idle timer.</summary>
@@ -699,6 +709,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.PrivacyNotice.PropertyChanged -= this.OnPrivacyNoticeChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Settings.PreferencesChanged -= this.OnPreferencesChanged;
+        this.Settings.PropertyChanged -= this.OnSettingsPropertyChanged;
         this.Settings.Detach();
         this.ChooseServer.Detach();
 
@@ -747,7 +758,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void OnPrivacyNoticeChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PrivacyNoticeGateViewModel.State) && !this.PrivacyNotice.IsBlocking)
+        if (e.PropertyName != nameof(PrivacyNoticeGateViewModel.State))
+        {
+            return;
+        }
+
+        this.TellWhoIsInView();
+        if (!this.PrivacyNotice.IsBlocking)
         {
             _dispatcher.Post(() => _ = this.TryOpenPushTargetAsync());
         }
@@ -770,6 +787,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         _preferences.ShowStrangerMessages(value);
+        this.TellWhoIsInView();
     }
 
     private void UpdateSettingsAccountSummary(WorkspaceViewModel workspace)

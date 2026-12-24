@@ -1,0 +1,61 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.ComponentModel;
+using Nx.UI.ViewModels.Settings;
+using Nx.UI.ViewModels.Workspace;
+
+namespace Nx.UI.ViewModels.Shell;
+
+/// <summary>Which workspace the member can see: what arrives in any other one is not read.</summary>
+public sealed partial class AppShellViewModel
+{
+    private int _inViewHolds;
+
+    private void TellWhoIsInView()
+    {
+        if (_inViewHolds > 0)
+        {
+            return;
+        }
+
+        bool uncovered = this.IsAppInFront
+            && !this.IsWorkspaceLocked
+            && !this.IsShowingChooseServer
+            && !this.Settings.IsOpen
+            && !this.PrivacyNotice.IsBlocking;
+        foreach (WorkspaceViewModel workspace in _scopes.Values)
+        {
+            workspace.Navigation.IsInView = uncovered && ReferenceEquals(workspace, this.ActiveWorkspace);
+        }
+    }
+
+    // Several of the inputs change in one step; only the outcome counts.
+    private InViewHold HoldInView()
+    {
+        _inViewHolds++;
+        return new InViewHold(this);
+    }
+
+    partial void OnIsWorkspaceLockedChanged(bool value) => this.TellWhoIsInView();
+
+    partial void OnIsShowingChooseServerChanged(bool value) => this.TellWhoIsInView();
+
+    private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SettingsViewModel.IsOpen))
+        {
+            this.TellWhoIsInView();
+        }
+    }
+
+    private readonly struct InViewHold(AppShellViewModel shell) : IDisposable
+    {
+        public void Dispose()
+        {
+            shell._inViewHolds--;
+            shell.TellWhoIsInView();
+        }
+    }
+}
