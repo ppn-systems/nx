@@ -30,6 +30,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Workspace;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -528,6 +529,82 @@ public sealed class CustomerAccessTests
 
                 _ = Assert.Single(h.Socket.ChannelMessages.ReceivedCalls(), static c => c.GetMethodInfo().Name == nameof(h.Socket.ChannelMessages.SendChannelMessageAsync));
             }
+        }
+    }
+
+    [Theory]
+    [InlineData(MessageDeliveryState.Sent)]
+    [InlineData(MessageDeliveryState.NotConfirmed)]
+    public async Task HistoryClearedWhileMessagesAreUnderWay_TheyAreStillHandledAndAFailureIsShown(MessageDeliveryState answer)
+    {
+        NotifyLevelWorkspaceHarness h = new(
+            [NotifyLevelWorkspaceHarness.Room(s_internal, ConversationKind.PrivateChannel, NotifyLevel.All)]);
+        TaskCompletionSource<ChatMessageItem> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<string> sent = [];
+        _ = h.Session.SendMessageAsync(default, default, default!, default, default, default!, default, default!).ReturnsForAnyArgs(call =>
+        {
+            sent.Add(call.ArgAt<string>(2));
+            return sent.Count == 1
+                ? first.Task
+                : Task.FromResult(NotifyLevelWorkspaceHarness.Incoming(s_internal, 3, mine: true) with { ClientMessageId = call.ArgAt<Guid>(1), Body = call.ArgAt<string>(2) });
+        });
+        _ = h.Session.ClearRoomHistoryAsync(s_internal, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+            h.Vm.MessageComposer.ComposerText = "tin trước";
+            Task sending = h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+            h.Vm.MessageComposer.ComposerText = "tin sau";
+            Task waiting = h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+
+            await h.Vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            first.SetResult(NotifyLevelWorkspaceHarness.Incoming(s_internal, answer == MessageDeliveryState.Sent ? 2 : 0, mine: true) with
+            {
+                ClientMessageId = Guid.Empty,
+                Body = "tin trước",
+                DeliveryState = answer,
+            });
+            await Task.WhenAll(sending, waiting).WaitAsync(s_wait).ConfigureAwait(true);
+
+            List<string> rows = [.. h.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Message.Body)];
+            if (answer == MessageDeliveryState.Sent)
+            {
+                Assert.Equal(["tin trước", "tin sau"], sent);
+                Assert.Contains("tin sau", rows);
+            }
+            else
+            {
+                Assert.Contains("tin trước", rows);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ConversationGoneWhileMessagesAreUnderWay_KeepsNothingAndSendsNoMore()
+    {
+        NotifyLevelWorkspaceHarness h = new(
+            [NotifyLevelWorkspaceHarness.Room(s_customer, ConversationKind.PrivateChannel, NotifyLevel.All)]);
+        TaskCompletionSource<ChatMessageItem> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = h.Session.SendMessageAsync(default, default, default!, default, default, default!, default, default!).ReturnsForAnyArgs(first.Task);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+            h.Vm.MessageComposer.ComposerText = "tin trước";
+            Task sending = h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+            h.Vm.MessageComposer.ComposerText = "tin sau";
+            Task waiting = h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
+
+            h.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_customer);
+            h.Session.ClearReceivedCalls();
+            first.SetResult(NotifyLevelWorkspaceHarness.Incoming(s_customer, 0, mine: true) with
+            {
+                ClientMessageId = Guid.Empty,
+                DeliveryState = MessageDeliveryState.NotConfirmed,
+            });
+            await Task.WhenAll(sending, waiting).WaitAsync(s_wait).ConfigureAwait(true);
+
+            await h.Session.DidNotReceiveWithAnyArgs().SaveKeptMessageAsync(default!, default).ConfigureAwait(true);
+            _ = await h.Session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         }
     }
 
