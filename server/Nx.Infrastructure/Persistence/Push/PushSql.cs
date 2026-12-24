@@ -37,6 +37,17 @@ internal static class PushSql
               AND (p.announcement_id IS NULL OR EXISTS (
                     SELECT 1 FROM announcement a
                     WHERE a.organization_id = $1 AND a.id = p.announcement_id AND a.withdrawn_at IS NULL AND a.ends_at > $2))
+              -- A room that was deleted, or that the member has left or was removed from, is not one they can open: never sent.
+              -- OFFSET 0 keeps both reads by key: without it the planner may hash every room and membership of the organization.
+              AND (p.room_id IS NULL OR (
+                    EXISTS (
+                        SELECT 1 FROM room r
+                        WHERE r.organization_id = $1 AND r.id = p.room_id AND r.archived_at IS NULL
+                        OFFSET 0)
+                    AND EXISTS (
+                        SELECT 1 FROM room_member m
+                        WHERE m.organization_id = $1 AND m.room_id = p.room_id AND m.member_id = p.member_id
+                        OFFSET 0)))
             ORDER BY due_at, id
             LIMIT $3
             FOR UPDATE SKIP LOCKED

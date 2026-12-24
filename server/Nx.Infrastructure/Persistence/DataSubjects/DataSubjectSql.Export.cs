@@ -121,6 +121,41 @@ internal static partial class DataSubjectSql
         ORDER BY m.created_at, p.message_id;
         """;
 
+    // author_id is the creator and an edit keeps it. No join to room: a deleted room's items are still stored.
+    internal const string ListExportBoardItems = """
+        SELECT id, room_id, kind, title, content, due_at, is_pinned, created_at, updated_at
+        FROM room_board_item
+        WHERE organization_id = $1 AND author_id = $2
+        ORDER BY created_at, id;
+        """;
+
+    // The greeting and the source of a received request are the other person's words: they are not read.
+    internal const string ListExportFriendRequests = """
+        SELECT id,
+               CASE WHEN sender_id = $2 THEN recipient_id ELSE sender_id END,
+               sender_id = $2,
+               CASE WHEN sender_id = $2 THEN greeting END,
+               CASE WHEN sender_id = $2 THEN source END,
+               status, created_at, updated_at
+        FROM friend_request
+        WHERE organization_id = $1 AND (sender_id = $2 OR recipient_id = $2)
+        ORDER BY created_at, id;
+        """;
+
+    internal const string ListExportConversationLabels = """
+        SELECT id, name, color_index, sort_order, updated_at
+        FROM conversation_label
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY sort_order, name, id;
+        """;
+
+    internal const string ListExportReactions = """
+        SELECT room_id, message_id, emoji, created_at
+        FROM message_reaction
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY created_at, message_id;
+        """;
+
     internal const string ListExportSessions = """
         SELECT id, device_name, created_at, last_seen_at, revoked_at, revoke_reason
         FROM device_session

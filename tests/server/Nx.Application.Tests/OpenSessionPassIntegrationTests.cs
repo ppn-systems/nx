@@ -367,6 +367,7 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
         await this.ExecAsync(
             $"""
             INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{session.OrganizationId.Value}', '{room}', 2, 'general', '{session.MemberId.Value}');
+            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{session.OrganizationId.Value}', '{room}', '{session.MemberId.Value}');
             INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at)
             VALUES ('{session.OrganizationId.Value}', '{Guid.CreateVersion7()}', '{session.MemberId.Value}', '{room}', 1, 1, now() - interval '1 second');
             """).ConfigureAwait(false);

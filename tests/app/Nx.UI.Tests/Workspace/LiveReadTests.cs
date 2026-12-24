@@ -543,6 +543,118 @@ public sealed class LiveReadTests
         }
     }
 
+    [Theory]
+    [InlineData(OpStatus.NotFound)]
+    [InlineData(OpStatus.Forbidden)]
+    public async Task APositionRefusedForGood_IsNotSentAgain_WhateverHappens(OpStatus refusal)
+    {
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        NotifyLevelWorkspaceHarness h = await StartAsync(session).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            Answer(h, refusal);
+            h.Push(Incoming(s_room, 2));
+            Answer(h, OpStatus.Ok);
+
+            h.Time.Advance(s_interval);
+            h.Vm.Navigation.IsInView = false;
+            h.Vm.Navigation.IsInView = true;
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            h.Time.Advance(s_interval);
+            // A reload after a reconnect that still lists the room, and the room opened again.
+            ListReports(h, Room(s_room) with { LastSeq = 2, LastReadSeq = 1, UnreadCount = 1 }, Room(s_other));
+            LoadBrings(h, s_room, Task.FromResult(Rows(1, 2)));
+            Reconnect(h);
+            await h.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+            h.Time.Advance(s_interval);
+            h.Vm.Navigation.IsInView = false;
+
+            Assert.Equal([(s_room, 2L)], Marks(h));
+        }
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Unavailable)]
+    [InlineData(OpStatus.RateLimited)]
+    [InlineData(OpStatus.Unauthorized)]
+    [InlineData(OpStatus.Fault)]
+    public async Task APositionRefusedForNow_IsStillSentWhenTheAppLeavesTheFront(OpStatus refusal)
+    {
+        NotifyLevelWorkspaceHarness h = await StartAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            Answer(h, refusal);
+            h.Push(Incoming(s_room, 2));
+            h.Time.Advance(s_interval);
+            Answer(h, OpStatus.Ok);
+
+            h.Vm.Navigation.IsInView = false;
+
+            Assert.Equal([(s_room, 2L), (s_room, 2L)], Marks(h));
+        }
+    }
+
+    [Fact]
+    public async Task ARefusal_EndsOnlyWhatWasSent()
+    {
+        NotifyLevelWorkspaceHarness h = await StartAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            TaskCompletionSource<OpStatus> reply = new();
+            _ = h.Session.MarkReadAsync(s_room, 2, Arg.Any<CancellationToken>()).Returns(reply.Task);
+            h.Push(Incoming(s_room, 2));
+            h.Push(Incoming(s_room, 3));
+
+            reply.SetResult(OpStatus.NotFound);
+            await Task.Yield();
+            h.Time.Advance(s_interval);
+
+            Assert.Equal([(s_room, 2L), (s_room, 3L)], Marks(h));
+        }
+    }
+
+    [Fact]
+    public async Task ARoomThatIsBackAfterARefusal_IsMarkedByTheNextMessage()
+    {
+        NotifyLevelWorkspaceHarness h = await StartAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            Answer(h, OpStatus.NotFound);
+            h.Push(Incoming(s_room, 2));
+            h.Time.Advance(s_interval);
+            Answer(h, OpStatus.Ok);
+
+            h.Push(Incoming(s_room, 3));
+
+            Assert.Equal([(s_room, 2L), (s_room, 3L)], Marks(h));
+            Assert.Equal(0, Row(h, s_room).UnreadCount);
+        }
+    }
+
+    [Fact]
+    public async Task ARefusal_DoesNotChangeTheCountThatIsShown_AndOpeningTheRoomAgainSendsNothing()
+    {
+        NotifyLevelWorkspaceHarness h = new([Room(s_room), Room(s_other) with { LastSeq = 5, UnreadCount = 3 }]);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+            LoadBrings(h, s_other, Task.FromResult(Rows(1, 5)));
+            Answer(h, OpStatus.NotFound);
+
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+
+            Assert.Equal([(s_other, 5L)], Marks(h));
+            Assert.Equal(3, Row(h, s_other).UnreadCount);
+
+            h.Time.Advance(s_interval);
+            await h.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+
+            Assert.Equal([(s_other, 5L)], Marks(h));
+            Assert.Equal(3, Row(h, s_other).UnreadCount);
+        }
+    }
+
     private static async Task<NotifyLevelWorkspaceHarness> StartWithARowAsync(IWorkspaceSession connection)
     {
         NotifyLevelWorkspaceHarness h = new([Room(s_room), Room(s_other)], session: connection);
