@@ -16,6 +16,7 @@ using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Labels;
 using Nx.Contracts.Chat.Labels.S2C;
 using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Polls.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Domain.Chat;
@@ -25,7 +26,7 @@ using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;
 
-internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDisposable
+internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtimeNotifier, IAsyncDisposable
 {
     private readonly IConnectionHub _hub;
     private readonly IConnectionBroadcaster _broadcaster;
@@ -211,6 +212,86 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
         {
             _failures.Report(RealtimeOperation.ContactsChanged, organizationId, ex);
         }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort counts push; a client that misses it asks for its polls again.")]
+    public async Task PublishPollChangedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MessageId messageId,
+        PollRecord poll,
+        MessageHiddenMembers hiddenFrom,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(poll);
+        ArgumentNullException.ThrowIfNull(hiddenFrom);
+        try
+        {
+            using PacketScope<PollChangedEvent> lease = PacketFactory<PollChangedEvent>.Acquire();
+            Fill(lease.Value, roomId, messageId, poll);
+            IConnectionGroupRegistry groups = hiddenFrom.MemberIds.Count > 0
+                ? new AllowedConnections(_groups, _registry, hiddenFrom, excluded: null)
+                : _groups;
+            await _broadcaster
+                .MulticastAsync(groups, RealtimeGroupNames.Room(organizationId, roomId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.RoomTimeline, organizationId, ex);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort multi-device push; a device that misses it asks for its polls again.")]
+    public async Task PublishOwnPollVoteAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        MessageId messageId,
+        PollRecord poll,
+        ulong excludeConnectionKey,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(poll);
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
+        if (connections.Count == 0)
+        {
+            return;
+        }
+
+        IConnection? excluded = _hub.GetConnection(excludeConnectionKey);
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (connection.IsDisposed || ReferenceEquals(connection, excluded))
+            {
+                continue;
+            }
+
+            try
+            {
+                using PacketScope<PollChangedEvent> lease = PacketFactory<PollChangedEvent>.Acquire();
+                Fill(lease.Value, roomId, messageId, poll);
+                await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _failures.Report(RealtimeOperation.RoomTimeline, organizationId, ex);
+            }
+        }
+    }
+
+    private static void Fill(PollChangedEvent packet, RoomId roomId, MessageId messageId, PollRecord poll)
+    {
+        packet.RoomId = roomId.Value;
+        packet.MessageId = messageId.Value;
+        packet.Polls = [ChatWireMapper.ToWirePoll(poll)];
     }
 
     public ValueTask DisposeAsync() => _timeline.DisposeAsync();

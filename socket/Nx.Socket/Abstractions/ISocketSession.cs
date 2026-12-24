@@ -9,6 +9,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Room messages: send, sync, history, search, edit, recall, reactions, pins, typing and read receipts.</summary>
     IChatMessageSocketClient Messages { get; }
 
+    /// <summary>Polls of internal rooms.</summary>
+    IPollSocketClient Polls { get; }
+
     /// <summary>Rooms: creation, membership, management, board and the room list.</summary>
     IRoomSocketClient Rooms { get; }
 

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Models;
@@ -169,7 +170,7 @@ internal sealed class ComposerSender
     public Task SendBodyAsync(string body) => this.SendBodyAsync(_room.ActiveRoomId, _composer.IsInternalNoteMode, body);
 
     /// <summary>
-    /// Sends such a body (sticker, poll, contact card) into <paramref name="roomId"/>, which need not be the open room.
+    /// Sends such a body (sticker, contact card, board entry) into <paramref name="roomId"/>, which need not be the open room.
     /// False when nothing was sent.
     /// </summary>
     public async Task<bool> SendBodyAsync(Guid roomId, bool isNote, string body)
@@ -177,20 +178,6 @@ internal sealed class ComposerSender
         ConversationRoomItem? room = _cache.FindRoom(roomId);
         if (room is null || room.IsOverseeReadOnly || !RoomPostingRule.MayPost(room) || this.IsRefused(room, isNote) || string.IsNullOrWhiteSpace(body))
         {
-            return false;
-        }
-
-        // A poll or a board entry stays as text to be completed, since its form is already closed.
-        if (room.Section == WorkspaceSection.Omnichannel && !isNote && QuickReplyPlaceholders.Find(body).Length > 0)
-        {
-            if (roomId != _room.ActiveRoomId)
-            {
-                _ = _drafts.TryKeep(roomId, body.Trim(), null);
-                return false;
-            }
-
-            _composer.ComposerText = string.IsNullOrWhiteSpace(_composer.ComposerText) ? body.Trim() : _composer.ComposerText + "\n" + body.Trim();
-            _ = _composer.StopSendWithPlaceholders(body);
             return false;
         }
 
@@ -204,6 +191,36 @@ internal sealed class ComposerSender
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Makes a poll in an internal room the member may post in. A request that got no answer is
+    /// <see cref="OpStatus.Unavailable"/>: nothing is kept or queued.
+    /// </summary>
+    public async Task<OpStatus> CreatePollAsync(Guid roomId, Guid clientMessageId, NewPoll poll)
+    {
+        ConversationRoomItem? room = _cache.FindRoom(roomId);
+        if (room is null || room.Section == WorkspaceSection.Omnichannel || room.IsOverseeReadOnly || !RoomPostingRule.MayPost(room) || this.IsRefused(room, isNote: false))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        OpStatus status;
+        try
+        {
+            status = await _session.CreatePollAsync(roomId, clientMessageId, poll).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            status = OpStatus.Unavailable;
+        }
+
+        if (status == OpStatus.Ok && _room.ActiveRoomId == roomId)
+        {
+            _sendCompleted();
+        }
+
+        return status;
     }
 
     // The composer's own rule, read from the room: it need not be the one on screen.

@@ -99,6 +99,28 @@ internal static partial class DataSubjectSql
         ORDER BY created_at, announcement_id;
         """;
 
+    // An export is downloaded by the administrator who asked for it, so a vote in an anonymous poll is not read at all:
+    // that the member voted is already something nobody may learn.
+    internal const string ListExportPollVotes = """
+        SELECT p.room_id, v.message_id,
+               ARRAY(SELECT o.option FROM unnest(p.options) WITH ORDINALITY AS o(option, position)
+                     WHERE v.option_mask & (1 << (o.position::int - 1)) <> 0
+                     ORDER BY o.position),
+               v.voted_at
+        FROM poll_vote v
+        JOIN poll p ON p.organization_id = v.organization_id AND p.message_id = v.message_id
+        WHERE v.organization_id = $1 AND v.member_id = $2 AND p.anonymous = false
+        ORDER BY p.room_id, v.message_id;
+        """;
+
+    internal const string ListExportPolls = """
+        SELECT p.room_id, p.message_id, p.options
+        FROM poll p
+        JOIN message m ON m.organization_id = p.organization_id AND m.room_id = p.room_id AND m.id = p.message_id
+        WHERE p.organization_id = $1 AND m.sender_id = $2
+        ORDER BY m.created_at, p.message_id;
+        """;
+
     internal const string ListExportSessions = """
         SELECT id, device_name, created_at, last_seen_at, revoked_at, revoke_reason
         FROM device_session

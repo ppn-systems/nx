@@ -19,4 +19,7 @@ public enum RoomTimelineEventKind : byte
 
     /// <summary>The reactions of a message changed; the push carries the full viewer-neutral message snapshot with its new modification sequence.</summary>
     MessageReactionsChanged = 4,
+
+    /// <summary>A poll was closed; the push carries the message snapshot with its new modification sequence.</summary>
+    PollClosed = 5,
 }

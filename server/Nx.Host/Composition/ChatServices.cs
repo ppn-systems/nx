@@ -52,4 +52,7 @@ internal sealed record ChatServices
 
     /// <summary>Gets the room reaction service.</summary>
     public required IRoomReactionService Reactions { get; init; }
+
+    /// <summary>Gets the room poll service.</summary>
+    public required IRoomPollService Polls { get; init; }
 }

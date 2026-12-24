@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Board.C2S;
 using Nx.Contracts.Chat.Contacts.C2S;
 using Nx.Contracts.Chat.Labels.C2S;
@@ -24,6 +25,12 @@ namespace Nx.UI.ViewModels.Workspace.Composer;
 /// </summary>
 public static class ComposerLimits
 {
+    /// <summary>Maximum options of a poll.</summary>
+    public const int MaxPollOptions = CreatePoll.MaxOptions;
+
+    /// <summary>Maximum polls asked for in one request.</summary>
+    public const int MaxPollsPerRead = GetPolls.MaxMessageIds;
+
     /// <summary>Maximum chat message body in UTF-8 bytes (untrimmed).</summary>
     public const int ChatBodyUtf8Bytes = SendMessage.MaxBodyUtf8Bytes;
 

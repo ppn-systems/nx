@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Timeline.PollCardView"
+             x:DataType="timeline:PollCardViewModel">
+    <Border Background="{DynamicResource Nx.Surface}"
+            CornerRadius="{DynamicResource Nx.RadiusLarge}"
+            Padding="10"
+            MinWidth="240">
+        <StackPanel Spacing="8">
+            <TextBlock x:Name="PollDetail"
+                       Text="{Binding DetailText}"
+                       IsVisible="{Binding HasDetail}"
+                       TextWrapping="Wrap"
+                       FontSize="11"
+                       Foreground="{DynamicResource Nx.TextSecondary}" />
+
+            <ItemsControl ItemsSource="{Binding Options}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="timeline:PollOptionViewModel">
+                        <StackPanel Spacing="3" Margin="0,0,0,8">
+                            <Button Classes="poll-option"
+                                    Command="{Binding VoteCommand}"
+                                    AutomationProperties.Name="{Binding AccessibleName}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    Padding="8,6">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <Panel Width="14" Height="14" VerticalAlignment="Center">
+                                        <Ellipse Stroke="{DynamicResource Nx.TextSecondary}" StrokeThickness="1.5" />
+                                        <Ellipse Fill="{DynamicResource Nx.Accent}" IsVisible="{Binding IsMine}" />
+                                    </Panel>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Text}"
+                                               TextWrapping="Wrap"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding ResultText}"
+                                               FontSize="11"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                                </Grid>
+                            </Button>
+                            <ProgressBar Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding Share}"
+                                         Height="4"
+                                         MinWidth="0"
+                                         Foreground="{DynamicResource Nx.Accent}" />
+                            <Button Classes="poll-voters"
+                                    Command="{Binding ShowVotersCommand}"
+                                    IsVisible="{Binding CanShowVoters}"
+                                    Content="{Binding ShowVotersText}"
+                                    Background="Transparent"
+                                    Padding="0,2"
+                                    FontSize="11"
+                                    Foreground="{DynamicResource Nx.Accent}" />
+                            <TextBlock Classes="poll-voter-names"
+                                       Text="{Binding Voters.VotersText}"
+                                       IsVisible="{Binding Voters.HasVoters}"
+                                       TextWrapping="Wrap"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                            <Button Command="{Binding MoreVotersCommand}"
+                                    IsVisible="{Binding Voters.HasMoreVoters}"
+                                    Content="{Binding MoreVotersText}"
+                                    Background="Transparent"
+                                    Padding="0,2"
+                                    FontSize="11"
+                                    Foreground="{DynamicResource Nx.Accent}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="PollVoterCount"
+                           Text="{Binding VoterCountText}"
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                <Button x:Name="ClosePollButton"
+                        Grid.Column="1"
+                        Command="{Binding CloseCommand}"
+                        IsVisible="{Binding CanClose}"
+                        Content="{Binding CloseText}"
+                        FontSize="12" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>
