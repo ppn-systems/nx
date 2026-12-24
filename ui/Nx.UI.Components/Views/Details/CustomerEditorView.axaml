@@ -20,6 +20,20 @@
                      AutomationProperties.Name="{Binding L.OmnichannelCustomerHandlePlaceholder}"
                      FontSize="12.5"
                      Padding="8,6" />
+            <StackPanel IsVisible="{Binding CustomerInfo.HasCustomerDetailsLoadFailed}" Spacing="4">
+                <TextBlock Text="{Binding L.OmnichannelCustomerDetailsLoadFailed}"
+                           AutomationProperties.LiveSetting="Polite"
+                           TextWrapping="Wrap"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource Nx.Danger}" />
+                <Button Command="{Binding CustomerInfo.RetryCustomerDetailsCommand}"
+                        HorizontalAlignment="Left"
+                        Padding="8,4"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        Background="{DynamicResource Nx.SurfacePill}">
+                    <TextBlock Text="{Binding L.OmnichannelCustomerDetailsRetry}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </Button>
+            </StackPanel>
             <TextBlock Text="{Binding CustomerInfo.ContactErrorText}"
                        IsVisible="{Binding CustomerInfo.HasContactError}"
                        AutomationProperties.LiveSetting="Polite"

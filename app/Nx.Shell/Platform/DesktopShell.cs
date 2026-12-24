@@ -25,6 +25,7 @@ internal sealed class DesktopShell : IDisposable
 {
     private const string AppName = "Nx";
     private const int IconSize = 64;
+    private static readonly TimeSpan s_storeLimit = TimeSpan.FromSeconds(2);
 
     private readonly Application _application;
     private readonly Window _window;
@@ -49,10 +50,11 @@ internal sealed class DesktopShell : IDisposable
     /// <summary>The icon while something is unread.</summary>
     internal WindowIcon? UnreadIcon { get; private set; }
 
-    /// <summary>Wires the window, the tray and the signals that ask the app to show itself.</summary>
+    /// <summary>Wires the window, the tray, the end of the app and the signals that ask the app to show itself.</summary>
     /// <param name="application">Owns the tray icon.</param>
     /// <param name="window">The main window.</param>
     /// <param name="shell">The shell of the app.</param>
+    /// <param name="lifetime">Says when the app ends; the drafts are stored then and the tray icon goes.</param>
     /// <param name="hasTray">True on Windows and macOS.</param>
     /// <param name="activatable">Reports a click on the Dock icon, or <see langword="null"/>.</param>
     /// <param name="instance">Reports a second start, or <see langword="null"/>.</param>
@@ -60,6 +62,7 @@ internal sealed class DesktopShell : IDisposable
         Application application,
         Window window,
         AppShellViewModel shell,
+        IControlledApplicationLifetime lifetime,
         bool hasTray,
         IActivatableLifetime? activatable,
         SingleInstance? instance)
@@ -67,6 +70,7 @@ internal sealed class DesktopShell : IDisposable
         DesktopShell desktop = new(application, window, shell);
         window.Closing += desktop.OnClosing;
         window.PropertyChanged += desktop.OnWindowPropertyChanged;
+        lifetime.Exit += desktop.OnExit;
         shell.BringToFrontRequested = desktop.BringToFront;
         activatable?.Activated += desktop.OnActivated;
 
@@ -171,6 +175,22 @@ internal sealed class DesktopShell : IDisposable
         {
             this.ShowTrayState();
         }
+    }
+
+    // Every way the app ends in the ordinary way comes here, and the process is gone when this returns. So the UI
+    // thread waits; the store writes on a thread of its own and needs nothing from this one.
+    private void OnExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
+    {
+        try
+        {
+            _ = _shell.StoreDraftsAsync().Wait(s_storeLimit);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // A store that fails does not keep the app open, and a draft is never written to a log.
+        }
+
+        this.Dispose();
     }
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)

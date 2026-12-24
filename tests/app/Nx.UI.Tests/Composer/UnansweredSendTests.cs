@@ -824,7 +824,11 @@ public sealed partial class UnansweredSendTests
                 });
 
             this.Time = new FakeTimeProvider(now ?? s_now);
-            this.Vm = new WorkspaceViewModel(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, this.Time);
+            this.Vm = new WorkspaceViewModel(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, this.Time, clipboardTextWriter: text =>
+            {
+                this.Copied = text;
+                return Task.CompletedTask;
+            });
         }
 
         public IWorkspaceSession Session { get; }
@@ -832,6 +836,8 @@ public sealed partial class UnansweredSendTests
         public WorkspaceViewModel Vm { get; }
 
         public FakeTimeProvider Time { get; }
+
+        public string Copied { get; private set; } = string.Empty;
 
         public List<Send> TextSends { get; } = [];
 

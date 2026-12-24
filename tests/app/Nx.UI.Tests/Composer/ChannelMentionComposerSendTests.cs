@@ -23,10 +23,12 @@ public sealed class ChannelMentionComposerSendTests
 {
     private static readonly Guid s_quoted = Guid.Parse("01930000-0000-7000-8000-0000000c0001");
 
+    private static readonly Guid s_secondRoom = Guid.Parse("01930000-0000-7000-8000-00000000c0f2");
+
     private static async Task<ChannelRecallMenuTimelineTests.Harness> CreateAsync(params (string Id, string Name)[] people)
     {
         ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness
-            .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
+            .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true, secondRoomId: s_secondRoom).ConfigureAwait(true);
         IGroupParticipantClient client = h.Session.GroupParticipantClient!;
         List<GroupParticipantItem> items = [.. people.Select((p, i) => new GroupParticipantItem(p.Id, p.Name, DateTimeOffset.UnixEpoch.AddMinutes(-i)))];
         _ = client.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -185,7 +187,9 @@ public sealed class ChannelMentionComposerSendTests
             Pick(h.Vm, "@la");
             h.Vm.MessageComposer.ComposerText += "hi";
 
-            await h.Vm.SelectRoomAsync(h.Vm.Room.ActiveRoomId).ConfigureAwait(true);
+            Guid first = h.Vm.Room.ActiveRoomId;
+            await h.Vm.SelectRoomAsync(s_secondRoom).ConfigureAwait(true);
+            await h.Vm.SelectRoomAsync(first).ConfigureAwait(true);
             h.Vm.MessageComposer.ComposerText = "@Lan hi";
             await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 

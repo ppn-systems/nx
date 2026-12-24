@@ -70,6 +70,8 @@ internal sealed class RoomOpener : IDisposable
 
     public async Task SelectAsync(Guid roomId, bool cacheOnly, CancellationToken ct)
     {
+        // The composer of a room that is open already holds what the member is writing: nothing replaces it.
+        bool isAlreadyOpen = _room.ActiveRoomId == roomId;
         if (_room.ActiveRoomId != Guid.Empty && _room.ActiveRoomId != roomId)
         {
             _composer.LeaveActiveRoom();
@@ -108,7 +110,11 @@ internal sealed class RoomOpener : IDisposable
 
         _list.Select(roomId);
 
-        _composer.Drafts.Restore(roomId);
+        if (!isAlreadyOpen)
+        {
+            _composer.Drafts.Restore(roomId);
+        }
+
         _room.Relationship.Refresh();
 
         if (!_cache.HasLoadedMessages(roomId))
