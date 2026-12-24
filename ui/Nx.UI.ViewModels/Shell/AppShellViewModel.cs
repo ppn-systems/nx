@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
@@ -104,7 +105,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.AttachSessionAsync,
             () => this.SignOutActiveScopeCommand.ExecuteAsync(null),
             value => this.IsShowingChooseServer = value,
-            () => this.ActiveWorkspace is not null);
+            () => this.ActiveWorkspace is not null,
+            this.DropPushTargetOnSignOut,
+            this.ForgetRestoredForPushTarget);
+        this.PrivacyNotice.PropertyChanged += this.OnPrivacyNoticeChanged;
 
         this.ChooseServer = new ChooseServerViewModel(
             connectionGateway,
@@ -309,6 +313,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         ArgumentNullException.ThrowIfNull(session);
 
         string scopeKey = session.Account.ScopeKey;
+        bool isRestoredForPushTarget = ReferenceEquals(session, _restoredForPushTarget);
+        if (isRestoredForPushTarget)
+        {
+            _restoredForPushTarget = null;
+        }
+
         object claim = _scopes.Claim(scopeKey);
         WorkspaceViewModel? workspace = null;
         try
@@ -367,7 +377,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.ActiveWorkspace = workspace;
         this.UpdateSettingsAccountSummary(workspace);
         this.IsShowingChooseServer = false;
-        this.IsWorkspaceLocked = false;
+        this.IsWorkspaceLocked = this.IsWorkspaceLocked && isRestoredForPushTarget;
+        if (isRestoredForPushTarget)
+        {
+            // No member signed in here, so the idle time still counts: evaluated before the activity is recorded.
+            _ = this.EvaluateIdleLock();
+        }
+
         _idleLockMonitor.RecordActivity();
         this.ChooseServer.CanCancel = _scopes.Count > 0;
 
@@ -377,6 +393,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, slug, session.Account.Email);
         _scopes.RefreshRailBadges();
         _ = this.RefreshActiveAccountAvatarAsync(session);
+        _ = this.TryOpenPushTargetAsync();
     }
 
     private bool IsAbandoned(WorkspaceScope scope, object claim)
@@ -393,6 +410,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
+        _isStartUpRestoreRunning = true;
         try
         {
             // Vault and local-store I/O must not run on the UI thread: restore off-thread, attach back on the captured context.
@@ -406,6 +424,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         {
             // A failed restore falls back to the choose-server screen.
         }
+        finally
+        {
+            _isStartUpRestoreRunning = false;
+        }
+
+        await this.TryOpenPushTargetAsync().ConfigureAwait(true);
     }
 
     private void OnSessionEnded(WorkspaceScope scope)
@@ -533,6 +557,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
+        this.DropPushTargetOnSignOut();
         await this.RemoveScopeAsync(this.ActiveWorkspace.Account.ScopeKey, signOut: true, endedByServer: false).ConfigureAwait(true);
     }
 
@@ -614,6 +639,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     {
         this.IsWorkspaceLocked = false;
         _idleLockMonitor.RecordActivity();
+        _ = this.TryOpenPushTargetAsync();
     }
 
     /// <summary>Captures a screenshot with or without the Nx window chrome and attaches it to the composer.</summary>
@@ -668,6 +694,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         _disposed = true;
+        this.DropPushTarget();
+        this.PrivacyNotice.PropertyChanged -= this.OnPrivacyNoticeChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Settings.PreferencesChanged -= this.OnPreferencesChanged;
         this.Settings.Detach();
@@ -716,8 +744,22 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
+    private void OnPrivacyNoticeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PrivacyNoticeGateViewModel.State) && !this.PrivacyNotice.IsBlocking)
+        {
+            _dispatcher.Post(() => _ = this.TryOpenPushTargetAsync());
+        }
+    }
+
     partial void OnActiveWorkspaceChanged(WorkspaceViewModel? value)
     {
+        // The member changed account while a room was awaited.
+        if (_pushTarget?.RoomDeadline is not null)
+        {
+            this.DropPushTarget();
+        }
+
         this.Profile.LeaveAccount();
         this.ActiveAccountAvatarBytes = null;
         this.Settings.Announcements = value?.Announcements;

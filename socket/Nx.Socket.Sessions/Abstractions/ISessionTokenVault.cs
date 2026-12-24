@@ -17,6 +17,9 @@ public interface ISessionTokenVault
     /// <summary>Reads the entry with the highest <see cref="SessionVaultEntry.LastUsedAtUnixMs"/>, or <see langword="null"/>.</summary>
     ValueTask<SessionVaultEntry?> ReadMostRecentAsync(CancellationToken ct = default);
 
+    /// <summary>As <see cref="ReadMostRecentAsync"/>, among the entries of <paramref name="organizationId"/> only.</summary>
+    ValueTask<SessionVaultEntry?> ReadMostRecentOfOrganizationAsync(Guid organizationId, CancellationToken ct = default);
+
     /// <summary>Inserts or replaces the entry stored under <see cref="SessionVaultEntry.Key"/>.</summary>
     ValueTask WriteAsync(SessionVaultEntry entry, CancellationToken ct = default);
 

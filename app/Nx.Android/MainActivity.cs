@@ -3,6 +3,7 @@
 
 using System;
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Avalonia.Android;
@@ -21,6 +22,7 @@ namespace Nx.Android;
     Label = "Nx",
     Theme = "@style/Theme.AppCompat.Light.NoActionBar",
     MainLauncher = true,
+    LaunchMode = LaunchMode.SingleTop,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
@@ -63,10 +65,23 @@ public sealed class MainActivity : AvaloniaMainActivity
 
         base.OnCreate(savedInstanceState);
 
+        // An activity that is created again still has the intent of a tap it already followed.
+        if (savedInstanceState is null)
+        {
+            PushTapIntent.Take(this.Intent);
+        }
+
         if (OperatingSystem.IsAndroidVersionAtLeast(33)
             && this.CheckSelfPermission(global::Android.Manifest.Permission.PostNotifications) != Permission.Granted)
         {
             this.RequestPermissions([global::Android.Manifest.Permission.PostNotifications], NotificationPermissionRequestCode);
         }
+    }
+
+    /// <inheritdoc />
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        PushTapIntent.Take(intent);
     }
 }
