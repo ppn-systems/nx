@@ -152,7 +152,7 @@ public sealed class HideMessageForMeTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
         ChannelRoomStore channels = new(store);
-        channels[room] = new ConversationRoomItem { RoomId = room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "Zalo" };
+        _ = channels.Restore(new ConversationRoomItem { RoomId = room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "Zalo" });
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         RoomManagementSessionService service = new(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), channels, store);

@@ -42,10 +42,8 @@ internal sealed class OmnichannelPushMapper(
 
         IReadOnlyDictionary<Guid, string> names = memberDirectory.CachedNames();
         item = OmnichannelModelMapper.MapMessage(push, room, state.Account.MemberId, state.Account.DisplayName, names, loc);
-        if (item.RaisesUnread(room.Section) && channelRooms.NoteCustomerMessage(room.RoomId, item.RoomSeq) && item.RoomSeq > room.LastReadSeq)
+        if (item.RaisesUnread(room.Section) && channelRooms.NoteCustomerMessage(room.RoomId, item.RoomSeq) is { } counted)
         {
-            ConversationRoomItem counted = room with { UnreadCount = room.UnreadCount + 1 };
-            channelRooms.SetPushed(counted);
             _ = channelRooms.PersistAsync(counted);
         }
 
@@ -57,35 +55,26 @@ internal sealed class OmnichannelPushMapper(
     {
         IReadOnlyDictionary<Guid, string> names = memberDirectory.CachedNames();
 
-        // The server zeroes LastReadSeq/UnreadCount on group pushes: read state stays local.
+        // The server zeroes LastReadSeq/UnreadCount on group pushes: read state stays local, and the store counts.
         ConversationRoomItem mapped = OmnichannelModelMapper.MapConversation(push, names, loc, channelAccounts.IsSendUnavailable(push.ChannelAccountId));
-        ConversationRoomItem room;
-        if (channelRooms.TryGet(push.ConversationId, out ConversationRoomItem? existing))
-        {
-            room = mapped with
+        bool tagsChanged = false;
+        ConversationRoomItem room = channelRooms.Push(
+            push.ConversationId,
+            existing =>
             {
-                LastReadSeq = existing.LastReadSeq,
-                UnreadCount = existing.UnreadCount,
-                CustomerHandle = existing.CustomerHandle,
-                ChannelTagIds = push.TagIds.Count > 0 ? mapped.ChannelTagIds : existing.ChannelTagIds,
-                // A refusal holds until a customer message moves the deadline.
-                IsReplyRefusedAsLate = existing.IsReplyRefusedAsLate && mapped.ReplyDeadlineUtc == existing.ReplyDeadlineUtc,
-            };
-        }
-        else
-        {
-            if (IsCustomerWaiting(push))
-            {
-                _ = channelRooms.NoteCustomerMessage(push.ConversationId, push.LastSeq);
-            }
-
-            room = mapped with { LastReadSeq = 0, UnreadCount = Math.Max(push.UnreadCount, channelRooms.CountedMessages(push.ConversationId)) };
-        }
-
-        bool tagsChanged = !channelRooms.TryGet(room.RoomId, out ConversationRoomItem? before)
-            ? room.ChannelTagIds.Count > 0
-            : !before.ChannelTagIds.SequenceEqual(room.ChannelTagIds);
-        channelRooms.SetPushed(room);
+                ConversationRoomItem next = existing is null
+                    ? mapped
+                    : mapped with
+                    {
+                        CustomerHandle = existing.CustomerHandle,
+                        ChannelTagIds = push.TagIds.Count > 0 ? mapped.ChannelTagIds : existing.ChannelTagIds,
+                        // A refusal holds until a customer message moves the deadline.
+                        IsReplyRefusedAsLate = existing.IsReplyRefusedAsLate && mapped.ReplyDeadlineUtc == existing.ReplyDeadlineUtc,
+                    };
+                tagsChanged = existing is null ? next.ChannelTagIds.Count > 0 : !existing.ChannelTagIds.SequenceEqual(next.ChannelTagIds);
+                return next;
+            },
+            IsCustomerWaiting(push) ? push.LastSeq : 0);
         return new ConversationPushResult(room, tagsChanged);
     }
 

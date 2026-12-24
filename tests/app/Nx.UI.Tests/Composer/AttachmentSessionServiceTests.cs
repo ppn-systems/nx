@@ -153,7 +153,7 @@ public sealed class AttachmentSessionServiceTests
     {
         using Fixture f = new();
         f.Channel(ChannelKind.ZaloPersonal);
-        f.Rooms[s_conversation] = f.Rooms[s_conversation] with { IsExternalSendUnavailable = true };
+        _ = f.Rooms.Restore(f.Rooms[s_conversation] with { IsExternalSendUnavailable = true });
 
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, null, default).ConfigureAwait(true);
 
@@ -242,7 +242,7 @@ public sealed class AttachmentSessionServiceTests
         Guid clientId = Guid.CreateVersion7();
         using Fixture f = new();
         f.Channel(ChannelKind.ZaloPersonal);
-        f.Rooms[s_conversation] = f.Rooms[s_conversation] with { IsExternalSendUnavailable = true };
+        _ = f.Rooms.Restore(f.Rooms[s_conversation] with { IsExternalSendUnavailable = true });
         f.ArrangeUpload(Guid.CreateVersion7());
         f.ArrangeChannelSend(clientId, OpStatus.Ok);
 
@@ -294,14 +294,14 @@ public sealed class AttachmentSessionServiceTests
         public AttachmentSessionService Service { get; }
 
         public void Channel(ChannelKind? kind)
-            => this.Rooms[s_conversation] = new ConversationRoomItem
+            => _ = this.Rooms.Restore(new ConversationRoomItem
             {
                 RoomId = s_conversation,
                 Section = WorkspaceSection.Omnichannel,
                 Kind = ConversationKind.ExternalCustomer,
                 ExternalChannel = kind,
                 Title = "Khách",
-            };
+            });
 
         public void ArrangeUpload(Guid objectId)
         {

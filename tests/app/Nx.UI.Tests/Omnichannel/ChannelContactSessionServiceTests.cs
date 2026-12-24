@@ -28,7 +28,7 @@ public sealed class ChannelContactSessionServiceTests
     public async Task UpdateCustomerInfo_Success_TrimsAndWritesTheRoom_RejectionIsItsStatus_NoAnswerThrows()
     {
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Handle));
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
         _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         Assert.Equal(OpStatus.Ok, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, " Lan ", " 0901 ").ConfigureAwait(true));
@@ -50,7 +50,7 @@ public sealed class ChannelContactSessionServiceTests
         Fixture f = new(OmnichannelPermissionSet.Empty);
         Assert.Equal(OpStatus.NotFound, (await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true)).Status);
 
-        f.Rooms[s_a] = ChannelRoomStoreTests.Room(s_a);
+        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>()).Returns(
             new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "0901", Guid.Empty, [], 0)));
         (OpStatus ok, string phone) = await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true);

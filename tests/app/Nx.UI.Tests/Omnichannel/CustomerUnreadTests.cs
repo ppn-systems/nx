@@ -11,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Omnichannel;
@@ -34,6 +35,7 @@ public sealed class CustomerUnreadTests
     private const long SentAtUnixMs = 1_700_000_000_000;
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000a001");
     private static readonly Guid s_contact = Guid.Parse("01930000-0000-7000-8000-00000000a002");
+    private static readonly Guid s_account = Guid.Parse("01930000-0000-7000-8000-00000000a004");
     private static readonly Guid s_colleague = Guid.Parse("01930000-0000-7000-8000-00000000a003");
 
     public enum Author
@@ -206,6 +208,90 @@ public sealed class CustomerUnreadTests
         }
     }
 
+    [SingleThreadFact]
+    public async Task AMessagePushedWhileTheListLoads_IsCounted()
+    {
+        Workspace w = await Workspace.StartAsync(Conversation(5, 5)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            // The list is computed at 5 and the load still waits for the account list.
+            TaskCompletionSource<ListChannelAccountsOutcome> accounts = new();
+            _ = w.Harness.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(accounts.Task);
+            Task loading = w.Harness.Session.LoadRoomsAsync();
+
+            w.Harness.PushChannelMessage(Message(6, Author.Customer));
+            w.Harness.PushConversation(Conversation(6));
+            accounts.SetResult(new ListChannelAccountsOutcome(OpStatus.Ok, [], false));
+            await loading.ConfigureAwait(true);
+            w.Harness.PushConversation(Conversation(6));
+
+            Assert.Equal((1, 1), await w.UnreadAsync().ConfigureAwait(true));
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AnAccountOrContactPushBetweenThePushes_KeepsTheCount(bool contact, bool conversationFirst)
+    {
+        static ConversationSnapshot Pushed(long lastSeq) => Conversation(lastSeq, lastSeq == 5 ? 5 : 0) with { ChannelAccountId = s_account };
+
+        Workspace w = await Workspace.StartAsync(Pushed(5)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            if (conversationFirst)
+            {
+                w.Harness.PushConversation(Pushed(6));
+            }
+            else
+            {
+                w.Harness.PushChannelMessage(Message(6, Author.Customer));
+            }
+
+            if (contact)
+            {
+                w.Harness.PushChannelContact(new ChannelContactSnapshot(s_contact, "Lan", string.Empty, Guid.Empty, [], 1));
+            }
+            else
+            {
+                w.Harness.PushChannelAccount(new ChannelAccountSnapshot(s_account, ChannelKind.ZaloPersonal, "Zalo", ChannelAccountState.NeedsRelogin, string.Empty, 0));
+            }
+
+            w.Harness.PushChannelMessage(Message(6, Author.Customer));
+            w.Harness.PushConversation(Pushed(6));
+            w.Harness.PushChannelMessage(Message(6, Author.Customer));
+
+            Assert.Equal((1, 1), await w.UnreadAsync().ConfigureAwait(true));
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMessagePushedWhileAMarkIsInFlight_StaysUnread(bool markAll)
+    {
+        Workspace w = await Workspace.StartAsync(Conversation(5, 4, 1)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            TaskCompletionSource<OpStatus> answer = new();
+            _ = w.Harness.Socket.Conversations.MarkConversationReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+                .Returns(answer.Task);
+            Task marking = markAll
+                ? w.MarkAllReadAsync()
+                : w.Harness.Session.MarkReadAsync(s_room, 5);
+
+            w.Harness.PushChannelMessage(Message(6, Author.Customer));
+            answer.SetResult(OpStatus.Ok);
+            await marking.ConfigureAwait(true);
+            w.Harness.PushConversation(Conversation(6));
+
+            _ = await w.Harness.Socket.Conversations.Received(1).MarkConversationReadAsync(s_room, 5, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal((1, 1), await w.UnreadAsync().ConfigureAwait(true));
+        }
+    }
+
     private static ConversationSnapshot Conversation(long lastSeq, long lastReadSeq = 0, int unread = 0)
         => new(s_room, Guid.Empty, ChannelKind.ZaloPersonal, s_contact, "Khách", Guid.Empty, lastSeq, lastReadSeq, unread, SentAtUnixMs, "preview", [], []);
 
@@ -276,6 +362,8 @@ public sealed class CustomerUnreadTests
             await w._vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             return w;
         }
+
+        public Task MarkAllReadAsync() => _vm.ConversationList.MarkAllConversationsReadCommand.ExecuteAsync(null);
 
         public async Task ReadAsync()
         {
