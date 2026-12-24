@@ -216,6 +216,21 @@ public sealed class DeviceSessionsViewModelTests
     }
 
     [Fact]
+    public async Task AllOthers_SkipsADeviceThatIsCurrentByTheTimeItsTurnComes()
+    {
+        using DeviceSessionsViewModel devices = await this.LoadedAsync().ConfigureAwait(true);
+        devices.AskOthersCommand.Execute(null);
+        Task running = devices.SignOutOthersCommand.ExecuteAsync(null);
+
+        this.Lists(_current, _old with { IsCurrent = true });
+        await devices.LoadAsync().ConfigureAwait(true);
+        _time.Advance(DeviceSessionsViewModel.RevokeSpacing);
+        await running.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        this.AssertRevoked(_recent);
+    }
+
+    [Fact]
     public async Task WithNoOtherDevice_ThereIsNoSignOutOfAllOthers()
     {
         this.Lists(_current);

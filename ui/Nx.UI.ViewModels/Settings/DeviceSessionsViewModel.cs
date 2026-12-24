@@ -211,6 +211,12 @@ public sealed partial class DeviceSessionsViewModel : ObservableObject, IDisposa
                     await Task.Delay(RevokeSpacing, _time, _stopToken).ConfigureAwait(true);
                 }
 
+                // A list that arrived during the pause may say that this is the device in hand.
+                if (others[i].IsCurrent)
+                {
+                    continue;
+                }
+
                 await this.RevokeAsync(others[i]).ConfigureAwait(true);
             }
         }

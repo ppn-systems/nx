@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
@@ -68,6 +70,27 @@ public sealed class SocketWorkspaceDeviceSessionTests
             Assert.Equal(OpStatus.Unavailable, status);
             Assert.Empty(rows);
             Assert.Equal(OpStatus.Unavailable, await session.RevokeOwnDeviceSessionAsync(Guid.CreateVersion7()).ConfigureAwait(true));
+        }
+    }
+
+    [Theory]
+    [InlineData(ProtocolReason.FORBIDDEN, OpStatus.Forbidden)]
+    [InlineData(ProtocolReason.RATE_LIMITED, OpStatus.RateLimited)]
+    public async Task ARefusal_KeepsItsStatus(ProtocolReason reason, OpStatus expected)
+    {
+        RequestRejectedException refusal = new(reason, ProtocolAdvice.NONE, 0x1008, 7, TimeSpan.Zero, 0);
+        _ = _socket.DeviceSessions.ListMemberDeviceSessionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>(refusal));
+        _ = _socket.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<OpStatus>(refusal));
+        SocketWorkspaceSession session = new(Account(), _socket);
+        await using (session.ConfigureAwait(true))
+        {
+            (OpStatus status, IReadOnlyList<DeviceSessionItem> rows) = await session.ListOwnDeviceSessionsAsync().ConfigureAwait(true);
+
+            Assert.Equal(expected, status);
+            Assert.Empty(rows);
+            Assert.Equal(expected, await session.RevokeOwnDeviceSessionAsync(Guid.CreateVersion7()).ConfigureAwait(true));
         }
     }
 
