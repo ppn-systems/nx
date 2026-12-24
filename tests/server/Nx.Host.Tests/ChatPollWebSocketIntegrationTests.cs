@@ -246,6 +246,10 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
             _time.Advance(TimeSpan.FromSeconds(2));
             await counted.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
 
+            // A reaction and a pin change the message; its poll stays with it.
+            Assert.Equal(OpStatus.Ok, await alice.Messages.SetReactionAsync(room.RoomId, message, "👍").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Messages.SetMessagePinnedAsync(room.RoomId, message, true).ConfigureAwait(true));
+
             foreach (SocketSession reader in new[] { alice, owner })
             {
                 SyncRoomOutcome synced = await reader.Messages.SyncRoomAsync(room.RoomId, sinceModSeq: 0).ConfigureAwait(true);

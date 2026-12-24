@@ -15,6 +15,7 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Views.Timeline;
+using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
@@ -289,4 +290,54 @@ public sealed class PollCardTests
             Assert.False(option.HasMoreVoters);
         }
     }
+
+    [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
+    public async Task WhatIsTickedInTheDialog_IsWhatIsCreated()
+    {
+        IWorkspaceSession session = Session();
+        NewPoll? sent = null;
+        _ = session.CreatePollAsync(default, default, default!, default)
+            .ReturnsForAnyArgs(call =>
+            {
+                sent = call.ArgAt<NewPoll>(2);
+                return Task.FromResult(OpStatus.Ok);
+            });
+        WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(vm, async host =>
+        {
+            CreatePollDialogView dialog = new() { DataContext = vm };
+            host.Window.Content = dialog;
+            vm.MessageComposer.PollModal.Open();
+            host.Pump();
+            TextBox[] boxes = [.. dialog.GetVisualDescendants().OfType<TextBox>()];
+            boxes[0].Text = "Ăn gì?";
+            boxes[1].Text = "Phở";
+            boxes[2].Text = "Cơm";
+            Named<CheckBox>(dialog, "PollMultipleCheckBox").IsChecked = true;
+            Named<CheckBox>(dialog, "PollAnonymousCheckBox").IsChecked = true;
+            Named<ComboBox>(dialog, "PollEndComboBox").SelectedIndex = 2;
+            host.Pump();
+
+            Button create = dialog.GetVisualDescendants().OfType<Button>().Single(static b => b.Classes.Contains("primary"));
+            Assert.True(create.IsEffectivelyEnabled);
+            create.Command!.Execute(null);
+            host.Pump();
+
+            await Task.Yield();
+            Assert.NotNull(sent);
+            Assert.Equal("Ăn gì?", sent.Question);
+            Assert.Equal(["Phở", "Cơm"], sent.Options);
+            Assert.True(sent.Multiple);
+            Assert.True(sent.Anonymous);
+            // The clock of the room is fixed; "in one day" is counted from it.
+            Assert.Equal(s_now.AddDays(1), sent.ClosesAtUtc);
+            Assert.False(vm.MessageComposer.PollModal.IsOpen);
+        }).ConfigureAwait(true);
+    }
+
+    private static T Named<T>(Control root, string name)
+        where T : Control
+        => root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 }

@@ -28,6 +28,13 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Erasure and export:** an erased member's confirmations are deleted; an announcement an erased member wrote stays and shows a placeholder for the author. A member's export holds the announcements they wrote and their own confirmations.
 - Logs, audit rows, push payloads and queued notifications carry ids only, never the title or the text. The app keeps announcements in memory, not on the device.
 
+## Polls
+
+- **Purpose:** members of an internal room collect a choice. Stored: the question (the message), the options, and per voter the account id, the chosen options and the time.
+- **Who sees a choice:** in a named poll, whoever may read the message. In an anonymous poll nobody is shown who voted, neither the author, an administrator nor an overseer. The database still holds the choice per account, so "anonymous" means hidden from other people, not from whoever operates the database (verify the wording with counsel).
+- **Retention:** recalling the message and both retention tombstones delete the poll and its votes. A legal hold keeps them.
+- **Erasure and export:** an erased member's votes are deleted; polls they created stay, like their other messages. A member's export holds their votes on named polls and the options of the polls they created. For an anonymous poll it names only the room and the message, because the export is downloaded by an administrator.
+
 ## Residual data, for counsel to confirm
 
 - A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.
