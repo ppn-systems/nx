@@ -1,7 +1,8 @@
 # Copyright (c) 2026 PPN Systems. All rights reserved.
 # Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Functions sourced by deploy/remote-deploy.sh (ON the deploy host) and by deploy/remote-deploy.test.sh.
-# Needs `compose` (defined by the caller) for healthy/gate. Sets no shell options.
+# Needs `compose` (defined by the caller) for note_restarts/healthy/gate. Sets no shell options.
+# shellcheck shell=bash
 
 # NX_IMAGE_TAG recorded in <env_file> (empty when absent).
 rollback_tag_of() {
@@ -16,7 +17,7 @@ rollback_tag_of() {
 #    without force also refuses images that a container still uses. Never a broad host cleanup.
 prune_unused_images() {
   local current="${1:-}" previous="${2:-}" hours="${NX_PRUNE_UNTIL_HOURS:-168}"
-  local cutoff id ref created created_epoch protected_ids=" " line
+  local cutoff id ref created created_epoch protected_ids=" "
   docker image prune -f >/dev/null || true
   cutoff=$(( $(date +%s) - hours * 3600 ))
   while read -r id ref; do
@@ -61,29 +62,86 @@ rollback_target() {
   [ -n "$tag" ] && [ "$tag" != "$version" ]
 }
 
+# The health gate judges the release, not the life of a container: note_restarts runs right before
+# `up -d`, and only a restart after that counts.
+GATE_NOTES=""
+GATE_FAILURES=""
+
+# One "<container id> <RestartCount>" line per service container that is up or restarting.
+note_restarts() {
+  local svc cid
+  GATE_NOTES=""
+  while IFS= read -r svc; do
+    case "$svc" in *-init) continue ;; esac
+    # Without -a: `up -d` starts a stopped container again, and Docker then counts it from 0.
+    cid="$(compose ps -q "$svc")"
+    [ -n "$cid" ] || continue
+    GATE_NOTES+="$cid $(docker inspect -f '{{.RestartCount}}' "$cid")"$'\n'
+  done < <(compose config --services)
+}
+
+# restarts_since_note <container id> <RestartCount>. A container without a note is new.
+restarts_since_note() {
+  local id noted
+  while read -r id noted; do
+    [ "$id" = "$1" ] || continue
+    # A smaller count means that Docker reset it (started by hand or by compose): all of it is new.
+    if [ "$2" -ge "$noted" ]; then echo $(($2 - noted)); else echo "$2"; fi
+    return
+  done <<<"$GATE_NOTES"
+  echo "$2"
+}
+
+# healthy <host port>: one probe. Fills GATE_FAILURES with one line per failed service; no value of .env.
 healthy() {
-  local svc cid state restarts health
+  local port="$1" svc cid state count restarts health probe
+  GATE_FAILURES=""
   while IFS= read -r svc; do
     # One-shot init containers exit by design.
     case "$svc" in *-init) continue ;; esac
-    cid="$(compose ps -q "$svc")"
-    [ -n "$cid" ] || return 1
+    cid="$(compose ps -a -q "$svc")"
+    if [ -z "$cid" ]; then
+      GATE_FAILURES+="$svc: no container"$'\n'
+      continue
+    fi
     state="$(docker inspect -f '{{.State.Status}}' "$cid")"
-    restarts="$(docker inspect -f '{{.RestartCount}}' "$cid")"
+    count="$(docker inspect -f '{{.RestartCount}}' "$cid")"
     health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
-    [ "$state" = "running" ] || return 1
-    [ "$restarts" = "0" ] || return 1
-    [ "$health" = "none" ] || [ "$health" = "healthy" ] || return 1
+    case "$count" in
+      ''|*[!0-9]*) restarts=unknown ;;
+      *) restarts="$(restarts_since_note "$cid" "$count")" ;;
+    esac
+    if [ "$state" != running ] || [ "$restarts" != 0 ] || { [ "$health" != none ] && [ "$health" != healthy ]; }; then
+      GATE_FAILURES+="$svc: state=${state:-unknown} restarts since the deploy=$restarts health=${health:-unknown}"$'\n'
+    fi
   done < <(compose config --services)
-  docker run --rm --network nx_default curlimages/curl:8.11.1 \
-    -fsS --max-time 5 http://sidecar:8080/healthz >/dev/null
+  # One container asks the sidecar and opens the host port. The port gets a bare TCP connection that is
+  # closed at once: no request, so the host logs nothing.
+  probe="$(docker run --rm --network nx_default --entrypoint sh curlimages/curl:8.11.1 -c '
+    curl -fsS --max-time 5 http://sidecar:8080/healthz >/dev/null && echo sidecar-ok
+    nc -z -w 5 host "$1" && echo host-ok' probe "$port")" || true
+  case "$probe" in *sidecar-ok*) ;; *) GATE_FAILURES+="sidecar: GET /healthz did not answer"$'\n' ;; esac
+  case "$probe" in *host-ok*) ;; *) GATE_FAILURES+="host: its port did not accept a connection"$'\n' ;; esac
+  [ -z "$GATE_FAILURES" ]
 }
 
+# gate [NX_WS_PORT]: passes after NX_GATE_ROW good probes in a row, NX_GATE_INTERVAL seconds apart;
+# a failed probe starts the row again. At most NX_GATE_ATTEMPTS probes.
 gate() {
-  local attempts="${NX_GATE_ATTEMPTS:-24}" i
+  local attempts="${NX_GATE_ATTEMPTS:-30}" row="${NX_GATE_ROW:-6}" port="${1:-}" i passed=0 last=""
+  # As the host reads it: anything that is not a port number means the default.
+  if ! [[ $port =~ ^[0-9]{1,5}$ ]] || ((10#$port < 1 || 10#$port > 65535)); then port=57300; fi
   for ((i = 0; i < attempts; i++)); do
-    if healthy; then return 0; fi
+    if healthy "$port"; then
+      passed=$((passed + 1))
+      if [ "$passed" -ge "$row" ]; then return 0; fi
+    else
+      passed=0
+      last="$GATE_FAILURES"
+    fi
     sleep "${NX_GATE_INTERVAL:-5}"
   done
+  echo "Health gate failed: $row good probes in a row did not happen in $attempts attempts. Last failed probe:" >&2
+  printf '%s' "$last" >&2
   return 1
 }
