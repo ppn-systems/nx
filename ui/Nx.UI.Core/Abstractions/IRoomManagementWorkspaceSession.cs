@@ -75,8 +75,9 @@ public interface IRoomManagementWorkspaceSession :
     /// <summary>
     /// Searches messages inside a room, or every room the caller belongs to when <paramref name="roomId"/> is <see cref="Guid.Empty"/>.
     /// Results are newest first; <paramref name="before"/> continues after the last row of the previous page.
+    /// A refusal, a fault and a missing answer are the page's status; only <paramref name="ct"/> throws.
     /// </summary>
-    Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
+    Task<MessageSearchPage> SearchRoomMessagesAsync(
         Guid roomId,
         string query,
         Guid? senderMemberId = null,

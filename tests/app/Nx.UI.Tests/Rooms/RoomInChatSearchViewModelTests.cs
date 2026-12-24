@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -81,7 +82,7 @@ public sealed class RoomInChatSearchViewModelTests
 
     private static void Returns(Harness h, Guid roomId, string query, params ChatMessageItem[] hits)
         => _ = h.Session.SearchRoomMessagesAsync(roomId, query, null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(hits));
+            .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, hits)));
 
     [Fact]
     public async Task Execute_WithoutActiveRoom_DoesNothing()
@@ -179,7 +180,7 @@ public sealed class RoomInChatSearchViewModelTests
         ChatMessageItem tail = Hit("tail", roomSeq: 1, at: s_now.AddHours(-1));
         MessageSearchCursor expected = new(last.CreatedAtUtc, last.MessageId);
         _ = h.Session.SearchRoomMessagesAsync(s_roomId, "mm", null, null, null, Arg.Any<int>(), expected, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([tail]));
+            .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [tail])));
 
         await h.Vm.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -192,7 +193,7 @@ public sealed class RoomInChatSearchViewModelTests
     public async Task Execute_StaleResponse_DoesNotOverwriteNewerSearch()
     {
         Harness h = new();
-        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> slow = new();
+        TaskCompletionSource<MessageSearchPage> slow = new();
         _ = h.Session.SearchRoomMessagesAsync(s_roomId, "old", null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
             .Returns(slow.Task);
         Returns(h, s_roomId, "new", Hit("new hit"));
@@ -201,7 +202,7 @@ public sealed class RoomInChatSearchViewModelTests
         h.Vm.Query = "new";
 
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-        slow.SetResult([Hit("old hit")]);
+        slow.SetResult(new MessageSearchPage(OpStatus.Ok, [Hit("old hit")]));
         await first.ConfigureAwait(true);
 
         RoomSearchHitViewModel row = Assert.Single(h.Vm.Results);
