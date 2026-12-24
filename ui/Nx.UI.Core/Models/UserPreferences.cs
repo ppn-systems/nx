@@ -16,6 +16,9 @@ public sealed record UserPreferences
     /// <summary>Whether to start automatically when the OS boots.</summary>
     public bool StartOnSystemStartup { get; init; }
 
+    /// <summary>Whether closing the window hides it and leaves the app running in the tray.</summary>
+    public bool CloseToTray { get; init; }
+
     /// <summary>Whether to remember the last signed-in organization and email.</summary>
     public bool RememberLastSignIn { get; init; } = true;
 

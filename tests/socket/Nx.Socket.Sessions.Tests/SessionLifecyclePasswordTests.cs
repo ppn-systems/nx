@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -31,9 +32,11 @@ public sealed class SessionLifecyclePasswordTests
         using Harness h = new();
         await h.Vault.WriteAsync(TestData.Entry("tok-1") with { MustChangePassword = stored }).ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply("tok-2") with { MustChangePassword = replied });
+        Action release = h.Transport.HoldAuth();
 
         h.Lifecycle.Resume((await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true))!);
         Assert.Equal(stored, h.Lifecycle.MustChangePassword);
+        release();
 
         await Spin.UntilAsync(() => h.AuthenticatedCount == 1, "resume").ConfigureAwait(true);
 

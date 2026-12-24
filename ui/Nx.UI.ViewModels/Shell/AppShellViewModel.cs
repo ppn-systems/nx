@@ -63,7 +63,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IVideoPlaybackFactory? videoPlayback = null,
         IPrivacyAckStore? privacyAckStore = null,
         IPrivacyNoticeClientSource? privacyNoticeClients = null,
-        int privacyNoticeVersion = PrivacyNoticeContent.CurrentVersion)
+        int privacyNoticeVersion = PrivacyNoticeContent.CurrentVersion,
+        IDesktopNotifier? desktopNotifier = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
@@ -93,7 +94,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             privacyNoticeClients,
             () => this.ActiveWorkspace,
             scopeKey => _ = this.ActivateScopeIfKnown(scopeKey),
-            () => this.OnPropertyChanged(nameof(this.HasMultipleServers)),
+            this.OnServerRailChanged,
             _time);
 
         // Without a store and a client source the gate is disabled: it always lets the workspace through.
@@ -145,12 +146,15 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             roomId => this.ActiveWorkspace is { } ws ? ws.SelectRoomAsync(roomId) : Task.CompletedTask,
             () => this.Settings.IsOpen = false);
 
+        _alerts = this.CreateDesktopAlerts(desktopNotifier);
         _toasts = new ShellToastRouter(
             this.Toast,
             _loc,
             this.Settings,
             () => this.ActiveWorkspace,
-            () => this.IsWorkspaceLocked);
+            () => this.IsWorkspaceLocked,
+            () => this.IsAppInFront,
+            _alerts);
 
         _preferences = new ShellPreferencesApplier(
             this.ChooseServer,
@@ -518,6 +522,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         this.IsAppInFront = isInFront;
         this.TellWhoIsInView();
+        if (isInFront)
+        {
+            _alerts?.Clear();
+        }
     }
 
     /// <summary>Opens the Settings modal at the specified <paramref name="section"/>.</summary>

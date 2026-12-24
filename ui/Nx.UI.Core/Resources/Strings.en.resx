@@ -2730,6 +2730,21 @@
   <data name="PublicGroupChoice" xml:space="preserve">
     <value>Public: anyone in the organization can find and join it</value>
   </data>
+  <data name="SettingsCloseToTrayLabel" xml:space="preserve">
+    <value>Keep running when the window is closed</value>
+  </data>
+  <data name="TrayOpenLabel" xml:space="preserve">
+    <value>Open Nx</value>
+  </data>
+  <data name="TrayUnreadTooltip" xml:space="preserve">
+    <value>Nx — you have unread messages</value>
+  </data>
+  <data name="DesktopNewMessageText" xml:space="preserve">
+    <value>You have a new message</value>
+  </data>
+  <data name="DesktopCustomerMessageText" xml:space="preserve">
+    <value>A customer sent a new message</value>
+  </data>
   <data name="SystemEventReminderDue" xml:space="preserve">
     <value>A reminder is due, see the board</value>
   </data>
