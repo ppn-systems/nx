@@ -122,6 +122,31 @@ public sealed class ZaloConnectorOptionsTests
         Assert.Equal(TimeSpan.FromSeconds(40), ZaloConnectorOptions.Load(Env("40")).CallTimeout);
     }
 
+    private static Func<string, string?> SweepEnv(string value)
+        => name => name == "NX_ZALO_SWEEP_SECONDS" ? value : Env()(name);
+
+    [Fact]
+    public void SweepInterval_Unset_Is30Seconds()
+        => Assert.Equal(TimeSpan.FromSeconds(30), ZaloConnectorOptions.Load(Env()).SweepInterval);
+
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("120", 120)]
+    public void SweepInterval_AtALimit_IsAccepted(string value, int seconds)
+        => Assert.Equal(TimeSpan.FromSeconds(seconds), ZaloConnectorOptions.Load(SweepEnv(value)).SweepInterval);
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("121")]
+    [InlineData("-1")]
+    [InlineData("abc")]
+    public void SweepInterval_OutsideTheRange_ThrowsNamingTheVariableAndBothLimits(string value)
+    {
+        ZaloConfigurationException ex = Assert.Throws<ZaloConfigurationException>(() => ZaloConnectorOptions.Load(SweepEnv(value)));
+
+        Assert.Equal("Environment variable NX_ZALO_SWEEP_SECONDS must be an integer between 1 and 120.", ex.Message);
+    }
+
     private static ZaloMediaOptions Media(string? maxBytes = null)
         => ZaloMediaOptions.Load(name => name switch
         {

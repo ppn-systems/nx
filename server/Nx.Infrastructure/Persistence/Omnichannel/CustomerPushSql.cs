@@ -7,14 +7,15 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// Hand-written PostgreSQL statements for the push rows about a customer conversation. Only single customers and only
-/// members that are active and not erased; a row holds ids and a reason.
+/// members that are active and not erased; a row holds ids and a reason. The two recipient lists are candidates: with
+/// each comes the stored role summary, and the caller keeps only those who may read the conversation.
 /// </summary>
 internal static class CustomerPushSql
 {
     // $2 conversation, $3 now, $4 a row sent after this still holds the next one back. Run after the conversation row is
     // locked, so that two messages cannot both find no row.
     internal const string ListMessageRecipients = $"""
-        SELECT m.id
+        SELECT m.id, m.organization_role, m.capabilities
         FROM omni_conversation AS c
         JOIN member AS m ON m.organization_id = $1 AND m.id = ANY(c.assignee_member_ids)
         WHERE c.organization_id = $1 AND c.id = $2 AND c.kind = {ChannelConversationKindDirect}
@@ -33,7 +34,7 @@ internal static class CustomerPushSql
 
     // $2 conversation, $3 the members just added. A mute does not hold an assignment back.
     internal const string ListAssignmentRecipients = $"""
-        SELECT m.id
+        SELECT m.id, m.organization_role, m.capabilities
         FROM omni_conversation AS c
         JOIN member AS m ON m.organization_id = $1 AND m.id = ANY($3::uuid[])
         WHERE c.organization_id = $1 AND c.id = $2 AND c.kind = {ChannelConversationKindDirect}

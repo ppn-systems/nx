@@ -29,7 +29,7 @@ namespace Nx.UI.Tests.Composer;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles hold no unmanaged resources.")]
-public sealed class UnansweredSendTests
+public sealed partial class UnansweredSendTests
 {
     private static readonly Guid s_internal = Guid.Parse("01930000-0000-7000-8000-00000000b001");
     private static readonly Guid s_customer = Guid.Parse("01930000-0000-7000-8000-00000000b002");
@@ -770,6 +770,8 @@ public sealed class UnansweredSendTests
                 ExternalChannel = ChannelKind.FacebookPage,
                 Title = "Lan",
                 LastSeq = 1,
+                LastMessageSeq = 1,
+                LastMessagePreview = "câu hỏi của khách",
                 LastActivityAtUtc = s_now,
             };
 
@@ -821,12 +823,15 @@ public sealed class UnansweredSendTests
                     return this.Reply(this.Stored(send.ClientMessageId, Guid.CreateVersion7(), ++_seq) with { Body = send.Body });
                 });
 
-            this.Vm = new WorkspaceViewModel(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, new FakeTimeProvider(now ?? s_now));
+            this.Time = new FakeTimeProvider(now ?? s_now);
+            this.Vm = new WorkspaceViewModel(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, this.Time);
         }
 
         public IWorkspaceSession Session { get; }
 
         public WorkspaceViewModel Vm { get; }
+
+        public FakeTimeProvider Time { get; }
 
         public List<Send> TextSends { get; } = [];
 
@@ -910,6 +915,13 @@ public sealed class UnansweredSendTests
                 _picker.NextFiles.Add(new PickedMediaFile { FileName = name, ContentType = picture ? "image/png" : "application/pdf", Data = new byte[bytes] });
                 await this.Vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             }
+        }
+
+        public async Task PickImageAsync(string name, int bytes)
+        {
+            _picker.NextImages.Clear();
+            _picker.NextImages.Add(new PickedMediaFile { FileName = name, ContentType = "image/png", Data = new byte[bytes] });
+            await this.Vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
         }
 
         public async Task PickAsync(params string[] names)
