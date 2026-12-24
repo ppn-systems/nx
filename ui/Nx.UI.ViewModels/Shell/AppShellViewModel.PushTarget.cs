@@ -225,10 +225,9 @@ public sealed partial class AppShellViewModel
         // Something else came to stand for this organization, or for the shell, while the session was being restored.
         bool IsSuperseded()
         {
+            // Holding this one would sign the held one out; a sign-in made meanwhile wins over the stored session.
             bool superseded = _disposed || signOuts != _explicitSignOuts
-                // Holding this one would sign the held one out.
                 || _privacyGate.IsHolding
-                // A sign-in made meanwhile wins over the stored session.
                 || _scopes.Scopes.Any(scope => scope.Workspace.Account.OrganizationId == organizationId);
             if (superseded)
             {
