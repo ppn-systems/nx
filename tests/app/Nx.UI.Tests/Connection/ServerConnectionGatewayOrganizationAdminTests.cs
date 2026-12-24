@@ -341,8 +341,11 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         Assert.NotNull(restored);
         await using (restored.ConfigureAwait(true))
         {
-            Assert.Equal(mustChangePassword, restored.IsPasswordChangeRequired);
+            bool required = restored.IsPasswordChangeRequired;
+
+            // Closing waits for the sign-in that resumes, so it has to end before anything can fail.
             _ = gate.TrySetCanceled();
+            Assert.Equal(mustChangePassword, required);
         }
     }
 
