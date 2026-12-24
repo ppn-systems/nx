@@ -220,8 +220,7 @@ internal sealed class TimelineRowIntake(
             }
         }
 
-        // While the room still loads its messages are not on screen.
-        if (isSeen && isNewMessage && !message.IsMine && !message.IsSystem && message.RoomSeq > 0 && cache.HasLoadedMessages(roomId))
+        if (isSeen && isNewMessage && !message.IsMine && !message.IsSystem && message.RoomSeq > 0)
         {
             readMarker.NoteSeen(roomId, message.RoomSeq);
         }

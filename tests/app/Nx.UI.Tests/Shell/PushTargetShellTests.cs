@@ -172,6 +172,43 @@ public sealed class PushTargetShellTests
     }
 
     [Fact]
+    public async Task AnAccountRestoredAfterTheIdleTime_IsLockedBeforeAnythingIsRead()
+    {
+        ConversationRoomItem theirs = _second.AddRoom("của-họ", unread: 2);
+        this.StoredAccount(_second);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            // Wide: the first load opens a room, which only the lock keeps from being read.
+            shell.SetCompactLayout(false);
+            shell.Settings.LockOnIdle = true;
+            _time.Advance(TimeSpan.FromMinutes(6));
+
+            await shell.OpenPushTargetAsync(new RoomPushTarget(_second.OrganizationId, theirs.RoomId)).ConfigureAwait(true);
+
+            Assert.True(shell.IsWorkspaceLocked);
+            Assert.Equal(theirs.RoomId, shell.ActiveWorkspace!.Room.ActiveRoomId);
+            _ = await _second.Session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task AnAccountAttachedWhileTheAppIsNotInFront_ReadsNothing()
+    {
+        _ = _first.AddRoom("của-tôi", unread: 2);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            shell.SetCompactLayout(false);
+            shell.SetAppInFront(false);
+
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+
+            _ = await _first.Session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task LockedWhileTheAccountIsRestored_StaysLocked()
     {
         ConversationRoomItem theirs = _second.AddRoom("của-họ");

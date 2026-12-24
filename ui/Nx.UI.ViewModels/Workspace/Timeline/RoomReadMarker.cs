@@ -17,7 +17,8 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// <remarks>
 /// A position the member has seen is owed to the server until it answers for it. A room gets one request at once and
 /// then at most one per <see cref="s_interval"/>, with the newest owed position; only leaving the view does not wait.
-/// Nothing is retried by time alone.
+/// Nothing is retried by time alone. While a room loads nothing new is owed for it, and after a load that brought
+/// nothing, nothing above a gap in its rows is.
 /// </remarks>
 internal sealed class RoomReadMarker : IDisposable
 {
@@ -109,12 +110,53 @@ internal sealed class RoomReadMarker : IDisposable
 
         // The row as it is now: the caller's may be older than an answer that came since.
         room = _cache.FindRoom(room.RoomId) ?? room;
-        if (room.UnreadCount > 0 || room.MentionCount > 0)
+        Mark mark = this.MarkOf(room.RoomId);
+        if (mark.Loading == 0)
         {
-            this.MarkOf(room.RoomId).Owe(room.LastSeq);
+            if ((room.UnreadCount > 0 || room.MentionCount > 0) && this.Reaches(room.RoomId, mark, room.LastSeq))
+            {
+                mark.Owe(room.LastSeq);
+            }
+
+            if (mark.Waiting > mark.Answered && _cache.HasLoadedMessages(room.RoomId) && this.Reaches(room.RoomId, mark, mark.Waiting))
+            {
+                mark.Owe(mark.Waiting);
+                mark.Waiting = 0;
+            }
         }
 
-        return _marks.TryGetValue(room.RoomId, out Mark? mark) ? this.SendWhenDueAsync(room.RoomId, mark, ct) : Task.CompletedTask;
+        return this.SendWhenDueAsync(room.RoomId, mark, ct);
+    }
+
+    /// <summary>The rows of a room are about to be loaded: what comes meanwhile is not on screen yet.</summary>
+    internal void BeginLoading(Guid roomId) => this.MarkOf(roomId).Loading++;
+
+    /// <summary>
+    /// The load is over. <paramref name="rows"/> are what it brought or, when it brought nothing
+    /// (<paramref name="failed"/>), what was held before it.
+    /// </summary>
+    internal void EndLoading(Guid roomId, IReadOnlyList<ChatMessageItem> rows, bool failed)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        Mark mark = this.MarkOf(roomId);
+        mark.Loading--;
+        long newest = rows.Count > 0 ? rows.Max(static m => m.RoomSeq) : 0;
+        if (!failed)
+        {
+            mark.Floor = null;
+            if (newest > 0 && !this.HoldsAll(roomId, newest, mark.Waiting))
+            {
+                mark.Waiting = 0;
+            }
+        }
+        else if (newest > 0)
+        {
+            mark.Floor = Math.Min(mark.Floor ?? newest, newest);
+        }
     }
 
     /// <summary>Marks the open room read if the member can see it and its messages are there.</summary>
@@ -133,7 +175,10 @@ internal sealed class RoomReadMarker : IDisposable
         await open.ConfigureAwait(true);
     }
 
-    /// <summary>A message of somebody else came into a room the member sees: its position is owed to the server.</summary>
+    /// <summary>
+    /// A message of somebody else came into a room the member sees: its position is owed to the server, at once or,
+    /// while the room loads, when the member sees what the load brought.
+    /// </summary>
     internal void NoteSeen(Guid roomId, long roomSeq)
     {
         if (_disposed || _cache.FindRoom(roomId) is not { IsOverseeReadOnly: false })
@@ -142,11 +187,19 @@ internal sealed class RoomReadMarker : IDisposable
         }
 
         Mark mark = this.MarkOf(roomId);
-        if (roomSeq > mark.Answered)
+        if (roomSeq <= mark.Answered)
         {
-            mark.Owe(roomSeq);
-            this.SendOwed(atOnce: false);
+            return;
         }
+
+        if (mark.Loading > 0 || !_cache.HasLoadedMessages(roomId) || !this.Reaches(roomId, mark, roomSeq))
+        {
+            mark.Waiting = Math.Max(mark.Waiting, roomSeq);
+            return;
+        }
+
+        mark.Owe(roomSeq);
+        this.SendOwed(atOnce: false);
     }
 
     /// <summary>
@@ -161,8 +214,8 @@ internal sealed class RoomReadMarker : IDisposable
             return pushed;
         }
 
-        bool watched = (this.IsSeen(pushed.RoomId) && _cache.HasLoadedMessages(pushed.RoomId))
-            || (_marks.TryGetValue(pushed.RoomId, out Mark? mark) && mark.Owed is not null);
+        // What was watched is owed until the server answers, and the answer lowers the session's count.
+        bool watched = _marks.TryGetValue(pushed.RoomId, out Mark? mark) && mark.Owed is not null;
         return watched ? pushed with { UnreadCount = row.UnreadCount } : pushed;
     }
 
@@ -251,6 +304,8 @@ internal sealed class RoomReadMarker : IDisposable
     {
         if (!_disposed && mark.Wait is not null && mark.Waits == wait)
         {
+            // Over also when nothing is left to send: a wait that stays would hold the room back for good.
+            mark.StopWaiting();
             _ = this.SendAsync(roomId, mark, CancellationToken.None);
         }
     }
@@ -305,11 +360,23 @@ internal sealed class RoomReadMarker : IDisposable
         }
     }
 
-    // Counted from the held messages only when they reach the head of the row; else the row's count stays.
+    // Counted from the held rows only when they are known to hold everything above the position; in every doubt the
+    // row's count stays: too high for a moment does no harm, too low hides a message.
     private int UnreadAbove(ConversationRoomItem row, long position)
-        => _cache.TryGetRoomMessages(row.RoomId, out List<ChatMessageItem>? held) && held is not null && held.Exists(m => m.RoomSeq >= row.LastSeq)
-            ? Math.Min(row.UnreadCount, held.Count(m => m.RoomSeq > position && m.RaisesUnread(row.Section)))
-            : row.UnreadCount;
+        => this.HoldsAll(row.RoomId, position, row.LastSeq)
+            && _cache.TryGetRoomMessages(row.RoomId, out List<ChatMessageItem>? held)
+            && held is not null
+                ? Math.Min(row.UnreadCount, held.Count(m => m.RoomSeq > position && m.RaisesUnread(row.Section)))
+                : row.UnreadCount;
+
+    private bool Reaches(Guid roomId, Mark mark, long roomSeq) => mark.Floor is not { } floor || this.HoldsAll(roomId, floor, roomSeq);
+
+    // A sequence is used once, so as many rows as sequences leave no gap.
+    private bool HoldsAll(Guid roomId, long above, long upTo)
+        => upTo <= above
+            || (_cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? held)
+                && held is not null
+                && held.Count(m => m.RoomSeq > above && m.RoomSeq <= upTo) >= upTo - above);
 
     /// <summary>What one room owes the server.</summary>
     private sealed class Mark
@@ -319,6 +386,15 @@ internal sealed class RoomReadMarker : IDisposable
 
         /// <summary>The newest position seen.</summary>
         public long Seen { get; private set; }
+
+        /// <summary>How many loads of the room are on their way.</summary>
+        public int Loading { get; set; }
+
+        /// <summary>The newest position that came while it could not be seen.</summary>
+        public long Waiting { get; set; }
+
+        /// <summary>The newest row held before a load that brought nothing: a gap may follow it.</summary>
+        public long? Floor { get; set; }
 
         /// <summary>How far the server has said the room is read.</summary>
         public long Answered { get; set; }
