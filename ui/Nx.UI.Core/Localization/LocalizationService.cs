@@ -63,6 +63,15 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
         return _resources.GetString(key, this.ActiveCulture) ?? key;
     }
 
+    /// <summary>True when <paramref name="text"/> begins with the string of <paramref name="key"/> in either language.</summary>
+    public bool StartsWithInAnyLanguage(string? text, string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return text is not null
+            && (text.StartsWith(_resources.GetString(key, s_viCulture) ?? key, StringComparison.Ordinal)
+                || text.StartsWith(_resources.GetString(key, s_enCulture) ?? key, StringComparison.Ordinal));
+    }
+
     /// <summary>Formats a localized template string by <paramref name="key"/> from <c>Strings.resx</c>.</summary>
     public string Format(string key, params object?[] args)
         => string.Format(this.ActiveCulture, this.Get(key), args);
