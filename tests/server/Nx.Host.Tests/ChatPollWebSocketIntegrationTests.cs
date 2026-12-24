@@ -275,7 +275,8 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
                 (OpStatus listed, IReadOnlyList<ChatPollVoterSnapshot> voters, _) = await reader.Polls
                     .ListVotersAsync(room.RoomId, message, 1, Guid.Empty)
                     .ConfigureAwait(true);
-                Assert.NotEqual(OpStatus.Ok, listed);
+                // The overseer is not in the room, so for them there is no such poll.
+                Assert.Equal(reader == auditor ? OpStatus.NotFound : OpStatus.Forbidden, listed);
                 Assert.Empty(voters);
             }
 
