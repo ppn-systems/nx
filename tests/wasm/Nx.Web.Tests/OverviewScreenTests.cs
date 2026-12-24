@@ -137,7 +137,6 @@ public sealed class OverviewScreenTests
                 ("Overview_Item_Failed", "1", "data-requests"),
                 ("Overview_Item_Blocked", "2", "data-requests"),
                 ("Overview_Item_Lockouts", "1", "audit"),
-                ("Overview_Item_Degraded", "1", "channels"),
             ],
             f.Screen.Attention.Select(static i => (i.TextKey, i.Count.Text, i.Href)));
         Assert.Equal("2", f.Screen.SignIns.Data!.LockoutsSevenDays.Text);

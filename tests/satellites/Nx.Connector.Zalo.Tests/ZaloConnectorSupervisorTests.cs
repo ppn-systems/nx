@@ -423,6 +423,65 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     }
 
     // Outbound jobs are claimed only once the runtime has a session and has stored the account as active.
+    [Fact]
+    public async Task Sweep_StampsOnlyTheAccountsItRuns_NotOneOverTheLimitNorOneLeasedElsewhere()
+    {
+        // The registry holds ten runtimes: of twelve accounts one is leased by another process and one is over the limit.
+        Guid[] ids = [.. Enumerable.Range(0, 12).Select(static _ => Guid.CreateVersion7())];
+        ChannelAccountRecord[] records = [.. ids.Select((id, i) => TestData.Account(_organization, id, ChannelAccountState.Degraded, "uid-" + i))];
+        _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
+            .Returns(ids.Select(id => (_organization, id)).ToList());
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>()).Returns(records);
+        foreach (ChannelAccountRecord record in records)
+        {
+            _ = _accounts.GetChannelAccountAsync(_organization, record.Id, Arg.Any<CancellationToken>()).Returns(record);
+            _ = _leases.TryAcquireAsync(record.ExternalAccountUid!, Arg.Any<CancellationToken>()).Returns(record.Id != ids[0]);
+        }
+
+        // A sign-in that never ends keeps every started runtime owned by this process.
+        _ = _accounts.GetSessionMaterialAsync(_organization, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>()).ContinueWith<byte[]?>(static _ => null, TaskScheduler.Default));
+        List<(OrganizationId Organization, Guid[] Ids)> stamps = [];
+        _ = _accounts.MarkChannelAccountsServedAsync(Arg.Any<OrganizationId>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                stamps.Add((call.Arg<OrganizationId>(), [.. call.Arg<IReadOnlyList<Guid>>()]));
+                return Task.CompletedTask;
+            });
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        Assert.Empty(stamps);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+
+        (OrganizationId organization, Guid[] stamped) = Assert.Single(stamps);
+        Assert.Equal(_organization, organization);
+        Assert.Equal(ids[1..11].Order(), stamped.Order());
+    }
+
+    [Fact]
+    public async Task Sweep_FailingStamp_DoesNotStopTheSweep()
+    {
+        _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
+            .Returns([TestData.Account(_organization, _account)]);
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account));
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _accounts.MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("boom")));
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await this.WaitUntilSendableAsync().ConfigureAwait(true);
+        await this.WaitUntilSettledAsync().ConfigureAwait(true);
+        _channelRegistry.ClearReceivedCalls();
+        _jobs.ClearReceivedCalls();
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+
+        _ = _accounts.Received(1).MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = _channelRegistry.Received(1).ListOrganizationIdsAsync(Arg.Any<CancellationToken>());
+        _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
     private async Task WaitUntilSendableAsync()
     {
         async Task Loop()

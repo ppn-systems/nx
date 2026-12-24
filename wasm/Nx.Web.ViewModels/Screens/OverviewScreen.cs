@@ -159,11 +159,12 @@ public sealed class OverviewScreen
 
             int Count(ChannelAccountState state) => this.Channels.Rows.Count(r => r.State == state);
             return new ChannelFigures(
-                Count(ChannelAccountState.Active),
+                this.Channels.Rows.Count(static r => r.State == ChannelAccountState.Active && !r.IsUnserved),
                 Count(ChannelAccountState.Connecting),
                 Count(ChannelAccountState.Degraded),
                 Count(ChannelAccountState.NeedsRelogin),
-                Count(ChannelAccountState.Disabled));
+                Count(ChannelAccountState.Disabled),
+                this.Channels.Rows.Count(static r => r.IsUnserved));
         }
     }
 
@@ -178,6 +179,10 @@ public sealed class OverviewScreen
             SignInFigures? signIns = this.SignIns.IsShown ? this.SignIns.Data : null;
 
             Add(items, "Overview_Item_Relogin", new OverviewCount(channels?.NeedsRelogin ?? 0), "channels");
+
+            // The rest of what the attention rule finds: not served, or degraded for a while.
+            int down = channels is null ? 0 : this.Channels.AttentionCount - channels.NeedsRelogin;
+            Add(items, "Overview_Item_ChannelDown", new OverviewCount(down), "channels");
             Add(items, "Overview_Item_Overdue", requests?.Overdue ?? default, "data-requests");
             Add(items, "Overview_Item_Failed", requests?.Failed ?? default, "data-requests");
             Add(items, "Overview_Item_Blocked", requests?.Blocked ?? default, "data-requests");
@@ -187,7 +192,6 @@ public sealed class OverviewScreen
                 Add(items, "Overview_Item_Storage", new OverviewCount(level.Percent), "storage");
             }
 
-            Add(items, "Overview_Item_Degraded", new OverviewCount(channels?.Degraded ?? 0), "channels");
             return [.. items];
         }
     }

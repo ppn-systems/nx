@@ -557,10 +557,10 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>Reply window of the open conversation; the panel shows the time left.</summary>
     public ReplyWindowViewModel ReplyWindow => _room.ReplyWindow;
 
-    /// <summary>True when at least one Zalo account needs to be signed in again (managers only).</summary>
+    /// <summary>True when at least one channel account needs to be signed in again (managers only).</summary>
     public bool HasChannelAccountNotice => _channelAccountNotices.Count > 0;
 
-    /// <summary>Localized manager notice about Zalo accounts that need to be signed in again.</summary>
+    /// <summary>Localized manager notice about channel accounts that need to be signed in again.</summary>
     public string ChannelAccountNoticeText => _channelAccountNotices.Count switch
     {
         0 => string.Empty,
