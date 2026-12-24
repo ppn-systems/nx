@@ -29,6 +29,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly IRoomSocketClient _rooms;
     private readonly IChatMessageSocketClient _messages;
     private readonly WorkspaceObjectTransferService _objectTransfer;
+    private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly MessageSearchSessionService _search;
     private readonly AttachmentSessionService _attachments;
@@ -56,6 +57,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         _rooms = rooms;
         _messages = messages;
         _objectTransfer = objectTransfer;
+        _loc = localization;
         _time = time;
         _channelRooms = channelRooms;
         _store = store;
@@ -227,7 +229,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         List<RoomBoardEntryItem> result = new(items.Count);
         for (int i = 0; i < items.Count; i++)
         {
-            result.Add(WorkspaceModelMapper.MapBoardItem(items[i]));
+            result.Add(this.MapBoardItem(items[i]));
         }
 
         return result;
@@ -268,7 +270,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
                 ct)
             .ConfigureAwait(false);
 
-        return (status, snapshot is null ? null : WorkspaceModelMapper.MapBoardItem(snapshot));
+        return (status, snapshot is null ? null : this.MapBoardItem(snapshot));
     }
 
     public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
@@ -307,6 +309,13 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 
     public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         => _objectTransfer.TryReadCachedAsync(objectId, ct);
+
+    // A blank author is what an erasure leaves. Every opening of the board reads it again, in the language of then.
+    private RoomBoardEntryItem MapBoardItem(RoomBoardItemSnapshot snapshot)
+    {
+        RoomBoardEntryItem item = WorkspaceModelMapper.MapBoardItem(snapshot);
+        return string.IsNullOrWhiteSpace(item.AuthorName) ? item with { AuthorName = _loc.Get("ErasedMemberName") } : item;
+    }
 
     // A mutation throws for a rate limit; the member is told why, like every other refusal.
     private static Task<OpStatus> Refusable(Func<Task<OpStatus>> call)

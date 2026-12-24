@@ -3,6 +3,7 @@
 
 using System;
 using Android.App;
+using Android.OS;
 using Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
@@ -43,6 +44,8 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<ShellApplica
         SecretProtectorHost.Protector = new AndroidKeystoreSecretProtector();
         // Received files are opened and saved the Android way; also set before the shell starts.
         PhoneFileHandoffHost.Handoff = new AndroidFileHandoff(this, static () => MainActivity.Resumed);
+        // The session list names the phone by maker and model, never by a name its owner typed.
+        PhoneDeviceNameHost.Name = PhoneDeviceName.ForAndroid(Build.Manufacturer, Build.Model);
         return base.CustomizeAppBuilder(builder).WithInterFont();
     }
 }

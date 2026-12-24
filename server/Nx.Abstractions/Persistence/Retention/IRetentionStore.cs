@@ -43,6 +43,12 @@ public interface IRetentionStore
     /// </summary>
     Task<int> PurgeAnnouncementsAsync(OrganizationId organizationId, DateTimeOffset endedBefore, int limit, CancellationToken ct = default);
 
+    /// <summary>
+    /// Deletes up to <paramref name="limit"/> connector commands, in any state, that expired before <paramref name="expiredBefore"/>,
+    /// oldest first, skipping rows locked by another transaction; returns the number deleted.
+    /// </summary>
+    Task<int> PurgeConnectorCommandsAsync(OrganizationId organizationId, DateTimeOffset expiredBefore, int limit, CancellationToken ct = default);
+
     /// <summary>Lists every organization with its legal-hold flag (global registry read: ids and the flag only).</summary>
     Task<IReadOnlyList<OrganizationRetentionState>> ListOrganizationRetentionStateAsync(CancellationToken ct = default);
 
