@@ -28,6 +28,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Messages.S2C;
@@ -465,6 +466,131 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             await agent2.DisposeAsync().ConfigureAwait(true);
             await plain.DisposeAsync().ConfigureAwait(true);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReopenedAndRoutedAtOnce_OnlyAnEarlierAssigneeWhoLostItIsTold(bool toAnother)
+    {
+        SocketSession owner = this.CreateClient();
+        SocketSession agent1 = this.CreateClient();
+        SocketSession agent2 = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "route-a", "owner@route-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent1, "route-a", "agent1@route-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
+            await this.RouteRoundRobinAsync(owner, _agent1).ConfigureAwait(true);
+            Guid conversationId = await this.IngestInboundAsync("thread-o", "o1", "Xin chào").ConfigureAwait(true);
+            ConversationRecord held = (await _omniStore.GetConversationAsync(_organization, conversationId).ConfigureAwait(true))!;
+            Assert.Equal([_agent1.Value], held.AssigneeMemberIds);
+            _omniStore.SeedConversation(held with { State = ConversationState.Resolved }, "Khách Hàng");
+            if (toAnother)
+            {
+                await this.RouteRoundRobinAsync(owner, _agent2).ConfigureAwait(true);
+            }
+
+            SocketSession[] everyone = [owner, agent1, agent2];
+            using ConversationPushes agent1Pushes = new(agent1, conversationId);
+            using ConversationPushes agent2Pushes = new(agent2, conversationId);
+            await PassAllAsync(everyone).ConfigureAwait(true);
+            _ = agent1Pushes.Take();
+            _ = agent2Pushes.Take();
+
+            _ = await this.IngestInboundAsync("thread-o", "o2", "Quay lại đây").ConfigureAwait(true);
+            await PassAllAsync(everyone).ConfigureAwait(true);
+
+            ConversationRecord reopened = (await _omniStore.GetConversationAsync(_organization, conversationId).ConfigureAwait(true))!;
+            Assert.Equal(ConversationState.Open, reopened.State);
+            Assert.Equal([toAnother ? _agent2.Value : _agent1.Value], reopened.AssigneeMemberIds);
+            AssertPushes([agent1Pushes, agent2Pushes], toAnother ? ["removal", "change"] : ["change", ""]);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await agent1.DisposeAsync().ConfigureAwait(true);
+            await agent2.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ANewConversationTakenAtOnce_TellsNobodyThatItLeft()
+    {
+        SocketSession owner = this.CreateClient();
+        SocketSession agent2 = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "route-a", "owner@route-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
+            await this.RouteRoundRobinAsync(owner, _agent1).ConfigureAwait(true);
+            int removals = 0;
+            using IDisposable subscription = agent2.Conversations.SubscribeConversationRemovals(_ => Interlocked.Increment(ref removals));
+
+            _ = await this.IngestInboundAsync("thread-new", "n1", "Xin chào").ConfigureAwait(true);
+            await SocketFence.PassAsync(agent2).ConfigureAwait(true);
+
+            Assert.Equal(0, removals);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await agent2.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task AWaitingConversationTakenByItsNextMessage_IsTakenFromTheOtherReaders()
+    {
+        SocketSession owner = this.CreateClient();
+        SocketSession agent1 = this.CreateClient();
+        SocketSession agent2 = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "route-a", "owner@route-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent1, "route-a", "agent1@route-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
+            await this.SaveRoutingAsync(owner, RoutingMode.Manual, []).ConfigureAwait(true);
+            Guid conversationId = await this.IngestInboundAsync("thread-w", "w1", "Xin chào").ConfigureAwait(true);
+            await this.RouteRoundRobinAsync(owner, _agent1).ConfigureAwait(true);
+
+            SocketSession[] everyone = [owner, agent1, agent2];
+            using ConversationPushes agent1Pushes = new(agent1, conversationId);
+            using ConversationPushes agent2Pushes = new(agent2, conversationId);
+            await PassAllAsync(everyone).ConfigureAwait(true);
+            _ = agent1Pushes.Take();
+            _ = agent2Pushes.Take();
+
+            _ = await this.IngestInboundAsync("thread-w", "w2", "Còn ai không").ConfigureAwait(true);
+            await PassAllAsync(everyone).ConfigureAwait(true);
+
+            AssertPushes([agent1Pushes, agent2Pushes], ["change", "removal"]);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await agent1.DisposeAsync().ConfigureAwait(true);
+            await agent2.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private Task RouteRoundRobinAsync(SocketSession owner, MemberId agent)
+        => this.SaveRoutingAsync(owner, RoutingMode.RoundRobin, [new WireOmni.Routing.RoutingAgentWire { MemberId = agent.Value, Weight = 1, SortOrder = 0 }]);
+
+    private async Task SaveRoutingAsync(SocketSession owner, RoutingMode mode, WireOmni.Routing.RoutingAgentWire[] agents)
+    {
+        WireOmni.Routing.RoutingSettingsWire settings = new()
+        {
+            ChannelAccountId = _accountId,
+            Mode = mode,
+            Visibility = VisibilityMode.AssignedAndUnassigned,
+            OnlinePolicy = OnlinePolicy.IgnoreOnline,
+            OffHoursPolicy = OffHoursPolicy.AssignAnyway,
+            KeepReturningCustomerAgent = true,
+            Agents = agents,
+        };
+        using MutationResult saved = await CallAsync<SetRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, saved.Status);
     }
 
     private static async Task AssignAsync(SocketSession manager, SocketSession[] everyone, Guid conversationId, Guid assignee)

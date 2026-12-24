@@ -21,11 +21,12 @@ internal static class RoutingServiceComposer
         IMemberDirectoryReader members,
         RecordingOmnichannelRealtimeNotifier realtime,
         IAgentPresence presence,
-        TimeProvider time)
+        TimeProvider time,
+        IConversationRealtimeNotifier? conversations = null)
     {
         ILogger<RoutingService> logger = NullLogger<RoutingService>.Instance;
         RoutingAccessGuard guard = new(members);
-        RoutingEventPublisher events = new(store, realtime, realtime, logger);
+        RoutingEventPublisher events = new(store, conversations ?? realtime, realtime, logger);
 
         RoutingEngine engine = new(store, routing, routing, routing, routing, members, presence, events, time, logger);
         RoutingSettingsService settings = new(store, routing, members, guard, events);

@@ -891,8 +891,11 @@ public sealed class InMemoryOmnichannelStore :
 
     public Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default)
     {
-        _ = ct;
         ArgumentNullException.ThrowIfNull(input);
+
+        // Read before the lock: the routing double takes its own and calls back into this one.
+        bool autoRouted = this.Routing?.GetSettingsAsync(organizationId, input.ChannelAccountId, ct).GetAwaiter().GetResult().Mode
+            is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
         lock (_gate)
         {
             ConversationRecord? conversation = _conversations.Values.FirstOrDefault(c =>
@@ -983,8 +986,15 @@ public sealed class InMemoryOmnichannelStore :
                 this.RenameContactFromCustomer(organizationId, conversation.ContactId, input.DisplayName);
             }
 
+            // As the SQL does: a customer's message reopens, and clears a resolved conversation that routing distributes.
+            bool resolved = !input.IsSelf && conversation.State == ConversationState.Resolved;
+            IReadOnlyList<Guid>? cleared = resolved && autoRouted && conversation.AssigneeMemberIds.Count > 0 ? conversation.AssigneeMemberIds : null;
             _conversations[(organizationId, conversation.Id)] = conversation with
             {
+                State = input.IsSelf ? conversation.State : ConversationState.Open,
+                AssigneeMemberIds = cleared is null ? conversation.AssigneeMemberIds : [],
+                PreviousAssigneeMemberIds = resolved && conversation.AssigneeMemberIds.Count > 0 ? conversation.AssigneeMemberIds : conversation.PreviousAssigneeMemberIds,
+                EscalationCount = resolved ? 0 : conversation.EscalationCount,
                 GroupMemberCount = input.Kind == ChannelConversationKind.Group && input.GroupMemberCount > 0 ? input.GroupMemberCount : conversation.GroupMemberCount,
                 LastSeq = seq,
                 LastMessageAt = input.SentAt,
@@ -1003,7 +1013,7 @@ public sealed class InMemoryOmnichannelStore :
                 }
             }
 
-            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf));
+            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf, cleared));
         }
     }
 

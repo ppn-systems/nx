@@ -105,10 +105,6 @@ internal sealed class ConversationAudienceFanOut
     // To those who could see the conversation before its assignees were replaced and cannot now; managers always can. An
     // audience that cannot be resolved tells nobody, so it is thrown to the caller instead of falling back. Returns
     // whether the assignees moved on while the packet was being sent.
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Per-recipient isolation: one failing connection must not skip the remaining recipients.")]
     internal async Task<bool> SendRemovedAsync<TPacket>(
         OrganizationId organizationId,
         Guid conversationId,
@@ -123,59 +119,61 @@ internal sealed class ConversationAudienceFanOut
             return false;
         }
 
-        // With no assignee before, only AssignedAndUnassigned showed it to anybody: to everybody.
-        IEnumerable<Guid> before = replaced.Count > 0
-            ? replaced.Distinct()
+        // With no assignee before, only AssignedAndUnassigned showed it to anybody: to every reader of the organization.
+        IEnumerable<IConnection> before = replaced.Count > 0
+            ? replaced.Distinct().SelectMany(member => _registry.FindConnectionsByMember(organizationId, new MemberId(member)))
             : after.Visibility == VisibilityMode.AssignedAndUnassigned
-                ? _registry.ListOpenSessions()
-                    .Where(session => session.OrganizationId == organizationId)
-                    .Select(static session => session.MemberId.Value)
-                    .Distinct()
+                ? _groups.GetGroupMembers(RealtimeGroupNames.Omnichannel(organizationId))
                 : [];
 
-        bool sent = false;
-        foreach (Guid member in before)
+        // Sent side by side, so that one slow connection does not hold up the rest.
+        List<Task> sends = [];
+        foreach (IConnection connection in before)
         {
-            if (VisibilityPolicy.CanSee(after.Visibility, false, after.AssigneeMemberIds, member))
+            if (this.ReaderWithoutAssigning(connection) is MemberId member
+                && !VisibilityPolicy.CanSee(after.Visibility, false, after.AssigneeMemberIds, member.Value))
             {
-                continue;
-            }
-
-            IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, new MemberId(member));
-            for (int i = 0; i < connections.Count; i++)
-            {
-                if (!this.ReadsWithoutAssigning(connections[i]))
-                {
-                    continue;
-                }
-
-                sent = true;
-                try
-                {
-                    await connections[i].SendAsync(packet, true, ct).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-                {
-                    _failures.Report(RealtimeOperation.ConversationRemoved, organizationId, ex);
-                }
+                sends.Add(this.SendRemovedToAsync(organizationId, connection, packet, ct));
             }
         }
 
-        if (!sent)
+        if (sends.Count == 0)
         {
             return false;
         }
+
+        await Task.WhenAll(sends).ConfigureAwait(false);
 
         Audience now = await _audienceResolver.ResolveAsync(organizationId, conversationId, ct).ConfigureAwait(false);
         return !now.AssigneeMemberIds.ToHashSet().SetEquals(after.AssigneeMemberIds);
     }
 
-    private bool ReadsWithoutAssigning(IConnection connection)
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Per-recipient isolation: one failing connection must not skip the remaining recipients.")]
+    private async Task SendRemovedToAsync<TPacket>(OrganizationId organizationId, IConnection connection, TPacket packet, CancellationToken ct)
+        where TPacket : class, IPacket
+    {
+        try
+        {
+            await connection.SendAsync(packet, true, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _failures.Report(RealtimeOperation.ConversationRemoved, organizationId, ex);
+        }
+    }
+
+    // The member of a connection that reads conversations only as their audience allows; managers read every one.
+    private MemberId? ReaderWithoutAssigning(IConnection connection)
         => !connection.IsDisposed
             && _registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
             && principal is not null
             && principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead)
-            && !principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+            && !principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign)
+                ? principal.MemberId
+                : null;
 
     // Per-connection visibility filtering: previews never reach agents outside the inbox visibility mode.
     [SuppressMessage(
@@ -212,7 +210,7 @@ internal sealed class ConversationAudienceFanOut
             for (int j = 0; j < connections.Count; j++)
             {
                 IConnection connection = connections[j];
-                if (!this.ReadsWithoutAssigning(connection))
+                if (this.ReaderWithoutAssigning(connection) is null)
                 {
                     // Managers already received the packet through their group.
                     continue;

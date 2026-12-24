@@ -114,6 +114,9 @@ public sealed class RoutingEngine : IRoutingEngine
                 if (member is not null)
                 {
                     assigned++;
+
+                    // Only an unassigned conversation is assigned here, so it replaced nobody. An escalation only adds, so nobody loses one.
+                    await _events.PublishConversationRemovedAsync(organizationId, queued[j].ConversationId, [], ct).ConfigureAwait(false);
                 }
             }
         }
@@ -238,9 +241,6 @@ public sealed class RoutingEngine : IRoutingEngine
 
         _logger.ConversationRouted(organizationId.Value, conversationId, assigned);
         await _events.PublishConversationChangedAsync(organizationId, conversationId, ct).ConfigureAwait(false);
-
-        // Only an unassigned conversation is assigned here, so it replaced nobody. An escalation only adds, so nobody loses one.
-        await _events.PublishConversationRemovedAsync(organizationId, conversationId, [], ct).ConfigureAwait(false);
         return new MemberId(assigned);
     }
 

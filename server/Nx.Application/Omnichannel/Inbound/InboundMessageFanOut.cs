@@ -65,17 +65,24 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
             return;
         }
 
+        bool taken = false;
         if (result.Kind == ChannelConversationKind.Direct && !result.FromAccount)
         {
             // Groups are receive-only: never auto-distributed or escalated. Nobody waits after the account's own message.
-            await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);
+            taken = await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);
         }
 
         await this.PublishMessageAndSummaryAsync(organizationId, result, ct).ConfigureAwait(false);
+        // Only those who could see the conversation as it was last published are told, and only after the message, which
+        // nothing may hold up. Those the reopening cleared are told unless routing gave it back to them. A conversation
+        // this message created was never published unassigned, so only its assignee has seen it.
         if (result.ClearedAssignees is { Count: > 0 } cleared)
         {
-            // After routing, which can have given the conversation straight back.
             await this.PublishRemovalAsync(organizationId, result.ConversationId, cleared, ct).ConfigureAwait(false);
+        }
+        else if (taken && result.Seq > 1)
+        {
+            await this.PublishRemovalAsync(organizationId, result.ConversationId, [], ct).ConfigureAwait(false);
         }
 
         if (result.ContactChanged)
@@ -90,15 +97,16 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "A routing failure must not stop inbound processing; the routing worker retries queued conversations.")]
-    private async Task RouteAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    private async Task<bool> RouteAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
     {
         try
         {
-            _ = await _routing.RouteConversationAsync(organizationId, result.ConversationId, ct).ConfigureAwait(false);
+            return await _routing.RouteConversationAsync(organizationId, result.ConversationId, ct).ConfigureAwait(false) is not null;
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
             _logger.InboundFanOutFailed(ex, organizationId.Value, result.ConversationId, "route");
+            return false;
         }
     }
 

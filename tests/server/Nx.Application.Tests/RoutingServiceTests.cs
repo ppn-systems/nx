@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
@@ -517,11 +519,27 @@ public sealed class RoutingServiceTests
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)]).ConfigureAwait(true);
         Guid conversation = this.SeedQueued();
 
-        _ = Assert.NotNull(await service.RouteConversationAsync(s_organization, conversation).ConfigureAwait(true));
+        Assert.Equal(1, await service.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
         (OrganizationId organization, Guid removed, IReadOnlyList<Guid> replaced) = Assert.Single(_realtime.Removals);
         Assert.Equal((s_organization, conversation), (organization, removed));
         Assert.Empty(replaced);
+    }
+
+    [Fact]
+    public async Task AutoAssignment_TheRemovalFails_TheAssignmentStillSucceeds()
+    {
+        IConversationRealtimeNotifier failing = Substitute.For<IConversationRealtimeNotifier>();
+        _ = failing.PublishConversationRemovedAsync(default, default, default!, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)]).ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+        RoutingService failingService = RoutingServiceComposer.Create(_store, _routing, _identity, _realtime, _presence, _time, failing);
+
+        Assert.Equal(1, await failingService.DrainQueueAsync(s_organization).ConfigureAwait(true));
+
+        Assert.Equal([s_a1.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+        _ = await failing.ReceivedWithAnyArgs(1).PublishConversationRemovedAsync(default, default, default!, default).ConfigureAwait(true);
     }
 
     [Theory]

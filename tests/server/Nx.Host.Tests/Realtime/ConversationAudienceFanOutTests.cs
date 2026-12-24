@@ -148,6 +148,8 @@ public sealed class ConversationAudienceFanOutTests
         OrganizationId other = RealtimeIds.NewOrganization();
         TestConnection loses = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
         TestConnection foreign = _kit.Connect(other, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), loses.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(other), foreign.Connection, CancellationToken.None);
         IAudienceResolver resolver = Substitute.For<IAudienceResolver>();
         _ = resolver.ResolveAsync(default, default, default).ReturnsForAnyArgs(new Audience(VisibilityMode.AssignedAndUnassigned, new List<Guid> { Guid.NewGuid() }));
         ConversationRealtimeNotifier notifier = new(this.Create(resolver), RealtimeFailureLog.Disabled);
@@ -170,5 +172,30 @@ public sealed class ConversationAudienceFanOutTests
 
         Assert.False(await notifier.PublishConversationRemovedAsync(organization, Guid.NewGuid(), [agent.Value], CancellationToken.None));
         Assert.Empty(connection.Received);
+    }
+
+    [Fact]
+    public async Task Removal_ASlowConnection_DoesNotHoldUpTheOthers()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId slow = RealtimeIds.NewMember();
+        MemberId fast = RealtimeIds.NewMember();
+        TestConnection held = _kit.Connect(organization, slow, Permissions.OmnichannelConversationRead);
+        TestConnection other = _kit.Connect(organization, fast, Permissions.OmnichannelConversationRead);
+        TaskCompletionSource<IAsyncDisposable> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+#pragma warning disable CA2012 // NSubstitute configures the call, it does not await it.
+        _ = held.Connection.Transport.AcquireSendLockAsync(default).ReturnsForAnyArgs(_ => new ValueTask<IAsyncDisposable>(gate.Task));
+#pragma warning restore CA2012
+        IAudienceResolver resolver = Substitute.For<IAudienceResolver>();
+        _ = resolver.ResolveAsync(default, default, default).ReturnsForAnyArgs(new Audience(VisibilityMode.AssignedOnly, []));
+        ConversationRealtimeNotifier notifier = new(this.Create(resolver), RealtimeFailureLog.Disabled);
+
+        Task<bool> publishing = notifier.PublishConversationRemovedAsync(organization, Guid.NewGuid(), [slow.Value, fast.Value], CancellationToken.None);
+
+        _ = Assert.Single(other.Received);
+        Assert.False(publishing.IsCompleted);
+        gate.SetResult(Substitute.For<IAsyncDisposable>());
+        _ = await publishing.WaitAsync(TimeSpan.FromSeconds(30));
+        _ = Assert.Single(held.Received);
     }
 }
