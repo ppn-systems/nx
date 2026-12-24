@@ -26,6 +26,7 @@ namespace Nx.Application.Retention;
 /// <param name="CareFiguresDeleted">Customer-care wait and counter rows removed.</param>
 /// <param name="AnnouncementsDeleted">Ended announcements removed.</param>
 /// <param name="ConnectorCommandsDeleted">Connector command rows removed.</param>
+/// <param name="PushDevicesDeleted">Invalidated push registration rows removed.</param>
 /// <param name="StepsFailed">Steps that threw; when above zero the other counts cover only the work that was committed.</param>
 public readonly record struct RetentionPassResult(
     int MessagesTombstoned,
@@ -38,11 +39,12 @@ public readonly record struct RetentionPassResult(
     int CareFiguresDeleted,
     int AnnouncementsDeleted,
     int ConnectorCommandsDeleted,
+    int PushDevicesDeleted,
     int StepsFailed);
 
 /// <summary>
 /// Applies the retention policy: tombstones expired and cleared messages, queues unsent chat files, unheld customer media and unused profile pictures, deletes stored objects through a durable retry queue
-/// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit, push outbox and connector command records. Organizations under legal hold
+/// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit, push outbox, connector command and ended push registration records. Organizations under legal hold
 /// are skipped. Each step of an organization runs on its own, so a failing one does not stop the others.
 /// Logs carry only the organization id, step and exception type names, and counts.
 /// </summary>
@@ -99,6 +101,12 @@ public sealed class RetentionPurgeService
     /// (<c>ChannelFriendRequestPolicy.LookupValidity</c>).
     /// </summary>
     internal static readonly TimeSpan ConnectorCommandRetention = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// How long a push registration is kept after it was invalidated. Nothing reads it, and a device that registers again needs no old
+    /// row; the days only help to look into a phone that gets no notification, as long as sent notifications are kept.
+    /// </summary>
+    internal static readonly TimeSpan InvalidatedPushDeviceRetention = TimeSpan.FromDays(7);
 
     /// <summary>How long the customer-care figures (figures about members at work) are kept.</summary>
     public static readonly TimeSpan CareFiguresRetention = TimeSpan.FromDays(400);
@@ -237,6 +245,14 @@ public sealed class RetentionPurgeService
             return deleted;
         }), ct).ConfigureAwait(false);
 
+        DateTimeOffset deviceCutoff = now - InvalidatedPushDeviceRetention;
+        await this.RunStepAsync(organizationId, RetentionStep.PushDevices, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
+        {
+            int deleted = await _retention.PurgeInvalidatedPushDevicesAsync(organizationId, deviceCutoff, RecordBatchSize, ct).ConfigureAwait(false);
+            counts.DevicesDeleted += deleted;
+            return deleted;
+        }), ct).ConfigureAwait(false);
+
         DateTimeOffset careCutoff = now - CareFiguresRetention;
         await this.RunStepAsync(organizationId, RetentionStep.CareFigures, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
         {
@@ -294,7 +310,8 @@ public sealed class RetentionPurgeService
         }
 
         if (pass.MessagesTombstoned + pass.ObjectsQueued + pass.ObjectsDeleted + pass.AuditRowsDeleted + pass.DeviceSessionsDeleted
-            + pass.NotificationsDeleted + pass.CareFiguresDeleted + pass.AnnouncementsDeleted + pass.ConnectorCommandsDeleted > 0)
+            + pass.NotificationsDeleted + pass.CareFiguresDeleted + pass.AnnouncementsDeleted + pass.ConnectorCommandsDeleted
+            + pass.PushDevicesDeleted > 0)
         {
             _logger.RetentionPassCompleted(
                 organizationId.Value,
@@ -305,7 +322,8 @@ public sealed class RetentionPurgeService
                 pass.DeviceSessionsDeleted,
                 pass.NotificationsDeleted,
                 pass.CareFiguresDeleted,
-                pass.ConnectorCommandsDeleted);
+                pass.ConnectorCommandsDeleted,
+                pass.PushDevicesDeleted);
         }
 
         if (pass.ObjectsDeferred > 0)
@@ -461,9 +479,10 @@ public sealed class RetentionPurgeService
         public int CareDeleted;
         public int AnnouncementsDeleted;
         public int CommandsDeleted;
+        public int DevicesDeleted;
         public int StepsFailed;
 
         public RetentionPassResult ToResult()
-            => new(Tombstoned, Queued, ObjectsDeleted, ObjectsDeferred, AuditDeleted, SessionsDeleted, NotificationsDeleted, CareDeleted, AnnouncementsDeleted, CommandsDeleted, StepsFailed);
+            => new(Tombstoned, Queued, ObjectsDeleted, ObjectsDeferred, AuditDeleted, SessionsDeleted, NotificationsDeleted, CareDeleted, AnnouncementsDeleted, CommandsDeleted, DevicesDeleted, StepsFailed);
     }
 }
