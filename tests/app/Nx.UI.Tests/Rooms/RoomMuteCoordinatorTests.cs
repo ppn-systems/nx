@@ -238,18 +238,23 @@ public sealed class RoomMuteCoordinatorTests
         r.Time.Advance(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
         Assert.Equal(0, r.Store.Expire.Count);
 
+        // A tick arms the next timer before it expires, so the timer's signal says nothing about the expiry yet.
         r.Time.Advance(TimeSpan.FromSeconds(1));
         await r.Time.WaitForTimersAsync(2).ConfigureAwait(true);
+        await r.Store.Expire.WaitAsync(1).ConfigureAwait(true);
         Assert.Equal(1, r.Store.Expire.Count);
-        Assert.Equal(0, r.Changed.Count);
 
         r.Time.Advance(TimeSpan.FromHours(24));
         await r.Time.WaitForTimersAsync(3).ConfigureAwait(true);
+        await r.Store.Expire.WaitAsync(2).ConfigureAwait(true);
         Assert.Equal(2, r.Store.Expire.Count);
 
         r.Time.Advance(TimeSpan.FromHours(24));
         await r.Changed.WaitAsync(1).ConfigureAwait(true);
         Assert.Equal(3, r.Store.Expire.Count);
+
+        // Read once the last tick has raised it: the two ticks before the mute's end raised nothing.
+        Assert.Equal(1, r.Changed.Count);
     }
 
     [Fact]
