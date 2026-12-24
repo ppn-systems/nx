@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,10 +35,8 @@ internal sealed class ComposerSender
     private readonly Action _sendCompleted;
     private readonly LocalizationService _loc;
     private readonly RoomSendOrder _order = new();
+    private readonly TakenRooms _taken;
     private bool _closed;
-
-    // How often the right to customer conversations was lost.
-    private int _losses;
 
     public ComposerSender(
         MessageComposerViewModel composer,
@@ -61,10 +60,7 @@ internal sealed class ComposerSender
         _loc = loc;
         _messageSent = messageSent;
         _sendCompleted = sendCompleted;
-        if (session is ICustomerAccessWorkspaceSession access)
-        {
-            access.CustomerAccessChanged += this.OnCustomerAccessChanged;
-        }
+        _taken = new TakenRooms(session, cache);
     }
 
     /// <summary>
@@ -145,7 +141,7 @@ internal sealed class ComposerSender
         _composer.Autocomplete.Clear();
 
         int forgetCount = _drafts.ForgetCount(room.RoomId);
-        int? losses = this.LossesSeenBy(room);
+        TakenRooms.Since since = _taken.Now(room.RoomId);
         for (int i = 0; i < messages.Count; i++)
         {
             this.ShowSending(messages[i]);
@@ -162,7 +158,7 @@ internal sealed class ComposerSender
                 OutgoingMessage message = messages[i];
 
                 // What was waiting to leave when its room was taken away is not sent.
-                if (this.IsTakenAway(message, losses))
+                if (this.IsTakenAway(message, since))
                 {
                     continue;
                 }
@@ -172,7 +168,7 @@ internal sealed class ComposerSender
                     ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = reason }
                     : await message.SendAsync(_session, _time).ConfigureAwait(true);
 
-                if (!_closed && held is null && !isNote && !this.IsTakenAway(message, losses) && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.Count == 0 ? [] : queued.GetRange(i, queued.Count - i)))
+                if (!_closed && held is null && !isNote && !this.IsTakenAway(message, since) && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.Count == 0 ? [] : queued.GetRange(i, queued.Count - i)))
                 {
                     this.Withdraw(room, messages.GetRange(i, messages.Count - i), sent);
                     break;
@@ -184,7 +180,7 @@ internal sealed class ComposerSender
                     _room.MarkStrangerMessageBlocked();
                 }
 
-                held = this.Settle(message, sent, forgetCount, losses, held);
+                held = this.Settle(message, sent, forgetCount, since, held);
             }
 
             return held;
@@ -208,7 +204,7 @@ internal sealed class ComposerSender
 
         OutgoingMessage message = new(room.RoomId, Guid.CreateVersion7(), body.Trim()) { IsInternalNote = isNote };
         int forgetCount = _drafts.ForgetCount(room.RoomId);
-        int? losses = this.LossesSeenBy(room);
+        TakenRooms.Since since = _taken.Now(room.RoomId);
         this.ShowSending(message);
         if (_room.ActiveRoomId == roomId)
         {
@@ -217,7 +213,7 @@ internal sealed class ComposerSender
 
         await _order.RunAsync(room.RoomId, async held =>
         {
-            if (_closed || this.IsTakenAway(message, losses))
+            if (_closed || this.IsTakenAway(message, since))
             {
                 return held;
             }
@@ -225,7 +221,7 @@ internal sealed class ComposerSender
             ChatMessageItem sent = held is { } reason
                 ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = reason }
                 : await message.SendAsync(_session, _time).ConfigureAwait(true);
-            return this.Settle(message, sent, forgetCount, losses, held);
+            return this.Settle(message, sent, forgetCount, since, held);
         }).ConfigureAwait(true);
 
         return true;
@@ -238,10 +234,7 @@ internal sealed class ComposerSender
     public void Close()
     {
         _closed = true;
-        if (_session is ICustomerAccessWorkspaceSession access)
-        {
-            access.CustomerAccessChanged -= this.OnCustomerAccessChanged;
-        }
+        _taken.Detach();
     }
 
     /// <summary>
@@ -282,23 +275,10 @@ internal sealed class ComposerSender
             || (customer && !isNote && (room.IsExternalSendUnavailable || room.IsReplyWindowClosed(_time.GetUtcNow())));
     }
 
-    // Raised on the thread of the push, before the rooms leave the workspace.
-    private void OnCustomerAccessChanged(bool withheld)
-    {
-        if (withheld)
-        {
-            _ = Interlocked.Increment(ref _losses);
-        }
-    }
-
-    private int? LossesSeenBy(ConversationRoomItem room)
-        => room.Section == WorkspaceSection.Omnichannel ? Volatile.Read(ref _losses) : null;
-
-    // Taken off the list, which drops what was held for it, or a customer conversation the member lost since the send
-    // began, also when it is back. A cleared history drops the held messages too, but their room stays.
-    private bool IsTakenAway(OutgoingMessage message, int? losses)
-        => (losses is { } seen && seen != Volatile.Read(ref _losses))
-            || (!_cache.IsKept(message.ClientMessageId) && _cache.FindRoom(message.RoomId) is null);
+    // A message the workspace no longer holds in a room that is off the list went with it. A cleared history drops
+    // the held messages too, but its room stays.
+    private bool IsTakenAway(OutgoingMessage message, TakenRooms.Since since)
+        => _taken.Has(since, isHeld: _cache.IsKept(message.ClientMessageId));
 
     // The row of a message before its answer, held on this device from here on.
     private void ShowSending(OutgoingMessage message)
@@ -311,7 +291,7 @@ internal sealed class ComposerSender
 
     // Puts the answer of a send into its room's timeline. Says why the following messages of that room are held, or
     // null when they are not.
-    private MessageFailureReason? Settle(OutgoingMessage message, ChatMessageItem result, int forgetCount, int? losses, MessageFailureReason? held)
+    private MessageFailureReason? Settle(OutgoingMessage message, ChatMessageItem result, int forgetCount, TakenRooms.Since since, MessageFailureReason? held)
     {
         if (_closed)
         {
@@ -337,7 +317,7 @@ internal sealed class ComposerSender
             return held;
         }
 
-        if (this.IsTakenAway(message, losses))
+        if (this.IsTakenAway(message, since))
         {
             return held;
         }
@@ -419,5 +399,71 @@ internal sealed class ComposerSender
         _composer.ActiveQuoteReply = quote;
         _composer.Attachments.Restore(unsent);
         return true;
+    }
+
+    /// <summary>
+    /// Which rooms were taken away from the member since a send or a forward began, also those that are back: the one
+    /// rule of both, so that neither sends to such a room nor puts an answer back into it.
+    /// </summary>
+    internal sealed class TakenRooms
+    {
+        private readonly IWorkspaceSession _session;
+        private readonly RoomStateCache _cache;
+
+        // Written on the threads of the pushes.
+        private readonly ConcurrentDictionary<Guid, int> _removals = new();
+        private int _losses;
+
+        public TakenRooms(IWorkspaceSession session, RoomStateCache cache)
+        {
+            _session = session;
+            _cache = cache;
+            _session.RoomRemoved += this.OnRoomRemoved;
+            _session.OmnichannelConversationGone += this.OnRemoved;
+            if (_session is ICustomerAccessWorkspaceSession access)
+            {
+                access.CustomerAccessChanged += this.OnCustomerAccessChanged;
+            }
+        }
+
+        public void Detach()
+        {
+            _session.RoomRemoved -= this.OnRoomRemoved;
+            _session.OmnichannelConversationGone -= this.OnRemoved;
+            if (_session is ICustomerAccessWorkspaceSession access)
+            {
+                access.CustomerAccessChanged -= this.OnCustomerAccessChanged;
+            }
+        }
+
+        /// <summary>What <see cref="Has"/> compares with later.</summary>
+        public Since Now(Guid roomId)
+            => new(
+                roomId,
+                _removals.GetValueOrDefault(roomId),
+                _cache.FindRoom(roomId) is { Section: WorkspaceSection.Omnichannel } ? Volatile.Read(ref _losses) : null);
+
+        /// <summary>
+        /// Whether the room was taken away since <paramref name="since"/>. <paramref name="isHeld"/> says that the
+        /// workspace still holds the message concerned: its room is then only missing from a list for the moment.
+        /// </summary>
+        public bool Has(Since since, bool isHeld)
+            => _removals.GetValueOrDefault(since.RoomId) != since.Removals
+                || (since.Losses is { } seen && seen != Volatile.Read(ref _losses))
+                || (!isHeld && _cache.FindRoom(since.RoomId) is null);
+
+        private void OnRoomRemoved(Guid roomId, bool byThisDevice) => this.OnRemoved(roomId);
+
+        private void OnRemoved(Guid roomId) => _ = _removals.AddOrUpdate(roomId, 1, static (_, count) => count + 1);
+
+        private void OnCustomerAccessChanged(bool withheld)
+        {
+            if (withheld)
+            {
+                _ = Interlocked.Increment(ref _losses);
+            }
+        }
+
+        public readonly record struct Since(Guid RoomId, int Removals, int? Losses);
     }
 }

@@ -15,6 +15,9 @@ public sealed partial class SocketWorkspaceSession : ICustomerAccessWorkspaceSes
 {
     private readonly Lock _customerAccessLock = new();
 
+    // The latest removal left something behind; in memory only, a new session removes from the start.
+    private volatile bool _purgeIncomplete;
+
     /// <inheritdoc />
     public event Action<bool>? CustomerAccessChanged;
 
@@ -32,6 +35,12 @@ public sealed partial class SocketWorkspaceSession : ICustomerAccessWorkspaceSes
         {
             if (withheld == _store.IsWithheld)
             {
+                // The server saying it again is the time to try a removal once more that did not finish.
+                if (withheld && _purgeIncomplete)
+                {
+                    this.StartPurge();
+                }
+
                 return;
             }
 
@@ -39,11 +48,7 @@ public sealed partial class SocketWorkspaceSession : ICustomerAccessWorkspaceSes
             {
                 _store.Withhold(_channelRoomStore.Entries.Select(static p => p.Key));
                 _channelRoomStore.Close();
-                lock (_persistLock)
-                {
-                    // After the pushes already queued: one that is being written would otherwise land behind the removal.
-                    this.CustomerPurge = _persistTail = this.PurgeAfterAsync(_persistTail);
-                }
+                this.StartPurge();
             }
             else
             {
@@ -55,9 +60,22 @@ public sealed partial class SocketWorkspaceSession : ICustomerAccessWorkspaceSes
         this.CustomerAccessChanged?.Invoke(withheld);
     }
 
+    private void StartPurge()
+    {
+        _purgeIncomplete = false;
+        lock (_persistLock)
+        {
+            // After the pushes already queued: one that is being written would otherwise land behind the removal.
+            this.CustomerPurge = _persistTail = this.PurgeAfterAsync(_persistTail);
+        }
+    }
+
     private async Task PurgeAfterAsync(Task previous)
     {
         await previous.ConfigureAwait(false);
-        await _store.PurgeAsync().ConfigureAwait(false);
+        if (!await _store.PurgeAsync().ConfigureAwait(false))
+        {
+            _purgeIncomplete = true;
+        }
     }
 }

@@ -40,26 +40,31 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
     }
 
     /// <summary>Removes every stored customer conversation; its draft text stays, without the quoted message.</summary>
-    public async Task PurgeAsync()
+    /// <returns>False when something could not be removed, so that it is worth trying again.</returns>
+    public async Task<bool> PurgeAsync()
     {
         try
         {
             IReadOnlyList<ConversationRoomItem> stored = await _inner.LoadRoomsAsync().ConfigureAwait(false);
             this.Note(stored.Where(static r => r.Section == WorkspaceSection.Omnichannel).Select(static r => r.RoomId));
             IReadOnlyDictionary<Guid, RoomDraftState> drafts = await _inner.LoadDraftsAsync().ConfigureAwait(false);
+            bool complete = true;
             foreach (Guid roomId in _rooms.Keys)
             {
                 if (!_withheld)
                 {
-                    return;
+                    return true;
                 }
 
-                await this.RemoveAsync(roomId, drafts.GetValueOrDefault(roomId)).ConfigureAwait(false);
+                complete &= await this.RemoveAsync(roomId, drafts.GetValueOrDefault(roomId)).ConfigureAwait(false);
             }
+
+            return complete;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // What stays on disk is not given back while the right is withheld.
+            return false;
         }
     }
 
@@ -153,7 +158,7 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
     private IReadOnlyList<ConversationRoomItem> Allowed(IReadOnlyList<ConversationRoomItem> rooms)
         => _withheld ? [.. rooms.Where(static r => r.Section != WorkspaceSection.Omnichannel)] : rooms;
 
-    private async Task RemoveAsync(Guid roomId, RoomDraftState? draft)
+    private async Task<bool> RemoveAsync(Guid roomId, RoomDraftState? draft)
     {
         try
         {
@@ -162,10 +167,13 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
             {
                 await _inner.SaveDraftAsync(roomId, draft with { QuoteReply = null }).ConfigureAwait(false);
             }
+
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // The others are still removed.
+            return false;
         }
     }
 

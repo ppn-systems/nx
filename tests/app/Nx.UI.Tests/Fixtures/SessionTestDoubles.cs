@@ -339,6 +339,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public bool ThrowOnRemoveRoom { get; set; }
 
+    public bool ThrowOnLoadRooms { get; set; }
+
     /// <summary>A push write waits for this before it reaches the store.</summary>
     public Task HoldPushWrite { get; set; } = Task.CompletedTask;
 
@@ -350,7 +352,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public string ScopeKey => _inner.ScopeKey;
 
-    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default) => _inner.LoadRoomsAsync(ct);
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+        => this.ThrowOnLoadRooms ? throw new InvalidOperationException("store failed") : _inner.LoadRoomsAsync(ct);
 
     public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => _inner.ReplaceRoomsAsync(rooms, ct);
 
