@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Units;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
@@ -21,6 +22,7 @@ namespace Nx.Web.ViewModels.Screens;
 public sealed class OrganizationUnitMembersScreen
 {
     private readonly LoadSequence _loads = new();
+    private readonly LoadSequence _nameLoads = new();
     private readonly ScreenCommand _command = new();
     private readonly Func<IOrganizationUnitSocketClient?> _units;
     private readonly Func<IMemberSocketClient?> _identity;
@@ -54,6 +56,12 @@ public sealed class OrganizationUnitMembersScreen
         _identity = identity;
         _can = can;
     }
+
+    /// <summary>Raised when the member lists are settled, so the page can show them while the name is still on its way.</summary>
+    public event Action? Changed;
+
+    /// <summary>Gets the name of the unit, or null while it is not known.</summary>
+    public string? UnitName { get; private set; }
 
     /// <summary>Gets or sets the search text applied to both lists.</summary>
     public string Query
@@ -109,7 +117,7 @@ public sealed class OrganizationUnitMembersScreen
     /// <summary>Gets the text of an empty list of members still to add.</summary>
     public string CandidatesEmptyKey => _foldedQuery.Length > 0 ? "Members_NoMatch" : "UnitMembers_NoCandidates";
 
-    /// <summary>Loads the current assignment and the member directory.</summary>
+    /// <summary>Loads the current assignment, the member directory and the unit's name.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
         IOrganizationUnitSocketClient? units = _units();
@@ -119,6 +127,7 @@ public sealed class OrganizationUnitMembersScreen
             return;
         }
 
+        Task name = this.LoadNameAsync(units, ct);
         await _loads.RunAsync(
             v => this.IsLoading = v,
             k => this.ListErrorKey = k,
@@ -166,6 +175,8 @@ public sealed class OrganizationUnitMembersScreen
                 }
             },
             ct).ConfigureAwait(false);
+        this.Changed?.Invoke();
+        await name.ConfigureAwait(false);
     }
 
     /// <summary>Adds a member to the pending selection.</summary>
@@ -228,6 +239,29 @@ public sealed class OrganizationUnitMembersScreen
 
         this.LastResult = (added, removed);
         return true;
+    }
+
+    // The name is an addition to the page: a refused or failed list leaves the general heading and shows no error.
+    private async Task LoadNameAsync(IOrganizationUnitSocketClient client, CancellationToken ct)
+    {
+        long ticket = _nameLoads.Begin();
+        string? name = null;
+        try
+        {
+            (OpStatus status, OrganizationUnitWire[] units) = await client.ListOrganizationUnitsAsync(ct).ConfigureAwait(false);
+            if (status == OpStatus.Ok)
+            {
+                name = units.FirstOrDefault(u => u.UnitId == _unitId)?.Name;
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+        }
+
+        if (_nameLoads.IsCurrent(ticket))
+        {
+            this.UnitName = name;
+        }
     }
 
     private void Rebuild()

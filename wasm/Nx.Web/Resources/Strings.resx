@@ -767,6 +767,7 @@
   <data name="UnitKind_Team" xml:space="preserve"><value>Đội nhóm</value></data>
   <data name="UnitKind_Unknown" xml:space="preserve"><value>Khác</value></data>
   <data name="UnitMembers_Title" xml:space="preserve"><value>Thành viên nhóm</value></data>
+  <data name="UnitMembers_TitleNamed" xml:space="preserve"><value>Thành viên nhóm: {0}</value></data>
   <data name="UnitMembers_Back" xml:space="preserve"><value>Quay lại</value></data>
   <data name="UnitMembers_Assigned" xml:space="preserve"><value>Đã thêm</value></data>
   <data name="UnitMembers_Add" xml:space="preserve"><value>Thêm thành viên</value></data>

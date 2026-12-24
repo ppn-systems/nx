@@ -767,6 +767,7 @@
   <data name="UnitKind_Team" xml:space="preserve"><value>Team</value></data>
   <data name="UnitKind_Unknown" xml:space="preserve"><value>Other</value></data>
   <data name="UnitMembers_Title" xml:space="preserve"><value>Unit members</value></data>
+  <data name="UnitMembers_TitleNamed" xml:space="preserve"><value>Unit members: {0}</value></data>
   <data name="UnitMembers_Back" xml:space="preserve"><value>Back</value></data>
   <data name="UnitMembers_Assigned" xml:space="preserve"><value>Assigned</value></data>
   <data name="UnitMembers_Add" xml:space="preserve"><value>Add members</value></data>
