@@ -99,6 +99,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         }
 
         List<string> validatedPermissions = [];
+        HashSet<string> seenPermissions = new(StringComparer.Ordinal);
         for (int i = 0; i < command.Permissions.Count; i++)
         {
             string raw = command.Permissions[i];
@@ -107,7 +108,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 return new UpsertOrganizationRoleOutcome(OpStatus.Invalid, default);
             }
 
-            validatedPermissions.Add(raw.Trim().ToLowerInvariant());
+            string permission = raw.Trim().ToLowerInvariant();
+            if (seenPermissions.Add(permission))
+            {
+                validatedPermissions.Add(permission);
+            }
         }
 
         List<string> normalizedInherits = [];
@@ -164,6 +169,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         if (existing is not null && existing.Revision != command.BaseRevision)
         {
             return (false, new UpsertOrganizationRoleOutcome(OpStatus.Stale, default));
+        }
+
+        // Safe against a creation at the same moment: the store refuses a write decided on a catalog that changed.
+        if (existing is null && existingRoles.Count(static r => !r.IsSystem) >= RoleAuthorizationPolicy.MaxCustomRoles)
+        {
+            return (false, new UpsertOrganizationRoleOutcome(OpStatus.Conflict, default));
         }
 
         if (!RoleHierarchyCompiler.TryValidateCandidate(existingRoles, slug, normalizedInherits))
