@@ -464,9 +464,17 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void OnSessionReconnected(WorkspaceScope scope)
     {
-        if (!_disposed)
+        if (_disposed)
         {
-            _ = _privacyGate.RecheckAsync(scope.ScopeKey);
+            return;
+        }
+
+        _ = _privacyGate.RecheckAsync(scope.ScopeKey);
+
+        // A restored account is shown before its connection is up, so the first read of its own picture can have failed.
+        if (this.ActiveAccountAvatarBytes is null && ReferenceEquals(this.ActiveWorkspace, scope.Workspace))
+        {
+            _ = this.RefreshActiveAccountAvatarAsync(scope.Workspace.Session);
         }
     }
 

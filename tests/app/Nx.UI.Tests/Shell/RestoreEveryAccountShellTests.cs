@@ -448,6 +448,37 @@ public sealed class RestoreEveryAccountShellTests
     }
 
     [SingleThreadFact]
+    public async Task TheShownAccountsOwnPicture_IsLoadedWhenItsConnectionComesUp()
+    {
+        Stored a = this.Add("a");
+        Stored b = this.Add("b");
+        byte[] picture = [1, 2, 3];
+        bool isConnected = false;
+        _ = a.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected, picture));
+        _ = b.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected, [9]));
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            Assert.Null(shell.ActiveAccountAvatarBytes);
+            isConnected = true;
+
+            b.Probe.ChangeState(WorkspaceConnectionState.Connected);
+            Assert.Null(shell.ActiveAccountAvatarBytes);
+            a.Probe.ChangeState(WorkspaceConnectionState.Connected);
+
+            Assert.Equal(picture, shell.ActiveAccountAvatarBytes);
+            a.Probe.ChangeState(WorkspaceConnectionState.Connected);
+            _ = a.Probe.Session.ReceivedWithAnyArgs(2).GetMemberProfileAsync(default);
+        }
+    }
+
+    private static Task<(OpStatus, MemberProfileModel?)> Profile(bool isConnected, byte[] picture)
+        => Task.FromResult(isConnected
+            ? (OpStatus.Ok, (MemberProfileModel?)new MemberProfileModel { MemberId = Guid.CreateVersion7(), DisplayName = "Tôi", AvatarBytes = picture })
+            : (OpStatus.Unavailable, null));
+
+    [SingleThreadFact]
     public async Task ASignInOfAWaitingAccount_ClosesItsStoredSessionAtOnce()
     {
         _ = this.Add("a");
