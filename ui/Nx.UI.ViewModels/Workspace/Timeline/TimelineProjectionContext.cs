@@ -24,6 +24,9 @@ internal sealed class TimelineProjectionContext
 
     public required bool AutoPreloadMedia { get; init; }
 
+    /// <summary>The message a jump went to, or empty.</summary>
+    public Guid HighlightedMessageId { get; init; }
+
     public required IReadOnlySet<Guid> ManuallyLoadedAttachments { get; init; }
 
     public required IReadOnlySet<Guid> AdminSenderIds { get; init; }

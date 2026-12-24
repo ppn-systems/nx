@@ -43,8 +43,6 @@ public sealed class SidebarMessageSearchViewModelTests
 
         public bool HighlightResult { get; set; } = true;
 
-        public int JumpedCount { get; private set; }
-
         public SidebarMessageSearchViewModel Vm { get; }
 
         public Harness()
@@ -71,8 +69,7 @@ public sealed class SidebarMessageSearchViewModelTests
                 this.Time,
                 jump,
                 id => rooms.GetValueOrDefault(id),
-                () => WorkspaceSection.InternalChat,
-                () => this.JumpedCount++);
+                () => WorkspaceSection.InternalChat);
         }
 
         public void Returns(string query, params ChatMessageItem[] hits)
@@ -258,7 +255,7 @@ public sealed class SidebarMessageSearchViewModelTests
     }
 
     [Fact]
-    public async Task Jump_OnHit_SelectsRoomHighlightsAndInvokesOnJumped()
+    public async Task Jump_OnHit_SelectsRoomAndShowsNoNotice()
     {
         Harness h = new();
         h.Returns("báo cáo", Hit("báo cáo", s_roomB, roomSeq: 7));
@@ -270,7 +267,6 @@ public sealed class SidebarMessageSearchViewModelTests
         await Task.Yield();
 
         Assert.Equal([s_roomB], h.Selected);
-        Assert.Equal(1, h.JumpedCount);
         Assert.Equal(string.Empty, h.Vm.Notice);
     }
 
@@ -288,7 +284,6 @@ public sealed class SidebarMessageSearchViewModelTests
 
         Assert.Equal(new LocalizationService().Get("SearchMessageUnavailable"), h.Vm.Notice);
         _ = Assert.Single(h.Vm.Results);
-        Assert.Equal(0, h.JumpedCount);
     }
 
     [Fact]

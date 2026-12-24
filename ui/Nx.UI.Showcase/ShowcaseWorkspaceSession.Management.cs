@@ -510,6 +510,22 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public async Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
+    {
+        ChatMessageItem? target = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list)
+            ? list.Find(m => m.MessageId == messageId && m.RoomSeq > 0)
+            : null;
+        if (target is null)
+        {
+            return new RoomHistoryPage(OpStatus.Ok, false, []);
+        }
+
+        long before = target.RoomSeq + Math.Max(1, limit / 2);
+        RoomHistoryPage page = await this.LoadRoomHistoryAsync(roomId, before, limit, ct).ConfigureAwait(false);
+        return page with { BeforeRoomSeq = before };
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
         Guid peerMemberId,
         CancellationToken ct = default)

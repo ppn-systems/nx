@@ -16,6 +16,9 @@ public sealed record RoomHistoryOutcome(
     bool HasMore,
     IReadOnlyList<ChatMessageSnapshot> Messages)
 {
+    /// <summary>Gets the sequence the page was read below; 0 when a request around a message found none.</summary>
+    public long BeforeRoomSeq { get; init; }
+
     /// <summary>Gets a value indicating whether the history query succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;
 }

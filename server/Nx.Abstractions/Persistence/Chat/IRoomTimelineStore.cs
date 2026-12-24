@@ -68,4 +68,19 @@ public interface IRoomTimelineStore
         long beforeRoomSeq,
         int limit,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// As <see cref="GetRoomHistoryBeforeAsync"/>, below the sequence of <paramref name="messageId"/> plus
+    /// <paramref name="lead"/>, which is returned as <c>BeforeRoomSeq</c>. A message that is not in that room of that
+    /// organization, or is hidden for <paramref name="memberId"/> (cleared, deleted for themselves or expired), gives no
+    /// rows and bound 0. One round trip to find and read.
+    /// </summary>
+    Task<(long BeforeRoomSeq, bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryAroundAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        MessageId messageId,
+        int lead,
+        int limit,
+        CancellationToken ct = default);
 }

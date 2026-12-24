@@ -30,11 +30,16 @@ internal sealed class HistoryServerDouble
     public static readonly Guid Room = Guid.Parse("01930000-0000-7000-8000-00000000d479");
     public static readonly Guid OtherRoom = Guid.Parse("01930000-0000-7000-8000-00000000d480");
 
-    public HistoryServerDouble(ConversationKind kind = ConversationKind.Direct, bool oversee = false)
+    public HistoryServerDouble(
+        ConversationKind kind = ConversationKind.Direct,
+        bool oversee = false,
+        int count = Count,
+        Func<ConversationRoomItem, ConversationRoomItem>? shape = null)
     {
-        this.All = [.. Enumerable.Range(0, Count).Select(static i => Message(Room, i))];
+        this.All = [.. Enumerable.Range(0, count).Select(static i => Message(Room, i))];
         this.Session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
-        IReadOnlyList<ConversationRoomItem> rooms = [RoomItem(Room, kind) with { IsOverseeReadOnly = oversee }, RoomItem(OtherRoom, kind)];
+        ConversationRoomItem open = RoomItem(Room, kind) with { IsOverseeReadOnly = oversee, LastSeq = 3L * count, LastReadSeq = 3L * count };
+        IReadOnlyList<ConversationRoomItem> rooms = [shape?.Invoke(open) ?? open, RoomItem(OtherRoom, kind)];
         _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = this.Session.LoadMessagesAsync(Room, Arg.Any<CancellationToken>())
@@ -45,6 +50,34 @@ internal sealed class HistoryServerDouble
         _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         _ = this.Session.LoadRoomHistoryAsync(default, default, default, default)
             .ReturnsForAnyArgs(call => this.Answer((Guid)call[0], (long)call[1], (int)call[2]));
+        _ = this.Session.LoadRoomHistoryAroundAsync(default, default, default, default)
+            .ReturnsForAnyArgs(call => this.AnswerAround((Guid)call[0], (Guid)call[1], (int)call[2]));
+    }
+
+    /// <summary>The messages asked around, in order.</summary>
+    public List<Guid> AskedAround { get; } = [];
+
+    /// <summary>Answers the next request around a message instead of the rows.</summary>
+    public Queue<Task<RoomHistoryPage>> NextAround { get; } = new();
+
+    public Task<RoomHistoryPage> AnswerAround(Guid roomId, Guid messageId, int limit)
+    {
+        this.AskedAround.Add(messageId);
+        return this.NextAround.Count > 0 ? this.NextAround.Dequeue() : Task.FromResult(this.Around(roomId, messageId, limit));
+    }
+
+    /// <summary>The page the server answers around a message.</summary>
+    public RoomHistoryPage Around(Guid roomId, Guid messageId, int limit = 40)
+    {
+        ChatMessageItem? target = roomId == Room ? this.All.Find(m => m.MessageId == messageId) : null;
+        if (target is null)
+        {
+            return new RoomHistoryPage(OpStatus.Ok, false, []);
+        }
+
+        long before = target.RoomSeq + (limit / 2);
+        List<ChatMessageItem> older = this.All.FindAll(m => m.RoomSeq < before);
+        return new RoomHistoryPage(OpStatus.Ok, older.Count > limit, [.. older.TakeLast(limit)]) { BeforeRoomSeq = before };
     }
 
     public IWorkspaceSession Session { get; }
