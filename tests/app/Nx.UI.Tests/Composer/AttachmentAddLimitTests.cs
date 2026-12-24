@@ -3,13 +3,16 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Shell.Platform;
+using Nx.Shell.Platform.Abstractions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -40,66 +43,17 @@ public sealed class AttachmentAddLimitTests
     }
 
     [Fact]
-    public async Task ThePicker_RefusesEmptyFiles_AndTheThirtyFirst_InOneNotice_WithoutOpeningThem()
-    {
-        LocalizationService loc = new();
-        List<string> notices = [];
-        IStorageFile emptyTold = StorageFake.File("rỗng.txt", told: 0, actual: 0);
-        IStorageFile emptyUntold = StorageFake.File("rỗng-2.txt", told: null, actual: 0);
-        IStorageFile emptyAfterAll = StorageFake.File("rỗng-3.txt", told: 5, actual: 0);
-        List<IStorageFile> files = [emptyTold, emptyUntold, emptyAfterAll];
-        files.AddRange(Enumerable.Range(1, 30).Select(static i => StorageFake.File($"{i}.txt", told: 3, actual: 3)));
-        IStorageFile extra = StorageFake.File("31.txt", told: 3, actual: 3);
-        files.Add(extra);
-
-        IReadOnlyList<PickedMediaFile> result = await DesktopFilePickerService.CreateForShell(() => null, notices.Add, loc)
-            .ReadPickedAsync(files, isImage: false, CancellationToken.None)
-            .ConfigureAwait(true);
-
-        Assert.Equal(Enumerable.Range(1, 30).Select(static i => $"{i}.txt"), result.Select(static f => f.FileName));
-        Assert.Equal([$"{loc.AttachmentEmpty} {loc.AttachmentAddLimit}"], notices);
-        _ = await emptyTold.DidNotReceive().OpenReadAsync().ConfigureAwait(true);
-        _ = await extra.DidNotReceive().OpenReadAsync().ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task ThePicker_SkipsTheFileThatBreaksTheTotal_WithoutOpeningIt_AndTakesALaterOneThatFits()
-    {
-        LocalizationService loc = new();
-        List<string> notices = [];
-        IStorageFile over = StorageFake.File("over.bin", told: 20 * Megabyte, actual: 3);
-        IStorageFile[] files =
-        [
-            StorageFake.File("a.bin", told: 50 * Megabyte, actual: 3),
-            StorageFake.File("b.bin", told: 50 * Megabyte, actual: 3),
-            StorageFake.File("c.bin", told: 50 * Megabyte, actual: 3),
-            StorageFake.File("d.bin", told: 40 * Megabyte, actual: 3),
-            over,
-            StorageFake.File("e.bin", told: 10 * Megabyte, actual: 3),
-        ];
-
-        IReadOnlyList<PickedMediaFile> result = await DesktopFilePickerService.CreateForShell(() => null, notices.Add, loc)
-            .ReadPickedAsync(files, isImage: false, CancellationToken.None)
-            .ConfigureAwait(true);
-
-        Assert.Equal(["a.bin", "b.bin", "c.bin", "d.bin", "e.bin"], result.Select(static f => f.FileName));
-        Assert.Equal([loc.AttachmentAddLimit], notices);
-        _ = await over.DidNotReceive().OpenReadAsync().ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task AFileOfUnknownSize_IsHeldToTheTotalAfterItWasRead()
     {
         List<IStorageFile> files = [.. Enumerable.Range(1, 4).Select(static i => StorageFake.File($"{i}.bin", told: 50 * Megabyte, actual: 3))];
         files.Add(StorageFake.File("one-byte.bin", told: null, actual: 1));
-        List<string> notices = [];
 
-        IReadOnlyList<PickedMediaFile> result = await new DesktopFilePickerService(() => null, notices.Add, addLimitMessage: () => "limit")
+        AttachmentBatch result = await new DesktopFilePickerService(() => null)
             .ReadPickedAsync(files, isImage: false, CancellationToken.None)
             .ConfigureAwait(true);
 
         Assert.Equal(["1.bin", "2.bin", "3.bin", "4.bin"], result.Select(static f => f.FileName));
-        Assert.Equal(["limit"], notices);
+        Assert.Equal(AttachmentRefusals.OverLimit, result.Refusals);
     }
 
     [Fact]
@@ -120,26 +74,124 @@ public sealed class AttachmentAddLimitTests
             Assert.Equal(workspace.L.AttachmentAddLimit, workspace.CustomerInfo.OmnichannelErrorText);
         });
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task APickOfOnlyRefusedFiles_IsSaidInTheComposer_AndNotInANotice(bool images, bool handheld)
+        => RunPickerAsync(handheld, async (workspace, pick, notices) =>
+        {
+            pick([StorageFake.File("rỗng.txt", told: 0, actual: 0), StorageFake.File("rỗng-2.txt", told: null, actual: 0)]);
+
+            await Pick(workspace, images).ConfigureAwait(true);
+
+            Assert.Empty(workspace.MessageComposer.Attachments.PendingAttachments);
+            Assert.Equal(workspace.L.AttachmentEmpty, workspace.CustomerInfo.OmnichannelErrorText);
+            Assert.Empty(notices);
+
+            // A pick that was cancelled says nothing and takes nothing away.
+            pick([]);
+            await Pick(workspace, images).ConfigureAwait(true);
+            Assert.Equal(workspace.L.AttachmentEmpty, workspace.CustomerInfo.OmnichannelErrorText);
+        });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task AMixedPick_AttachesWhatFits_AndSaysEachReasonOnce(bool images, bool handheld)
+        => RunPickerAsync(handheld, async (workspace, pick, notices) =>
+        {
+            IStorageFile extra = StorageFake.File("31.txt", told: 3, actual: 3);
+            List<IStorageFile> files = [StorageFake.File("rỗng.txt", told: 0, actual: 0), StorageFake.File("1.txt", told: 0, actual: 3)];
+            files.AddRange(Enumerable.Range(2, 29).Select(static i => StorageFake.File($"{i}.txt", told: 3, actual: 3)));
+            files.Add(extra);
+            pick(files);
+
+            await Pick(workspace, images).ConfigureAwait(true);
+
+            Assert.Equal(Enumerable.Range(1, 30).Select(static i => $"{i}.txt"), workspace.MessageComposer.Attachments.PendingAttachments.Select(static a => a.FileName));
+            Assert.Equal($"{workspace.L.AttachmentEmpty} {workspace.L.AttachmentAddLimit}", workspace.CustomerInfo.OmnichannelErrorText);
+            Assert.Empty(notices);
+            _ = await extra.DidNotReceive().OpenReadAsync().ConfigureAwait(true);
+
+            // The tray is full now: the picker takes these, the tray leaves them out and says the same text once.
+            pick([StorageFake.File("32.txt", told: 3, actual: 3), StorageFake.File("33.txt", told: 3, actual: 3)]);
+            await Pick(workspace, images).ConfigureAwait(true);
+            Assert.Equal(30, workspace.MessageComposer.Attachments.PendingAttachments.Count);
+            Assert.Equal(workspace.L.AttachmentAddLimit, workspace.CustomerInfo.OmnichannelErrorText);
+            Assert.Empty(notices);
+        });
+
     [Fact]
-    public Task WhatThePickerAlreadySaid_IsNotSaidAgainByTheTray()
+    public Task APickThatBreaksTheTotal_TakesALaterFileThatFits()
+        => RunPickerAsync(handheld: false, async (workspace, pick, notices) =>
+        {
+            IStorageFile over = StorageFake.File("over.bin", told: 20 * Megabyte, actual: 3);
+            pick(
+            [
+                StorageFake.File("a.bin", told: 50 * Megabyte, actual: 3),
+                StorageFake.File("b.bin", told: 50 * Megabyte, actual: 3),
+                StorageFake.File("c.bin", told: 50 * Megabyte, actual: 3),
+                StorageFake.File("d.bin", told: 40 * Megabyte, actual: 3),
+                over,
+                StorageFake.File("e.bin", told: 10 * Megabyte, actual: 3),
+            ]);
+
+            await Pick(workspace, images: false).ConfigureAwait(true);
+
+            Assert.Equal(["a.bin", "b.bin", "c.bin", "d.bin", "e.bin"], workspace.MessageComposer.Attachments.PendingAttachments.Select(static a => a.FileName));
+            Assert.Equal(workspace.L.AttachmentAddLimit, workspace.CustomerInfo.OmnichannelErrorText);
+            Assert.Empty(notices);
+            _ = await over.DidNotReceive().OpenReadAsync().ConfigureAwait(true);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASinglePictureThatIsRefused_IsSaidInANotice(bool handheld)
     {
-        IFilePickerService picker = Substitute.For<IFilePickerService>();
-        _ = picker.PickAttachmentFilesAsync(Arg.Any<CancellationToken>()).Returns(
-            Task.FromResult<IReadOnlyList<PickedMediaFile>>(new AttachmentBatch([.. Enumerable.Range(1, 30).Select(Picked)], AttachmentRefusals.None)),
-            Task.FromResult<IReadOnlyList<PickedMediaFile>>(new AttachmentBatch([Picked(31)], AttachmentRefusals.OverLimit)));
-        return RunAsync(
-            async (workspace, _) =>
-            {
-                ComposerAttachmentTrayViewModel tray = workspace.MessageComposer.Attachments;
-                await tray.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+        LocalizationService loc = new();
+        IStorageFile locked = Substitute.For<IStorageFile>();
+        _ = locked.Name.Returns("khóa.png");
+        _ = locked.GetBasicPropertiesAsync().Returns(Task.FromResult(new StorageItemProperties(3, null, null)));
+        _ = locked.OpenReadAsync().Returns(Task.FromException<Stream>(new UnauthorizedAccessException()));
+        (IStorageFile File, string Text)[] cases =
+        [
+            (StorageFake.File("rỗng.png", told: 0, actual: 0), loc.AttachmentEmpty),
+            (StorageFake.File("lớn.png", told: (50 * Megabyte) + 1, actual: 3), loc.AttachmentTooLarge),
+            (locked, loc.AttachmentUnreadable),
+        ];
 
-                await tray.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
+        foreach ((IStorageFile file, string text) in cases)
+        {
+            List<string> notices = [];
+            (IFilePickerService picker, Action<IReadOnlyList<IStorageFile>> pick) = Picker(loc, notices, handheld);
+            pick([file]);
 
-                Assert.Equal(30, tray.PendingAttachments.Count);
-                Assert.Equal(string.Empty, workspace.CustomerInfo.OmnichannelErrorText);
-            },
-            picker);
+            Assert.Null(await picker.PickImageAsync().ConfigureAwait(true));
+
+            Assert.Equal([text], notices);
+        }
     }
+
+    [Fact]
+    public Task FilesPutBack_AreAllKept_EvenMoreThanTheTrayTakes()
+        => RunAsync((workspace, picker) =>
+        {
+            Assert.Equal(0, picker.PickAttachmentFilesCalls);
+            ComposerAttachmentTrayViewModel tray = workspace.MessageComposer.Attachments;
+            IReadOnlyList<PendingAttachmentItemViewModel> items = [.. Enumerable.Range(1, 31).Select(static i => new PendingAttachmentItemViewModel(
+                ChatAttachmentPreview.Create(Guid.Empty, $"{i}.txt", "text/plain", 1, null, 0, 0), Picked(i), static _ => { }))];
+
+            // No public path holds more than the tray takes, so the put-back is called as the sender calls it.
+            _ = typeof(ComposerAttachmentTrayViewModel).GetMethod("Restore", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(tray, [items]);
+
+            Assert.Equal(31, tray.PendingAttachments.Count);
+            return Task.CompletedTask;
+        });
 
     [Fact]
     public Task AScreenshotIntoAFullTray_IsRefusedWithTheLimitText()
@@ -182,6 +234,30 @@ public sealed class AttachmentAddLimitTests
         ContentType = "text/plain",
         Data = [1],
     };
+
+    private static Task Pick(WorkspaceViewModel workspace, bool images)
+        => images
+            ? workspace.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null)
+            : workspace.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null);
+
+    // The picker of the running app, or of a phone around it, over a platform dialog that answers what was last set.
+    private static (IFilePickerService Picker, Action<IReadOnlyList<IStorageFile>> Pick) Picker(LocalizationService loc, List<string> notices, bool handheld)
+    {
+        IReadOnlyList<IStorageFile> answer = [];
+        IStorageProvider storage = Substitute.For<IStorageProvider>();
+        _ = storage.OpenFilePickerAsync(Arg.Any<FilePickerOpenOptions>()).Returns(_ => Task.FromResult(answer));
+        DesktopFilePickerService desktop = DesktopFilePickerService.CreateForShell(() => null, notices.Add, loc);
+        desktop.Storage = () => storage;
+        IFilePickerService picker = handheld ? new PhoneFilePickerService(desktop, Substitute.For<IPhoneFileHandoff>()) : desktop;
+        return (picker, files => answer = files);
+    }
+
+    private static Task RunPickerAsync(bool handheld, Func<WorkspaceViewModel, Action<IReadOnlyList<IStorageFile>>, List<string>, Task> body)
+    {
+        List<string> notices = [];
+        (IFilePickerService picker, Action<IReadOnlyList<IStorageFile>> pick) = Picker(new LocalizationService(), notices, handheld);
+        return RunAsync((workspace, _) => body(workspace, pick, notices), picker);
+    }
 
     private static async Task RunAsync(Func<WorkspaceViewModel, InMemoryFilePickerService, Task> body, IFilePickerService? other = null)
     {

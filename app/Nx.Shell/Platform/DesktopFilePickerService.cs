@@ -49,7 +49,6 @@ public sealed class DesktopFilePickerService : IFilePickerService
     private readonly Func<string> _unreadableMessage;
     private readonly Func<FolderRejection, string> _folderRejectedMessage;
     private readonly Func<string> _emptyMessage;
-    private readonly Func<string> _addLimitMessage;
     private readonly Func<ProcessStartInfo, bool> _startProcess;
     private int _revealInFlight;
 
@@ -61,7 +60,6 @@ public sealed class DesktopFilePickerService : IFilePickerService
     /// <param name="folderRejectedMessage">Supplies the localized text for a refused folder.</param>
     /// <param name="unreadableMessage">Supplies the localized <c>AttachmentUnreadable</c> text.</param>
     /// <param name="emptyMessage">Supplies the localized <c>AttachmentEmpty</c> text.</param>
-    /// <param name="addLimitMessage">Supplies the localized <c>AttachmentAddLimit</c> text.</param>
     internal DesktopFilePickerService(
         Func<TopLevel?> topLevelProvider,
         Action<string>? onFileRejected = null,
@@ -69,8 +67,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
         Func<ProcessStartInfo, bool>? startProcess = null,
         Func<FolderRejection, string>? folderRejectedMessage = null,
         Func<string>? unreadableMessage = null,
-        Func<string>? emptyMessage = null,
-        Func<string>? addLimitMessage = null)
+        Func<string>? emptyMessage = null)
     {
         ArgumentNullException.ThrowIfNull(topLevelProvider);
         _topLevelProvider = topLevelProvider;
@@ -79,9 +76,12 @@ public sealed class DesktopFilePickerService : IFilePickerService
         _unreadableMessage = unreadableMessage ?? (() => string.Empty);
         _folderRejectedMessage = folderRejectedMessage ?? (_ => string.Empty);
         _emptyMessage = emptyMessage ?? (() => string.Empty);
-        _addLimitMessage = addLimitMessage ?? (() => string.Empty);
         _startProcess = startProcess ?? StartProcessDefault;
+        this.Storage = () => _topLevelProvider()?.StorageProvider;
     }
+
+    /// <summary>Where the file and picture pickers open: the window's provider.</summary>
+    internal Func<IStorageProvider?> Storage { get; set; }
 
     /// <summary>The picker of the running app: every refusal has its text in the language shown.</summary>
     internal static DesktopFilePickerService CreateForShell(
@@ -96,8 +96,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
                 ? localization.Format("AttachmentFolderTooManyFiles", FilePickerLimits.MaxFolderFiles)
                 : localization.AttachmentFolderTooLarge,
             unreadableMessage: () => localization.AttachmentUnreadable,
-            emptyMessage: () => localization.AttachmentEmpty,
-            addLimitMessage: () => localization.AttachmentAddLimit);
+            emptyMessage: () => localization.AttachmentEmpty);
 
     /// <inheritdoc />
     public bool IsHandheld => false;
@@ -108,7 +107,9 @@ public sealed class DesktopFilePickerService : IFilePickerService
     /// <inheritdoc />
     public async Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default)
     {
-        IReadOnlyList<PickedMediaFile> picked = await this.PickImagesCoreAsync(allowMultiple: false, ct).ConfigureAwait(true);
+        IReadOnlyList<IStorageFile> files = await this.OpenImagePickerAsync(allowMultiple: false).ConfigureAwait(true);
+        AttachmentBatch picked = await this.ReadPickedAsync(files, isImage: true, ct).ConfigureAwait(true);
+        this.SayRefusalOfSinglePick(picked.Refusals);
         return FirstReadableImage(picked);
     }
 
@@ -121,14 +122,16 @@ public sealed class DesktopFilePickerService : IFilePickerService
             : null;
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<PickedMediaFile>> PickImagesAsync(CancellationToken ct = default)
-        => this.PickImagesCoreAsync(allowMultiple: true, ct);
+    public async Task<IReadOnlyList<PickedMediaFile>> PickImagesAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<IStorageFile> files = await this.OpenImagePickerAsync(allowMultiple: true).ConfigureAwait(true);
+        return await this.ReadPickedAsync(files, isImage: true, ct).ConfigureAwait(true);
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesAsync(CancellationToken ct = default)
     {
-        TopLevel? topLevel = _topLevelProvider();
-        if (topLevel?.StorageProvider is not { } storage)
+        if (this.Storage() is not { } storage)
         {
             return [];
         }
@@ -186,55 +189,48 @@ public sealed class DesktopFilePickerService : IFilePickerService
         };
     }
 
-    private async Task<IReadOnlyList<PickedMediaFile>> PickImagesCoreAsync(bool allowMultiple, CancellationToken ct)
+    private async Task<IReadOnlyList<IStorageFile>> OpenImagePickerAsync(bool allowMultiple)
     {
-        TopLevel? topLevel = _topLevelProvider();
-        if (topLevel?.StorageProvider is not { } storage)
+        if (this.Storage() is not { } storage)
         {
             return [];
         }
 
-        IReadOnlyList<IStorageFile> files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        return await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             AllowMultiple = allowMultiple,
             FileTypeFilter = [s_imageFileType],
         }).ConfigureAwait(true);
-
-        return await this.ReadPickedAsync(files, isImage: true, ct).ConfigureAwait(true);
     }
 
-    /// <summary>Reads the picked files; what is refused is left out, and one notice says each reason once.</summary>
-    internal async Task<IReadOnlyList<PickedMediaFile>> ReadPickedAsync(IReadOnlyList<IStorageFile> files, bool isImage, CancellationToken ct)
+    /// <summary>
+    /// Reads the picked files; what is refused is left out and told by <see cref="AttachmentBatch.Refusals"/>. Nothing is said
+    /// here: the composer says it for its picks, and <see cref="PickImageAsync"/> for a single one.
+    /// </summary>
+    internal async Task<AttachmentBatch> ReadPickedAsync(IReadOnlyList<IStorageFile> files, bool isImage, CancellationToken ct)
+        => await StorageItemReader.ReadAsync(files, preferImage: isImage, ReadImageSize, ct).ConfigureAwait(true);
+
+    // One file has at most one reason.
+    private void SayRefusalOfSinglePick(AttachmentRefusals refusals)
     {
-        AttachmentBatch batch = await StorageItemReader.ReadAsync(files, preferImage: isImage, ReadImageSize, ct).ConfigureAwait(true);
-        List<string> reasons = [];
-        if (batch.Refusals.HasFlag(AttachmentRefusals.TooLarge))
+        string? reason = null;
+        if (refusals.HasFlag(AttachmentRefusals.TooLarge))
         {
-            reasons.Add(_tooLargeMessage());
+            reason = _tooLargeMessage();
+        }
+        else if (refusals.HasFlag(AttachmentRefusals.Empty))
+        {
+            reason = _emptyMessage();
+        }
+        else if (refusals.HasFlag(AttachmentRefusals.Unreadable))
+        {
+            reason = _unreadableMessage();
         }
 
-        if (batch.Refusals.HasFlag(AttachmentRefusals.Empty))
+        if (reason is not null)
         {
-            reasons.Add(_emptyMessage());
+            _onFileRejected?.Invoke(reason);
         }
-
-        if (batch.Refusals.HasFlag(AttachmentRefusals.Unreadable))
-        {
-            reasons.Add(_unreadableMessage());
-        }
-
-        if (batch.Refusals.HasFlag(AttachmentRefusals.OverLimit))
-        {
-            reasons.Add(_addLimitMessage());
-        }
-
-        // One notice: the next one would take the place of the one before.
-        if (reasons.Count > 0)
-        {
-            _onFileRejected?.Invoke(string.Join(' ', reasons));
-        }
-
-        return batch;
     }
 
     /// <inheritdoc />

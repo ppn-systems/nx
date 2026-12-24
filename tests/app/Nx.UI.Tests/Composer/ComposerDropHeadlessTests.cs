@@ -286,7 +286,9 @@ public sealed class ComposerDropHeadlessTests : IDisposable
         => RunAsync(async h =>
         {
             List<IStorageItem> items = [StorageFake.File("rỗng.txt", told: 0, actual: 0), StorageFake.File("rỗng-2.txt", told: null, actual: 0)];
-            items.AddRange(Enumerable.Range(1, 31).Select(static i => StorageFake.File($"{i}.txt", told: 3, actual: 3)));
+            // A provider that does not know the size tells 0: the file is read and attached.
+            items.Add(StorageFake.File("1.txt", told: 0, actual: 3));
+            items.AddRange(Enumerable.Range(2, 30).Select(static i => StorageFake.File($"{i}.txt", told: 3, actual: 3)));
             using DataTransfer data = new();
             foreach (IStorageItem item in items)
             {

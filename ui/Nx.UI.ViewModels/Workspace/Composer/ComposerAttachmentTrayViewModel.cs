@@ -338,11 +338,11 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         {
             AttachmentOrigin origin = this.OpenRoomOrigin();
             IReadOnlyList<PickedMediaFile> files = await pick(ct).ConfigureAwait(true);
-            if (files.Count > 0)
+            // The picker says nothing of what it left out: it is said here, as for a paste or a drop.
+            AttachmentRefusals refused = files is AttachmentBatch batch ? batch.Refusals : AttachmentRefusals.None;
+            if (files.Count > 0 || refused != AttachmentRefusals.None)
             {
-                // The picker has said what it left out of a batch; only a full tray is still to be said.
-                bool limitSaid = files is AttachmentBatch batch && batch.Refusals.HasFlag(AttachmentRefusals.OverLimit);
-                this.StageFiles(origin, files, isImage, limitSaid: limitSaid);
+                this.StageFiles(origin, files, isImage, refused);
             }
         }
         finally
@@ -356,12 +356,7 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
         => _omnichannel.ClearError(OmnichannelAction.Attachment, origin.RoomId);
 
     // Stages what may be staged; one text then covers everything that was refused. A null isImage goes by the type.
-    private void StageFiles(
-        AttachmentOrigin origin,
-        IReadOnlyList<PickedMediaFile> files,
-        bool? isImage,
-        AttachmentRefusals refused = AttachmentRefusals.None,
-        bool limitSaid = false)
+    private void StageFiles(AttachmentOrigin origin, IReadOnlyList<PickedMediaFile> files, bool? isImage, AttachmentRefusals refused = AttachmentRefusals.None)
     {
         this.StartAdding(origin);
         if (this.FindAttachmentRoom(origin) is not { } room)
@@ -410,7 +405,7 @@ public sealed partial class ComposerAttachmentTrayViewModel : ObservableObject
 
             if (this.IsFull(origin.RoomId))
             {
-                if (!limitSaid && !refusals.Contains(nameof(LocalizationService.AttachmentAddLimit)))
+                if (!refusals.Contains(nameof(LocalizationService.AttachmentAddLimit)))
                 {
                     refusals.Add(nameof(LocalizationService.AttachmentAddLimit));
                 }

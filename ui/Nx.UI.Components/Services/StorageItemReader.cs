@@ -16,7 +16,8 @@ namespace Nx.UI.Components.Services;
 
 /// <summary>
 /// Reads the storage items that were picked, pasted or dropped. A file above
-/// <see cref="ChatAttachmentPreview.MaxChatAttachmentBytes"/> is never held in memory, and an empty one is refused.
+/// <see cref="ChatAttachmentPreview.MaxChatAttachmentBytes"/> is never held in memory. A file that holds no bytes is refused
+/// after it was read, never by its told size: some platforms tell 0 for a size they do not know.
 /// One call takes at most <see cref="AttachmentBatch.MaxFiles"/> files of <see cref="AttachmentBatch.MaxBytes"/> together,
 /// in the order given; a file that would break the total is skipped, and later ones that still fit are taken.
 /// A file whose size the platform tells is not opened when it is refused for its size or for a limit.
@@ -61,12 +62,6 @@ public static class StorageItemReader
             try
             {
                 StorageItemProperties properties = await file.GetBasicPropertiesAsync().ConfigureAwait(false);
-                if (properties.Size == 0)
-                {
-                    refusals |= AttachmentRefusals.Empty;
-                    continue;
-                }
-
                 if (properties.Size is { } told && told <= ChatAttachmentPreview.MaxChatAttachmentBytes && total + (long)told > AttachmentBatch.MaxBytes)
                 {
                     refusals |= AttachmentRefusals.OverLimit;
