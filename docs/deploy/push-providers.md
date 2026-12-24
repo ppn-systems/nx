@@ -92,4 +92,22 @@ Client đăng ký token qua gói Nalix `RegisterPushDevice` (`0x1020`) **sau khi
 - `app/Nx.iOS/Entitlements.plist` khai báo `aps-environment` (`development`); đổi thành `production` cho bản phát hành. File chỉ được tham chiếu cho build thiết bị (`ios-arm64`), simulator không dùng.
 - Cần App ID bật capability *Push Notifications* và provisioning profile tương ứng.
 
+### Bấm vào thông báo (Android, iOS)
+
+- Thông báo tin nhắn mở đúng phòng; thông báo về announcement mở mục *Thông báo* trong Cài đặt. App chỉ mở được những gì tài khoản đã đăng nhập vốn có: dữ liệu đi kèm thông báo chỉ gồm id, và bị bỏ qua nếu thiếu hoặc sai định dạng.
+- Nếu thông báo thuộc một tổ chức khác, app khôi phục tài khoản đã lưu dùng gần nhất của tổ chức đó.
+- App chờ khi đang khóa, khi còn thông báo quyền riêng tư chưa được chấp nhận, hoặc khi chưa đăng nhập tài khoản của tổ chức đó, rồi mở sau. Đích đến bị bỏ sau 10 phút hoặc khi người dùng tự đăng xuất.
+- Phòng chưa có trong danh sách: app hiện danh sách hội thoại và mở phòng nếu nó xuất hiện trong 30 giây, trừ khi người dùng đã mở phòng khác hoặc đổi tài khoản.
+- Push đến khi app đang ở trước mặt trên iOS không hiện gì.
+
+#### Kiểm tra trên thiết bị (làm riêng cho Android và iOS)
+
+- [ ] Khởi động nguội (app đã bị đóng hẳn): bấm thông báo mở đúng phòng.
+- [ ] App chạy nền: bấm thông báo mở đúng phòng; phòng đang mở sẵn giữ nguyên chữ đang gõ.
+- [ ] Workspace đang khóa (khóa tay, hoặc quá thời gian chờ): vẫn ở màn hình khóa; mở khóa xong thì phòng mở ra.
+- [ ] Đã đăng xuất: hiện màn hình đăng nhập; đăng nhập trong 10 phút thì phòng mở ra.
+- [ ] Hai tổ chức: khởi động nguội rồi bấm thông báo của tổ chức không dùng gần nhất; phòng của tổ chức đó mở ra.
+- [ ] Thông báo announcement: mở mục *Thông báo* với phần chi tiết.
+- [ ] Android: mở lại app từ danh sách app gần đây không mở lại đích của lần bấm trước.
+
 Desktop (Windows WNS, macOS APNs) chưa nằm trong phạm vi này.

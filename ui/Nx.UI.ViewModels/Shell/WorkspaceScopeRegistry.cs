@@ -60,6 +60,9 @@ internal sealed class WorkspaceScopeRegistry
     /// <summary>Number of attached scopes.</summary>
     public int Count => _scopes.Count;
 
+    /// <summary>The attached scopes.</summary>
+    public IEnumerable<WorkspaceScope> Scopes => _scopes.Values;
+
     /// <summary>The attached workspaces.</summary>
     public IEnumerable<WorkspaceViewModel> Values => _scopes.Values.Select(static scope => scope.Workspace);
 

@@ -268,6 +268,9 @@ internal sealed class RecordingVault(FakeSessionTransport? transport = null) : I
     /// <summary>Runs once, before the next read answers.</summary>
     public Func<Task>? BeforeNextRead { get; set; }
 
+    public ValueTask<SessionVaultEntry?> ReadMostRecentOfOrganizationAsync(Guid organizationId, CancellationToken ct = default)
+        => _inner.ReadMostRecentOfOrganizationAsync(organizationId, ct);
+
     public async ValueTask<SessionVaultEntry?> ReadAsync(SessionVaultKey key, CancellationToken ct = default)
     {
         if (this.BeforeNextRead is { } before)

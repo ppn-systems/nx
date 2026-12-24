@@ -250,13 +250,19 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     }
 
     /// <inheritdoc />
+    public async Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+        => await this.RestoreAsync(await _vault.ReadMostRecentAsync(ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
+        => await this.RestoreAsync(await _vault.ReadMostRecentOfOrganizationAsync(organizationId, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "Ownership of SocketSession, SessionLifecycle and the local store transfers to the returned SocketWorkspaceSession; disposed in finally on failure.")]
-    public async Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+    private async Task<IWorkspaceSession?> RestoreAsync(SessionVaultEntry? entry, CancellationToken ct)
     {
-        SessionVaultEntry? entry = await _vault.ReadMostRecentAsync(ct).ConfigureAwait(false);
         if (entry is null)
         {
             return null;

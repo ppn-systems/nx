@@ -31,6 +31,7 @@ internal sealed class PrivacyGateCoordinator
     private readonly Func<Task> _signOutActive;
     private readonly Action<bool> _setShowingChooseServer;
     private readonly Func<bool> _hasActiveWorkspace;
+    private readonly Action _declined;
     private IWorkspaceSession? _held;
 
     // Cancelled when the held session leaves the hold, so that an evaluation still running for it shows nothing.
@@ -45,7 +46,8 @@ internal sealed class PrivacyGateCoordinator
         Func<IWorkspaceSession, Task> attach,
         Func<Task> signOutActive,
         Action<bool> setShowingChooseServer,
-        Func<bool> hasActiveWorkspace)
+        Func<bool> hasActiveWorkspace,
+        Action declined)
     {
         _gate = gate;
         _time = time;
@@ -54,10 +56,14 @@ internal sealed class PrivacyGateCoordinator
         _signOutActive = signOutActive;
         _setShowingChooseServer = setShowingChooseServer;
         _hasActiveWorkspace = hasActiveWorkspace;
+        _declined = declined;
 
         _gate.Cleared += this.OnPrivacyNoticeCleared;
         _gate.SignOutRequested = () => _ = this.SignOutFromPrivacyGateAsync();
     }
+
+    /// <summary>Whether a session waits for its notice.</summary>
+    public bool IsHolding => _held is not null;
 
     /// <summary>Creates the gate view model; without a store and a client source the gate is disabled and always lets the workspace through.</summary>
     public static PrivacyNoticeGateViewModel CreateGate(
@@ -295,6 +301,7 @@ internal sealed class PrivacyGateCoordinator
     {
         try
         {
+            _declined();
             if (this.Take() is { } held)
             {
                 // The screen changes before the sign-out is waited for: a sign-in made meanwhile keeps its own notice.

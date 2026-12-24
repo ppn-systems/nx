@@ -93,6 +93,17 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     }
 
     /// <inheritdoc />
+    public ValueTask<SessionVaultEntry?> ReadMostRecentOfOrganizationAsync(Guid organizationId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return ValueTask.FromResult(this.Load().File.Entries
+                .Where(entry => entry.OrganizationId == organizationId)
+                .MaxBy(static entry => entry.LastUsedAtUnixMs));
+        }
+    }
+
+    /// <inheritdoc />
     public ValueTask WriteAsync(SessionVaultEntry entry, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(entry);

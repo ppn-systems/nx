@@ -176,6 +176,10 @@ public sealed class ShellApplication : Application
         // Lives for the whole process lifetime: the shell view model holds its subscription.
         _ = new ContentProtectionBinder(_shellViewModel, ContentProtectionHost.Apply);
         this.ApplyContentProtectionLevel();
+
+        // Last: the restore has started and the layout is set, so a tapped notification waits or opens on top of them.
+        AppShellViewModel shell = _shellViewModel;
+        PushTapRelay.Shared.Connect(dispatcher, target => _ = shell.OpenPushTargetAsync(target));
         base.OnFrameworkInitializationCompleted();
     }
 

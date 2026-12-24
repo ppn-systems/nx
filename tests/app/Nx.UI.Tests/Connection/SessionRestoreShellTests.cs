@@ -215,6 +215,9 @@ public sealed class SessionRestoreShellTests
             _ = release.Wait(TimeSpan.FromSeconds(10), ct);
             return Task.FromResult<IWorkspaceSession?>(null);
         }
+
+        public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
+            => Task.FromResult<IWorkspaceSession?>(null);
     }
 
     private sealed class RestoreGateway(IWorkspaceSession? session) : PlainGateway, ISessionRestoreGateway
@@ -226,5 +229,8 @@ public sealed class SessionRestoreShellTests
             this.RestoreCalls++;
             return Task.FromResult(session);
         }
+
+        public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
+            => Task.FromResult<IWorkspaceSession?>(null);
     }
 }

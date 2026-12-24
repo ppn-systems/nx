@@ -1,0 +1,266 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.ComponentModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace;
+
+namespace Nx.UI.ViewModels.Shell;
+
+/// <summary>
+/// Opens what a tapped notification points at. At most one target waits, in memory only, until nothing stands in the
+/// way: the start-up restore, the lock, the privacy notice, or an account of the organization that is not there yet.
+/// </summary>
+public sealed partial class AppShellViewModel
+{
+    private static readonly TimeSpan s_pushTargetLife = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan s_pushRoomWait = TimeSpan.FromSeconds(30);
+
+    private PendingPushTarget? _pushTarget;
+    private Action? _stopWaitingForRoom;
+    private IWorkspaceSession? _restoredForPushTarget;
+    private bool _isStartUpRestoreRunning;
+    private bool _isOrganizationRestoreRunning;
+    private int _explicitSignOuts;
+
+    /// <summary>
+    /// Opens <paramref name="target"/> now, or keeps it until it can be opened; it replaces the one still waiting. It is
+    /// dropped ten minutes after this call and by an explicit sign-out. Never throws.
+    /// </summary>
+    /// <param name="target">What the tapped notification points at.</param>
+    public Task OpenPushTargetAsync(PushTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        this.DropPushTarget();
+        _pushTarget = new PendingPushTarget(target, _time.GetUtcNow());
+        return this.TryOpenPushTargetAsync();
+    }
+
+    private void DropPushTarget()
+    {
+        _pushTarget = null;
+        _stopWaitingForRoom?.Invoke();
+        _stopWaitingForRoom = null;
+    }
+
+    private void DropPushTargetOnSignOut()
+    {
+        _explicitSignOuts++;
+        this.DropPushTarget();
+    }
+
+    // Called whenever one of the things a target waits for has ended.
+    private async Task TryOpenPushTargetAsync()
+    {
+        try
+        {
+            if (_disposed || _pushTarget is not { } pending)
+            {
+                return;
+            }
+
+            DateTimeOffset now = _time.GetUtcNow();
+            if (now - pending.TappedAt >= s_pushTargetLife || now > pending.RoomDeadline)
+            {
+                this.DropPushTarget();
+                return;
+            }
+
+            if (_isStartUpRestoreRunning)
+            {
+                return;
+            }
+
+            // A resume after the timeout must not show the room first and lock afterwards.
+            _ = this.EvaluateIdleLock();
+            if (this.IsWorkspaceLocked || this.PrivacyNotice.IsBlocking || _privacyGate.IsHolding)
+            {
+                return;
+            }
+
+            WorkspaceScope[] attached = [.. _scopes.Scopes.Where(scope => scope.Workspace.Account.OrganizationId == pending.Target.OrganizationId)];
+            if (attached.Length == 0)
+            {
+                await this.RestoreForPushTargetAsync(pending).ConfigureAwait(true);
+                return;
+            }
+
+            WorkspaceViewModel[] loaded = [.. attached.Where(static scope => !scope.IsLoading).Select(static scope => scope.Workspace)];
+            if (loaded.Length > 0)
+            {
+                await this.ShowPushTargetAsync(pending, loaded).ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            // A tap that cannot be followed leaves the app where it is; an unreadable vault leaves the target waiting.
+        }
+    }
+
+    private async Task ShowPushTargetAsync(PendingPushTarget pending, WorkspaceViewModel[] loaded)
+    {
+        Guid? roomId = (pending.Target as RoomPushTarget)?.RoomId;
+
+        // The active account first, then another one that has the room.
+        WorkspaceViewModel[] ordered = [.. loaded.OrderByDescending(workspace => ReferenceEquals(workspace, this.ActiveWorkspace))];
+        WorkspaceViewModel chosen = ordered.FirstOrDefault(workspace => roomId is { } id && workspace.HasRoom(id)) ?? ordered[0];
+        bool hasRoom = roomId is { } wanted && chosen.HasRoom(wanted);
+        if (pending.RoomDeadline is not null && !hasRoom)
+        {
+            return;
+        }
+
+        // Leaving the choose-server screen can make the idle lock apply.
+        if (!this.ActivateScopeIfKnown(chosen.Account.ScopeKey) || this.EvaluateIdleLock())
+        {
+            return;
+        }
+
+        this.CloseWhatCoversTheWorkspace();
+        switch (pending.Target)
+        {
+            case AnnouncementPushTarget:
+                this.DropPushTarget();
+                this.Settings.OpenAt(SettingsSection.Announcements);
+                await chosen.Announcements.LoadAsync().ConfigureAwait(true);
+                break;
+
+            case RoomPushTarget room when hasRoom:
+                this.DropPushTarget();
+                await chosen.ShowRoomAsync(room.RoomId).ConfigureAwait(true);
+                break;
+
+            case RoomPushTarget:
+                // A room the list does not have is never asked for: it is opened only if the list brings it.
+                chosen.ShowConversationList(WorkspaceSection.InternalChat);
+                this.WaitForRoom(pending, chosen);
+                break;
+
+            default:
+                this.DropPushTarget();
+                break;
+        }
+    }
+
+    private void WaitForRoom(PendingPushTarget pending, WorkspaceViewModel workspace)
+    {
+        pending.RoomDeadline = _time.GetUtcNow() + s_pushRoomWait;
+
+        void OnListChanged() => _dispatcher.Post(() => _ = this.TryOpenPushTargetAsync());
+
+        // The member opening any room ends the wait.
+        void OnRoomChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(workspace.Room.ActiveRoomId) && workspace.Room.ActiveRoomId != Guid.Empty)
+            {
+                this.DropPushTarget();
+            }
+        }
+
+        void OnNavigationChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(workspace.Navigation.IsMobileConversationOpen) && workspace.Navigation.IsMobileConversationOpen)
+            {
+                this.DropPushTarget();
+            }
+        }
+
+        workspace.ConversationList.Refreshed += OnListChanged;
+        workspace.Room.PropertyChanged += OnRoomChanged;
+        workspace.Navigation.PropertyChanged += OnNavigationChanged;
+        _stopWaitingForRoom = () =>
+        {
+            workspace.ConversationList.Refreshed -= OnListChanged;
+            workspace.Room.PropertyChanged -= OnRoomChanged;
+            workspace.Navigation.PropertyChanged -= OnNavigationChanged;
+        };
+    }
+
+    private void CloseWhatCoversTheWorkspace()
+    {
+        if (this.Settings.IsOpen)
+        {
+            this.Settings.Close();
+        }
+
+        if (this.Profile.IsOpen)
+        {
+            this.Profile.LeaveAccount();
+        }
+
+        foreach (WorkspaceViewModel workspace in _scopes.Values)
+        {
+            workspace.MessageTimeline.PhotoViewer.IsOpen = false;
+        }
+    }
+
+    // Asked once for a target, and by one target at a time, so that a stored session is never restored twice.
+    private async Task RestoreForPushTargetAsync(PendingPushTarget pending)
+    {
+        if (pending.IsRestoreAsked || _isOrganizationRestoreRunning || _gateway is not ISessionRestoreGateway restore)
+        {
+            return;
+        }
+
+        pending.IsRestoreAsked = true;
+        _isOrganizationRestoreRunning = true;
+        int signOuts = _explicitSignOuts;
+        try
+        {
+            Guid organizationId = pending.Target.OrganizationId;
+
+            // Off the UI thread, as the start-up restore is.
+            IWorkspaceSession? session = await Task.Run(() => restore.RestoreSessionAsync(organizationId)).ConfigureAwait(true);
+            if (session is null)
+            {
+                return;
+            }
+
+            if (_disposed || signOuts != _explicitSignOuts)
+            {
+                await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+                return;
+            }
+
+            if (_privacyGate.IsHolding)
+            {
+                // A session came to be held meanwhile; holding this one would sign that one out. Asked again later.
+                pending.IsRestoreAsked = false;
+                await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+                return;
+            }
+
+            // Attaching this session does not unlock the workspace, should it have been locked meanwhile.
+            _restoredForPushTarget = session;
+            await _privacyGate.AttachOrHoldRestoredAsync(session, CancellationToken.None).ConfigureAwait(true);
+        }
+        finally
+        {
+            _isOrganizationRestoreRunning = false;
+        }
+
+        // A newer target may have been waiting for this restore to end.
+        if (!ReferenceEquals(_pushTarget, pending))
+        {
+            await this.TryOpenPushTargetAsync().ConfigureAwait(true);
+        }
+    }
+
+    private sealed class PendingPushTarget(PushTarget target, DateTimeOffset tappedAt)
+    {
+        public PushTarget Target { get; } = target;
+
+        public DateTimeOffset TappedAt { get; } = tappedAt;
+
+        public bool IsRestoreAsked { get; set; }
+
+        /// <summary>Set once the list is shown in place of a room it does not have yet.</summary>
+        public DateTimeOffset? RoomDeadline { get; set; }
+    }
+}
