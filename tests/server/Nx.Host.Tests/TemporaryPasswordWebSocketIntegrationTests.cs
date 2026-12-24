@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -13,6 +14,8 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Exceptions;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Codec.Pooling;
+using NSubstitute;
+using Nx.Abstractions.Persistence.Push;
 using Nx.Application.Identity;
 using BootstrapOrganizationCommand = Nx.Abstractions.Identity.BootstrapOrganizationCommand;
 using Nx.Application.Push;
@@ -99,7 +102,7 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
                     Sessions = new IdentitySessionService(
                         _store, _store, _store, authThrottle, permissionResolver, realtime, _time,
                         NullLogger<IdentitySessionService>.Instance, _devices, _store),
-                    Members = new MemberAccountService(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), _devices, _store),
+                    Members = new MemberAccountService(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), FailingPushInvalidation(), _store),
                     Rbac = new OrganizationRbacService(_store, _store, permissionResolver, realtime, _time),
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
@@ -229,8 +232,6 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
         OpenRoomOutcome channel = await owner.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "held").ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await owner.Rooms.AddRoomMembersAsync(channel.RoomId, [memberId]).ConfigureAwait(true));
 
-        TaskCompletionSource<string[]> pushed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable sub = member.Roles.SubscribeMemberPermissionsChanged(nodes => _ = pushed.TrySetResult(nodes));
         TaskCompletionSource roomPushed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using IDisposable timeline = member.Messages.SubscribeRoomTimeline(_ => roomPushed.TrySetResult());
 
@@ -239,6 +240,14 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, changed.Status);
 
         Assert.NotNull(await member.Compliance.GetPrivacyNoticeStatusAsync().ConfigureAwait(true));
+        TaskCompletionSource<string[]> pushed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable sub = member.Roles.SubscribeMemberPermissionsChanged(nodes =>
+        {
+            if (nodes.Contains(Permissions.ComplianceAuditRead))
+            {
+                _ = pushed.TrySetResult(nodes);
+            }
+        });
         await SetRolesAsync(owner, memberId, role, SystemRoleCatalog.AuditorSlug).ConfigureAwait(true);
         Assert.NotEmpty(await pushed.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true));
 
@@ -285,6 +294,43 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AFailureAfterTheChangeIsWritten_StillReleasesTheConnection()
+    {
+        SocketSession owner = await this.SignInOwnerAsync().ConfigureAwait(true);
+        _ = await ProvisionAsync(owner, "temp@temp.vn", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        SocketSession other = await this.ConnectAsync().ConfigureAwait(true);
+        _ = await SignInAsync(other, "temp@temp.vn", TemporaryPassword).ConfigureAwait(true);
+        SocketSession member = await this.ConnectAsync().ConfigureAwait(true);
+        _ = await SignInAsync(member, "temp@temp.vn", TemporaryPassword).ConfigureAwait(true);
+
+        // Revoking the other session is what reaches the push registry, which fails here.
+        PasswordWriteSnapshot changed = await member.DeviceSessions
+            .ChangeOwnPasswordAsync(TemporaryPassword, NewPassword, revokeOtherSessions: true).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, changed.Status);
+        Assert.NotNull(await member.Compliance.GetPrivacyNoticeStatusAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ARoleGivenWhileTheMemberWasHeld_IsSentWithTheRelease()
+    {
+        SocketSession owner = await this.SignInOwnerAsync().ConfigureAwait(true);
+        Guid memberId = await ProvisionAsync(owner, "temp@temp.vn", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        SocketSession member = await this.ConnectAsync().ConfigureAwait(true);
+        _ = await SignInAsync(member, "temp@temp.vn", TemporaryPassword).ConfigureAwait(true);
+        TaskCompletionSource<string[]> pushed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable sub = member.Roles.SubscribeMemberPermissionsChanged(nodes => _ = pushed.TrySetResult(nodes));
+
+        await SetRolesAsync(owner, memberId, SystemRoleCatalog.MemberSlug, SystemRoleCatalog.AuditorSlug).ConfigureAwait(true);
+        PasswordWriteSnapshot changed = await member.DeviceSessions
+            .ChangeOwnPasswordAsync(TemporaryPassword, NewPassword).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, changed.Status);
+        string[] applied = await pushed.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        Assert.Contains(Permissions.ComplianceAuditRead, applied);
+    }
+
+    [Fact]
     public void FlaggedConnection_IsNotAnOnlineAgent()
     {
         RealtimeTestKit kit = new();
@@ -326,6 +372,14 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(ProtocolReason.UNAUTHORIZED, push.Reason);
         Assert.Equal(OpStatus.Forbidden, await session.DeviceSessions
             .RevokeDeviceSessionAsync(memberId, otherDeviceSessionId).ConfigureAwait(true));
+    }
+
+    private static IPushDeviceRegistry FailingPushInvalidation()
+    {
+        IPushDeviceRegistry registry = Substitute.For<IPushDeviceRegistry>();
+        _ = registry.InvalidateDevicesForSessionsAsync(default, default!, default)
+            .ReturnsForAnyArgs(Task.FromException<int>(new IOException("push registry")));
+        return registry;
     }
 
     private static async Task EndingOwnSessionAsync(Task<OpStatus> request)

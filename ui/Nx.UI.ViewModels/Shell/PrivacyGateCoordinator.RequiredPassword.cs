@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Shell;
 
@@ -47,8 +48,12 @@ internal sealed partial class PrivacyGateCoordinator
         };
         _password.Show(session);
 
-        // A resume may have ended it before this listened.
-        if (!session.IsPasswordChangeRequired)
+        // A resume may have ended the session or the requirement before this listened, and neither is raised twice.
+        if (connection?.ConnectionState == WorkspaceConnectionState.SignedOut)
+        {
+            OnSessionEnded();
+        }
+        else if (!session.IsPasswordChangeRequired)
         {
             OnRequirementEnded();
         }

@@ -128,6 +128,53 @@ public sealed class RequiredPasswordShellTests
         Assert.Equal(1, held.Disposals);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASessionThatEnds_LeavesTheScreen_AndIsReleasedOnce(bool endedBeforeTheScreen)
+    {
+        // A session that was already signed out raises nothing more.
+        Held held = Held.Create(endedBeforeTheScreen ? WorkspaceConnectionState.SignedOut : WorkspaceConnectionState.Connected);
+        AppShellViewModel shell = this.CreateShell(held.Session);
+        await using (shell.ConfigureAwait(true))
+        {
+            await SignInAsync(shell).ConfigureAwait(true);
+            if (!endedBeforeTheScreen)
+            {
+                Assert.True(shell.RequiredPassword.IsBlocking);
+                held.EndSession();
+            }
+
+            await held.Disposed.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.False(shell.RequiredPassword.IsBlocking);
+            Assert.True(shell.IsShowingChooseServer);
+            Assert.Null(shell.ActiveWorkspace);
+        }
+
+        Assert.Equal(1, held.Disposals);
+    }
+
+    [Fact]
+    public async Task ANoticeAcceptedForTheSameAccount_DoesNotPassTheScreen()
+    {
+        Held held = Held.Create(WorkspaceConnectionState.Connected);
+        AppShellViewModel shell = this.CreateShell(held.Session);
+        await using (shell.ConfigureAwait(true))
+        {
+            await SignInAsync(shell).ConfigureAwait(true);
+
+            // The background re-check of an open workspace of this account shows its notice over the screen.
+            _ = await shell.PrivacyNotice.RecheckAsync(Scope).ConfigureAwait(true);
+            shell.PrivacyNotice.IsAcceptChecked = true;
+            await shell.PrivacyNotice.AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(PrivacyNoticeGateState.Hidden, shell.PrivacyNotice.State);
+            Assert.True(shell.RequiredPassword.IsBlocking);
+            Assert.Null(shell.ActiveWorkspace);
+        }
+    }
+
     [Fact]
     public async Task TheTemporaryPasswordAsTheNewOne_IsNamedAndNotSent()
     {
@@ -226,6 +273,7 @@ public sealed class RequiredPasswordShellTests
     {
         private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly List<Action> _requirementEnded = [];
+        private readonly List<Action> _sessionEnded = [];
         private bool _required = true;
 
         public required IWorkspaceSession Session { get; init; }
@@ -269,6 +317,8 @@ public sealed class RequiredPasswordShellTests
             ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
             _ = connection.ConnectionState.Returns(state);
             _ = connection.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+            connection.When(c => c.SessionEnded += Arg.Any<Action>()).Do(call => held._sessionEnded.Add(call.Arg<Action>()));
+            connection.When(c => c.SessionEnded -= Arg.Any<Action>()).Do(call => _ = held._sessionEnded.Remove(call.Arg<Action>()));
 
             IAccountWorkspaceSession account = session;
             _ = account.IsPasswordChangeRequired.Returns(_ => held._required);
@@ -281,6 +331,14 @@ public sealed class RequiredPasswordShellTests
                     return Task.FromResult((OpStatus.Ok, 0));
                 });
             return held;
+        }
+
+        public void EndSession()
+        {
+            foreach (Action handler in _sessionEnded.ToArray())
+            {
+                handler();
+            }
         }
 
         public void EndRequirement()

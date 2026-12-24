@@ -90,6 +90,9 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
             {
                 _failures.Report(RealtimeOperation.PasswordGateReleased, organizationId, ex);
             }
+
+            // A change of roles while the connection was held sent it nothing.
+            await this.PushPermissionsAsync(organizationId, memberId, connection, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
