@@ -21,6 +21,7 @@ internal enum RealtimeOperation
     SessionRevoked,
     ChannelMessage,
     ConversationChanged,
+    ConversationRemoved,
     ConversationMarkerChanged,
     ConversationHistoryFetchFinished,
     RoutingSettingsChanged,

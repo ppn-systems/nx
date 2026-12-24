@@ -94,6 +94,8 @@ public sealed partial class SocketWorkspaceSession
         }
     }
 
+    private void OnConversationRemovedPush(Guid conversationId) => _ = _omnichannelRooms.DropRemovedAsync(conversationId);
+
     /// <inheritdoc />
     public bool IsChannelAccountManager(Guid channelAccountId) => _channelAccounts.IsChannelAccountManager(channelAccountId);
 

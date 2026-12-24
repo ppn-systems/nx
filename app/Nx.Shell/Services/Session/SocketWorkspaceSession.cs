@@ -83,6 +83,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contacts = new ContactSessionService(socket.Contacts);
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store);
+        _store.IsTaken = _channelRoomStore.IsTaken;
         _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
@@ -119,6 +120,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnPush));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationChanges(this.OnConversationPush));
+        _subscriptions.Add(_socket.Conversations.SubscribeConversationRemovals(this.OnConversationRemovedPush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationMarkerChanges(_markers.OnPush));
         _subscriptions.Add(_socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
         _subscriptions.Add(_socket.Tags.SubscribeTagsChanged(_tags.OnPush));

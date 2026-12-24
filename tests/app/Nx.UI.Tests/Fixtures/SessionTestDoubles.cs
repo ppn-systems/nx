@@ -125,6 +125,7 @@ internal sealed class SessionHarness : IAsyncDisposable
         "SubscribeContactsChanged",
         "SubscribeChannelMessages",
         "SubscribeConversationChanges",
+        "SubscribeConversationRemovals",
         "SubscribeChannelAccountStatusChanges",
         "SubscribeTagsChanged",
         "SubscribeQuickRepliesChanged",
@@ -140,6 +141,7 @@ internal sealed class SessionHarness : IAsyncDisposable
     private Action<ChannelMessageSnapshot>? _channelMessage;
     private Action<ConversationSnapshot>? _conversation;
     private Action<ChannelAccountSnapshot>? _channelAccount;
+    private Action<Guid>? _conversationRemoved;
     private Action<IReadOnlyList<TagSnapshot>>? _tags;
     private Action<ChannelContactSnapshot>? _channelContact;
     private Action<string[]>? _memberPermissions;
@@ -176,6 +178,12 @@ internal sealed class SessionHarness : IAsyncDisposable
             {
                 _conversation = ci.Arg<Action<ConversationSnapshot>>();
                 return this.Subscribed("SubscribeConversationChanges");
+            });
+        _ = this.Socket.Conversations.SubscribeConversationRemovals(Arg.Any<Action<Guid>>())
+            .Returns(ci =>
+            {
+                _conversationRemoved = ci.Arg<Action<Guid>>();
+                return this.Subscribed("SubscribeConversationRemovals");
             });
         _ = this.Socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>())
             .Returns(ci =>
@@ -281,6 +289,8 @@ internal sealed class SessionHarness : IAsyncDisposable
 
     public void PushConversation(ConversationSnapshot push) => _conversation!(push);
 
+    public void PushConversationRemoved(Guid conversationId) => _conversationRemoved!(conversationId);
+
     public void PushChannelAccount(ChannelAccountSnapshot push) => _channelAccount!(push);
 
     public void PushTags(params TagSnapshot[] tags) => _tags!(tags);
@@ -370,8 +380,10 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
         return this.ThrowOnUpsertRoom ? throw new InvalidOperationException("store failed") : _inner.UpsertRoomAsync(room, ct);
     }
 
+    public int RemoveRoomCalls { get; private set; }
+
     public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
-        => this.ThrowOnRemoveRoom ? throw new InvalidOperationException("store failed") : _inner.RemoveRoomAsync(roomId, ct);
+        => ++this.RemoveRoomCalls > 0 && this.ThrowOnRemoveRoom ? throw new InvalidOperationException("store failed") : _inner.RemoveRoomAsync(roomId, ct);
 
     public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => _inner.DeleteMessageAsync(roomId, messageId, ct);
 

@@ -39,6 +39,27 @@ public sealed class RecordingOmnichannelRealtimeNotifier :
     private readonly List<(OrganizationId OrganizationId, ContactProfile Contact, IReadOnlyList<ConversationSummary> Conversations)> _contactChanges = [];
     private readonly List<(OrganizationId OrganizationId, Guid ConversationId, ConversationMarkerState State)> _markerChanges = [];
 
+    private readonly List<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> Replaced)> _removals = [];
+
+    /// <summary>Gets the published removals, with the assignees each change replaced.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> Replaced)> Removals
+        => this.Snapshot(_removals);
+
+    public Task<bool> PublishConversationRemovedAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<Guid> replacedAssigneeMemberIds,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _removals.Add((organizationId, conversationId, replacedAssigneeMemberIds));
+        }
+
+        this.SignalChange();
+        return Task.FromResult(false);
+    }
+
     /// <summary>Gets the published contact changes.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, ContactProfile Contact, IReadOnlyList<ConversationSummary> Conversations)> ContactChanges
         => this.Snapshot(_contactChanges);

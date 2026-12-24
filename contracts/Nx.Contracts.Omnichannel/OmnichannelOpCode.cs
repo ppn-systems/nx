@@ -232,4 +232,7 @@ public static class OmnichannelOpCode
 
     /// <summary>Unsolicited server push, sent only to the requester, reporting that a provider history fetch finished.</summary>
     public const ushort ConversationHistoryFetchFinishedEvent = 0x480A;
+
+    /// <summary>Unsolicited server push, sent only to members who could see a conversation and no longer can.</summary>
+    public const ushort ConversationRemovedEvent = 0x480B;
 }

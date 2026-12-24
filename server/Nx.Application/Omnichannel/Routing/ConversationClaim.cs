@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -18,9 +20,10 @@ internal static class ConversationClaim
 {
     /// <summary>
     /// Assigns <paramref name="memberId"/> to an unassigned conversation under the inbox advisory lock.
-    /// Returns <see cref="OpStatus.Conflict"/> when someone else won the race.
+    /// Returns <see cref="OpStatus.Conflict"/> when someone else won the race, and the assignees the claim replaced, or
+    /// <see langword="null"/> when it changed none.
     /// </summary>
-    public static async Task<OpStatus> TryClaimAsync(
+    public static async Task<(OpStatus Status, IReadOnlyList<Guid>? Replaced)> TryClaimAsync(
         IConversationStore conversations,
         IAutoAssignStore routing,
         OrganizationId organizationId,
@@ -30,10 +33,10 @@ internal static class ConversationClaim
     {
         if (conversation.State != ConversationState.Open)
         {
-            bool updated = await conversations
+            IReadOnlyList<Guid>? replaced = await conversations
                 .SetConversationAssigneesAsync(organizationId, conversation.Id, [memberId.Value], memberId, ct)
                 .ConfigureAwait(false);
-            return updated ? OpStatus.Ok : OpStatus.NotFound;
+            return (replaced is null ? OpStatus.NotFound : OpStatus.Ok, replaced);
         }
 
         AutoAssignRequest request = new()
@@ -49,23 +52,24 @@ internal static class ConversationClaim
             .ConfigureAwait(false);
         if (result.AssignedMemberId is not null)
         {
-            return OpStatus.Ok;
+            // The first assignment takes an unassigned conversation only, so it replaced nobody.
+            return (OpStatus.Ok, []);
         }
 
         ConversationRecord? current = await conversations.GetConversationAsync(organizationId, conversation.Id, ct).ConfigureAwait(false);
         if (current is null)
         {
-            return OpStatus.NotFound;
+            return (OpStatus.NotFound, null);
         }
 
         for (int i = 0; i < current.AssigneeMemberIds.Count; i++)
         {
             if (current.AssigneeMemberIds[i] == memberId.Value)
             {
-                return OpStatus.Ok;
+                return (OpStatus.Ok, null);
             }
         }
 
-        return OpStatus.Conflict;
+        return (OpStatus.Conflict, null);
     }
 }
