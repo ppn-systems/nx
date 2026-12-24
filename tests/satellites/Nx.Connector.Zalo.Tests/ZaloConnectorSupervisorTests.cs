@@ -449,13 +449,16 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
                 return Task.CompletedTask;
             });
 
-        await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        Assert.Empty(stamps);
-        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        // The first sweep after a process start restores the runtimes and stamps them; the next one finds them running.
+        for (int sweep = 0; sweep < 2; sweep++)
+        {
+            await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
-        (OrganizationId organization, Guid[] stamped) = Assert.Single(stamps);
-        Assert.Equal(_organization, organization);
-        Assert.Equal(ids[1..11].Order(), stamped.Order());
+            (OrganizationId organization, Guid[] stamped) = Assert.Single(stamps);
+            Assert.Equal(_organization, organization);
+            Assert.Equal(ids[1..11].Order(), stamped.Order());
+            stamps.Clear();
+        }
     }
 
     [Fact]
@@ -471,6 +474,11 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await this.WaitUntilSendableAsync().ConfigureAwait(true);
         await this.WaitUntilSettledAsync().ConfigureAwait(true);
+
+        // The first sweep's stamp of the restored account failed, and the sweep still went on.
+        _ = _accounts.Received(1).MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = _channelRegistry.Received(1).ListOrganizationIdsAsync(Arg.Any<CancellationToken>());
+        _accounts.ClearReceivedCalls();
         _channelRegistry.ClearReceivedCalls();
         _jobs.ClearReceivedCalls();
 

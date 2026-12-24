@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -159,12 +160,12 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             await _leases.PingAsync(ct).ConfigureAwait(false);
 
             // First, so nothing later in the sweep delays it: only the accounts whose runtime this process owns.
-            await ServedAccountStamp.RunAsync(
-                _registry.ManagedAccounts,
-                _accounts.MarkChannelAccountsServedAsync,
-                ex => _logger.SweepItemFailed("served", ex.GetType().Name),
-                ct).ConfigureAwait(false);
+            IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> served = _registry.ManagedAccounts;
+            await this.StampServedAsync(served, ct).ConfigureAwait(false);
             await this.RestoreRuntimesAsync(ct).ConfigureAwait(false);
+
+            // The accounts just restored, all of them after a process start, do not wait one more interval.
+            await this.StampServedAsync(_registry.ManagedAccounts.Except(served), ct).ConfigureAwait(false);
 
             foreach (OrganizationId organizationId in await _channelRegistry.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
             {
@@ -202,6 +203,13 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             _dispatcher.Signal(organizationId, channelAccountId, _sweepToken);
         }
     }
+
+    private Task StampServedAsync(IEnumerable<(OrganizationId OrganizationId, Guid ChannelAccountId)> served, CancellationToken ct)
+        => ServedAccountStamp.RunAsync(
+            served,
+            _accounts.MarkChannelAccountsServedAsync,
+            ex => _logger.SweepItemFailed("served", ex.GetType().Name),
+            ct);
 
     private async Task RestoreRuntimesAsync(CancellationToken ct)
     {
