@@ -1428,8 +1428,59 @@
   <data name="ContactCardPrefix" xml:space="preserve">
     <value>📇 Danh thiếp:</value>
   </data>
-  <data name="PollMessagePrefix" xml:space="preserve">
-    <value>📊 Bình chọn:</value>
+  <data name="PollMultipleChoiceLabel" xml:space="preserve">
+    <value>Được chọn nhiều phương án</value>
+  </data>
+  <data name="PollAnonymousLabel" xml:space="preserve">
+    <value>Ẩn danh: người khác không thấy ai đã bình chọn</value>
+  </data>
+  <data name="PollEndTimeLabel" xml:space="preserve">
+    <value>Thời hạn</value>
+  </data>
+  <data name="PollEndNever" xml:space="preserve">
+    <value>Không giới hạn</value>
+  </data>
+  <data name="PollEndInHour" xml:space="preserve">
+    <value>Sau 1 giờ</value>
+  </data>
+  <data name="PollEndInDay" xml:space="preserve">
+    <value>Sau 1 ngày</value>
+  </data>
+  <data name="PollEndInWeek" xml:space="preserve">
+    <value>Sau 1 tuần</value>
+  </data>
+  <data name="PollCreateFailed" xml:space="preserve">
+    <value>Chưa tạo được bình chọn. Bạn hãy thử lại.</value>
+  </data>
+  <data name="PollVoterCountFormat" xml:space="preserve">
+    <value>{0} người đã bình chọn</value>
+  </data>
+  <data name="PollOptionResultFormat" xml:space="preserve">
+    <value>{0} phiếu · {1}%</value>
+  </data>
+  <data name="PollOptionSelectedFormat" xml:space="preserve">
+    <value>{0}, bạn đã chọn</value>
+  </data>
+  <data name="PollAnonymousBadge" xml:space="preserve">
+    <value>Ẩn danh</value>
+  </data>
+  <data name="PollMultipleBadge" xml:space="preserve">
+    <value>Chọn nhiều phương án</value>
+  </data>
+  <data name="PollEndsAtFormat" xml:space="preserve">
+    <value>Kết thúc lúc {0}</value>
+  </data>
+  <data name="PollClosedBadge" xml:space="preserve">
+    <value>Đã kết thúc</value>
+  </data>
+  <data name="PollShowVotersButton" xml:space="preserve">
+    <value>Ai đã chọn</value>
+  </data>
+  <data name="PollMoreVotersButton" xml:space="preserve">
+    <value>Xem thêm</value>
+  </data>
+  <data name="PollCloseButton" xml:space="preserve">
+    <value>Kết thúc bình chọn</value>
   </data>
   <data name="RailContactsTooltip" xml:space="preserve">
     <value>Danh bạ</value>
@@ -1842,6 +1893,9 @@
   <data name="DeliveryPillSeenLabel" xml:space="preserve">
     <value>Đã xem</value>
   </data>
+  <data name="DeliveryPillWaitingLabel" xml:space="preserve">
+    <value>Đang chờ gửi</value>
+  </data>
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Đang gửi</value>
   </data>
@@ -1985,6 +2039,15 @@
   </data>
   <data name="AttachmentFolderTooManyFiles" xml:space="preserve">
     <value>Thư mục có hơn {0} tệp nên không được đính kèm.</value>
+  </data>
+  <data name="AttachmentFolderNotSupported" xml:space="preserve">
+    <value>Không dán hoặc thả được thư mục. Hãy dùng mục chọn thư mục để đính kèm.</value>
+  </data>
+  <data name="AttachmentUnreadable" xml:space="preserve">
+    <value>Không đọc được tệp nên chưa đính kèm.</value>
+  </data>
+  <data name="ComposerDropFilesHintFormat" xml:space="preserve">
+    <value>Thả tệp để đính kèm vào {0}</value>
   </data>
   <data name="AttachmentVideoOpening" xml:space="preserve">
     <value>Đang mở video…</value>

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Polls;
 
 namespace Nx.Socket.Chat;
 
@@ -56,8 +57,21 @@ internal static class ChatMessageMapper
             wire.AttachmentHeight,
             wire.ExpiresAtUnixMs,
             wire.SenderErased,
-            CopyReactions(wire.Reactions));
+            CopyReactions(wire.Reactions),
+            wire.Polls is [var poll, ..] ? CopyPoll(poll) : null);
     }
+
+    internal static ChatPollSnapshot CopyPoll(PollWire wire)
+        => new(
+            wire.Options is null ? [] : (string[])wire.Options.Clone(),
+            wire.Counts is null ? [] : (int[])wire.Counts.Clone(),
+            wire.VoterCount,
+            wire.Multiple,
+            wire.Anonymous,
+            wire.ClosesAtUnixMs,
+            wire.ClosedAtUnixMs,
+            wire.Version,
+            wire.HasViewerMask ? wire.ViewerMask : null);
 
     internal static IReadOnlyList<ChatReactionSnapshot> CopyReactions(ReactionWire[]? reactions)
     {

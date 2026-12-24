@@ -31,4 +31,7 @@ public enum ChatStoreAppendStatus
 
     /// <summary>The attachment was deleted or queued for deletion after it was checked; nothing was stored.</summary>
     AttachmentUnavailable = 7,
+
+    /// <summary>The end time of a new poll is not in the future; nothing was stored.</summary>
+    PollEndInPast = 8,
 }

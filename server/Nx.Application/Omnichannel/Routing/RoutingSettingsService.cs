@@ -92,8 +92,18 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
             candidates.Add(new MemberId(command.Agents[i].MemberId));
         }
 
+        IReadOnlyList<RoutingAgent> pool = await _settings
+            .GetAgentsAsync(context.OrganizationId, command.Settings.ChannelAccountId, ct)
+            .ConfigureAwait(false);
+        HashSet<MemberId> present = [];
+        for (int i = 0; i < pool.Count; i++)
+        {
+            _ = present.Add(new MemberId(pool[i].MemberId));
+        }
+
+        // A present member who is not Active passes and is saved as sent, so that unlocking brings the member back.
         (OpStatus memberStatus, _) = await OrganizationMemberValidator
-            .ValidateTargetMembersAsync(_members, context.OrganizationId, candidates, true, ct)
+            .ValidateReplacementMembersAsync(_members, context.OrganizationId, candidates, present, ct)
             .ConfigureAwait(false);
         if (memberStatus != OpStatus.Ok)
         {

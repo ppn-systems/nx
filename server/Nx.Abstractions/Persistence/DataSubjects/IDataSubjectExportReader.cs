@@ -33,6 +33,12 @@ public interface IDataSubjectExportReader
     /// <summary>Lists audit rows where the member is actor or target.</summary>
     Task<IReadOnlyList<DataSubjectExportAuditEvent>> ListExportAuditEventsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 
+    /// <summary>Lists the member's votes; the choice and the time of a vote on an anonymous poll are left out.</summary>
+    Task<IReadOnlyList<DataSubjectExportPollVote>> ListExportPollVotesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the polls the member created, with their options.</summary>
+    Task<IReadOnlyList<DataSubjectExportPoll>> ListExportPollsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
     /// <summary>Lists the member's privacy-notice acknowledgements.</summary>
     Task<IReadOnlyList<DataSubjectExportAck>> ListExportAcknowledgementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 

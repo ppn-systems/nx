@@ -128,7 +128,7 @@ public sealed partial class InMemoryChatStore
             msgs[idx] = updated;
             return new MessageReactionResult(
                 MessageReactionStatus.Updated,
-                updated with { Reactions = Aggregate(rows, viewer: null) },
+                this.WithPoll(updated with { Reactions = Aggregate(rows, viewer: null) }, viewer: null),
                 this.HiddenFrom(updated));
         }
     }
@@ -141,7 +141,7 @@ public sealed partial class InMemoryChatStore
 
     private IReadOnlyList<MessageRecord> AttachReactions(OrganizationId organizationId, MemberId? viewer, IReadOnlyList<MessageRecord> page)
     {
-        if (_reactions.Count == 0)
+        if (_reactions.Count == 0 && _polls.Count == 0)
         {
             return page;
         }
@@ -150,9 +150,10 @@ public sealed partial class InMemoryChatStore
         for (int i = 0; i < result.Length; i++)
         {
             MessageRecord row = page[i];
-            result[i] = row.RecalledAt is null && _reactions.TryGetValue((organizationId, row.RoomId, row.Id), out List<StoredReaction>? rows) && rows.Count > 0
+            MessageRecord reacted = row.RecalledAt is null && _reactions.TryGetValue((organizationId, row.RoomId, row.Id), out List<StoredReaction>? rows) && rows.Count > 0
                 ? row with { Reactions = Aggregate(rows, viewer) }
                 : row;
+            result[i] = this.WithPoll(reacted, viewer);
         }
 
         return result;

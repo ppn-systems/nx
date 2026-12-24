@@ -9,7 +9,7 @@ using Nx.UI.ViewModels.Workspace.Timeline;
 namespace Nx.UI.Components.Controls;
 
 /// <summary>
-/// Vector delivery tick (single check, double check, or alert) that replaces text glyphs.
+/// Vector delivery tick (single check, double check, alert, or waiting clock) that replaces text glyphs.
 /// </summary>
 public sealed partial class DeliveryTickIconControl : UserControl
 {
@@ -61,5 +61,6 @@ public sealed partial class DeliveryTickIconControl : UserControl
         SentIcon.IsVisible = kind == DeliveryTickKind.Sent;
         DeliveredIcon.IsVisible = kind == DeliveryTickKind.Delivered;
         AlertIcon.IsVisible = kind == DeliveryTickKind.Alert;
+        WaitingIcon.IsVisible = kind == DeliveryTickKind.Waiting;
     }
 }

@@ -1428,8 +1428,59 @@
   <data name="ContactCardPrefix" xml:space="preserve">
     <value>📇 Contact card:</value>
   </data>
-  <data name="PollMessagePrefix" xml:space="preserve">
-    <value>📊 Poll:</value>
+  <data name="PollMultipleChoiceLabel" xml:space="preserve">
+    <value>Allow more than one choice</value>
+  </data>
+  <data name="PollAnonymousLabel" xml:space="preserve">
+    <value>Anonymous: others cannot see who voted</value>
+  </data>
+  <data name="PollEndTimeLabel" xml:space="preserve">
+    <value>Ends</value>
+  </data>
+  <data name="PollEndNever" xml:space="preserve">
+    <value>No end time</value>
+  </data>
+  <data name="PollEndInHour" xml:space="preserve">
+    <value>In 1 hour</value>
+  </data>
+  <data name="PollEndInDay" xml:space="preserve">
+    <value>In 1 day</value>
+  </data>
+  <data name="PollEndInWeek" xml:space="preserve">
+    <value>In 1 week</value>
+  </data>
+  <data name="PollCreateFailed" xml:space="preserve">
+    <value>The poll was not created. Please try again.</value>
+  </data>
+  <data name="PollVoterCountFormat" xml:space="preserve">
+    <value>{0} voted</value>
+  </data>
+  <data name="PollOptionResultFormat" xml:space="preserve">
+    <value>Votes: {0} · {1}%</value>
+  </data>
+  <data name="PollOptionSelectedFormat" xml:space="preserve">
+    <value>{0}, your choice</value>
+  </data>
+  <data name="PollAnonymousBadge" xml:space="preserve">
+    <value>Anonymous</value>
+  </data>
+  <data name="PollMultipleBadge" xml:space="preserve">
+    <value>Multiple choice</value>
+  </data>
+  <data name="PollEndsAtFormat" xml:space="preserve">
+    <value>Ends {0}</value>
+  </data>
+  <data name="PollClosedBadge" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="PollShowVotersButton" xml:space="preserve">
+    <value>Who voted</value>
+  </data>
+  <data name="PollMoreVotersButton" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="PollCloseButton" xml:space="preserve">
+    <value>Close poll</value>
   </data>
   <data name="RailContactsTooltip" xml:space="preserve">
     <value>Contacts</value>
@@ -1842,6 +1893,9 @@
   <data name="DeliveryPillSeenLabel" xml:space="preserve">
     <value>Seen</value>
   </data>
+  <data name="DeliveryPillWaitingLabel" xml:space="preserve">
+    <value>Waiting to be sent</value>
+  </data>
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Sending</value>
   </data>
@@ -1985,6 +2039,15 @@
   </data>
   <data name="AttachmentFolderTooManyFiles" xml:space="preserve">
     <value>The folder has more than {0} files, so it was not attached.</value>
+  </data>
+  <data name="AttachmentFolderNotSupported" xml:space="preserve">
+    <value>Folders cannot be pasted or dropped. Use the choose folder item to attach one.</value>
+  </data>
+  <data name="AttachmentUnreadable" xml:space="preserve">
+    <value>The file could not be read, so it was not attached.</value>
+  </data>
+  <data name="ComposerDropFilesHintFormat" xml:space="preserve">
+    <value>Drop files to attach to {0}</value>
   </data>
   <data name="AttachmentVideoOpening" xml:space="preserve">
     <value>Opening video…</value>

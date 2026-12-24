@@ -110,6 +110,7 @@ internal static class HandlerRegistration
         _ = builder.MapHandlers(() => new ChatOverseeHandlers(chatServices.Oversee, registry));
         _ = builder.MapHandlers(() => new ChatPresenceHandlers(chatServices.Presence, registry));
         _ = builder.MapHandlers(() => new ChatReactionHandlers(chatServices.Reactions, registry));
+        _ = builder.MapHandlers(() => new ChatPollHandlers(chatServices.Polls, registry));
     }
 
     private static void MapStorage(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)

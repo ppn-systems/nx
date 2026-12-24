@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -529,6 +530,27 @@ public sealed class SettingsViewModelTests
             add => _inner.PasswordChangeRequirementEnded += value;
             remove => _inner.PasswordChangeRequirementEnded -= value;
         }
+
+        public event Action<Guid, Guid, PollItem>? PollChanged
+        {
+            add => _inner.PollChanged += value;
+            remove => _inner.PollChanged -= value;
+        }
+
+        public Task<OpStatus> CreatePollAsync(Guid roomId, Guid clientMessageId, NewPoll poll, CancellationToken ct = default)
+            => _inner.CreatePollAsync(roomId, clientMessageId, poll, ct);
+
+        public Task<OpStatus> VotePollAsync(Guid roomId, Guid messageId, int optionMask, CancellationToken ct = default)
+            => _inner.VotePollAsync(roomId, messageId, optionMask, ct);
+
+        public Task<OpStatus> ClosePollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+            => _inner.ClosePollAsync(roomId, messageId, ct);
+
+        public Task RefreshPollsAsync(Guid roomId, IReadOnlyList<Guid> messageIds, CancellationToken ct = default)
+            => _inner.RefreshPollsAsync(roomId, messageIds, ct);
+
+        public Task<(OpStatus Status, IReadOnlyList<PollVoterItem> Voters, bool HasMore)> ListPollVotersAsync(Guid roomId, Guid messageId, int optionIndex, Guid afterMemberId, CancellationToken ct = default)
+            => _inner.ListPollVotersAsync(roomId, messageId, optionIndex, afterMemberId, ct);
 
         public IChannelFriendRequestClient? FriendRequestClient => null;
 

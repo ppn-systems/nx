@@ -176,6 +176,7 @@ internal sealed class RoomOpener : IDisposable
         _cache.SetActiveMembers(members);
 
         _timeline.RebuildTimeline(room);
+        _ = _timeline.RefreshShownPollsAsync();
         _timeline.RequestScrollToBottom();
         _composer.RefreshQuoteAuthor();
         await this.RefreshDetailsAsync(room, members, reload: false, ct).ConfigureAwait(true);
@@ -218,6 +219,7 @@ internal sealed class RoomOpener : IDisposable
             _cache.SetActiveMembers(members);
             IReadOnlyList<ChatMessageItem> page = load.Filter(loaded);
             _timeline.Intake.ShowReloadedMessages(current, held, page, fromLocalStore: false, loadFailed, changes is null ? null : load.Filter(changes));
+            _ = _timeline.RefreshShownPollsAsync();
             if (!loadFailed)
             {
                 brought = page;

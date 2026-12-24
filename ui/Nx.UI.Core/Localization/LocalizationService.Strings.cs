@@ -1106,8 +1106,29 @@ public sealed partial class LocalizationService
     /// <summary>Localized contact card message prefix.</summary>
     public string ContactCardPrefix => this.Get(nameof(this.ContactCardPrefix));
 
-    /// <summary>Localized poll message prefix.</summary>
-    public string PollMessagePrefix => this.Get(nameof(this.PollMessagePrefix));
+    /// <summary>Localized <c>PollMultipleChoiceLabel</c> text.</summary>
+    public string PollMultipleChoiceLabel => this.Get(nameof(this.PollMultipleChoiceLabel));
+
+    /// <summary>Localized <c>PollAnonymousLabel</c> text.</summary>
+    public string PollAnonymousLabel => this.Get(nameof(this.PollAnonymousLabel));
+
+    /// <summary>Localized <c>PollEndTimeLabel</c> text.</summary>
+    public string PollEndTimeLabel => this.Get(nameof(this.PollEndTimeLabel));
+
+    /// <summary>Localized <c>PollEndNever</c> text.</summary>
+    public string PollEndNever => this.Get(nameof(this.PollEndNever));
+
+    /// <summary>Localized <c>PollEndInHour</c> text.</summary>
+    public string PollEndInHour => this.Get(nameof(this.PollEndInHour));
+
+    /// <summary>Localized <c>PollEndInDay</c> text.</summary>
+    public string PollEndInDay => this.Get(nameof(this.PollEndInDay));
+
+    /// <summary>Localized <c>PollEndInWeek</c> text.</summary>
+    public string PollEndInWeek => this.Get(nameof(this.PollEndInWeek));
+
+    /// <summary>Localized <c>PollCreateFailed</c> text.</summary>
+    public string PollCreateFailed => this.Get(nameof(this.PollCreateFailed));
 
     /// <summary>Localized left rail contacts tooltip.</summary>
     public string RailContactsTooltip => this.Get(nameof(this.RailContactsTooltip));
@@ -1496,6 +1517,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized delivery status pill text when a message has been seen.</summary>
     public string DeliveryPillSeenLabel => this.Get(nameof(this.DeliveryPillSeenLabel));
 
+    /// <summary>Localized delivery status pill text while the platform has not taken a reply yet.</summary>
+    public string DeliveryPillWaitingLabel => this.Get(nameof(this.DeliveryPillWaitingLabel));
+
     /// <summary>Localized delivery status pill text while a message is sending.</summary>
     public string DeliveryPillSendingLabel => this.Get(nameof(this.DeliveryPillSendingLabel));
 
@@ -1597,6 +1621,9 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>AttachmentFolderTooLarge</c>.</summary>
     public string AttachmentFolderTooLarge => this.Get(nameof(this.AttachmentFolderTooLarge));
+
+    /// <summary>Localized string <c>AttachmentUnreadable</c>.</summary>
+    public string AttachmentUnreadable => this.Get(nameof(this.AttachmentUnreadable));
 
     /// <summary>Localized string <c>AttachmentVideoOpening</c>.</summary>
     public string AttachmentVideoOpening => this.Get(nameof(this.AttachmentVideoOpening));

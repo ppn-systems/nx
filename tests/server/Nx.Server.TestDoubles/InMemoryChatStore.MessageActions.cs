@@ -84,7 +84,7 @@ public sealed partial class InMemoryChatStore
                 return Task.FromResult(new MessageMutationResult(MessageMutationStatus.PostForbidden, null, MessageHiddenMembers.Nobody));
             }
 
-            MessageMutationDecision decision = MessageMutationPolicy.DecideEdit(ToSubject(current), actorId, newBody, nowUtc);
+            MessageMutationDecision decision = MessageMutationPolicy.DecideEdit(this.ToSubject(current), actorId, newBody, nowUtc);
             if (decision.Status != MessageMutationStatus.Updated)
             {
                 return Task.FromResult(new MessageMutationResult(decision.Status, null, MessageHiddenMembers.Nobody));
@@ -119,7 +119,7 @@ public sealed partial class InMemoryChatStore
             }
 
             MessageRecord current = msgs![idx];
-            MessageMutationDecision decision = MessageMutationPolicy.DecideRecall(ToSubject(current), actorId, canRecallOwn, canRemoveOthers, authorWindow, nowUtc);
+            MessageMutationDecision decision = MessageMutationPolicy.DecideRecall(this.ToSubject(current), actorId, canRecallOwn, canRemoveOthers, authorWindow, nowUtc);
             if (decision.Status != MessageMutationStatus.Updated)
             {
                 return Task.FromResult(new MessageMutationResult(decision.Status, null, MessageHiddenMembers.Nobody));
@@ -141,6 +141,7 @@ public sealed partial class InMemoryChatStore
                 ModSeq = modSeq,
             };
             msgs[idx] = updated;
+            _ = _polls.Remove((organizationId, messageId));
 
             // The recalled message's mentions are gone, so the members it named are recounted.
             foreach (MemberId mentioned in current.MentionIds)
@@ -182,7 +183,7 @@ public sealed partial class InMemoryChatStore
         return new MessageHiddenMembers(hidden);
     }
 
-    private static MessageMutationSubject ToSubject(MessageRecord record)
+    private MessageMutationSubject ToSubject(MessageRecord record)
         => new(
             record.SenderId,
             record.Kind,
@@ -190,7 +191,8 @@ public sealed partial class InMemoryChatStore
             record.RecalledAt,
             record.ExpiresAt,
             record.AttachmentObjectId is not null,
-            record.Body);
+            record.Body,
+            _polls.ContainsKey((record.OrganizationId, record.Id)));
 
     private bool TryFindForMutation(
         OrganizationId organizationId,

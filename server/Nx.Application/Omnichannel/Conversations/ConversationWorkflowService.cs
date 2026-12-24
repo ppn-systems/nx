@@ -83,8 +83,17 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
             candidates.Add(new MemberId(assigneeMemberIds[i]));
         }
 
+        ConversationRecord? conversation = await _conversations
+            .GetConversationAsync(context.OrganizationId, conversationId, ct)
+            .ConfigureAwait(false);
+        HashSet<MemberId> present = [];
+        foreach (Guid assignee in conversation?.AssigneeMemberIds ?? [])
+        {
+            _ = present.Add(new MemberId(assignee));
+        }
+
         (OpStatus validation, List<MemberId> active) = await OrganizationMemberValidator
-            .ValidateTargetMembersAsync(_memberDirectory, context.OrganizationId, candidates, true, ct)
+            .ValidateReplacementMembersAsync(_memberDirectory, context.OrganizationId, candidates, present, ct)
             .ConfigureAwait(false);
         if (validation != OpStatus.Ok)
         {

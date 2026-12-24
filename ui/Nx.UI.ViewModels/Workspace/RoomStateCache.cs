@@ -176,6 +176,10 @@ internal sealed class RoomStateCache
     public IReadOnlyList<Guid> ApplyMemberNames()
         => this.Name is { } name ? [.. _timelines.Rename(name).Union(this.RoomList.RenameSenders())] : [];
 
+    /// <summary>Shows a newer state of a held message's poll; false when nothing held changed.</summary>
+    public bool UpdateMessagePoll(Guid roomId, Guid messageId, PollItem poll)
+        => _timelines.UpdateMessagePoll(roomId, messageId, poll);
+
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
         => _timelines.UpdateMessageReactions(roomId, messageId, updated);
 

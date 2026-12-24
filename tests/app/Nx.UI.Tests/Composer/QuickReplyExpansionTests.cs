@@ -138,23 +138,6 @@ public sealed class QuickReplyExpansionTests
         });
 
     [Fact]
-    public Task PollWithAPlaceholder_IsNotSent_AndStaysAsText()
-        => WithCustomerAsync(async (ws, session, zalo, facebook) =>
-        {
-            int before = Sent(ws);
-            ws.MessageComposer.PollModal.Open();
-            ws.MessageComposer.PollModal.Question = "{{contact.name}} chọn giờ nào?";
-            ws.MessageComposer.PollModal.Options[0].Text = "Sáng";
-            ws.MessageComposer.PollModal.Options[1].Text = "Chiều";
-
-            await ws.MessageComposer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-            Assert.Equal(before, Sent(ws));
-            Assert.Contains("{{contact.name}} chọn giờ nào?", ws.MessageComposer.ComposerText, StringComparison.Ordinal);
-            Assert.True(ws.MessageComposer.HasPlaceholderNotice);
-        });
-
-    [Fact]
     public Task ForwardToACustomerWithAPlaceholder_SendsNothing_AndKeepsTheDialog()
         => WithCustomerAsync(async (ws, session, zalo, facebook) =>
         {

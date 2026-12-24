@@ -3,9 +3,11 @@ Nx.Contracts.Chat.Board.RoomBoardItemWire | 0:ItemId:Guid | 1:RoomId:Guid | 2:Au
 Nx.Contracts.Chat.Contacts.FriendContactWire | 0:MemberId:Guid | 1:DisplayName:String | 2:Email:String | 3:AvatarObjectId:Guid | 4:FriendedAtUnixMs:Int64
 Nx.Contracts.Chat.Contacts.FriendRequestWire | 0:RequestId:Guid | 1:PeerMemberId:Guid | 2:PeerDisplayName:String | 3:PeerEmail:String | 4:PeerAvatarObjectId:Guid | 5:Greeting:String | 6:Source:FriendRequestSource | 7:CreatedAtUnixMs:Int64
 Nx.Contracts.Chat.Labels.ConversationLabelWire | 0:LabelId:Guid | 1:Name:String | 2:ColorIndex:Byte | 3:SortOrder:Int32 | 4:RoomIds:Guid[]
-Nx.Contracts.Chat.Messages.MessageWire | 0:MessageId:Guid | 1:RoomId:Guid | 2:RoomSeq:Int64 | 3:ModSeq:Int64 | 4:SenderMemberId:Guid | 5:ClientMessageId:Guid | 6:Kind:MessageKind | 7:ReplyToMessageId:Guid | 8:Body:String | 9:MentionIds:Guid[] | 10:MentionAll:Boolean | 11:CreatedAtUnixMs:Int64 | 12:EditedAtUnixMs:Int64 | 13:IsRecalled:Boolean | 14:IsPinned:Boolean | 15:AttachmentObjectId:Guid | 16:AttachmentFileName:String | 17:AttachmentContentType:String | 18:AttachmentSizeBytes:Int64 | 19:AttachmentWidth:Int32 | 20:AttachmentHeight:Int32 | 21:ExpiresAtUnixMs:Int64 | 22:Reactions:ReactionWire[] | 23:SenderErased:Boolean
+Nx.Contracts.Chat.Messages.MessageWire | 0:MessageId:Guid | 1:RoomId:Guid | 2:RoomSeq:Int64 | 3:ModSeq:Int64 | 4:SenderMemberId:Guid | 5:ClientMessageId:Guid | 6:Kind:MessageKind | 7:ReplyToMessageId:Guid | 8:Body:String | 9:MentionIds:Guid[] | 10:MentionAll:Boolean | 11:CreatedAtUnixMs:Int64 | 12:EditedAtUnixMs:Int64 | 13:IsRecalled:Boolean | 14:IsPinned:Boolean | 15:AttachmentObjectId:Guid | 16:AttachmentFileName:String | 17:AttachmentContentType:String | 18:AttachmentSizeBytes:Int64 | 19:AttachmentWidth:Int32 | 20:AttachmentHeight:Int32 | 21:ExpiresAtUnixMs:Int64 | 22:Reactions:ReactionWire[] | 23:SenderErased:Boolean | 24:Polls:PollWire[]
 Nx.Contracts.Chat.Messages.ReactionWire | 0:Emoji:String | 1:Count:Int32 | 2:ReactedByMe:Boolean | 3:ReactorIds:Guid[]
 Nx.Contracts.Chat.Oversee.OverseeRoomWire | 0:RoomId:Guid | 1:Kind:RoomKind | 2:Name:String | 3:Topic:String | 4:LastSeq:Int64 | 5:MemberCount:Int32 | 6:IsArchived:Boolean
+Nx.Contracts.Chat.Polls.PollVoterWire | 0:MemberId:Guid | 1:DisplayName:String | 2:Erased:Boolean
+Nx.Contracts.Chat.Polls.PollWire | 0:Options:String[] | 1:Counts:Int32[] | 2:VoterCount:Int32 | 3:Multiple:Boolean | 4:Anonymous:Boolean | 5:ClosesAtUnixMs:Int64 | 6:ClosedAtUnixMs:Int64 | 7:Version:Int64 | 8:ViewerMask:Int32 | 9:HasViewerMask:Boolean
 Nx.Contracts.Chat.Rooms.MutualGroupWire | 0:RoomId:Guid | 1:Kind:RoomKind | 2:Name:String | 3:AvatarObjectId:Guid | 4:MemberCount:Int32
 Nx.Contracts.Chat.Rooms.PublicChannelWire | 0:RoomId:Guid | 1:Name:String | 2:Topic:String | 3:MemberCount:Int32 | 4:IsJoined:Boolean
 Nx.Contracts.Chat.Rooms.RoomInvitationWire | 0:InvitationId:Guid | 1:RoomId:Guid | 2:RoomName:String | 3:RoomAvatarObjectId:Guid | 4:MemberCount:Int32 | 5:InviterMemberId:Guid | 6:InviterDisplayName:String | 7:CreatedAtUnixMs:Int64
@@ -48,7 +50,7 @@ enum Nx.Contracts.Chat.Board.RoomBoardItemKind : Byte | Note=1 | Reminder=2
 enum Nx.Contracts.Chat.Contacts.ContactsChangeKind : Byte | SnapshotChanged=0 | FriendRequestReceived=1 | FriendRequestAccepted=2 | FriendRequestUpdated=3 | FriendRemoved=4 | RoomInvitationReceived=5 | RoomInvitationUpdated=6 | PrivacyUpdated=7
 enum Nx.Contracts.Chat.Contacts.FriendRequestSource : Byte | Unknown=0 | Directory=1 | Chat=2 | Profile=3
 enum Nx.Contracts.Chat.Messages.MessageKind : Byte | User=0 | System=1
-enum Nx.Contracts.Chat.Messages.RoomTimelineEventKind : Byte | MessageCreated=1 | MessageEdited=2 | MessageRecalled=3 | MessageReactionsChanged=4
+enum Nx.Contracts.Chat.Messages.RoomTimelineEventKind : Byte | MessageCreated=1 | MessageEdited=2 | MessageRecalled=3 | MessageReactionsChanged=4 | PollClosed=5
 enum Nx.Contracts.Chat.Rooms.LastMessageAttachmentKind : Byte | None=0 | Image=1 | Video=2 | File=3
 enum Nx.Contracts.Chat.Rooms.NotifyLevel : Byte | Default=0 | All=1 | Mentions=2 | None=3
 enum Nx.Contracts.Chat.Rooms.RoomKind : Byte | Direct=1 | PublicChannel=2 | PrivateChannel=3

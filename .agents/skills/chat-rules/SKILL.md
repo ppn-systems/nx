@@ -19,7 +19,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 ## Ordering
 
 - Order is the per-room sequence, allocated in the write transaction under the room row lock. Never order or page by timestamp, never let a client choose a sequence, never use `OFFSET`.
-- Every timeline change takes one sequence value and stamps the row's modification sequence: send, edit, recall, reaction change, pin. A mutation that turns out to be a no-op or is denied rolls back, so the stream has no holes. Gap detection on the client depends on that.
+- Every timeline change takes one sequence value and stamps the row's modification sequence: send, edit, recall, reaction change, pin. A mutation that turns out to be a no-op or is denied rolls back, so the stream has no holes. Gap detection on the client depends on that. The one exception is a poll vote (see Polls).
 - Message identity is its id, never the sequence alone.
 
 ## Membership and invitations
@@ -62,6 +62,15 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 - Typing indicators and per-member read receipts are sent only below the room-size limits in `ChatReceiptPolicy`, and one organization setting switches both off.
 - Notification rows and push payloads carry ids and a numeric reason only (D17).
 - A due reminder is marked fired, written to the timeline and queued for push in one transaction (`PostgresRoomBoardStore.FireReminderAsync`).
+
+## Polls
+
+- A poll is a message with a `poll` row; internal rooms only. The question is the message body, so quote, pin, reaction, search and copy work as for text. It cannot be edited or forwarded.
+- A vote is not a timeline change: it takes no sequence value, moves no `mod_seq` and writes no notification. Counts are computed on read, never stored. Clients learn of votes through `PollChangedEvent`, coalesced per poll, and ask `GetPolls` for the polls they hold after every reconnect and when a room is shown. Closing is a timeline change and takes one sequence value.
+- A pushed state carries no viewer mask; the client keeps the one it holds, and ignores a state with an older version.
+- No wire type carries voter ids with a poll. `ListPollVoters` is the only way to names, and it refuses an anonymous poll for everyone. An overseer sees counts only, and cannot vote or list voters.
+- A new path that removes a message's content must delete its poll, as recall and both retention tombstones do.
+- No question, option text or choice goes to a log, push or audit payload.
 
 ## Search and oversee
 
