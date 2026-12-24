@@ -13,6 +13,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
+using Nalix.Network.Connections;
 using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
 using Nalix.SDK.Transport.Extensions;
@@ -253,6 +254,62 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         finally
         {
             await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SocketSession_PinnedToAnotherKey_IsAKeyMismatch_AndLeavesNoConnectionOpen()
+    {
+        ConnectionHub hub = _runtime!.ConnectionHub;
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+
+        SocketSession right = new(new SocketSessionOptions { WebSocketUri = _wsUri, ServerPublicKeyHex = _serverPublicKeyHex });
+        await using (right.ConfigureAwait(true))
+        {
+            Assert.True((await right.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+
+            // The control: a good connection stays, so the hub does see what a client holds open.
+            Assert.Equal(1, hub.Count);
+        }
+
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+
+        // What the SDK throws has no type of its own, so this notices a changed text in Nalix.
+        SocketSession other = new(new SocketSessionOptions { WebSocketUri = _wsUri, ServerPublicKeyHex = new string('a', 64) });
+        await using (other.ConfigureAwait(true))
+        {
+            Exception thrown = await Assert.ThrowsAnyAsync<Exception>(() => other.ConnectAndNegotiateAsync()).ConfigureAwait(true);
+
+            Assert.True(ServerKeyMismatch.IsMatch(thrown), thrown.ToString());
+
+            // Still undisposed: the session itself closed it.
+            await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SocketSession_AnyOtherFailureAfterTheHandshake_LeavesNoConnectionOpen()
+    {
+        ConnectionHub hub = _runtime!.ConnectionHub;
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+
+        // A build stamp over the wire bound: the handshake succeeds and the hello that follows fails.
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = _wsUri, ServerPublicKeyHex = _serverPublicKeyHex, Build = new string('b', 4_000) });
+        await using (session.ConfigureAwait(true))
+        {
+            Exception thrown = await Assert.ThrowsAnyAsync<Exception>(() => session.ConnectAndNegotiateAsync()).ConfigureAwait(true);
+
+            Assert.False(ServerKeyMismatch.IsMatch(thrown), thrown.ToString());
+            await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+        }
+    }
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        while (!condition())
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token).ConfigureAwait(true);
         }
     }
 

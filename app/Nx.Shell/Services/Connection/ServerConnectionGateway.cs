@@ -205,6 +205,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                     null,
                     Connection: result.Status == SessionSignInStatus.Unreachable ? ServerProbeStatus.NetworkError
                         : result.Status == SessionSignInStatus.UpdateRequired ? ServerProbeStatus.ProtocolVersionMismatch
+                        : result.Status == SessionSignInStatus.ServerKeyChanged ? ServerProbeStatus.HostKeyMismatch
                         : null,
                     ServerBusy: result.Status == SessionSignInStatus.ServerBusy);
             }

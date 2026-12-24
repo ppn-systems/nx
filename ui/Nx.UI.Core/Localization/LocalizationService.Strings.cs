@@ -1576,6 +1576,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized omnichannel string <c>OmnichannelLoadFailed</c>.</summary>
     public string OmnichannelLoadFailed => this.Get(nameof(this.OmnichannelLoadFailed));
 
+    /// <summary>Localized string <c>ErrorHostKeyChangedTitle</c>.</summary>
+    public string ErrorHostKeyChangedTitle => this.Get(nameof(this.ErrorHostKeyChangedTitle));
+
     /// <summary>Localized string <c>ConnectionReconnecting</c>.</summary>
     public string ConnectionReconnecting => this.Get(nameof(this.ConnectionReconnecting));
 

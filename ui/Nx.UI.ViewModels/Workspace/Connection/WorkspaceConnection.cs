@@ -18,7 +18,7 @@ public sealed class WorkspaceConnection : IDisposable
 {
     private readonly IUIDispatcher _dispatcher;
     private readonly ISessionConnectionWorkspaceSession? _connection;
-    private readonly Action<bool> _reconnectingChanged;
+    private readonly Action<WorkspaceConnectionState> _stateChanged;
     private readonly Action _dropped;
     private readonly Func<CancellationToken, Task> _resync;
     private int _resyncRunning;
@@ -28,24 +28,24 @@ public sealed class WorkspaceConnection : IDisposable
     /// <summary>Follows the connection of <paramref name="session"/>, when it has one.</summary>
     /// <param name="session">The session of the workspace.</param>
     /// <param name="dispatcher">Where the state changes are handled.</param>
-    /// <param name="reconnectingChanged">Told whether the session is re-establishing its connection.</param>
+    /// <param name="stateChanged">Told the state of the connection, now and on every change.</param>
     /// <param name="dropped">Run when the connection is no longer there.</param>
     /// <param name="resync">Loads everything again after the connection came back.</param>
     public WorkspaceConnection(
         IWorkspaceSession session,
         IUIDispatcher dispatcher,
-        Action<bool> reconnectingChanged,
+        Action<WorkspaceConnectionState> stateChanged,
         Action dropped,
         Func<CancellationToken, Task> resync)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dispatcher);
-        ArgumentNullException.ThrowIfNull(reconnectingChanged);
+        ArgumentNullException.ThrowIfNull(stateChanged);
         ArgumentNullException.ThrowIfNull(dropped);
         ArgumentNullException.ThrowIfNull(resync);
 
         _dispatcher = dispatcher;
-        _reconnectingChanged = reconnectingChanged;
+        _stateChanged = stateChanged;
         _dropped = dropped;
         _resync = resync;
 
@@ -53,7 +53,7 @@ public sealed class WorkspaceConnection : IDisposable
         {
             _connection = connection;
             connection.ConnectionStateChanged += this.OnConnectionStateChanged;
-            reconnectingChanged(connection.ConnectionState == WorkspaceConnectionState.Reconnecting);
+            stateChanged(connection.ConnectionState);
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class WorkspaceConnection : IDisposable
                 return;
             }
 
-            _reconnectingChanged(state == WorkspaceConnectionState.Reconnecting);
+            _stateChanged(state);
             if (state == WorkspaceConnectionState.Connected)
             {
                 _ = this.ResyncAfterReconnectAsync();

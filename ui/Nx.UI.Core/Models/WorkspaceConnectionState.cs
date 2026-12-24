@@ -14,4 +14,10 @@ public enum WorkspaceConnectionState
 
     /// <summary>The session has ended.</summary>
     SignedOut = 2,
+
+    /// <summary>
+    /// The server could not prove its pinned identity, so the app does not connect to it. Offline as
+    /// <see cref="Reconnecting"/>; it holds until the server proves the identity again.
+    /// </summary>
+    ServerKeyChanged = 3,
 }

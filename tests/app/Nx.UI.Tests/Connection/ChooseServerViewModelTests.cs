@@ -105,6 +105,15 @@ public sealed class ChooseServerViewModelTests
         Assert.True(vm.HasError);
         Assert.Equal(loc.Get("ErrorHostKeyChangedTitle"), vm.ErrorTitle);
 
+        // A sign-in that meets a changed key after the probe reads as the probe does.
+        gateway.ForceMismatch = false;
+        await vm.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
+        gateway.NextPasswordOutcome = new PasswordSignInOutcome(false, IdentityAuthFailure.None, null, Connection: ServerProbeStatus.HostKeyMismatch);
+        vm.PasswordInput = "secret";
+        await vm.SignInPasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.Equal(loc.Get("ErrorHostKeyChangedTitle"), vm.ErrorTitle);
+        Assert.Equal(loc.Format("ErrorHostKeyChangedMessageFormat", vm.ServerUrlInput.Trim()), vm.ErrorMessage);
+
         // 6. Network error with raw technical Detail must NOT leak technical detail into ErrorMessage.
         gateway.ForceMismatch = false;
         gateway.ForceTechnicalNetworkError = true;

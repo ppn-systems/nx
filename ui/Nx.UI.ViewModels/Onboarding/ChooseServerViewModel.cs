@@ -261,8 +261,10 @@ public sealed partial class ChooseServerViewModel : ObservableObject
             }
 
             this.HasError = true;
-            this.ErrorTitle = _loc.Get("ErrorSignInTitle");
-            this.ErrorMessage = ConnectionErrorLocalizer.DescribeSignInFailure(_loc, outcome);
+            // A changed server key reads as it does after the probe.
+            (this.ErrorTitle, this.ErrorMessage) = outcome.Connection == ServerProbeStatus.HostKeyMismatch
+                ? ConnectionErrorLocalizer.DescribeConnectionFailure(_loc, new ServerConnectionOutcome(false, ServerProbeStatus.HostKeyMismatch, null, null), this.ServerUrlInput)
+                : (_loc.Get("ErrorSignInTitle"), ConnectionErrorLocalizer.DescribeSignInFailure(_loc, outcome));
         }
         finally
         {

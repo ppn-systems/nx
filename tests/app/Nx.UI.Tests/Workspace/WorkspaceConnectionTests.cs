@@ -24,7 +24,7 @@ public sealed class WorkspaceConnectionTests
     private readonly IWorkspaceSession _session =
         Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
 
-    private readonly List<bool> _reconnecting = [];
+    private readonly List<WorkspaceConnectionState> _states = [];
     private readonly List<TaskCompletionSource> _resyncs = [];
     private int _dropped;
 
@@ -58,7 +58,7 @@ public sealed class WorkspaceConnectionTests
         _resyncs[1].SetResult();
         Assert.Equal(2, _resyncs.Count);
         Assert.Equal(1, _dropped);
-        Assert.Equal([false, false, true, false], _reconnecting);
+        Assert.Equal([WorkspaceConnectionState.Connected, WorkspaceConnectionState.Connected, WorkspaceConnectionState.Reconnecting, WorkspaceConnectionState.Connected], _states);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class WorkspaceConnectionTests
         dispatcher.RunAll();
 
         Assert.Empty(_resyncs);
-        Assert.Equal([false], _reconnecting);
+        Assert.Equal([WorkspaceConnectionState.Connected], _states);
     }
 
     private WorkspaceConnection Create(IUIDispatcher? dispatcher = null)
@@ -93,7 +93,7 @@ public sealed class WorkspaceConnectionTests
         return new WorkspaceConnection(
             _session,
             dispatcher ?? new SynchronousUIDispatcher(),
-            _reconnecting.Add,
+            _states.Add,
             () => _dropped++,
             _ =>
             {

@@ -238,39 +238,48 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
             _isNegotiated = false;
             _isAuthenticated = false;
 
-            if (_options.AllowTofuProbe)
+            try
             {
-                await _session.ConnectAsync(_host, _port, ct).ConfigureAwait(false);
-                await _session.HandshakeAsync(ct).ConfigureAwait(false);
-            }
-            else
-            {
-                _ = await _session.ConnectWithResumeAsync(_host, _port, ct).ConfigureAwait(false);
-            }
+                if (_options.AllowTofuProbe)
+                {
+                    await _session.ConnectAsync(_host, _port, ct).ConfigureAwait(false);
+                    await _session.HandshakeAsync(ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    _ = await _session.ConnectWithResumeAsync(_host, _port, ct).ConfigureAwait(false);
+                }
 
-            using PacketScope<WireHello> lease = PacketFactory<WireHello>.Acquire();
-            WireHello hello = lease.Value;
-            hello.ProtocolVersion = _options.ProtocolVersionOverride ?? WireProtocol.Version;
-            hello.Platform = _options.Platform;
-            hello.Build = _options.Build ?? string.Empty;
+                using PacketScope<WireHello> lease = PacketFactory<WireHello>.Acquire();
+                WireHello hello = lease.Value;
+                hello.ProtocolVersion = _options.ProtocolVersionOverride ?? WireProtocol.Version;
+                hello.Platform = _options.Platform;
+                hello.Build = _options.Build ?? string.Empty;
 
-            RequestOptions reqOptions = RequestOptions.Default
-                .WithTimeout(DefaultHelloTimeoutMs)
-                .WithEncrypt(true)
-                .WithFailOnDirective();
+                RequestOptions reqOptions = RequestOptions.Default
+                    .WithTimeout(DefaultHelloTimeoutMs)
+                    .WithEncrypt(true)
+                    .WithFailOnDirective();
 
-            using WireHelloReply reply = await _session
-                .RequestAsync<WireHelloReply>(hello, reqOptions, predicate: null, ct)
-                .ConfigureAwait(false);
+                using WireHelloReply reply = await _session
+                    .RequestAsync<WireHelloReply>(hello, reqOptions, predicate: null, ct)
+                    .ConfigureAwait(false);
 
-            if (reply.Status == WireHelloStatus.Ok)
-            {
-                _isNegotiated = true;
+                if (reply.Status == WireHelloStatus.Ok)
+                {
+                    _isNegotiated = true;
+                    return new WireHelloOutcome(reply.Status, reply.RequiredVersion);
+                }
+
+                await this.DisconnectCoreAsync().ConfigureAwait(false);
                 return new WireHelloOutcome(reply.Status, reply.RequiredVersion);
             }
-
-            await this.DisconnectCoreAsync().ConfigureAwait(false);
-            return new WireHelloOutcome(reply.Status, reply.RequiredVersion);
+            catch
+            {
+                // A caller that gets an exception has no connection: nothing more goes to a server that may not be ours.
+                await this.CloseAfterFailureAsync().ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {
@@ -437,6 +446,19 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <summary>Test hook: closes the transport without disposing the session.</summary>
     internal Task DropConnectionAsync() => this.DisconnectCoreAsync();
+
+    // Takes no token, so a cancelled caller still closes; its own failure never replaces the one being thrown.
+    private async Task CloseAfterFailureAsync()
+    {
+        try
+        {
+            await this.DisconnectCoreAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The connect failure is what the caller needs to see.
+        }
+    }
 
     private async Task DisconnectCoreAsync()
     {
