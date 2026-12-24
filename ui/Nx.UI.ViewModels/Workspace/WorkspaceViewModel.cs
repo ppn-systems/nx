@@ -407,6 +407,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _disposed = true;
         _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
         this.Announcements.Dispose();
+        this.BrowseGroupsModal.CloseCommand.Execute(null);
         _connection.Dispose();
         _roomList.Dispose();
         _opener.Dispose();

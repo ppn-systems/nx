@@ -225,4 +225,45 @@ public sealed class BrowseGroupsModalViewModelTests
 
         Assert.Equal(["reload"], h.Events);
     }
+
+    [Fact]
+    public async Task TypingWhileJoining_StillReloadsClosesAndOpensTheGroup()
+    {
+        Harness h = new();
+        TaskCompletionSource<OpStatus> join = new();
+        _ = h.Session.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(join.Task);
+        h.Answers("new", Page(Row(s_news, "news")));
+        await h.OpenAsync().ConfigureAwait(true);
+        Task joining = h.SelectAsync(s_news);
+
+        h.Vm.SearchQuery = "new";
+        await h.TypingPausesAsync().ConfigureAwait(true);
+        join.SetResult(OpStatus.Ok);
+        await joining.ConfigureAwait(true);
+
+        Assert.Equal(["reload", $"open {s_news}"], h.Events);
+        Assert.False(h.Vm.IsOpen);
+    }
+
+    [Fact]
+    public async Task TypingWhileAJoinIsRefused_SaysSoInTheDialogAndListsTheTypedTextAgain()
+    {
+        Harness h = new();
+        TaskCompletionSource<OpStatus> join = new();
+        _ = h.Session.JoinPublicChannelAsync(s_news, Arg.Any<CancellationToken>()).Returns(join.Task);
+        h.Answers("new", Page(Row(s_news, "news")));
+        await h.OpenAsync().ConfigureAwait(true);
+        Task joining = h.SelectAsync(s_news);
+
+        h.Vm.SearchQuery = "new";
+        await h.TypingPausesAsync().ConfigureAwait(true);
+        join.SetResult(OpStatus.Forbidden);
+        await joining.ConfigureAwait(true);
+        await h.Vm.Settled.ConfigureAwait(true);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.Equal(h.Loc.BrowseGroupsJoinRefused, h.Vm.Notice.Text);
+        Assert.Equal([string.Empty, "new", "new"], Asked(h.Session));
+        Assert.Empty(h.Events);
+    }
 }

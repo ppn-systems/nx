@@ -112,7 +112,8 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
         }
 
         _query = query;
-        this.Notice.Clear();
+        // Not Clear: typing keeps the dialog the same place, so a join on its way is still answered here.
+        this.Notice.Text = string.Empty;
         _ = this.Start(Guid.Empty, delayed: true);
     }
 

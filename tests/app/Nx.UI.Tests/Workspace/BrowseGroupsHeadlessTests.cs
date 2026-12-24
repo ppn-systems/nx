@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -11,12 +12,16 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nx.UI.Components.Views;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests.Workspace;
@@ -91,6 +96,26 @@ public sealed class BrowseGroupsHeadlessTests
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task DisposedWorkspace_SendsNoSearchThatWasStillWaiting()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession showcase = new(time);
+        await using ConfiguredAsyncDisposable showcaseScope = showcase.ConfigureAwait(true);
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        _ = session.Account.Returns(showcase.Account);
+        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        await workspace.BrowseGroupsModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+        workspace.BrowseGroupsModal.SearchQuery = "club";
+        session.ClearReceivedCalls();
+
+        await workspace.DisposeAsync().ConfigureAwait(true);
+        time.Advance(MemberSearch.Debounce);
+        await workspace.BrowseGroupsModal.Settled.ConfigureAwait(true);
+
+        _ = await session.DidNotReceive().ListPublicChannelsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
