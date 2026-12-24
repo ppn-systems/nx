@@ -8,7 +8,6 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
@@ -686,7 +685,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
                 new FakeStoredObjectInspector(),
                 new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
                 new FakeTimeProvider(now),
-                NullLogger.Instance)
+                RetentionFailureLogger.Instance)
             .PurgeOrganizationAsync(s.Organization, default);
 
     private Task<int> SweepAsync(Seeded s, int limit = 10)

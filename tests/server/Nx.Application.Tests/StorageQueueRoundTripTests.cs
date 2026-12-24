@@ -38,7 +38,7 @@ public sealed class StorageQueueRoundTripTests
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _time,
-            NullLogger.Instance,
+            RetentionFailureLogger.Instance,
             500,
             20);
 

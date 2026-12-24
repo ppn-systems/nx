@@ -4,7 +4,6 @@
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Retention;
@@ -223,7 +222,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         RetentionPassResult first = await service.PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
         RetentionPassResult second = await service.PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
-        Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 0, 0, 0, 0), first);
+        Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 0, 0, 0, 0, 0), first);
         Assert.Equal(default, second);
     }
 
@@ -483,7 +482,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
 
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organizationA, default).ConfigureAwait(true);
 
-        Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 1, 1, 0, 0), result);
+        Assert.Equal(new RetentionPassResult(1, 1, 1, 0, 1, 1, 1, 0, 0, 0), result);
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE organization_id = '{organizationB.Value}' AND body IS NOT NULL;").ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organizationB.Value}' AND status = 2;").ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE organization_id = '{organizationB.Value}';").ConfigureAwait(true));
@@ -571,7 +570,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults with { PurgeClearedHistory = clearedHistory }),
             _time,
-            NullLogger.Instance);
+            RetentionFailureLogger.Instance);
 
     private async Task<(OrganizationId Organization, Guid Member)> SeedOrganizationAsync(string slug)
     {

@@ -3,7 +3,6 @@
 
 using System;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Retention;
@@ -97,7 +96,7 @@ public sealed class AttachmentForwardRetentionTests
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _time,
-            NullLogger.Instance);
+            RetentionFailureLogger.Instance);
         _ = await service.PurgeOrganizationAsync(_organization, default).ConfigureAwait(true);
     }
 }

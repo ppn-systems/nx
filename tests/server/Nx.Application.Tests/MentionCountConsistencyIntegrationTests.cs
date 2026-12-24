@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Persistence.Retention;
@@ -332,7 +331,7 @@ public sealed class MentionCountConsistencyIntegrationTests : IAsyncLifetime
             new FakeStoredObjectInspector(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults with { PurgeClearedHistory = clearedHistory }),
             _db.Time,
-            NullLogger.Instance);
+            RetentionFailureLogger.Instance);
 
     private async Task<(OrganizationId Organization, List<MemberId> Members, RoomId Room)> SeedAsync(string slug, int memberCount)
     {
