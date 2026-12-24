@@ -440,6 +440,43 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Assert.Empty(await this.RowsAsync(other).ConfigureAwait(true));
     }
 
+    // Nothing in the application can store either catalog; a hand edit or a bad restore can.
+    [Theory]
+    [InlineData("UPDATE organization_role SET inherits = ARRAY['loop-b'] WHERE slug = 'loop-a'; UPDATE organization_role SET inherits = ARRAY['loop-a'] WHERE slug = 'loop-b';")]
+    [InlineData("UPDATE organization_role SET inherits = ARRAY[NULL]::text[] WHERE slug = 'loop-b';")]
+    public async Task ACatalogThatCannotBeCompiled_StoresTheMessageAndTheAssignees_AndAlertsOnlyByTheFallback(string damage)
+    {
+        Organization tenant = await this.SeedOrganizationAsync("broken").ConfigureAwait(true);
+        Guid assignedRole = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid fallback = await this.SeedUnassignedMemberAsync(tenant, OrganizationRole.Admin).ConfigureAwait(true);
+        Guid manager = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        _ = await this.SeedRoleAsync(tenant, "loop-a", ReadPermission).ConfigureAwait(true);
+        _ = await this.SeedRoleAsync(tenant, "loop-b", ReadPermission).ConfigureAwait(true);
+        Guid written = await this.SeedConversationAsync(tenant, "written", assignedRole, fallback).ConfigureAwait(true);
+        Guid manual = await this.SeedConversationAsync(tenant, "manual").ConfigureAwait(true);
+        Guid automatic = await this.SeedConversationAsync(tenant, "automatic").ConfigureAwait(true);
+        Guid automaticFallback = await this.SeedConversationAsync(tenant, "automatic-fallback").ConfigureAwait(true);
+        await this.PoolAsync(tenant, assignedRole, fallback).ConfigureAwait(true);
+        await this.ExecAsync(damage).ConfigureAwait(true);
+
+        ApplyInboundResult received = await this.ReceiveAsync(tenant, "written", "m1").ConfigureAwait(true);
+        Assert.True(await this.AssignAsync(tenant, manual, manager, assignedRole, fallback).ConfigureAwait(true));
+        AutoAssignRequest toRole = new() { Mode = RoutingMode.RoundRobin, Candidates = [assignedRole] };
+        Assert.Equal(assignedRole, (await _autoAssign!.TryAutoAssignAsync(tenant.Id, automatic, toRole).ConfigureAwait(true)).AssignedMemberId);
+        AutoAssignRequest toFallback = new() { Mode = RoutingMode.RoundRobin, Candidates = [fallback] };
+        Assert.Equal(fallback, (await _autoAssign.TryAutoAssignAsync(tenant.Id, automaticFallback, toFallback).ConfigureAwait(true)).AssignedMemberId);
+
+        Assert.True(received.Created);
+        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_message WHERE id = '{received.MessageId}';").ConfigureAwait(true));
+        Assert.Equal([assignedRole, fallback], (await _conversations!.GetConversationAsync(tenant.Id, manual).ConfigureAwait(true))!.AssigneeMemberIds);
+        Assert.Equal(
+            Rows(NotificationReason.CustomerMessage, written, fallback)
+                .Concat(Rows(NotificationReason.ConversationAssigned, manual, fallback))
+                .Concat(Rows(NotificationReason.ConversationAssigned, automaticFallback, fallback))
+                .OrderBy(static row => row.Conversation),
+            await this.RowsAsync(tenant).ConfigureAwait(true));
+    }
+
     [Fact]
     public async Task RolesAreNotRead_ForAMessageOrAnAssignmentWithNobodyToAlert()
     {

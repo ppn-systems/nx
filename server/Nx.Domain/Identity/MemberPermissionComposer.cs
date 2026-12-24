@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 
@@ -23,8 +24,30 @@ public static class MemberPermissionComposer
     {
         ArgumentNullException.ThrowIfNull(inputs);
 
-        return inputs.Assignments.Count > 0
-            ? EffectivePermissionSet.FromAssignedRoles(inputs.Assignments, inputs.Catalog, nowUtc)
+        Dictionary<string, CompiledRole> compiled = inputs.Assignments.Count > 0
+            ? RoleHierarchyCompiler.CompileCatalog(inputs.Catalog)
+            : [];
+
+        return Compose(organizationId, role, capabilities, inputs.Assignments, compiled, nowUtc);
+    }
+
+    /// <summary>
+    /// The same rule against an already compiled catalog, so that several members compile it once. The catalog is not read
+    /// for a member without assignments.
+    /// </summary>
+    public static EffectivePermissionSet Compose(
+        OrganizationId organizationId,
+        OrganizationRole role,
+        OrganizationCapabilities capabilities,
+        IReadOnlyList<MemberAssignedRole> assignments,
+        Dictionary<string, CompiledRole> compiledCatalog,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(assignments);
+        ArgumentNullException.ThrowIfNull(compiledCatalog);
+
+        return assignments.Count > 0
+            ? EffectivePermissionSet.FromAssignedRoles(assignments, compiledCatalog, nowUtc)
             : SystemRoleCatalog.CompileFallback(organizationId, role, capabilities);
     }
 }

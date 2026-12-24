@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -157,15 +158,19 @@ internal static class CustomerPushSessionQueries
             }
         }
 
+        Dictionary<string, CompiledRole>? compiled = byMember.Count > 0 ? TryCompile(catalog) : [];
+
         List<Guid> readers = [];
         foreach (Candidate candidate in candidates)
         {
-            MemberPermissionInputs inputs = new()
+            List<MemberAssignedRole> assignments = byMember.TryGetValue(candidate.MemberId, out List<MemberAssignedRole>? assigned) ? assigned : [];
+            if (assignments.Count > 0 && compiled is null)
             {
-                Assignments = byMember.TryGetValue(candidate.MemberId, out List<MemberAssignedRole>? assigned) ? assigned : [],
-                Catalog = catalog,
-            };
-            EffectivePermissionSet permissions = MemberPermissionComposer.Compose(organizationId, candidate.Role, candidate.Capabilities, inputs, now);
+                continue;
+            }
+
+            EffectivePermissionSet permissions = MemberPermissionComposer.Compose(
+                organizationId, candidate.Role, candidate.Capabilities, assignments, compiled ?? [], now);
             if (permissions.HasPermission(Permissions.OmnichannelConversationRead))
             {
                 readers.Add(candidate.MemberId);
@@ -173,6 +178,21 @@ internal static class CustomerPushSessionQueries
         }
 
         return readers;
+    }
+
+    // Null for a stored catalog that cannot be compiled: an inheritance cycle, or a NULL among the parents. Nothing is
+    // thrown on, because the caller's transaction holds the customer's message or the assignment, and a push filter
+    // must not undo those. The assigned roles then count for nobody, so their holders get no row.
+    private static Dictionary<string, CompiledRole>? TryCompile(List<OrganizationRoleDefinition> catalog)
+    {
+        try
+        {
+            return RoleHierarchyCompiler.CompileCatalog(catalog);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     private static void Add(NpgsqlCommand cmd, object value) => _ = cmd.Parameters.AddWithValue(value);
