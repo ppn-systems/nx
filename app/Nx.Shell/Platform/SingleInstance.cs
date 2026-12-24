@@ -4,10 +4,12 @@
 using System;
 using System.IO;
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Logging;
 
 namespace Nx.Shell.Platform;
 
@@ -117,12 +119,17 @@ public sealed class SingleInstance : IDisposable
             await using (pipe.ConfigureAwait(false))
             {
                 await pipe.ConnectAsync(limit.Token).ConfigureAwait(false);
+                if (OperatingSystem.IsWindows())
+                {
+                    ForegroundHandOver.ToServerOf(pipe.SafePipeHandle);
+                }
+
                 byte[] message = [1];
                 await pipe.WriteAsync(message, limit.Token).ConfigureAwait(false);
                 return await pipe.ReadAsync(message, limit.Token).ConfigureAwait(false) == 1;
             }
         }
-        catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException or TimeoutException)
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or UnauthorizedAccessException or TimeoutException)
         {
             return false;
         }
@@ -130,6 +137,7 @@ public sealed class SingleInstance : IDisposable
 
     private async Task ListenAsync(string pipeName, CancellationToken stop)
     {
+        bool isFailureLogged = false;
         while (!stop.IsCancellationRequested)
         {
             try
@@ -150,8 +158,15 @@ public sealed class SingleInstance : IDisposable
             {
                 // Stopped, or a caller that stayed silent: the loop's condition tells them apart.
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or SocketException or UnauthorizedAccessException)
             {
+                // A socket file on Unix that cannot be bound: tried again, and said once. The type only: no path.
+                if (!isFailureLogged)
+                {
+                    isFailureLogged = true;
+                    Logger.TryGet(LogEventLevel.Warning, "SingleInstance")?.Log(this, "The pipe cannot be opened: {Failure}", ex.GetType().Name);
+                }
+
                 await Task.Delay(s_retryPause, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }

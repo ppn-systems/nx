@@ -33,6 +33,14 @@ internal static class Program
         {
             DesktopHost.Instance = instance;
             AppBuilder builder = BuildAvaloniaApp();
+
+            // Not for the demo: it would share the running app's identity and remove its notifications on exit. Not on
+            // Linux either, where the package registers a manager too and the app keeps its in-app toast.
+            if (!isShowcase && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
+            {
+                builder = builder.WithAppNotifications(new AppNotificationOptions { AppName = "Nx", ClearOnAppClose = true });
+            }
+
             if (NativeNotificationManager.Current is { } manager)
             {
                 DesktopHost.Notifier = new PackageDesktopNotifier(manager);
@@ -43,13 +51,6 @@ internal static class Program
     }
 
     public static AppBuilder BuildAvaloniaApp()
-    {
-        AppBuilder builder = AppBuilder.Configure<ShellApplication>().UsePlatformDetect()
+        => AppBuilder.Configure<ShellApplication>().UsePlatformDetect()
             .With(new Win32PlatformOptions { OverlayPopups = true }).WithInterFont().LogToTrace();
-
-        // The package registers a manager on Linux too, where the app keeps its in-app toast.
-        return OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
-            ? builder.WithAppNotifications(new AppNotificationOptions { AppName = "Nx", ClearOnAppClose = true })
-            : builder;
-    }
 }

@@ -73,6 +73,42 @@ public sealed class SingleInstanceTests : IDisposable
     }
 
     [Fact]
+    public void APipeThatCannotBeBound_IsTriedAgain_AndAnswersOnceItCan()
+    {
+        // Only Unix has a socket file to stand in the way.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string socket = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + SingleInstance.PipeName(Environment.UserName, _directory));
+        _ = Directory.CreateDirectory(Path.Combine(socket, "in-the-way"));
+        try
+        {
+            Assert.True(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? first));
+            using (first)
+            {
+                int asked = 0;
+                first!.OnShowRequested(() => Interlocked.Increment(ref asked));
+                Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out _));
+                Assert.Equal(0, Volatile.Read(ref asked));
+
+                Directory.Delete(socket, recursive: true);
+
+                Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out _));
+                Assert.Equal(1, Volatile.Read(ref asked));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(socket))
+            {
+                Directory.Delete(socket, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void TheDemo_IsNotLimited()
     {
         Assert.True(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? first));

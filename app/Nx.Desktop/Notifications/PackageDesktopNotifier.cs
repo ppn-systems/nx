@@ -16,12 +16,18 @@ internal sealed class PackageDesktopNotifier : IDesktopNotifier
     private readonly INativeNotificationManager _manager;
     private readonly ConcurrentDictionary<uint, Notification> _shown = new();
 
+    // The package numbers from 1 in every process; this tells a notification of an earlier run apart. It names nothing.
+    private readonly string _run = Guid.NewGuid().ToString("N");
+
     public PackageDesktopNotifier(INativeNotificationManager manager)
     {
         _manager = manager;
         manager.NotificationCompleted += (_, e) =>
         {
-            if (e.IsActivated && e.NotificationId is { } id && _shown.TryGetValue(id, out Notification? notification))
+            if (e.IsActivated
+                && string.Equals(e.NotificationTag, _run, StringComparison.Ordinal)
+                && e.NotificationId is { } id
+                && _shown.TryGetValue(id, out Notification? notification))
             {
                 this.Activated?.Invoke(notification);
             }
@@ -51,6 +57,7 @@ internal sealed class PackageDesktopNotifier : IDesktopNotifier
                     return;
                 }
 
+                _native.Tag = owner._run;
                 _native.Title = title;
                 _native.Message = text;
                 owner._shown[_native.Id] = this;
