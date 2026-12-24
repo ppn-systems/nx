@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
@@ -293,7 +294,7 @@ public sealed class RoomPollServiceTests
     [Fact]
     public async Task AVoteAndItsPush_LogNoOptionAndNoMember()
     {
-        AccessTokenAccountServiceTests.RecordingLogger log = new();
+        CapturingLogger log = new();
         RoomPollService service = new(_messaging, _chat, _chat, _notifier, _notifier, _time, log);
         MessageId id = await this.PollAsync();
         _notifier.OnPush = static () => throw new InvalidOperationException("Phở");
@@ -466,5 +467,26 @@ public sealed class RoomPollServiceTests
 
         public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default)
             => Task.CompletedTask;
+    }
+
+    // Everything a log sink could be given: the formatted line, every argument and the exception.
+    private sealed class CapturingLogger : ILogger<RoomPollService>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            this.Messages.Add(formatter(state, exception));
+            this.Messages.Add(exception?.ToString() ?? string.Empty);
+            if (state is IEnumerable<KeyValuePair<string, object?>> arguments)
+            {
+                this.Messages.AddRange(arguments.Select(static a => a.Value?.ToString() ?? string.Empty));
+            }
+        }
     }
 }
