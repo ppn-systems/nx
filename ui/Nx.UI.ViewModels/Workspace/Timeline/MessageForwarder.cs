@@ -3,12 +3,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
@@ -29,6 +31,7 @@ internal sealed class MessageForwarder : IDisposable
     private readonly LocalizationService _loc;
     private readonly ActionNotice _notice;
     private readonly IUIDispatcher _dispatcher;
+    private readonly ComposerSender.TakenRooms _taken;
     private ITimer? _expiry;
 
     public MessageForwarder(
@@ -51,6 +54,7 @@ internal sealed class MessageForwarder : IDisposable
         _loc = loc;
         _notice = notice;
         _dispatcher = dispatcher;
+        _taken = new ComposerSender.TakenRooms(session, cache);
         this.Modal = new ShareMessageModalViewModel(loc, this.ForwardAsync);
     }
 
@@ -122,6 +126,7 @@ internal sealed class MessageForwarder : IDisposable
 
     public void Dispose()
     {
+        _taken.Detach();
         _expiry?.Dispose();
         _expiry = null;
     }
@@ -160,23 +165,26 @@ internal sealed class MessageForwarder : IDisposable
         IReadOnlyList<Guid> targetRoomIds,
         string descriptionText)
     {
-        // Checked before anything goes out: no customer gets an internal note, a colleague's card or a placeholder.
-        bool toCustomer = false;
-        for (int i = 0; i < targetRoomIds.Count; i++)
-        {
-            toCustomer |= this.CountsAsCustomer(targetRoomIds[i]);
-        }
-
-        if (toCustomer && this.CustomerRefusalKey(sourceMessage, descriptionText) is { } refusal)
+        // Checked before anything goes out: no customer gets an internal note, a colleague's card, a placeholder or a text
+        // the platform cannot take, and nothing is sent that is too long for any of the targets.
+        string description = ComposerLimits.SentForm(descriptionText);
+        if (this.Refusal(sourceMessage, targetRoomIds, description) is { } refusal)
         {
             this.Modal.KeepOpen();
-            _notice.Show(_loc.Get(refusal));
+            _notice.Show(refusal);
             return;
         }
 
+        // Noted for every target before the first send: one can be taken away, and given back, before its turn.
+        ComposerSender.TakenRooms.Since[] since = [.. targetRoomIds.Select(_taken.Now)];
         bool started = false;
         for (int i = 0; i < targetRoomIds.Count; i++)
         {
+            if (_taken.Has(since[i], isHeld: false))
+            {
+                continue;
+            }
+
             // Asked before every target: each send is an await, and the message can change during it.
             if (_room.IsRoomSharingBlocked(sourceMessage.RoomId))
             {
@@ -190,10 +198,10 @@ internal sealed class MessageForwarder : IDisposable
                 return;
             }
 
-            // Asked again before each customer: an edit during an earlier send changes what would go out.
-            if (this.CountsAsCustomer(targetRoomIds[i]) && this.CustomerRefusalKey(sourceMessage, descriptionText) is { } stopped)
+            // Asked again before each target: an edit during an earlier send changes what would go out.
+            if (this.Refusal(sourceMessage, [targetRoomIds[i]], description) is { } stopped)
             {
-                _notice.Show(_loc.Get(stopped));
+                _notice.Show(stopped);
                 return;
             }
 
@@ -208,21 +216,21 @@ internal sealed class MessageForwarder : IDisposable
             bool held = false;
             if (attachment is not null && sourceIsInternal && targetIsInternal)
             {
-                held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), caption) { Forwarded = attachment }, held).ConfigureAwait(true);
+                held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), caption) { Forwarded = attachment }, held, since[i]).ConfigureAwait(true);
             }
             else
             {
                 // Omnichannel objects are not forwardable files (the server rejects them): keep the text-only fallback.
-                string forwardedBody = !string.IsNullOrWhiteSpace(caption) ? caption : (attachment?.FileName ?? string.Empty);
-                if (!string.IsNullOrWhiteSpace(forwardedBody))
+                string forwardedBody = ForwardedText(current);
+                if (forwardedBody.Length > 0)
                 {
-                    held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), forwardedBody), held).ConfigureAwait(true);
+                    held = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), forwardedBody), held, since[i]).ConfigureAwait(true);
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(descriptionText))
+            if (description.Length > 0)
             {
-                _ = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), descriptionText), held).ConfigureAwait(true);
+                _ = await this.SendAsync(new OutgoingMessage(targetRoomId, Guid.CreateVersion7(), description), held, since[i]).ConfigureAwait(true);
             }
         }
     }
@@ -230,6 +238,47 @@ internal sealed class MessageForwarder : IDisposable
     // A target that is no longer in the cache cannot be told apart from a customer.
     private bool CountsAsCustomer(Guid roomId)
         => _cache.FindRoom(roomId) is not { Section: WorkspaceSection.InternalChat };
+
+    // What a message without a forwardable file says: its text, or else the name of its file.
+    private static string ForwardedText(ChatMessageItem message)
+        => ComposerLimits.SentForm(!string.IsNullOrWhiteSpace(message.Body)
+            ? message.Body
+            : message.Attachment is { ObjectId: var objectId, FileName: var name } && objectId != Guid.Empty ? name : null);
+
+    // The notice that says why these targets must not get this; null when nothing stands against it.
+    private string? Refusal(ChatMessageItem opened, IReadOnlyList<Guid> targetRoomIds, string description)
+    {
+        int? customerLimit = null;
+        bool toInternal = false;
+        for (int i = 0; i < targetRoomIds.Count; i++)
+        {
+            if (!this.CountsAsCustomer(targetRoomIds[i]))
+            {
+                toInternal = true;
+                continue;
+            }
+
+            int limit = _cache.FindRoom(targetRoomIds[i]) is { ExternalChannel: { } channel }
+                ? ComposerLimits.CustomerTextLimit(channel, isInternalNote: false)
+                : ComposerLimits.SmallestCustomerTextLimit;
+            customerLimit = Math.Min(limit, customerLimit ?? limit);
+        }
+
+        if (customerLimit is { } most)
+        {
+            if (this.CustomerRefusalKey(opened, description) is { } key)
+            {
+                return _loc.Get(key);
+            }
+
+            if (description.Length > most || (this.Current(opened) is { } current && ForwardedText(current).Length > most))
+            {
+                return _loc.Format("TextLimitExceededFormat", most);
+            }
+        }
+
+        return toInternal && !ComposerLimits.ChatBodyFits(description) ? _loc.Get("ForwardTextTooLongNotice") : null;
+    }
 
     // Why a customer must not get this; null when nothing stands against it.
     private string? CustomerRefusalKey(ChatMessageItem opened, string descriptionText)
@@ -251,11 +300,22 @@ internal sealed class MessageForwarder : IDisposable
     }
 
     // A message that follows one held on this device is held unsent too. True when this one is held.
-    private async Task<bool> SendAsync(OutgoingMessage message, bool hold)
+    private async Task<bool> SendAsync(OutgoingMessage message, bool hold, ComposerSender.TakenRooms.Since since)
     {
+        // Neither sent to a target that was taken away, nor its answer put back into it.
+        if (_taken.Has(since, isHeld: false))
+        {
+            return hold;
+        }
+
         ChatMessageItem result = hold
             ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true }
             : await message.SendAsync(_session, _time).ConfigureAwait(true);
+        if (_taken.Has(since, isHeld: false))
+        {
+            return hold;
+        }
+
         ChatMessageItem? row = _cache.Settle(message, result);
         if (row is null)
         {

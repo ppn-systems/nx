@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -32,6 +34,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<WorkspaceSection> _activeSection;
     private CancellationTokenSource? _inFlight;
+    private string _query = string.Empty;
 
     /// <summary>Creates the sidebar message search.</summary>
     public SidebarMessageSearchViewModel(
@@ -74,6 +77,10 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasNoResults { get; set; }
 
+    /// <summary>True when the latest search did not work: refused, failed or unanswered.</summary>
+    [ObservableProperty]
+    public partial bool HasFailed { get; set; }
+
     /// <summary>True when the query is long enough but the section on screen has no message search.</summary>
     [ObservableProperty]
     public partial bool IsNotSearched { get; set; }
@@ -106,12 +113,21 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
             return;
         }
 
+        // The Me tab shows no hits; leaving it asks again for the section shown then.
+        WorkspaceSection section = _activeSection();
+        if (section == WorkspaceSection.PersonalMe)
+        {
+            this.ClearState();
+            return;
+        }
+
         this.IsActive = true;
         this.HasNoResults = false;
+        this.HasFailed = false;
         this.Notice = string.Empty;
 
         // The server searches internal messages only, so a customer section is not asked: "nothing found" would be untrue.
-        this.IsNotSearched = _activeSection() == WorkspaceSection.Omnichannel;
+        this.IsNotSearched = section == WorkspaceSection.Omnichannel;
         if (this.IsNotSearched)
         {
             this.Results.Clear();
@@ -120,10 +136,8 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
             return;
         }
 
-        this.IsSearching = true;
-        CancellationTokenSource cts = new();
-        _inFlight = cts;
-        this.Settled = this.RunAsync(query, cts);
+        _query = query;
+        this.Start(Debounce);
     }
 
     /// <summary>Clears the in-memory results and cancels any search; never touches local data.</summary>
@@ -133,12 +147,29 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         this.ClearState();
     }
 
-    private async Task RunAsync(string query, CancellationTokenSource cts)
+    // Offered on the line that says the search did not work.
+    [RelayCommand]
+    private void Retry()
+    {
+        this.CancelInFlight();
+        this.HasFailed = false;
+        this.Start(TimeSpan.Zero);
+    }
+
+    private void Start(TimeSpan delay)
+    {
+        this.IsSearching = true;
+        CancellationTokenSource cts = new();
+        _inFlight = cts;
+        this.Settled = this.RunAsync(_query, delay, cts);
+    }
+
+    private async Task RunAsync(string query, TimeSpan delay, CancellationTokenSource cts)
     {
         try
         {
-            await Task.Delay(Debounce, _time, cts.Token).ConfigureAwait(true);
-            IReadOnlyList<ChatMessageItem> hits = await _session
+            await Task.Delay(delay, _time, cts.Token).ConfigureAwait(true);
+            MessageSearchPage page = await _session
                 .SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, PageSize, null, cts.Token)
                 .ConfigureAwait(true);
             if (cts.IsCancellationRequested)
@@ -146,6 +177,15 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
                 return;
             }
 
+            if (page.Status != OpStatus.Ok)
+            {
+                // The hits on screen answered an earlier query.
+                this.Results.Clear();
+                this.HasFailed = true;
+                return;
+            }
+
+            IReadOnlyList<ChatMessageItem> hits = page.Messages;
             DateTimeOffset now = _time.GetUtcNow();
             WorkspaceSection section = _activeSection();
             List<SidebarMessageHitViewModel> vms = new(hits.Count);
@@ -216,6 +256,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         this.IsActive = false;
         this.IsSearching = false;
         this.HasNoResults = false;
+        this.HasFailed = false;
         this.IsNotSearched = false;
         this.Notice = string.Empty;
         this.Settled = Task.CompletedTask;

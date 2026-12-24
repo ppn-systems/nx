@@ -116,6 +116,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
                 return;
             }
 
+            _closer.ForgetReadRefusal(roomId);
             _cache.RemoveRoom(roomId);
             if (_room.ActiveRoomId == roomId)
             {

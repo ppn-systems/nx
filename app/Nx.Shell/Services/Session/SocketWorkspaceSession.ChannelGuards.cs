@@ -28,11 +28,12 @@ public sealed partial class SocketWorkspaceSession
 
         OmnichannelPermissionSet next = OmnichannelPermissionSet.Create(nodes);
         OmnichannelPermissionSet previous = Interlocked.Exchange(ref _channelPermissions, next);
-        if (previous.HasSameGrantsAs(next))
+        if (!previous.HasSameGrantsAs(next))
         {
-            return;
+            this.OmnichannelPermissionsChanged?.Invoke(next);
         }
 
-        this.OmnichannelPermissionsChanged?.Invoke(next);
+        // Also for unchanged grants: an empty set the server sends is not the empty one held before it sent any.
+        this.ApplyCustomerAccess(next);
     }
 }

@@ -94,7 +94,10 @@ public sealed record ChannelCapabilities
     /// <summary>Gets the recall capability, or <see langword="null"/> when the platform has no recall.</summary>
     public RecallCapability? Recall { get; }
 
-    /// <summary>Gets the longest caption that travels as its own text part, or <see langword="null"/> for no cap.</summary>
+    /// <summary>
+    /// Gets the longest text of one message to a customer, a caption sent on its own included, in UTF-16 code units, or
+    /// <see langword="null"/> for no cap of the platform's own.
+    /// </summary>
     public int? MaxTextChars { get; }
 
     /// <summary>Gets the outbound attachment rules.</summary>

@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Common;
@@ -36,6 +38,7 @@ internal sealed class ComposerSender
 
     // What the list showed for a room at the last press at which this device held no message of it.
     private readonly Dictionary<Guid, ConversationRoomItem> _previews = [];
+    private readonly TakenRooms _taken;
     private bool _closed;
 
     public ComposerSender(
@@ -60,6 +63,7 @@ internal sealed class ComposerSender
         _loc = loc;
         _messageSent = messageSent;
         _sendCompleted = sendCompleted;
+        _taken = new TakenRooms(session, cache);
     }
 
     /// <summary>
@@ -68,7 +72,8 @@ internal sealed class ComposerSender
     /// </summary>
     public Task SendComposerAsync()
     {
-        if (!_composer.CanSendMessage || !ComposerLimits.BodyFits(_composer.ComposerText, _room.IsOmnichannelRoom, _composer.IsInternalNoteMode))
+        // CanSendMessage includes the length, for the platform of this conversation.
+        if (!_composer.CanSendMessage)
         {
             return Task.CompletedTask;
         }
@@ -89,7 +94,7 @@ internal sealed class ComposerSender
 
         if (_preferences.Current.EnableEmojiShortcuts)
         {
-            normalizedBody = ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, _room.IsOmnichannelRoom, _composer.IsInternalNoteMode);
+            normalizedBody = ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, _room.IsOmnichannelRoom, _composer.IsInternalNoteMode, room.ExternalChannel);
         }
 
         if (_composer.StopSendWithPlaceholders(normalizedBody))
@@ -140,6 +145,7 @@ internal sealed class ComposerSender
 
         int forgetCount = _drafts.ForgetCount(room.RoomId);
         this.RememberPreview(room);
+        TakenRooms.Since since = _taken.Now(room.RoomId);
         for (int i = 0; i < messages.Count; i++)
         {
             this.ShowSending(messages[i]);
@@ -156,12 +162,18 @@ internal sealed class ComposerSender
             {
                 OutgoingMessage message = messages[i];
 
+                // What was waiting to leave when its room was taken away is not sent.
+                if (this.IsTakenAway(message, since))
+                {
+                    continue;
+                }
+
                 // Once one is held on this device, the following ones are held unsent too, so that they stay in order.
                 ChatMessageItem sent = held is { } reason
                     ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = reason }
                     : await message.SendAsync(_session, _time).ConfigureAwait(true);
 
-                if (!_closed && held is null && !isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.Count == 0 ? [] : queued.GetRange(i, queued.Count - i)))
+                if (!_closed && held is null && !isNote && !this.IsTakenAway(message, since) && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.Count == 0 ? [] : queued.GetRange(i, queued.Count - i)))
                 {
                     this.Withdraw(room.RoomId, messages.GetRange(i, messages.Count - i), sent);
                     break;
@@ -173,7 +185,7 @@ internal sealed class ComposerSender
                     _room.MarkStrangerMessageBlocked();
                 }
 
-                held = this.Settle(message, sent, forgetCount, held);
+                held = this.Settle(message, sent, forgetCount, since, held);
             }
 
             return held;
@@ -198,6 +210,7 @@ internal sealed class ComposerSender
         OutgoingMessage message = new(room.RoomId, Guid.CreateVersion7(), body.Trim()) { IsInternalNote = isNote };
         int forgetCount = _drafts.ForgetCount(room.RoomId);
         this.RememberPreview(room);
+        TakenRooms.Since since = _taken.Now(room.RoomId);
         this.ShowSending(message);
         if (_room.ActiveRoomId == roomId)
         {
@@ -206,7 +219,7 @@ internal sealed class ComposerSender
 
         await _order.RunAsync(room.RoomId, async held =>
         {
-            if (_closed || _drafts.ForgetCount(roomId) != forgetCount)
+            if (_closed || _drafts.ForgetCount(roomId) != forgetCount || this.IsTakenAway(message, since))
             {
                 return held;
             }
@@ -214,7 +227,7 @@ internal sealed class ComposerSender
             ChatMessageItem sent = held is { } reason
                 ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = reason }
                 : await message.SendAsync(_session, _time).ConfigureAwait(true);
-            return this.Settle(message, sent, forgetCount, held);
+            return this.Settle(message, sent, forgetCount, since, held);
         }).ConfigureAwait(true);
 
         return true;
@@ -224,7 +237,11 @@ internal sealed class ComposerSender
     /// The workspace closes (sign-out, another server): nothing more is sent. What has no answer stays held on this
     /// device and comes back as not confirmed.
     /// </summary>
-    public void Close() => _closed = true;
+    public void Close()
+    {
+        _closed = true;
+        _taken.Detach();
+    }
 
     /// <summary>
     /// Makes a poll in an internal room the member may post in. A request that got no answer is
@@ -264,6 +281,11 @@ internal sealed class ComposerSender
             || (customer && !isNote && (room.IsExternalSendUnavailable || room.IsReplyWindowClosed(_time.GetUtcNow())));
     }
 
+    // A message the workspace no longer holds in a room that is off the list went with it. A cleared history drops
+    // the held messages too, but its room stays.
+    private bool IsTakenAway(OutgoingMessage message, TakenRooms.Since since)
+        => _taken.Has(since, isHeld: _cache.IsKept(message.ClientMessageId));
+
     // The row of a message before its answer, held on this device from here on.
     private void ShowSending(OutgoingMessage message)
     {
@@ -275,7 +297,7 @@ internal sealed class ComposerSender
 
     // Puts the answer of a send into its room's timeline. Says why the following messages of that room are held, or
     // null when they are not.
-    private MessageFailureReason? Settle(OutgoingMessage message, ChatMessageItem result, int forgetCount, MessageFailureReason? held)
+    private MessageFailureReason? Settle(OutgoingMessage message, ChatMessageItem result, int forgetCount, TakenRooms.Since since, MessageFailureReason? held)
     {
         if (_closed)
         {
@@ -297,6 +319,11 @@ internal sealed class ComposerSender
 
         // A room the member left or deleted meanwhile keeps nothing.
         if (_drafts.ForgetCount(message.RoomId) != forgetCount)
+        {
+            return held;
+        }
+
+        if (this.IsTakenAway(message, since))
         {
             return held;
         }
@@ -389,5 +416,71 @@ internal sealed class ComposerSender
         _composer.ActiveQuoteReply = quote;
         _composer.Attachments.Restore(unsent);
         return true;
+    }
+
+    /// <summary>
+    /// Which rooms were taken away from the member since a send or a forward began, also those that are back: the one
+    /// rule of both, so that neither sends to such a room nor puts an answer back into it.
+    /// </summary>
+    internal sealed class TakenRooms
+    {
+        private readonly IWorkspaceSession _session;
+        private readonly RoomStateCache _cache;
+
+        // Written on the threads of the pushes.
+        private readonly ConcurrentDictionary<Guid, int> _removals = new();
+        private int _losses;
+
+        public TakenRooms(IWorkspaceSession session, RoomStateCache cache)
+        {
+            _session = session;
+            _cache = cache;
+            _session.RoomRemoved += this.OnRoomRemoved;
+            _session.OmnichannelConversationGone += this.OnRemoved;
+            if (_session is ICustomerAccessWorkspaceSession access)
+            {
+                access.CustomerAccessChanged += this.OnCustomerAccessChanged;
+            }
+        }
+
+        public void Detach()
+        {
+            _session.RoomRemoved -= this.OnRoomRemoved;
+            _session.OmnichannelConversationGone -= this.OnRemoved;
+            if (_session is ICustomerAccessWorkspaceSession access)
+            {
+                access.CustomerAccessChanged -= this.OnCustomerAccessChanged;
+            }
+        }
+
+        /// <summary>What <see cref="Has"/> compares with later.</summary>
+        public Since Now(Guid roomId)
+            => new(
+                roomId,
+                _removals.GetValueOrDefault(roomId),
+                _cache.FindRoom(roomId) is { Section: WorkspaceSection.Omnichannel } ? Volatile.Read(ref _losses) : null);
+
+        /// <summary>
+        /// Whether the room was taken away since <paramref name="since"/>. <paramref name="isHeld"/> says that the
+        /// workspace still holds the message concerned: its room is then only missing from a list for the moment.
+        /// </summary>
+        public bool Has(Since since, bool isHeld)
+            => _removals.GetValueOrDefault(since.RoomId) != since.Removals
+                || (since.Losses is { } seen && seen != Volatile.Read(ref _losses))
+                || (!isHeld && _cache.FindRoom(since.RoomId) is null);
+
+        private void OnRoomRemoved(Guid roomId, bool byThisDevice) => this.OnRemoved(roomId);
+
+        private void OnRemoved(Guid roomId) => _ = _removals.AddOrUpdate(roomId, 1, static (_, count) => count + 1);
+
+        private void OnCustomerAccessChanged(bool withheld)
+        {
+            if (withheld)
+            {
+                _ = Interlocked.Increment(ref _losses);
+            }
+        }
+
+        public readonly record struct Since(Guid RoomId, int Removals, int? Losses);
     }
 }

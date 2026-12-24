@@ -428,7 +428,7 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
+    public Task<MessageSearchPage> SearchRoomMessagesAsync(
         Guid roomId,
         string query,
         Guid? senderMemberId = null,
@@ -496,7 +496,7 @@ public sealed partial class ShowcaseWorkspaceSession
             }
         }
 
-        return Task.FromResult<IReadOnlyList<ChatMessageItem>>(matches);
+        return Task.FromResult(new MessageSearchPage(OpStatus.Ok, matches));
     }
 
     /// <inheritdoc />

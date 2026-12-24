@@ -742,6 +742,23 @@
                                    Margin="10,2"
                                    FontSize="12.5"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
+                        <StackPanel x:Name="SidebarSearchFailed"
+                                    IsVisible="{Binding ConversationList.MessageSearch.HasFailed}"
+                                    Margin="10,2"
+                                    Spacing="6">
+                            <TextBlock Text="{Binding L.MemberSearchFailed}"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       FontSize="12.5"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Nx.Danger}" />
+                            <Button Command="{Binding ConversationList.MessageSearch.RetryCommand}"
+                                    Content="{Binding L.MemberSearchRetry}"
+                                    Padding="12,5"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                    FontSize="12"
+                                    Background="{DynamicResource Nx.SurfacePill}"
+                                    Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
                         <TextBlock Text="{Binding ConversationList.MessageSearch.Notice}"
                                    IsVisible="{Binding ConversationList.MessageSearch.Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    Margin="10,2"
