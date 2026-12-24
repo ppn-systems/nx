@@ -51,15 +51,17 @@ public sealed class ReferencedMessageJumpTests
         Assert.Equal(string.Empty, vm.ActionBanner.Text);
     }
 
-    [Fact]
-    public async Task Tap_AMessageNextToTheHeldRows_LeavesNoGap()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Tap_AMessageNextToTheHeldRows_LeavesNoGap(bool banner)
     {
         int near = Count - 205;
-        HistoryServerDouble server = Server(near, banner: false);
+        HistoryServerDouble server = Server(near, banner);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        Tap(server, vm, banner: false);
+        Tap(server, vm, banner);
 
         Assert.Equal(server.All[near].MessageId, Highlighted(vm));
         Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries, static e => e is HistoryGapEntryViewModel);
