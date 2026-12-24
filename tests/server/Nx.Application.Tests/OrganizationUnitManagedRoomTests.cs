@@ -127,14 +127,14 @@ public sealed class OrganizationUnitManagedRoomTests
     {
         RequestContext admin = this.Ctx(this._admin, OrganizationRole.Admin);
         (_, Guid unitId, RoomId unitRoom) = await this._h.Service.UpsertUnitAsync(admin, Guid.Empty, OrganizationUnitKind.Class, "10B2").ConfigureAwait(true);
-        _ = await this._h.Service.SetUnitMembersAsync(admin, unitId, [this._member, this._stranger]).ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(admin, unitId, [this._member, this._stranger], []).ConfigureAwait(true);
 
         SendMessageResult sent = await this._h.ChatService
             .SendMessageAsync(this.Ctx(this._member, OrganizationRole.Member), new SendMessageCommand { RoomId = unitRoom, ClientMessageId = Guid.CreateVersion7(), Body = "hello unit" })
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, sent.Status);
 
-        _ = await this._h.Service.SetUnitMembersAsync(admin, unitId, [this._stranger]).ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(admin, unitId, [], [this._member]).ConfigureAwait(true);
 
         SyncRoomResult removedRead = await this._h.ChatService.SyncRoomAsync(this.Ctx(this._member, OrganizationRole.Member), unitRoom, 0, 50).ConfigureAwait(true);
         Assert.NotEqual(OpStatus.Ok, removedRead.Status);

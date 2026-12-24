@@ -202,10 +202,32 @@ public sealed class MemberAdminService : IMemberAdminService
             return OpStatus.Forbidden;
         }
 
-        if (!IdentityValidationPolicy.TryNormalizeDisplayName(displayName, out string normalizedName)
-            || !EmailAddressNormalizer.TryNormalize(email, out string normalizedEmail))
+        // An empty field is one the administrator did not change.
+        string? normalizedName = null;
+        string? normalizedEmail = null;
+        if (string.IsNullOrEmpty(displayName) && string.IsNullOrEmpty(email))
         {
             return OpStatus.Invalid;
+        }
+
+        if (!string.IsNullOrEmpty(displayName))
+        {
+            if (!IdentityValidationPolicy.TryNormalizeDisplayName(displayName, out string acceptedName))
+            {
+                return OpStatus.Invalid;
+            }
+
+            normalizedName = acceptedName;
+        }
+
+        if (!string.IsNullOrEmpty(email))
+        {
+            if (!EmailAddressNormalizer.TryNormalize(email, out string acceptedEmail))
+            {
+                return OpStatus.Invalid;
+            }
+
+            normalizedEmail = acceptedEmail;
         }
 
         (OpStatus guard, MemberRecord? target) = await this.GuardTargetAsync(context, targetMemberId, ct).ConfigureAwait(false);
@@ -214,16 +236,8 @@ public sealed class MemberAdminService : IMemberAdminService
             return guard;
         }
 
-        List<string> changed = new(2);
-        if (!string.Equals(target.DisplayName, normalizedName, StringComparison.Ordinal))
+        if (normalizedEmail is not null && !string.Equals(target.EmailNormalized, normalizedEmail, StringComparison.Ordinal))
         {
-            changed.Add("displayName");
-        }
-
-        if (!string.Equals(target.EmailNormalized, normalizedEmail, StringComparison.Ordinal))
-        {
-            changed.Add("email");
-
             MemberRecord? duplicate = await _memberDirectory
                 .FindMemberByEmailAsync(context.OrganizationId, normalizedEmail, ct)
                 .ConfigureAwait(false);
@@ -233,21 +247,31 @@ public sealed class MemberAdminService : IMemberAdminService
             }
         }
 
-        if (changed.Count == 0)
+        // What changed is judged by the store, against the row it holds locked.
+        AuditLogEntry AuditFor(bool nameChanges, bool emailChanges)
         {
-            return OpStatus.Ok;
+            List<string> changed = new(2);
+            if (nameChanges)
+            {
+                changed.Add("displayName");
+            }
+
+            if (emailChanges)
+            {
+                changed.Add("email");
+            }
+
+            return AuditLogEntry.Create(
+                context.OrganizationId,
+                context.MemberId,
+                AuditAction.MemberUpdatedByAdmin,
+                _timeProvider.GetUtcNow(),
+                targetMemberId: target.Id,
+                detailJson: AuditDetail.MemberFields(changed));
         }
 
-        AuditLogEntry audit = AuditLogEntry.Create(
-            context.OrganizationId,
-            context.MemberId,
-            AuditAction.MemberUpdatedByAdmin,
-            _timeProvider.GetUtcNow(),
-            targetMemberId: target.Id,
-            detailJson: AuditDetail.MemberFields(changed));
-
         MemberMutationOutcome outcome = await _administrationStore
-            .UpdateMemberIdentityAsync(context.OrganizationId, target.Id, normalizedName, normalizedEmail, audit, ct)
+            .UpdateMemberIdentityAsync(context.OrganizationId, target.Id, normalizedName, normalizedEmail, AuditFor, ct)
             .ConfigureAwait(false);
         return MapOutcome(outcome.Status);
     }

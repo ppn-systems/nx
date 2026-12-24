@@ -198,13 +198,15 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, int Added, int Removed)> SetUnitMembersAsync(
+    public async Task<(OpStatus Status, int Added, int Removed)> ChangeUnitMembersAsync(
         RequestContext context,
         Guid unitId,
-        IReadOnlyList<MemberId> memberIds,
+        IReadOnlyList<MemberId> addMemberIds,
+        IReadOnlyList<MemberId> removeMemberIds,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(memberIds);
+        ArgumentNullException.ThrowIfNull(addMemberIds);
+        ArgumentNullException.ThrowIfNull(removeMemberIds);
 
         OpStatus guard = Guard(context);
         if (guard != OpStatus.Ok)
@@ -212,33 +214,29 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
             return (guard, 0, 0);
         }
 
-        if (unitId == Guid.Empty || memberIds.Count > OrganizationUnitRules.MaxAssignedMembers)
+        if (unitId == Guid.Empty || addMemberIds.Count + removeMemberIds.Count > OrganizationUnitRules.MaxAssignedMembers)
         {
             return (OpStatus.Invalid, 0, 0);
         }
 
-        HashSet<MemberId> distinct = new(memberIds.Count);
-        foreach (MemberId memberId in memberIds)
+        HashSet<MemberId> toAdd = [.. addMemberIds];
+        HashSet<MemberId> toRemove = [.. removeMemberIds];
+        if (toAdd.Contains(MemberId.Empty) || toRemove.Contains(MemberId.Empty) || toAdd.Overlaps(toRemove))
         {
-            if (memberId.IsEmpty)
-            {
-                return (OpStatus.Invalid, 0, 0);
-            }
-
-            _ = distinct.Add(memberId);
+            return (OpStatus.Invalid, 0, 0);
         }
 
-        // One watch per requested member, opened before the write: which of them are added is known only after it.
-        Dictionary<MemberId, IRoomGroupWatch> watches = new(distinct.Count);
+        // One watch per member to add, opened before the write: which of them really join is known only after it.
+        Dictionary<MemberId, IRoomGroupWatch> watches = new(toAdd.Count);
         try
         {
-            foreach (MemberId memberId in distinct)
+            foreach (MemberId memberId in toAdd)
             {
                 watches[memberId] = _groups.WatchMemberRooms(context.OrganizationId, memberId);
             }
 
             OrganizationUnitMutationOutcome outcome = await _store
-                .SetUnitMembersAsync(context.OrganizationId, context.MemberId, unitId, [.. distinct], _time.GetUtcNow(), ct)
+                .ChangeUnitMembersAsync(context.OrganizationId, context.MemberId, unitId, [.. toAdd], [.. toRemove], _time.GetUtcNow(), ct)
                 .ConfigureAwait(false);
             if (outcome.Status != OpStatus.Ok)
             {
@@ -267,6 +265,13 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
 
             foreach (MemberId memberId in outcome.RoomAddedMemberIds)
             {
+                // The reconcile can also restore a missing room row of a member this command did not name.
+                if (!watches.TryGetValue(memberId, out IRoomGroupWatch? watch))
+                {
+                    watch = _groups.WatchMemberRooms(context.OrganizationId, memberId);
+                    watches[memberId] = watch;
+                }
+
                 await this.SafeAsync(
                     context.OrganizationId,
                     outcome.UnitId,
@@ -274,7 +279,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     async token =>
                     {
                         await _groups
-                            .AddMemberAndSettleAsync(watches[memberId], _rooms, context.OrganizationId, memberId, outcome.RoomId, token)
+                            .AddMemberAndSettleAsync(watch, _rooms, context.OrganizationId, memberId, outcome.RoomId, token)
                             .ConfigureAwait(false);
                         await _notifier.PublishRoomListChangedAsync(
                             context.OrganizationId,

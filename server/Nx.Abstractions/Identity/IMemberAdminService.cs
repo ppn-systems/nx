@@ -32,7 +32,10 @@ public interface IMemberAdminService
         bool disabled,
         CancellationToken ct = default);
 
-    /// <summary>Edits a member's display name and email (requires <c>organization.member.update</c>).</summary>
+    /// <summary>
+    /// Edits a member's display name and email (requires <c>organization.member.update</c>). An empty value leaves that field
+    /// as it is; both empty is <see cref="OpStatus.Invalid"/>.
+    /// </summary>
     Task<OpStatus> UpdateAsync(
         RequestContext context,
         MemberId targetMemberId,

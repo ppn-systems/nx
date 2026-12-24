@@ -35,34 +35,44 @@ public sealed class OrganizationUnitContractTests
     }
 
     [Fact]
-    public void SetOrganizationUnitMembers_Validate_AcceptsExactlyMaxAndEmpty_RejectsMaxPlusOne_AndNull()
+    public void SetOrganizationUnitMembers_Validate_AcceptsExactlyMaxInBothListsTogether_RejectsOneAbove_AndNull()
     {
-        using SetOrganizationUnitMembers empty = new() { UnitId = Guid.NewGuid(), MemberIds = [] };
-        using SetOrganizationUnitMembers atMax = new() { UnitId = Guid.NewGuid(), MemberIds = new Guid[SetOrganizationUnitMembers.MaxMemberIds] };
-        using SetOrganizationUnitMembers over = new() { UnitId = Guid.NewGuid(), MemberIds = new Guid[SetOrganizationUnitMembers.MaxMemberIds + 1] };
-        using SetOrganizationUnitMembers nullIds = new() { UnitId = Guid.NewGuid(), MemberIds = null! };
+        const int Max = SetOrganizationUnitMembers.MaxChangedMemberIds;
+        (Guid[] Add, Guid[] Remove, bool Valid)[] cases =
+        [
+            ([], [], true),
+            (new Guid[Max], [], true),
+            ([], new Guid[Max], true),
+            (new Guid[Max - 1], new Guid[1], true),
+            (new Guid[Max + 1], [], false),
+            ([], new Guid[Max + 1], false),
+            (new Guid[Max], new Guid[1], false),
+            (null!, [], false),
+            ([], null!, false),
+        ];
 
-        Assert.True(empty.Validate(out string? emptyReason));
-        Assert.Null(emptyReason);
-        Assert.True(atMax.Validate(out string? maxReason));
-        Assert.Null(maxReason);
-        Assert.False(over.Validate(out string? overReason));
-        Assert.False(string.IsNullOrEmpty(overReason));
-        Assert.False(nullIds.Validate(out string? nullReason));
-        Assert.False(string.IsNullOrEmpty(nullReason));
+        foreach ((Guid[] add, Guid[] remove, bool valid) in cases)
+        {
+            using SetOrganizationUnitMembers packet = new() { UnitId = Guid.NewGuid(), AddMemberIds = add, RemoveMemberIds = remove };
+
+            Assert.Equal(valid, packet.Validate(out string? reason));
+            Assert.Equal(valid, reason is null);
+        }
     }
 
     [Fact]
     public void SetOrganizationUnitMembers_Serialize_Deserialize_5001Ids_RoundTripsThenValidateFails()
     {
-        Guid[] ids = [.. Enumerable.Range(0, SetOrganizationUnitMembers.MaxMemberIds + 1).Select(_ => Guid.NewGuid())];
-        using SetOrganizationUnitMembers packet = new() { UnitId = Guid.NewGuid(), MemberIds = ids };
+        Guid[] add = [.. Enumerable.Range(0, SetOrganizationUnitMembers.MaxChangedMemberIds).Select(_ => Guid.NewGuid())];
+        Guid[] remove = [Guid.NewGuid()];
+        using SetOrganizationUnitMembers packet = new() { UnitId = Guid.NewGuid(), AddMemberIds = add, RemoveMemberIds = remove };
 
         byte[] bytes = packet.Serialize();
         using SetOrganizationUnitMembers copy = SetOrganizationUnitMembers.Deserialize(bytes);
 
         Assert.True(bytes.Length < 100_000);
-        Assert.Equal(ids, copy.MemberIds);
+        Assert.Equal(add, copy.AddMemberIds);
+        Assert.Equal(remove, copy.RemoveMemberIds);
         Assert.False(copy.Validate(out string? reason));
         Assert.False(string.IsNullOrEmpty(reason));
     }

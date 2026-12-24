@@ -41,7 +41,7 @@ public interface IMemberSocketClient
     /// <summary>Disables or re-enables a member account (disabling signs out all of its devices).</summary>
     Task<OpStatus> SetMemberDisabledAsync(Guid memberId, bool disabled, CancellationToken ct = default);
 
-    /// <summary>Changes a member's display name and email.</summary>
+    /// <summary>Changes a member's display name and email; an empty value leaves that field as it is.</summary>
     Task<OpStatus> UpdateMemberByAdminAsync(
         Guid memberId,
         string displayName,

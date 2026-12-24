@@ -4,8 +4,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Realtime;
+using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -340,6 +345,148 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
             stored.Select(static r => r.Role.Slug).OrderBy(static x => x, StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateMember_NameAndEmailByTwoAdministrators_BothChangesSurvive_AndEachAuditRowNamesItsField(bool atOnce)
+    {
+        Seeded s = await this.SeedAsync(atOnce ? "edit-at-once" : "edit-stale").ConfigureAwait(true);
+        MemberId second = await s.AddMemberAsync("second@x.vn", "Second", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+        MemberId target = await s.AddMemberAsync("typo@x.vn", "Old Name", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberAdminService service = this.CreateAdminService(s);
+        RequestContext a = await ContextAsync(s, s.Owner, SystemRoleCatalog.OwnerSlug).ConfigureAwait(true);
+        RequestContext b = await ContextAsync(s, second, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
+
+        if (atOnce)
+        {
+            // Both commands are held at the row lock, so both are in flight when either one writes.
+            NpgsqlConnection gate = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+            await using (gate.ConfigureAwait(true))
+            {
+                NpgsqlTransaction hold = await gate.BeginTransactionAsync().ConfigureAwait(true);
+                await using (hold.ConfigureAwait(true))
+                {
+                    using (NpgsqlCommand lockRow = new("SELECT 1 FROM member WHERE organization_id = $1 AND id = $2 FOR UPDATE", gate, hold))
+                    {
+                        _ = lockRow.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = s.Organization.Value });
+                        _ = lockRow.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = target.Value });
+                        _ = await lockRow.ExecuteScalarAsync().ConfigureAwait(true);
+                    }
+
+                    Task<OpStatus> email = service.UpdateAsync(b, target, string.Empty, "right@x.vn");
+                    Task<OpStatus> name = service.UpdateAsync(a, target, "New Name", string.Empty);
+                    await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
+                    await hold.CommitAsync().ConfigureAwait(true);
+
+                    Assert.Equal(OpStatus.Ok, await email.ConfigureAwait(true));
+                    Assert.Equal(OpStatus.Ok, await name.ConfigureAwait(true));
+                }
+            }
+        }
+        else
+        {
+            Assert.Equal(OpStatus.Ok, await service.UpdateAsync(b, target, string.Empty, "right@x.vn").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await service.UpdateAsync(a, target, "New Name", string.Empty).ConfigureAwait(true));
+        }
+
+        MemberRecord stored = (await s.Store.Members.GetMemberAsync(s.Organization, target).ConfigureAwait(true))!;
+        Assert.Equal("New Name", stored.DisplayName);
+        Assert.Equal("right@x.vn", stored.EmailNormalized);
+
+        List<(Guid Actor, string Detail)> rows = await this.MemberUpdateAuditAsync(s, target).ConfigureAwait(true);
+        Assert.Equal(2, rows.Count);
+        Assert.Contains(rows, r => r.Actor == b.MemberId.Value && r.Detail.Contains("email", StringComparison.Ordinal) && !r.Detail.Contains("displayName", StringComparison.Ordinal));
+        Assert.Contains(rows, r => r.Actor == a.MemberId.Value && r.Detail.Contains("displayName", StringComparison.Ordinal) && !r.Detail.Contains("email", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UpdateMemberIdentity_SameValues_WritesNoAudit_AndATakenEmailIsAConflict()
+    {
+        Seeded s = await this.SeedAsync("edit-same").ConfigureAwait(true);
+        _ = await s.AddMemberAsync("taken@x.vn", "Taken", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberId target = await s.AddMemberAsync("t@x.vn", "T", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        AuditLogEntry Audit(bool name, bool email) => AuditLogEntry.Create(s.Organization, s.Owner, AuditAction.MemberUpdatedByAdmin, s_now, targetMemberId: target);
+
+        MemberMutationOutcome same = await s.Store.Administration.UpdateMemberIdentityAsync(s.Organization, target, "T", "t@x.vn", Audit).ConfigureAwait(true);
+        MemberMutationOutcome absent = await s.Store.Administration.UpdateMemberIdentityAsync(s.Organization, target, null, null, Audit).ConfigureAwait(true);
+        MemberMutationOutcome taken = await s.Store.Administration.UpdateMemberIdentityAsync(s.Organization, target, "Renamed", "taken@x.vn", Audit).ConfigureAwait(true);
+
+        Assert.Equal(MemberMutationStatus.Unchanged, same.Status);
+        Assert.Equal(MemberMutationStatus.Unchanged, absent.Status);
+        Assert.Equal(MemberMutationStatus.Conflict, taken.Status);
+        Assert.Equal("T", (await s.Store.Members.GetMemberAsync(s.Organization, target).ConfigureAwait(true))!.DisplayName);
+        Assert.Empty(await this.MemberUpdateAuditAsync(s, target).ConfigureAwait(true));
+    }
+
+    private MemberAdminService CreateAdminService(Seeded s)
+    {
+        SilentRealtimeControl realtime = new();
+        FakeTimeProvider time = new(s_now);
+        MemberPermissionResolver resolver = new(s.Store.Roles, s.Store.RoleBatch, s.Store.Members, realtime, time);
+        return new MemberAdminService(
+            s.Store.Members,
+            s.Store.Administration,
+            s.Store.Sessions,
+            resolver,
+            realtime,
+            time,
+            new InMemoryPushDeviceRegistry(),
+            new InMemoryDataSubjectStore(),
+            s.Store.Organizations);
+    }
+
+    private static async Task<RequestContext> ContextAsync(Seeded s, MemberId member, string roleSlug)
+    {
+        IReadOnlyList<OrganizationRoleDefinition> roles = await s.Store.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(true);
+        return new RequestContext(
+            s.Organization,
+            member,
+            DeviceSessionId.NewVersion7(),
+            Guid.NewGuid(),
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            EffectivePermissionSet.FromDefinitions([roles.Single(r => r.Slug == roleSlug)]),
+            1,
+            1UL,
+            CancellationToken.None);
+    }
+
+    private async Task WaitForLockWaitersAsync(int count)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
+            if ((long)(await cmd.ExecuteScalarAsync(timeout.Token).ConfigureAwait(true))! >= count)
+            {
+                return;
+            }
+
+            await Task.Delay(20, timeout.Token).ConfigureAwait(true);
+        }
+    }
+
+    private async Task<List<(Guid Actor, string Detail)>> MemberUpdateAuditAsync(Seeded s, MemberId target)
+    {
+        using NpgsqlCommand cmd = _adminDataSource!.CreateCommand(
+            "SELECT actor_member_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND target_member_id = $2 AND action = $3");
+        _ = cmd.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = s.Organization.Value });
+        _ = cmd.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = target.Value });
+        _ = cmd.Parameters.Add(new NpgsqlParameter<short> { TypedValue = (short)AuditAction.MemberUpdatedByAdmin });
+        List<(Guid, string)> rows = [];
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(true);
+        await using (reader.ConfigureAwait(true))
+        {
+            while (await reader.ReadAsync().ConfigureAwait(true))
+            {
+                rows.Add((reader.GetGuid(0), await reader.IsDBNullAsync(1).ConfigureAwait(true) ? string.Empty : reader.GetString(1)));
+            }
+        }
+
+        return rows;
+    }
+
     private async Task<Seeded> SeedAsync(string slug)
     {
         PostgresIdentityStores store = new(_runtimeDataSource!);
@@ -360,6 +507,18 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
         Seeded seeded = new(store, organization, owner, roles);
         await seeded.CreateMemberAsync(owner, $"{slug}-owner@x.vn", "Owner", SystemRoleCatalog.OwnerSlug).ConfigureAwait(true);
         return seeded;
+    }
+
+    private sealed class SilentRealtimeControl : ISessionRealtimeControl
+    {
+        public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task DisconnectMemberAsync(OrganizationId organizationId, MemberId memberId, SessionRevokeReason reason, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task NotifyMemberPermissionsChangedAsync(OrganizationId organizationId, MemberId memberId, EffectivePermissionSet permissions, int permissionEpoch, CancellationToken ct = default)
+            => Task.CompletedTask;
     }
 
     private sealed class Seeded(PostgresIdentityStores store, OrganizationId organization, MemberId owner, IReadOnlyList<OrganizationRoleDefinition> roles)

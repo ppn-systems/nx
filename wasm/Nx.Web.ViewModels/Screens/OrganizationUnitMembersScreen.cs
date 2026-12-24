@@ -18,8 +18,12 @@ using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens;
 
-/// <summary>State of the <c>/units/{id}</c> page: assigned members, add picker and one full-list Save.</summary>
-public sealed class OrganizationUnitMembersScreen
+/// <summary>
+/// State of the <c>/units/{id}</c> page: assigned members, add picker and one Save that sends only who was added and
+/// removed. With the right to read the administration list the page names everybody from it; without it the names come
+/// from the member search and from single profiles, and a member whose name cannot be read stays listed.
+/// </summary>
+public sealed class OrganizationUnitMembersScreen : IDisposable
 {
     private readonly LoadSequence _loads = new();
     private readonly LoadSequence _nameLoads = new();
@@ -35,6 +39,12 @@ public sealed class OrganizationUnitMembersScreen
     private string[] _foldedEmails = [];
     private string _query = string.Empty;
     private string _foldedQuery = string.Empty;
+    private bool _fromDirectory = true;
+    private bool _namesRefused;
+    private bool _naming;
+    private readonly Dictionary<Guid, Person> _people = [];
+    private readonly HashSet<Guid> _nameless = [];
+    private readonly MemberSearch _search;
     private List<MemberRow> _assigned = [];
     private List<MemberRow> _candidates = [];
 
@@ -55,7 +65,12 @@ public sealed class OrganizationUnitMembersScreen
         _units = units;
         _identity = identity;
         _can = can;
+        _search = new MemberSearch(identity, pageSize: MemberSearchSnapshot.MaxPageSize);
+        _search.Changed += this.OnSearchChanged;
     }
+
+    /// <summary>Most members one unit holds (<c>OrganizationUnitRules.MaxAssignedMembers</c>).</summary>
+    public const int MaxMembers = SetOrganizationUnitMembers.MaxChangedMemberIds;
 
     /// <summary>Raised when the member lists are settled, so the page can show them while the name is still on its way.</summary>
     public event Action? Changed;
@@ -71,6 +86,7 @@ public sealed class OrganizationUnitMembersScreen
         {
             _query = value ?? string.Empty;
             _foldedQuery = VietnameseText.FoldQuery(_query);
+            _search.SetQuery(_query);
             this.Rebuild();
         }
     }
@@ -90,6 +106,25 @@ public sealed class OrganizationUnitMembersScreen
     /// <summary>Gets a value indicating whether the manage buttons are shown.</summary>
     public bool CanManage => _can(AdminPermissions.UnitManage);
 
+    /// <summary>Gets a value indicating whether the page can offer members to add.</summary>
+    public bool CanSearch => this.CanManage && (_fromDirectory || _can(AdminPermissions.MemberRead));
+
+    /// <summary>Gets the search behind the members to add, or null when they come from the administration list.</summary>
+    public MemberSearch? Search => _fromDirectory ? null : _search;
+
+    /// <summary>Gets a value indicating whether an empty list of members to add means that there is nobody.</summary>
+    public bool ShowsCandidatesEmpty => _candidates.Count == 0
+        && (_fromDirectory || (!_search.IsLoading && _search.ErrorKey is null && !_search.HasMore && !_search.HasNoMatches));
+
+    /// <summary>Gets a value indicating whether more names of assigned members can be asked for.</summary>
+    public bool HasUnreadNames => !_fromDirectory && !_namesRefused && this.Unread().Any();
+
+    /// <summary>Gets a value indicating whether names are being asked for.</summary>
+    public bool IsNaming => _naming;
+
+    /// <summary>Gets a value indicating whether the edits are more than one command carries.</summary>
+    public bool HasTooManyChanges => this.ChangeCount > SetOrganizationUnitMembers.MaxChangedMemberIds;
+
     /// <summary>Gets the counts of the last successful save, or null.</summary>
     public (int Added, int Removed)? LastResult { get; private set; }
 
@@ -97,10 +132,10 @@ public sealed class OrganizationUnitMembersScreen
     public bool IsDirty => !_selected.SetEquals(_original);
 
     /// <summary>Gets a value indicating whether the selection can be saved (dirty and within the wire cap; enables Save).</summary>
-    public bool CanSave => this.IsDirty && _selected.Count <= SetOrganizationUnitMembers.MaxMemberIds;
+    public bool CanSave => this.IsDirty && _selected.Count <= OrganizationUnitMembersScreen.MaxMembers && !this.HasTooManyChanges;
 
     /// <summary>Gets a value indicating whether another member can still be selected.</summary>
-    public bool CanAddMore => _selected.Count < SetOrganizationUnitMembers.MaxMemberIds;
+    public bool CanAddMore => _selected.Count < OrganizationUnitMembersScreen.MaxMembers;
 
     /// <summary>Gets a value indicating whether unsaved edits exist (defers silent updates).</summary>
     public bool HasOpenDialog => this.IsDirty;
@@ -108,7 +143,7 @@ public sealed class OrganizationUnitMembersScreen
     /// <summary>Gets the selected members matching <see cref="Query"/>, by name.</summary>
     public IReadOnlyList<MemberRow> Assigned => _assigned;
 
-    /// <summary>Gets the not-yet-selected active members matching <see cref="Query"/>, by name.</summary>
+    /// <summary>Gets the members that can be added and match <see cref="Query"/>.</summary>
     public IReadOnlyList<MemberRow> Candidates => _candidates;
 
     /// <summary>Gets the text of an empty list of selected members.</summary>
@@ -117,7 +152,7 @@ public sealed class OrganizationUnitMembersScreen
     /// <summary>Gets the text of an empty list of members still to add.</summary>
     public string CandidatesEmptyKey => _foldedQuery.Length > 0 ? "Members_NoMatch" : "UnitMembers_NoCandidates";
 
-    /// <summary>Loads the current assignment, the member directory and the unit's name.</summary>
+    /// <summary>Loads the current assignment, the members' names and the unit's name.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
         IOrganizationUnitSocketClient? units = _units();
@@ -128,13 +163,20 @@ public sealed class OrganizationUnitMembersScreen
         }
 
         Task name = this.LoadNameAsync(units, ct);
+        long loaded = 0;
         await _loads.RunAsync(
             v => this.IsLoading = v,
             k => this.ListErrorKey = k,
             async ticket =>
             {
                 (OpStatus status, Guid[] ids) = await units.ListOrganizationUnitMembersAsync(_unitId, ct).ConfigureAwait(false);
-                (OpStatus dirStatus, IReadOnlyList<AdminMemberSnapshot> dir) = await identity.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+                OpStatus dirStatus = OpStatus.Forbidden;
+                IReadOnlyList<AdminMemberSnapshot> dir = [];
+                if (status == OpStatus.Ok && MemberReading.CanReadAdminList(_can))
+                {
+                    (dirStatus, dir) = await identity.ListMembersForAdminAsync(ct).ConfigureAwait(false);
+                }
+
                 if (!_loads.IsCurrent(ticket))
                 {
                     return;
@@ -144,25 +186,18 @@ public sealed class OrganizationUnitMembersScreen
                 {
                     this.ListErrorKey = ScreenErrors.ForStatus(status);
                 }
-                else if (dirStatus != OpStatus.Ok)
+                else if (dirStatus is not (OpStatus.Ok or OpStatus.Forbidden))
                 {
                     this.ListErrorKey = ScreenErrors.ForStatus(dirStatus);
                 }
                 else
                 {
-                    _directory = [.. dir
-                        .Where(static m => m.Status != MemberStatus.Disabled)
-                        .Select(static m => (Member: m, Key: VietnameseText.Fold(m.DisplayName)))
-                        .OrderBy(static t => t.Key, StringComparer.Ordinal)
-                        .Select(static t => t.Member)];
-                    _foldedNames = new string[_directory.Count];
-                    _foldedEmails = new string[_directory.Count];
-                    for (int i = 0; i < _directory.Count; i++)
-                    {
-                        _foldedNames[i] = VietnameseText.Fold(_directory[i].DisplayName);
-                        _foldedEmails[i] = VietnameseText.Fold(_directory[i].Email);
-                    }
-
+                    _fromDirectory = dirStatus == OpStatus.Ok;
+                    this.TakeDirectory(dir);
+                    _people.Clear();
+                    _nameless.Clear();
+                    _namesRefused = false;
+                    _search.Close();
                     _original.Clear();
                     _selected.Clear();
                     foreach (Guid id in ids)
@@ -172,16 +207,79 @@ public sealed class OrganizationUnitMembersScreen
                     }
 
                     this.Rebuild();
+                    loaded = ticket;
                 }
             },
             ct).ConfigureAwait(false);
         this.Changed?.Invoke();
+        if (!_fromDirectory && loaded != 0 && _loads.IsCurrent(loaded))
+        {
+            if (_can(AdminPermissions.MemberRead))
+            {
+                await _search.OpenAsync(_query).ConfigureAwait(false);
+            }
+
+            await this.LoadMoreNamesAsync(ct).ConfigureAwait(false);
+        }
+
         await name.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Asks for the profiles of the next assigned members that have no name yet, at most
+    /// <see cref="MemberReading.LookupBudget"/> of them: the server limits how often it may be asked.
+    /// </summary>
+    public async Task LoadMoreNamesAsync(CancellationToken ct = default)
+    {
+        IMemberSocketClient? identity = _identity();
+        if (identity is null || _fromDirectory || _naming)
+        {
+            return;
+        }
+
+        _naming = true;
+        try
+        {
+            foreach (Guid id in this.Unread().Take(MemberReading.LookupBudget).ToList())
+            {
+                (OpStatus status, MemberProfileSnapshot? profile) = await identity.GetMemberProfileAsync(id, ct).ConfigureAwait(false);
+                if (status == OpStatus.Ok && profile is not null && !string.IsNullOrWhiteSpace(profile.DisplayName))
+                {
+                    this.Know(id, profile.DisplayName, profile.Email);
+                }
+                else if (status is OpStatus.Ok or OpStatus.NotFound)
+                {
+                    _ = _nameless.Add(id);
+                }
+                else
+                {
+                    // A limit or a fault: the rest keeps the neutral text and can be asked for again.
+                    _namesRefused = status == OpStatus.Forbidden;
+                    break;
+                }
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            _namesRefused = ScreenErrors.IsForbidden(ex);
+        }
+        finally
+        {
+            _naming = false;
+        }
+
+        this.Rebuild();
+        this.Changed?.Invoke();
     }
 
     /// <summary>Adds a member to the pending selection.</summary>
     public void Add(Guid memberId)
     {
+        if (this.IsBusy)
+        {
+            return;
+        }
+
         this.LastResult = null;
         if (!_selected.Contains(memberId) && !this.CanAddMore)
         {
@@ -198,6 +296,11 @@ public sealed class OrganizationUnitMembersScreen
     /// <summary>Removes a member from the pending selection.</summary>
     public void Remove(Guid memberId)
     {
+        if (this.IsBusy)
+        {
+            return;
+        }
+
         this.LastResult = null;
         if (_selected.Remove(memberId))
         {
@@ -205,7 +308,10 @@ public sealed class OrganizationUnitMembersScreen
         }
     }
 
-    /// <summary>Sends the complete selection in one <c>SetOrganizationUnitMembers</c>.</summary>
+    /// <summary>
+    /// Sends who was added and who was removed, never the whole list, then loads the unit again, so that the page shows
+    /// what other administrators saved in the meantime.
+    /// </summary>
     public async Task<bool> SaveAsync(CancellationToken ct = default)
     {
         IOrganizationUnitSocketClient? client = _units();
@@ -214,13 +320,15 @@ public sealed class OrganizationUnitMembersScreen
             return false;
         }
 
+        Guid[] add = [.. _selected.Where(id => !_original.Contains(id))];
+        Guid[] remove = [.. _original.Where(id => !_selected.Contains(id))];
         int added = 0;
         int removed = 0;
         bool saved = await _command.RunAsync(
             async () =>
             {
                 (OpStatus status, added, removed) = await client
-                    .SetOrganizationUnitMembersAsync(_unitId, [.. _selected], ct).ConfigureAwait(false);
+                    .ChangeOrganizationUnitMembersAsync(_unitId, add, remove, ct).ConfigureAwait(false);
                 return status;
             },
             k => this.SaveErrorKey = k,
@@ -232,13 +340,58 @@ public sealed class OrganizationUnitMembersScreen
         }
 
         _original.Clear();
-        foreach (Guid id in _selected)
+        _original.UnionWith(_selected);
+        this.LastResult = (added, removed);
+        await this.LoadAsync(ct).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _search.Changed -= this.OnSearchChanged;
+        _search.Dispose();
+    }
+
+    private int ChangeCount
+        => _selected.Count(id => !_original.Contains(id)) + _original.Count(id => !_selected.Contains(id));
+
+    private IEnumerable<Guid> Unread()
+        => _selected.Where(id => !_people.ContainsKey(id) && !_nameless.Contains(id)).Order();
+
+    private void Know(Guid memberId, string name, string email)
+        => _people[memberId] = new Person(name, email ?? string.Empty, VietnameseText.Fold(name), VietnameseText.Fold(email ?? string.Empty));
+
+    private void OnSearchChanged()
+    {
+        if (_fromDirectory || !_search.IsOpen)
         {
-            _ = _original.Add(id);
+            return;
         }
 
-        this.LastResult = (added, removed);
-        return true;
+        foreach (OrganizationMemberSnapshot found in _search.Results)
+        {
+            this.Know(found.MemberId, found.DisplayName, found.Email);
+        }
+
+        this.Rebuild();
+        this.Changed?.Invoke();
+    }
+
+    private void TakeDirectory(IReadOnlyList<AdminMemberSnapshot> dir)
+    {
+        _directory = [.. dir
+            .Where(static m => m.Status != MemberStatus.Disabled)
+            .Select(static m => (Member: m, Key: VietnameseText.Fold(m.DisplayName)))
+            .OrderBy(static t => t.Key, StringComparer.Ordinal)
+            .Select(static t => t.Member)];
+        _foldedNames = new string[_directory.Count];
+        _foldedEmails = new string[_directory.Count];
+        for (int i = 0; i < _directory.Count; i++)
+        {
+            _foldedNames[i] = VietnameseText.Fold(_directory[i].DisplayName);
+            _foldedEmails[i] = VietnameseText.Fold(_directory[i].Email);
+        }
     }
 
     // The name is an addition to the page: a refused or failed list leaves the general heading and shows no error.
@@ -266,11 +419,17 @@ public sealed class OrganizationUnitMembersScreen
 
     private void Rebuild()
     {
+        if (!_fromDirectory)
+        {
+            this.RebuildWithoutDirectory();
+            return;
+        }
+
         List<MemberRow> assigned = [];
         List<MemberRow> candidates = [];
         for (int i = 0; i < _directory.Count; i++)
         {
-            if (!VietnameseText.ContainsPrefolded(_foldedNames[i], _foldedQuery) && !VietnameseText.ContainsPrefolded(_foldedEmails[i], _foldedQuery))
+            if (!this.Matches(_foldedNames[i], _foldedEmails[i]))
             {
                 continue;
             }
@@ -290,4 +449,37 @@ public sealed class OrganizationUnitMembersScreen
         _assigned = assigned;
         _candidates = candidates;
     }
+
+    // Every assigned id gets a row, named or not; a text hides only the rows it cannot be compared with or does not match.
+    private void RebuildWithoutDirectory()
+    {
+        _assigned = [.. _selected
+            .Select(id => (Id: id, Person: _people.GetValueOrDefault(id)))
+            .Where(t => this.Matches(t.Person?.FoldedName ?? string.Empty, t.Person?.FoldedEmail ?? string.Empty))
+            .OrderBy(static t => t.Person is null)
+            .ThenBy(static t => t.Person?.FoldedName, StringComparer.Ordinal)
+            .ThenBy(static t => t.Id)
+            .Select(static t => Row(t.Id, t.Person))];
+
+        // Who was just removed comes first, so that it can be taken back; the rest is what the server found.
+        List<MemberRow> candidates = [.. _original
+            .Where(id => !_selected.Contains(id))
+            .Select(id => (Id: id, Person: _people.GetValueOrDefault(id)))
+            .Where(t => this.Matches(t.Person?.FoldedName ?? string.Empty, t.Person?.FoldedEmail ?? string.Empty))
+            .OrderBy(static t => t.Person?.FoldedName, StringComparer.Ordinal)
+            .ThenBy(static t => t.Id)
+            .Select(static t => Row(t.Id, t.Person))];
+        candidates.AddRange(_search.Results
+            .Where(m => !_selected.Contains(m.MemberId) && !_original.Contains(m.MemberId))
+            .Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0)));
+        _candidates = candidates;
+    }
+
+    private bool Matches(string foldedName, string foldedEmail)
+        => VietnameseText.ContainsPrefolded(foldedName, _foldedQuery) || VietnameseText.ContainsPrefolded(foldedEmail, _foldedQuery);
+
+    private static MemberRow Row(Guid memberId, Person? person)
+        => new(memberId, person?.Name ?? string.Empty, person?.Email ?? string.Empty, null, [], 0, 0);
+
+    private sealed record Person(string Name, string Email, string FoldedName, string FoldedEmail);
 }

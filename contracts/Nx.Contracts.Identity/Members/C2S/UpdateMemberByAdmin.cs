@@ -11,7 +11,8 @@ using Nx.Contracts.Common.Wire;
 namespace Nx.Contracts.Identity.Members.C2S;
 
 /// <summary>
-/// Organization-admin request editing a member's display name and email.
+/// Organization-admin request editing a member's display name and email. It carries only what the administrator changed:
+/// an empty field means "leave as it is", and both empty is invalid.
 /// </summary>
 [Packet]
 [GenerateFormatter]
@@ -31,11 +32,11 @@ public sealed partial class UpdateMemberByAdmin : PacketBase<UpdateMemberByAdmin
     [SerializeOrder(0)]
     public Guid TargetMemberId { get; set; }
 
-    /// <summary>New display name.</summary>
+    /// <summary>New display name, or empty to keep the stored one.</summary>
     [SerializeOrder(1)]
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>New email address.</summary>
+    /// <summary>New email address, or empty to keep the stored one.</summary>
     [SerializeOrder(2)]
     public string Email { get; set; } = string.Empty;
 

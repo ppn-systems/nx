@@ -39,15 +39,18 @@ public interface IMemberAdministrationStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Atomically sets a member's display name and normalized email and commits <paramref name="auditEntry"/>.
-    /// Returns <see cref="MemberMutationStatus.Conflict"/> when another member already uses the email.
+    /// Atomically writes a member's display name and normalized email and commits the audit row. A null value leaves that
+    /// column alone, and only a column whose stored value differs, read under the member's row lock, is written.
+    /// <paramref name="auditFor"/> gets whether the name and whether the email really change. Returns
+    /// <see cref="MemberMutationStatus.Unchanged"/>, with no audit row, when neither does, and
+    /// <see cref="MemberMutationStatus.Conflict"/> when another member already uses the email.
     /// </summary>
     Task<MemberMutationOutcome> UpdateMemberIdentityAsync(
         OrganizationId organizationId,
         MemberId memberId,
-        string displayName,
-        string emailNormalized,
-        AuditLogEntry auditEntry,
+        string? displayName,
+        string? emailNormalized,
+        Func<bool, bool, AuditLogEntry> auditFor,
         CancellationToken ct = default);
 
     /// <summary>

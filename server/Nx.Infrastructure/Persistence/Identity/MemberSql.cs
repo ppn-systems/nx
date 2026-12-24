@@ -161,10 +161,25 @@ internal static class MemberSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    public const string UpdateMemberIdentity =
+    public const string LockMemberIdentity =
+        """
+        SELECT display_name, email_normalized
+        FROM member
+        WHERE organization_id = $1 AND id = $2
+        FOR UPDATE;
+        """;
+
+    public const string UpdateMemberDisplayName =
         """
         UPDATE member
-        SET display_name = $3, email_normalized = $4
+        SET display_name = $3
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string UpdateMemberEmail =
+        """
+        UPDATE member
+        SET email_normalized = $3
         WHERE organization_id = $1 AND id = $2;
         """;
 }

@@ -398,7 +398,8 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
             static p =>
             {
                 p.UnitId = Guid.CreateVersion7();
-                p.MemberIds = [Guid.CreateVersion7()];
+                p.AddMemberIds = [Guid.CreateVersion7()];
+                p.RemoveMemberIds = [Guid.CreateVersion7()];
             },
             handlers.HandleSetOrganizationUnitMembersAsync,
             x => (x.Status, x.Added, x.Removed));

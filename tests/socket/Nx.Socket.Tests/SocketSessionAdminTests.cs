@@ -11,6 +11,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Members.C2S;
+using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Identity.Members.S2C;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.C2S;
@@ -105,6 +106,26 @@ public sealed class SocketSessionAdminTests
         MemberSocketClient.PopulateUpdateMemberByAdmin(empty, id, null, null);
         Assert.Equal(string.Empty, empty.DisplayName);
         Assert.Equal(string.Empty, empty.Email);
+    }
+
+    [Fact]
+    public void ChangeOrganizationUnitMembersAsync_SendsBothLists()
+    {
+        Guid unit = Guid.CreateVersion7();
+        Guid added = Guid.CreateVersion7();
+        Guid removed = Guid.CreateVersion7();
+        using SetOrganizationUnitMembers request = new();
+        OrganizationUnitSocketClient.PopulateSetOrganizationUnitMembers(request, unit, [added], [removed]);
+        using SetOrganizationUnitMembers copy = SetOrganizationUnitMembers.Deserialize(request.Serialize());
+
+        Assert.Equal(unit, copy.UnitId);
+        Assert.Equal([added], copy.AddMemberIds);
+        Assert.Equal([removed], copy.RemoveMemberIds);
+
+        using SetOrganizationUnitMembers empty = new();
+        OrganizationUnitSocketClient.PopulateSetOrganizationUnitMembers(empty, unit, null, null);
+        Assert.Empty(empty.AddMemberIds);
+        Assert.Empty(empty.RemoveMemberIds);
     }
 
     [Fact]

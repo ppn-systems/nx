@@ -13,6 +13,7 @@ using Nx.Contracts.Identity.Units;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Session;
 using Xunit;
 
 namespace Nx.Web.Tests;
@@ -210,23 +211,258 @@ public sealed class OrganizationUnitMembersScreenTests
     }
 
     [Fact]
-    public async Task Save_DisabledUntilChanged_ThenSendsFullList()
+    public async Task Save_DisabledUntilChanged_ThenSendsOnlyTheChanges_AndLoadsTheUnitAgain()
     {
         (OrganizationUnitMembersScreen screen, IOrganizationUnitSocketClient units, Guid a, Guid b, _) = Build();
-        _ = units.SetOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, 1, 0));
+        _ = units.ChangeOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, 1, 0));
         await screen.LoadAsync();
         Assert.False(await screen.SaveAsync());
 
         screen.Add(b);
         Assert.True(screen.IsDirty);
+        // Another administrator removed A while this page was open.
+        _ = units.ListOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, new[] { b }));
         Assert.True(await screen.SaveAsync());
 
-        _ = await units.Received(1).SetOrganizationUnitMembersAsync(
+        _ = await units.Received(1).ChangeOrganizationUnitMembersAsync(
             Arg.Any<Guid>(),
-            Arg.Is<Guid[]>(ids => ids.Length == 2 && ids.Contains(a) && ids.Contains(b)),
+            Arg.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == b),
+            Arg.Is<Guid[]>(ids => ids.Length == 0),
             Arg.Any<CancellationToken>());
         Assert.Equal((1, 0), screen.LastResult);
         Assert.False(screen.IsDirty);
+        Assert.Equal([b], [.. screen.Assigned.Select(m => m.MemberId)]);
+        Assert.Contains(a, screen.Candidates.Select(m => m.MemberId));
+    }
+
+    [Fact]
+    public async Task Save_AfterARemoval_SendsOnlyWhoWasRemoved()
+    {
+        (OrganizationUnitMembersScreen screen, IOrganizationUnitSocketClient units, Guid a, _, _) = Build();
+        _ = units.ChangeOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, 0, 1));
+        await screen.LoadAsync();
+
+        screen.Remove(a);
+        Assert.True(await screen.SaveAsync());
+
+        _ = await units.Received(1).ChangeOrganizationUnitMembersAsync(
+            Arg.Any<Guid>(),
+            Arg.Is<Guid[]>(ids => ids.Length == 0),
+            Arg.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == a),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AddAndRemove_WhileSaving_AreIgnored()
+    {
+        (OrganizationUnitMembersScreen screen, IOrganizationUnitSocketClient units, Guid a, Guid b, _) = Build();
+        TaskCompletionSource<(OpStatus, int, int)> answer = new();
+        _ = units.ChangeOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns(_ => answer.Task);
+        await screen.LoadAsync();
+        screen.Add(b);
+        screen.Remove(a);
+        Task<bool> save = screen.SaveAsync();
+
+        screen.Add(a);
+        screen.Remove(b);
+
+        Assert.Equal([b], [.. screen.Assigned.Select(m => m.MemberId)]);
+        answer.SetResult((OpStatus.Ok, 1, 0));
+        Assert.True(await save.ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Save_MoreChangesThanOneCommandCarries_IsBlocked()
+    {
+        Guid[] stored = [.. Enumerable.Range(0, 2501).Select(_ => Guid.NewGuid())];
+        IOrganizationUnitSocketClient units = Substitute.For<IOrganizationUnitSocketClient>();
+        _ = units.ListOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, stored));
+        IMemberSocketClient identity = Directory(OpStatus.Ok, []);
+        using OrganizationUnitMembersScreen screen = new(Guid.NewGuid(), () => units, () => identity, _ => true);
+        await screen.LoadAsync();
+
+        foreach (Guid id in stored)
+        {
+            screen.Remove(id);
+        }
+
+        for (int i = 0; i < 2499; i++)
+        {
+            screen.Add(Guid.NewGuid());
+        }
+
+        Assert.False(screen.HasTooManyChanges);
+        Assert.True(screen.CanSave);
+        screen.Add(Guid.NewGuid());
+        Assert.True(screen.HasTooManyChanges);
+        Assert.False(screen.CanSave);
+        Assert.False(await screen.SaveAsync());
+    }
+
+    private static IMemberSocketClient Directory(OpStatus status, IReadOnlyList<AdminMemberSnapshot> members)
+    {
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
+        _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns((status, members));
+        return identity;
+    }
+
+    private static OrganizationMemberSnapshot Found(Guid id, string name) => new(id, name, name.Replace(' ', '.') + "@x.test");
+
+    private static MemberProfileSnapshot Profile(Guid id, string name)
+        => new(id, name, string.Empty, string.Empty, string.Empty, default, 0, 0, 0, Guid.Empty, Guid.Empty);
+
+    private static IMemberSocketClient WithoutAdminList(IReadOnlyList<OrganizationMemberSnapshot> found, Func<Guid, (OpStatus, MemberProfileSnapshot?)> profile)
+    {
+        IMemberSocketClient identity = Substitute.For<IMemberSocketClient>();
+        _ = identity.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new MemberSearchSnapshot(OpStatus.Ok, found, false, string.Empty, Guid.Empty));
+        _ = identity.GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => profile(call.Arg<Guid>()));
+        return identity;
+    }
+
+    private static (OrganizationUnitMembersScreen Screen, IOrganizationUnitSocketClient Units) Limited(
+        Guid[] assigned, IMemberSocketClient identity, params string[] nodes)
+    {
+        IOrganizationUnitSocketClient units = Substitute.For<IOrganizationUnitSocketClient>();
+        _ = units.ListOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, assigned));
+        _ = units.ChangeOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, 0, 1));
+        return (new OrganizationUnitMembersScreen(Guid.NewGuid(), () => units, () => identity, nodes.Contains), units);
+    }
+
+    [Fact]
+    public async Task UnitManageAlone_Loads_KeepsMembersWithoutAName_AndSavesOnlyTheRemoval()
+    {
+        Guid named = Guid.NewGuid();
+        Guid nameless = Guid.NewGuid();
+        Guid other = Guid.NewGuid();
+        IMemberSocketClient identity = WithoutAdminList([], id => id == nameless ? (OpStatus.NotFound, null) : (OpStatus.Ok, Profile(id, id == named ? "Bùi Bình" : "An")));
+        (OrganizationUnitMembersScreen screen, IOrganizationUnitSocketClient units) = Limited([named, nameless, other], identity, AdminPermissions.UnitManage);
+
+        await screen.LoadAsync();
+
+        Assert.Null(screen.ListErrorKey);
+        Assert.Equal([other, named, nameless], [.. screen.Assigned.Select(m => m.MemberId)]);
+        Assert.Equal(string.Empty, screen.Assigned[2].DisplayName);
+        Assert.False(screen.CanSearch);
+        Assert.False(screen.HasUnreadNames);
+        screen.Remove(named);
+        Assert.True(await screen.SaveAsync());
+        _ = await units.Received(1).ChangeOrganizationUnitMembersAsync(
+            Arg.Any<Guid>(), Arg.Is<Guid[]>(ids => ids.Length == 0), Arg.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == named), Arg.Any<CancellationToken>());
+        _ = await identity.DidNotReceive().ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+        _ = await identity.DidNotReceive().SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UnitManageWithMemberRead_SearchesForWhomToAdd_AndSendsTheAddition()
+    {
+        Guid assigned = Guid.NewGuid();
+        Guid newcomer = Guid.NewGuid();
+        IMemberSocketClient identity = WithoutAdminList([Found(assigned, "Nguyễn An"), Found(newcomer, "Bùi Bình")], id => (OpStatus.NotFound, null));
+        (OrganizationUnitMembersScreen screen, IOrganizationUnitSocketClient units) = Limited([assigned], identity, AdminPermissions.UnitManage, AdminPermissions.MemberRead);
+
+        await screen.LoadAsync();
+
+        Assert.True(screen.CanSearch);
+        Assert.Equal("Nguyễn An", Assert.Single(screen.Assigned).DisplayName);
+        Assert.Equal([newcomer], [.. screen.Candidates.Select(m => m.MemberId)]);
+        screen.Add(newcomer);
+        Assert.Empty(screen.Candidates);
+        Assert.True(await screen.SaveAsync());
+        _ = await units.Received(1).ChangeOrganizationUnitMembersAsync(
+            Arg.Any<Guid>(), Arg.Is<Guid[]>(ids => ids.Length == 1 && ids[0] == newcomer), Arg.Is<Guid[]>(ids => ids.Length == 0), Arg.Any<CancellationToken>());
+        _ = await identity.DidNotReceive().ListMembersForAdminAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task WithoutTheAdminList_TheTextFiltersTheAssigned_AndIsSearchedByTheServer()
+    {
+        Guid binh = Guid.NewGuid();
+        Guid an = Guid.NewGuid();
+        Guid unread = Guid.NewGuid();
+        IMemberSocketClient identity = WithoutAdminList(
+            [], id => id == unread ? (OpStatus.NotFound, null) : (OpStatus.Ok, Profile(id, id == binh ? "Bùi Bình" : "Nguyễn An")));
+        (OrganizationUnitMembersScreen screen, _) = Limited([binh, an, unread], identity, AdminPermissions.UnitManage, AdminPermissions.MemberRead);
+        await screen.LoadAsync();
+
+        screen.Query = "bui";
+        await screen.Search!.Settled.ConfigureAwait(true);
+
+        Assert.Equal([binh], [.. screen.Assigned.Select(m => m.MemberId)]);
+        _ = await identity.Received(1).SearchOrganizationMembersAsync("bui", Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RemovedMember_StaysAmongThoseToAdd_UntilSaved()
+    {
+        Guid assigned = Guid.NewGuid();
+        IMemberSocketClient identity = WithoutAdminList([], id => (OpStatus.Ok, Profile(id, "Nguyễn An")));
+        (OrganizationUnitMembersScreen screen, _) = Limited([assigned], identity, AdminPermissions.UnitManage, AdminPermissions.MemberRead);
+        await screen.LoadAsync();
+
+        screen.Remove(assigned);
+
+        Assert.Equal([assigned], [.. screen.Candidates.Select(m => m.MemberId)]);
+    }
+
+    [Fact]
+    public async Task AdminListRefused_FallsBackToSearchAndProfiles()
+    {
+        Guid assigned = Guid.NewGuid();
+        IMemberSocketClient identity = WithoutAdminList([], id => (OpStatus.Ok, Profile(id, "Nguyễn An")));
+        _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[]));
+        (OrganizationUnitMembersScreen screen, _) = Limited([assigned], identity, AdminPermissions.UnitManage, AdminPermissions.MemberRead, AdminPermissions.MemberUpdate);
+
+        await screen.LoadAsync();
+
+        Assert.Null(screen.ListErrorKey);
+        Assert.Equal("Nguyễn An", Assert.Single(screen.Assigned).DisplayName);
+        Assert.NotNull(screen.Search);
+    }
+
+    [Fact]
+    public async Task AdminListFailed_ShowsTheError_NotAHalfPage()
+    {
+        IMemberSocketClient identity = Directory(OpStatus.Unavailable, []);
+        (OrganizationUnitMembersScreen screen, _) = Limited([Guid.NewGuid()], identity, AdminPermissions.UnitManage, AdminPermissions.MemberRead, AdminPermissions.MemberUpdate);
+
+        await screen.LoadAsync();
+
+        Assert.NotNull(screen.ListErrorKey);
+    }
+
+    [Fact]
+    public async Task Names_AreAskedForAFewAtATime()
+    {
+        Guid[] assigned = [.. Enumerable.Range(0, (MemberReading.LookupBudget * 2) + 5).Select(_ => Guid.NewGuid())];
+        IMemberSocketClient identity = WithoutAdminList([], id => (OpStatus.Ok, Profile(id, string.Empty)));
+        (OrganizationUnitMembersScreen screen, _) = Limited(assigned, identity, AdminPermissions.UnitManage);
+
+        await screen.LoadAsync();
+        _ = await identity.Received(MemberReading.LookupBudget).GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Assert.True(screen.HasUnreadNames);
+        await screen.LoadMoreNamesAsync();
+        await screen.LoadMoreNamesAsync();
+
+        _ = await identity.Received(assigned.Length).GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Assert.False(screen.HasUnreadNames);
+        Assert.Equal(assigned.Length, screen.Assigned.Count);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Forbidden, false)]
+    [InlineData(OpStatus.RateLimited, true)]
+    public async Task Names_Refused_StopTheAsking_AndOnlyALimitOffersItAgain(OpStatus answer, bool offeredAgain)
+    {
+        IMemberSocketClient identity = WithoutAdminList([], _ => (answer, null));
+        (OrganizationUnitMembersScreen screen, _) = Limited([Guid.NewGuid(), Guid.NewGuid()], identity, AdminPermissions.UnitManage);
+
+        await screen.LoadAsync();
+
+        _ = await identity.Received(1).GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Assert.Equal(offeredAgain, screen.HasUnreadNames);
+        Assert.Null(screen.ListErrorKey);
+        Assert.Equal(2, screen.Assigned.Count);
     }
 
     [Fact]
@@ -245,7 +481,7 @@ public sealed class OrganizationUnitMembersScreenTests
     public async Task Save_Forbidden_KeepsDirtyAndSetsKey()
     {
         (OrganizationUnitMembersScreen screen, IOrganizationUnitSocketClient units, _, Guid b, _) = Build();
-        _ = units.SetOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Forbidden, 0, 0));
+        _ = units.ChangeOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>()).Returns((OpStatus.Forbidden, 0, 0));
         await screen.LoadAsync();
         screen.Add(b);
 

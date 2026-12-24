@@ -228,23 +228,20 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
     }
 
     /// <inheritdoc />
-    public async Task<OrganizationUnitMutationOutcome> SetUnitMembersAsync(
+    public async Task<OrganizationUnitMutationOutcome> ChangeUnitMembersAsync(
         OrganizationId organizationId,
         MemberId actorId,
         Guid unitId,
-        IReadOnlyList<MemberId> desiredMemberIds,
+        IReadOnlyList<MemberId> addMemberIds,
+        IReadOnlyList<MemberId> removeMemberIds,
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(desiredMemberIds);
+        ArgumentNullException.ThrowIfNull(addMemberIds);
+        ArgumentNullException.ThrowIfNull(removeMemberIds);
 
-        HashSet<Guid> distinct = new(desiredMemberIds.Count);
-        for (int i = 0; i < desiredMemberIds.Count; i++)
-        {
-            _ = distinct.Add(desiredMemberIds[i].Value);
-        }
-
-        Guid[] desired = [.. distinct];
+        Guid[] toAdd = DistinctValues(addMemberIds);
+        Guid[] toRemove = DistinctValues(removeMemberIds);
 
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
@@ -264,14 +261,14 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
                 return OrganizationUnitMutationOutcome.Failed(OpStatus.NotFound);
             }
 
-            if (desired.Length > 0)
+            if (toAdd.Length > 0)
             {
                 using NpgsqlCommand countCmd = new(OrganizationUnitSql.CountAcceptableMembers, db.Connection, db.Transaction);
                 _ = countCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = countCmd.Parameters.Add(UuidArray(desired));
+                _ = countCmd.Parameters.Add(UuidArray(toAdd));
                 _ = countCmd.Parameters.AddWithValue(unitId);
-                int existing = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
-                if (existing != desired.Length)
+                int acceptable = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+                if (acceptable != toAdd.Length)
                 {
                     return OrganizationUnitMutationOutcome.Failed(OpStatus.Invalid);
                 }
@@ -279,10 +276,10 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
 
             int removed;
             {
-                using NpgsqlCommand dropCmd = new(OrganizationUnitSql.DeleteDroppedAssignments, db.Connection, db.Transaction);
+                using NpgsqlCommand dropCmd = new(OrganizationUnitSql.DeleteAssignments, db.Connection, db.Transaction);
                 _ = dropCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = dropCmd.Parameters.AddWithValue(unitId);
-                _ = dropCmd.Parameters.Add(UuidArray(desired));
+                _ = dropCmd.Parameters.Add(UuidArray(toRemove));
                 removed = await CountReturnedAsync(dropCmd, ct).ConfigureAwait(false);
             }
 
@@ -291,10 +288,23 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
                 using NpgsqlCommand addCmd = new(OrganizationUnitSql.InsertAssignments, db.Connection, db.Transaction);
                 _ = addCmd.Parameters.AddWithValue(organizationId.Value);
                 _ = addCmd.Parameters.AddWithValue(unitId);
-                _ = addCmd.Parameters.Add(UuidArray(desired));
+                _ = addCmd.Parameters.Add(UuidArray(toAdd));
                 _ = addCmd.Parameters.AddWithValue(actorId.Value);
                 _ = addCmd.Parameters.AddWithValue(nowUtc);
                 added = await CountReturnedAsync(addCmd, ct).ConfigureAwait(false);
+            }
+
+            // The cap holds for the resulting set, judged here under the unit's row lock; returning rolls everything back.
+            if (added > 0)
+            {
+                using NpgsqlCommand sizeCmd = new(OrganizationUnitSql.CountUnitMembers, db.Connection, db.Transaction);
+                _ = sizeCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = sizeCmd.Parameters.AddWithValue(unitId);
+                int size = Convert.ToInt32(await sizeCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+                if (size > OrganizationUnitRules.MaxAssignedMembers)
+                {
+                    return OrganizationUnitMutationOutcome.Failed(OpStatus.Invalid);
+                }
             }
 
             List<MemberId> roomAdded = [];
@@ -417,6 +427,17 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
             await db.CommitAsync(ct).ConfigureAwait(false);
             return new OrganizationUnitMutationOutcome(OpStatus.Ok, unitId, roomId, 0, 0, [], [], members, 0);
         }
+    }
+
+    private static Guid[] DistinctValues(IReadOnlyList<MemberId> memberIds)
+    {
+        HashSet<Guid> distinct = new(memberIds.Count);
+        for (int i = 0; i < memberIds.Count; i++)
+        {
+            _ = distinct.Add(memberIds[i].Value);
+        }
+
+        return [.. distinct];
     }
 
     private static NpgsqlParameter UuidArray(Guid[] values)

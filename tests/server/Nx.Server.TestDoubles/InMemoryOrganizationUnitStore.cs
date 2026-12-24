@@ -164,10 +164,12 @@ public sealed class InMemoryOrganizationUnitStore : IOrganizationUnitStore
     }
 
     /// <inheritdoc />
-    public async Task<OrganizationUnitMutationOutcome> SetUnitMembersAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, IReadOnlyList<MemberId> desiredMemberIds, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public async Task<OrganizationUnitMutationOutcome> ChangeUnitMembersAsync(OrganizationId organizationId, MemberId actorId, Guid unitId, IReadOnlyList<MemberId> addMemberIds, IReadOnlyList<MemberId> removeMemberIds, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(desiredMemberIds);
-        HashSet<MemberId> desired = [.. desiredMemberIds];
+        ArgumentNullException.ThrowIfNull(addMemberIds);
+        ArgumentNullException.ThrowIfNull(removeMemberIds);
+        HashSet<MemberId> toAssign = [.. addMemberIds];
+        HashSet<MemberId> toUnassign = [.. removeMemberIds];
 
         Unit? unit;
         HashSet<MemberId>? current;
@@ -181,7 +183,7 @@ public sealed class InMemoryOrganizationUnitStore : IOrganizationUnitStore
             current = this._assignments[(organizationId, unitId)];
         }
 
-        foreach (MemberId memberId in desired)
+        foreach (MemberId memberId in toAssign)
         {
             MemberRecord? member = await this._members.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false);
             bool alreadyAssigned;
@@ -194,6 +196,21 @@ public sealed class InMemoryOrganizationUnitStore : IOrganizationUnitStore
             {
                 return OrganizationUnitMutationOutcome.Failed(OpStatus.Invalid);
             }
+        }
+
+        // The set the unit will hold, which the room is then reconciled with.
+        HashSet<MemberId> desired;
+        lock (this._gate)
+        {
+            desired = [.. current];
+        }
+
+        desired.ExceptWith(toUnassign);
+        int sizeWithoutAdded = desired.Count;
+        desired.UnionWith(toAssign);
+        if (desired.Count > sizeWithoutAdded && desired.Count > OrganizationUnitRules.MaxAssignedMembers)
+        {
+            return OrganizationUnitMutationOutcome.Failed(OpStatus.Invalid);
         }
 
         IReadOnlyList<RoomMemberRecord> roomMembers = await this._chat.ListRoomMembersAsync(organizationId, unit.RoomId, ct).ConfigureAwait(false);
