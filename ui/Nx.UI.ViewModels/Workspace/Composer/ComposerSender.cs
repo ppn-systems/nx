@@ -3,12 +3,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Channels;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -17,8 +17,8 @@ using Nx.UI.ViewModels.Workspace.Timeline;
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
 /// <summary>
-/// Sends from the composer: takes the input out, hands it to the session, shows the result in the room's timeline and
-/// gives back what was not stored.
+/// Sends from the composer: takes the input out, shows it in the room's timeline, hands it to the session, puts the
+/// answer on the same row and gives back what was not stored.
 /// </summary>
 internal sealed class ComposerSender
 {
@@ -31,6 +31,9 @@ internal sealed class ComposerSender
     private readonly ComposerDrafts _drafts;
     private readonly Action<Guid, ChatMessageItem> _messageSent;
     private readonly Action _sendCompleted;
+    private readonly LocalizationService _loc;
+    private readonly RoomSendOrder _order = new();
+    private bool _closed;
 
     public ComposerSender(
         MessageComposerViewModel composer,
@@ -40,6 +43,7 @@ internal sealed class ComposerSender
         ActiveRoomViewModel room,
         WorkspacePreferenceState preferences,
         ComposerDrafts drafts,
+        LocalizationService loc,
         Action<Guid, ChatMessageItem> messageSent,
         Action sendCompleted)
     {
@@ -50,22 +54,26 @@ internal sealed class ComposerSender
         _room = room;
         _preferences = preferences;
         _drafts = drafts;
+        _loc = loc;
         _messageSent = messageSent;
         _sendCompleted = sendCompleted;
     }
 
-    /// <summary>Sends what the composer holds (or saves it as an internal note) and clears the draft.</summary>
-    public async Task SendComposerAsync(CancellationToken ct)
+    /// <summary>
+    /// Sends what the composer holds (or saves it as an internal note) and clears the draft. The messages are in the
+    /// conversation, and held on this device, before the first of them leaves.
+    /// </summary>
+    public Task SendComposerAsync()
     {
         if (!_composer.CanSendMessage || !ComposerLimits.BodyFits(_composer.ComposerText, _room.IsOmnichannelRoom, _composer.IsInternalNoteMode))
         {
-            return;
+            return Task.CompletedTask;
         }
 
         ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
         if (room is null || room.IsOverseeReadOnly)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         List<PendingAttachmentItemViewModel> queued = [.. _composer.Attachments.PendingAttachments];
@@ -73,7 +81,7 @@ internal sealed class ComposerSender
         string normalizedBody = VietnameseTextFolder.NormalizeForSend(_composer.ComposerText);
         if (string.IsNullOrEmpty(normalizedBody) && queued.Count == 0)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         if (_preferences.Current.EnableEmojiShortcuts)
@@ -83,7 +91,7 @@ internal sealed class ComposerSender
 
         if (_composer.StopSendWithPlaceholders(normalizedBody))
         {
-            return;
+            return Task.CompletedTask;
         }
 
         Guid clientMsgId = Guid.CreateVersion7();
@@ -92,78 +100,79 @@ internal sealed class ComposerSender
         ComposerMentionTracker.MentionResolution mentions = _composer.Autocomplete.ResolveMentions(normalizedBody);
         IReadOnlyList<ChannelMentionWire> channelMentions = _composer.IsChannelMentionComposerState ? _composer.Autocomplete.ResolveChannelMentions(normalizedBody) : [];
 
-        _composer.ComposerText = string.Empty;
-        _composer.Attachments.ClearPendingAttachment();
-        _composer.ActiveQuoteReply = null;
-        _composer.Panels.CloseAll();
-        _composer.Autocomplete.Clear();
-        _drafts.Discard(room.RoomId);
-
-        int forgetCount = _drafts.ForgetCount(room.RoomId);
+        List<OutgoingMessage> messages = [];
         if (queued.Count == 0)
         {
-            OutgoingMessage message = new(room.RoomId, clientMsgId, normalizedBody)
+            messages.Add(new OutgoingMessage(room.RoomId, clientMsgId, normalizedBody)
             {
                 Quote = quote,
                 IsInternalNote = isNote,
                 MentionIds = mentions.MemberIds,
                 MentionAll = mentions.MentionAll,
                 ChannelMentions = channelMentions,
-            };
-            ChatMessageItem sent = await message.SendAsync(_session, _time, ct).ConfigureAwait(true);
-            if (!isNote && this.TryRestoreLateReply(room.RoomId, sent, typed, quote, []))
-            {
-                return;
-            }
-
-            // The notice belongs to the refusing room: another one may be open by now.
-            if (sent.DeliveryState == MessageDeliveryState.Failed && !sent.IsRefusalTransient && room.IsStranger && _room.ActiveRoomId == room.RoomId)
-            {
-                _room.MarkStrangerMessageBlocked();
-            }
-
-            _ = this.Show(message, sent, forgetCount);
+            });
         }
-        else
+
+        for (int i = 0; i < queued.Count; i++)
         {
-            // Once one is held on this device, the following ones are held unsent too, so that they stay in order.
-            bool held = false;
-            MessageFailureReason heldReason = default;
-            for (int i = 0; i < queued.Count; i++)
+            PendingAttachmentItemViewModel item = queued[i];
+            Guid itemClientId = i == 0 ? clientMsgId : Guid.CreateVersion7();
+            string itemBody = i == 0 ? normalizedBody : string.Empty;
+            messages.Add(new OutgoingMessage(room.RoomId, itemClientId, item.File is null && itemBody.Length == 0 ? item.FileName : itemBody)
             {
-                PendingAttachmentItemViewModel item = queued[i];
-                Guid itemClientId = i == 0 ? clientMsgId : Guid.CreateVersion7();
-                string itemBody = i == 0 ? normalizedBody : string.Empty;
-                OutgoingMessage message = new(room.RoomId, itemClientId, item.File is null && itemBody.Length == 0 ? item.FileName : itemBody)
-                {
-                    Quote = i == 0 ? quote : null,
-                    IsInternalNote = isNote,
-                    MentionIds = i == 0 ? mentions.MemberIds : [],
-                    MentionAll = i == 0 && mentions.MentionAll,
-                    File = item.File,
-                    Preview = item.Preview,
-                };
-
-                ChatMessageItem sent = held
-                    ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = heldReason }
-                    : await message.SendAsync(_session, _time, ct).ConfigureAwait(true);
-
-                if (!held && !isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.GetRange(i, queued.Count - i)))
-                {
-                    return;
-                }
-
-                // The files held behind one refused for a full organization say why, as that one does.
-                if (sent.FailureReason == MessageFailureReason.StorageFull)
-                {
-                    heldReason = sent.FailureReason;
-                }
-
-                held = this.Show(message, sent, forgetCount) || held;
-            }
+                Quote = i == 0 ? quote : null,
+                IsInternalNote = isNote,
+                MentionIds = i == 0 ? mentions.MemberIds : [],
+                MentionAll = i == 0 && mentions.MentionAll,
+                File = item.File,
+                Preview = item.Preview,
+            });
         }
 
+        _composer.ComposerText = string.Empty;
+        _composer.Attachments.ClearPendingAttachment();
+        _composer.ActiveQuoteReply = null;
+        _composer.Panels.CloseAll();
+        _composer.Autocomplete.Clear();
+
+        int forgetCount = _drafts.ForgetCount(room.RoomId);
+        for (int i = 0; i < messages.Count; i++)
+        {
+            this.ShowSending(messages[i]);
+        }
+
+        // After the messages are held: the store writes in this order, so the text is on disk at every moment.
+        _drafts.Discard(room.RoomId);
         _sendCompleted();
+
+        return _order.RunAsync(room.RoomId, async held =>
+        {
+            for (int i = 0; i < messages.Count && !_closed; i++)
+            {
+                OutgoingMessage message = messages[i];
+
+                // Once one is held on this device, the following ones are held unsent too, so that they stay in order.
+                ChatMessageItem sent = held is { } reason
+                    ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = reason }
+                    : await message.SendAsync(_session, _time).ConfigureAwait(true);
+
+                if (!_closed && held is null && !isNote && this.TryRestoreLateReply(room.RoomId, sent, i == 0 ? typed : string.Empty, message.Quote, queued.Count == 0 ? [] : queued.GetRange(i, queued.Count - i)))
+                {
+                    this.Withdraw(room, messages.GetRange(i, messages.Count - i), sent);
+                    break;
+                }
+
+                // The notice belongs to the refusing room: another one may be open by now.
+                if (queued.Count == 0 && sent.DeliveryState == MessageDeliveryState.Failed && !sent.IsRefusalTransient && room.IsStranger && _room.ActiveRoomId == room.RoomId)
+                {
+                    _room.MarkStrangerMessageBlocked();
+                }
+
+                held = this.Settle(message, sent, forgetCount, held);
+            }
+
+            return held;
+        });
     }
 
     /// <summary>Sends a body that did not come from the text box into the open room; the input stays as it is.</summary>
@@ -183,15 +192,33 @@ internal sealed class ComposerSender
 
         OutgoingMessage message = new(room.RoomId, Guid.CreateVersion7(), body.Trim()) { IsInternalNote = isNote };
         int forgetCount = _drafts.ForgetCount(room.RoomId);
-        ChatMessageItem sent = await message.SendAsync(_session, _time).ConfigureAwait(true);
-        _ = this.Show(message, sent, forgetCount);
+        this.ShowSending(message);
         if (_room.ActiveRoomId == roomId)
         {
             _sendCompleted();
         }
 
+        await _order.RunAsync(room.RoomId, async held =>
+        {
+            if (_closed)
+            {
+                return held;
+            }
+
+            ChatMessageItem sent = held is { } reason
+                ? message.Unsent(_session, _time, MessageDeliveryState.Failed) with { IsRefusalTransient = true, FailureReason = reason }
+                : await message.SendAsync(_session, _time).ConfigureAwait(true);
+            return this.Settle(message, sent, forgetCount, held);
+        }).ConfigureAwait(true);
+
         return true;
     }
+
+    /// <summary>
+    /// The workspace closes (sign-out, another server): nothing more is sent. What has no answer stays held on this
+    /// device and comes back as not confirmed.
+    /// </summary>
+    public void Close() => _closed = true;
 
     /// <summary>
     /// Makes a poll in an internal room the member may post in. A request that got no answer is
@@ -231,23 +258,92 @@ internal sealed class ComposerSender
             || (customer && !isNote && (room.IsExternalSendUnavailable || room.IsReplyWindowClosed(_time.GetUtcNow())));
     }
 
-    // Puts the result of a send into its room's timeline. True when the message is now held on this device.
-    private bool Show(OutgoingMessage message, ChatMessageItem result, int forgetCount)
+    // The row of a message before its answer, held on this device from here on.
+    private void ShowSending(OutgoingMessage message)
     {
+        if (_cache.Settle(message, message.Unsent(_session, _time, MessageDeliveryState.Sending)) is { } row)
+        {
+            _messageSent(message.RoomId, row);
+        }
+    }
+
+    // Puts the answer of a send into its room's timeline. Says why the following messages of that room are held, or
+    // null when they are not.
+    private MessageFailureReason? Settle(OutgoingMessage message, ChatMessageItem result, int forgetCount, MessageFailureReason? held)
+    {
+        if (_closed)
+        {
+            // Only the copy of a stored message goes; no screen is left to tell.
+            if (result.DeliveryState == MessageDeliveryState.Sent)
+            {
+                try
+                {
+                    _ = _cache.Settle(message, result);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // The store is closed already: the copy stays and comes back as not confirmed.
+                }
+            }
+
+            return held;
+        }
+
         // A room the member left or deleted meanwhile keeps nothing.
         if (_drafts.ForgetCount(message.RoomId) != forgetCount)
         {
-            return false;
+            return held;
         }
 
-        ChatMessageItem? row = _cache.Settle(message, result);
-        if (row is null)
+        if (_cache.Settle(message, result) is not { } row)
         {
-            return false;
+            this.AddSentPicture(message, result);
+            return held;
         }
 
         _messageSent(message.RoomId, row);
-        return row.IsKept;
+
+        // The files held behind one refused for a full organization say why, as that one does.
+        MessageFailureReason reason = result.FailureReason == MessageFailureReason.StorageFull ? result.FailureReason : held ?? MessageFailureReason.None;
+        return row.IsKept ? reason : held;
+    }
+
+    // The server's row came before the answer: only the picture this device has just sent is added to it, so that
+    // it is not fetched.
+    private void AddSentPicture(OutgoingMessage message, ChatMessageItem result)
+    {
+        if (result.Attachment is { ImageBytes: { } bytes } sent
+            && _cache.TryGetRoomMessages(message.RoomId, out List<ChatMessageItem>? rows)
+            && rows!.Find(m => !m.IsKept && m.ClientMessageId == message.ClientMessageId) is { Attachment: { ImageBytes: null } held } row)
+        {
+            _messageSent(message.RoomId, row with { Attachment = held with { ImageBytes = bytes, ImageWidth = sent.ImageWidth, ImageHeight = sent.ImageHeight } });
+        }
+    }
+
+    // Takes out the rows of messages that stored nothing and are back in the composer, with their copies on this
+    // device. The list shows again what it showed before them.
+    private void Withdraw(ConversationRoomItem before, List<OutgoingMessage> messages, ChatMessageItem refusal)
+    {
+        for (int i = 0; i < messages.Count; i++)
+        {
+            _ = _cache.RemoveMessageLocal(before.RoomId, messages[i].ClientMessageId, _loc);
+        }
+
+        if (_cache.FindRoom(before.RoomId) is { } now && now.LastSeq == before.LastSeq && !_cache.HasKept(before.RoomId))
+        {
+            _cache.UpdateRoom(now with
+            {
+                LastMessageSeq = before.LastMessageSeq,
+                LastMessageExpiresAtUtc = before.LastMessageExpiresAtUtc,
+                LastMessageSenderId = before.LastMessageSenderId,
+                IsLastMessageSenderErased = before.IsLastMessageSenderErased,
+                LastMessageSenderPrefix = before.LastMessageSenderPrefix,
+                LastMessagePreview = before.LastMessagePreview,
+                LastActivityAtUtc = before.LastActivityAtUtc,
+            });
+        }
+
+        _messageSent(before.RoomId, refusal with { IsWithdrawn = true });
     }
 
     // A reply refused as too late was never stored, so what the agent wrote goes back into the composer instead of the
