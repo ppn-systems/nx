@@ -18,6 +18,9 @@ public enum ConversationListEmptyState
     /// <summary>A filter, tab or label hides every conversation.</summary>
     NothingMatches,
 
+    /// <summary>The only conversations of the section are hidden ones.</summary>
+    AllHidden,
+
     /// <summary>Internal chat has no conversation.</summary>
     NoChats,
 

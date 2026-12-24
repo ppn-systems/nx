@@ -42,6 +42,9 @@ internal sealed class ChannelAccountRegistry
     /// <summary>Whether the server has listed the accounts and none is connected; a disabled account is not.</summary>
     public bool HasNone => _listed && _accounts.Values.All(static a => a.State == ChannelAccountState.Disabled);
 
+    /// <summary>Forgets that the server has listed the accounts: what it said before the member's rights changed.</summary>
+    internal void ForgetListed() => _listed = false;
+
     /// <summary>Returns the current notices without a server call.</summary>
     public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync()
         => Task.FromResult(this.BuildNotices());

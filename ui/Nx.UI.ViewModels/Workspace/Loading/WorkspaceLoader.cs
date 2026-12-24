@@ -149,7 +149,15 @@ internal sealed class WorkspaceLoader
         (bool Chats, bool Inbox) answered = (false, false);
         try
         {
-            answered = await this.LoadFromServerAsync(renderedFromCache, ct).ConfigureAwait(true);
+            (bool applied, ConversationRoomItem? openBefore) = await _roomList.ReloadAsync(ct).ConfigureAwait(true);
+            if (!applied)
+            {
+                // The connection dropped or the workspace closed; the resync after a reconnect loads everything.
+                return;
+            }
+
+            answered = this.Answered();
+            await this.ShowServerWorkspaceAsync(renderedFromCache, openBefore, ct).ConfigureAwait(true);
         }
         finally
         {
@@ -161,17 +169,9 @@ internal sealed class WorkspaceLoader
     private (bool Chats, bool Inbox) Answered()
         => (_isOnline() && !_session.LastRoomListLoadFailed, _isOnline() && !_session.LastConversationListLoadFailed);
 
-    private async Task<(bool Chats, bool Inbox)> LoadFromServerAsync(bool renderedFromCache, CancellationToken ct)
+    // Everything that follows the room list the server's load put in the cache.
+    private async Task ShowServerWorkspaceAsync(bool renderedFromCache, ConversationRoomItem? openBefore, CancellationToken ct)
     {
-        (bool applied, ConversationRoomItem? openBefore) = await _roomList.ReloadAsync(ct).ConfigureAwait(true);
-        if (!applied)
-        {
-            // The connection dropped or the workspace closed; the resync after a reconnect loads everything.
-            return (false, false);
-        }
-
-        (bool Chats, bool Inbox) answered = this.Answered();
-
         LoadQuickRepliesResult repliesResult = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
         IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
         if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
@@ -226,7 +226,6 @@ internal sealed class WorkspaceLoader
         }
 
         _opener.MarkFirstLoadDone();
-        return answered;
     }
 
     // The "try again" of the empty list: a failure stays on the list, which already says it.
@@ -245,23 +244,33 @@ internal sealed class WorkspaceLoader
     /// <summary>The right to read customer conversations is back: the list and what its pane needs, loaded once.</summary>
     public async Task LoadCustomerConversationsAsync()
     {
-        (bool applied, _) = await _roomList.ReloadAsync(CancellationToken.None).ConfigureAwait(true);
-        if (!applied)
+        _list.BeginInboxReload();
+        bool answered = false;
+        try
         {
-            return;
-        }
+            (bool applied, _) = await _roomList.ReloadAsync(CancellationToken.None).ConfigureAwait(true);
+            if (!applied)
+            {
+                return;
+            }
 
-        LoadQuickRepliesResult replies = await _session.LoadQuickRepliesAsync().ConfigureAwait(true);
-        IReadOnlyList<ConversationLabelItem> labels = await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
-        if (_roomList.IsDisposed)
+            answered = this.Answered().Inbox;
+            LoadQuickRepliesResult replies = await _session.LoadQuickRepliesAsync().ConfigureAwait(true);
+            IReadOnlyList<ConversationLabelItem> labels = await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
+            if (_roomList.IsDisposed)
+            {
+                return;
+            }
+
+            _cache.ReplaceQuickReplies(replies?.Templates ?? []);
+            _composer.ShowQuickReplies(replies?.Templates ?? []);
+            // Applying the labels also redraws the conversation list.
+            _list.OmnichannelLabels.ApplyLabels(labels);
+        }
+        finally
         {
-            return;
+            _list.EndInboxLoad(answered);
         }
-
-        _cache.ReplaceQuickReplies(replies?.Templates ?? []);
-        _composer.ShowQuickReplies(replies?.Templates ?? []);
-        // Applying the labels also redraws the conversation list.
-        _list.OmnichannelLabels.ApplyLabels(labels);
     }
 
     /// <summary>The server says the contacts changed: the rooms, the contacts and the stranger setting are read again.</summary>
@@ -274,11 +283,8 @@ internal sealed class WorkspaceLoader
         }
 
         await _contacts.RefreshAsync().ConfigureAwait(true);
-        if (applied)
-        {
-            (bool chats, bool inbox) = this.Answered();
-            _list.EndFirstLoad(chats, inbox);
-        }
+        (bool chats, bool inbox) = applied ? this.Answered() : (false, false);
+        _list.EndFirstLoad(chats, inbox);
 
         await _loadStrangerSetting().ConfigureAwait(true);
     }

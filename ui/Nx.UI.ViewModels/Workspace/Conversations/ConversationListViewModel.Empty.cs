@@ -5,6 +5,7 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
@@ -17,6 +18,7 @@ public sealed partial class ConversationListViewModel
     [NotifyPropertyChangedFor(nameof(IsFirstLoadRunning))]
     [NotifyPropertyChangedFor(nameof(HasFirstLoadFailed))]
     [NotifyPropertyChangedFor(nameof(IsEverythingFiltered))]
+    [NotifyPropertyChangedFor(nameof(IsEverythingHidden))]
     [NotifyPropertyChangedFor(nameof(HasNoChats))]
     [NotifyPropertyChangedFor(nameof(HasNoCustomerMessages))]
     public partial ConversationListEmptyState EmptyState { get; private set; }
@@ -33,6 +35,9 @@ public sealed partial class ConversationListViewModel
     /// <summary>True when <see cref="EmptyState"/> is <see cref="ConversationListEmptyState.NothingMatches"/>.</summary>
     public bool IsEverythingFiltered => this.EmptyState == ConversationListEmptyState.NothingMatches;
 
+    /// <summary>True when <see cref="EmptyState"/> is <see cref="ConversationListEmptyState.AllHidden"/>.</summary>
+    public bool IsEverythingHidden => this.EmptyState == ConversationListEmptyState.AllHidden;
+
     /// <summary>True when <see cref="EmptyState"/> is <see cref="ConversationListEmptyState.NoChats"/>.</summary>
     public bool HasNoChats => this.EmptyState == ConversationListEmptyState.NoChats;
 
@@ -46,7 +51,7 @@ public sealed partial class ConversationListViewModel
     private FirstLoadState _chatLoad;
     private FirstLoadState _inboxLoad;
 
-    // A list the server has answered for stays answered, whatever a later load gets.
+    // A list the server has answered for keeps that answer while it is loaded again.
     internal void BeginFirstLoad()
     {
         _chatLoad = _chatLoad == FirstLoadState.Answered ? _chatLoad : FirstLoadState.Running;
@@ -56,8 +61,20 @@ public sealed partial class ConversationListViewModel
 
     internal void EndFirstLoad(bool chatsAnswered, bool inboxAnswered)
     {
-        _chatLoad = chatsAnswered || _chatLoad == FirstLoadState.Answered ? FirstLoadState.Answered : FirstLoadState.Failed;
-        _inboxLoad = inboxAnswered || _inboxLoad == FirstLoadState.Answered ? FirstLoadState.Answered : FirstLoadState.Failed;
+        _chatLoad = chatsAnswered ? FirstLoadState.Answered : FirstLoadState.Failed;
+        this.EndInboxLoad(inboxAnswered);
+    }
+
+    // The right to read customer conversations is back: what the inbox was told before is no longer known.
+    internal void BeginInboxReload()
+    {
+        _inboxLoad = FirstLoadState.Running;
+        this.RefreshEmptyState();
+    }
+
+    internal void EndInboxLoad(bool answered)
+    {
+        _inboxLoad = answered ? FirstLoadState.Answered : FirstLoadState.Failed;
         this.RefreshEmptyState();
     }
 
@@ -78,9 +95,21 @@ public sealed partial class ConversationListViewModel
             return ConversationListEmptyState.None;
         }
 
-        if (this.HasRoomsInSection())
+        if (_navigation.ActiveSection == WorkspaceSection.Omnichannel
+            && _session is ICustomerAccessWorkspaceSession { IsCustomerAccessWithheld: true })
         {
-            return this.IsFiltering() ? ConversationListEmptyState.NothingMatches : ConversationListEmptyState.None;
+            return ConversationListEmptyState.None;
+        }
+
+        (bool any, bool allHidden) = this.RoomsInSection();
+        if (any)
+        {
+            if (this.IsFiltering())
+            {
+                return ConversationListEmptyState.NothingMatches;
+            }
+
+            return allHidden ? ConversationListEmptyState.AllHidden : ConversationListEmptyState.None;
         }
 
         FirstLoadState load = _navigation.ActiveSection == WorkspaceSection.Omnichannel ? _inboxLoad : _chatLoad;
@@ -99,18 +128,26 @@ public sealed partial class ConversationListViewModel
             : ConversationListEmptyState.None;
     }
 
-    private bool HasRoomsInSection()
+    private (bool Any, bool AllHidden) RoomsInSection()
     {
+        bool any = false;
         for (int i = 0; i < _cache.Rooms.Count; i++)
         {
             ConversationRoomItem room = _cache.Rooms[i];
-            if (room.Section == _navigation.ActiveSection && (!room.IsHidden || this.ShowHiddenConversations))
+            if (room.Section != _navigation.ActiveSection)
             {
-                return true;
+                continue;
             }
+
+            if (!room.IsHidden)
+            {
+                return (true, false);
+            }
+
+            any = true;
         }
 
-        return false;
+        return (any, any);
     }
 
     private bool IsFiltering()

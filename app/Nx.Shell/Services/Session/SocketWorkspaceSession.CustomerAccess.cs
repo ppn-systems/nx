@@ -55,6 +55,8 @@ public sealed partial class SocketWorkspaceSession : ICustomerAccessWorkspaceSes
                 _store.Restore();
                 _channelRoomStore.Open();
             }
+
+            _channelAccounts.ForgetListed();
         }
 
         this.CustomerAccessChanged?.Invoke(withheld);

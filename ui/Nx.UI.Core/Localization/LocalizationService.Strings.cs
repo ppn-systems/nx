@@ -2314,6 +2314,9 @@ public sealed partial class LocalizationService
     /// <summary>Takes the filter away.</summary>
     public string ConversationListClearFilter => this.Get(nameof(this.ConversationListClearFilter));
 
+    /// <summary>The only conversations of the section are hidden ones.</summary>
+    public string ConversationListAllHidden => this.Get(nameof(this.ConversationListAllHidden));
+
     /// <summary>Internal chat has no conversation.</summary>
     public string ConversationListNoChats => this.Get(nameof(this.ConversationListNoChats));
 

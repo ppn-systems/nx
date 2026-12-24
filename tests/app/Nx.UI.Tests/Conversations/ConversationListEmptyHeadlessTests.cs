@@ -36,6 +36,8 @@ public sealed class ConversationListEmptyHeadlessTests
         "EmptyListRetryButton",
         "EmptyListNothingMatches",
         "EmptyListClearFilterButton",
+        "EmptyListAllHidden",
+        "EmptyListShowHiddenButton",
         "EmptyListNoChats",
         "EmptyListStartChatButton",
         "EmptyListBrowseGroupsButton",
@@ -90,6 +92,24 @@ public sealed class ConversationListEmptyHeadlessTests
             AssertShows(view, "EmptyListNothingMatches", "EmptyListClearFilterButton");
 
             Press(view, "EmptyListClearFilterButton", "Xóa bộ lọc");
+
+            AssertShows(view);
+            _ = Assert.Single(vm.ConversationList.Conversations);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task OnlyHiddenConversations_OfferToShowThem(bool compact)
+        => RunAsync(compact, new EmptyListSession(Browse), async (server, vm, view) =>
+        {
+            server.Served(EmptyListSession.Chat() with { IsHidden = true });
+            await vm.InitializeAsync().ConfigureAwait(true);
+
+            AssertShows(view, "EmptyListAllHidden", "EmptyListShowHiddenButton");
+            Assert.Equal("Tất cả hội thoại đang bị ẩn.", Part<TextBlock>(view, "EmptyListAllHidden").Text);
+
+            Press(view, "EmptyListShowHiddenButton", vm.L.ShowHiddenConversationsMenu);
 
             AssertShows(view);
             _ = Assert.Single(vm.ConversationList.Conversations);

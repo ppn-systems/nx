@@ -164,6 +164,98 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         }).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task EmptyList_TheRightTakenAndGivenBack_TheInboxSaysOnlyWhatItAskedSince()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<string[]> rights = CaptureMemberPermissionsPush(socket);
+        ArrangeNoRooms(socket);
+        ArrangeAccounts(socket, false);
+
+        await InWorkspaceAsync(socket, async vm =>
+        {
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            Assert.True(vm.ConversationList.IsChannelAccountMissing);
+
+            rights([]);
+            Assert.Equal(State.None, vm.ConversationList.EmptyState);
+
+            // Given back, and the server has not answered yet.
+            TaskCompletionSource<SyncConversationsOutcome> held = new();
+            _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(held.Task);
+            rights([OmnichannelPermissions.Read]);
+            Assert.Equal(State.Loading, vm.ConversationList.EmptyState);
+            Assert.False(vm.ConversationList.IsChannelAccountMissing);
+
+            held.SetResult(new SyncConversationsOutcome(OpStatus.Unavailable, []));
+            await WaitUntilAsync(() => vm.ConversationList.EmptyState == State.LoadFailed).ConfigureAwait(true);
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
+            Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+            // Taken and given back again: answered, and this time without a list of accounts.
+            _ = socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+                .Returns(new ListChannelAccountsOutcome(OpStatus.Unavailable, [], false));
+            ArrangeChannelRooms(socket);
+            rights([]);
+            rights([OmnichannelPermissions.Read]);
+
+            await WaitUntilAsync(() => vm.ConversationList.EmptyState == State.NoCustomerMessages).ConfigureAwait(true);
+            Assert.False(vm.ConversationList.IsChannelAccountMissing);
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmptyList_FailedAtStartThenTakenAndGivenBack_SaysWhatTheNewLoadGot(bool throws)
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<string[]> rights = CaptureMemberPermissionsPush(socket);
+        ArrangeNoRooms(socket);
+        _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationsOutcome(OpStatus.Unavailable, []));
+
+        await InWorkspaceAsync(socket, async vm =>
+        {
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            Assert.Equal(State.LoadFailed, vm.ConversationList.EmptyState);
+            rights([]);
+
+            // What may not be read has not failed to load.
+            Assert.Equal(State.None, vm.ConversationList.EmptyState);
+
+            ArrangeChannelRooms(socket);
+            if (throws)
+            {
+                // The list answered; what was asked for after it did not.
+                _ = socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>())
+                    .Returns(_ => Task.FromException<ListQuickRepliesOutcome>(new TimeoutException()));
+            }
+
+            rights([OmnichannelPermissions.Read]);
+
+            await WaitUntilAsync(() => vm.ConversationList.EmptyState == State.NoCustomerMessages).ConfigureAwait(true);
+        }).ConfigureAwait(true);
+    }
+
+    private static Action<string[]> CaptureMemberPermissionsPush(ISocketSession socket)
+    {
+        Action<string[]>? push = null;
+        _ = socket.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(handler => push = handler))
+            .Returns(Substitute.For<IDisposable>());
+        return nodes => push!(nodes);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
+        while (!condition())
+        {
+            await Task.Delay(10, limit.Token).ConfigureAwait(true);
+        }
+    }
+
     private static void ArrangeNoRooms(ISocketSession socket)
     {
         _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(OpStatus.Ok, []));

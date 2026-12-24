@@ -176,7 +176,7 @@ public sealed class ConversationListEmptyStateTests
     }
 
     [Fact]
-    public async Task AnAnswer_IsNotTakenBackByALaterLoadThatFails()
+    public async Task ALaterLoadThatFails_TakesTheAnswerBack_OnlyOnceItHasEnded()
     {
         await using WorkspaceViewModel vm = _server.Create();
         await vm.InitializeAsync().ConfigureAwait(true);
@@ -191,7 +191,9 @@ public sealed class ConversationListEmptyStateTests
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => vm.InitializeAsync()).ConfigureAwait(true);
 
-        Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
+        Assert.Equal(State.LoadFailed, vm.ConversationList.EmptyState);
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+        Assert.Equal(State.LoadFailed, vm.ConversationList.EmptyState);
     }
 
     [Fact]
@@ -273,15 +275,73 @@ public sealed class ConversationListEmptyStateTests
     }
 
     [Fact]
-    public async Task OnlyHiddenConversations_AreNoConversations()
+    public async Task OnlyHiddenConversations_AreSaidToBeHidden_AndShowingThemListsThem()
     {
-        WorkspaceViewModel vm = await this.LoadAsync(EmptyListSession.Chat() with { IsHidden = true }).ConfigureAwait(true);
+        WorkspaceViewModel vm = await this.LoadAsync(EmptyListSession.Chat() with { IsHidden = true }, EmptyListSession.Chat("kênh hai", 2) with { IsHidden = true }).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
+        Assert.Equal(State.AllHidden, vm.ConversationList.EmptyState);
+
+        // With a filter on, the filter is what is said; clearing it leads back.
+        vm.ConversationList.FilterTabs.Single(t => t.Kind == ConversationFilterKind.Unread).SelectCommand.Execute(null);
+        Assert.Equal(State.NothingMatches, vm.ConversationList.EmptyState);
+        vm.ConversationList.ClearListFiltersCommand.Execute(null);
+        Assert.Equal(State.AllHidden, vm.ConversationList.EmptyState);
+
+        vm.ConversationList.ToggleShowHiddenConversationsCommand.Execute(null);
+
+        Assert.Equal(State.None, vm.ConversationList.EmptyState);
+        Assert.Equal(2, vm.ConversationList.Conversations.Count);
+    }
+
+    [Fact]
+    public async Task AStrangerWhoIsNotHidden_IsNotAHiddenConversation()
+    {
+        ConversationRoomItem stranger = EmptyListSession.Chat("Người lạ", 3) with { Kind = ConversationKind.Direct, IsStranger = true };
+        WorkspaceViewModel vm = await this.LoadAsync(EmptyListSession.Chat() with { IsHidden = true }, stranger).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+
+        // The stranger has its own row above the empty list.
+        Assert.Equal(State.None, vm.ConversationList.EmptyState);
+    }
+
+    [Fact]
+    public async Task APushedListThatTheConnectionDropped_IsNotAnAnswer()
+    {
+        await using WorkspaceViewModel vm = _server.Create();
+        await vm.InitializeAsync().ConfigureAwait(true);
+        _ = _server.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(static async call =>
+        {
+            await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()).ConfigureAwait(false);
+            return [];
+        });
+        _server.Session.ContactsChanged += Raise.Event<Action>();
         Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
 
-        vm.ConversationList.ShowHiddenConversations = true;
-        Assert.Equal(State.None, vm.ConversationList.EmptyState);
+        _server.Connect(WorkspaceConnectionState.Reconnecting);
+
+        await WaitUntilAsync(() => vm.ConversationList.EmptyState == State.LoadFailed).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ALaterStepThatFails_LeavesTheAnswerTheListGave()
+    {
+        _ = _server.Session.LoadLabelsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException<IReadOnlyList<ConversationLabelItem>>(new InvalidOperationException("no labels")));
+        await using WorkspaceViewModel vm = _server.Create();
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => vm.InitializeAsync()).ConfigureAwait(true);
+
+        Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
+        while (!condition())
+        {
+            await Task.Delay(10, limit.Token).ConfigureAwait(true);
+        }
     }
 
     [Fact]

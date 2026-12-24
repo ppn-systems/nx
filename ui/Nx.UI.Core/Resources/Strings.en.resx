@@ -2946,6 +2946,9 @@
   <data name="ConversationListClearFilter" xml:space="preserve">
     <value>Clear filter</value>
   </data>
+  <data name="ConversationListAllHidden" xml:space="preserve">
+    <value>All conversations are hidden.</value>
+  </data>
   <data name="ConversationListNoChats" xml:space="preserve">
     <value>You have no conversations yet.</value>
   </data>
