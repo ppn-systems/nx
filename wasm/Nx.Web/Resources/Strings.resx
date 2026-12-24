@@ -801,6 +801,7 @@
   <data name="Dsr_Col_Expires" xml:space="preserve"><value>Hết hạn tải</value></data>
   <data name="Dsr_Empty" xml:space="preserve"><value>Chưa có yêu cầu nào.</value></data>
   <data name="Dsr_Subject_Contact" xml:space="preserve"><value>Khách hàng</value></data>
+  <data name="Dsr_Subject_NameUnavailable" xml:space="preserve"><value>Chưa xem được tên</value></data>
   <data name="Dsr_Kind_Export" xml:space="preserve"><value>Xuất dữ liệu</value></data>
   <data name="Dsr_Kind_MemberErasure" xml:space="preserve"><value>Xóa dữ liệu cá nhân của thành viên</value></data>
   <data name="Dsr_Kind_ContactErasure" xml:space="preserve"><value>Xóa dữ liệu cá nhân của khách hàng</value></data>

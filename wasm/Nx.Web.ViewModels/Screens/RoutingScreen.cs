@@ -139,6 +139,19 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Gets the editable pool, in order.</summary>
     public IList<RoutingAgentRow> Agents => _agents;
 
+    /// <summary>Gets a value indicating whether a field or the pool differs from what was loaded or saved.</summary>
+    public bool IsChanged
+        => this.Loaded is { } loaded
+            && (this.Mode != loaded.Mode
+                || this.OnlinePolicy != loaded.OnlinePolicy
+                || this.ShuffleEachCycle != loaded.ShuffleEachCycle
+                || this.AutoAssignFirstReplier != loaded.AutoAssignFirstReplier
+                || this.KeepReturningCustomerAgent != loaded.KeepReturningCustomerAgent
+                || this.MaxUnrepliedPerAgent != loaded.MaxUnrepliedPerAgent
+                || this.ApplyNewWeightsNow
+                || !_agents.Select(static a => (a.MemberId, a.Weight))
+                    .SequenceEqual(loaded.Agents.OrderBy(static a => a.SortOrder).Select(static a => (a.MemberId, a.Weight))));
+
     /// <summary>Gets a value indicating whether a cycle-based mode has an empty pool.</summary>
     public bool ShowEmptyPoolWarning => this.Loaded is not null && _agents.Count == 0 && this.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
 

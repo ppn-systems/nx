@@ -242,7 +242,7 @@ else if (_screen is not null)
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("routing", _screen?.IsBusy == true);
+        => await Updates.SetBusyAsync("routing", _screen is { IsBusy: true } or { IsChanged: true });
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 

@@ -131,7 +131,17 @@ else
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("storage", _screen.IsBusy);
+        => await Updates.SetBusyAsync("storage", _screen.IsBusy || _screen.IsLimitEdited);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _ = Updates.SetBusyAsync("storage", false);
+        }
+
+        base.Dispose(disposing);
+    }
 
     private async Task SaveAsync()
     {
