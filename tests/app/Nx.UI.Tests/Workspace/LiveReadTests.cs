@@ -655,6 +655,112 @@ public sealed class LiveReadTests
         }
     }
 
+    public enum Removal
+    {
+        RemovedByPush,
+        LeftByThisDevice,
+        MissingFromAList,
+        CustomerConversationGone,
+    }
+
+    [Theory]
+    [InlineData(Removal.RemovedByPush, false)]
+    [InlineData(Removal.RemovedByPush, true)]
+    [InlineData(Removal.LeftByThisDevice, true)]
+    [InlineData(Removal.MissingFromAList, true)]
+    [InlineData(Removal.CustomerConversationGone, false)]
+    public async Task ARoomThatIsBackWithNothingNewAfterARefusal_IsMarkedWhenOpened(Removal removal, bool open)
+    {
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        ConversationRoomItem other = Room(s_other) with { LastSeq = 5, UnreadCount = 3 };
+        NotifyLevelWorkspaceHarness h = new([Room(s_room), other], session: session);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+            LoadBrings(h, s_other, Task.FromResult(Rows(1, 5)));
+            Answer(h, OpStatus.Forbidden);
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            Answer(h, OpStatus.Ok);
+            if (!open)
+            {
+                await h.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+            }
+
+            ListReports(h, Room(s_room));
+            if (removal is Removal.RemovedByPush or Removal.LeftByThisDevice)
+            {
+                h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, removal == Removal.LeftByThisDevice);
+            }
+            else if (removal == Removal.CustomerConversationGone)
+            {
+                h.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_other);
+            }
+            else
+            {
+                Reconnect(h);
+            }
+
+            Assert.DoesNotContain(h.Vm.ConversationList.Conversations, c => c.RoomId == s_other);
+            h.Time.Advance(s_interval);
+            ListReports(h, Room(s_room), other);
+            Reconnect(h);
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+
+            Assert.Equal([(s_other, 5L), (s_other, 5L)], Marks(h));
+        }
+    }
+
+    [Fact]
+    public async Task ARefusalThatAnswersAfterTheRoomWasRemovedAndCameBack_DoesNotHoldItsMarkBack()
+    {
+        ConversationRoomItem other = Room(s_other) with { LastSeq = 5, UnreadCount = 3 };
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        NotifyLevelWorkspaceHarness h = new([Room(s_room), other], session: session);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+            LoadBrings(h, s_other, Task.FromResult(Rows(1, 5)));
+            TaskCompletionSource<OpStatus> reply = new();
+            _ = h.Session.MarkReadAsync(s_other, 5, Arg.Any<CancellationToken>()).Returns(reply.Task);
+            // Ends only with the reply.
+            Task opening = h.Vm.SelectRoomAsync(s_other);
+
+            h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, false);
+            h.Time.Advance(s_interval);
+            ListReports(h, Room(s_room), other);
+            Reconnect(h);
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            Answer(h, OpStatus.Ok);
+            Assert.Equal([(s_other, 5L)], Marks(h));
+
+            reply.SetResult(OpStatus.Forbidden);
+            await opening.ConfigureAwait(true);
+
+            Assert.Equal([(s_other, 5L), (s_other, 5L)], Marks(h));
+        }
+    }
+
+    [Fact]
+    public async Task APositionStillOwedForARemovedRoom_IsNotSent()
+    {
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        NotifyLevelWorkspaceHarness h = new([Room(s_room), Room(s_other) with { LastSeq = 5, UnreadCount = 3 }], session: session);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+            LoadBrings(h, s_other, Task.FromResult(Rows(1, 5)));
+            Answer(h, OpStatus.Unavailable);
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            Answer(h, OpStatus.Ok);
+
+            h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_other, false);
+            h.Time.Advance(s_interval);
+            h.Vm.Navigation.IsInView = false;
+
+            Assert.Equal([(s_other, 5L)], Marks(h));
+        }
+    }
+
     private static async Task<NotifyLevelWorkspaceHarness> StartWithARowAsync(IWorkspaceSession connection)
     {
         NotifyLevelWorkspaceHarness h = new([Room(s_room), Room(s_other)], session: connection);

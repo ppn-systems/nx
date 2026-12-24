@@ -354,13 +354,27 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public bool CancelOnUpsertRoom { get; set; }
 
+    public bool ThrowOnRemoveRoom { get; set; }
+
+    public bool ThrowOnLoadRooms { get; set; }
+
+    /// <summary>A push write waits for this before it reaches the store.</summary>
+    public Task HoldPushWrite { get; set; } = Task.CompletedTask;
+
+    /// <summary>A room list replacement waits for this before it reaches the store.</summary>
+    public Task HoldReplacement { get; set; } = Task.CompletedTask;
+
+    /// <summary>Completes once a room list replacement is waiting to reach the store.</summary>
+    public TaskCompletionSource ReplacementReached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public string ScopeKey => _inner.ScopeKey;
 
-    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default) => _inner.LoadRoomsAsync(ct);
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+        => this.ThrowOnLoadRooms ? throw new InvalidOperationException("store failed") : _inner.LoadRoomsAsync(ct);
 
     public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => _inner.ReplaceRoomsAsync(rooms, ct);
 
-    public IRoomListReplacement BeginRoomListReplacement() => _inner.BeginRoomListReplacement();
+    public IRoomListReplacement BeginRoomListReplacement() => new HeldReplacement(_inner.BeginRoomListReplacement(), this);
 
     public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
@@ -373,7 +387,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
         return this.ThrowOnUpsertRoom ? throw new InvalidOperationException("store failed") : _inner.UpsertRoomAsync(room, ct);
     }
 
-    public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => _inner.RemoveRoomAsync(roomId, ct);
+    public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
+        => this.ThrowOnRemoveRoom ? throw new InvalidOperationException("store failed") : _inner.RemoveRoomAsync(roomId, ct);
 
     public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => _inner.DeleteMessageAsync(roomId, messageId, ct);
 
@@ -405,7 +420,11 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default) => _inner.ApplyConversationSyncAsync(roomId, messages, cursor, replaceRoomMessages, ct);
 
-    public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default) => _inner.UpsertPushedMessageAsync(roomId, message, ct);
+    public async Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
+    {
+        await this.HoldPushWrite.ConfigureAwait(false);
+        return await _inner.UpsertPushedMessageAsync(roomId, message, ct).ConfigureAwait(false);
+    }
 
     public Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default) => _inner.UpdatePollAsync(roomId, messageId, poll, ct);
 
@@ -438,6 +457,18 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
     public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default) => _inner.SetSavedAttachmentPathAsync(messageId, localPath, ct);
 
     public ValueTask DisposeAsync() => _inner.DisposeAsync();
+
+    private sealed class HeldReplacement(IRoomListReplacement replacement, LoggedWorkspaceStore store) : IRoomListReplacement
+    {
+        public async Task ReplaceAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
+        {
+            _ = store.ReplacementReached.TrySetResult();
+            await store.HoldReplacement.ConfigureAwait(false);
+            await replacement.ReplaceAsync(rooms, ct).ConfigureAwait(false);
+        }
+
+        public void Dispose() => replacement.Dispose();
+    }
 }
 
 /// <summary>Builders for the omnichannel wire snapshots the behaviour tests push.</summary>

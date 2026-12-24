@@ -23,7 +23,6 @@ using Nx.Socket.Sessions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Services.Session;
 
@@ -40,7 +39,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ContactSessionService _contacts;
     private readonly ProfileSessionService _profile;
     private readonly RoomManagementSessionService _roomManagement;
-    private readonly ILocalWorkspaceStore _store;
+    private readonly CustomerStoreGate _store;
     private readonly List<IDisposable> _subscriptions = [];
     private readonly RoomListPushService _roomList;
     private readonly RoomSyncSessionService _roomSync;
@@ -78,7 +77,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _socket = socket;
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
-        _store = localStore ?? new InMemoryLocalWorkspaceStore(account.ScopeKey, _time);
+        _store = new CustomerStoreGate(localStore, account.ScopeKey, _time);
         _objectTransfer = new WorkspaceObjectTransferService(socket.Storage, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey, time: _time));
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
         _contacts = new ContactSessionService(socket.Contacts);
@@ -138,6 +137,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         this.GroupParticipantClient = new GroupParticipantSessionService(socket.GroupParticipants);
         this.ConversationHistoryClient = history;
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
+
+        // A sign-in has its answer already; a restored session has none until it reaches the server.
+        if (lifecycle?.Principal is { } signedIn)
+        {
+            this.ApplyCustomerAccess(OmnichannelPermissionSet.Create(signedIn.EffectivePermissions));
+        }
 
         // With a temporary password nothing of the account is asked for until it is changed.
         _isPasswordChangeRequired = mustChangePassword;
