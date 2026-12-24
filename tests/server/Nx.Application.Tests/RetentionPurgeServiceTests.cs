@@ -246,7 +246,8 @@ public sealed class RetentionPurgeServiceTests
 
         _ = await _retention.Received(1).PurgeAuditLogAsync(
             _organizationB, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        string failure = Assert.Single(_logger.Messages, m => m.Contains("failed", StringComparison.OrdinalIgnoreCase));
+        string failure = Assert.Single(_logger.Messages, m => m.Contains("step failed", StringComparison.Ordinal));
+        Assert.Contains("Step=ExpiredMessages,", failure, StringComparison.Ordinal);
         Assert.Contains(_organizationA.Value.ToString(), failure, StringComparison.Ordinal);
         Assert.Contains(nameof(InvalidOperationException), failure, StringComparison.Ordinal);
         Assert.DoesNotContain(Body, failure, StringComparison.Ordinal);
@@ -319,6 +320,211 @@ public sealed class RetentionPurgeServiceTests
         RequestObjectDownloadOutcome outcome = await storage.RequestDownloadAsync(context, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, outcome.Status);
+    }
+
+    public static TheoryData<string> Steps =>
+    [
+        "ExpiredMessages",
+        "ClearedHistory",
+        "DeviceSessions",
+        "AuditLog",
+        "Announcements",
+        "NotificationOutbox",
+        "CareFigures",
+        "RecalledAttachments",
+        "UnusedProfilePictures",
+        "UnsentChatFiles",
+        "UnheldCustomerMedia",
+    ];
+
+    [Theory]
+    [MemberData(nameof(Steps))]
+    public async Task OneStepFailing_RunsEveryOtherStep_DeletesQueuedObjects_AndNamesTheStep(string failing)
+    {
+        StorageObjectId id = this.QueueObject(_organizationA, key: ObjectKey, fileName: FileName);
+        this.GiveOneClearedRoom();
+        this.FailStep(failing, new TimeoutException(Body));
+
+        RetentionPassResult result = await this.Service(policy: RetentionPolicy.Defaults with { PurgeClearedHistory = true })
+            .PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(s_allStoreCalls, this.StoreCallsBeforeWatermark());
+        Assert.Equal(1, result.StepsFailed);
+        Assert.Equal(1, result.ObjectsDeleted);
+        Assert.Null(await _objects.GetObjectAsync(_organizationA, id).ConfigureAwait(true));
+        string failure = Assert.Single(_logger.Messages, m => m.Contains("step failed", StringComparison.Ordinal));
+        Assert.Contains("Step=" + failing + ",", failure, StringComparison.Ordinal);
+        Assert.Contains(_organizationA.Value.ToString(), failure, StringComparison.Ordinal);
+        Assert.Contains(nameof(TimeoutException), failure, StringComparison.Ordinal);
+        _ = Assert.Single(_logger.Messages, m => m.Contains("incomplete", StringComparison.Ordinal) && m.Contains("StepsFailed=1", StringComparison.Ordinal));
+        Assert.All(_logger.Messages, m =>
+        {
+            Assert.DoesNotContain(Body, m, StringComparison.Ordinal);
+            Assert.DoesNotContain(ObjectKey, m, StringComparison.Ordinal);
+            Assert.DoesNotContain(FileName, m, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task QueuedObjectStepFailing_RunsEveryOtherStep_AndNamesTheStep()
+    {
+        IStorageObjectStore objects = Substitute.For<IStorageObjectStore>();
+        _ = objects.ListObjectsPendingDeletionAsync(Arg.Any<OrganizationId>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new TimeoutException(Body));
+        this.GiveOneClearedRoom();
+        RetentionPurgeService service = new(
+            _retention, objects, _inspector, new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults with { PurgeClearedHistory = true }), _time, _logger);
+
+        RetentionPassResult result = await service.PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(s_allStoreCalls, this.StoreCallsBeforeWatermark());
+        Assert.Equal(1, result.StepsFailed);
+        string failure = Assert.Single(_logger.Messages, m => m.Contains("step failed", StringComparison.Ordinal));
+        Assert.Contains("Step=QueuedObjects,", failure, StringComparison.Ordinal);
+        Assert.DoesNotContain(Body, failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StepFailingAfterABatch_KeepsTheCountOfTheCommittedBatches()
+    {
+        _ = _retention.PurgeCareFiguresAsync(_organizationA, Arg.Any<DateTimeOffset>(), RetentionPurgeService.RecordBatchSize, Arg.Any<CancellationToken>())
+            .Returns(
+                _ => Task.FromResult(RetentionPurgeService.RecordBatchSize),
+                _ => Task.FromException<int>(new TimeoutException()));
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(RetentionPurgeService.RecordBatchSize, result.CareFiguresDeleted);
+        Assert.Equal(1, result.StepsFailed);
+    }
+
+    [Fact]
+    public async Task CancellationInsideAStep_EndsThePass_AndIsNotLoggedAsAFailure()
+    {
+        using CancellationTokenSource cts = new();
+        _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
+            .Returns([new OrganizationRetentionState(_organizationA, false), new OrganizationRetentionState(_organizationB, false)]);
+        _ = _retention.PurgeAuditLogAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ => CancelThenAsync(cts, () => throw new OperationCanceledException(cts.Token)));
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Service().PurgeAllAsync(cts.Token)).ConfigureAwait(true);
+
+        Assert.Equal(nameof(IRetentionStore.PurgeAuditLogAsync), this.StoreCalls()[^1]);
+        Assert.Empty(_logger.Messages);
+    }
+
+    [Fact]
+    public async Task CancelledTokenThatAStoreIgnores_StartsNoFurtherStep()
+    {
+        using CancellationTokenSource cts = new();
+        _ = _retention.PurgeDeviceSessionsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ => CancelThenAsync(cts, () => 0));
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Service().PurgeOrganizationAsync(_organizationA, cts.Token)).ConfigureAwait(true);
+
+        Assert.Equal(nameof(IRetentionStore.PurgeDeviceSessionsAsync), this.StoreCalls()[^1]);
+    }
+
+    [Fact]
+    public async Task CancellationException_ThatIsNotOfThePass_IsAStepFailure()
+    {
+        this.FailStep("AuditLog", new TaskCanceledException());
+
+        RetentionPassResult result = await this.Service().PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(1, result.StepsFailed);
+        _ = await _retention.Received(1).PurgeAnnouncementsAsync(
+            _organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task FailingStepOfOneOrganization_LeavesTheOtherPassComplete()
+    {
+        _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
+            .Returns([new OrganizationRetentionState(_organizationA, false), new OrganizationRetentionState(_organizationB, false)]);
+        this.FailStep("AuditLog", new TimeoutException());
+        StorageObjectId other = this.QueueObject(_organizationB);
+
+        await this.Service().PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Null(await _objects.GetObjectAsync(_organizationB, other).ConfigureAwait(true));
+        _ = await _retention.Received(1).PurgeAuditLogAsync(
+            _organizationB, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        string incomplete = Assert.Single(_logger.Messages, m => m.Contains("incomplete", StringComparison.Ordinal));
+        Assert.Contains(_organizationA.Value.ToString(), incomplete, StringComparison.Ordinal);
+    }
+
+    private static readonly string[] s_allStoreCalls =
+    [
+        nameof(IRetentionStore.TombstoneExpiredMessagesAsync),
+        nameof(IRetentionStore.ListClearedHistoryRoomsAsync),
+        nameof(IRetentionStore.TombstoneClearedMessagesAsync),
+        nameof(IRetentionStore.PurgeDeviceSessionsAsync),
+        nameof(IRetentionStore.PurgeAuditLogAsync),
+        nameof(IRetentionStore.PurgeAnnouncementsAsync),
+        nameof(IRetentionStore.PurgeNotificationOutboxAsync),
+        nameof(IRetentionStore.PurgeCareFiguresAsync),
+        nameof(IRetentionStore.QueueRecalledAttachmentsAsync),
+        nameof(IRetentionStore.QueueUnusedProfilePicturesAsync),
+        nameof(IRetentionStore.QueueUnheldFilesAsync),
+        nameof(IRetentionStore.QueueUnheldFilesAsync),
+    ];
+
+    private static async Task<int> CancelThenAsync(CancellationTokenSource cts, Func<int> answer)
+    {
+        await cts.CancelAsync().ConfigureAwait(false);
+        return answer();
+    }
+
+    private List<string> StoreCalls() => [.. _retention.ReceivedCalls().Select(c => c.GetMethodInfo().Name)];
+
+    // The watermark moves only when the cleared-history batch succeeded, so it is not one of the calls every pass makes.
+    private List<string> StoreCallsBeforeWatermark()
+        => [.. this.StoreCalls().Where(c => c != nameof(IRetentionStore.AdvanceRoomPurgeWatermarkAsync))];
+
+    private void GiveOneClearedRoom()
+        => _ = _retention.ListClearedHistoryRoomsAsync(_organizationA, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([new ClearedHistoryRoom(new RoomId(Guid.CreateVersion7()), 5, 0)]);
+
+    private void FailStep(string step, Exception error)
+    {
+        switch (step)
+        {
+            case "ExpiredMessages":
+                _ = _retention.TombstoneExpiredMessagesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "ClearedHistory":
+                _ = _retention.TombstoneClearedMessagesAsync(_organizationA, Arg.Any<RoomId>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "DeviceSessions":
+                _ = _retention.PurgeDeviceSessionsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "AuditLog":
+                _ = _retention.PurgeAuditLogAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "Announcements":
+                _ = _retention.PurgeAnnouncementsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "NotificationOutbox":
+                _ = _retention.PurgeNotificationOutboxAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "CareFigures":
+                _ = _retention.PurgeCareFiguresAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "RecalledAttachments":
+                _ = _retention.QueueRecalledAttachmentsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "UnusedProfilePictures":
+                _ = _retention.QueueUnusedProfilePicturesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "UnsentChatFiles":
+            case "UnheldCustomerMedia":
+                UnheldFileKind kind = step == "UnsentChatFiles" ? UnheldFileKind.ChatAttachment : UnheldFileKind.CustomerMedia;
+                _ = _retention.QueueUnheldFilesAsync(_organizationA, kind, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(step));
+        }
     }
 
     private StorageObjectId QueueObject(OrganizationId organization, string key = "key", string fileName = "f.bin", DateTimeOffset? due = null)
