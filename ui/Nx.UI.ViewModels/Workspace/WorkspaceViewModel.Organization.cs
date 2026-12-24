@@ -4,6 +4,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Workspace.Conversations;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -32,6 +33,10 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty]
     public partial bool CanManageOrganizationProfile { get; set; }
 
+    /// <summary>Whether the member may find and join public groups.</summary>
+    [ObservableProperty]
+    public partial bool CanBrowseGroups { get; set; }
+
     private void OnOrganizationProfileChanged() => _dispatcher.Post(this.ApplyOrganizationProfile);
 
     private void ApplyOrganizationProfile()
@@ -42,6 +47,9 @@ public sealed partial class WorkspaceViewModel
         }
 
         this.CanManageOrganizationProfile = _session.CanManageOrganizationProfile;
+
+        // The permissions arrive with the sign-in, which raises the same event.
+        this.CanBrowseGroups = this.Account.EffectivePermissions.Contains(BrowseGroupsModalViewModel.Permission);
         Guid logo = this.Account.OrganizationLogoObjectId;
         this.HasOrganizationLogo = logo != Guid.Empty;
         if (logo != _organizationLogoId)

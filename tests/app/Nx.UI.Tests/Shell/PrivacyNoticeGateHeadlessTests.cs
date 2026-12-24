@@ -328,5 +328,8 @@ public sealed class PrivacyNoticeGateHeadlessTests
 
         public Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
             => Task.FromResult<IWorkspaceSession?>(session);
+
+        public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
+            => Task.FromResult<IWorkspaceSession?>(null);
     }
 }

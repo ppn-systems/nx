@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Abstractions.Chat;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Labels;
@@ -98,6 +99,30 @@ internal static class ChatWireMapper
                 Name = r.Name,
                 AvatarObjectId = r.AvatarObjectId?.Value ?? Guid.Empty,
                 MemberCount = r.MemberCount,
+            };
+        }
+
+        return wires;
+    }
+
+    public static PublicChannelWire[] ToWirePublicChannels(IReadOnlyList<PublicChannelRecord> channels)
+    {
+        if (channels.Count == 0)
+        {
+            return [];
+        }
+
+        PublicChannelWire[] wires = new PublicChannelWire[channels.Count];
+        for (int i = 0; i < channels.Count; i++)
+        {
+            PublicChannelRecord channel = channels[i];
+            wires[i] = new PublicChannelWire
+            {
+                RoomId = channel.RoomId.Value,
+                Name = channel.Name,
+                Topic = channel.Topic,
+                MemberCount = channel.MemberCount,
+                IsJoined = channel.IsJoined,
             };
         }
 

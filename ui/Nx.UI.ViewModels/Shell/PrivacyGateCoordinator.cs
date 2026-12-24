@@ -31,6 +31,8 @@ internal sealed class PrivacyGateCoordinator
     private readonly Func<Task> _signOutActive;
     private readonly Action<bool> _setShowingChooseServer;
     private readonly Func<bool> _hasActiveWorkspace;
+    private readonly Action _declined;
+    private readonly Action<IWorkspaceSession> _released;
     private IWorkspaceSession? _held;
 
     // Cancelled when the held session leaves the hold, so that an evaluation still running for it shows nothing.
@@ -45,7 +47,9 @@ internal sealed class PrivacyGateCoordinator
         Func<IWorkspaceSession, Task> attach,
         Func<Task> signOutActive,
         Action<bool> setShowingChooseServer,
-        Func<bool> hasActiveWorkspace)
+        Func<bool> hasActiveWorkspace,
+        Action declined,
+        Action<IWorkspaceSession> released)
     {
         _gate = gate;
         _time = time;
@@ -54,10 +58,15 @@ internal sealed class PrivacyGateCoordinator
         _signOutActive = signOutActive;
         _setShowingChooseServer = setShowingChooseServer;
         _hasActiveWorkspace = hasActiveWorkspace;
+        _declined = declined;
+        _released = released;
 
         _gate.Cleared += this.OnPrivacyNoticeCleared;
         _gate.SignOutRequested = () => _ = this.SignOutFromPrivacyGateAsync();
     }
+
+    /// <summary>Whether a session waits for its notice.</summary>
+    public bool IsHolding => _held is not null;
 
     /// <summary>Creates the gate view model; without a store and a client source the gate is disabled and always lets the workspace through.</summary>
     public static PrivacyNoticeGateViewModel CreateGate(
@@ -95,7 +104,10 @@ internal sealed class PrivacyGateCoordinator
     }
 
     /// <summary>Restores a session: attaches it when the notice is acknowledged locally, otherwise holds it out of the workspace until the server confirms the acknowledgement. Takes over the session.</summary>
-    public async Task AttachOrHoldRestoredAsync(IWorkspaceSession session, CancellationToken ct)
+    /// <param name="session">The restored session.</param>
+    /// <param name="ct">Cancels the look-up of the acknowledgement.</param>
+    /// <param name="isSuperseded">Asked after that look-up; when true, the session is released instead.</param>
+    public async Task AttachOrHoldRestoredAsync(IWorkspaceSession session, CancellationToken ct, Func<bool>? isSuperseded = null)
     {
         string restoredScope = session.Account.ScopeKey;
         bool mayShow;
@@ -110,7 +122,11 @@ internal sealed class PrivacyGateCoordinator
             throw;
         }
 
-        if (mayShow)
+        if (isSuperseded?.Invoke() == true)
+        {
+            await this.ReleaseAsync(session).ConfigureAwait(true);
+        }
+        else if (mayShow)
         {
             this.DiscardHeldOf(restoredScope);
             await _attach(session).ConfigureAwait(true);
@@ -132,6 +148,7 @@ internal sealed class PrivacyGateCoordinator
     {
         await session.DisposeAsync().ConfigureAwait(true);
         _clients?.Release(session);
+        _released(session);
     }
 
     /// <summary>Re-checks the notice for a scope after its connection came back; never throws.</summary>
@@ -295,6 +312,7 @@ internal sealed class PrivacyGateCoordinator
     {
         try
         {
+            _declined();
             if (this.Take() is { } held)
             {
                 // The screen changes before the sign-out is waited for: a sign-in made meanwhile keeps its own notice.

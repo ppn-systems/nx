@@ -1,0 +1,51 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Diagnostics.CodeAnalysis;
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common.Wire;
+
+namespace Nx.Contracts.Chat.Rooms.C2S;
+
+/// <summary>
+/// Requests one keyset page of the organization's open public channels.
+/// </summary>
+[Packet]
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class ListPublicChannels : PacketBase<ListPublicChannels>, IPacketStaticOpcode, IPacketValidatable
+{
+    /// <summary>Wire-level bound for <see cref="Query"/>.</summary>
+    public const int MaxQuery = 128;
+
+    /// <inheritdoc />
+    public static ushort StaticOpCode => ChatOpCode.ListPublicChannels;
+
+    /// <summary>Part of the channel name, matched without accents; empty for no name filter.</summary>
+    [SerializeOrder(0)]
+    public string Query { get; set; } = string.Empty;
+
+    /// <summary>Exclusive keyset cursor; <see cref="Guid.Empty"/> requests the first page.</summary>
+    [SerializeOrder(1)]
+    public Guid AfterRoomId { get; set; }
+
+    /// <summary>Page size (server clamps it).</summary>
+    [SerializeOrder(2)]
+    public int Limit { get; set; }
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Query, MaxQuery))
+        {
+            failureReason = "Query exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
+}

@@ -234,6 +234,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.HistoryCleared += room => _refresher!.ApplyRoomHistoryCleared(room);
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
         this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync(), _time);
+        this.BrowseGroupsModal = new BrowseGroupsModalViewModel(_session, _loc, _ => _loader!.ReloadFromPushAsync(), this.OpenBrowsedGroupAsync, _time);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync(), _time);
         this.ForwardLateNotices();
         _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice);
@@ -319,6 +320,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Create Group modal: invite-only group with selected colleagues and optional avatar.</summary>
     public CreateGroupModalViewModel CreateGroupModal { get; }
 
+    /// <summary>Finds and joins public groups.</summary>
+    public BrowseGroupsModalViewModel BrowseGroupsModal { get; }
+
     /// <summary>New 1-1 Direct Chat colleague picker with friend-request actions.</summary>
     public NewDirectChatModalViewModel NewDirectChatModal { get; }
 
@@ -403,6 +407,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _disposed = true;
         _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
         this.Announcements.Dispose();
+        this.BrowseGroupsModal.CloseCommand.Execute(null);
         _connection.Dispose();
         _roomList.Dispose();
         _opener.Dispose();
@@ -477,6 +482,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Room.Relationship.Notice,
             this.MessageComposer.QuickBoardModal.Notice,
             this.NewDirectChatModal.Notice,
+            this.BrowseGroupsModal.Notice,
             this.ConversationList.Notice,
             this.ConversationList.Labels.FormNotice,
             this.ConversationList.Labels.ListNotice,
@@ -576,6 +582,17 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             this.Room.EditRoomProfileModal.Open(room, this.Room.ActiveRoomAvatarBytes, this.Room.ActiveRoomInitials, this.Room.ActiveRoomColorIndex);
         }
+    }
+
+    // A group joined elsewhere may not be in the list yet.
+    private async Task OpenBrowsedGroupAsync(Guid roomId)
+    {
+        if (_cache.FindRoom(roomId) is null)
+        {
+            await _loader.ReloadFromPushAsync().ConfigureAwait(true);
+        }
+
+        await _contactConversations.OpenGroupAsync(roomId).ConfigureAwait(true);
     }
 
     [RelayCommand]

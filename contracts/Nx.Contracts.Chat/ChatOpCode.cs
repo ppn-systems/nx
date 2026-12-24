@@ -225,6 +225,12 @@ public static class ChatOpCode
     /// <summary>Client request closing or reopening a channel as an administrator.</summary>
     public const ushort SetRoomClosed = 0x20AA;
 
+    /// <summary>Client request listing the public channels the member can find and join.</summary>
+    public const ushort ListPublicChannels = 0x20AC;
+
+    /// <summary>Server reply to <see cref="ListPublicChannels"/>.</summary>
+    public const ushort ListPublicChannelsReply = 0x20AD;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 

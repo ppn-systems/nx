@@ -108,11 +108,17 @@
                     </Button>
                     <TextBlock Grid.Column="2"
                                Text="{Binding Room.ActiveRoomSubtitle}"
-                               IsVisible="{Binding !Room.IsGroupOrChannel}"
                                FontSize="12"
                                TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
+                               Foreground="{DynamicResource Nx.TextMuted}">
+                        <TextBlock.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!Room.IsGroupOrChannel" />
+                                <Binding Path="Room.ActiveRoomSubtitle" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                            </MultiBinding>
+                        </TextBlock.IsVisible>
+                    </TextBlock>
                     <Button AutomationProperties.Name="{Binding L.HeaderLabelTagTooltip}" Grid.Column="3"
                             ToolTip.Tip="{Binding L.HeaderLabelTagTooltip}"
                             Width="22"

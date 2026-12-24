@@ -29,6 +29,16 @@ public interface IRoomSocketClient
         Guid[]? initialMemberIds = null,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Lists one page of the public channels that can be joined, by part of the name; an empty cursor asks for the
+    /// first page.
+    /// </summary>
+    Task<PublicChannelsOutcome> ListPublicChannelsAsync(
+        string query,
+        Guid afterRoomId,
+        int limit = 50,
+        CancellationToken ct = default);
+
     /// <summary>Joins a public channel in the authenticated member's organization.</summary>
     Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default);
 

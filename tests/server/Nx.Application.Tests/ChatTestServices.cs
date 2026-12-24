@@ -115,6 +115,15 @@ internal sealed class ChatTestServices :
         => _creation.CreateChannelAsync(context, command, ct);
 
     /// <inheritdoc />
+    public Task<(OpStatus Status, IReadOnlyList<PublicChannelRecord> Channels, bool HasMore)> ListPublicChannelsAsync(
+        RequestContext context,
+        string nameQuery,
+        RoomId afterRoomId,
+        int limit,
+        CancellationToken ct = default)
+        => _membership.ListPublicChannelsAsync(context, nameQuery, afterRoomId, limit, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> JoinPublicChannelAsync(
         RequestContext context,
         RoomId roomId,

@@ -250,13 +250,19 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     }
 
     /// <inheritdoc />
+    public async Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+        => await this.RestoreAsync(await _vault.ReadMostRecentAsync(ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
+        => await this.RestoreAsync(await _vault.ReadMostRecentOfOrganizationAsync(organizationId, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "Ownership of SocketSession, SessionLifecycle and the local store transfers to the returned SocketWorkspaceSession; disposed in finally on failure.")]
-    public async Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+    private async Task<IWorkspaceSession?> RestoreAsync(SessionVaultEntry? entry, CancellationToken ct)
     {
-        SessionVaultEntry? entry = await _vault.ReadMostRecentAsync(ct).ConfigureAwait(false);
         if (entry is null)
         {
             return null;
@@ -307,18 +313,25 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
                 _time);
 
-            IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
+            SocketWorkspaceSession workspaceSession = new(
                 descriptor,
                 session,
                 _loc,
                 _time,
                 localStore: localStore,
                 lifecycle: lifecycle);
-            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
+            bool isOnlySession = _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
             SessionLifecycle started = lifecycle;
             session = null;
             localStore = null;
             lifecycle = null;
+
+            // An account that already has a live session keeps it: a second one would resume with the same stored token.
+            if (!isOnlySession)
+            {
+                await workspaceSession.DisposeAsync().ConfigureAwait(false);
+                return null;
+            }
 
             // Resume only after the workspace session is subscribed to the lifecycle events; no network call is awaited here.
             started.Resume(entry);

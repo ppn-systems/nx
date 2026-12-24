@@ -200,6 +200,110 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task RestoreSessionAsync_RestoresTheNewestAccountOfThatOrganization()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
+        InMemorySessionTokenVault vault = new();
+        await vault.WriteAsync(StoredEntry("older", s_organization, 1)).ConfigureAwait(true);
+        await vault.WriteAsync(StoredEntry("newer", s_organization, 2)).ConfigureAwait(true);
+        await vault.WriteAsync(StoredEntry("elsewhere", Guid.CreateVersion7(), 3)).ConfigureAwait(true);
+        TaskCompletionSource<SessionAuthOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ServerConnectionGateway gateway = PinnedGateway(vault, ServerKey, gate);
+
+        IWorkspaceSession? restored = await gateway.RestoreSessionAsync(s_organization).ConfigureAwait(true);
+
+        Assert.NotNull(restored);
+        await using (restored.ConfigureAwait(true))
+        {
+            Assert.Equal("newer", restored.Account.OrganizationSlug);
+            Assert.Equal(s_organization, restored.Account.OrganizationId);
+
+            // Closing waits for the sign-in that resumes, so it has to end.
+            _ = gate.TrySetCanceled();
+        }
+
+        Assert.Null(await gateway.RestoreSessionAsync(Guid.CreateVersion7()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RestoreSessionAsync_RemovesAnEntryWhoseHostIsNotPinnedWithTheSameKey()
+    {
+        InMemorySessionTokenVault vault = new();
+        SessionVaultEntry entry = StoredEntry("acme", s_organization, 1);
+        SessionVaultEntry other = StoredEntry("elsewhere", Guid.CreateVersion7(), 2);
+        await vault.WriteAsync(entry).ConfigureAwait(true);
+        await vault.WriteAsync(other).ConfigureAwait(true);
+        ServerConnectionGateway gateway = PinnedGateway(vault, new string('b', 64), new TaskCompletionSource<SessionAuthOutcome>());
+
+        Assert.Null(await gateway.RestoreSessionAsync(s_organization).ConfigureAwait(true));
+
+        Assert.Null(await vault.ReadAsync(entry.Key).ConfigureAwait(true));
+        Assert.Equal(other, await vault.ReadAsync(other.Key).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RestoreSessionAsync_OfAnAccountThatSignedInMeanwhile_GivesNothingAndKeepsItsPrivacyClient()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._dataHome);
+        ISocketSession socket = NewSocket();
+        _ = socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new SignInWithPasswordOutcome(
+                OpStatus.Ok,
+                IdentityAuthFailure.None,
+                "issued-token",
+                s_organization,
+                s_member,
+                Guid.CreateVersion7(),
+                "Tôi",
+                ["member"],
+                [],
+                false,
+                string.Empty));
+        IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
+        _ = hosts.GetAsync(HostKey, Arg.Any<CancellationToken>())
+            .Returns(new KnownHostRecord(HostKey, Url, ServerKey, DateTimeOffset.UnixEpoch));
+        InMemorySessionTokenVault vault = new();
+        ServerConnectionGateway gateway = new(hosts, (_, _) => socket, new FakeTimeProvider(), sessionVault: vault);
+        PinnedServerEndpoint server = new() { HostKey = HostKey, WebSocketUrl = Url, ServerPublicKeyHex = ServerKey };
+        PasswordSignInOutcome outcome = await gateway.SignInWithPasswordAsync(server, "acme", "me@example.test", "pw").ConfigureAwait(true);
+        IWorkspaceSession fresh = outcome.Session!;
+        await using (fresh.ConfigureAwait(true))
+        {
+            IPrivacyNoticeClient? client = gateway.Find(fresh.Account.ScopeKey);
+
+            Assert.Null(await gateway.RestoreSessionAsync(s_organization).ConfigureAwait(true));
+
+            Assert.NotNull(client);
+            Assert.Same(client, gateway.Find(fresh.Account.ScopeKey));
+            Assert.NotNull(await vault.ReadMostRecentOfOrganizationAsync(s_organization).ConfigureAwait(true));
+        }
+    }
+
+    private static SessionVaultEntry StoredEntry(string slug, Guid organizationId, long lastUsed)
+        => new(SessionVaultKey.Create(ServerKey, slug, s_member), HostKey, Url, organizationId, "Tôi", "me@example.test", "stored-token", lastUsed);
+
+    private static ServerConnectionGateway PinnedGateway(InMemorySessionTokenVault vault, string pinnedKey, TaskCompletionSource<SessionAuthOutcome> gate)
+    {
+        ISocketSession socket = NewSocket();
+        _ = socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => gate.Task);
+        IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
+        _ = hosts.GetAsync(HostKey, Arg.Any<CancellationToken>())
+            .Returns(new KnownHostRecord(HostKey, Url, pinnedKey, DateTimeOffset.UnixEpoch));
+        return new ServerConnectionGateway(hosts, (_, _) => socket, new FakeTimeProvider(), sessionVault: vault);
+    }
+
     public void Dispose()
     {
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", this._previousDataHome);

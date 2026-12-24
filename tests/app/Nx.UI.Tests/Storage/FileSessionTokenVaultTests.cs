@@ -107,6 +107,23 @@ public sealed class FileSessionTokenVaultTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadMostRecentOfOrganization_ReturnsItsNewestEntryOnly()
+    {
+        FileSessionTokenVault vault = new(this.FilePath);
+        Guid organization = Guid.Parse("01930000-0000-7000-8000-000000000001");
+        Assert.Null(await vault.ReadMostRecentOfOrganizationAsync(organization).ConfigureAwait(true));
+        await vault.WriteAsync(Entry("a", "t1", 10)).ConfigureAwait(true);
+        await vault.WriteAsync(Entry("b", "t2", 30)).ConfigureAwait(true);
+        await vault.WriteAsync(Entry("c", "t3", 20)).ConfigureAwait(true);
+        await vault.WriteAsync(Entry("d", "t4", 40) with { OrganizationId = Guid.CreateVersion7() }).ConfigureAwait(true);
+
+        SessionVaultEntry? best = await new FileSessionTokenVault(this.FilePath).ReadMostRecentOfOrganizationAsync(organization).ConfigureAwait(true);
+
+        Assert.Equal("b", best!.Key.OrganizationSlug);
+        Assert.Null(await vault.ReadMostRecentOfOrganizationAsync(Guid.CreateVersion7()).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Delete_RemovesOnlyThatEntry()
     {
         FileSessionTokenVault vault = new(this.FilePath);

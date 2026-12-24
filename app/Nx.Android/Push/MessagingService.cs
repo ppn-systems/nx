@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using Android.App;
 using Android.Content;
 using AndroidX.Core.App;
@@ -84,10 +85,18 @@ public sealed class MessagingService : FirebaseMessagingService
         }
 
         EnsureChannel(this);
+        // Cleared to and kept single, so that a running activity is handed this intent instead of only coming forward.
+        using Intent tap = new(this, typeof(MainActivity));
+        _ = tap.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop | ActivityFlags.SingleTop);
+        foreach (KeyValuePair<string, string> pair in message.Data)
+        {
+            _ = tap.PutExtra(pair.Key, pair.Value);
+        }
+
         using PendingIntent? open = PendingIntent.GetActivity(
             this,
-            0,
-            this.PackageManager?.GetLaunchIntentForPackage(this.PackageName ?? string.Empty),
+            RequestCode(message.Data),
+            tap,
             PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 
         using NotificationCompat.Builder builder = new(this, ChannelId);
@@ -102,5 +111,20 @@ public sealed class MessagingService : FirebaseMessagingService
         {
             (this.GetSystemService(NotificationService) as NotificationManager)?.Notify(Environment.TickCount & int.MaxValue, notification);
         }
+    }
+
+    // One per organization and room, the same in every process: notifications must not overwrite each other's target.
+    private static int RequestCode(IDictionary<string, string> data)
+    {
+        _ = data.TryGetValue("organization", out string? organization);
+        _ = data.TryGetValue("room", out string? room);
+
+        int code = 0;
+        foreach (char c in string.Concat(organization, "/", room))
+        {
+            code = unchecked((31 * code) + c);
+        }
+
+        return code;
     }
 }

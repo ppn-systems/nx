@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
@@ -13,6 +14,14 @@ namespace Nx.Abstractions.Chat;
 /// <summary>Segregated application service managing the membership of existing rooms.</summary>
 public interface IRoomMembershipService
 {
+    /// <summary>Lists one page of the public channels of the caller's organization that can be joined.</summary>
+    Task<(OpStatus Status, IReadOnlyList<PublicChannelRecord> Channels, bool HasMore)> ListPublicChannelsAsync(
+        RequestContext context,
+        string nameQuery,
+        RoomId afterRoomId,
+        int limit,
+        CancellationToken ct = default);
+
     /// <summary>Joins a public channel in the caller's organization.</summary>
     Task<OpStatus> JoinPublicChannelAsync(
         RequestContext context,

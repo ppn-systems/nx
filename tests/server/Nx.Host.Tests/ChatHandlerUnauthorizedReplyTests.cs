@@ -268,6 +268,22 @@ public sealed class ChatHandlerUnauthorizedReplyTests
     }
 
     [Fact]
+    public async Task HandleListPublicChannels_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
+    {
+        IRoomCreationService creation = Substitute.For<IRoomCreationService>();
+        IRoomMembershipService membership = Substitute.For<IRoomMembershipService>();
+        ChatRoomHandlers handlers = new(creation, membership, NewRegistry());
+
+        (OpStatus status, int channels, bool more) = await RunAsync<ListPublicChannels, ListPublicChannelsReply, (OpStatus, int, bool)>(
+            p => { p.Query = "a"; p.Limit = 10; }, handlers.HandleListPublicChannelsAsync, x => (x.Status, x.Channels.Length, x.HasMore));
+
+        Assert.Equal(OpStatus.Unauthorized, status);
+        Assert.Equal(0, channels);
+        Assert.False(more);
+        AssertNoServiceCalls(membership);
+    }
+
+    [Fact]
     public async Task HandleListRoomBoardItems_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IRoomBoardService board = Substitute.For<IRoomBoardService>();

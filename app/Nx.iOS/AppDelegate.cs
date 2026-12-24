@@ -45,6 +45,8 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
         PushRegistrationHost.TokenSource = IosApnsTokenSource.Instance;
         ContentProtectionHost.Service = IosContentProtectionService.Instance;
         PhoneFileHandoffHost.Handoff = new IosFileHandoff(() => this.Window?.RootViewController);
+        // Set before the launch ends, or the tap that started the app is not delivered.
+        UNUserNotificationCenter.Current.Delegate = PushTapDelegate.Instance;
         RequestNotificationAuthorization(UIApplication.SharedApplication);
 
         return base.CustomizeAppBuilder(builder)

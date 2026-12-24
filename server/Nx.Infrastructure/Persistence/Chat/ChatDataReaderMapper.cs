@@ -200,6 +200,9 @@ internal static class ChatDataReaderMapper
         };
     }
 
+    public static PublicChannelRecord ReadPublicChannel(NpgsqlDataReader reader)
+        => new(new RoomId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), reader.GetInt32(3), reader.GetBoolean(4));
+
     public static async Task<RoomSummaryRecord> ReadMutualGroupSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
         Guid? avatarGuid = await reader.ReadNullableGuidAsync(10, ct).ConfigureAwait(false);

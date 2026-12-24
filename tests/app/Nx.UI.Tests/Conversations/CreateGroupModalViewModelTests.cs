@@ -13,6 +13,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
@@ -47,6 +48,7 @@ public sealed class CreateGroupModalViewModelTests
 
         public Harness()
         {
+            this.Allow("chat.channel.create_public");
             DirectoryStub.Answers(this.Session, [
                     new ConversationMemberItem { MemberId = s_self, DisplayName = "Me" },
                     new ConversationMemberItem { MemberId = s_anna, DisplayName = "Anna" },
@@ -85,6 +87,66 @@ public sealed class CreateGroupModalViewModelTests
         }
 
         public Task OpenAsync() => this.Vm.OpenCommand.ExecuteAsync(null);
+
+        public void Allow(params string[] nodes)
+            => _ = this.Session.Account.Returns(s_account with { EffectivePermissions = new HashSet<string>(nodes) });
+    }
+
+    private static readonly ServerAccountDescriptor s_account = new ShowcaseWorkspaceSession().Account;
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Confirm_SendsPrivateUnlessThePublicChoiceIsOn(bool choosePublic, bool expectedPrivate)
+    {
+        Harness h = new();
+        await h.OpenAsync();
+        Assert.True(h.Vm.CanCreatePublic);
+        Assert.False(h.Vm.IsPublic);
+        h.Vm.IsPublic = choosePublic;
+        h.Vm.Name = "Team";
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).CreateChannelAsync(
+            "Team",
+            string.Empty,
+            expectedPrivate,
+            Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Open_WithoutTheCreatePermission_HidesTheChoiceAndSendsPrivate()
+    {
+        Harness h = new();
+        h.Allow("chat.channel.create_private");
+        await h.OpenAsync();
+        Assert.False(h.Vm.CanCreatePublic);
+        h.Vm.IsPublic = true;
+        h.Vm.Name = "Team";
+
+        await h.Vm.ConfirmCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).CreateChannelAsync(
+            "Team",
+            string.Empty,
+            true,
+            Arg.Any<IReadOnlyList<Guid>?>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Reopening_ResetsThePublicChoice()
+    {
+        Harness h = new();
+        await h.OpenAsync();
+        h.Vm.IsPublic = true;
+        h.Vm.CloseCommand.Execute(null);
+
+        await h.OpenAsync();
+
+        Assert.False(h.Vm.IsPublic);
     }
 
     private static ConversationRoomItem NewCreated() => new()

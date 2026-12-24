@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
@@ -22,6 +23,8 @@ namespace Nx.Application.Chat;
 /// <summary>Manages the membership of existing rooms: joining, adding members, and leaving.</summary>
 public sealed class RoomMembershipService : IRoomMembershipService
 {
+    private const int PublicChannelPageSize = 50;
+
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IMemberDirectoryReader _memberDirectory;
@@ -50,6 +53,41 @@ public sealed class RoomMembershipService : IRoomMembershipService
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
         _time = time;
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<PublicChannelRecord> Channels, bool HasMore)> ListPublicChannelsAsync(
+        RequestContext context,
+        string nameQuery,
+        RoomId afterRoomId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(nameQuery);
+
+        if (!context.Permissions.HasPermission(Permissions.ChatChannelJoinPublic))
+        {
+            return (OpStatus.Forbidden, [], false);
+        }
+
+        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return (callerStatus, [], false);
+        }
+
+        int size = ChatDomainPolicy.ClampPageLimit(limit, PublicChannelPageSize, PublicChannelPageSize);
+
+        // One row more than the page says whether another page follows.
+        IReadOnlyList<PublicChannelRecord> channels = await _roomStore
+            .ListPublicChannelsAsync(context.OrganizationId, context.MemberId, nameQuery.Trim(), afterRoomId, size + 1, ct)
+            .ConfigureAwait(false);
+
+        return channels.Count > size
+            ? (OpStatus.Ok, [.. channels.Take(size)], true)
+            : (OpStatus.Ok, channels, false);
     }
 
     /// <inheritdoc />

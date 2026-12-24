@@ -141,6 +141,9 @@ public sealed class SessionLifecycleVaultFailureTests
 
         public ValueTask<SessionVaultEntry?> InnerReadAsync(SessionVaultKey key) => _inner.ReadAsync(key);
 
+        public ValueTask<SessionVaultEntry?> ReadMostRecentOfOrganizationAsync(Guid organizationId, CancellationToken ct = default)
+            => _inner.ReadMostRecentOfOrganizationAsync(organizationId, ct);
+
         public ValueTask<SessionVaultEntry?> ReadAsync(SessionVaultKey key, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _readCalls);
