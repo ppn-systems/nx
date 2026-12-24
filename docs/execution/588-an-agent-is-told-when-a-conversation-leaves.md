@@ -2,7 +2,7 @@
 
 > **Type:** fix (customer inbox)
 > **Scope:** a server event with the conversation's id for members who could see a conversation and no longer can, and what the app does with it
-> **Depends on:** prompts 583 and 584. Start from `origin/master` once both are merged.
+> **Depends on:** prompts 583 and 584. 583 is merged. 584 is PR 763, approved: until it is on `origin/master`, start from its head and merge `origin/master` afterwards.
 > **Declared paths:**
 > - `contracts/Nx.Contracts.Omnichannel/`
 > - `server/Nx.Domain/Omnichannel/`
@@ -14,6 +14,8 @@
 > - `socket/Nx.Socket/Abstractions/`, `socket/Nx.Socket/Omnichannel/`
 > - `app/Nx.Shell/Services/Omnichannel/`, `app/Nx.Shell/Services/Session/`
 > - `ui/Nx.UI.Showcase/` (only if an interface member forces it)
+> - `ui/Nx.UI.ViewModels/Workspace/Rooms/RoomCloser.cs`, `ui/Nx.UI.ViewModels/Workspace/SessionEvents/OmnichannelSessionEvents.cs` (only if the path of finding 4 needs it)
+> - `ui/Nx.UI.ViewModels/Workspace/Rooms/RoomInChatSearchViewModel.cs` (task 7)
 > - `tests/contracts/`, `tests/server/`, `tests/socket/`, `tests/app/Nx.UI.Tests/`
 > - `docs/execution/588-an-agent-is-told-when-a-conversation-leaves.md`
 
@@ -24,6 +26,8 @@
 3. A resolved conversation that a customer reopens under automatic routing loses its assignees in the message transaction (`MessageAppendSql`). Under `AssignedOnly` the earlier assignee is not told.
 4. The client already has the path for a conversation that is gone: `OmnichannelRoomSessionService.DropIfGoneAsync` (memory, store, `ConversationGone`, `RoomCloser.CloseGone`). It runs only after a refused load. With a full list page `CarryOver` can keep such a row even after a list sync.
 5. `ConversationChangedEvent` carries the preview and the new assignees, which the visibility setting hides from these members. They must not get it.
+6. Prompt 584 added, for a conversation that is taken away, `ComposerSender.TakenRooms` (counts `OmnichannelConversationGone`) and `CustomerStoreGate`. Raise the same event; do not build a second rule.
+7. In-room search: when a failed next page follows pages that found nothing, `HasNoResults` can stay set beside the error, so the screen says both (left over from prompt 589).
 
 ## Decided
 
@@ -40,6 +44,7 @@
 4. Order: a member who is assigned again right away must end with the conversation on screen. Say in the PR how the order of the two events is kept, and what happens when they cross.
 5. The app drops the conversation through the path of finding 4, open or not. A later `ConversationChangedEvent` for it puts it back as for a new conversation. Work under way for it (a send, an upload, a load of messages) ends as it does for a conversation that is gone and does not put it back.
 6. An event for a conversation the app does not hold does nothing: no notice, no store write.
+7. `RoomInChatSearchViewModel`: every failed answer sets `HasNoResults` to false. Test it next to `SearchResultsAllEndedAfterAFailedNextPage_SayNothingAboutWhatWasFound`.
 
 ## Definition of done
 
