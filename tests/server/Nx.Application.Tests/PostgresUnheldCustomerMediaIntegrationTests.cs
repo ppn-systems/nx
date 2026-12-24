@@ -130,6 +130,23 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CopyOfADeadLetteredEvent_IsQueuedOnlyAfterItsPayloadIsEmptied()
+    {
+        Seeded s = await this.SeedAsync("dead-emptied").ConfigureAwait(true);
+        Guid copy = await this.SeedMediaAsync(s).ConfigureAwait(true);
+        await this.SeedEventAsync(s, "dead", Payload(copy), deadLettered: true).ConfigureAwait(true);
+
+        Assert.Equal(0, await this.SweepAsync(s).ConfigureAwait(true));
+        await this.AssertCommittedAsync(s, [copy]).ConfigureAwait(true);
+
+        Assert.Equal(1, await new PostgresInboundEventStore(_runtime!)
+            .RedactDeadLetteredInboundPayloadsAsync(s.Organization, DateTimeOffset.UtcNow.AddDays(1), 10).ConfigureAwait(true));
+
+        Assert.Equal(1, await this.SweepAsync(s).ConfigureAwait(true));
+        await this.AssertCommittedAsync(s, []).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task CopyOfADuplicateEventAndOfAnEcho_Go_WhileTheFirstOneStays()
     {
         Seeded s = await this.SeedAsync("duplicate").ConfigureAwait(true);

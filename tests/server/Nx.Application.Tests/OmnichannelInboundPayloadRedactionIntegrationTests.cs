@@ -12,6 +12,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -202,6 +203,96 @@ public sealed class OmnichannelInboundPayloadRedactionIntegrationTests : IAsyncL
 
         Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
     }
+
+    [Fact]
+    public async Task DeadLettered_JustBeforeTheLimitKept_JustAfterEmptied_ErrorCodeKeyAndCountUnchanged()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("dead-limit").ConfigureAwait(true);
+        Guid before = await this.DeadLetteredAsync(organization, account, "before", s_cutoff.AddSeconds(1)).ConfigureAwait(true);
+        Guid after = await this.DeadLetteredAsync(organization, account, "after", s_cutoff.AddSeconds(-1)).ConfigureAwait(true);
+
+        Assert.Equal(1, await _stores!.InboundEvents.RedactDeadLetteredInboundPayloadsAsync(organization, s_cutoff, 10).ConfigureAwait(true));
+
+        Assert.Contains(Psid, await this.ColumnAsync(before, "payload::text").ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.Equal("{}", await this.ColumnAsync(after, "payload::text").ConfigureAwait(true));
+        Assert.Equal("after", await this.ColumnAsync(after, "provider_event_key").ConfigureAwait(true));
+        Assert.Equal("poison", await this.ColumnAsync(after, "last_error").ConfigureAwait(true));
+        Assert.Equal(2, await _stores.InboundEvents.CountDeadLetteredInboundEventsAsync(organization).ConfigureAwait(true));
+        Assert.False(await _stores.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "after", Payload()).ConfigureAwait(true));
+        Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task DeadLettered_LimitIsHonoured_AndEmptiedRowsAreNotFoundAgain()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("dead-batch").ConfigureAwait(true);
+        for (int i = 0; i < 3; i++)
+        {
+            _ = await this.DeadLetteredAsync(organization, account, "k" + i, s_old.AddMinutes(i)).ConfigureAwait(true);
+        }
+
+        Assert.Equal(2, await _stores!.InboundEvents.RedactDeadLetteredInboundPayloadsAsync(organization, s_cutoff, 2).ConfigureAwait(true));
+        Assert.Equal(1, await _stores.InboundEvents.RedactDeadLetteredInboundPayloadsAsync(organization, s_cutoff, 2).ConfigureAwait(true));
+        Assert.Equal(0, await _stores.InboundEvents.RedactDeadLetteredInboundPayloadsAsync(organization, s_cutoff, 2).ConfigureAwait(true));
+        _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _stores.InboundEvents.RedactDeadLetteredInboundPayloadsAsync(organization, s_cutoff, 0)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task DeadLettered_LegalHoldKeepsThePayload_AndAnotherOrganizationIsUntouched()
+    {
+        (OrganizationId held, Guid heldAccount) = await this.SeedAccountAsync("dead-held").ConfigureAwait(true);
+        (OrganizationId other, Guid otherAccount) = await this.SeedAccountAsync("dead-other").ConfigureAwait(true);
+        _ = await this.DeadLetteredAsync(held, heldAccount, "k1", s_old).ConfigureAwait(true);
+        _ = await this.DeadLetteredAsync(other, otherAccount, "k1", s_old).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{held.Value}';").ConfigureAwait(true);
+
+        Assert.Equal(0, await _stores!.InboundEvents.RedactDeadLetteredInboundPayloadsAsync(held, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountPsidAsync(held).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountPsidAsync(other).ConfigureAwait(true));
+
+        await this.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{held.Value}';").ConfigureAwait(true);
+
+        Assert.Equal(1, await _stores.InboundEvents.RedactDeadLetteredInboundPayloadsAsync(held, s_cutoff, 10).ConfigureAwait(true));
+        Assert.Equal(0, await this.CountPsidAsync(held).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountPsidAsync(other).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task DeadLettered_PlanUsesThePartialIndexOfDeadLetteredEvents()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("dead-plan").ConfigureAwait(true);
+        await this.ExecAsync(
+            $$"""
+            INSERT INTO omni_inbound_event (organization_id, id, channel_account_id, provider_event_key, payload, processed_at, dead_lettered_at)
+            SELECT '{{organization.Value}}', gen_random_uuid(), '{{account}}', 'k' || i, '{}'::jsonb,
+                   CASE WHEN i > 20 THEN now() END, CASE WHEN i <= 20 THEN now() - interval '30 days' END
+            FROM generate_series(1, 5000) AS i;
+            ANALYZE omni_inbound_event;
+            """).ConfigureAwait(true);
+
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (conn.ConfigureAwait(true))
+        {
+            using NpgsqlCommand explain = new("EXPLAIN (FORMAT JSON) " + InboundEventSql.RedactDeadLetteredInboundEventPayloads.TrimEnd().TrimEnd(';'), conn);
+            _ = explain.Parameters.AddWithValue(organization.Value);
+            _ = explain.Parameters.AddWithValue(s_cutoff);
+            _ = explain.Parameters.AddWithValue(500);
+            string plan = (string)(await explain.ExecuteScalarAsync().ConfigureAwait(true))!;
+
+            Assert.Contains("ix_omni_inbound_event_dead", plan, StringComparison.Ordinal);
+        }
+    }
+
+    private async Task<Guid> DeadLetteredAsync(OrganizationId organization, Guid account, string key, DateTimeOffset deadLetteredAt)
+    {
+        InboundEventRecord record = await this.EnqueueAndClaimAsync(organization, account, key).ConfigureAwait(false);
+        await _stores!.InboundEvents.DeadLetterInboundEventAsync(organization, record.Id, "poison").ConfigureAwait(false);
+        await this.ExecAsync($"UPDATE omni_inbound_event SET dead_lettered_at = '{deadLetteredAt:yyyy-MM-ddTHH:mm:ssZ}' WHERE organization_id = '{organization.Value}' AND id = '{record.Id}';").ConfigureAwait(false);
+        return record.Id;
+    }
+
+    private Task<string> ColumnAsync(Guid eventId, string column)
+        => this.ScalarAsync<string>($"SELECT {column} FROM omni_inbound_event WHERE id = '{eventId}';");
 
     private static string Payload() => "{\"Psid\":\"" + Psid + "\",\"Text\":\"xin chào\"}";
 

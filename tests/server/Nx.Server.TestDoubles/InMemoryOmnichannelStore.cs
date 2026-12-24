@@ -67,6 +67,7 @@ public sealed class InMemoryOmnichannelStore :
     private readonly Dictionary<Guid, OutboundPart> _jobParts = [];
     private readonly HashSet<Guid> _sendStarted = [];
     private readonly List<(InboundEventRecord Event, DateTimeOffset? ProcessedAt)> _inboundEvents = [];
+    private readonly Dictionary<Guid, DateTimeOffset> _inboundDeadLetteredAt = [];
     private readonly Dictionary<Guid, DateTimeOffset> _inboundReceivedAt = [];
     private readonly TimeProvider _time;
 
@@ -700,7 +701,7 @@ public sealed class InMemoryOmnichannelStore :
             IReadOnlyList<InboundEventRecord> claimed =
             [
                 .. _inboundEvents
-                    .Where(e => e.ProcessedAt is null && e.Event.OrganizationId == organizationId
+                    .Where(e => e.ProcessedAt is null && !_inboundDeadLetteredAt.ContainsKey(e.Event.Id) && e.Event.OrganizationId == organizationId
                         && !(AwaitsMedia(e.Event.PayloadJson) && _inboundReceivedAt[e.Event.Id] > _time.GetUtcNow() - IInboundMediaStore.MediaHold))
                     .OrderBy(e => _inboundReceivedAt[e.Event.Id])
                     .ThenBy(static e => e.Event.Id)
@@ -726,6 +727,7 @@ public sealed class InMemoryOmnichannelStore :
             [
                 .. _inboundEvents
                     .Where(e => e.ProcessedAt is null
+                        && !_inboundDeadLetteredAt.ContainsKey(e.Event.Id)
                         && e.Event.OrganizationId == organizationId
                         && e.Event.ChannelAccountId == channelAccountId
                         && AwaitsMedia(e.Event.PayloadJson)
@@ -830,10 +832,54 @@ public sealed class InMemoryOmnichannelStore :
         => this.MarkInboundEventProcessedAsync(organizationId, eventId, ct);
 
     public Task DeadLetterInboundEventAsync(OrganizationId organizationId, Guid eventId, string errorCode, CancellationToken ct = default)
-        => this.MarkInboundEventProcessedAsync(organizationId, eventId, ct);
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (_inboundEvents.Any(e => e.Event.OrganizationId == organizationId && e.Event.Id == eventId && e.ProcessedAt is null))
+            {
+                _ = _inboundDeadLetteredAt.TryAdd(eventId, _time.GetUtcNow());
+            }
+        }
+
+        return Task.CompletedTask;
+    }
 
     public Task<int> CountDeadLetteredInboundEventsAsync(OrganizationId organizationId, CancellationToken ct = default)
-        => Task.FromResult(0);
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            return Task.FromResult(_inboundEvents.Count(e =>
+                e.Event.OrganizationId == organizationId && e.ProcessedAt is null && _inboundDeadLetteredAt.ContainsKey(e.Event.Id)));
+        }
+    }
+
+    // No legal hold here: this double holds no organization.
+    public Task<int> RedactDeadLetteredInboundPayloadsAsync(OrganizationId organizationId, DateTimeOffset deadLetteredBefore, int limit, CancellationToken ct = default)
+    {
+        _ = ct;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        lock (_gate)
+        {
+            int redacted = 0;
+            for (int i = 0; i < _inboundEvents.Count && redacted < limit; i++)
+            {
+                (InboundEventRecord record, DateTimeOffset? processedAt) = _inboundEvents[i];
+                if (record.OrganizationId == organizationId
+                    && processedAt is null
+                    && _inboundDeadLetteredAt.TryGetValue(record.Id, out DateTimeOffset at)
+                    && at < deadLetteredBefore
+                    && !string.Equals(record.PayloadJson, "{}", StringComparison.Ordinal))
+                {
+                    _inboundEvents[i] = (record with { PayloadJson = "{}" }, processedAt);
+                    redacted++;
+                }
+            }
+
+            return Task.FromResult(redacted);
+        }
+    }
 
     public Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default)
     {

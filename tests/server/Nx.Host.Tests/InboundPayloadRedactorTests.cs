@@ -125,6 +125,52 @@ public sealed class InboundPayloadRedactorTests
     }
 
     [Fact]
+    public async Task DeadLetteredEvents_AreRedactedAfter14Days_InTheSamePass_AndCountedApart()
+    {
+        _ = this._events.RedactProcessedInboundPayloadsAsync(this._organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(3);
+        _ = this._events.RedactDeadLetteredInboundPayloadsAsync(this._organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(500, 7);
+        InboundPayloadRedactor redactor = this.Redactor();
+
+        await redactor.RedactIfDueAsync(this._organizationA, CancellationToken.None).ConfigureAwait(true);
+        await redactor.RedactIfDueAsync(this._organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await this._events.Received(2).RedactDeadLetteredInboundPayloadsAsync(
+            this._organizationA,
+            this._time.GetUtcNow() - TimeSpan.FromDays(14),
+            InboundPayloadRedactor.BatchSize,
+            Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Collection(
+            this._logger.Entries,
+            processed => Assert.EndsWith($"processed inbound event payloads: organization {this._organizationA.Value}, count 3.", processed.Message, StringComparison.Ordinal),
+            dead => Assert.EndsWith($"dead-lettered inbound event payloads: organization {this._organizationA.Value}, count 507.", dead.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ProcessedRedactionFailure_DoesNotStopTheDeadLetteredOne()
+    {
+        _ = this._events.RedactProcessedInboundPayloadsAsync(this._organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new TimeoutException("db timeout"));
+        _ = this._events.RedactDeadLetteredInboundPayloadsAsync(this._organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(2);
+
+        await this.Redactor().RedactIfDueAsync(this._organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Contains(this._logger.Entries, entry => entry.Message.EndsWith($"dead-lettered inbound event payloads: organization {this._organizationA.Value}, count 2.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task DeadLetteredRedactionFailure_DoesNotLoseTheProcessedCount()
+    {
+        _ = this._events.RedactProcessedInboundPayloadsAsync(this._organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(4);
+        _ = this._events.RedactDeadLetteredInboundPayloadsAsync(this._organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new TimeoutException("db timeout"));
+
+        await this.Redactor().RedactIfDueAsync(this._organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Contains(this._logger.Entries, entry => entry.Message.EndsWith($"processed inbound event payloads: organization {this._organizationA.Value}, count 4.", StringComparison.Ordinal));
+        Assert.All(this._logger.Entries, static entry => Assert.DoesNotContain("db timeout", entry.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Cancellation_Propagates()
     {
         _ = this._events.RedactProcessedInboundPayloadsAsync(this._organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())

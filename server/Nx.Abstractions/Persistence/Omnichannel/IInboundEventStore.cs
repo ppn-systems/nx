@@ -52,6 +52,13 @@ public interface IInboundEventStore
     Task<int> RedactProcessedInboundPayloadsAsync(OrganizationId organizationId, DateTimeOffset processedBefore, int limit, CancellationToken ct = default);
 
     /// <summary>
+    /// Replaces the payload of events dead-lettered before <paramref name="deadLetteredBefore"/> with <c>{}</c>, unless the
+    /// organization is under legal hold. The <c>provider_event_key</c>, the error code and the dead-letter state stay.
+    /// Returns the number of rows redacted. <paramref name="limit"/> must be positive.
+    /// </summary>
+    Task<int> RedactDeadLetteredInboundPayloadsAsync(OrganizationId organizationId, DateTimeOffset deadLetteredBefore, int limit, CancellationToken ct = default);
+
+    /// <summary>
     /// Releases an inbound event for a later retry: clears the lease, records <paramref name="errorCode"/> and schedules
     /// the next attempt after <paramref name="retryDelay"/> on the database clock. <see cref="TimeSpan.Zero"/> makes it
     /// claimable at once; a negative delay throws <see cref="ArgumentOutOfRangeException"/>. The error code is a short
