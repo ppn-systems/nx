@@ -16,6 +16,12 @@ public enum TransportConnectStatus
 
     /// <summary>The server requires a different wire protocol version.</summary>
     VersionMismatch = 2,
+
+    /// <summary>The server that answered could not prove the pinned key.</summary>
+    ServerKeyMismatch = 3,
+
+    /// <summary>The server proved the pinned key, then refused or did not answer the hello.</summary>
+    ProvedUnanswered = 4,
 }
 
 /// <summary>Lifecycle state of a session.</summary>
@@ -29,6 +35,12 @@ public enum SessionState
 
     /// <summary>Restoring or re-establishing the connection.</summary>
     Reconnecting = 2,
+
+    /// <summary>
+    /// The server could not prove the pinned key. Attempts go on as for <see cref="Reconnecting"/>, and nothing is sent
+    /// to it; the state holds until a server proves the key.
+    /// </summary>
+    ServerKeyChanged = 3,
 }
 
 /// <summary>Why a session was ended by the server side.</summary>
@@ -58,6 +70,9 @@ public enum SessionSignInStatus
 
     /// <summary>Rate limited or temporarily unavailable; a rate limit is named by <see cref="SessionSignInResult.Failure"/>.</summary>
     ServerBusy = 4,
+
+    /// <summary>The server could not prove the pinned key; no password was sent.</summary>
+    ServerKeyChanged = 5,
 }
 
 /// <summary>Result of <see cref="SessionLifecycle.SignInAsync"/>.</summary>

@@ -13,12 +13,38 @@
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
     <Grid>
-        <Grid RowDefinitions="Auto,*,Auto">
-            <views:AnnouncementBannerView Grid.Row="0"
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
+            <!-- In place of the reconnecting banner when the server cannot prove its identity. It has its own row, since it
+                 stays: it pushes the workspace down and covers nothing. No action: nothing overrides it. -->
+            <Border x:Name="ServerKeyChangedBanner"
+                    Grid.Row="0"
+                    IsVisible="{Binding ActiveWorkspace.IsServerKeyChanged, FallbackValue=False}"
+                    Padding="14,10"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="0,0,0,1"
+                    Background="{DynamicResource Nx.SurfacePill}">
+                <StackPanel Spacing="4" MaxWidth="480">
+                    <TextBlock x:Name="ServerKeyChangedTitle"
+                               Text="{Binding L.ErrorHostKeyChangedTitle}"
+                               AutomationProperties.LiveSetting="Assertive"
+                               TextWrapping="Wrap"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock x:Name="ServerKeyChangedMessage"
+                               Text="{Binding ActiveWorkspace.ServerKeyChangedMessage}"
+                               AutomationProperties.LiveSetting="Assertive"
+                               TextWrapping="Wrap"
+                               FontSize="12"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                </StackPanel>
+            </Border>
+
+            <views:AnnouncementBannerView Grid.Row="1"
                                           DataContext="{Binding ActiveWorkspace.Announcements}"
                                           IsVisible="{Binding HasBanner, FallbackValue=False}" />
 
-            <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto">
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto">
                 <!-- 1. Zalo-style Left Navigation Rail (Desktop Only) -->
                 <parts:WorkspaceRailView x:Name="NavigationRail" Grid.Column="0" />
 
@@ -60,7 +86,7 @@
         </Grid>
 
             <!-- Zalo-Style Mobile Bottom Tab Bar -->
-            <parts:MobileTabBarView Grid.Row="2" />
+            <parts:MobileTabBarView Grid.Row="3" />
         </Grid>
 
         <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->

@@ -43,6 +43,10 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private Guid _deviceSessionId;
     private SessionVaultEntry? _current;
     private volatile bool _mustChangePassword;
+
+    // What the server last proved about its identity: set by a failed proof, cleared by a good one. A network failure
+    // says nothing about it.
+    private volatile bool _serverKeyMismatch;
     private readonly IDisposable _revokedSubscription;
 
     private volatile SessionState _state = SessionState.SignedOut;
@@ -140,6 +144,11 @@ public sealed class SessionLifecycle : IAsyncDisposable
             if (connect == TransportConnectStatus.VersionMismatch)
             {
                 return new SessionSignInResult(SessionSignInStatus.UpdateRequired, IdentityAuthFailure.None, false);
+            }
+
+            if (connect == TransportConnectStatus.ServerKeyMismatch)
+            {
+                return new SessionSignInResult(SessionSignInStatus.ServerKeyChanged, IdentityAuthFailure.None, false);
             }
 
             if (connect != TransportConnectStatus.Connected)
@@ -484,6 +493,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private void BeginSession(string? token, Guid deviceSessionId)
     {
         _current = null;
+        _serverKeyMismatch = false;
         lock (_stateLock)
         {
             _signedOutByMember = false;
@@ -672,7 +682,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_state == SessionState.SignedOut || !this.TryEnter(SessionState.Reconnecting))
+            if (_state == SessionState.SignedOut || !this.TryEnter(this.WaitingState()))
             {
                 return (AttemptKind.Aborted, null);
             }
@@ -700,7 +710,30 @@ public sealed class SessionLifecycle : IAsyncDisposable
                     return (AttemptKind.Rejected, null);
                 }
 
-                if (await _transport.ConnectAsync(ct).ConfigureAwait(false) != TransportConnectStatus.Connected)
+                TransportConnectStatus connect;
+                try
+                {
+                    connect = await _transport.ConnectAsync(ct).ConfigureAwait(false);
+                }
+                catch (SessionRefusedException)
+                {
+                    // A refusal answers the hello, which follows the handshake.
+                    connect = TransportConnectStatus.ProvedUnanswered;
+                }
+
+                if (connect != TransportConnectStatus.Unreachable)
+                {
+                    // Every other answer comes after the handshake, so it says whether the server holds the pinned key.
+                    _serverKeyMismatch = connect == TransportConnectStatus.ServerKeyMismatch;
+                    if (!this.TryEnter(this.WaitingState()))
+                    {
+                        return (AttemptKind.Aborted, null);
+                    }
+
+                    this.PublishState();
+                }
+
+                if (connect != TransportConnectStatus.Connected)
                 {
                     return (AttemptKind.Unreachable, null);
                 }
@@ -829,6 +862,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
                 && !_ownTokens.Contains(stored.Token);
         }
     }
+
+    private SessionState WaitingState() => _serverKeyMismatch ? SessionState.ServerKeyChanged : SessionState.Reconnecting;
 
     // Enters a live state, unless the member signed out meanwhile.
     private bool TryEnter(SessionState state)
