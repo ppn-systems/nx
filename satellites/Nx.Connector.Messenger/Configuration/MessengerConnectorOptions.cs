@@ -24,6 +24,10 @@ internal sealed partial class MessengerConnectorOptions
 
     private const int MaxCallTimeoutSeconds = 40;
 
+    // The sweep stamps served_at and the server calls an active account not served once the stamp is 5 minutes old, so the
+    // interval plus the duration of the sweep itself has to stay well under that.
+    private const int MaxSweepSeconds = 120;
+
     private MessengerConnectorOptions(string connectionString) => this.ConnectionString = connectionString;
 
     public string ConnectionString { get; }
@@ -92,7 +96,7 @@ internal sealed partial class MessengerConnectorOptions
         return new MessengerConnectorOptions(connectionString)
         {
             Environment = environment,
-            SweepInterval = TimeSpan.FromSeconds(reader.ReadInt("NX_MESSENGER_SWEEP_SECONDS", 30, 1)),
+            SweepInterval = TimeSpan.FromSeconds(reader.ReadRange("NX_MESSENGER_SWEEP_SECONDS", 30, 1, MaxSweepSeconds)),
             CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),
             GraphVersion = version,
             PageTokenKey = pageTokenKey,
