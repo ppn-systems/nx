@@ -153,8 +153,9 @@ internal sealed class RoomReadMarker : IDisposable
                 mark.Waiting = 0;
             }
         }
-        else if (newest > 0)
+        else
         {
+            // With nothing held that is 0: only an unbroken run from the first message counts.
             mark.Floor = Math.Min(mark.Floor ?? newest, newest);
         }
     }
@@ -393,7 +394,7 @@ internal sealed class RoomReadMarker : IDisposable
         /// <summary>The newest position that came while it could not be seen.</summary>
         public long Waiting { get; set; }
 
-        /// <summary>The newest row held before a load that brought nothing: a gap may follow it.</summary>
+        /// <summary>The newest row held before a load that brought nothing, or 0: a gap may follow it.</summary>
         public long? Floor { get; set; }
 
         /// <summary>How far the server has said the room is read.</summary>

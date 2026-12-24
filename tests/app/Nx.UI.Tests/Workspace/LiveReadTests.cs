@@ -516,6 +516,33 @@ public sealed class LiveReadTests
         }
     }
 
+    [Fact]
+    public async Task ALoadThatBringsNothingIntoAnEmptyRoom_ReportsNothingUntilOneSucceeds()
+    {
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        NotifyLevelWorkspaceHarness h = new([Room(s_room), Room(s_other) with { LastSeq = 5, UnreadCount = 5 }], session: session);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+            _ = h.Session.LastMessageLoadFailed(s_other).Returns(true);
+            Answer(h, OpStatus.Unavailable);
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            Answer(h, OpStatus.Ok);
+            h.Time.Advance(s_interval);
+            await h.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+
+            Assert.Empty(Marks(h));
+            Assert.Equal(5, Row(h, s_other).UnreadCount);
+
+            await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            _ = h.Session.LastMessageLoadFailed(s_other).Returns(false);
+            LoadBrings(h, s_other, Task.FromResult(Rows(1, 5)));
+            Reconnect(h);
+
+            Assert.Equal([(s_other, 5L)], Marks(h));
+        }
+    }
+
     private static async Task<NotifyLevelWorkspaceHarness> StartWithARowAsync(IWorkspaceSession connection)
     {
         NotifyLevelWorkspaceHarness h = new([Room(s_room), Room(s_other)], session: connection);

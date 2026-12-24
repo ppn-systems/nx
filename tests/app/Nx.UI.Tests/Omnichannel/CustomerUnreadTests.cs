@@ -456,6 +456,9 @@ public sealed class CustomerUnreadTests
             await w.Harness.SeedChannelRoomsAsync(conversations).ConfigureAwait(true);
             _ = w.Harness.Socket.Conversations.MarkConversationReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(OpStatus.Ok));
+            // A history that loads: it has nothing beyond what was pushed.
+            _ = w.Harness.Socket.ChannelMessages.SyncConversationAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(call => new SyncConversationOutcome(OpStatus.Ok, call.Arg<Guid>(), false, call.Arg<long>(), []));
             _ = w.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
                 .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
             _ = w.Harness.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
