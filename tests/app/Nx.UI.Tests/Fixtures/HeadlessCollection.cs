@@ -13,13 +13,8 @@ using Xunit;
 
 namespace Nx.UI.Tests.Fixtures;
 
-/// <summary>
-/// Defines the "Headless" collection and ties the shared Avalonia session's lifetime to it. No other collection runs
-/// beside it: the session resets the Avalonia dispatcher before it sets the application up for each dispatch, and a test
-/// that creates an Avalonia object in that gap makes its own thread the UI thread, so that the dispatch fails with "a
-/// different thread owns it". <see cref="HeadlessCollectionGuardTests"/> keeps every user of the session in here.
-/// </summary>
-[CollectionDefinition("Headless", DisableParallelization = true)]
+/// <summary>Defines the "Headless" collection and ties the shared Avalonia session's lifetime to it.</summary>
+[CollectionDefinition("Headless")]
 public sealed class HeadlessCollectionDefinition : ICollectionFixture<HeadlessSessionFixture>
 {
 }
