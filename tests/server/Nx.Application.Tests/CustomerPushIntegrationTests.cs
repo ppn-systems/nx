@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -25,12 +26,16 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Which members a customer message and an assignment queue a push for. Every store runs as <c>nx_runtime</c>.</summary>
+/// <summary>
+/// Which members a customer message and an assignment queue a push for. The stores run as <c>nx_runtime</c>; the test of
+/// the second organization also runs one as a superuser.
+/// </summary>
 [Trait("Category", "Integration")]
 public sealed class CustomerPushIntegrationTests : IAsyncLifetime
 {
     private const string Open = "1";
     private const string Resolved = "3";
+    private const string ReadPermission = "omnichannel.conversation.read";
 
     private readonly PostgresTestDatabase _postgres = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 8, 0, 0, TimeSpan.Zero));
@@ -343,6 +348,154 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Assert.Equal(Rows(NotificationReason.CustomerMessage, conversation, a, b), await this.RowsAsync(tenant).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task CustomerMessage_AndAssignment_QueueOnlyForTheAssigneeWhoMayReadCustomers()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("reader").ConfigureAwait(true);
+        Guid reader = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid other = await this.SeedUnassignedMemberAsync(tenant).ConfigureAwait(true);
+        await this.GrantAsync(tenant, other, await this.SeedRoleAsync(tenant, "sales", "chat.message.post").ConfigureAwait(true)).ConfigureAwait(true);
+        Guid manager = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid written = await this.SeedConversationAsync(tenant, "written", reader, other).ConfigureAwait(true);
+        Guid assigned = await this.SeedConversationAsync(tenant, "assigned").ConfigureAwait(true);
+
+        _ = await this.ReceiveAsync(tenant, "written", "m1").ConfigureAwait(true);
+        Assert.Equal(Rows(NotificationReason.CustomerMessage, written, reader), await this.RowsAsync(tenant).ConfigureAwait(true));
+
+        Assert.True(await this.AssignAsync(tenant, assigned, manager, reader, other).ConfigureAwait(true));
+
+        Assert.Equal(
+            Rows(NotificationReason.CustomerMessage, written, reader)
+                .Concat(Rows(NotificationReason.ConversationAssigned, assigned, reader))
+                .OrderBy(static row => row.Conversation),
+            await this.RowsAsync(tenant).ConfigureAwait(true));
+        Assert.Equal(
+            [reader, other],
+            (await _conversations!.GetConversationAsync(tenant.Id, assigned).ConfigureAwait(true))!.AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task ARoleThatEnds_QueuesBeforeItsEndAndNothingFromThen_WithoutTheStoredSummaryTakingItsPlace()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("ending").ConfigureAwait(true);
+        Guid role = await this.SeedRoleAsync(tenant, "temporary", ReadPermission).ConfigureAwait(true);
+
+        // An administrator by the stored summary, which counts only for a member without any assignment.
+        Guid member = await this.SeedUnassignedMemberAsync(tenant, OrganizationRole.Admin).ConfigureAwait(true);
+        DateTimeOffset end = _time.GetUtcNow().AddHours(1);
+        await this.GrantAsync(tenant, member, role, end).ConfigureAwait(true);
+        Guid before = await this.SeedConversationAsync(tenant, "before", member).ConfigureAwait(true);
+        _ = await this.SeedConversationAsync(tenant, "end", member).ConfigureAwait(true);
+
+        _ = await this.ReceiveAsync(tenant, "before", "m1").ConfigureAwait(true);
+        _time.SetUtcNow(end);
+        _ = await this.ReceiveAsync(tenant, "end", "m2").ConfigureAwait(true);
+
+        Assert.Equal(Rows(NotificationReason.CustomerMessage, before, member), await this.RowsAsync(tenant).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AMemberWithoutAssignments_IsJudgedByTheStoredRoleAndCapabilities()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("fallback").ConfigureAwait(true);
+        Guid admin = await this.SeedUnassignedMemberAsync(tenant, OrganizationRole.Admin).ConfigureAwait(true);
+        Guid agent = await this.SeedUnassignedMemberAsync(tenant, OrganizationRole.Member, OrganizationCapabilities.OmniAgent).ConfigureAwait(true);
+        Guid plain = await this.SeedUnassignedMemberAsync(tenant).ConfigureAwait(true);
+        Guid conversation = await this.SeedConversationAsync(tenant, "t", admin, agent, plain).ConfigureAwait(true);
+
+        _ = await this.ReceiveAsync(tenant, "t", "m1").ConfigureAwait(true);
+
+        Assert.Equal(Rows(NotificationReason.CustomerMessage, conversation, admin, agent), await this.RowsAsync(tenant).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ARoleThatInheritsTheReadPermission_Queues_AndAnotherOrganizationsRoleOfTheSameNameDoesNotCount()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("mine").ConfigureAwait(true);
+        Organization other = await this.SeedOrganizationAsync("theirs").ConfigureAwait(true);
+
+        // The other organization's roles of the same names would grant the permission. Their lower priority puts them last
+        // in a catalog read, where a role of the same slug would replace ours.
+        _ = await this.SeedRoleAsync(other, "base", ReadPermission, priority: 40).ConfigureAwait(true);
+        _ = await this.SeedRoleAsync(other, "plain", ReadPermission, priority: 40).ConfigureAwait(true);
+        _ = await this.SeedRoleAsync(tenant, "base", "chat.message.post").ConfigureAwait(true);
+        Guid plain = await this.SeedRoleAsync(tenant, "plain", "chat.message.post").ConfigureAwait(true);
+        _ = await this.SeedRoleAsync(tenant, "lead", ReadPermission).ConfigureAwait(true);
+        Guid inheriting = await this.SeedRoleAsync(tenant, "deputy", "chat.message.post", inherits: "lead").ConfigureAwait(true);
+        Guid overOtherName = await this.SeedRoleAsync(tenant, "junior", "chat.message.post", inherits: "base").ConfigureAwait(true);
+
+        Guid deputy = await this.SeedUnassignedMemberAsync(tenant).ConfigureAwait(true);
+        await this.GrantAsync(tenant, deputy, inheriting).ConfigureAwait(true);
+        Guid junior = await this.SeedUnassignedMemberAsync(tenant).ConfigureAwait(true);
+        await this.GrantAsync(tenant, junior, overOtherName).ConfigureAwait(true);
+        Guid sameName = await this.SeedUnassignedMemberAsync(tenant).ConfigureAwait(true);
+        await this.GrantAsync(tenant, sameName, plain).ConfigureAwait(true);
+        Guid conversation = await this.SeedConversationAsync(tenant, "t", deputy, junior, sameName).ConfigureAwait(true);
+
+        // A superuser bypasses row-level security, so only the statements' own predicates keep the catalogs apart.
+        _inbound = new PostgresInboundMessageStore(_admin!, _time);
+        _ = await this.ReceiveAsync(tenant, "t", "m1").ConfigureAwait(true);
+
+        Assert.Equal(Rows(NotificationReason.CustomerMessage, conversation, deputy), await this.RowsAsync(tenant).ConfigureAwait(true));
+        Assert.Empty(await this.RowsAsync(other).ConfigureAwait(true));
+    }
+
+    // Nothing in the application can store either catalog; a hand edit or a bad restore can.
+    [Theory]
+    [InlineData("UPDATE organization_role SET inherits = ARRAY['loop-b'] WHERE slug = 'loop-a'; UPDATE organization_role SET inherits = ARRAY['loop-a'] WHERE slug = 'loop-b';")]
+    [InlineData("UPDATE organization_role SET inherits = ARRAY[NULL]::text[] WHERE slug = 'loop-b';")]
+    public async Task ACatalogThatCannotBeCompiled_StoresTheMessageAndTheAssignees_AndAlertsOnlyByTheFallback(string damage)
+    {
+        Organization tenant = await this.SeedOrganizationAsync("broken").ConfigureAwait(true);
+        Guid assignedRole = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid fallback = await this.SeedUnassignedMemberAsync(tenant, OrganizationRole.Admin).ConfigureAwait(true);
+        Guid manager = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        _ = await this.SeedRoleAsync(tenant, "loop-a", ReadPermission).ConfigureAwait(true);
+        _ = await this.SeedRoleAsync(tenant, "loop-b", ReadPermission).ConfigureAwait(true);
+        Guid written = await this.SeedConversationAsync(tenant, "written", assignedRole, fallback).ConfigureAwait(true);
+        Guid manual = await this.SeedConversationAsync(tenant, "manual").ConfigureAwait(true);
+        Guid automatic = await this.SeedConversationAsync(tenant, "automatic").ConfigureAwait(true);
+        Guid automaticFallback = await this.SeedConversationAsync(tenant, "automatic-fallback").ConfigureAwait(true);
+        await this.PoolAsync(tenant, assignedRole, fallback).ConfigureAwait(true);
+        await this.ExecAsync(damage).ConfigureAwait(true);
+
+        ApplyInboundResult received = await this.ReceiveAsync(tenant, "written", "m1").ConfigureAwait(true);
+        Assert.True(await this.AssignAsync(tenant, manual, manager, assignedRole, fallback).ConfigureAwait(true));
+        AutoAssignRequest toRole = new() { Mode = RoutingMode.RoundRobin, Candidates = [assignedRole] };
+        Assert.Equal(assignedRole, (await _autoAssign!.TryAutoAssignAsync(tenant.Id, automatic, toRole).ConfigureAwait(true)).AssignedMemberId);
+        AutoAssignRequest toFallback = new() { Mode = RoutingMode.RoundRobin, Candidates = [fallback] };
+        Assert.Equal(fallback, (await _autoAssign.TryAutoAssignAsync(tenant.Id, automaticFallback, toFallback).ConfigureAwait(true)).AssignedMemberId);
+
+        Assert.True(received.Created);
+        Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_message WHERE id = '{received.MessageId}';").ConfigureAwait(true));
+        Assert.Equal([assignedRole, fallback], (await _conversations!.GetConversationAsync(tenant.Id, manual).ConfigureAwait(true))!.AssigneeMemberIds);
+        Assert.Equal(
+            Rows(NotificationReason.CustomerMessage, written, fallback)
+                .Concat(Rows(NotificationReason.ConversationAssigned, manual, fallback))
+                .Concat(Rows(NotificationReason.ConversationAssigned, automaticFallback, fallback))
+                .OrderBy(static row => row.Conversation),
+            await this.RowsAsync(tenant).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RolesAreNotRead_ForAMessageOrAnAssignmentWithNobodyToAlert()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("noread").ConfigureAwait(true);
+        Guid member = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        _ = await this.SeedConversationAsync(tenant, "unassigned").ConfigureAwait(true);
+        _ = await this.SeedConversationAsync(tenant, "assigned", member).ConfigureAwait(true);
+        Guid claimed = await this.SeedConversationAsync(tenant, "claimed").ConfigureAwait(true);
+
+        // From here on, a read of either role table is refused.
+        await this.ExecAsync("REVOKE SELECT ON member_role, organization_role FROM nx_app;").ConfigureAwait(true);
+
+        _ = await this.ReceiveAsync(tenant, "unassigned", "nobody").ConfigureAwait(true);
+        Assert.True(await this.AssignAsync(tenant, claimed, member, member).ConfigureAwait(true));
+        PostgresException refused = await Assert.ThrowsAsync<PostgresException>(() => this.ReceiveAsync(tenant, "assigned", "somebody")).ConfigureAwait(true);
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+    }
+
     private static IEnumerable<Row> Rows(NotificationReason reason, Guid conversation, params Guid[] members)
         => members.Order().Select(member => new Row(member, conversation, reason));
 
@@ -414,14 +567,57 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         return saved.Id;
     }
 
+    // A member of customer care: a role that holds the read permission and nothing else. The stored summary alone would
+    // not let them read.
     private async Task<Guid> SeedMemberAsync(Organization tenant, string status = "2", bool erased = false)
+    {
+        Guid id = await this.SeedUnassignedMemberAsync(tenant, status: status, erased: erased).ConfigureAwait(false);
+        await this.ExecAsync(
+            $"""
+            INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
+            VALUES ('{tenant.Id.Value}', '{Guid.CreateVersion7()}', 'care', 'Chăm sóc', 50, 50, ARRAY['{ReadPermission}'])
+            ON CONFLICT (organization_id, slug) DO NOTHING;
+            INSERT INTO member_role (organization_id, member_id, role_id)
+            SELECT organization_id, '{id}', id FROM organization_role WHERE organization_id = '{tenant.Id.Value}' AND slug = 'care';
+            """).ConfigureAwait(false);
+        return id;
+    }
+
+    private async Task<Guid> SeedUnassignedMemberAsync(
+        Organization tenant,
+        OrganizationRole role = OrganizationRole.Member,
+        OrganizationCapabilities capabilities = OrganizationCapabilities.None,
+        string status = "2",
+        bool erased = false)
     {
         Guid id = Guid.CreateVersion7();
         string erasedAt = erased ? "now()" : "NULL";
         await this.ExecAsync(
-            $"INSERT INTO member (organization_id, id, display_name, organization_role, status, erased_at) VALUES ('{tenant.Id.Value}', '{id}', 'Nhân viên', 3, {status}, {erasedAt});")
+            $"INSERT INTO member (organization_id, id, display_name, organization_role, capabilities, status, erased_at) VALUES ('{tenant.Id.Value}', '{id}', 'Nhân viên', {(int)role}, {(int)capabilities}, {status}, {erasedAt});")
             .ConfigureAwait(false);
         return id;
+    }
+
+    private async Task<Guid> SeedRoleAsync(
+        Organization tenant,
+        string slug,
+        string permission,
+        string? inherits = null,
+        int priority = 50)
+    {
+        Guid id = Guid.CreateVersion7();
+        string parents = inherits is null ? "'{}'" : $"ARRAY['{inherits}']";
+        await this.ExecAsync(
+            $"INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions, inherits) VALUES ('{tenant.Id.Value}', '{id}', '{slug}', 'Vai trò', {priority}, 50, ARRAY['{permission}'], {parents});")
+            .ConfigureAwait(false);
+        return id;
+    }
+
+    private Task GrantAsync(Organization tenant, Guid member, Guid role, DateTimeOffset? expiresAt = null)
+    {
+        string expiry = expiresAt is { } at ? $"'{at:O}'" : "NULL";
+        return this.ExecAsync(
+            $"INSERT INTO member_role (organization_id, member_id, role_id, expires_at) VALUES ('{tenant.Id.Value}', '{member}', '{role}', {expiry});");
     }
 
     private Task MuteAsync(Organization tenant, Guid conversation, DateTimeOffset until)
