@@ -571,6 +571,7 @@ public sealed class RolesScreen
             status => status == OpStatus.Forbidden ? "Roles_Error_Forbidden"
                 : status == OpStatus.Stale ? (draft.IsEdit ? "Roles_Error_Changed" : "Roles_Error_SlugTaken")
                 : status == OpStatus.NotFound && draft.IsEdit ? "Roles_Error_Gone"
+                : status == OpStatus.Conflict ? "Roles_Error_Limit"
                 : ScreenErrors.ForStatus(status))
             .ConfigureAwait(false);
         if (!saved)
@@ -579,6 +580,10 @@ public sealed class RolesScreen
             if (answer == OpStatus.Stale || (answer == OpStatus.NotFound && draft.IsEdit))
             {
                 this.EditorNeedsLoad = true;
+                draft.IsReviewing = false;
+            }
+            else if (answer == OpStatus.Conflict)
+            {
                 draft.IsReviewing = false;
             }
 
