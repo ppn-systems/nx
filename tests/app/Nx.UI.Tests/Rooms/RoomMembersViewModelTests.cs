@@ -38,7 +38,6 @@ public sealed class RoomMembersViewModelTests
 
         public LocalizationService Loc { get; } = new();
 
-
         public bool CanManage { get; set; } = true;
 
         public byte[]? CachedAvatar { get; set; }

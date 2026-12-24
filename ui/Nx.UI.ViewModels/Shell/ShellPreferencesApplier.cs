@@ -59,7 +59,6 @@ internal sealed class ShellPreferencesApplier
             _toast.IsVisible = false;
         }
 
-
         if (prefs.RememberLastSignIn)
         {
             if (!string.IsNullOrWhiteSpace(prefs.LastServerHost)
