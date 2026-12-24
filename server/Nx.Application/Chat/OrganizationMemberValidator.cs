@@ -48,6 +48,53 @@ internal static class OrganizationMemberValidator
             return (OpStatus.Invalid, []);
         }
 
+        IReadOnlyDictionary<MemberId, MemberStatus> statuses = await ReadStatusesAsync(memberDirectory, organizationId, candidateIds, ct)
+            .ConfigureAwait(false);
+
+        return ValidateTargetMembers(candidateIds, statuses, rejectInactiveTargets);
+    }
+
+    /// <summary>
+    /// Validates a list that replaces <paramref name="presentIds"/>. A present member who is no longer Active is neither
+    /// refused nor returned among the active ids; every other candidate is held to the rule that rejects inactive targets.
+    /// </summary>
+    public static async Task<(OpStatus Status, List<MemberId> ActiveMemberIds)> ValidateReplacementMembersAsync(
+        IMemberDirectoryReader memberDirectory,
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> candidateIds,
+        IReadOnlySet<MemberId> presentIds,
+        CancellationToken ct)
+    {
+        if (candidateIds.Count > ChatDomainPolicy.MaxMemberIdsPerRequest)
+        {
+            return (OpStatus.Invalid, []);
+        }
+
+        IReadOnlyDictionary<MemberId, MemberStatus> statuses = await ReadStatusesAsync(memberDirectory, organizationId, candidateIds, ct)
+            .ConfigureAwait(false);
+
+        List<MemberId> judged = new(candidateIds.Count);
+        for (int i = 0; i < candidateIds.Count; i++)
+        {
+            MemberId candidate = candidateIds[i];
+            bool keptInactive = presentIds.Contains(candidate)
+                && statuses.TryGetValue(candidate, out MemberStatus status)
+                && status != MemberStatus.Active;
+            if (!keptInactive)
+            {
+                judged.Add(candidate);
+            }
+        }
+
+        return ValidateTargetMembers(judged, statuses, true);
+    }
+
+    private static async Task<IReadOnlyDictionary<MemberId, MemberStatus>> ReadStatusesAsync(
+        IMemberDirectoryReader memberDirectory,
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> candidateIds,
+        CancellationToken ct)
+    {
         // Only the distinct ids that precede the first empty id can ever be examined by the rule below, so only those are read.
         List<MemberId> lookup = new(candidateIds.Count);
         HashSet<MemberId> seen = [];
@@ -65,13 +112,11 @@ internal static class OrganizationMemberValidator
             }
         }
 
-        IReadOnlyDictionary<MemberId, MemberStatus> statuses = lookup.Count == 0
+        return lookup.Count == 0
             ? new Dictionary<MemberId, MemberStatus>()
             : await memberDirectory
                 .GetMemberStatusesAsync(organizationId, lookup, ct)
                 .ConfigureAwait(false);
-
-        return ValidateTargetMembers(candidateIds, statuses, rejectInactiveTargets);
     }
 
     public static (OpStatus Status, List<MemberId> ActiveMemberIds) ValidateTargetMembers(

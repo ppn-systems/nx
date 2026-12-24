@@ -25,6 +25,7 @@ internal sealed class ChannelRoomStore
 
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, Tally> _tallies = [];
+    private long _pushCount;
 
     /// <summary>Initializes a new store; the caller keeps ownership of <paramref name="store"/> and disposes it.</summary>
     public ChannelRoomStore(ILocalWorkspaceStore store)
@@ -103,7 +104,20 @@ internal sealed class ChannelRoomStore
                 _ = tally.Note(waitingSeq);
             }
 
+            tally.LastPush = ++_pushCount;
             return this.Write(merge(held), tally);
+        }
+    }
+
+    /// <summary>
+    /// A mark that differs after every conversation push of the room, so that a caller can tell whether the server
+    /// sent the room while its own request was in flight.
+    /// </summary>
+    internal long PushMarkOf(Guid roomId)
+    {
+        lock (_gate)
+        {
+            return _tallies.TryGetValue(roomId, out Tally? tally) ? tally.LastPush : 0;
         }
     }
 
@@ -286,6 +300,8 @@ internal sealed class ChannelRoomStore
         private int _loadedUnread;
 
         public long ReadSeq { get; private set; }
+
+        public long LastPush { get; set; }
 
         public int Unread => _loadedUnread + _noted.Count;
 
