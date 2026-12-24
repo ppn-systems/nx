@@ -6,15 +6,19 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// Queues the push rows of a customer conversation inside the transaction that stored the message or the assignees, so
-/// that neither a crash nor a replay loses or repeats one. The caller holds the conversation's row lock.
+/// that neither a crash nor a replay loses or repeats one. A member who may not read customer conversations at that
+/// moment gets none. The caller holds the conversation's row lock; roles are read without locking them.
 /// </summary>
 internal static class CustomerPushSessionQueries
 {
@@ -86,16 +90,25 @@ internal static class CustomerPushSessionQueries
         DateTimeOffset now,
         CancellationToken ct)
     {
-        List<Guid> members = [];
+        List<Candidate> candidates = [];
         NpgsqlDataReader reader = await recipients.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                members.Add(reader.GetGuid(0));
+                candidates.Add(new Candidate(
+                    reader.GetGuid(0),
+                    (OrganizationRole)reader.GetInt16(1),
+                    (OrganizationCapabilities)reader.GetInt32(2)));
             }
         }
 
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        List<Guid> members = await KeepReadersAsync(session, organizationId, candidates, now, ct).ConfigureAwait(false);
         if (members.Count == 0)
         {
             return;
@@ -117,5 +130,52 @@ internal static class CustomerPushSessionQueries
         _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
+    // One round trip for all candidates.
+    private static async Task<List<Guid>> KeepReadersAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        List<Candidate> candidates,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        Guid[] ids = new Guid[candidates.Count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = candidates[i].MemberId;
+        }
+
+        Dictionary<Guid, List<MemberAssignedRole>> byMember;
+        List<OrganizationRoleDefinition> catalog;
+        NpgsqlBatch batch = new(session.Connection, session.Transaction);
+        await using (batch.ConfigureAwait(false))
+        {
+            MemberRoleReads.AddTo(batch, organizationId.Value, ids);
+            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                (byMember, catalog) = await MemberRoleReads.ReadAsync(reader, ct).ConfigureAwait(false);
+            }
+        }
+
+        List<Guid> readers = [];
+        foreach (Candidate candidate in candidates)
+        {
+            MemberPermissionInputs inputs = new()
+            {
+                Assignments = byMember.TryGetValue(candidate.MemberId, out List<MemberAssignedRole>? assigned) ? assigned : [],
+                Catalog = catalog,
+            };
+            EffectivePermissionSet permissions = MemberPermissionComposer.Compose(organizationId, candidate.Role, candidate.Capabilities, inputs, now);
+            if (permissions.HasPermission(Permissions.OmnichannelConversationRead))
+            {
+                readers.Add(candidate.MemberId);
+            }
+        }
+
+        return readers;
+    }
+
     private static void Add(NpgsqlCommand cmd, object value) => _ = cmd.Parameters.AddWithValue(value);
+
+    private readonly record struct Candidate(Guid MemberId, OrganizationRole Role, OrganizationCapabilities Capabilities);
 }
