@@ -98,6 +98,13 @@ public sealed record ChatMessageItem
     /// <summary>Delivery status for outgoing messages.</summary>
     public MessageDeliveryState DeliveryState { get; init; } = MessageDeliveryState.Sent;
 
+    /// <summary>
+    /// Whether the server holds this outbound customer message and the platform has not taken it yet. It changes only the
+    /// mark and its text: <see cref="DeliveryState"/> stays <see cref="MessageDeliveryState.Sent"/>, so every rule about a
+    /// sent message holds for it.
+    /// </summary>
+    public bool IsAwaitingPlatform { get; init; }
+
     /// <summary>Why a failed or partially sent customer message was not sent; <see cref="MessageFailureReason.None"/> otherwise.</summary>
     public MessageFailureReason FailureReason { get; init; }
 

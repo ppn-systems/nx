@@ -15,6 +15,7 @@ internal static class DeliveryStateText
             MessageDeliveryState.Failed or MessageDeliveryState.PartiallySent
                 when msg.FailureReason == MessageFailureReason.OutcomeUnknown => labels.DeliveryNotConfirmed,
             MessageDeliveryState.Seen => labels.DeliverySeen,
+            MessageDeliveryState.Sent when msg.IsAwaitingPlatform => labels.DeliveryWaiting,
             MessageDeliveryState.Sent => labels.DeliverySent,
             MessageDeliveryState.Failed => labels.DeliveryFailed,
             MessageDeliveryState.NotConfirmed => labels.DeliveryNotConfirmed,

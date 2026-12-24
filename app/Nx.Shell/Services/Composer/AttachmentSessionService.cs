@@ -200,8 +200,10 @@ internal sealed class AttachmentSessionService
             return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection) };
         }
         ChatMessageItem sent = this.Build(room.RoomId, clientMessageId, caption, quoteReply, objectId, file, outcome.IsOk, outcome.MessageId, outcome.Seq, outcome.CreatedAtUnixMs, isChannel: true);
+        // The server has queued the reply, and only its change says the platform took it.
         sent = sent with
         {
+            IsAwaitingPlatform = outcome.IsOk,
             IsRefusedAsLate = outcome.ReplyWindowClosed,
             IsRefusalTransient = !outcome.IsOk && !outcome.ReplyWindowClosed && SendRefusal.IsTransient(outcome.Status),
         };

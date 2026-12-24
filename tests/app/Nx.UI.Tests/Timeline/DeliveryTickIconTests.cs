@@ -13,6 +13,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.LogicalTree;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -145,11 +146,12 @@ public sealed class DeliveryTickIconTests
     }
 
     [Theory]
-    [InlineData(DeliveryTickKind.None, false, false, false)]
-    [InlineData(DeliveryTickKind.Sent, true, false, false)]
-    [InlineData(DeliveryTickKind.Delivered, false, true, false)]
-    [InlineData(DeliveryTickKind.Alert, false, false, true)]
-    public async Task TickControl_ShowsOnlyTheIconOfItsKind(DeliveryTickKind kind, bool sent, bool delivered, bool alert)
+    [InlineData(DeliveryTickKind.None, false, false, false, false)]
+    [InlineData(DeliveryTickKind.Sent, true, false, false, false)]
+    [InlineData(DeliveryTickKind.Delivered, false, true, false, false)]
+    [InlineData(DeliveryTickKind.Alert, false, false, true, false)]
+    [InlineData(DeliveryTickKind.Waiting, false, false, false, true)]
+    public async Task TickControl_ShowsOnlyTheIconOfItsKind(DeliveryTickKind kind, bool sent, bool delivered, bool alert, bool waiting)
     {
         HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
         bool[] visible = await headless.Dispatch(
@@ -165,6 +167,7 @@ public sealed class DeliveryTickIconTests
                     control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "SentIcon").IsVisible,
                     control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "DeliveredIcon").IsVisible,
                     control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "AlertIcon").IsVisible,
+                    control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "WaitingIcon").IsVisible,
                 });
             },
             CancellationToken.None).ConfigureAwait(true);
@@ -173,6 +176,7 @@ public sealed class DeliveryTickIconTests
         Assert.Equal(sent, visible[1]);
         Assert.Equal(delivered, visible[2]);
         Assert.Equal(alert, visible[3]);
+        Assert.Equal(waiting, visible[4]);
     }
 
     [Fact]
@@ -217,6 +221,58 @@ public sealed class DeliveryTickIconTests
 
         Assert.NotEmpty(names);
         Assert.All(names, n => Assert.Equal(loc.DeliveryPillSeenLabel, n));
+    }
+
+    [Fact]
+    public async Task TimelineView_AWaitingReply_DrawsTheClockInTheFooterAndThePill()
+    {
+        LocalizationService loc = new();
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        (string Name, bool Clock, bool Check)[] drawn = await headless.Dispatch(
+            async () =>
+            {
+                ChatMessageItem waiting = Message(1, true, MessageDeliveryState.Sent) with { IsAwaitingPlatform = true };
+                WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(Session([waiting]), loc).ConfigureAwait(true);
+                await using (vm.ConfigureAwait(true))
+                {
+                    ConversationTimelineView view = new() { DataContext = vm };
+                    Window window = HeadlessWindows.Track(new Window { Width = 900, Height = 700, Content = view, RequestedThemeVariant = ThemeVariant.Light });
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    return view.GetVisualDescendants().OfType<DeliveryTickIconControl>()
+                        .Where(c => c.IsEffectivelyVisible)
+                        .Select(c => (
+                            AutomationProperties.GetName(c) ?? string.Empty,
+                            c.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "WaitingIcon").IsVisible,
+                            c.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "SentIcon").IsVisible))
+                        .ToArray();
+                }
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(2, drawn.Length);
+        Assert.All(drawn, d => Assert.Equal((loc.DeliveryPillWaitingLabel, true, false), d));
+    }
+
+    [Fact]
+    public async Task TickControl_TheWaitingIconIsTheClock()
+    {
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        _ = await headless.Dispatch(
+            () =>
+            {
+                DeliveryTickIconControl control = new() { Kind = DeliveryTickKind.Waiting };
+                Window window = HeadlessWindows.Track(new Window { Width = 100, Height = 100, Content = control });
+                Uri icons = new("avares://Nx.UI.Components/Themes/Icons.axaml");
+                window.Resources.MergedDictionaries.Add(new ResourceInclude(icons) { Source = icons });
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.True(window.TryFindResource("Nx.Icon.Clock", out object? clock));
+                Assert.Same(clock, control.GetLogicalDescendants().OfType<PathIcon>().First(i => i.Name == "WaitingIcon").Data);
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
     }
 
     private static string IconData(string icons, string key)
