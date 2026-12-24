@@ -33,7 +33,7 @@ public sealed class DataSubjectExportBuilderTests
 
         (Dictionary<string, string> entries, DataSubjectExportResult result) = await f.BuildAsync().ConfigureAwait(true);
 
-        foreach (string name in new[] { "manifest.json", "profile.json", "memberships.json", "messages-0001.json", "attachments.json", "audit-events.json", "privacy-acknowledgements.json", "sessions.json", "quick-replies.json" })
+        foreach (string name in new[] { "manifest.json", "profile.json", "memberships.json", "messages-0001.json", "attachments.json", "audit-events.json", "privacy-acknowledgements.json", "sessions.json", "quick-replies.json", "board-items.json", "friend-requests.json", "conversation-labels.json", "reactions.json" })
         {
             Assert.True(entries.ContainsKey(name), name);
         }
@@ -53,6 +53,108 @@ public sealed class DataSubjectExportBuilderTests
             sections.GetProperty("pollVotes").GetProperty("note").GetString());
         Assert.Equal(1, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Equal(f.Request.Id.ToString("N"), manifest.RootElement.GetProperty("requestId").GetString());
+    }
+
+    [Fact]
+    public async Task Export_WhatTheMemberWrote_IsCountedInTheManifestAsItIsWritten()
+    {
+        Fixture f = new();
+
+        // A different number in each section, so a count taken from the wrong list shows.
+        for (int i = 0; i < 4; i++)
+        {
+            if (i < 1)
+            {
+                f.Store.SeedBoardItem(f.Organization, f.Member, BoardItem("content"));
+            }
+
+            if (i < 2)
+            {
+                f.Store.SeedFriendRequest(f.Organization, f.Member, FriendRequest("hello"));
+            }
+
+            if (i < 3)
+            {
+                f.Store.SeedConversationLabel(f.Organization, f.Member, Label("label"));
+            }
+
+            f.Store.SeedReaction(f.Organization, f.Member, new DataSubjectExportReaction(Guid.CreateVersion7(), Guid.CreateVersion7(), "x", s_now));
+        }
+
+        (Dictionary<string, string> entries, _) = await f.BuildAsync().ConfigureAwait(true);
+
+        using JsonDocument manifest = JsonDocument.Parse(entries["manifest.json"]);
+        Assert.Equal(
+            "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file.",
+            manifest.RootElement.GetProperty("note").GetString());
+        AssertSection(entries, manifest, "boardItems", "board-items.json", 1);
+        AssertSection(entries, manifest, "friendRequests", "friend-requests.json", 2);
+        AssertSection(entries, manifest, "conversationLabels", "conversation-labels.json", 3);
+        AssertSection(entries, manifest, "reactions", "reactions.json", 4);
+    }
+
+    [Fact]
+    public async Task Export_WritesTheSectionsAMemberHasNothingIn()
+    {
+        Fixture f = new();
+
+        (Dictionary<string, string> entries, _) = await f.BuildAsync().ConfigureAwait(true);
+
+        using JsonDocument manifest = JsonDocument.Parse(entries["manifest.json"]);
+        AssertSection(entries, manifest, "boardItems", "board-items.json", 0);
+        AssertSection(entries, manifest, "friendRequests", "friend-requests.json", 0);
+        AssertSection(entries, manifest, "conversationLabels", "conversation-labels.json", 0);
+        AssertSection(entries, manifest, "reactions", "reactions.json", 0);
+    }
+
+    // The archive is measured after each section, so an oversized one ends the build before the next is read.
+    [Theory]
+    [InlineData("boardItems", "friendRequests")]
+    [InlineData("friendRequests", "conversationLabels")]
+    [InlineData("conversationLabels", "reactions")]
+    public async Task Export_TooLargeSection_StopsBeforeTheNextRead(string oversized, string next)
+    {
+        Fixture f = new();
+        string bulk = string.Concat(Enumerable.Range(0, 2000).Select(static _ => Guid.NewGuid().ToString("N")));
+        if (oversized == "boardItems")
+        {
+            f.Store.SeedBoardItem(f.Organization, f.Member, BoardItem(bulk));
+        }
+        else if (oversized == "friendRequests")
+        {
+            f.Store.SeedFriendRequest(f.Organization, f.Member, FriendRequest(bulk));
+        }
+        else
+        {
+            f.Store.SeedConversationLabel(f.Organization, f.Member, Label(bulk));
+        }
+
+        _ = await Assert.ThrowsAsync<DataSubjectExportTooLargeException>(async () =>
+        {
+            using MemoryStream buffer = new();
+            _ = await f.Builder.BuildAsync(f.Request, buffer, maxBytes: 20_000, CancellationToken.None).ConfigureAwait(true);
+        }).ConfigureAwait(true);
+
+        Assert.Contains(oversized, f.Store.WrittenSectionReads);
+        Assert.DoesNotContain(next, f.Store.WrittenSectionReads);
+    }
+
+    private static DataSubjectExportBoardItem BoardItem(string content)
+        => new(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "title", content, null, false, s_now, s_now);
+
+    private static DataSubjectExportFriendRequest FriendRequest(string greeting)
+        => new(Guid.CreateVersion7(), Guid.CreateVersion7(), true, greeting, "search", 1, s_now, s_now);
+
+    private static DataSubjectExportConversationLabel Label(string name)
+        => new(Guid.CreateVersion7(), name, 0, 0, s_now);
+
+    private static void AssertSection(Dictionary<string, string> entries, JsonDocument manifest, string section, string file, int count)
+    {
+        JsonElement entry = manifest.RootElement.GetProperty("sections").GetProperty(section);
+        Assert.Equal(count, entry.GetProperty("count").GetInt32());
+        Assert.True(entry.GetProperty("complete").GetBoolean());
+        using JsonDocument rows = JsonDocument.Parse(entries[file]);
+        Assert.Equal(count, rows.RootElement.GetArrayLength());
     }
 
     [Fact]

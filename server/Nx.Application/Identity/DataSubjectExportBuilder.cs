@@ -30,13 +30,17 @@ public sealed class DataSubjectExportTooLargeException : Exception
 
 /// <summary>
 /// Builds <c>member-export-&lt;requestId&gt;.zip</c>: JSON files (manifest, profile, memberships, messages, attachment metadata,
-/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts, poll votes, created polls). Never writes the password hash, token hashes or file bytes.
+/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts, poll votes, created polls, board items, friend requests, conversation labels, reactions). Never writes the password hash, token hashes or file bytes.
 /// </summary>
 public sealed class DataSubjectExportBuilder
 {
     // Said in every export, so that a missing vote is not read as "did not vote".
     private const string AnonymousVotesNote =
         "Votes in anonymous polls are not included, because an administrator downloads this file.";
+
+    // Said in every export, so that the file is not read as everything the member ever wrote.
+    private const string OmnichannelNote =
+        "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file.";
 
     /// <summary>Maximum message objects per <c>messages-NNNN.json</c> file.</summary>
     public const int MessagesPerFile = 5000;
@@ -201,6 +205,22 @@ public sealed class DataSubjectExportBuilder
             await WriteEntryAsync(zip, "polls.json", w => WritePolls(w, polls), ct).ConfigureAwait(false);
             this.CheckSize(destination, maxBytes);
 
+            IReadOnlyList<DataSubjectExportBoardItem> boardItems = await _reader.ListExportBoardItemsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "board-items.json", w => WriteBoardItems(w, boardItems), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
+            IReadOnlyList<DataSubjectExportFriendRequest> friendRequests = await _reader.ListExportFriendRequestsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "friend-requests.json", w => WriteFriendRequests(w, friendRequests), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
+            IReadOnlyList<DataSubjectExportConversationLabel> labels = await _reader.ListExportConversationLabelsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "conversation-labels.json", w => WriteConversationLabels(w, labels), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
+            IReadOnlyList<DataSubjectExportReaction> reactions = await _reader.ListExportReactionsAsync(organization, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "reactions.json", w => WriteReactions(w, reactions), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
             DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
             int fileCount = messageFiles;
             long totalMessages = messageCount;
@@ -214,6 +234,7 @@ public sealed class DataSubjectExportBuilder
                     w.WriteString("requestId", request.Id.ToString("N", CultureInfo.InvariantCulture));
                     w.WriteString("memberId", member.Value.ToString("N", CultureInfo.InvariantCulture));
                     w.WriteString("generatedAt", Iso(generatedAt));
+                    w.WriteString("note", OmnichannelNote);
                     w.WriteStartObject("sections");
                     WriteSection(w, "profile", profile is null ? 0 : 1, null);
                     WriteSection(w, "memberships", memberships.Count, null);
@@ -229,6 +250,10 @@ public sealed class DataSubjectExportBuilder
                     WriteSection(w, "announcementConfirmations", receipts.Count, null);
                     WriteSection(w, "pollVotes", pollVotes.Count, null, AnonymousVotesNote);
                     WriteSection(w, "polls", polls.Count, null);
+                    WriteSection(w, "boardItems", boardItems.Count, null);
+                    WriteSection(w, "friendRequests", friendRequests.Count, null);
+                    WriteSection(w, "conversationLabels", labels.Count, null);
+                    WriteSection(w, "reactions", reactions.Count, null);
                     w.WriteEndObject();
                     w.WriteEndObject();
                 },
@@ -463,6 +488,87 @@ public sealed class DataSubjectExportBuilder
             w.WriteString("roomId", rows[i].RoomId);
             w.WriteString("messageId", rows[i].MessageId);
             WriteStrings(w, "options", rows[i].Options);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteBoardItems(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportBoardItem> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportBoardItem r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("boardItemId", r.ItemId);
+            w.WriteString("roomId", r.RoomId);
+            w.WriteNumber("kind", r.Kind);
+            w.WriteString("title", r.Title);
+            w.WriteString("content", r.Content);
+            WriteNullableDate(w, "dueAt", r.DueAt);
+            w.WriteBoolean("pinned", r.IsPinned);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            w.WriteString("updatedAt", Iso(r.UpdatedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteFriendRequests(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportFriendRequest> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportFriendRequest r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("friendRequestId", r.RequestId);
+            w.WriteString("otherMemberId", r.OtherMemberId);
+            w.WriteString("direction", r.Sent ? "sent" : "received");
+            if (r.Sent)
+            {
+                w.WriteString("greeting", r.Greeting);
+                w.WriteString("source", r.Source);
+            }
+
+            w.WriteNumber("status", r.Status);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            w.WriteString("updatedAt", Iso(r.UpdatedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteConversationLabels(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportConversationLabel> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportConversationLabel r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("labelId", r.LabelId);
+            w.WriteString("name", r.Name);
+            w.WriteNumber("colorIndex", r.ColorIndex);
+            w.WriteNumber("sortOrder", r.SortOrder);
+            w.WriteString("updatedAt", Iso(r.UpdatedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteReactions(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportReaction> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            w.WriteStartObject();
+            w.WriteString("roomId", rows[i].RoomId);
+            w.WriteString("messageId", rows[i].MessageId);
+            w.WriteString("emoji", rows[i].Emoji);
+            w.WriteString("reactedAt", Iso(rows[i].CreatedAt));
             w.WriteEndObject();
         }
 
