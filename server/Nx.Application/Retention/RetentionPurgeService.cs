@@ -25,6 +25,7 @@ namespace Nx.Application.Retention;
 /// <param name="NotificationsDeleted">Push outbox rows removed.</param>
 /// <param name="CareFiguresDeleted">Customer-care wait and counter rows removed.</param>
 /// <param name="AnnouncementsDeleted">Ended announcements removed.</param>
+/// <param name="StepsFailed">Steps that threw; when above zero the other counts cover only the work that was committed.</param>
 public readonly record struct RetentionPassResult(
     int MessagesTombstoned,
     int ObjectsQueued,
@@ -34,12 +35,14 @@ public readonly record struct RetentionPassResult(
     int DeviceSessionsDeleted,
     int NotificationsDeleted,
     int CareFiguresDeleted,
-    int AnnouncementsDeleted);
+    int AnnouncementsDeleted,
+    int StepsFailed);
 
 /// <summary>
 /// Applies the retention policy: tombstones expired and cleared messages, queues unsent chat files, unheld customer media and unused profile pictures, deletes stored objects through a durable retry queue
 /// (the row is removed only after the object is confirmed gone), and ages out sign-in, audit and push outbox records. Organizations under legal hold
-/// are skipped. Logs carry only the organization id and counts.
+/// are skipped. Each step of an organization runs on its own, so a failing one does not stop the others.
+/// Logs carry only the organization id, step and exception type names, and counts.
 /// </summary>
 public sealed class RetentionPurgeService
 {
@@ -158,206 +161,230 @@ public sealed class RetentionPurgeService
     {
         RetentionPolicy policy = await _policies.GetAsync(organizationId, ct).ConfigureAwait(false);
         DateTimeOffset now = _time.GetUtcNow();
-
-        int tombstoned = 0;
-        int queued = 0;
+        PassCounts counts = new();
 
         // 1. Disappearing messages past their grace.
         DateTimeOffset expiredBefore = now - policy.ExpiredMessageGrace;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        await this.RunStepAsync(organizationId, RetentionStep.ExpiredMessages, counts, () => this.RunBatchesAsync(_batchSize, async () =>
         {
             TombstoneBatchResult result = await _retention
                 .TombstoneExpiredMessagesAsync(organizationId, expiredBefore, now, _batchSize, ct)
                 .ConfigureAwait(false);
-            tombstoned += result.MessagesTombstoned;
-            queued += result.ObjectsQueued;
-            if (result.MessagesTombstoned < _batchSize)
-            {
-                break;
-            }
-        }
+            counts.Tombstoned += result.MessagesTombstoned;
+            counts.Queued += result.ObjectsQueued;
+            return result.MessagesTombstoned;
+        }), ct).ConfigureAwait(false);
 
         // 2. History every member has cleared (opt-in policy).
         if (policy.PurgeClearedHistory)
         {
-            (int clearedMessages, int clearedObjects) = await this.PurgeClearedHistoryAsync(organizationId, now, ct).ConfigureAwait(false);
-            tombstoned += clearedMessages;
-            queued += clearedObjects;
+            await this.RunStepAsync(
+                organizationId,
+                RetentionStep.ClearedHistory,
+                counts,
+                () => this.PurgeClearedHistoryAsync(organizationId, now, counts, ct),
+                ct).ConfigureAwait(false);
         }
 
         // 3. Sign-in records and audit rows.
-        int sessionsDeleted = 0;
         DateTimeOffset signInCutoff = now - policy.SignInRecordRetention;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        await this.RunStepAsync(organizationId, RetentionStep.DeviceSessions, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
         {
             int deleted = await _retention.PurgeDeviceSessionsAsync(organizationId, signInCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            sessionsDeleted += deleted;
-            if (deleted < RecordBatchSize)
-            {
-                break;
-            }
-        }
+            counts.SessionsDeleted += deleted;
+            return deleted;
+        }), ct).ConfigureAwait(false);
 
-        int auditDeleted = 0;
         DateTimeOffset auditCutoff = now - policy.AuditRetention;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        await this.RunStepAsync(organizationId, RetentionStep.AuditLog, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
         {
             int deleted = await _retention.PurgeAuditLogAsync(organizationId, signInCutoff, auditCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            auditDeleted += deleted;
-            if (deleted < RecordBatchSize)
-            {
-                break;
-            }
-        }
+            counts.AuditDeleted += deleted;
+            return deleted;
+        }), ct).ConfigureAwait(false);
 
         // Ended announcements and their receipts are kept as long as the audit rows about them.
-        int announcementsDeleted = 0;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        await this.RunStepAsync(organizationId, RetentionStep.Announcements, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
         {
             int deleted = await _retention.PurgeAnnouncementsAsync(organizationId, auditCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            announcementsDeleted += deleted;
-            if (deleted < RecordBatchSize)
-            {
-                break;
-            }
-        }
+            counts.AnnouncementsDeleted += deleted;
+            return deleted;
+        }), ct).ConfigureAwait(false);
 
-        int notificationsDeleted = 0;
         DateTimeOffset notificationCutoff = now - NotificationOutboxRetention;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        await this.RunStepAsync(organizationId, RetentionStep.NotificationOutbox, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
         {
             int deleted = await _retention.PurgeNotificationOutboxAsync(organizationId, notificationCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            notificationsDeleted += deleted;
-            if (deleted < RecordBatchSize)
-            {
-                break;
-            }
-        }
+            counts.NotificationsDeleted += deleted;
+            return deleted;
+        }), ct).ConfigureAwait(false);
 
-        int careDeleted = 0;
         DateTimeOffset careCutoff = now - CareFiguresRetention;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        await this.RunStepAsync(organizationId, RetentionStep.CareFigures, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
         {
             int deleted = await _retention.PurgeCareFiguresAsync(organizationId, careCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            careDeleted += deleted;
-            if (deleted < RecordBatchSize)
-            {
-                break;
-            }
-        }
+            counts.CareDeleted += deleted;
+            return deleted;
+        }), ct).ConfigureAwait(false);
 
         // 3b. Recalled attachments whose grace has passed join the delete queue.
         DateTimeOffset recalledBefore = now - RecalledAttachmentGrace;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        await this.RunStepAsync(organizationId, RetentionStep.RecalledAttachments, counts, () => this.RunBatchesAsync(_batchSize, async () =>
         {
             int promoted = await _retention.QueueRecalledAttachmentsAsync(organizationId, recalledBefore, now, _batchSize, ct).ConfigureAwait(false);
-            queued += promoted;
-            if (promoted < _batchSize)
-            {
-                break;
-            }
-        }
+            counts.Queued += promoted;
+            return promoted;
+        }), ct).ConfigureAwait(false);
 
         // 3c. Profile pictures that nothing shows any more, or ever did, join the delete queue.
         DateTimeOffset committedBefore = now - UnusedProfilePictureGrace;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        await this.RunStepAsync(organizationId, RetentionStep.UnusedProfilePictures, counts, () => this.RunBatchesAsync(_batchSize, async () =>
         {
             int unused = await _retention.QueueUnusedProfilePicturesAsync(organizationId, committedBefore, now, _batchSize, ct).ConfigureAwait(false);
-            queued += unused;
-            if (unused < _batchSize)
-            {
-                break;
-            }
-        }
+            counts.Queued += unused;
+            return unused;
+        }), ct).ConfigureAwait(false);
 
         // 3d. Chat files that were uploaded and never stored in a message or a quick reply.
-        queued += await this
-            .QueueUnheldFilesAsync(organizationId, UnheldFileKind.ChatAttachment, UnsentChatAttachmentWindow, UnsentChatAttachmentGrace, now, ct)
-            .ConfigureAwait(false);
+        await this.RunStepAsync(
+            organizationId,
+            RetentionStep.UnsentChatFiles,
+            counts,
+            () => this.QueueUnheldFilesAsync(organizationId, UnheldFileKind.ChatAttachment, UnsentChatAttachmentWindow, UnsentChatAttachmentGrace, now, counts, ct),
+            ct).ConfigureAwait(false);
 
         // 3e. Copies of customer media that never reached a message or a contact.
-        queued += await this
-            .QueueUnheldFilesAsync(organizationId, UnheldFileKind.CustomerMedia, UnheldCustomerMediaWindow, UnheldCustomerMediaGrace, now, ct)
-            .ConfigureAwait(false);
+        await this.RunStepAsync(
+            organizationId,
+            RetentionStep.UnheldCustomerMedia,
+            counts,
+            () => this.QueueUnheldFilesAsync(organizationId, UnheldFileKind.CustomerMedia, UnheldCustomerMediaWindow, UnheldCustomerMediaGrace, now, counts, ct),
+            ct).ConfigureAwait(false);
 
         // 4. Queued stored objects.
-        (int objectsDeleted, int objectsDeferred) = await this.DeleteQueuedObjectsAsync(organizationId, now, ct).ConfigureAwait(false);
+        await this.RunStepAsync(
+            organizationId,
+            RetentionStep.QueuedObjects,
+            counts,
+            () => this.DeleteQueuedObjectsAsync(organizationId, now, counts, ct),
+            ct).ConfigureAwait(false);
 
-        RetentionPassResult pass = new(tombstoned, queued, objectsDeleted, objectsDeferred, auditDeleted, sessionsDeleted, notificationsDeleted, careDeleted, announcementsDeleted);
-        if (tombstoned + queued + objectsDeleted + auditDeleted + sessionsDeleted + notificationsDeleted + careDeleted + announcementsDeleted > 0)
+        RetentionPassResult pass = counts.ToResult();
+        if (pass.StepsFailed > 0)
         {
-            _logger.RetentionPassCompleted(organizationId.Value, tombstoned, queued, objectsDeleted, auditDeleted, sessionsDeleted, notificationsDeleted, careDeleted);
+            _logger.RetentionPassIncomplete(organizationId.Value, pass.StepsFailed);
         }
 
-        if (objectsDeferred > 0)
+        if (pass.MessagesTombstoned + pass.ObjectsQueued + pass.ObjectsDeleted + pass.AuditRowsDeleted + pass.DeviceSessionsDeleted
+            + pass.NotificationsDeleted + pass.CareFiguresDeleted + pass.AnnouncementsDeleted > 0)
         {
-            _logger.RetentionObjectDeletionDeferred(organizationId.Value, objectsDeferred);
+            _logger.RetentionPassCompleted(
+                organizationId.Value,
+                pass.MessagesTombstoned,
+                pass.ObjectsQueued,
+                pass.ObjectsDeleted,
+                pass.AuditRowsDeleted,
+                pass.DeviceSessionsDeleted,
+                pass.NotificationsDeleted,
+                pass.CareFiguresDeleted);
+        }
+
+        if (pass.ObjectsDeferred > 0)
+        {
+            _logger.RetentionObjectDeletionDeferred(organizationId.Value, pass.ObjectsDeferred);
         }
 
         return pass;
     }
 
-    private async Task<int> QueueUnheldFilesAsync(
+    /// <summary>Runs one step; a failure is logged and counted, and only cancellation of the pass gets out.</summary>
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "One failing step must not stop the others; the failure is logged and counted.")]
+    private async Task RunStepAsync(OrganizationId organizationId, RetentionStep step, PassCounts counts, Func<Task> run, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            await run().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
+        {
+            counts.StepsFailed++;
+            _logger.RetentionStepFailed(organizationId.Value, step.ToString(), ex.GetType().Name);
+        }
+    }
+
+    /// <summary>
+    /// Runs batches until one comes back short of <paramref name="batchSize"/> or <paramref name="maxBatches"/> (the per-call cap when
+    /// omitted) have run. Returns how many ran and whether the last one was short.
+    /// </summary>
+    private async Task<(int Batches, bool Drained)> RunBatchesAsync(int batchSize, Func<Task<int>> runBatch, int? maxBatches = null)
+    {
+        int limit = maxBatches ?? _maxBatches;
+        for (int batch = 0; batch < limit; batch++)
+        {
+            if (await runBatch().ConfigureAwait(false) < batchSize)
+            {
+                return (batch + 1, true);
+            }
+        }
+
+        return (limit, false);
+    }
+
+    private Task QueueUnheldFilesAsync(
         OrganizationId organizationId,
         UnheldFileKind kind,
         TimeSpan window,
         TimeSpan grace,
         DateTimeOffset now,
+        PassCounts counts,
         CancellationToken ct)
-    {
-        int queued = 0;
-        for (int batch = 0; batch < _maxBatches; batch++)
+        => this.RunBatchesAsync(_batchSize, async () =>
         {
             int found = await _retention
                 .QueueUnheldFilesAsync(organizationId, kind, now - window, now - grace, now, _batchSize, ct)
                 .ConfigureAwait(false);
-            queued += found;
-            if (found < _batchSize)
-            {
-                break;
-            }
-        }
+            counts.Queued += found;
+            return found;
+        });
 
-        return queued;
-    }
-
-    private async Task<(int Messages, int Objects)> PurgeClearedHistoryAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
+    private async Task PurgeClearedHistoryAsync(OrganizationId organizationId, DateTimeOffset now, PassCounts counts, CancellationToken ct)
     {
         IReadOnlyList<ClearedHistoryRoom> rooms = await _retention.ListClearedHistoryRoomsAsync(organizationId, RoomsPerPass, ct).ConfigureAwait(false);
-        int messages = 0;
-        int objects = 0;
         int budget = _maxBatches;
         for (int i = 0; i < rooms.Count && budget > 0; i++)
         {
             ClearedHistoryRoom room = rooms[i];
-            while (budget > 0)
-            {
-                budget--;
-                TombstoneBatchResult result = await _retention
-                    .TombstoneClearedMessagesAsync(organizationId, room.RoomId, room.PurgedBelowSeq, room.MinClearedBeforeSeq, now, _batchSize, ct)
-                    .ConfigureAwait(false);
-                messages += result.MessagesTombstoned;
-                objects += result.ObjectsQueued;
-                if (result.MessagesTombstoned < _batchSize)
+            (int batches, bool drained) = await this.RunBatchesAsync(
+                _batchSize,
+                async () =>
                 {
-                    // Everything up to the minimum member watermark is now cleared; a full batch leaves the watermark alone so the
-                    // next pass continues (tombstoned rows no longer match, so nothing is skipped or repeated).
-                    await _retention.AdvanceRoomPurgeWatermarkAsync(organizationId, room.RoomId, room.MinClearedBeforeSeq, ct).ConfigureAwait(false);
-                    break;
-                }
+                    TombstoneBatchResult result = await _retention
+                        .TombstoneClearedMessagesAsync(organizationId, room.RoomId, room.PurgedBelowSeq, room.MinClearedBeforeSeq, now, _batchSize, ct)
+                        .ConfigureAwait(false);
+                    counts.Tombstoned += result.MessagesTombstoned;
+                    counts.Queued += result.ObjectsQueued;
+                    return result.MessagesTombstoned;
+                },
+                budget).ConfigureAwait(false);
+            budget -= batches;
+            if (drained)
+            {
+                // Everything up to the minimum member watermark is now cleared; a full batch leaves the watermark alone so the
+                // next pass continues (tombstoned rows no longer match, so nothing is skipped or repeated).
+                await _retention.AdvanceRoomPurgeWatermarkAsync(organizationId, room.RoomId, room.MinClearedBeforeSeq, ct).ConfigureAwait(false);
             }
         }
-
-        return (messages, objects);
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "One failing object must not stop deletion of the others; the failure is recorded and retried.")]
-    private async Task<(int Deleted, int Deferred)> DeleteQueuedObjectsAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
+    private async Task DeleteQueuedObjectsAsync(OrganizationId organizationId, DateTimeOffset now, PassCounts counts, CancellationToken ct)
     {
         IReadOnlyList<PendingObjectDeletion> due = await _objects.ListObjectsPendingDeletionAsync(organizationId, now, ObjectsPerPass, ct).ConfigureAwait(false);
         if (_inspector is null)
         {
-            return (0, due.Count);
+            counts.ObjectsDeferred = due.Count;
+            return;
         }
 
         List<StorageObjectId> confirmedIds = [];
@@ -390,19 +417,33 @@ public sealed class RetentionPurgeService
 
         // Rows go only after every stored-object delete returned; the delete is idempotent, so a pass cancelled between the two steps
         // simply confirms again next time.
-        int deleted = 0;
         if (confirmedIds.Count > 0)
         {
-            deleted = await _objects.CompleteObjectDeletionsAsync(organizationId, confirmedIds, ct).ConfigureAwait(false);
+            counts.ObjectsDeleted = await _objects.CompleteObjectDeletionsAsync(organizationId, confirmedIds, ct).ConfigureAwait(false);
         }
 
-        int deferred = 0;
         if (retries.Count > 0)
         {
             await _objects.RecordObjectDeletionFailuresAsync(organizationId, retries, ct).ConfigureAwait(false);
-            deferred = retries.Count;
+            counts.ObjectsDeferred = retries.Count;
         }
+    }
 
-        return (deleted, deferred);
+    /// <summary>The running counts of one organization pass: what a batch committed stays counted when a later one fails.</summary>
+    private sealed class PassCounts
+    {
+        public int Tombstoned;
+        public int Queued;
+        public int ObjectsDeleted;
+        public int ObjectsDeferred;
+        public int AuditDeleted;
+        public int SessionsDeleted;
+        public int NotificationsDeleted;
+        public int CareDeleted;
+        public int AnnouncementsDeleted;
+        public int StepsFailed;
+
+        public RetentionPassResult ToResult()
+            => new(Tombstoned, Queued, ObjectsDeleted, ObjectsDeferred, AuditDeleted, SessionsDeleted, NotificationsDeleted, CareDeleted, AnnouncementsDeleted, StepsFailed);
     }
 }
