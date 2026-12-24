@@ -31,7 +31,7 @@
             </Button>
 
             <!-- 3. Reminder -->
-            <Button Command="{Binding MessageComposer.QuickBoardModal.OpenReminderCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+            <Button Command="{Binding MessageComposer.QuickBoardModal.OpenReminderCommand}" IsVisible="{Binding !Room.IsOmnichannelRoom}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile7}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
@@ -41,7 +41,7 @@
             </Button>
 
             <!-- 4. Poll -->
-            <Button Command="{Binding MessageComposer.OpenCreatePollCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+            <Button Command="{Binding MessageComposer.OpenCreatePollCommand}" IsVisible="{Binding !Room.IsOmnichannelRoom}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile3}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Poll}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
@@ -51,7 +51,7 @@
             </Button>
 
             <!-- 5. Contact Card -->
-            <Button Command="{Binding MessageComposer.SendContactModal.OpenCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+            <Button Command="{Binding MessageComposer.SendContactModal.OpenCommand}" IsVisible="{Binding MessageComposer.OffersContactCard}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile1}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.ContactCard}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
@@ -61,7 +61,7 @@
             </Button>
 
             <!-- 6. Note -->
-            <Button Command="{Binding MessageComposer.QuickBoardModal.OpenNoteCommand}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+            <Button Command="{Binding MessageComposer.QuickBoardModal.OpenNoteCommand}" IsVisible="{Binding !Room.IsOmnichannelRoom}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile5}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />

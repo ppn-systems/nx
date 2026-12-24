@@ -126,7 +126,7 @@ public sealed partial class RoomBoardViewModel : ObservableObject
         ConversationRoomItem? room = _room.ActiveRoom;
         string title = (this.NewItemTitle ?? string.Empty).Trim();
         string content = (this.NewItemContent ?? string.Empty).Trim();
-        if (room is null || (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(content)))
+        if (room is null or { Section: WorkspaceSection.Omnichannel } || (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(content)))
         {
             return;
         }

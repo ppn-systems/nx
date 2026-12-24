@@ -2646,6 +2646,12 @@
   <data name="QuickReplyPlaceholderForwardStopped" xml:space="preserve">
     <value>Chưa chuyển tiếp được vì nội dung gửi khách còn chỗ chưa điền tên.</value>
   </data>
+  <data name="ContactCardForwardStopped" xml:space="preserve">
+    <value>Chưa chuyển tiếp được vì danh thiếp đồng nghiệp không gửi cho khách hàng.</value>
+  </data>
+  <data name="InternalNoteForwardStopped" xml:space="preserve">
+    <value>Chưa chuyển tiếp được vì ghi chú nội bộ không gửi cho khách hàng.</value>
+  </data>
   <data name="QuickReplyPlaceholderListTitle" xml:space="preserve">
     <value>Bấm để chèn chỗ tự điền tên khi dùng mẫu:</value>
   </data>

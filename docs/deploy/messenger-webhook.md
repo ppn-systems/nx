@@ -15,8 +15,9 @@ Mặc định mọi giá trị dưới đây để trống: route webhook không
 ## Bật
 
 1. Đặt các giá trị trên, rồi chạy lại `deploy.yml`. Bước `Validate omnichannel configuration` chỉ in tên biến, không bao giờ in giá trị.
-2. Trong Meta: Callback URL `https://files.<domain>/webhooks/facebook`, Verify token = `FACEBOOK_VERIFY_TOKEN`, đăng ký trường `messages`.
+2. Trong Meta: Callback URL `https://files.<domain>/webhooks/facebook`, Verify token = `FACEBOOK_VERIFY_TOKEN`, đăng ký hai trường `messages` và `message_echoes`, cho cả webhook của app lẫn đăng ký (subscription) của Page. `message_echoes` đưa tin trả lời gõ trong hộp thư của Page (Meta Business Suite) vào hội thoại; tin cũ không được tải về.
 3. Page được kết nối bởi admin của tổ chức qua luồng `ConnectAccessTokenAccount` (token được mã hóa trong cơ sở dữ liệu), không phải bằng secret của deploy. Để đổi token hoặc gỡ một Page, admin kết nối lại hoặc ngắt kết nối Page đó.
+   Sau khi kết nối, người vận hành gửi thử một tin trả lời từ Business Suite và kiểm tra tin đó hiện trong Nx; đồng thời kiểm tra rằng tin trả lời tức thì hoặc tin báo vắng mặt **không** hiện. Nếu có hiện, hãy tắt tính năng đó trong Meta, vì Nx sẽ tính nó là đã trả lời khách.
 4. Xoay vòng app secret: đặt giá trị cũ vào `FACEBOOK_APP_SECRET_PREVIOUS`, giá trị mới vào `FACEBOOK_APP_SECRET`, deploy; sau khi Meta đã chuyển sang secret mới thì xóa `FACEBOOK_APP_SECRET_PREVIOUS`.
 5. Tắt connector: bỏ `messenger` khỏi `NX_OMNICHANNEL_CONNECTORS` rồi chạy lại deploy; container `connector-messenger` bị dừng và xóa (dữ liệu inbox/outbox trong PostgreSQL được giữ).
 
@@ -33,4 +34,3 @@ Mặc định mọi giá trị dưới đây để trống: route webhook không
 - Token Page được lưu mã hóa trong `omni_channel_account.session_material_encrypted`; chỉ `host` và `connector-messenger` nhận `NX_PAGE_TOKEN_KEY` (không phải `sidecar`, không phải `connector-zalo`). Secret cũ `NX_MESSENGER_PAGE_TOKENS` không còn được đọc: hãy xóa nó khỏi GitHub Environment nếu còn tồn tại.
 - Không có biến môi trường nào thay thế token trong cơ sở dữ liệu; Page chưa kết nối hoặc thiếu `NX_PAGE_TOKEN_KEY` thì gửi thất bại với `page_token_missing` / `page_token_unreadable`.
 - Không có giá trị nào được ghi log. Callback URL và việc không áp Access: xem `cloudflare-tunnel.md` mục 5.
-- `MessengerInboundTranslator` đã được tích hợp sẵn trong `Nx.Host` (`server/Nx.Host/Omnichannel/MessengerInboundTranslator.cs`).
