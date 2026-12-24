@@ -7,7 +7,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Application.Retention;
@@ -239,7 +238,7 @@ public sealed class UnreadCountStoreIntegrationTests : IAsyncLifetime
             new FakeStoredObjectInspector(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _db.Time,
-            NullLogger.Instance);
+            RetentionFailureLogger.Instance);
 
         _ = await purge.PurgeOrganizationAsync(s.Organization, default).ConfigureAwait(true);
 

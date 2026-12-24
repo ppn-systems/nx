@@ -4,7 +4,6 @@
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Retention;
@@ -571,7 +570,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults with { PurgeClearedHistory = clearedHistory }),
             _time,
-            NullLogger.Instance);
+            RetentionFailureLogger.Instance);
 
     private async Task<(OrganizationId Organization, Guid Member)> SeedOrganizationAsync(string slug)
     {

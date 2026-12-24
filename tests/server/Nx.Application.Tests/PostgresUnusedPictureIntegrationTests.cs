@@ -8,7 +8,6 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Application.Retention;
@@ -463,7 +462,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             time,
-            NullLogger.Instance);
+            RetentionFailureLogger.Instance);
 
     private async Task<OpStatus> SetProfileAsync(Seeded s, Guid? avatar, Guid? cover, NpgsqlDataSource? source = null)
     {

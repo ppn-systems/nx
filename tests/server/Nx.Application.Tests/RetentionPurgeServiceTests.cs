@@ -254,6 +254,63 @@ public sealed class RetentionPurgeServiceTests
     }
 
     [Fact]
+    public async Task OrganizationWhosePolicyCannotBeRead_DoesNotStopTheOthers()
+    {
+        _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
+            .Returns([new OrganizationRetentionState(_organizationA, false), new OrganizationRetentionState(_organizationB, false)]);
+        RetentionPurgeService service = new(_retention, _objects, _inspector, new FailingPolicies(_organizationA), _time, _logger);
+
+        await service.PurgeAllAsync(CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _retention.DidNotReceive().PurgeAuditLogAsync(
+            _organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await _retention.Received(1).PurgeAuditLogAsync(
+            _organizationB, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        string failure = Assert.Single(_logger.Messages);
+        Assert.Contains(_organizationA.Value.ToString(), failure, StringComparison.Ordinal);
+        Assert.Contains(nameof(TimeoutException), failure, StringComparison.Ordinal);
+        Assert.DoesNotContain(Body, failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ClearedHistory_FullBatches_ShareTheBatchLimitAcrossRooms_AndMoveNoWatermark()
+    {
+        RoomId first = new(Guid.CreateVersion7());
+        RoomId second = new(Guid.CreateVersion7());
+        _ = _retention.ListClearedHistoryRoomsAsync(_organizationA, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([new ClearedHistoryRoom(first, 500, 0), new ClearedHistoryRoom(second, 500, 0)]);
+        _ = _retention.TombstoneClearedMessagesAsync(_organizationA, Arg.Any<RoomId>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<DateTimeOffset>(), 50, Arg.Any<CancellationToken>())
+            .Returns(new TombstoneBatchResult(50, 0));
+
+        RetentionPassResult result = await this.Service(batchSize: 50, maxBatches: 2, policy: RetentionPolicy.Defaults with { PurgeClearedHistory = true })
+            .PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(100, result.MessagesTombstoned);
+        Assert.Equal(
+            [first, first],
+            _retention.ReceivedCalls()
+                .Where(c => c.GetMethodInfo().Name == nameof(IRetentionStore.TombstoneClearedMessagesAsync))
+                .Select(c => (RoomId)c.GetArguments()[1]!));
+        Assert.DoesNotContain(nameof(IRetentionStore.AdvanceRoomPurgeWatermarkAsync), this.StoreCalls());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RetentionFailureLogger_FailsATestWhoseStepFailed(bool everyOrganization)
+    {
+        _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
+            .Returns([new OrganizationRetentionState(_organizationA, false)]);
+        this.FailStep("AuditLog", new TimeoutException());
+        RetentionPurgeService service = new(
+            _retention, _objects, _inspector, new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults), _time, RetentionFailureLogger.Instance);
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => everyOrganization
+            ? service.PurgeAllAsync(CancellationToken.None)
+            : service.PurgeOrganizationAsync(_organizationA, CancellationToken.None)).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task Logs_ContainNoBodyFileNameOrKey()
     {
         StorageObjectId id = this.QueueObject(_organizationA, key: ObjectKey, fileName: FileName);
@@ -636,6 +693,12 @@ public sealed class RetentionPurgeServiceTests
             _logger,
             batchSize,
             maxBatches);
+
+    private sealed class FailingPolicies(OrganizationId failing) : IRetentionPolicyProvider
+    {
+        public ValueTask<RetentionPolicy> GetAsync(OrganizationId organizationId, CancellationToken ct = default)
+            => organizationId == failing ? throw new TimeoutException(Body) : ValueTask.FromResult(RetentionPolicy.Defaults);
+    }
 
     private sealed class FailingInspector(string failingKeyPrefix) : IStoredObjectInspector
     {

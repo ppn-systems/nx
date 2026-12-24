@@ -271,7 +271,7 @@ public sealed class AttachmentForwardServiceTests
             inspector,
             new GlobalRetentionPolicyProvider(Nx.Domain.Retention.RetentionPolicy.Defaults),
             _time,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            RetentionFailureLogger.Instance);
 
         _ = await purge.PurgeOrganizationAsync(_organization, default).ConfigureAwait(true);
 

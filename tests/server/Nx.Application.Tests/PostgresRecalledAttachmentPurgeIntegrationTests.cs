@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Storage;
@@ -276,7 +275,7 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _db.Time,
-            NullLogger.Instance);
+            RetentionFailureLogger.Instance);
 
     /// <summary>Seeds an organization, a channel and a message with a Committed attachment, then recalls it through the real store at the harness clock.</summary>
     private async Task<(OrganizationId Organization, RoomId Room, MemberId Sender, Guid ObjectId)> RecalledAsync(string slug)

@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
 using Nx.Contracts.Chat.Rooms;
@@ -156,7 +155,7 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _db.Time,
-            NullLogger.Instance);
+            RetentionFailureLogger.Instance);
 
     private async Task<(OrganizationId Organization, RoomId Source, RoomId Destination, MemberId Member, Guid SourceObjectId)> ArrangeAsync(string slug, int members)
     {
