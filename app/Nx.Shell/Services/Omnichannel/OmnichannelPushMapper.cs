@@ -66,8 +66,8 @@ internal sealed class OmnichannelPushMapper(
                     ? mapped
                     : mapped with
                     {
-                        CustomerHandle = existing.CustomerHandle,
-                        ChannelTagIds = push.TagIds.Count > 0 ? mapped.ChannelTagIds : existing.ChannelTagIds,
+                        // A phone belongs to the contact: after a merge the one held is another customer's.
+                        CustomerHandle = existing.ChannelContactId == mapped.ChannelContactId ? existing.CustomerHandle : string.Empty,
                         // A refusal holds until a customer message moves the deadline.
                         IsReplyRefusedAsLate = existing.IsReplyRefusedAsLate && mapped.ReplyDeadlineUtc == existing.ReplyDeadlineUtc,
                     };

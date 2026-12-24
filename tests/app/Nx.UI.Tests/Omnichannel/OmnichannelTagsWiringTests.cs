@@ -484,7 +484,7 @@ public sealed class OmnichannelTagsWiringTests
     }
 
     [Fact]
-    public async Task ConversationPush_WithTagIds_ReachesLabels_AndEmptyPushKeepsPreviousTags()
+    public async Task ConversationPush_WithTagIds_ReachesLabels_AndAnEmptyPushRemovesThem()
     {
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
@@ -497,7 +497,7 @@ public sealed class OmnichannelTagsWiringTests
             Assert.Contains(ChannelSessionFixture.RoomA, Assert.Single(await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true)).RoomIds);
 
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
-            Assert.Contains(ChannelSessionFixture.RoomA, Assert.Single(await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true)).RoomIds);
+            Assert.Empty(Assert.Single(await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true)).RoomIds);
         }
     }
 

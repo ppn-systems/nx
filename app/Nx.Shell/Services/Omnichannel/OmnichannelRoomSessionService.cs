@@ -108,14 +108,21 @@ internal sealed class OmnichannelRoomSessionService(
                 }
 
                 List<ConversationRoomItem> listed = new(outcome.Conversations.Count);
+                HashSet<Guid> movedToAnotherContact = [];
                 for (int i = 0; i < outcome.Conversations.Count; i++)
                 {
                     ConversationRoomItem room = OmnichannelModelMapper.MapConversation(outcome.Conversations[i], names, loc, channelAccounts.IsSendUnavailable(outcome.Conversations[i].ChannelAccountId));
                     if (known.TryGetValue(room.RoomId, out ConversationRoomItem? before))
                     {
+                        bool sameContact = before.ChannelContactId == room.ChannelContactId;
+                        if (!sameContact)
+                        {
+                            _ = movedToAnotherContact.Add(room.RoomId);
+                        }
+
                         room = room with
                         {
-                            CustomerHandle = before.CustomerHandle,
+                            CustomerHandle = sameContact ? before.CustomerHandle : string.Empty,
                             IsReplyRefusedAsLate = before.IsReplyRefusedAsLate && room.ReplyDeadlineUtc == before.ReplyDeadlineUtc,
                         };
                     }
@@ -123,7 +130,17 @@ internal sealed class OmnichannelRoomSessionService(
                     listed.Add(room);
                 }
 
-                rooms.AddRange(channelRooms.Replace(listed, full ? this.CarryOver(known.Values, listed) : [], askedAt));
+                List<ConversationRoomItem> replaced = channelRooms.Replace(listed, full ? this.CarryOver(known.Values, listed) : [], askedAt);
+                rooms.AddRange(replaced);
+
+                // Not every reload of the list opens the conversation on screen again, so a merge is told as a push is.
+                for (int i = 0; i < replaced.Count; i++)
+                {
+                    if (!state.IsDisposed && movedToAnotherContact.Contains(replaced[i].RoomId))
+                    {
+                        channelRooms.RaiseRoomChanged(replaced[i]);
+                    }
+                }
 
                 List<(Guid RoomId, long LastModSeq)> changes = new(outcome.Conversations.Count);
                 for (int i = 0; i < outcome.Conversations.Count; i++)
