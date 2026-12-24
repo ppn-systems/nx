@@ -90,6 +90,17 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             this.RecallMessageCommand = new RelayCommand(() => actions.BeginRecall(this));
         }
 
+        if (message.Poll is { } poll && !message.IsRecalled)
+        {
+            this.Poll = new PollCardViewModel(
+                poll,
+                model.Rights,
+                model.Labels.Poll,
+                mask => actions.VotePollAsync(this, mask),
+                () => actions.ClosePollAsync(this),
+                (option, after) => actions.ListPollVotersAsync(this, option, after));
+        }
+
         ReactionChipViewModel[] chips = new ReactionChipViewModel[message.Reactions.Count];
         for (int i = 0; i < message.Reactions.Count; i++)
         {
@@ -111,6 +122,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     private readonly Action _markPreviewLoaded;
     private readonly Func<bool> _isHandoffBlocked;
+
+    /// <summary>The poll card; <see langword="null"/> when the message asks none.</summary>
+    public PollCardViewModel? Poll { get; }
+
+    /// <summary>Whether the row shows a poll card.</summary>
+    public bool HasPoll => this.Poll is not null;
 
     /// <summary>What the row was built from.</summary>
     public MessageRowModel Model { get; }
@@ -353,7 +370,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     public bool CanPinMessage => !this.IsRecalled;
 
     /// <summary>True when the Forward/Share button should be shown.</summary>
-    public bool CanShare => !this.IsSharingBlocked;
+    public bool CanShare => !this.IsSharingBlocked && this.Message.Poll is null;
 
     /// <summary>Starts an inline quote-reply targeting this message.</summary>
     public IRelayCommand ReplyCommand { get; }

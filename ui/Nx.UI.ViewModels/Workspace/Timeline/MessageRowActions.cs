@@ -2,8 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
+using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
@@ -39,6 +41,14 @@ internal sealed class MessageRowActions(
 
     public Task ToggleReactionAsync(MessageEntryViewModel row, string emoji)
         => operations.ToggleReactionAsync(row.Model.Rights.RoomId, row.MessageId, emoji);
+
+    public Task VotePollAsync(MessageEntryViewModel row, int optionMask)
+        => operations.VotePollAsync(row.Model.Rights.RoomId, row.MessageId, optionMask);
+
+    public Task ClosePollAsync(MessageEntryViewModel row) => operations.ClosePollAsync(row.Model.Rights.RoomId, row.MessageId);
+
+    public Task<(IReadOnlyList<PollVoterItem> Voters, bool HasMore)?> ListPollVotersAsync(MessageEntryViewModel row, int optionIndex, Guid afterMemberId)
+        => operations.ListPollVotersAsync(row.Model.Rights.RoomId, row.MessageId, optionIndex, afterMemberId);
 
     public Task TogglePinAsync(MessageEntryViewModel row) => operations.TogglePinAsync(row.MessageId, !row.IsPinned);
 

@@ -19,43 +19,65 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
-            <StackPanel Spacing="12">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Text="{Binding L.PollModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
+            <ScrollViewer>
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0" Text="{Binding L.PollModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
+                        </Button>
+                    </Grid>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding L.PollQuestionLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBox Text="{Binding Question, Mode=TwoWay}" MaxLength="300" PlaceholderText="{Binding L.PollQuestionPlaceholder}" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Options}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="composer:PollOptionInputViewModel">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                                    <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay}" MaxLength="120" PlaceholderText="{Binding Placeholder}" />
+                                    <Button Grid.Column="1" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="28" Height="28" Margin="6,0,0,0" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding StringFormat="{}{0}: {1}">
+                                                <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.RemoveItemButton" />
+                                                <Binding Path="Placeholder" />
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Command="{Binding AddOptionCommand}" IsVisible="{Binding CanAddOption}" HorizontalAlignment="Left" Padding="8,5" Background="Transparent">
+                        <TextBlock Text="{Binding L.PollAddOptionButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
                     </Button>
-                </Grid>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding L.PollQuestionLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBox Text="{Binding Question, Mode=TwoWay}" PlaceholderText="{Binding L.PollQuestionPlaceholder}" />
+                    <CheckBox x:Name="PollMultipleCheckBox" IsChecked="{Binding IsMultiple, Mode=TwoWay}">
+                        <TextBlock Text="{Binding L.PollMultipleChoiceLabel}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <CheckBox x:Name="PollAnonymousCheckBox" IsChecked="{Binding IsAnonymous, Mode=TwoWay}">
+                        <TextBlock Text="{Binding L.PollAnonymousLabel}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding L.PollEndTimeLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <ComboBox x:Name="PollEndComboBox"
+                                  ItemsSource="{Binding EndChoices}"
+                                  SelectedIndex="{Binding SelectedEndIndex, Mode=TwoWay}"
+                                  AutomationProperties.Name="{Binding L.PollEndTimeLabel}"
+                                  HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <TextBlock x:Name="PollCreateError"
+                               Text="{Binding ErrorText}"
+                               IsVisible="{Binding HasError}"
+                               TextWrapping="Wrap"
+                               FontSize="12"
+                               Foreground="{DynamicResource Nx.Warning}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button Command="{Binding CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button Classes="primary" Command="{Binding ConfirmCreateCommand}" IsEnabled="{Binding CanCreate}" Content="{Binding L.PollCreateButton}" Padding="16,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    </StackPanel>
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding Options}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="composer:PollOptionInputViewModel">
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,3">
-                                <TextBox Grid.Column="0" Text="{Binding Text, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" />
-                                <Button Grid.Column="1" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" Width="28" Height="28" Margin="6,0,0,0" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
-                                    <AutomationProperties.Name>
-                                        <MultiBinding StringFormat="{}{0}: {1}">
-                                            <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.RemoveItemButton" />
-                                            <Binding Path="Placeholder" />
-                                        </MultiBinding>
-                                    </AutomationProperties.Name>
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />
-                                </Button>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Command="{Binding AddOptionCommand}" IsVisible="{Binding CanAddOption}" HorizontalAlignment="Left" Padding="8,5" Background="Transparent">
-                    <TextBlock Text="{Binding L.PollAddOptionButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
-                </Button>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                    <Button Command="{Binding CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button Classes="primary" Command="{Binding ConfirmCreateCommand}" IsEnabled="{Binding CanCreate}" Content="{Binding L.PollCreateButton}" Padding="16,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />
-                </StackPanel>
-            </StackPanel>
+            </ScrollViewer>
         </Border>
     </Border>
 </UserControl>

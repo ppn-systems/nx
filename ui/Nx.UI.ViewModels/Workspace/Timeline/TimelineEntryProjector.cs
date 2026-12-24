@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -199,6 +200,14 @@ internal static class TimelineEntryProjector
             bool isLatestOwn = msg.MessageId == lastOutgoingMessageId;
             bool hasPill = isLatestOwn && failureText.Length == 0;
             string pillText = hasPill ? context.SeenByLabelOf(msg.MessageId) ?? DeliveryStateText.Label(msg, labels) : string.Empty;
+            // A poll is only looked at when nobody can be asked: kept, overseen or offline.
+            bool pollReachable = msg.Poll is not null && !msg.IsKept && !room.IsOverseeReadOnly && context.IsOnline;
+            bool pollClosed = msg.Poll?.IsClosedAt(context.NowUtc) == true;
+            bool canVote = pollReachable && !room.IsClosed && !pollClosed;
+            bool canClosePoll = canVote
+                && (msg.IsMine
+                    || (room.Kind != ConversationKind.Direct
+                        && (context.IsOrganizationAdmin || room.MyRole is RoomMemberRole.Moderator or RoomMemberRole.Owner)));
             MessageRowModel model = new(
                 msg,
                 new MessageHeader(
@@ -231,7 +240,11 @@ internal static class TimelineEntryProjector
                     room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
                     room.IsOverseeReadOnly,
                     reactionPalette,
-                    room.IsOverseeReadOnly || RoomPostingRule.MayPost(room)),
+                    room.IsOverseeReadOnly || RoomPostingRule.MayPost(room),
+                    canVote,
+                    pollReachable,
+                    canClosePoll,
+                    pollClosed),
                 labels);
 
             entries.Add(Row(model, context, previousRows.GetValueOrDefault(msg.MessageId) as MessageEntryViewModel));
