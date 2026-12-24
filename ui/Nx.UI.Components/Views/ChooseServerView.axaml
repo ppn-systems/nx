@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Onboarding;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.ChooseServerView"
@@ -372,7 +373,7 @@
 
         <!-- First-Time Server Confirmation Modal -->
         <Border IsVisible="{Binding IsTofuPromptOpen}"
-                Background="{DynamicResource Nx.BackdropScrim}">
+                Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding RejectTofuCommand}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
                     BorderBrush="{DynamicResource Nx.BorderStrong}"
                     BorderThickness="1"

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Workspace.MessageDetailsDialogView"
              x:DataType="vm:WorkspaceViewModel"
@@ -16,7 +17,7 @@
         </Style>
     </UserControl.Styles>
     <Border IsVisible="{Binding MessageTimeline.MessageDetails.IsOpen, FallbackValue=False}"
-            Background="{DynamicResource Nx.BackdropScrim}">
+            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageTimeline.MessageDetails.CloseCommand}">
         <Border MaxWidth="400"
                 Margin="16"
                 Background="{DynamicResource Nx.SidebarBg}"

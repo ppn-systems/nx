@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:profile="clr-namespace:Nx.UI.ViewModels.Workspace.Profile;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Views.ProfileModalView"
              x:DataType="profile:ProfileModalViewModel">
-    <Border Background="{DynamicResource Nx.BackdropScrim}"
+    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
             PointerPressed="OnBackdropPointerPressed">
         <Border MaxWidth="420"
                 MaxHeight="680"
@@ -265,7 +266,7 @@
 
                 <!-- Edit Sub-page -->
                 <Grid RowDefinitions="Auto,*,Auto"
-                      IsVisible="{Binding IsEditing}">
+                      IsVisible="{Binding IsEditing}" behaviors:DialogBehavior.Confirm="{Binding Changes.SaveEditCommand}">
                     <Border Grid.Row="0"
                             Padding="12,12,16,12"
                             BorderBrush="{DynamicResource Nx.Border}"

@@ -7,8 +7,13 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
@@ -204,15 +209,35 @@ public sealed class RequiredPasswordShellTests
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };
+                    Window window = HeadlessWindows.Track(new Window { Width = 1000, Height = 800, Content = view });
+                    window.Show();
                     await SignInAsync(shell).ConfigureAwait(true);
+                    Dispatcher.UIThread.RunJobs();
                     RequiredPasswordView screen = view.GetLogicalDescendants().OfType<RequiredPasswordView>().Single();
                     Assert.True(screen.IsVisible);
+                    Visual focused = Assert.IsType<Visual>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
+                    Assert.True(screen.IsVisualAncestorOf(focused));
 
-                    KeyEventArgs escape = new() { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape };
-                    screen.RaiseEvent(escape);
+                    for (int i = 0; i < 10; i++)
+                    {
+                        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                        Dispatcher.UIThread.RunJobs();
+                        focused = Assert.IsType<Visual>(window.FocusManager!.GetFocusedElement(), exactMatch: false);
+                        Assert.True(screen.IsVisualAncestorOf(focused));
+                    }
 
-                    Assert.True(escape.Handled);
+                    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                    Dispatcher.UIThread.RunJobs();
+
                     Assert.True(shell.RequiredPassword.IsBlocking);
+
+                    Fill(shell, "Another-password-2");
+                    TextBox last = screen.GetVisualDescendants().OfType<TextBox>().Last();
+                    _ = last.Focus();
+                    window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.False(shell.RequiredPassword.IsBlocking);
+                    window.Close();
                 }
 
                 return true;

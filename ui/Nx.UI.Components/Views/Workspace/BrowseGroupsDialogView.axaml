@@ -10,7 +10,7 @@
             DataContext="{Binding ActiveWorkspace.BrowseGroupsModal}"
             x:DataType="conversations:BrowseGroupsModalViewModel"
             IsVisible="{Binding IsOpen, FallbackValue=False}"
-            Background="{DynamicResource Nx.BackdropScrim}">
+            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}">
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.BorderStrong}"
                 BorderThickness="1"

@@ -1,9 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.RoomDisappearingModalView"
              x:DataType="rooms:RoomDisappearingViewModel">
-    <Border Background="{DynamicResource Nx.BackdropScrim}"
+    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
             PointerPressed="OnBackdropPointerPressed">
         <Border MaxWidth="380"
                 Margin="16"

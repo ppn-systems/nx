@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
@@ -81,6 +82,7 @@
 
         <!-- Full-Window Idle/Manual Workspace Lock Overlay -->
         <Border IsVisible="{Binding IsWorkspaceLocked}"
+                behaviors:DialogBehavior.IsDialog="True"
                 Background="{DynamicResource Nx.Surface}">
             <Border MaxWidth="420"
                     Margin="16"
