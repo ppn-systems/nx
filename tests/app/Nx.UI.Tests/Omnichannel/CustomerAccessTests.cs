@@ -13,6 +13,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Omnichannel;
@@ -23,6 +24,7 @@ using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Socket.Sessions;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
@@ -232,7 +234,7 @@ public sealed class CustomerAccessTests
             await using (vm.ConfigureAwait(true))
             {
                 Task loading = vm.InitializeAsync();
-                Assert.False(loading.IsCompleted);
+                await store.ReplacementReached.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
                 h.PushMemberPermissions();
                 await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
@@ -274,6 +276,27 @@ public sealed class CustomerAccessTests
     }
 
     [Fact]
+    public async Task LoadThatAnswersAfterTheLoss_OfAConversationTheStoreNeverHeld_StoresNothing()
+    {
+        LoggedWorkspaceStore store = new() { ThrowOnUpsertRoom = true };
+        SessionHarness h = Harness(store);
+        await using (h.ConfigureAwait(true))
+        {
+            h.PushConversation(ChannelSnapshots.Conv(s_customer));
+            TaskCompletionSource<SyncConversationOutcome> load = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ = h.Socket.ChannelMessages.SyncConversationAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(load.Task);
+            Task<IReadOnlyList<ChatMessageItem>> loading = h.Session.LoadMessagesAsync(s_customer);
+
+            h.PushMemberPermissions();
+            await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+            load.SetResult(new SyncConversationOutcome(OpStatus.Ok, s_customer, false, 1, [ChannelSnapshots.Msg(s_customer, 1)]));
+            _ = await loading.WaitAsync(s_wait).ConfigureAwait(true);
+
+            Assert.Empty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
     public async Task PushBeingStoredAtTheLoss_DoesNotStayInTheStore()
     {
         LoggedWorkspaceStore store = new();
@@ -286,6 +309,9 @@ public sealed class CustomerAccessTests
             h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 1));
 
             h.PushMemberPermissions();
+
+            // The removal waits for the write that is under way.
+            Assert.False(h.Session.CustomerPurge.IsCompleted);
             release.SetResult();
             await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
 
@@ -331,12 +357,15 @@ public sealed class CustomerAccessTests
                 h.Socket.Conversations.ClearReceivedCalls();
                 h.Socket.QuickReplies.ClearReceivedCalls();
                 h.Socket.Tags.ClearReceivedCalls();
+                _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>())
+                    .Returns(new ListQuickRepliesOutcome(OpStatus.Ok, [new QuickReplySnapshot(Guid.NewGuid(), QuickReplyScope.Organization, Guid.Empty, "chao", "Chào", "Xin chào bạn", false, 1, 1_700_000_000_000, [])]));
                 h.PushMemberPermissions();
                 _ = await h.Socket.Conversations.DidNotReceive().SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
                 h.PushMemberPermissions(OmnichannelPermissions.Read);
                 h.PushMemberPermissions(OmnichannelPermissions.Read);
                 await WaitUntilAsync(() => vm.ConversationList.Conversations.Count == 1).ConfigureAwait(true);
+                await WaitUntilAsync(() => vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.Count == 1).ConfigureAwait(true);
 
                 Assert.Equal([s_customer], vm.ConversationList.Conversations.Select(static c => c.RoomId));
                 _ = await h.Socket.Conversations.Received(1).SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -414,6 +443,7 @@ public sealed class CustomerAccessTests
         Assert.Empty(await gate.LoadMessagesAsync(s_customer, 10).ConfigureAwait(true));
         await store.RemoveRoomAsync(s_customer).ConfigureAwait(true);
         await gate.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
+        Assert.Empty(await store.LoadRoomsAsync().ConfigureAwait(true));
         await gate.ReplaceRoomsAsync([CachedCustomer()]).ConfigureAwait(true);
         await gate.SaveKeptMessageAsync(kept).ConfigureAwait(true);
         await gate.SaveDraftAsync(s_customer, new RoomDraftState("nháp", quote, ComposerMode.PublicReply)).ConfigureAwait(true);
@@ -421,6 +451,19 @@ public sealed class CustomerAccessTests
         Assert.Empty(await store.LoadRoomsAsync().ConfigureAwait(true));
         Assert.Empty(await store.LoadKeptMessagesAsync().ConfigureAwait(true));
         Assert.Null((await store.LoadDraftsAsync().ConfigureAwait(true))[s_customer].QuoteReply);
+    }
+
+    [Fact]
+    public async Task Gate_ListReplacementBegunBeforeTheLossAndWrittenAfterIt_StoresNoCustomerConversation()
+    {
+        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        CustomerStoreGate gate = new(store, "0123456789abcdef", TimeProvider.System);
+        using IRoomListReplacement replacement = gate.BeginRoomListReplacement();
+
+        gate.Withhold([s_customer]);
+        await replacement.ReplaceAsync([CachedCustomer()]).ConfigureAwait(true);
+
+        Assert.Empty(await store.LoadRoomsAsync().ConfigureAwait(true));
     }
 
     [Fact]

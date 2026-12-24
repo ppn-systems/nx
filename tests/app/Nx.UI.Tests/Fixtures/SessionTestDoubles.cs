@@ -345,6 +345,9 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
     /// <summary>A room list replacement waits for this before it reaches the store.</summary>
     public Task HoldReplacement { get; set; } = Task.CompletedTask;
 
+    /// <summary>Completes once a room list replacement is waiting to reach the store.</summary>
+    public TaskCompletionSource ReplacementReached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public string ScopeKey => _inner.ScopeKey;
 
     public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default) => _inner.LoadRoomsAsync(ct);
@@ -439,6 +442,7 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
     {
         public async Task ReplaceAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
         {
+            _ = store.ReplacementReached.TrySetResult();
             await store.HoldReplacement.ConfigureAwait(false);
             await replacement.ReplaceAsync(rooms, ct).ConfigureAwait(false);
         }

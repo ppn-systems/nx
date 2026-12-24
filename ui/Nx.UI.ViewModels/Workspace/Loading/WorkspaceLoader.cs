@@ -221,8 +221,8 @@ internal sealed class WorkspaceLoader
 
         _cache.ReplaceQuickReplies(replies?.Templates ?? []);
         _composer.ShowQuickReplies(replies?.Templates ?? []);
+        // Applying the labels also redraws the conversation list.
         _list.OmnichannelLabels.ApplyLabels(labels);
-        _list.RefreshConversationList();
     }
 
     /// <summary>The server says the contacts changed: the rooms, the contacts and the stranger setting are read again.</summary>
