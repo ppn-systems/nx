@@ -204,6 +204,12 @@
 
     private async Task ConfirmLeaveAsync(LocationChangingContext context)
     {
+        // A change of the choice stays on this page, and so do its runs.
+        if (AccountChecks.IsListAddress(Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(context.TargetLocation).AbsoluteUri)))
+        {
+            return;
+        }
+
         if (LeavingLosesWork && !await Js.InvokeAsync<bool>("confirm", L["Import_Leave"].Value))
         {
             context.PreventNavigation();

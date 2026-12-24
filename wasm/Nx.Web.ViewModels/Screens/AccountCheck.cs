@@ -12,10 +12,10 @@ public enum AccountCheck
     /// <summary>Enabled accounts that never signed in or still have the temporary password.</summary>
     NotYetIn,
 
-    /// <summary>Enabled accounts that signed in, last seen more than 30 days ago.</summary>
+    /// <summary>Enabled accounts that signed in, have no live session and were last seen more than 30 days ago.</summary>
     Unseen30Days,
 
-    /// <summary>Enabled accounts that signed in, last seen more than 90 days ago.</summary>
+    /// <summary>Enabled accounts that signed in, have no live session and were last seen more than 90 days ago.</summary>
     Unseen90Days,
 
     /// <summary>Accounts with a role that ends within 7 days.</summary>

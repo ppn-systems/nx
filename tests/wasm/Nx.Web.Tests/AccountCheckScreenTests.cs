@@ -84,6 +84,18 @@ public sealed class AccountCheckScreenTests
         Assert.Equal(["Longest", "Past"], await ShownAsync(fake, check));
     }
 
+    [Theory]
+    [InlineData(AccountCheck.Unseen30Days)]
+    [InlineData(AccountCheck.Unseen90Days)]
+    public async Task Unseen_LeavesOutAnAccountWithALiveSession(AccountCheck check)
+    {
+        MembersFake fake = Fake();
+        _ = fake.Account("Connected", lastSeen: Ago(400), sessions: 1);
+        _ = fake.Account("Gone", lastSeen: Ago(400));
+
+        Assert.Equal(["Gone"], await ShownAsync(fake, check));
+    }
+
     [Fact]
     public async Task Unseen_LeavingTheChoice_RestoresTheOrderOfTheList()
     {

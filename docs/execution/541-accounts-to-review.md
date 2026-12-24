@@ -11,7 +11,7 @@
 ## Findings
 
 1. The members page filters by text and by status only. An administrator who wants the accounts nobody uses any more, a former employee's for example, has to read the "last seen" column of every row; a forgotten open account is the usual way in for a stranger.
-2. The administrative list already carries everything needed: `LastSeenAtUnixMs`, `CreatedAtUnixMs`, `MustChangePassword`, `RoleGrants` with their end, `RoleSlugs`, `Status`, `ActiveSessionCount`. No server change is needed.
+2. The administrative list carries the fields needed: `LastSeenAtUnixMs`, `CreatedAtUnixMs`, `MustChangePassword`, `RoleGrants` with their end, `RoleSlugs`, `Status`, `ActiveSessionCount`. But `LastSeenAtUnixMs` was only the last password sign-in (`member.last_seen_at`), not the last use: a remembered session is resumed without one. The list has to answer with the later of that and the newest `device_session.last_seen_at` of the member; no wire change and no migration.
 3. The overview counts `NotYetIn` (enabled, never signed in or still on the temporary password). A reader of that figure cannot get to the list behind it.
 4. `MemberBulk` acts on what is selected among the visible rows, so a filter plus the existing bulk lock is the whole task for an administrator.
 

@@ -61,12 +61,13 @@ internal sealed class MembersFake
         MemberStatus status = MemberStatus.Active,
         long lastSeen = 0,
         bool mustChange = false,
+        int sessions = 0,
         params RoleGrantWire[] grants)
     {
         Guid memberId = Guid.CreateVersion7();
         bool erased = name.Length == 0;
         _members.Add(new AdminMemberSnapshot(
-            memberId, name, erased ? string.Empty : name + "@acme.vn", status, mustChange, grants.Length == 0 ? Grants(null) : grants, lastSeen, 0, 0));
+            memberId, name, erased ? string.Empty : name + "@acme.vn", status, mustChange, grants.Length == 0 ? Grants(null) : grants, lastSeen, 0, sessions));
         return memberId;
     }
 

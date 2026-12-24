@@ -32,7 +32,9 @@ public sealed record AdminMemberRow
     /// <summary>The currently effective (non-expired) assigned roles, highest priority first.</summary>
     public IReadOnlyList<MemberRoleGrant> RoleGrants { get; init; } = [];
 
-    /// <summary>Coarse last-seen timestamp (UTC).</summary>
+    /// <summary>
+    /// Coarse last-seen timestamp (UTC): the later of the last password sign-in and the newest use of a device session.
+    /// </summary>
     public DateTimeOffset? LastSeenAt { get; init; }
 
     /// <summary>Creation timestamp (UTC).</summary>

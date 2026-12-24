@@ -41,6 +41,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     private readonly InMemoryVault _vault = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
     private readonly TestNavigation _navigation = new();
+    private ISocketSession? _session;
     private readonly List<AdminSession> _created = [];
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -115,6 +116,44 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Members_WithARunInProgress_AsksBeforeLeavingThePage_NotOnAChangeOfChoice()
+    {
+        this._navigation.Go("members");
+        AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
+        using ServiceProvider provider = this.Services(admin);
+        SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
+        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
+        await renderer.Dispatcher.InvokeAsync(renderer.RenderAsync<Members>).ConfigureAwait(true);
+        MembersScreen screen = (MembersScreen)typeof(Members)
+            .GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer.Page)!;
+        TaskCompletionSource<OpStatus> held = new();
+        _ = this._session!.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(held.Task);
+        Task run = Task.CompletedTask;
+        await renderer.Dispatcher.InvokeAsync(() =>
+        {
+            screen.Bulk.SetAllVisible(true);
+            screen.Bulk.Open(BulkAction.Lock);
+            run = screen.Bulk.ConfirmAsync();
+        }).ConfigureAwait(true);
+        Assert.True(screen.Bulk.Runner.IsRunning);
+
+        // The confirm of the browser answers no.
+        bool stayed = false;
+        bool left = false;
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            stayed = await this._navigation.AllowsAsync("members?check=not-yet-in").ConfigureAwait(true);
+            left = await this._navigation.AllowsAsync("overview").ConfigureAwait(true);
+        }).ConfigureAwait(true);
+
+        Assert.True(stayed);
+        Assert.False(left);
+        screen.Bulk.Abort();
+        _ = held.TrySetResult(OpStatus.Ok);
+        await run.ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task Overview_TheNotYetInFigure_LinksToItsList()
     {
         this._navigation.Go("overview");
@@ -184,6 +223,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         _ = session.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, new[] { new OrganizationRoleDefinitionWire { Slug = "member", Priority = 100 } })));
         this._factory.Enqueue(session);
+        this._session = session;
 
         this._vault.Local = new VaultEntry("nxs_stored", "acme", s_self.ToString(), "Owner");
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
@@ -207,6 +247,9 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
             this.NotifyLocationChanged(false);
         }
 
+        /// <summary>Asks the page whether it lets a navigation to <paramref name="relative"/> happen.</summary>
+        public ValueTask<bool> AllowsAsync(string relative) => this.NotifyLocationChangingAsync(Base + relative, null, false);
+
         protected override void NavigateToCore(string uri, NavigationOptions options) => this.Go(uri);
 
         protected override void SetNavigationLockState(bool value)
@@ -225,6 +268,9 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
 
         public string? Value { get; private set; }
 
+        /// <summary>Gets the rendered page.</summary>
+        public IComponent? Page { get; private set; }
+
         /// <summary>Gets the texts of the page as it stands.</summary>
         public IReadOnlyList<string> Texts
         {
@@ -239,7 +285,8 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         public Task RenderAsync<TComponent>()
             where TComponent : IComponent
         {
-            this._root = this.AssignRootComponentId(this.InstantiateComponent(typeof(TComponent)));
+            this.Page = this.InstantiateComponent(typeof(TComponent));
+            this._root = this.AssignRootComponentId(this.Page);
             return this.RenderRootComponentAsync(this._root);
         }
 
