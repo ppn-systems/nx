@@ -685,6 +685,8 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
+            <views:ConversationListEmptyView Grid.Row="3" IsVisible="{Binding ConversationList.HasEmptyState}" />
+
             <!-- Global search results: room-title matches + message hits (covers the list while the query has 2+ chars) -->
             <ScrollViewer x:Name="SidebarSearchResults"
                           Grid.Row="0"

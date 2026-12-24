@@ -250,6 +250,16 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
+    public bool LastRoomListLoadFailed => _roomSync.LastRoomListFailed;
+
+    // Without the room list the conversations were not asked for, whatever their own load said last.
+    /// <inheritdoc />
+    public bool LastConversationListLoadFailed => _roomSync.LastRoomListFailed || _omnichannelRooms.LastListFailed;
+
+    /// <inheritdoc />
+    public bool HasNoChannelAccount => _channelAccounts.HasNone;
+
+    /// <inheritdoc />
     public async Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,

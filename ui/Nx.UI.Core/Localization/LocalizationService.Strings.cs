@@ -2298,4 +2298,37 @@ public sealed partial class LocalizationService
 
     /// <summary>Asks for the devices again.</summary>
     public string SettingsDevicesRetry => this.Get(nameof(this.SettingsDevicesRetry));
+
+    /// <summary>Shown while the first load of the list runs.</summary>
+    public string ConversationListLoading => this.Get(nameof(this.ConversationListLoading));
+
+    /// <summary>The list could not be loaded.</summary>
+    public string ConversationListLoadFailed => this.Get(nameof(this.ConversationListLoadFailed));
+
+    /// <summary>Asks for the list again.</summary>
+    public string ConversationListRetry => this.Get(nameof(this.ConversationListRetry));
+
+    /// <summary>A filter hides every conversation.</summary>
+    public string ConversationListNothingMatches => this.Get(nameof(this.ConversationListNothingMatches));
+
+    /// <summary>Takes the filter away.</summary>
+    public string ConversationListClearFilter => this.Get(nameof(this.ConversationListClearFilter));
+
+    /// <summary>The only conversations of the section are hidden ones.</summary>
+    public string ConversationListAllHidden => this.Get(nameof(this.ConversationListAllHidden));
+
+    /// <summary>Internal chat has no conversation.</summary>
+    public string ConversationListNoChats => this.Get(nameof(this.ConversationListNoChats));
+
+    /// <summary>Opens the new direct chat dialog.</summary>
+    public string ConversationListStartChat => this.Get(nameof(this.ConversationListStartChat));
+
+    /// <summary>Opens the public group list.</summary>
+    public string ConversationListBrowseGroups => this.Get(nameof(this.ConversationListBrowseGroups));
+
+    /// <summary>The customer inbox has no conversation.</summary>
+    public string ConversationListNoCustomerMessages => this.Get(nameof(this.ConversationListNoCustomerMessages));
+
+    /// <summary>The server has said that no channel account is connected.</summary>
+    public string ConversationListNoChannelAccount => this.Get(nameof(this.ConversationListNoChannelAccount));
 }
