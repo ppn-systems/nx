@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
@@ -41,9 +42,23 @@ internal sealed class SectionSwitcher : IDisposable
         _list = list;
         _contacts = contacts;
         _opener = opener;
+        _navigation.PropertyChanged += this.OnNavigationChanged;
     }
 
-    public void Dispose() => _disposed = true;
+    public void Dispose()
+    {
+        _disposed = true;
+        _navigation.PropertyChanged -= this.OnNavigationChanged;
+    }
+
+    // What the sidebar search can find depends on the section, and more than this class moves between sections.
+    private void OnNavigationChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(WorkspaceNavigationViewModel.ActiveSection))
+        {
+            _list.MessageSearch.SetQuery(_list.SearchQuery);
+        }
+    }
 
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
     public void SetCompactLayout(bool isCompact)
@@ -113,7 +128,6 @@ internal sealed class SectionSwitcher : IDisposable
         _list.IsStrangersFilterActive = false;
         _list.RebuildFilterTabs();
         _list.RefreshConversationList();
-        _list.MessageSearch.SetQuery(_list.SearchQuery);
 
         if (section == WorkspaceSection.Contacts)
         {

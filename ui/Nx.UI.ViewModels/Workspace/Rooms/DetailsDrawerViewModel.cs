@@ -17,6 +17,7 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     private readonly Func<bool> _isCompactLayout;
     private readonly Func<bool> _isDirectRoom;
     private readonly Func<bool> _canManage;
+    private readonly Func<bool> _isOversee;
     private readonly Action _showPane;
     private readonly Action<bool> _setMobileDetailsOpen;
 
@@ -27,6 +28,7 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
         Func<bool> isCompactLayout,
         Func<bool> isDirectRoom,
         Func<bool> canManage,
+        Func<bool> isOversee,
         Action showPane,
         Action<bool> setMobileDetailsOpen)
     {
@@ -35,6 +37,7 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(isCompactLayout);
         ArgumentNullException.ThrowIfNull(isDirectRoom);
         ArgumentNullException.ThrowIfNull(canManage);
+        ArgumentNullException.ThrowIfNull(isOversee);
         ArgumentNullException.ThrowIfNull(showPane);
         ArgumentNullException.ThrowIfNull(setMobileDetailsOpen);
         _loc = localization;
@@ -42,6 +45,7 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
         _isCompactLayout = isCompactLayout;
         _isDirectRoom = isDirectRoom;
         _canManage = canManage;
+        _isOversee = isOversee;
         _showPane = showPane;
         _setMobileDetailsOpen = setMobileDetailsOpen;
     }
@@ -154,12 +158,12 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Called by the host after the active-room kind changed: the header title is re-read, and a customer conversation
-    /// closes the search, which finds internal messages only.
+    /// Called by the host after the active-room kind or oversee mode changed: the header title is re-read, and a room
+    /// without a search closes it.
     /// </summary>
     public void NotifyRoomKindChanged()
     {
-        if (_room.IsOmnichannelRoom && this.IsSearchInChat)
+        if (!this.CanSearchInChat() && this.IsSearchInChat)
         {
             this.SubPane = DetailsSubPane.Overview;
         }
@@ -207,11 +211,18 @@ public sealed partial class DetailsDrawerViewModel : ObservableObject
     [RelayCommand]
     private void ToggleAssignee() => this.IsAssigneeExpanded = !this.IsAssigneeExpanded;
 
-    private bool CanSearchInChat() => !_room.IsOmnichannelRoom;
+    // The server searches internal messages only, and refuses a reader who is not a member (oversee mode).
+    private bool CanSearchInChat() => !_room.IsOmnichannelRoom && !_isOversee();
 
     [RelayCommand(CanExecute = nameof(CanSearchInChat))]
     private void OpenSearchInChat()
     {
+        // Execute does not ask CanExecute by itself.
+        if (!this.CanSearchInChat())
+        {
+            return;
+        }
+
         _showPane();
         if (_isCompactLayout())
         {

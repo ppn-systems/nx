@@ -725,6 +725,13 @@
                                    FontSize="12"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock x:Name="SidebarSearchNotSearched"
+                                   Text="{Binding L.SidebarSearchCustomerNotSearched}"
+                                   IsVisible="{Binding ConversationList.MessageSearch.IsNotSearched}"
+                                   Margin="10,2"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
                         <TextBlock Text="{Binding L.SidebarSearchSearching}"
                                    IsVisible="{Binding ConversationList.MessageSearch.IsSearching}"
                                    Margin="10,2"
