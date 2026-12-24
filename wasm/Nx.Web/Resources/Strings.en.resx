@@ -258,6 +258,7 @@
   <data name="Roles_Error_SlugTaken" xml:space="preserve"><value>This role code is already in use.</value></data>
   <data name="Roles_Error_Forbidden" xml:space="preserve"><value>The server refused: the role must rank below you and hold only permissions you have.</value></data>
   <data name="Roles_Error_Inherited" xml:space="preserve"><value>It cannot be deleted while another role inherits it.</value></data>
+  <data name="Roles_Error_Limit" xml:space="preserve"><value>The organization already has as many custom roles as allowed. Delete one before adding another.</value></data>
   <data name="Roles_Warn_NoApp" xml:space="preserve"><value>This role lacks the right to use the app: someone holding only this role cannot chat.</value></data>
   <data name="Roles_Warn_Rank" xml:space="preserve"><value>Priority {0} is below 200, so this role cannot use: {1} (unless the person also holds a role of 200 or higher).</value></data>
   <data name="Roles_BelowAdminRank" xml:space="preserve"><value>Your rank is below 200, so the server does not let you create, edit or delete roles.</value></data>

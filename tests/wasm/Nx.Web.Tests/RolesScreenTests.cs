@@ -5,6 +5,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using Nx.Contracts.Identity.Roles;
 using Nx.Web.ViewModels.Screens;
 using Nx.Contracts.Common;
@@ -54,6 +55,31 @@ public sealed class RolesScreenTests
         screen.Draft!.DisplayName = "Ban giám hiệu";
 
         Assert.True(await screen.SaveAsync());
+    }
+
+    [Fact]
+    public async Task Save_WhenTheOrganizationHasAllTheCustomRolesAllowed_SaysSoAndKeepsTheForm()
+    {
+        IRoleSocketClient client = ClientWith(Role("owner", system: true, "*"));
+        _ = client.UpsertOrganizationRoleAsync(default!, default!, default, default!, default!, default)
+            .ReturnsForAnyArgs(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
+        RolesScreen screen = new(() => client, static _ => true);
+        await screen.LoadAsync();
+        screen.OpenCreate();
+        screen.Draft!.Slug = "one-more";
+        screen.Draft.DisplayName = "One more";
+        Assert.True(await screen.ReviewAsync());
+
+        Assert.False(await screen.SaveAsync());
+
+        Assert.Equal("Roles_Error_Limit", screen.EditorErrorKey);
+        Assert.False(screen.Draft!.IsReviewing);
+        Assert.Equal("one-more", screen.Draft.Slug);
+        Assert.Equal("One more", screen.Draft.DisplayName);
+        foreach (string file in new[] { "Resources/Strings.resx", "Resources/Strings.en.resx" })
+        {
+            Assert.Contains(XDocument.Parse(PortalAssets.ReadSource(file)).Root!.Elements("data"), static d => d.Attribute("name")!.Value == "Roles_Error_Limit");
+        }
     }
 
     [Fact]
