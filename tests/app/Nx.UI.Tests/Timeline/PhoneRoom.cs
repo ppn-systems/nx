@@ -33,6 +33,12 @@ internal static class PhoneRoom
     private static readonly string[] s_themeFiles = ["ThemeResources", "Icons"];
     private static readonly bool[] s_directions = [false, true];
 
+    /// <summary>The room that is shown.</summary>
+    public static Guid Room => s_room;
+
+    /// <summary>The signed-in member.</summary>
+    public static Guid Me => s_me;
+
     /// <summary>The messages, oldest first. <paramref name="kinds"/> narrows them to the named ones.</summary>
     public static IReadOnlyList<ChatMessageItem> Messages(params string[] kinds)
     {
@@ -70,9 +76,13 @@ internal static class PhoneRoom
     }
 
     /// <summary>A workspace that shows the room in the phone layout when <paramref name="compact"/> is set.</summary>
-    public static async Task<WorkspaceViewModel> OpenAsync(IReadOnlyList<ChatMessageItem> messages, bool compact = true)
+    public static async Task<WorkspaceViewModel> OpenAsync(
+        IReadOnlyList<ChatMessageItem> messages,
+        bool compact = true,
+        IWorkspaceSession? session = null,
+        Func<ConversationRoomItem, ConversationRoomItem>? shape = null)
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        session ??= Substitute.For<IWorkspaceSession>();
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
             ScopeKey = "0123456789abcdef",
@@ -98,6 +108,7 @@ internal static class PhoneRoom
             LastReadSeq = messages.Count,
             LastActivityAtUtc = s_now,
         };
+        room = shape?.Invoke(room) ?? room;
         byte[] picture = Picture();
         _ = session.LoadCachedRoomsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         _ = session.LoadRoomsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
