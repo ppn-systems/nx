@@ -23,6 +23,7 @@ public sealed class RoomMuteCoordinator : IDisposable
     private readonly Action<Action> _post;
     private readonly Action _onChanged;
     private readonly DeadlineTimer _timer;
+    private DateTimeOffset? _endDayStart;
     private bool _disposed;
 
     /// <summary>Creates the coordinator; <paramref name="post"/> marshals work to the UI thread.</summary>
@@ -43,11 +44,14 @@ public sealed class RoomMuteCoordinator : IDisposable
         _time = time;
         _post = post;
         _onChanged = onChanged;
-        _timer = new DeadlineTimer(_time, _post, _store.NextMuteExpiry, this.Expire, s_maxDelay);
+        _timer = new DeadlineTimer(_time, _post, this.NextDeadline, this.Expire, s_maxDelay);
         _session.RoomPreferencesChanged += this.OnPreferencesChanged;
     }
 
-    /// <summary>Cancels the previous timer and arms one for the earliest future expiry, if any.</summary>
+    /// <summary>
+    /// Cancels the previous timer and arms one for the earliest future expiry, if any, or for the start of the day it
+    /// falls on: from then the text of a mute no longer names the day.
+    /// </summary>
     public void Rearm() => _timer.Rearm();
 
     /// <inheritdoc />
@@ -58,9 +62,43 @@ public sealed class RoomMuteCoordinator : IDisposable
         _timer.Dispose();
     }
 
+    // Only an end less than a day away: every mute the app offers is, and the timer never sleeps longer.
+    private DateTimeOffset? NextDeadline()
+    {
+        DateTimeOffset? end = _store.NextMuteExpiry();
+        DateTimeOffset now = _time.GetUtcNow();
+        if (end is not { } at || at - now >= s_maxDelay)
+        {
+            return end;
+        }
+
+        TimeZoneInfo zone = _time.LocalTimeZone;
+        DateTime day = TimeZoneInfo.ConvertTime(at, zone).Date;
+        DateTimeOffset dayStart = new(day, zone.GetUtcOffset(day));
+        if (dayStart <= now)
+        {
+            return end;
+        }
+
+        _endDayStart = dayStart;
+        return dayStart;
+    }
+
     private void Expire()
     {
-        if (!_disposed && _store.ExpireMutes(_time.GetUtcNow()))
+        if (_disposed)
+        {
+            return;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        bool newDay = _endDayStart <= now;
+        if (newDay)
+        {
+            _endDayStart = null;
+        }
+
+        if (_store.ExpireMutes(now) || newDay)
         {
             _onChanged();
         }

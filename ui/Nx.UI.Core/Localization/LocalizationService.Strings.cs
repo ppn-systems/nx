@@ -1888,9 +1888,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized text for <c>MarkReadMenuLabel</c>.</summary>
     public string MarkReadMenuLabel => this.Get(nameof(this.MarkReadMenuLabel));
 
-    /// <summary>Localized text for <c>ConversationMutedAutomationName</c>.</summary>
-    public string ConversationMutedAutomationName => this.Get(nameof(this.ConversationMutedAutomationName));
-
     /// <summary>Localized text for <c>ConversationUnreadDotAutomationName</c>.</summary>
     public string ConversationUnreadDotAutomationName => this.Get(nameof(this.ConversationUnreadDotAutomationName));
 

@@ -2421,8 +2421,14 @@
   <data name="MarkReadMenuLabel" xml:space="preserve">
     <value>Mark as read</value>
   </data>
-  <data name="ConversationMutedAutomationName" xml:space="preserve">
-    <value>Notifications muted</value>
+  <data name="RoomMutedIndefinitely" xml:space="preserve">
+    <value>Notifications are muted until turned back on</value>
+  </data>
+  <data name="RoomMutedUntilTimeFormat" xml:space="preserve">
+    <value>Notifications are muted until {0:HH:mm}</value>
+  </data>
+  <data name="RoomMutedUntilDayFormat" xml:space="preserve">
+    <value>Notifications are muted until {0:HH:mm} on {0:dd/MM/yyyy}</value>
   </data>
   <data name="ConversationUnreadDotAutomationName" xml:space="preserve">
     <value>Marked unread</value>
