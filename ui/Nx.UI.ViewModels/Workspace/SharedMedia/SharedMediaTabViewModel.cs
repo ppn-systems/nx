@@ -15,6 +15,11 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 /// <summary>Filtered, date-grouped view over one shared-media list (photos/videos, files or links).</summary>
 public sealed partial class SharedMediaTabViewModel : ObservableObject
 {
+    // The days a filter can ask for. A picker takes typed dates: before 1970 an instant is negative on the wire, which
+    // reads as no bound, and at the ends of the calendar the day arithmetic throws.
+    private static readonly DateTime s_firstDay = new(1970, 1, 2);
+    private static readonly DateTime s_lastDay = new(9999, 1, 1);
+
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly SharedMediaSenderOption _allSenders;
@@ -302,12 +307,15 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
             _ => null,
         };
 
-    // The picked days, swapped when they were picked in reverse.
+    // The picked days within the range a filter can ask for, swapped when they were picked in reverse.
     private (DateTime? From, DateTime? To) CustomDays()
     {
-        DateTime? from = this.CustomFrom?.Date;
-        DateTime? to = this.CustomTo?.Date;
+        DateTime? from = Clamp(this.CustomFrom);
+        DateTime? to = Clamp(this.CustomTo);
         return from > to ? (to, from) : (from, to);
+
+        static DateTime? Clamp(DateTime? picked)
+            => picked?.Date is not { } day ? null : day < s_firstDay ? s_firstDay : day > s_lastDay ? s_lastDay : day;
     }
 
     private DateTimeOffset StartOfDay(DateTime day)

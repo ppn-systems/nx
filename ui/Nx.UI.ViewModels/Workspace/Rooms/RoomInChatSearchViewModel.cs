@@ -145,6 +145,9 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     private bool LeavesTextOut
         => this.Filters.IsFiltered && NormalizeQuery(this.Query).Length is > 0 and < MinQueryLength;
 
+    /// <summary>Re-reads the localized hint.</summary>
+    internal void NotifyLocaleChanged() => this.OnPropertyChanged(nameof(this.HintText));
+
     /// <summary>Offers the signed-in member and the members of the open room as senders.</summary>
     public void RefreshSenders()
     {

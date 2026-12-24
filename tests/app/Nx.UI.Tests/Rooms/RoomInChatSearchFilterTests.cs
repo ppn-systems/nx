@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -131,6 +132,9 @@ public sealed class RoomInChatSearchFilterTests
             CreatedAtUtc = s_now.AddMinutes(-age - 1),
         };
 
+    private static DateTime? Day(string? day)
+        => day is null ? null : DateTime.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     private static DateTimeOffset Utc(int month, int day, int hour, int minute = 0, int second = 0, int millisecond = 0)
         => new(2026, month, day, hour, minute, second, millisecond, TimeSpan.Zero);
 
@@ -242,6 +246,28 @@ public sealed class RoomInChatSearchFilterTests
 
         Assert.Equal([Utc(3, 7, 22), Utc(10, 31, 21)], h.Calls.Select(c => c.From!.Value));
         Assert.All(h.Calls, c => Assert.Null(c.To));
+    }
+
+    // A picker takes typed dates, so the ends of the calendar can reach a search.
+    [Theory]
+    [InlineData(null, "9999-12-31")]
+    [InlineData("0001-01-01", null)]
+    [InlineData(null, "1960-05-01")]
+    public async Task CustomDays_AtTheEdges_SearchAndKeepTheirBound(string? from, string? to)
+    {
+        Harness h = new();
+        h.ChooseTime(SharedMediaTimeRange.Custom);
+        h.Vm.Filters.CustomFrom = Day(from);
+        h.Vm.Filters.CustomTo = Day(to);
+
+        await h.SearchAsync().ConfigureAwait(true);
+
+        Sent sent = Assert.Single(h.Calls);
+        Assert.Equal(from is not null, sent.From is not null);
+        Assert.Equal(to is not null, sent.To is not null);
+
+        // Positive on the wire: zero and below read as no bound.
+        Assert.True((sent.From ?? sent.To)!.Value.ToUnixTimeMilliseconds() > 0);
     }
 
     [Fact]

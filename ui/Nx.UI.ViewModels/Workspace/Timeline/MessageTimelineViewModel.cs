@@ -193,7 +193,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     internal void RequestScrollToBottom() => this.ScrollToBottomRequested?.Invoke();
 
     /// <summary>Re-reads the localized texts.</summary>
-    internal void NotifyLocaleChanged() => this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
+    internal void NotifyLocaleChanged()
+    {
+        this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
+        this.InChatSearch.NotifyLocaleChanged();
+    }
 
     /// <inheritdoc />
     public void Dispose()

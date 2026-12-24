@@ -12,16 +12,20 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Timeline;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
 
@@ -78,24 +82,94 @@ public sealed class HeadlessChatSearchFilterTests
         }).ConfigureAwait(true);
     }
 
+    // A double, not the Showcase: a message it stores with a file always has that file's name as its text.
     [Fact]
     public async Task FileOnlyHit_ShowsItsName()
     {
-        await RunAsync(false, async (vm, view, showcase) =>
-        {
-            _ = await showcase.SendAttachmentMessageAsync(
-                vm.Room.ActiveRoomId,
-                Guid.CreateVersion7(),
-                new PickedMediaFile { FileName = "so-do.png", ContentType = "image/png", Data = [1, 2, 3] },
-                string.Empty,
-                null).ConfigureAwait(true);
-            vm.MessageTimeline.InChatSearch.Query = "so-do";
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
+        _ = await headless.Dispatch(
+            async () =>
+            {
+                Guid roomId = Guid.CreateVersion7();
+                DateTimeOffset now = new(2026, 12, 18, 3, 0, 0, TimeSpan.Zero);
+                ChatMessageItem hit = new()
+                {
+                    MessageId = Guid.CreateVersion7(),
+                    RoomId = roomId,
+                    RoomSeq = 1,
+                    SenderId = Guid.CreateVersion7(),
+                    SenderName = "An",
+                    Body = string.Empty,
+                    Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "so-do.png", "image/png", 3),
+                    CreatedAtUtc = now.AddMinutes(-1),
+                };
+                IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+                _ = session.Account.Returns(new ServerAccountDescriptor
+                {
+                    ScopeKey = "0123456789abcdef",
+                    Server = null!,
+                    OrganizationId = Guid.CreateVersion7(),
+                    OrganizationName = "Organization",
+                    MemberId = Guid.CreateVersion7(),
+                    DisplayName = "Lê Minh",
+                });
+                ConversationRoomItem room = new()
+                {
+                    RoomId = roomId,
+                    Section = WorkspaceSection.InternalChat,
+                    Kind = ConversationKind.PublicChannel,
+                    Title = "Team",
+                };
+                _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
+                _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+                _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+                _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+                    .ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<ChatMessageItem>>([hit]));
 
-            await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(now));
+                await using (vm.ConfigureAwait(true))
+                {
+                    await vm.InitializeAsync().ConfigureAwait(true);
+                    await vm.SelectRoomAsync(roomId).ConfigureAwait(true);
+                    vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
+                    ConversationDetailsView view = new() { DataContext = vm };
+                    Window window = HeadlessWindows.Track(new Window { Width = 420, Height = 800, Content = view });
+                    window.Show();
+                    try
+                    {
+                        vm.MessageTimeline.InChatSearch.Query = "so-do";
+                        await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        Pump();
+
+                        Button row = view.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is RoomSearchHitViewModel);
+                        Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "so-do.png");
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    // Through the workspace, which is what hears of a language change.
+    [Fact]
+    public async Task OpenPane_HintFollowsALanguageChange()
+    {
+        await RunAsync(false, async (vm, view, _) =>
+        {
+            TextBlock hint = Named<TextBlock>(view, "InChatSearchHint");
+            string? before = hint.Text;
+
+            vm.L.Locale = AppLocale.English;
             Pump();
 
-            Button hit = view.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is Nx.UI.ViewModels.Workspace.Rooms.RoomSearchHitViewModel);
-            Assert.Contains(hit.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "so-do.png");
+            Assert.NotEqual(before, hint.Text);
+            Assert.Equal(vm.L.SearchMinLengthHint, hint.Text);
+            await Task.CompletedTask.ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
