@@ -4,7 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -12,6 +14,7 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.Web.HtmlRendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -20,6 +23,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Identity.Units;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Pages;
@@ -60,7 +64,7 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         ISocketSession third = this.Enqueue();
         ISocketSession fourth = this.Enqueue();
         AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
-        (HtmlRenderer renderer, _) = await RenderAsync(admin).ConfigureAwait(true);
+        (HtmlRenderer renderer, _, _) = await RenderAsync(admin).ConfigureAwait(true);
         await AssertLoadsAsync(first, 1).ConfigureAwait(true);
 
         await this.ReconnectAsync(admin, renderer, first).ConfigureAwait(true);
@@ -88,10 +92,9 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         ISocketSession first = this.Enqueue();
         ISocketSession second = this.Enqueue();
         AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
-        (HtmlRenderer renderer, UnitMembers page) = await RenderAsync(admin).ConfigureAwait(true);
+        (HtmlRenderer renderer, UnitMembers page, _) = await RenderAsync(admin).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
-        OrganizationUnitMembersScreen screen = Assert.IsType<OrganizationUnitMembersScreen>(
-            typeof(UnitMembers).GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page));
+        OrganizationUnitMembersScreen screen = ScreenOf(page);
         await renderer.Dispatcher.InvokeAsync(() => screen.Add(s_candidate)).ConfigureAwait(true);
 
         await this.ReconnectAsync(admin, renderer, first).ConfigureAwait(true);
@@ -101,16 +104,53 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         Assert.Equal([s_assigned, s_candidate], screen.Assigned.Select(static m => m.MemberId));
     }
 
+    [Fact]
+    public async Task Heading_NamesTheUnit_AfterTheMemberRowsAreShown()
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        ISocketSession session = this.Enqueue();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> members = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<(OpStatus, OrganizationUnitWire[])> units = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        (OpStatus, IReadOnlyList<AdminMemberSnapshot>) directory = await session.Members.ListMembersForAdminAsync(CancellationToken.None).ConfigureAwait(true);
+        _ = session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(members.Task);
+        _ = session.Units.ListOrganizationUnitsAsync(Arg.Any<CancellationToken>()).Returns(units.Task);
+        AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
+        (HtmlRenderer renderer, UnitMembers page, HtmlRootComponent root) = await RenderAsync(admin).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
+        TaskCompletionSource settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ScreenOf(page).Changed += () => _ = settled.TrySetResult();
+
+        members.SetResult(directory);
+        await settled.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        string pending = await HtmlAsync(renderer, root).ConfigureAwait(true);
+
+        Assert.Contains("an@x.test", pending, StringComparison.Ordinal);
+        Assert.Contains("binh@x.test", pending, StringComparison.Ordinal);
+        Assert.Contains("<h1>Unit members</h1>", pending, StringComparison.Ordinal);
+
+        units.SetResult((OpStatus.Ok, [new OrganizationUnitWire { UnitId = s_unit, Name = "Lớp 10A" }]));
+        await root.QuiescenceTask.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Contains("<h1>Unit members: Lớp 10A</h1>", await HtmlAsync(renderer, root).ConfigureAwait(true), StringComparison.Ordinal);
+    }
+
+    private static OrganizationUnitMembersScreen ScreenOf(UnitMembers page)
+        => Assert.IsType<OrganizationUnitMembersScreen>(
+            typeof(UnitMembers).GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page));
+
+    private static Task<string> HtmlAsync(HtmlRenderer renderer, HtmlRootComponent root)
+        => renderer.Dispatcher.InvokeAsync(() => WebUtility.HtmlDecode(root.ToHtmlString()));
+
     private static async Task AssertLoadsAsync(ISocketSession session, int count)
         => _ = await session.Units.Received(count).ListOrganizationUnitMembersAsync(s_unit, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-    private static async Task<(HtmlRenderer Renderer, UnitMembers Page)> RenderAsync(AdminSession admin)
+    private static async Task<(HtmlRenderer Renderer, UnitMembers Page, HtmlRootComponent Root)> RenderAsync(AdminSession admin)
     {
         CapturingActivator activator = new();
         Assembly portal = typeof(UnitMembers).Assembly;
         ServiceCollection services = new();
         _ = services.AddLogging();
-        _ = services.AddLocalization();
+        _ = services.AddLocalization(static options => options.ResourcesPath = "Resources");
         _ = services.AddSingleton(admin);
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
@@ -121,8 +161,9 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         ServiceProvider provider = services.BuildServiceProvider();
         HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(UnitMembers.UnitId)] = s_unit });
-        _ = await renderer.Dispatcher.InvokeAsync(() => renderer.RenderComponentAsync<UnitMembers>(parameters)).ConfigureAwait(true);
-        return (renderer, Assert.Single(activator.Created.FindAll(static c => c is UnitMembers).ConvertAll(static c => (UnitMembers)c)));
+        // Begin, not Render: a test reads the page while a request of its first load is still pending.
+        HtmlRootComponent root = await renderer.Dispatcher.InvokeAsync(() => renderer.BeginRenderingComponent<UnitMembers>(parameters)).ConfigureAwait(true);
+        return (renderer, Assert.Single(activator.Created.FindAll(static c => c is UnitMembers).ConvertAll(static c => (UnitMembers)c)), root);
     }
 
     private ISocketSession Enqueue()

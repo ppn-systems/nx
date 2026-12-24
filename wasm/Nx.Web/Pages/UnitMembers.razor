@@ -5,7 +5,7 @@
 @inject IStringLocalizer<Strings> L
 
 <div class="page-header">
-    <h1>@L["UnitMembers_Title"]</h1>
+    <h1>@(_screen.UnitName is { } unitName ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_TitleNamed"].Value, unitName) : L["UnitMembers_Title"].Value)</h1>
     <div class="page-header__actions">
         <a class="btn btn--secondary" href="units">@L["UnitMembers_Back"]</a>
         @if (_screen.CanManage)
@@ -101,11 +101,14 @@ else
             () => Session.Units,
             () => Session.Members,
             Session.Can);
+        _screen.Changed += OnScreenChanged;
         await _screen.LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
         => await Updates.SetBusyAsync("unit-members", _screen.HasOpenDialog || _screen.IsBusy);
+
+    private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
     private async Task SaveAsync()
     {
@@ -118,7 +121,12 @@ else
 
     protected override void Dispose(bool disposing)
     {
-        _ = Updates.SetBusyAsync("unit-members", false);
+        if (disposing)
+        {
+            _screen.Changed -= OnScreenChanged;
+            _ = Updates.SetBusyAsync("unit-members", false);
+        }
+
         base.Dispose(disposing);
     }
 }
