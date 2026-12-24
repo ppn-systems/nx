@@ -377,6 +377,47 @@ public sealed class CustomerAccessTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AccessLostAndGivenBackWithNothingNew_ARefusedReadMarkGoesOutAgain(bool keepOpen)
+    {
+        SessionHarness h = Harness(new LoggedWorkspaceStore());
+        _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationsOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_customer, lastSeq: 1) with { UnreadCount = 1 }]));
+        _ = h.Socket.Conversations.MarkConversationReadAsync(s_customer, 1, Arg.Any<CancellationToken>()).Returns(OpStatus.Forbidden);
+        await using (h.ConfigureAwait(true))
+        {
+            FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero));
+            WorkspaceViewModel vm = new(h.Session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+                await WaitUntilAsync(() => MarkCalls(h) == 1).ConfigureAwait(true);
+                if (!keepOpen)
+                {
+                    await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
+                }
+
+                h.PushMemberPermissions();
+                await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
+                _ = h.Socket.Conversations.MarkConversationReadAsync(s_customer, 1, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+                time.Advance(TimeSpan.FromSeconds(6));
+                h.PushMemberPermissions(OmnichannelPermissions.Read);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await WaitUntilAsync(() => vm.ConversationList.Conversations.Count == 1).ConfigureAwait(true);
+                await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+
+                await WaitUntilAsync(() => MarkCalls(h) == 2).ConfigureAwait(true);
+            }
+        }
+    }
+
+    private static int MarkCalls(SessionHarness h)
+        => h.Socket.Conversations.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(h.Socket.Conversations.MarkConversationReadAsync));
+
     [Fact]
     public async Task BeforeTheServerSaidAnything_CachedConversationsAreShownOffline()
     {

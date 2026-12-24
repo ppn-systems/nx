@@ -85,6 +85,7 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
 
         foreach (Guid roomId in gone)
         {
+            _timeline.ReadMarker.ForgetRefusal(roomId);
             _cache.RemoveRoom(roomId);
         }
 

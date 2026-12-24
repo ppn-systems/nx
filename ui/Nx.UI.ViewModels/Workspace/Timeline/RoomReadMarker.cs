@@ -247,6 +247,18 @@ internal sealed class RoomReadMarker : IDisposable
         }
     }
 
+    /// <summary>
+    /// The room was taken out of the list: what the server refused for it may be allowed once it is back. The mark
+    /// itself stays, because a running load counts down on it.
+    /// </summary>
+    internal void ForgetRefusal(Guid roomId)
+    {
+        if (_marks.TryGetValue(roomId, out Mark? mark))
+        {
+            mark.ForgetRefusal();
+        }
+    }
+
     private Mark MarkOf(Guid roomId)
     {
         if (!_marks.TryGetValue(roomId, out Mark? mark))
@@ -321,6 +333,7 @@ internal sealed class RoomReadMarker : IDisposable
         mark.StopWaiting();
         mark.Sending = upToSeq;
         mark.SentAt = _time.GetTimestamp();
+        int removals = mark.Removals;
         OpStatus status;
         try
         {
@@ -347,6 +360,13 @@ internal sealed class RoomReadMarker : IDisposable
         }
         else if (status is OpStatus.NotFound or OpStatus.Forbidden)
         {
+            if (removals != mark.Removals)
+            {
+                // It answers for the room as it was. What is owed since waited behind this request.
+                _ = this.SendWhenDueAsync(roomId, mark, CancellationToken.None);
+                return;
+            }
+
             // The room is gone or no longer the member's to read. Any other answer keeps the position owed, and it goes
             // with the next thing that happens.
             mark.Refuse(upToSeq);
@@ -413,6 +433,9 @@ internal sealed class RoomReadMarker : IDisposable
         /// <summary>How far the server has refused for good to mark the room: nothing up to here is owed again.</summary>
         public long Refused { get; private set; }
 
+        /// <summary>How often the room was taken out of the list.</summary>
+        public int Removals { get; private set; }
+
         /// <summary>The position of the request that is running.</summary>
         public long? Sending { get; set; }
 
@@ -440,6 +463,14 @@ internal sealed class RoomReadMarker : IDisposable
             {
                 this.Owed = null;
             }
+        }
+
+        // Nothing stays owed: it would be sent for a room that is gone, and be refused again.
+        public void ForgetRefusal()
+        {
+            this.Removals++;
+            this.Refused = 0;
+            this.Owed = null;
         }
 
         public void StopWaiting()
