@@ -239,6 +239,12 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
+            // After the update, which can clear the assignees of a resolved conversation.
+            if (!input.IsSelf && now - sentAt <= CustomerPushPolicy.MaxMessageAge)
+            {
+                await CustomerPushSessionQueries.QueueMessageAsync(session, organizationId, conversationId, now, ct).ConfigureAwait(false);
+            }
+
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf);
         }

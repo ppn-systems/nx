@@ -339,6 +339,26 @@ public sealed class RoutingServiceTests
         Assert.Equal([s_a2.Value], (await this.GetAsync(assigned).ConfigureAwait(true)).AssigneeMemberIds);
     }
 
+    [Theory]
+    [InlineData(ConversationState.Open)]
+    [InlineData(ConversationState.Resolved)]
+    public async Task SelfClaim_PassesTheClaimerAsTheActingMember(ConversationState state)
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.SelfClaim, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Guid conversation = this.Seed([], [], _time.GetUtcNow(), state);
+
+        AppendMessageResult reply = await _inbox!
+            .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty, Guid.Empty, []))
+            .ConfigureAwait(true);
+
+        // An open conversation is claimed through the auto-assign store, any other one through the assignee write.
+        Assert.Equal(OpStatus.Ok, reply.Status);
+        Assert.Equal(s_a1, state == ConversationState.Open
+            ? new MemberId(_routing.LastAutoAssignRequest!.ActingMemberId.GetValueOrDefault())
+            : _store.LastAssigningMemberId);
+    }
+
     [Fact]
     public async Task SelfClaim_FirstReplierBecomesTheAssignee()
     {
@@ -624,7 +644,7 @@ public sealed class RoutingServiceTests
     private Guid SeedAnswered(MemberId member)
         => this.Seed([member.Value], [], null);
 
-    private Guid Seed(IReadOnlyList<Guid> assignees, IReadOnlyList<Guid> previous, DateTimeOffset? waitingSince)
+    private Guid Seed(IReadOnlyList<Guid> assignees, IReadOnlyList<Guid> previous, DateTimeOffset? waitingSince, ConversationState state = ConversationState.Open)
     {
         Guid id = Guid.CreateVersion7();
         _store.SeedConversation(
@@ -635,7 +655,7 @@ public sealed class RoutingServiceTests
                 ChannelAccountId = s_account,
                 ContactId = Guid.CreateVersion7(),
                 ProviderThreadId = "thread-" + id.ToString("N"),
-                State = ConversationState.Open,
+                State = state,
                 AssigneeMemberIds = assignees,
                 PreviousAssigneeMemberIds = previous,
                 WaitingSince = waitingSince,

@@ -77,11 +77,12 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
                             OrganizationId = new OrganizationId(reader.GetGuid(0)),
                             Id = reader.GetGuid(1),
                             MemberId = new MemberId(reader.GetGuid(2)),
-                            // An announcement's row has no room and no message.
+                            // A row about an announcement or a customer conversation has no room and no message.
                             RoomId = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false) ? RoomId.Empty : new RoomId(reader.GetGuid(3)),
                             RoomSeq = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false) ? 0 : reader.GetInt64(4),
                             Reason = (NotificationReason)reader.GetInt16(5),
                             Attempts = reader.GetInt16(6),
+                            ConversationId = await reader.IsDBNullAsync(7, ct).ConfigureAwait(false) ? Guid.Empty : reader.GetGuid(7),
                         });
                     }
                 }

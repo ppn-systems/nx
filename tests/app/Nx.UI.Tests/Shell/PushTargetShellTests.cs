@@ -61,6 +61,52 @@ public sealed class PushTargetShellTests
         }
     }
 
+    [Fact]
+    public async Task CustomerConversation_IsOpenedInTheCustomerSection()
+    {
+        ConversationRoomItem customer = Account.Room("khách") with { Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer };
+        _ = _first.AddRoom("nội-bộ");
+        _first.Rooms.Add(customer);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            PushTarget target = PushTarget.Parse(key => key switch
+            {
+                "v" => "1",
+                "kind" => "conversation",
+                "organization" => _first.OrganizationId.ToString("D"),
+                "conversation" => customer.RoomId.ToString("D"),
+                _ => null,
+            })!;
+
+            await shell.OpenPushTargetAsync(target).ConfigureAwait(true);
+
+            Assert.Equal(WorkspaceSection.Omnichannel, workspace.Navigation.ActiveSection);
+            Assert.True(workspace.Navigation.IsMobileConversationOpen);
+            Assert.Equal(customer.RoomId, workspace.Room.ActiveRoomId);
+        }
+    }
+
+    [Fact]
+    public async Task UnknownCustomerConversation_ShowsTheCustomerList()
+    {
+        _ = _first.AddRoom("nội-bộ");
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+
+            await shell.OpenPushTargetAsync(new ConversationPushTarget(_first.OrganizationId, Guid.CreateVersion7())).ConfigureAwait(true);
+
+            Assert.Equal(WorkspaceSection.Omnichannel, workspace.Navigation.ActiveSection);
+            Assert.False(workspace.Navigation.IsMobileConversationOpen);
+            Assert.Equal(Guid.Empty, workspace.Room.ActiveRoomId);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

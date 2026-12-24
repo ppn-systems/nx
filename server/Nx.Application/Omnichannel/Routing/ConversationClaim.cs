@@ -31,7 +31,7 @@ internal static class ConversationClaim
         if (conversation.State != ConversationState.Open)
         {
             bool updated = await conversations
-                .SetConversationAssigneesAsync(organizationId, conversation.Id, [memberId.Value], ct)
+                .SetConversationAssigneesAsync(organizationId, conversation.Id, [memberId.Value], memberId, ct)
                 .ConfigureAwait(false);
             return updated ? OpStatus.Ok : OpStatus.NotFound;
         }
@@ -41,6 +41,7 @@ internal static class ConversationClaim
             Mode = RoutingMode.RoundRobin,
             Candidates = [memberId.Value],
             StickyMemberId = memberId.Value,
+            ActingMemberId = memberId.Value,
         };
 
         AutoAssignResult result = await routing

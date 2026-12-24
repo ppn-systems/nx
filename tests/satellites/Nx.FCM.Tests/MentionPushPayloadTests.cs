@@ -57,6 +57,25 @@ public sealed class MentionPushPayloadTests
         }
     }
 
+    [Theory]
+    [InlineData(NotificationReason.CustomerMessage, "vi-VN", "Khách hàng vừa gửi tin nhắn mới")]
+    [InlineData(NotificationReason.CustomerMessage, "en-US", "A customer sent a new message")]
+    [InlineData(NotificationReason.ConversationAssigned, "vi-VN", "Bạn được giao một cuộc trò chuyện với khách hàng")]
+    [InlineData(NotificationReason.ConversationAssigned, "en-US", "A customer conversation was assigned to you")]
+    public void PayloadBuilder_CustomerReasons_CarryTheConversationIdAndFixedText(NotificationReason reason, string locale, string body)
+    {
+        NotificationOutboxEntry entry = Samples.Entry(reason);
+
+        PushMessage message = PushPayloadBuilder.Build(entry, locale);
+
+        Assert.Equal(["v", "kind", "organization", "conversation", "reason"], message.Data.Select(static p => p.Key));
+        Assert.Equal(
+            ["1", "conversation", entry.OrganizationId.Value.ToString("D"), entry.ConversationId.ToString("D"), ((int)reason).ToString(CultureInfo.InvariantCulture)],
+            message.Data.Select(static p => p.Value));
+        Assert.Equal("Nx", message.Title);
+        Assert.Equal(body, message.Body);
+    }
+
     [Fact]
     public void PayloadBuilder_MentionReasons_CarryOnlyAllowedKeysWithGuidAndNumericValues()
     {
@@ -67,7 +86,7 @@ public sealed class MentionPushPayloadTests
                 PushMessage message = PushPayloadBuilder.Build(Samples.Entry(reason), locale);
                 Dictionary<string, string> data = message.Data.ToDictionary(static p => p.Key, static p => p.Value);
 
-                Assert.Equal(PushPayloadBuilder.AllowedKeys, message.Data.Select(static p => p.Key).ToArray());
+                Assert.Equal(PushPayloadBuilder.AllowedKeys.Where(static k => k != "conversation"), message.Data.Select(static p => p.Key));
                 Assert.True(Guid.TryParseExact(data["organization"], "D", out _));
                 Assert.True(Guid.TryParseExact(data["room"], "D", out _));
                 Assert.True(long.TryParse(data["seq"], NumberStyles.None, CultureInfo.InvariantCulture, out _));

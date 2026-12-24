@@ -102,7 +102,7 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("loads-note").ConfigureAwait(true);
         Guid a = Guid.CreateVersion7();
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "note", "u", "m1", "hi")).ConfigureAwait(true);
-        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [a]).ConfigureAwait(true);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [a], MemberId.NewVersion7()).ConfigureAwait(true);
         Assert.Equal(1, await this.UnrepliedAsync(organization, a).ConfigureAwait(true));
 
         _ = await _stores.OutboundMessages.AppendInternalNoteAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "note").ConfigureAwait(true);
@@ -121,7 +121,7 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("loads-phone").ConfigureAwait(true);
         Guid a = Guid.CreateVersion7();
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "phone", "u", "m1", "hi", sentAt: At(0))).ConfigureAwait(true);
-        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [a]).ConfigureAwait(true);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [a], MemberId.NewVersion7()).ConfigureAwait(true);
         Assert.Equal(1, await this.UnrepliedAsync(organization, a).ConfigureAwait(true));
 
         _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "phone", "u", "self-1", "from phone", sentAt: At(2)) with { IsSelf = true }).ConfigureAwait(true);
@@ -282,7 +282,7 @@ public sealed class AgentLoadIntegrationTests : IAsyncLifetime
     private async Task<Guid> AssignedAsync(OrganizationId organization, Guid account, string thread, params Guid[] assignees)
     {
         Guid conversation = await this.NewConversationAsync(organization, account, thread).ConfigureAwait(false);
-        _ = await _stores!.Conversations.SetConversationAssigneesAsync(organization, conversation, assignees).ConfigureAwait(false);
+        _ = await _stores!.Conversations.SetConversationAssigneesAsync(organization, conversation, assignees, MemberId.NewVersion7()).ConfigureAwait(false);
         return conversation;
     }
 
