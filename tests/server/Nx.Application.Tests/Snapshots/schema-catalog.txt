@@ -537,6 +537,7 @@ column | room_board_item.author_id uuid notnull=true gen= ident= default= collat
 column | room_board_item.content text notnull=true gen= ident= default=''::text collation="default"
 column | room_board_item.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | room_board_item.due_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | room_board_item.fired_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | room_board_item.id uuid notnull=true gen= ident= default= collation=-
 column | room_board_item.is_pinned boolean notnull=true gen= ident= default=false collation=-
 column | room_board_item.kind smallint notnull=true gen= ident= default= collation=-
@@ -1562,6 +1563,7 @@ index | CREATE INDEX ix_omni_quick_reply_title_trgm ON public.omni_quick_reply U
 index | CREATE INDEX ix_omni_registry_kind ON public.omni_channel_account_registry USING btree (channel_kind)
 index | CREATE INDEX ix_organization_unit_member_by_member ON public.organization_unit_member USING btree (organization_id, member_id)
 index | CREATE INDEX ix_push_device_member_active ON public.push_device USING btree (organization_id, member_id) WHERE (invalidated_at IS NULL)
+index | CREATE INDEX ix_room_board_item_due ON public.room_board_item USING btree (organization_id, due_at) WHERE ((kind = 2) AND (fired_at IS NULL))
 index | CREATE INDEX ix_room_board_item_room ON public.room_board_item USING btree (organization_id, room_id, is_pinned DESC, updated_at DESC)
 index | CREATE INDEX ix_room_invitation_invitee_pending ON public.room_invitation USING btree (organization_id, invitee_id, created_at DESC) WHERE (status = 1)
 index | CREATE INDEX ix_room_member_by_member ON public.room_member USING btree (organization_id, member_id) INCLUDE (room_id)

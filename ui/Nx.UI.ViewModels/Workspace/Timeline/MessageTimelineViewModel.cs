@@ -70,7 +70,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         Action<Guid, string, string>? onIncomingNotificationCandidate,
         Func<Guid, Task> selectRoom,
         Action<string> openExternalUri,
-        ActionNotice actionBanner)
+        ActionNotice actionBanner,
+        Action<Guid, string>? onDueReminderCandidate)
     {
         _session = session;
         _cache = cache;
@@ -147,7 +148,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _dispatcher);
         this.PhotoViewer = _photoViewer.Viewer;
         this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
-            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump);
+            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate);
         _operations = new MessageOperations(_session, _cache, _room, _loc, _time, actionBanner, clipboardTextWriter, _photoViewer, this.SharedMedia, this.Intake, this.RebuildTimeline,
             () => this.ListInvalidated?.Invoke());
         _rowActions = new MessageRowActions(this, _operations, _attachments, _forwarder, onOpenMemberProfile);

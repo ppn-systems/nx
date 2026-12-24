@@ -17,6 +17,14 @@ public static class IncomingNotificationPolicy
     public static bool ShouldNotify(ConversationRoomItem? room, ChatMessageItem message, bool repliesToMyMessage)
     {
         ArgumentNullException.ThrowIfNull(message);
+        if (message.IsDueReminder)
+        {
+            // The member who made it asked to be told, muted or not; nothing is known of a room the list does not hold.
+            return room is not null
+                && (message.IsMine
+                    || (!IsMuted(room, message) && RoomNotifyLevelDefaults.Resolve(room.Kind, room.NotifyLevel) != NotifyLevel.None));
+        }
+
         if (message.IsSystem)
         {
             return false;
@@ -27,7 +35,7 @@ public static class IncomingNotificationPolicy
             return true;
         }
 
-        bool muted = room.MutedUntilUtc is { } until ? until > message.CreatedAtUtc : room.IsMuted;
+        bool muted = IsMuted(room, message);
         if (room.Section == WorkspaceSection.Omnichannel)
         {
             // A reply to the customer is news to nobody; a note is written for colleagues.
@@ -52,4 +60,7 @@ public static class IncomingNotificationPolicy
 
         return room.Kind == ConversationKind.Direct || level == NotifyLevel.All;
     }
+
+    private static bool IsMuted(ConversationRoomItem room, ChatMessageItem message)
+        => room.MutedUntilUtc is { } until ? until > message.CreatedAtUtc : room.IsMuted;
 }

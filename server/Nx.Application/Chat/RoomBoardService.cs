@@ -9,6 +9,7 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Board;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -22,20 +23,24 @@ public sealed class RoomBoardService : IRoomBoardService
 {
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomBoardStore _boardStore;
+    private readonly IRoomSendPrecheckStore _sendPrecheckStore;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="RoomBoardService"/>.</summary>
     public RoomBoardService(
         IRoomAccessStore roomAccessStore,
         IRoomBoardStore boardStore,
+        IRoomSendPrecheckStore sendPrecheckStore,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(roomAccessStore);
         ArgumentNullException.ThrowIfNull(boardStore);
+        ArgumentNullException.ThrowIfNull(sendPrecheckStore);
         ArgumentNullException.ThrowIfNull(time);
 
         _roomAccessStore = roomAccessStore;
         _boardStore = boardStore;
+        _sendPrecheckStore = sendPrecheckStore;
         _time = time;
     }
 
@@ -80,37 +85,81 @@ public sealed class RoomBoardService : IRoomBoardService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, requireActiveRoom: true, ct: ct)
             .ConfigureAwait(false);
-        if (access.Status is OpStatus.Invalid or OpStatus.Unauthorized or OpStatus.NotFound || access.Caller is null || access.Room is null)
+        if (!access.IsOk)
         {
-            return (access.Status == OpStatus.Ok ? OpStatus.Forbidden : access.Status, null);
+            return (access.Status, null);
         }
 
-        if (!RoomAuthorizer.CanManageBoardItems(context.Role, access.Room, access.Membership))
+        if (!RoomAuthorizer.CanManageBoardItems(context.Role, access.Room!, access.Membership))
         {
             return (OpStatus.Forbidden, null);
         }
 
+        RoomBoardItemRecord? existing = null;
+        if (itemId is { IsEmpty: false } existingId)
+        {
+            existing = await _boardStore.GetRoomBoardItemAsync(context.OrganizationId, roomId, existingId, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                return (OpStatus.NotFound, null);
+            }
+        }
+
         DateTimeOffset now = _time.GetUtcNow();
+        bool isReminder = kind == RoomBoardItemKind.Reminder;
+        bool keepDueAt = false;
+        DateTimeOffset? dueAt = null;
+        if (isReminder)
+        {
+            // The wire carries milliseconds: an untouched time is the same one to the millisecond, and may have passed.
+            keepDueAt = dueAtUtc is { } asked
+                && existing is { Kind: RoomBoardItemKind.Reminder, DueAt: { } stored }
+                && stored.ToUnixTimeMilliseconds() == asked.ToUnixTimeMilliseconds();
+            if (!keepDueAt && (dueAtUtc is null || dueAtUtc <= now))
+            {
+                return (OpStatus.Invalid, null);
+            }
+
+            dueAt = dueAtUtc;
+        }
+
+        if (isReminder || existing?.Kind == RoomBoardItemKind.Reminder)
+        {
+            OpStatus alert = await this.MayAlertRoomAsync(context, access, ct).ConfigureAwait(false);
+            if (alert != OpStatus.Ok)
+            {
+                return (alert, null);
+            }
+        }
+
         RoomBoardItemRecord record = new()
         {
             OrganizationId = context.OrganizationId,
-            Id = itemId is { IsEmpty: false } existingId ? existingId : BoardItemId.NewVersion7(),
+            Id = existing?.Id ?? BoardItemId.NewVersion7(),
             RoomId = roomId,
             AuthorId = context.MemberId,
-            AuthorName = access.Caller.DisplayName,
+            AuthorName = access.Caller!.DisplayName,
             Kind = kind,
             Title = normalizedTitle,
             Content = normalizedContent,
-            DueAt = dueAtUtc,
+            DueAt = dueAt,
             IsPinned = isPinned,
             CreatedAt = now,
             UpdatedAt = now,
         };
 
+        if (existing is not null)
+        {
+            RoomBoardItemRecord? updated = await _boardStore
+                .UpdateRoomBoardItemAsync(context.OrganizationId, record, keepDueAt, ct)
+                .ConfigureAwait(false);
+            return updated is null ? (OpStatus.NotFound, null) : (OpStatus.Ok, updated);
+        }
+
         (RoomBoardItemRecord? saved, bool boardFull) = await _boardStore
-            .UpsertRoomBoardItemAsync(context.OrganizationId, record, ct)
+            .CreateRoomBoardItemAsync(context.OrganizationId, record, ct)
             .ConfigureAwait(false);
         if (boardFull)
         {
@@ -118,6 +167,27 @@ public sealed class RoomBoardService : IRoomBoardService
         }
 
         return saved is null ? (OpStatus.NotFound, null) : (OpStatus.Ok, saved);
+    }
+
+    // A reminder alerts the room, so making or changing one needs what posting there needs.
+    private async Task<OpStatus> MayAlertRoomAsync(RequestContext context, RoomAccessCheck access, CancellationToken ct)
+    {
+        RoomRecord room = access.Room!;
+        if (!RoomAuthorizer.CanManageReminders(context.Role, access.Membership, room.MemberCount, ChatDomainPolicy.LargeChannelMemberThreshold)
+            || !RoomAuthorizer.CanPostMessage(context.Permissions, room, access.Membership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        if (room.Kind != RoomKind.Direct)
+        {
+            return OpStatus.Ok;
+        }
+
+        RoomSendPrecheck precheck = await _sendPrecheckStore
+            .GetSendPrecheckAsync(context.OrganizationId, room.Id, context.MemberId, [], ct)
+            .ConfigureAwait(false);
+        return precheck.DirectMessageAllowed == false ? OpStatus.Forbidden : OpStatus.Ok;
     }
 
     /// <inheritdoc />
@@ -133,14 +203,28 @@ public sealed class RoomBoardService : IRoomBoardService
         }
 
         RoomAccessCheck access = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, ct: ct)
+            .RequireRoomMemberAsync(_roomAccessStore, context, roomId, requireActiveRoom: true, ct: ct)
             .ConfigureAwait(false);
-        if (access.Status is OpStatus.Invalid or OpStatus.Unauthorized or OpStatus.NotFound || access.Room is null)
+        if (!access.IsOk)
         {
-            return access.Status == OpStatus.Ok ? OpStatus.Forbidden : access.Status;
+            return access.Status;
         }
 
-        if (!RoomAuthorizer.CanManageBoardItems(context.Role, access.Room, access.Membership))
+        if (!RoomAuthorizer.CanManageBoardItems(context.Role, access.Room!, access.Membership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        RoomBoardItemRecord? existing = await _boardStore
+            .GetRoomBoardItemAsync(context.OrganizationId, roomId, itemId, ct)
+            .ConfigureAwait(false);
+        if (existing is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (existing.Kind == RoomBoardItemKind.Reminder
+            && !RoomAuthorizer.CanManageReminders(context.Role, access.Membership, access.Room!.MemberCount, ChatDomainPolicy.LargeChannelMemberThreshold))
         {
             return OpStatus.Forbidden;
         }

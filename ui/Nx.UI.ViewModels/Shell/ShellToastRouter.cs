@@ -51,9 +51,34 @@ public sealed class ShellToastRouter
     /// <param name="senderName">The sender.</param>
     public void NotifyIncomingMessage(string scopeKey, Guid roomId, string roomTitle, string senderName)
     {
+        if (this.Announces(scopeKey, roomId))
+        {
+            this.ShowMessageToast(scopeKey, roomId, roomTitle, senderName);
+        }
+    }
+
+    /// <summary>Announces that a reminder's time came, under the same rules as a message and with a text of its own.</summary>
+    /// <param name="scopeKey">The scope that received it.</param>
+    /// <param name="roomId">The room.</param>
+    /// <param name="roomTitle">The room title.</param>
+    public void NotifyDueReminder(string scopeKey, Guid roomId, string roomTitle)
+    {
+        if (this.Announces(scopeKey, roomId))
+        {
+            _toast.Show(
+                scopeKey,
+                roomId,
+                _loc.Get("ToastReminderDueTitle"),
+                _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+                playSound: _settings.EnableNotificationSound);
+        }
+    }
+
+    private bool Announces(string scopeKey, Guid roomId)
+    {
         if (!_settings.EnableNotifications || _isLocked())
         {
-            return;
+            return false;
         }
 
         WorkspaceViewModel? active = _active();
@@ -61,12 +86,7 @@ public sealed class ShellToastRouter
             && string.Equals(active.Account.ScopeKey, scopeKey, StringComparison.Ordinal)
             && active.MessageTimeline.ReadMarker.IsSeen(roomId);
 
-        if (viewingActiveRoomBottom)
-        {
-            return;
-        }
-
-        this.ShowMessageToast(scopeKey, roomId, roomTitle, senderName);
+        return !viewingActiveRoomBottom;
     }
 
     /// <summary>Shows the sample notification of the Settings screen.</summary>

@@ -76,6 +76,15 @@ Chỉ báo cho cuộc trò chuyện với một khách (không báo nhóm) và c
 - Không tạo thêm thông báo cho một người khi thông báo trước về cuộc đó còn đang chờ gửi, đang gửi, hoặc mới gửi trong vòng 1 phút.
 - **Được giao** (`reason` = 8): báo cho người mới được thêm vào, dù do quản lý giao, hệ thống tự chia hay chuyển cấp. Người tự nhận hoặc trả lời đầu tiên không nhận thông báo. Tắt thông báo không chặn loại này. Khách quay lại được chia lại đúng người cũ vẫn báo như một lần giao.
 
+## Lời nhắc đến giờ: ai được báo
+
+Đến giờ của một lời nhắc trên Bảng tin, phòng nhận một dòng hệ thống và mỗi người cần báo nhận một thông báo (`reason` = 9, cùng các khóa dữ liệu như tin nhắn chat, không có tiêu đề hay nội dung lời nhắc).
+
+- Được báo: mọi thành viên của phòng tại lúc đến giờ, kể cả người chỉ nhận thông báo khi được nhắc tên. Người đặt lời nhắc luôn được báo, kể cả khi đang tắt thông báo phòng.
+- Không báo: người đang tắt thông báo phòng hoặc chọn mức "không thông báo" (trừ người đặt), người đã rời phòng.
+- Cuộc trò chuyện riêng mà người đặt không còn được phép nhắn: không ai được báo, kể cả người đặt; không có dòng hệ thống nào, lời nhắc chỉ được đánh dấu đã xử lý.
+- Phòng đã đóng hoặc lưu trữ, hoặc trễ quá 1 giờ (ví dụ máy chủ ngừng chạy): lời nhắc chỉ được đánh dấu đã xử lý, không báo ai. Khi nâng cấp, các lời nhắc cũ đã quá giờ cũng được đánh dấu như vậy.
+
 ## Client setup (đăng ký thiết bị push)
 
 Client đăng ký token qua gói Nalix `RegisterPushDevice` (`0x1020`) **sau khi đăng nhập**; không có endpoint HTTP nào. Server gắn token với thành viên và device session hiện tại, và vô hiệu hóa (không xóa) các thiết bị của session khi đăng xuất hoặc khi session bị thu hồi. Tối đa 20 thiết bị hoạt động cho mỗi thành viên; thiết bị cũ nhất bị vô hiệu hóa khi vượt quá.

@@ -312,6 +312,37 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         Assert.Equal(RoomId.Empty, entry.RoomId);
     }
 
+    [Fact]
+    public async Task Assignment_OfADisabledAndAnErasedMemberBesideAnActiveOne_QueuesForTheActiveOneOnly()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("departed").ConfigureAwait(true);
+        Guid active = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid disabled = await this.SeedMemberAsync(tenant, status: "3").ConfigureAwait(true);
+        Guid erased = await this.SeedMemberAsync(tenant, erased: true).ConfigureAwait(true);
+        Guid manager = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid conversation = await this.SeedConversationAsync(tenant, "t").ConfigureAwait(true);
+
+        Assert.True(await this.AssignAsync(tenant, conversation, manager, active, disabled, erased).ConfigureAwait(true));
+
+        Assert.Equal(Rows(NotificationReason.ConversationAssigned, conversation, active), await this.RowsAsync(tenant).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task CustomerMessage_WithARowPendingForOneAssignee_StillQueuesForTheOther()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("pending").ConfigureAwait(true);
+        Guid a = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid b = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid conversation = await this.SeedConversationAsync(tenant, "t", a).ConfigureAwait(true);
+        _ = await this.ReceiveAsync(tenant, "t", "m1").ConfigureAwait(true);
+
+        // B is added by themself, so the assignment queues nothing.
+        Assert.True(await this.AssignAsync(tenant, conversation, b, a, b).ConfigureAwait(true));
+        _ = await this.ReceiveAsync(tenant, "t", "m2").ConfigureAwait(true);
+
+        Assert.Equal(Rows(NotificationReason.CustomerMessage, conversation, a, b), await this.RowsAsync(tenant).ConfigureAwait(true));
+    }
+
     private static IEnumerable<Row> Rows(NotificationReason reason, Guid conversation, params Guid[] members)
         => members.Order().Select(member => new Row(member, conversation, reason));
 

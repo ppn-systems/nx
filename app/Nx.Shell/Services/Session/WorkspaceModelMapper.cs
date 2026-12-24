@@ -53,6 +53,7 @@ internal static class WorkspaceModelMapper
             IsSenderErased = !isMine && s.SenderErased,
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
+            IsDueReminder = s.Kind == MessageKind.System && s.Body == RoomSystemEventCodes.ReminderDue,
             Body = s.IsRecalled ? string.Empty : s.Kind == MessageKind.System ? SystemEventText(s.Body, loc) : s.Body,
             QuoteReply = s.ReplyToMessageId == Guid.Empty
                 ? null
@@ -94,6 +95,7 @@ internal static class WorkspaceModelMapper
         RoomSystemEventCodes.AdministratorRemovedMember => "SystemEventMemberRemoved",
         RoomSystemEventCodes.AdministratorClosedRoom => "SystemEventRoomClosed",
         RoomSystemEventCodes.AdministratorReopenedRoom => "SystemEventRoomReopened",
+        RoomSystemEventCodes.ReminderDue => "SystemEventReminderDue",
         _ => "SystemEventRoomChanged",
     });
 

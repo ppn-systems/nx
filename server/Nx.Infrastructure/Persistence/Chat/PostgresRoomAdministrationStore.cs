@@ -204,7 +204,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            MessageRecord message = await AppendEventAsync(
+            MessageRecord message = await RoomSystemEventAppender.AppendAsync(
                 session,
                 organizationId,
                 roomId,
@@ -281,7 +281,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            MessageRecord message = await AppendEventAsync(
+            MessageRecord message = await RoomSystemEventAppender.AppendAsync(
                 session, organizationId, roomId, actorId, RoomSystemEventCodes.AdministratorAddedMembers, nowUtc, ct).ConfigureAwait(false);
             foreach (MemberId memberId in added)
             {
@@ -330,7 +330,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 return AdministeredRoomChange.Refused(OpStatus.NotFound);
             }
 
-            MessageRecord message = await AppendEventAsync(
+            MessageRecord message = await RoomSystemEventAppender.AppendAsync(
                 session, organizationId, roomId, actorId, RoomSystemEventCodes.AdministratorRemovedMember, nowUtc, ct).ConfigureAwait(false);
             await AuditAsync(session, organizationId, actorId, AuditAction.RoomMemberRemovedByAdministrator, roomId, targetId, nowUtc, ct)
                 .ConfigureAwait(false);
@@ -380,7 +380,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            MessageRecord message = await AppendEventAsync(
+            MessageRecord message = await RoomSystemEventAppender.AppendAsync(
                 session,
                 organizationId,
                 roomId,
@@ -474,50 +474,5 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 ? await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false)
                 : null;
         }
-    }
-
-    // The room row is locked already; the sequence, the row and the change commit together.
-    private static async Task<MessageRecord> AppendEventAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        RoomId roomId,
-        MemberId actorId,
-        string code,
-        DateTimeOffset nowUtc,
-        CancellationToken ct)
-    {
-        MessageId messageId = MessageId.NewVersion7();
-        using NpgsqlCommand cmd = new(RoomMessageAppendSql.AllocateSeqAndInsertMessage, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(messageId.Value);
-        _ = cmd.Parameters.AddWithValue(roomId.Value);
-        _ = cmd.Parameters.AddWithValue(actorId.Value);
-        _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = DBNull.Value });
-        _ = cmd.Parameters.AddWithValue((short)MessageKind.System);
-        _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = DBNull.Value });
-        _ = cmd.Parameters.AddWithValue(code);
-        _ = cmd.Parameters.AddWithValue(false);
-        _ = cmd.Parameters.AddWithValue(nowUtc);
-        _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = DBNull.Value });
-        _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = DBNull.Value });
-        _ = cmd.Parameters.AddWithValue(string.Empty);
-        _ = cmd.Parameters.AddWithValue(string.Empty);
-        _ = cmd.Parameters.AddWithValue(0L);
-        _ = cmd.Parameters.AddWithValue(0);
-        _ = cmd.Parameters.AddWithValue(0);
-
-        long seq = (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
-        return new MessageRecord
-        {
-            OrganizationId = organizationId,
-            Id = messageId,
-            RoomId = roomId,
-            RoomSeq = seq,
-            ModSeq = seq,
-            SenderId = actorId,
-            Kind = MessageKind.System,
-            Body = code,
-            CreatedAt = nowUtc,
-        };
     }
 }

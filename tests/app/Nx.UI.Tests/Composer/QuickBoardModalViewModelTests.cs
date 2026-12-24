@@ -187,9 +187,10 @@ public sealed class QuickBoardModalViewModelTests
     }
 
     [Fact]
-    public async Task Confirm_Reminder_UpsertsTrimmedPinnedItemDueTwoHoursFromNow()
+    public async Task Confirm_Reminder_UpsertsTrimmedPinnedItemAtThePresetTime()
     {
         Harness h = new();
+        h.Time.SetLocalTimeZone(TimeZoneInfo.Utc);
         h.ReplyUpsert(OpStatus.Ok);
         h.Vm.OpenReminderCommand.Execute(null);
         h.Log.Clear();
@@ -199,7 +200,7 @@ public sealed class QuickBoardModalViewModelTests
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
-            Guid.Empty, s_roomId, RoomBoardItemKind.Reminder, "Call", "Lan", s_now.AddHours(2), isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Guid.Empty, s_roomId, RoomBoardItemKind.Reminder, "Call", "Lan", s_now.AddHours(1), isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -220,7 +221,6 @@ public sealed class QuickBoardModalViewModelTests
     [Theory]
     [InlineData("T", "C", "T — C")]
     [InlineData("T", "", "T")]
-    [InlineData("", "C", "C")]
     public async Task Confirm_Ok_ClosesThenReloadsBoardThenPostsSummary(string title, string content, string expectedSummary)
     {
         Harness h = new();

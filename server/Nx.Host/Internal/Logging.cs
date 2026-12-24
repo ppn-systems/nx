@@ -88,4 +88,22 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "No organization exists and the first-organization bootstrap was skipped, so nobody can sign in. Missing variables: {VariableNames}.")]
     public static partial void BootstrapSkippedWithoutOrganization(this ILogger logger, string variableNames);
+
+    [LoggerMessage(
+        EventId = 3601,
+        Level = LogLevel.Warning,
+        Message = "Reminder pass failed OrganizationId={OrganizationId} ExceptionType={ExceptionType}.")]
+    public static partial void ReminderPassFailed(this ILogger logger, Guid organizationId, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 3602,
+        Level = LogLevel.Warning,
+        Message = "Reminder not fired OrganizationId={OrganizationId} BoardItemId={BoardItemId} ExceptionType={ExceptionType}.")]
+    public static partial void ReminderFailed(this ILogger logger, Guid organizationId, Guid boardItemId, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 3603,
+        Level = LogLevel.Warning,
+        Message = "Reminder fired but not announced live OrganizationId={OrganizationId} BoardItemId={BoardItemId} ExceptionType={ExceptionType}.")]
+    public static partial void ReminderNotAnnounced(this ILogger logger, Guid organizationId, Guid boardItemId, string exceptionType);
 }

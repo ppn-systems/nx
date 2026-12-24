@@ -32,7 +32,7 @@ internal static class ChatRoomServiceComposer
         ConversationLabelService labels = new(chatStore, memberDirectory, realtime, time);
         RoomModerationService moderation = new(chatStore, chatStore, chatStore, realtime, realtime, time, storageStore);
         RoomPreferenceService preferences = new(chatStore, chatStore, chatStore, chatStore, memberDirectory, realtime, time);
-        RoomBoardService board = new(chatStore, chatStore, time);
+        RoomBoardService board = new(chatStore, chatStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory), time);
         RoomInvitationService invitations = new(chatStore, chatStore, chatStore, memberDirectory, realtime, realtime, time);
         ContactRelationshipService contacts = new(chatStore, chatStore, chatStore, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(chatStore, memberDirectory, time);

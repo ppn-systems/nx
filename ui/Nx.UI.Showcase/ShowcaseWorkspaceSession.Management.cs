@@ -586,17 +586,29 @@ public sealed partial class ShowcaseWorkspaceSession
             _boardItems[roomId] = list;
         }
 
-        Guid effectiveId = itemId != Guid.Empty ? itemId : Guid.CreateVersion7();
+        RoomBoardEntryItem? stored = list.Find(x => x.ItemId == itemId);
+        if (itemId != Guid.Empty && stored is null)
+        {
+            return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.NotFound, null));
+        }
+
+        bool keepsTime = stored is { Kind: RoomBoardItemKind.Reminder } && stored.DueAtUtc == dueAtUtc;
+        if (kind == RoomBoardItemKind.Reminder && !keepsTime && !(dueAtUtc > _time.GetUtcNow()))
+        {
+            return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.Invalid, null));
+        }
+
+        Guid effectiveId = stored?.ItemId ?? Guid.CreateVersion7();
         RoomBoardEntryItem entry = new()
         {
             ItemId = effectiveId,
             RoomId = roomId,
-            AuthorId = _meId,
-            AuthorName = this.Account.DisplayName,
+            AuthorId = stored?.AuthorId ?? _meId,
+            AuthorName = stored?.AuthorName ?? this.Account.DisplayName,
             Kind = kind,
             Title = trimmedTitle,
             Content = (content ?? string.Empty).Trim(),
-            DueAtUtc = dueAtUtc,
+            DueAtUtc = kind == RoomBoardItemKind.Reminder ? dueAtUtc : null,
             IsPinned = isPinned,
             UpdatedAtUtc = _time.GetUtcNow(),
         };
