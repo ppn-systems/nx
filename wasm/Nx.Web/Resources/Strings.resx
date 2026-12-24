@@ -1135,6 +1135,12 @@
   <data name="Toast_UnitSaved" xml:space="preserve"><value>Đã lưu nhóm.</value></data>
   <data name="Toast_ChannelReconnecting" xml:space="preserve"><value>Đã yêu cầu kết nối lại.</value></data>
   <data name="Toast_ChannelDisconnected" xml:space="preserve"><value>Đã ngắt kết nối tài khoản.</value></data>
+  <data name="Members_Check" xml:space="preserve"><value>Cần xem lại</value></data>
+  <data name="Members_CheckAll" xml:space="preserve"><value>Mọi tài khoản</value></data>
+  <data name="Members_Check_Unseen30" xml:space="preserve"><value>Không thấy hơn 30 ngày</value></data>
+  <data name="Members_Check_Unseen90" xml:space="preserve"><value>Không thấy hơn 90 ngày</value></data>
+  <data name="Members_Check_RoleEnding" xml:space="preserve"><value>Vai trò hết hạn trong 7 ngày</value></data>
+  <data name="Members_Check_Elevated" xml:space="preserve"><value>Có vai trò quản trị</value></data>
   <data name="Members_NoMatch" xml:space="preserve"><value>Không có thành viên nào khớp.</value></data>
   <data name="Availability_NoAgents" xml:space="preserve"><value>Chưa có nhân viên chăm sóc khách hàng nào.</value></data>
   <data name="Units_NoMatch" xml:space="preserve"><value>Không có nhóm nào thuộc loại này.</value></data>

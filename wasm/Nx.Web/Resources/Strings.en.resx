@@ -1135,6 +1135,12 @@
   <data name="Toast_UnitSaved" xml:space="preserve"><value>Unit saved.</value></data>
   <data name="Toast_ChannelReconnecting" xml:space="preserve"><value>Reconnect requested.</value></data>
   <data name="Toast_ChannelDisconnected" xml:space="preserve"><value>Account disconnected.</value></data>
+  <data name="Members_Check" xml:space="preserve"><value>Needs a look</value></data>
+  <data name="Members_CheckAll" xml:space="preserve"><value>Every account</value></data>
+  <data name="Members_Check_Unseen30" xml:space="preserve"><value>Not seen for over 30 days</value></data>
+  <data name="Members_Check_Unseen90" xml:space="preserve"><value>Not seen for over 90 days</value></data>
+  <data name="Members_Check_RoleEnding" xml:space="preserve"><value>A role ends within 7 days</value></data>
+  <data name="Members_Check_Elevated" xml:space="preserve"><value>Holds an administrator role</value></data>
   <data name="Members_NoMatch" xml:space="preserve"><value>No member matches.</value></data>
   <data name="Availability_NoAgents" xml:space="preserve"><value>There are no customer service agents yet.</value></data>
   <data name="Units_NoMatch" xml:space="preserve"><value>No unit of this kind.</value></data>

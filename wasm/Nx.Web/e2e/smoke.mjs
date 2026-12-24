@@ -535,6 +535,29 @@ async function phoneFlow(browser, base, watch) {
     await context.close();
 }
 
+// The accounts that need a look: from the figure of the overview, kept by a reload and by the back button.
+async function accountCheck(page) {
+    await page.click('nav a[href="overview"]');
+    await page.locator('#overview-members a.stat__link').click();
+    await page.waitForSelector('#members-table tbody tr');
+    const names = async () => (await page.locator('#members-table td.member-name').allInnerTexts()).map(t => t.trim()).sort().join(', ');
+    check('the figure opens its list', page.url().endsWith('/members?check=not-yet-in')
+        && (await page.inputValue('#members-check')) === 'not-yet-in', page.url());
+    const listed = await names();
+    await page.reload();
+    await page.waitForSelector('#members-table tbody tr', { timeout: 60000 });
+    check('a reload keeps the choice and its rows', (await page.inputValue('#members-check')) === 'not-yet-in' && (await names()) === listed, await names());
+    await page.selectOption('#members-check', '');
+    await page.waitForFunction(() => !location.search);
+    const all = await names();
+    check('every account is more than the accounts not yet in', all !== listed && all.length > listed.length, all);
+    await page.goBack();
+    await page.waitForFunction(() => location.search === '?check=not-yet-in');
+    await sleep(300);
+    check('the back button restores the choice', (await page.inputValue('#members-check')) === 'not-yet-in' && (await names()) === listed, await names());
+    await page.selectOption('#members-check', '');
+}
+
 // Screenshots of the other pages, of searches that find nothing, and of the portal of a member with only some rights.
 async function otherShots(browser, base, dir, watch) {
     const email = 'giam.sat@acme.test';
@@ -593,6 +616,15 @@ async function otherShots(browser, base, dir, watch) {
             await page.waitForSelector('#members-table');
             await page.fill('#members-filter', 'khong co ai');
             await snap('members-no-match');
+            // The toolbar with both choices, at the narrower phone width too.
+            if (width !== 1280) { await page.setViewportSize({ width: 390, height: 800 }); }
+            await page.goto(`${base}/members?check=not-yet-in`);
+            await page.waitForSelector('#members-table');
+            await snap(width === 1280 ? 'members-check' : 'members-check-390');
+            await page.goto(`${base}/members?check=elevated`);
+            await page.waitForSelector('#members-table tbody tr');
+            await snap(width === 1280 ? 'members-elevated' : 'members-elevated-390');
+            await page.setViewportSize({ width, height: 800 });
             await page.goto(`${base}/units`);
             await page.selectOption('#units-kind-filter', '3');
             await snap('units-no-match');
@@ -1986,6 +2018,8 @@ async function main() {
             const ownerRow = page.locator(`tr:has(td.member-name a:text-is("${OWNER_NAME}"))`);
             check('the signed-in owner row has no lock, edit or reset action',
                 (await ownerRow.locator('.act-lock, .act-edit, .act-reset').count()) === 0);
+            await accountCheck(page);
+            await ownerRow.waitFor();
 
             // Row menus: the keyboard, focus that leaves, and a list that changes under an open menu.
             const openMenus = () => page.locator('.menu:popover-open').count();

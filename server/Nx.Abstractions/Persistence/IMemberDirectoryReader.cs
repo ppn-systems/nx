@@ -40,7 +40,8 @@ public interface IMemberDirectoryReader
 
     /// <summary>
     /// Lists every member (any status) with role slugs and the count of non-revoked, non-expired sessions at
-    /// <paramref name="nowUtc"/>, ordered by normalized name, in a bounded number of statements.
+    /// <paramref name="nowUtc"/>, ordered by normalized name, in a bounded number of statements. Last seen is the later of
+    /// the last password sign-in and the newest use of any device session, ended ones included; an erased member has none.
     /// </summary>
     Task<IReadOnlyList<AdminMemberRow>> ListMembersForAdminAsync(
         OrganizationId organizationId,

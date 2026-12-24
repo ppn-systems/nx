@@ -41,7 +41,10 @@ public sealed partial class AdminMemberWire
     [SerializeOrder(5)]
     public RoleGrantWire[] RoleGrants { get; set; } = [];
 
-    /// <summary>Last seen as Unix milliseconds (UTC), or <c>0</c>.</summary>
+    /// <summary>
+    /// Last seen as Unix milliseconds (UTC), or <c>0</c>: the later of the last password sign-in and the newest use of a
+    /// device session.
+    /// </summary>
     [SerializeOrder(6)]
     public long LastSeenAtUnixMs { get; set; }
 

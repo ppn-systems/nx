@@ -1,6 +1,15 @@
 <div class="stat">
     <dt>@Label</dt>
-    <dd>@Value</dd>
+    <dd>
+        @if (Href is null)
+        {
+            @Value
+        }
+        else
+        {
+            <a class="stat__link" href="@Href" aria-label="@(Label + ": " + Value)">@Value</a>
+        }
+    </dd>
 </div>
 
 @code {
@@ -9,4 +18,8 @@
 
     [Parameter, EditorRequired]
     public string Value { get; set; } = string.Empty;
+
+    /// <summary>The list behind the figure; null when the figure has none.</summary>
+    [Parameter]
+    public string? Href { get; set; }
 }
