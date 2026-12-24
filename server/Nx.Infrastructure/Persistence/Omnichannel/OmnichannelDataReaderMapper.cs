@@ -37,6 +37,8 @@ internal static class OmnichannelDataReaderMapper
             UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
             LastConnectedAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false),
             ManagerMemberId = await reader.ReadNullableGuidAsync(12, ct).ConfigureAwait(false) is { } manager ? new MemberId(manager) : null,
+            DownSince = await reader.ReadNullableDateTimeOffsetAsync(13, ct).ConfigureAwait(false),
+            UnservedSince = await reader.ReadNullableDateTimeOffsetAsync(14, ct).ConfigureAwait(false),
         };
     }
 

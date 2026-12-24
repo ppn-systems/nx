@@ -411,7 +411,7 @@
         <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*">
             <views:AgentAvailabilityPanelView Grid.Row="0" IsVisible="{Binding Navigation.IsOmnichannelSection}" />
 
-            <!-- Manager notice: Zalo accounts that need to be signed in again; never dismissable -->
+            <!-- Manager notice: channel accounts that need to be signed in again; never dismissable -->
             <Border Grid.Row="1"
                     Background="{DynamicResource Nx.OverseeBannerBg}"
                     BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"

@@ -58,6 +58,7 @@ Read [reference/zalo-personal.md](reference/zalo-personal.md) before touching th
 - **Tags and quick replies belong to Nx.** They are never synchronised with a provider's own labels or quick messages.
 - **Contacts**: merge keeps the current contact as survivor, stays inside one organization, and is logged with ids only. A sender in a Zalo group is never turned into a contact; the group is the contact. Phone detection runs only on a fresh message written by the customer and never overwrites a phone an agent entered.
 - **Account events to agents are filtered per connection**: managers get the full account state, others a redacted one.
+- **Account health is written in two places**: the SQL statements that write `state` also keep `down_since`, and every connector stamps `served_at` at the start of its sweep for the accounts it really serves (`ServedAccountStamp`). A new connector must do the same, or an administrator sees its accounts as not served.
 - **Permission is checked twice**: the handler carries `[RequirePermission]` with the operation's node, and the Application service checks again. A handler goes without the attribute only when its reply is a typed `*Reply` and the service returns the refusal inside it; then it is listed with a reason in `s_handlersWithoutRbacNode` of `WireHandlerParityTests` (see `wire-and-handlers`). Never add an entry there to turn the parity test green.
 
 Messenger specifics (signature check, Page token, the 24-hour window) are in [reference/messenger.md](reference/messenger.md).

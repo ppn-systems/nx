@@ -40,7 +40,7 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
 
     /// <summary>
     /// Publishes a channel account change. Every omnichannel reader receives the account with the state reason, last
-    /// connection time and egress proxy cleared; connections that also hold channel account management receive a second event with
+    /// connection time, connection health and egress proxy cleared; connections that also hold channel account management receive a second event with
     /// the full account. Both events carry the same state, so managers get the redacted event first and the full one second.
     /// The full account is never sent to the reader group.
     /// </summary>
@@ -59,7 +59,7 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
         {
             using (PacketScope<ChannelAccountStatusChangedEvent> redacted = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire())
             {
-                redacted.Value.Account = OmnichannelWireMapper.ToWire(account with { StateReason = string.Empty, LastConnectedAt = null, EgressProxyId = null });
+                redacted.Value.Account = OmnichannelWireMapper.ToWire(account with { StateReason = string.Empty, LastConnectedAt = null, EgressProxyId = null, DownSince = null, UnservedSince = null });
                 await _broadcaster
                     .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), redacted.Value, true, ct)
                     .ConfigureAwait(false);

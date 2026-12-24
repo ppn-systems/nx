@@ -182,11 +182,11 @@ public sealed class ChannelAccountService : IChannelAccountService
             .ConfigureAwait(false);
         if (!canManage)
         {
-            // The reason, last connection time and proxy are for managers only; redact here so no caller path can skip it.
+            // The reason, connection health, last connection time and proxy are for managers only; redact here so no caller path can skip it.
             ChannelAccountRecord[] redacted = new ChannelAccountRecord[accounts.Count];
             for (int i = 0; i < redacted.Length; i++)
             {
-                redacted[i] = accounts[i] with { StateReason = string.Empty, LastConnectedAt = null, EgressProxyId = null };
+                redacted[i] = accounts[i] with { StateReason = string.Empty, LastConnectedAt = null, EgressProxyId = null, DownSince = null, UnservedSince = null };
             }
 
             accounts = redacted;

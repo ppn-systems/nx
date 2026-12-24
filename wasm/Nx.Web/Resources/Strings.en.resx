@@ -16,7 +16,7 @@
   <data name="Overview_Item_Failed" xml:space="preserve"><value>Data requests that failed: {0}</value></data>
   <data name="Overview_Item_Blocked" xml:space="preserve"><value>Data requests that are blocked: {0}</value></data>
   <data name="Overview_Item_Lockouts" xml:space="preserve"><value>Sign-in lockouts in the last 24 hours: {0}</value></data>
-  <data name="Overview_Item_Degraded" xml:space="preserve"><value>Channel accounts with connection trouble: {0}</value></data>
+  <data name="Overview_Item_ChannelDown" xml:space="preserve"><value>Channel accounts that are down or have no connection service: {0}</value></data>
   <data name="Overview_Channels" xml:space="preserve"><value>Channel accounts</value></data>
   <data name="Overview_Members" xml:space="preserve"><value>Members</value></data>
   <data name="Overview_NotYetIn" xml:space="preserve"><value>Never signed in or password not changed</value></data>
@@ -578,9 +578,9 @@
   <data name="Routing_SeeAvailability" xml:space="preserve"><value>See who can receive customers</value></data>
   <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Who can receive customers could not be read.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Channels</value></data>
-  <data name="Nav_Channels_Badge" xml:space="preserve"><value>Accounts that need a new login</value></data>
-  <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} channel account(s) need to log in again and are not receiving messages.</value></data>
-  <data name="Layout_ReloginNotice_Action" xml:space="preserve"><value>Log in again</value></data>
+  <data name="Nav_Channels_Badge" xml:space="preserve"><value>Channel accounts that need attention</value></data>
+  <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} channel account(s) need attention. Messages with customers through them may not be sent or received.</value></data>
+  <data name="Layout_ChannelNotice_Action" xml:space="preserve"><value>View channel accounts</value></data>
   <data name="Channels_Title" xml:space="preserve"><value>Channel accounts</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Add a Zalo account</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Account</value></data>
@@ -595,6 +595,9 @@
   <data name="Channels_State_NeedsRelogin" xml:space="preserve"><value>Needs a new login</value></data>
   <data name="Channels_State_Disabled" xml:space="preserve"><value>Disconnected</value></data>
   <data name="Channels_State_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Channels_State_Unserved" xml:space="preserve"><value>No connection service</value></data>
+  <data name="Channels_Unserved_Help" xml:space="preserve"><value>The connection service of this channel isn't running on the server.</value></data>
+  <data name="Channels_DownSince" xml:space="preserve"><value>Connection lost since {0}</value></data>
   <data name="Channels_Reason_relogin" xml:space="preserve"><value>Zalo asked for a new login</value></data>
   <data name="Channels_Reason_disconnected" xml:space="preserve"><value>Disconnected on purpose</value></data>
   <data name="Channels_Reason_listener_stopped" xml:space="preserve"><value>Stopped receiving messages</value></data>

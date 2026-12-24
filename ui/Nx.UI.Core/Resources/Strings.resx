@@ -424,10 +424,10 @@
     <value>Còn {0} phút để trả lời khách hàng</value>
   </data>
   <data name="ChannelAccountReloginNoticeFormat" xml:space="preserve">
-    <value>Tài khoản Zalo “{0}” cần đăng nhập lại. Hãy đăng nhập lại trên trang quản trị.</value>
+    <value>Tài khoản kênh “{0}” cần được kết nối lại. Hãy kết nối lại trên trang quản trị.</value>
   </data>
   <data name="ChannelAccountReloginNoticeManyFormat" xml:space="preserve">
-    <value>{0} tài khoản Zalo cần đăng nhập lại. Hãy đăng nhập lại trên trang quản trị.</value>
+    <value>{0} tài khoản kênh cần được kết nối lại. Hãy kết nối lại trên trang quản trị.</value>
   </data>
   <data name="OverseeBannerText" xml:space="preserve">
     <value>Chế độ xem tra cứu (chỉ đọc) — lượt xem này được lưu lịch sử theo quy định của tổ chức.</value>

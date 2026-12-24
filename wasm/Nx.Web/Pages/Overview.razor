@@ -71,6 +71,7 @@
                 <OverviewFigure Label="@L["Channels_State_Degraded"]" Value="@Number(channels.Degraded)" />
                 <OverviewFigure Label="@L["Channels_State_Connecting"]" Value="@Number(channels.Connecting)" />
                 <OverviewFigure Label="@L["Channels_State_Disabled"]" Value="@Number(channels.Disabled)" />
+                <OverviewFigure Label="@L["Channels_State_Unserved"]" Value="@Number(channels.Unserved)" />
             </dl>
         }
         <OverviewStatus HasData="Channels.HasLoaded" ErrorKey="@Channels.ErrorKey" OnRetry="() => Channels.LoadAsync()" />
