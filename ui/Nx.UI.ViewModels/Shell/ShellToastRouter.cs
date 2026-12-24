@@ -17,36 +17,31 @@ public sealed class ShellToastRouter
     private readonly SettingsViewModel _settings;
     private readonly Func<WorkspaceViewModel?> _active;
     private readonly Func<bool> _isLocked;
-    private readonly Func<bool> _isChoosingServer;
 
     /// <summary>Initializes a new <see cref="ShellToastRouter"/>.</summary>
     /// <param name="toast">The toast banner.</param>
     /// <param name="localization">Localized toast texts.</param>
-    /// <param name="settings">Notification preferences and the Settings modal state.</param>
+    /// <param name="settings">Notification preferences.</param>
     /// <param name="active">Returns the active workspace.</param>
     /// <param name="isLocked">True while the workspace is locked.</param>
-    /// <param name="isChoosingServer">True while the choose-server screen is shown.</param>
     public ShellToastRouter(
         NotificationToastViewModel toast,
         LocalizationService localization,
         SettingsViewModel settings,
         Func<WorkspaceViewModel?> active,
-        Func<bool> isLocked,
-        Func<bool> isChoosingServer)
+        Func<bool> isLocked)
     {
         ArgumentNullException.ThrowIfNull(toast);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(active);
         ArgumentNullException.ThrowIfNull(isLocked);
-        ArgumentNullException.ThrowIfNull(isChoosingServer);
 
         _toast = toast;
         _loc = localization;
         _settings = settings;
         _active = active;
         _isLocked = isLocked;
-        _isChoosingServer = isChoosingServer;
     }
 
     /// <summary>Announces a message of a scope, unless the member is reading it or notifications are off.</summary>
@@ -62,9 +57,7 @@ public sealed class ShellToastRouter
         }
 
         WorkspaceViewModel? active = _active();
-        bool viewingActiveRoomBottom = !_settings.IsOpen
-            && !_isChoosingServer()
-            && active is not null
+        bool viewingActiveRoomBottom = active is not null
             && string.Equals(active.Account.ScopeKey, scopeKey, StringComparison.Ordinal)
             && active.MessageTimeline.ReadMarker.IsSeen(roomId);
 

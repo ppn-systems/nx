@@ -53,6 +53,9 @@ internal sealed class RoomOpener : IDisposable
 
     public void Dispose() => _disposed = true;
 
+    /// <inheritdoc cref="RoomReadMarker.AsWatched" />
+    public ConversationRoomItem AsWatched(ConversationRoomItem pushed) => _timeline.ReadMarker.AsWatched(pushed);
+
     // Only the first load chooses a room, and only where the timeline shows beside the list.
     public Task OpenFirstAsync(bool cacheOnly, CancellationToken ct)
         => !_firstLoadDone
@@ -106,48 +109,57 @@ internal sealed class RoomOpener : IDisposable
             // What is removed or cleared from here on stays gone, whatever the reads answer.
             using RoomLoad load = _cache.BeginLoad(roomId);
             IReadOnlyList<ChatMessageItem> shown = [];
-
-            // Cache-first: render what is on disk before any network call.
-            IReadOnlyList<ChatMessageItem> cachedMessages = await _session.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(true);
-            IReadOnlyList<ConversationMemberItem> cachedMembers = await _session.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(true);
-            if (cachedMessages.Count > 0 && !load.IsCleared && _room.ActiveRoomId == roomId)
+            IReadOnlyList<ChatMessageItem>? brought = null;
+            _timeline.ReadMarker.BeginLoading(roomId);
+            try
             {
-                // A row pushed before the disk read stays, also when the server's page does not have it.
-                if (!_cache.HasLoadedMessages(roomId))
+                // Cache-first: render what is on disk before any network call.
+                IReadOnlyList<ChatMessageItem> cachedMessages = await _session.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(true);
+                IReadOnlyList<ConversationMemberItem> cachedMembers = await _session.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(true);
+                if (cachedMessages.Count > 0 && !load.IsCleared && _room.ActiveRoomId == roomId)
                 {
-                    HashSet<Guid> pushed = [.. _cache.CopyMessages(roomId).Select(static m => m.MessageId)];
-                    shown = [.. cachedMessages.Where(m => !pushed.Contains(m.MessageId))];
-                    _cache.SetRoomMessages(roomId, cachedMessages);
+                    // A row pushed before the disk read stays, also when the server's page does not have it.
+                    if (!_cache.HasLoadedMessages(roomId))
+                    {
+                        HashSet<Guid> pushed = [.. _cache.CopyMessages(roomId).Select(static m => m.MessageId)];
+                        shown = [.. cachedMessages.Where(m => !pushed.Contains(m.MessageId))];
+                        _cache.SetRoomMessages(roomId, cachedMessages);
+                    }
+
+                    _cache.SetActiveMembers(cachedMembers);
+                    _timeline.RebuildTimeline(room);
+                    _timeline.RequestScrollToBottom();
+                }
+                else if (_cache.HasKept(roomId) && _room.ActiveRoomId == roomId)
+                {
+                    // Nothing on disk but what only this device holds: show that, without counting the room as loaded.
+                    _timeline.RebuildTimeline(room);
                 }
 
-                _cache.SetActiveMembers(cachedMembers);
-                _timeline.RebuildTimeline(room);
-                _timeline.RequestScrollToBottom();
-            }
-            else if (_cache.HasKept(roomId) && _room.ActiveRoomId == roomId)
-            {
-                // Nothing on disk but what only this device holds: show that, without counting the room as loaded.
-                _timeline.RebuildTimeline(room);
-            }
+                if (cacheOnly)
+                {
+                    return;
+                }
 
-            if (cacheOnly)
-            {
-                return;
-            }
+                IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
+                if (_cache.FindRoom(roomId) is null)
+                {
+                    return;
+                }
 
-            IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
-            if (_cache.FindRoom(roomId) is null)
-            {
-                return;
+                bool loadFailed = _session.LastMessageLoadFailed(roomId);
+                IReadOnlyList<ChatMessageItem> page = load.Filter(loaded);
+                // The rule of a reload, where only what the disk read put on screen can be taken away.
+                _ = _cache.ApplyReloadedMessages(roomId, shown, page, keepOlder: false, keepNewer: false, keepAll: loadFailed, changes: []);
+                if (!loadFailed)
+                {
+                    brought = page;
+                    _timeline.PhotoViewerPageLoaded(roomId, page);
+                }
             }
-
-            bool loadFailed = _session.LastMessageLoadFailed(roomId);
-            IReadOnlyList<ChatMessageItem> page = load.Filter(loaded);
-            // The rule of a reload, where only what the disk read put on screen can be taken away.
-            _ = _cache.ApplyReloadedMessages(roomId, shown, page, keepOlder: false, keepNewer: false, keepAll: loadFailed, changes: []);
-            if (!loadFailed)
+            finally
             {
-                _timeline.PhotoViewerPageLoaded(roomId, page);
+                _timeline.ReadMarker.EndLoading(roomId, brought ?? shown, failed: brought is null);
             }
         }
         else if (cacheOnly)
@@ -186,17 +198,36 @@ internal sealed class RoomOpener : IDisposable
 
         using RoomLoad load = _cache.BeginLoad(roomId);
         IReadOnlyList<ChatMessageItem> held = _cache.CopyMessages(roomId);
-        IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
-        bool loadFailed = _session.LastMessageLoadFailed(roomId);
-        IReadOnlyList<ChatMessageItem>? changes = loadFailed ? [] : _session.SyncedChanges(roomId);
-        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
-        if (_room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } current)
+        IReadOnlyList<ChatMessageItem>? brought = null;
+        bool loadFailed;
+        ConversationRoomItem current;
+        IReadOnlyList<ConversationMemberItem> members;
+        _timeline.ReadMarker.BeginLoading(roomId);
+        try
         {
-            return;
+            IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
+            loadFailed = _session.LastMessageLoadFailed(roomId);
+            IReadOnlyList<ChatMessageItem>? changes = loadFailed ? [] : _session.SyncedChanges(roomId);
+            members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
+            if (_room.ActiveRoomId != roomId || _cache.FindRoom(roomId) is not { } found)
+            {
+                return;
+            }
+
+            current = found;
+            _cache.SetActiveMembers(members);
+            IReadOnlyList<ChatMessageItem> page = load.Filter(loaded);
+            _timeline.Intake.ShowReloadedMessages(current, held, page, fromLocalStore: false, loadFailed, changes is null ? null : load.Filter(changes));
+            if (!loadFailed)
+            {
+                brought = page;
+            }
+        }
+        finally
+        {
+            _timeline.ReadMarker.EndLoading(roomId, brought ?? held, failed: brought is null);
         }
 
-        _cache.SetActiveMembers(members);
-        _timeline.Intake.ShowReloadedMessages(current, held, load.Filter(loaded), fromLocalStore: false, loadFailed, changes is null ? null : load.Filter(changes));
         await this.RefreshDetailsAsync(current, members, reload: true, ct).ConfigureAwait(true);
         // The list may count messages that the failed load did not bring.
         if (!loadFailed)
