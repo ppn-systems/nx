@@ -233,17 +233,15 @@ public sealed class DialogConversationTests
         });
 
     [Fact]
-    public Task Poll_OpenedAsAnInternalNote_StaysOneWhenAnotherConversationIsShown()
+    public Task ContactCard_OpenedAsAnInternalNote_StaysOneWhenAnotherConversationIsShown()
         => RunAsync(s_customerA, async (vm, session) =>
         {
             vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
-            vm.MessageComposer.OpenCreatePollCommand.Execute(null);
-            vm.MessageComposer.PollModal.Question = "Giờ nào?";
-            vm.MessageComposer.PollModal.Options[0].Text = "Sáng";
-            vm.MessageComposer.PollModal.Options[1].Text = "Chiều";
+            await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactModal.Candidates.Single();
 
             await vm.SelectRoomAsync(s_customerB).ConfigureAwait(true);
-            await vm.MessageComposer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await card.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             await AssertSentOnceToAsync(session, s_customerA, isNote: true).ConfigureAwait(true);
         });
@@ -346,7 +344,7 @@ public sealed class DialogConversationTests
         => RunAsync(s_customerA, async (vm, session) =>
         {
             LocalizationService loc = vm.L;
-            vm.MessageComposer.OpenCreatePollCommand.Execute(null);
+            vm.MessageComposer.PollModal.Open();
             vm.MessageComposer.PollModal.Question = "{{contact.name}} chọn giờ nào?";
             vm.MessageComposer.PollModal.Options[0].Text = "Sáng";
             vm.MessageComposer.PollModal.Options[1].Text = "Chiều";

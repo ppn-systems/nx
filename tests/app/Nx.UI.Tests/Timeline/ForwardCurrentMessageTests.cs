@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -216,6 +217,126 @@ public sealed class ForwardCurrentMessageTests
         }
     }
 
+    public static TheoryData<AppLocale> Languages => [AppLocale.Vietnamese, AppLocale.English];
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public async Task ContactCard_WithACustomerAmongTheTargets_SendsNothingAndSaysWhy(AppLocale cardLanguage)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(body: Card(cardLanguage)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(s_customer);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.True(h.Modal.IsOpen);
+            Assert.Equal("Chưa chuyển tiếp được vì danh thiếp đồng nghiệp không gửi cho khách hàng.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public async Task ContactCard_ToAnInternalRoomAlone_IsSent(AppLocale cardLanguage)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(body: Card(cardLanguage)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal([(s_first, Card(cardLanguage))], h.Sent);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task InternalNote_WithACustomerAmongTheTargets_SendsNothingAndSaysWhy(bool toAnotherCustomer, bool withAttachment)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(noteInACustomerConversation: true, withAttachment: withAttachment).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(toAnotherCustomer ? s_customer : s_source);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.True(h.Modal.IsOpen);
+            Assert.Equal("Chưa chuyển tiếp được vì ghi chú nội bộ không gửi cho khách hàng.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InternalNote_ToAnInternalRoomAlone_IsSent(bool withAttachment)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(noteInACustomerConversation: true, withAttachment: withAttachment).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal([(s_first, "original")], h.Sent);
+        }
+    }
+
+    [Fact]
+    public async Task ContactCard_ForATargetThatLeftTheCache_SendsNothingAndSaysWhy()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(body: Card(AppLocale.Vietnamese)).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Remove(s_first);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.Equal("Chưa chuyển tiếp được vì danh thiếp đồng nghiệp không gửi cho khách hàng.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task EditedIntoACardBetweenTargets_StopsBeforeTheCustomer()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(s_customer);
+            h.AfterFirstSend = () => h.Push(h.Source with { Body = Card(AppLocale.Vietnamese), IsEdited = true, ModSeq = 2 });
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal([(s_first, "original")], h.Sent);
+            Assert.Equal("Chưa chuyển tiếp được vì danh thiếp đồng nghiệp không gửi cho khách hàng.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    private static string Card(AppLocale language)
+        => new LocalizationService { Locale = language }.ContactCardPrefix + " Tùng (tung@truong.example)";
+
     private static ConversationRoomItem Room(Guid id, string title, ChannelKind? channel = null, int disappearingSeconds = 0)
         => new()
         {
@@ -265,6 +386,8 @@ public sealed class ForwardCurrentMessageTests
 
         public Task ConfirmAsync(CancellationToken ct) => this.Modal.ConfirmShareCommand.ExecuteAsync(null).WaitAsync(ct);
 
+        public void Remove(Guid roomId) => _session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
+
         public void Push(ChatMessageItem message) => _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
 
         public void BlockSharing()
@@ -273,7 +396,12 @@ public sealed class ForwardCurrentMessageTests
             _session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
         }
 
-        public static async Task<Harness> CreateAsync(DateTimeOffset? expiresAtUtc = null, int disappearingSeconds = 0)
+        public static async Task<Harness> CreateAsync(
+            DateTimeOffset? expiresAtUtc = null,
+            int disappearingSeconds = 0,
+            string body = "original",
+            bool noteInACustomerConversation = false,
+            bool withAttachment = false)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
             _ = session.Account.Returns(new ServerAccountDescriptor
@@ -299,14 +427,18 @@ public sealed class ForwardCurrentMessageTests
                 SenderId = s_me,
                 SenderName = "Tôi",
                 IsMine = true,
-                Body = "original",
+                Body = body,
+                IsInternalNote = noteInACustomerConversation,
+                Attachment = withAttachment
+                    ? new ChatAttachmentPreview { FileName = "a.txt", FileSizeLabel = "1 KB", PreviewTitle = "a.txt", PreviewSummary = "a.txt" }
+                    : null,
                 CreatedAtUtc = s_now,
                 ExpiresAtUtc = expiresAtUtc,
                 ModSeq = 1,
             };
             List<ConversationRoomItem> rooms =
             [
-                Room(s_source, "source", disappearingSeconds: disappearingSeconds) with { LastSeq = 1, LastReadSeq = 1 },
+                Room(s_source, "source", noteInACustomerConversation ? ChannelKind.ZaloPersonal : null, disappearingSeconds) with { LastSeq = 1, LastReadSeq = 1 },
                 Room(s_first, "first"),
                 Room(s_second, "second"),
                 Room(s_customer, "customer", ChannelKind.ZaloPersonal),

@@ -89,7 +89,7 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
     [RelayCommand]
     private void OpenReminder()
     {
-        if (!_isComposerVisible())
+        if (!_isComposerVisible() || _room.IsOmnichannelRoom)
         {
             return;
         }
@@ -107,7 +107,7 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
     [RelayCommand]
     private void OpenNote()
     {
-        if (!_isComposerVisible())
+        if (!_isComposerVisible() || _room.IsOmnichannelRoom)
         {
             return;
         }

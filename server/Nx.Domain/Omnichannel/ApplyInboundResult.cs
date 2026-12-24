@@ -14,4 +14,5 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="Placement">Whether the row was appended or prepended before everything stored (a prepended row has no derived effects).</param>
 /// <param name="ContactChanged">True when this call changed the contact's detected phone (publish a contact change after commit).</param>
 /// <param name="Kind">Kind of the conversation the message belongs to.</param>
-public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, InboundPlacement Placement, bool ContactChanged = false, ChannelConversationKind Kind = ChannelConversationKind.Direct);
+/// <param name="FromAccount">True when the connected account itself wrote the message; such a message is never distributed.</param>
+public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, InboundPlacement Placement, bool ContactChanged = false, ChannelConversationKind Kind = ChannelConversationKind.Direct, bool FromAccount = false);
