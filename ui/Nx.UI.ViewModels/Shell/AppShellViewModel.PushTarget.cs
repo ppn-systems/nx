@@ -114,7 +114,13 @@ public sealed partial class AppShellViewModel
 
     private async Task ShowPushTargetAsync(PendingPushTarget pending, WorkspaceViewModel[] loaded)
     {
-        Guid? roomId = (pending.Target as RoomPushTarget)?.RoomId;
+        // A customer conversation is a room of the client too, only of another section.
+        (Guid? roomId, WorkspaceSection section) = pending.Target switch
+        {
+            RoomPushTarget target => (target.RoomId, WorkspaceSection.InternalChat),
+            ConversationPushTarget target => (target.ConversationId, WorkspaceSection.Omnichannel),
+            _ => ((Guid?)null, WorkspaceSection.InternalChat),
+        };
 
         // The active account first, then another one that has the room.
         WorkspaceViewModel[] ordered = [.. loaded.OrderByDescending(workspace => ReferenceEquals(workspace, this.ActiveWorkspace))];
@@ -140,14 +146,14 @@ public sealed partial class AppShellViewModel
                 await chosen.Announcements.LoadAsync().ConfigureAwait(true);
                 break;
 
-            case RoomPushTarget room when hasRoom:
+            case RoomPushTarget or ConversationPushTarget when hasRoom:
                 this.DropPushTarget();
-                await chosen.ShowRoomAsync(room.RoomId).ConfigureAwait(true);
+                await chosen.ShowRoomAsync(roomId.GetValueOrDefault()).ConfigureAwait(true);
                 break;
 
-            case RoomPushTarget:
+            case RoomPushTarget or ConversationPushTarget:
                 // A room the list does not have is never asked for: it is opened only if the list brings it.
-                chosen.ShowConversationList(WorkspaceSection.InternalChat);
+                chosen.ShowConversationList(section);
                 this.WaitForRoom(pending, chosen);
                 break;
 

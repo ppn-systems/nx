@@ -108,6 +108,14 @@ internal static class ConversationSql
         RETURNING last_read_seq;
         """;
 
+    // The same row lock the update below takes, so that the assignees it replaces are the ones read here.
+    internal const string LockConversationAssignees = """
+        SELECT assignee_member_ids
+        FROM omni_conversation
+        WHERE organization_id = $1 AND id = $2
+        FOR NO KEY UPDATE;
+        """;
+
     internal const string SetConversationAssignees = """
         UPDATE omni_conversation
         SET previous_assignee_member_ids = CASE

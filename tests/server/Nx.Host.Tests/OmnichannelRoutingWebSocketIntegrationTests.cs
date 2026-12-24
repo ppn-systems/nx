@@ -383,7 +383,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
 
             Guid unassigned = await this.IngestInboundAsync("thread-u", "mu", "chưa ai nhận").ConfigureAwait(true);
             Guid assigned = await this.IngestInboundAsync("thread-a", "ma", "đã giao").ConfigureAwait(true);
-            _ = await _omniStore.SetConversationAssigneesAsync(_organization, assigned, [_agent1.Value]).ConfigureAwait(true);
+            _ = await _omniStore.SetConversationAssigneesAsync(_organization, assigned, [_agent1.Value], MemberId.NewVersion7()).ConfigureAwait(true);
 
             using SyncConversationsReply list = await CallAsync<SyncConversations, SyncConversationsReply>(agent2, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(unassigned, Assert.Single(list.Conversations).ConversationId);

@@ -170,6 +170,7 @@ column | message_reaction.room_id uuid notnull=true gen= ident= default= collati
 column | notification_outbox.announcement_id uuid notnull=false gen= ident= default= collation=-
 column | notification_outbox.attempts smallint notnull=true gen= ident= default=0 collation=-
 column | notification_outbox.claimed_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | notification_outbox.conversation_id uuid notnull=false gen= ident= default= collation=-
 column | notification_outbox.due_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | notification_outbox.id uuid notnull=true gen= ident= default= collation=-
 column | notification_outbox.last_error text notnull=true gen= ident= default=''::text collation="default"
@@ -644,8 +645,9 @@ constraint | message_reaction message_reaction_emoji_check CHECK (((char_length(
 constraint | message_reaction message_reaction_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | message_reaction message_reaction_organization_id_room_id_message_id_fkey FOREIGN KEY (organization_id, room_id, message_id) REFERENCES message(organization_id, room_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | message_reaction message_reaction_pkey PRIMARY KEY (organization_id, message_id, member_id) deferrable=false validated=true
-constraint | notification_outbox ck_notification_outbox_subject CHECK (((announcement_id IS NOT NULL) OR ((room_id IS NOT NULL) AND (seq IS NOT NULL)))) deferrable=false validated=true
+constraint | notification_outbox ck_notification_outbox_subject CHECK (((announcement_id IS NOT NULL) OR (conversation_id IS NOT NULL) OR ((room_id IS NOT NULL) AND (seq IS NOT NULL)))) deferrable=false validated=true
 constraint | notification_outbox fk_notification_outbox_announcement FOREIGN KEY (organization_id, announcement_id) REFERENCES announcement(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | notification_outbox fk_notification_outbox_conversation FOREIGN KEY (organization_id, conversation_id) REFERENCES omni_conversation(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | notification_outbox notification_outbox_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | notification_outbox notification_outbox_organization_id_room_id_fkey FOREIGN KEY (organization_id, room_id) REFERENCES room(organization_id, id) deferrable=false validated=true
 constraint | notification_outbox notification_outbox_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
@@ -1520,6 +1522,7 @@ index | CREATE INDEX ix_message_reply_to ON public.message USING btree (organiza
 index | CREATE INDEX ix_message_sync ON public.message USING btree (organization_id, room_id, mod_seq)
 index | CREATE INDEX ix_message_unpurged_expired ON public.message USING btree (organization_id, expires_at) WHERE ((expires_at IS NOT NULL) AND ((body IS NOT NULL) OR (attachment_object_id IS NOT NULL)))
 index | CREATE INDEX ix_notification_outbox_announcement ON public.notification_outbox USING btree (organization_id, announcement_id) WHERE (announcement_id IS NOT NULL)
+index | CREATE INDEX ix_notification_outbox_conversation ON public.notification_outbox USING btree (organization_id, conversation_id, member_id) WHERE (conversation_id IS NOT NULL)
 index | CREATE INDEX ix_notification_outbox_due ON public.notification_outbox USING btree (organization_id, due_at)
 index | CREATE INDEX ix_notification_outbox_message_pending ON public.notification_outbox USING btree (organization_id, room_id, seq) WHERE (state = 1)
 index | CREATE INDEX ix_notification_outbox_pending ON public.notification_outbox USING btree (organization_id, due_at) WHERE (state = 1)

@@ -374,23 +374,29 @@ public sealed class ProviderTests
                 NotificationOutboxEntry entry = Samples.Entry(reason);
                 PushMessage message = PushPayloadBuilder.Build(entry, locale);
 
-                // An announcement belongs to no room, so its data has neither a room nor a sequence number.
-                bool announcement = reason == NotificationReason.Announcement;
-                string[] keys = announcement
-                    ? [.. PushPayloadBuilder.AllowedKeys.Where(static k => k is not ("room" or "seq"))]
-                    : PushPayloadBuilder.AllowedKeys;
+                // Each kind carries exactly its own ids: a room and sequence, a customer conversation, or neither.
+                string kind = reason == NotificationReason.Announcement ? "announcement"
+                    : reason is NotificationReason.CustomerMessage or NotificationReason.ConversationAssigned ? "conversation"
+                    : "chat";
+                string[] ids = kind == "chat" ? ["room", "seq"] : kind == "conversation" ? ["conversation"] : [];
+                string[] keys = [.. PushPayloadBuilder.AllowedKeys.Where(k => k is not ("room" or "seq" or "conversation") || ids.Contains(k))];
                 Assert.Equal(keys, message.Data.Select(static p => p.Key).ToArray());
                 Assert.Equal("Nx", message.Title);
                 Assert.False(string.IsNullOrWhiteSpace(message.Body));
 
                 Dictionary<string, string> data = message.Data.ToDictionary(static p => p.Key, static p => p.Value);
                 Assert.Equal("1", data["v"]);
-                Assert.Equal(announcement ? "announcement" : "chat", data["kind"]);
+                Assert.Equal(kind, data["kind"]);
                 Assert.Equal(entry.OrganizationId.Value.ToString("D"), data["organization"]);
-                if (!announcement)
+                if (kind == "chat")
                 {
                     Assert.Equal(entry.RoomId.Value.ToString("D"), data["room"]);
                     Assert.Equal("42", data["seq"]);
+                }
+
+                if (kind == "conversation")
+                {
+                    Assert.Equal(entry.ConversationId.ToString("D"), data["conversation"]);
                 }
 
                 Assert.Equal(((int)reason).ToString(System.Globalization.CultureInfo.InvariantCulture), data["reason"]);

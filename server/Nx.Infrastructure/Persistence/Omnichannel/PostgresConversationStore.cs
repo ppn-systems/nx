@@ -154,6 +154,7 @@ public sealed class PostgresConversationStore : IConversationStore
         OrganizationId organizationId,
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
+        MemberId actingMemberId,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
@@ -169,15 +170,29 @@ public sealed class PostgresConversationStore : IConversationStore
                 ids[i] = assigneeMemberIds[i];
             }
 
-            NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.SetConversationAssignees);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.LockConversationAssignees);
             Add(first, organizationId.Value);
             Add(first, conversationId);
-            Add(first, ids);
-            Add(first, _timeProvider.GetUtcNow());
+            if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not Guid[] before)
+            {
+                return false;
+            }
 
-            int affected = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+            using (NpgsqlCommand update = new(ConversationSql.SetConversationAssignees, session.Connection, session.Transaction))
+            {
+                _ = update.Parameters.AddWithValue(organizationId.Value);
+                _ = update.Parameters.AddWithValue(conversationId);
+                _ = update.Parameters.AddWithValue(ids);
+                _ = update.Parameters.AddWithValue(now);
+                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await CustomerPushSessionQueries
+                .QueueAssignmentAsync(session, organizationId, conversationId, before, ids, actingMemberId.Value, now, ct)
+                .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return affected > 0;
+            return true;
         }
     }
 

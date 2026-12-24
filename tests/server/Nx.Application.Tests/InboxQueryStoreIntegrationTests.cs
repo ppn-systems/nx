@@ -873,7 +873,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Guid c5 = await this.ReceiveAsync(organization, accountA, "t5", "u5", "Hoàng Em", "m5", "ok", At(5)).ConfigureAwait(false);
 
         await this.ExecAsync($"UPDATE omni_conversation SET state = {(short)ConversationState.Pending} WHERE organization_id = '{organization.Value}' AND id = '{c2}';").ConfigureAwait(false);
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, c4, [s_m1.Value]).ConfigureAwait(false));
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, c4, [s_m1.Value], MemberId.NewVersion7()).ConfigureAwait(false));
         _ = await _stores.Conversations.MarkConversationReadAsync(organization, c5, s_m1, long.MaxValue).ConfigureAwait(false);
 
         Guid tagVip = (await _tags!.UpsertAsync(organization, Guid.Empty, "VIP", 0xFFFF0000, s_m1, 200, At(0)).ConfigureAwait(false)).Tag!.Id;

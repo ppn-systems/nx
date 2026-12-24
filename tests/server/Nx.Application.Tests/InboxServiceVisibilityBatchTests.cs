@@ -70,7 +70,7 @@ public sealed class InboxServiceVisibilityBatchTests
         Assert.Equal(OpStatus.Ok, visible.Status);
         Assert.Equal(1, _inbox.VisibleConversationQueries);
 
-        _ = await _store.SetConversationAssigneesAsync(s_organization, third, [s_a2.Value]).ConfigureAwait(true);
+        _ = await _store.SetConversationAssigneesAsync(s_organization, third, [s_a2.Value], MemberId.NewVersion7()).ConfigureAwait(true);
         ContactResult hidden = await service.GetContactAsync(AgentCtx(s_a1), contact).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, hidden.Status);
@@ -113,7 +113,7 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.NotFound, await service.UpdateContactAsync(AgentCtx(s_a1), contact, "Lan", "").ConfigureAwait(true));
 
-        _ = await _store.SetConversationAssigneesAsync(s_organization, conversation, [s_a1.Value]).ConfigureAwait(true);
+        _ = await _store.SetConversationAssigneesAsync(s_organization, conversation, [s_a1.Value], MemberId.NewVersion7()).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AgentCtx(s_a1), contact, "Lan", "").ConfigureAwait(true));
     }

@@ -144,6 +144,9 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
             }
 
             await RoutingSessionQueries.ExecuteAsync(session, RoutingSql.TouchAgentAssigned, ct, organizationId.Value, channelAccountId, member, now).ConfigureAwait(false);
+            await CustomerPushSessionQueries
+                .QueueAssignmentAsync(session, organizationId, conversationId, assignees, [.. assignees, member], request.ActingMemberId, now, ct)
+                .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new AutoAssignResult(member);
         }

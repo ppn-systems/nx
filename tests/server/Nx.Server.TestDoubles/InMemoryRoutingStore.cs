@@ -211,8 +211,14 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         return Task.FromResult(rows);
     }
 
+    /// <summary>The request the last <see cref="TryAutoAssignAsync"/> call was given.</summary>
+    public AutoAssignRequest? LastAutoAssignRequest { get; private set; }
+
     public Task<AutoAssignResult> TryAutoAssignAsync(OrganizationId organizationId, Guid conversationId, AutoAssignRequest request, CancellationToken ct = default)
-        => Task.FromResult(this.Assign(organizationId, conversationId, request, escalate: false));
+    {
+        this.LastAutoAssignRequest = request;
+        return Task.FromResult(this.Assign(organizationId, conversationId, request, escalate: false));
+    }
 
     public Task<AutoAssignResult> TryEscalateAsync(OrganizationId organizationId, Guid conversationId, AutoAssignRequest request, CancellationToken ct = default)
         => Task.FromResult(this.Assign(organizationId, conversationId, request, escalate: true));

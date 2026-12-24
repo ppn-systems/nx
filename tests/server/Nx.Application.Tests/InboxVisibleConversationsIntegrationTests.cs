@@ -226,7 +226,7 @@ public sealed class InboxVisibleConversationsIntegrationTests : IAsyncLifetime
                     }).ConfigureAwait(false);
                 if (assigned.Length > 0)
                 {
-                    Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, result.ConversationId, assigned).ConfigureAwait(false));
+                    Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, result.ConversationId, assigned, MemberId.NewVersion7()).ConfigureAwait(false));
                 }
 
                 rows.Add(new Row(result.ConversationId, mode ?? VisibilityMode.All, assigned));
