@@ -22,11 +22,11 @@ public sealed partial class SocketWorkspaceSession
         => this.WithProfileNameLearnt(await _profile.GetMemberProfileAsync(targetMemberId, ct).ConfigureAwait(false));
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
-        => this.WithProfileNameLearnt(await _profile.ReadOwnProfileAsync(ct).ConfigureAwait(false));
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
+        => _profile.ReadOwnProfileAsync(ct);
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
         string displayName,
         string bioDescription,
         MemberGender gender,
@@ -37,7 +37,7 @@ public sealed partial class SocketWorkspaceSession
         Guid avatarObjectId,
         Guid coverObjectId,
         CancellationToken ct = default)
-        => this.WithProfileNameLearnt(await _profile.UpdateOwnProfileAsync(
+        => _profile.UpdateOwnProfileAsync(
             displayName,
             bioDescription,
             gender,
@@ -47,7 +47,7 @@ public sealed partial class SocketWorkspaceSession
             phoneNumber,
             avatarObjectId,
             coverObjectId,
-            ct).ConfigureAwait(false));
+            ct);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, Guid ObjectId)> UploadProfileImageAsync(
