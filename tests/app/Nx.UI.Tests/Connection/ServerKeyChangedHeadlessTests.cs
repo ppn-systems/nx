@@ -252,6 +252,10 @@ public sealed class ServerKeyChangedHeadlessTests
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 8, 0, 0, TimeSpan.Zero));
+
+        // The reconnect loop's own clock. A test moves it as often as a slow machine needs to get one attempt, and on the
+        // shell's clock that would pass the 15 minutes after which an account without a connection is closed.
+        private readonly FakeTimeProvider _backoffTime = new(new DateTimeOffset(2026, 12, 24, 8, 0, 0, TimeSpan.Zero));
         private readonly SessionLifecycle _lifecycle;
         private readonly SessionVaultEntry _entry;
         private readonly InMemorySessionTokenVault _vault = new();
@@ -299,7 +303,7 @@ public sealed class ServerKeyChangedHeadlessTests
                 this.Socket = new SocketSession(new SocketSessionOptions { WebSocketUri = stalled.Uri, ServerPublicKeyHex = s_serverKey });
             }
             _entry = new SessionVaultEntry(key, server.HostKey, server.WebSocketUrl, organization, "Tôi", "me@example.test", "stored-token", 1);
-            _lifecycle = new SessionLifecycle(new SocketSessionTransport(this.Socket), _vault, server, _time, () => 0.5);
+            _lifecycle = new SessionLifecycle(new SocketSessionTransport(this.Socket), _vault, server, _backoffTime, () => 0.5);
             _session = new SocketWorkspaceSession(
                 new ServerAccountDescriptor
                 {
@@ -368,7 +372,7 @@ public sealed class ServerKeyChangedHeadlessTests
                     return expected is null || this.Shows(expected.Value);
                 }
 
-                _time.Advance(ReconnectBackoff.MaxDelay);
+                _backoffTime.Advance(ReconnectBackoff.MaxDelay);
                 return false;
             }).ConfigureAwait(true);
         }

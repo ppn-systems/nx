@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
@@ -224,12 +225,7 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
                         ? message.Mid
                         : string.Concat(message.Mid, DerivedIdSeparator, attachments[i].Position.ToString(CultureInfo.InvariantCulture));
                     List<InboundEventAttachment> own = attachments.Count == 0 ? [] : [attachments[i].Value];
-                    string placeholder = own switch
-                    {
-                        [] => "[message]",
-                        [{ Type.Length: 0 }] => "[attachment]",
-                        _ => string.Concat("[", own[0].Type, "]"),
-                    };
+                    string placeholder = own.Count == 0 ? MessagePlaceholders.Unsupported : PlaceholderFor(own[0].Type);
                     InboundEventPayload payload = new(
                         InboundEventPayload.CurrentVersion,
                         psid,
@@ -272,6 +268,18 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
 
         return new MessengerWebhookResult(staged, duplicate, skipped, unknownPage, false);
     }
+
+    // What is missing when the attachment cannot be fetched; Meta's own type never goes further, and one added later is unsupported.
+    private static string PlaceholderFor(string type) => type switch
+    {
+        "image" => MessagePlaceholders.Picture,
+        "video" => MessagePlaceholders.Video,
+        "audio" => MessagePlaceholders.Voice,
+        "file" => MessagePlaceholders.File,
+        "sticker" => MessagePlaceholders.Sticker,
+        "fallback" => MessagePlaceholders.Link,
+        _ => MessagePlaceholders.Unsupported,
+    };
 
     // Meta's reference shows app_id as a number in its examples and types it as a string, so a number and a string of digits are
     // both accepted. It is read as a raw element: any other type or text skips its item instead of making the body unreadable.

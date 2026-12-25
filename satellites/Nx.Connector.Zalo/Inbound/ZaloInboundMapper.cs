@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Media;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Omnichannel;
 using Zalo.Net.Contracts;
@@ -103,7 +104,7 @@ internal sealed class ZaloInboundMapper
             TimestampMs: timestamp,
             IsSelf: message.IsSelf,
             Text: classified.Text,
-            Placeholder: string.Concat("[", classified.MsgType, "]"),
+            Placeholder: PlaceholderFor(classified.MsgType),
             Attachments: attachments,
             IsGroup: isGroup,
             GroupName: group?.Name,
@@ -111,6 +112,17 @@ internal sealed class ZaloInboundMapper
             SenderId: isGroup ? message.UidFrom ?? string.Empty : string.Empty,
             SenderName: isGroup ? message.DisplayName ?? string.Empty : string.Empty);
     }
+
+    // What is missing when the message has no text and no stored file; the provider's own type never goes further.
+    private static string PlaceholderFor(string msgType) => msgType switch
+    {
+        "chat.photo" or "chat.gif" => MessagePlaceholders.Picture,
+        "chat.video.msg" => MessagePlaceholders.Video,
+        "chat.voice" => MessagePlaceholders.Voice,
+        "share.file" => MessagePlaceholders.File,
+        "chat.sticker" => MessagePlaceholders.Sticker,
+        _ => MessagePlaceholders.Unsupported,
+    };
 
     private static List<InboundEventAttachment> PlaceholderAttachments(IReadOnlyList<ZaloAttachment> provided)
     {

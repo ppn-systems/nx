@@ -5,6 +5,7 @@ using System;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Storage;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
@@ -94,7 +95,7 @@ public sealed class InboundMessageMapperTests
         InboundEventPayload payload = Payload() with
         {
             Text = null,
-            Placeholder = "[image]",
+            Placeholder = "[chat.photo]",
             Attachments = [new InboundEventAttachment("image", "image.jpg", media.Id.Value, "image/jpeg", 12)],
         };
 
@@ -110,7 +111,7 @@ public sealed class InboundMessageMapperTests
 
     [Fact]
     public void Text_WinsOverThePlaceholder()
-        => Assert.Equal("hello", Map(Payload() with { Placeholder = "[image]" }).Body);
+        => Assert.Equal("hello", Map(Payload() with { Placeholder = "[chat.photo]" }).Body);
 
     [Fact]
     public void NoTextNoMedia_UsesThePlaceholder_AndNeverCopiesTheSourceUrl()
@@ -118,14 +119,14 @@ public sealed class InboundMessageMapperTests
         InboundEventPayload payload = Payload() with
         {
             Text = null,
-            Placeholder = "[image]",
+            Placeholder = "[chat.photo]",
             Attachments = [new InboundEventAttachment("image", SourceUrl: SourceUrl)],
         };
 
         Assert.Equal(Guid.Empty, InboundMessageMapper.MediaObjectId(payload));
         InboundMessageInput input = Map(payload);
 
-        Assert.Equal("[image]", input.Body);
+        Assert.Equal("[chat.photo]", input.Body);
         Assert.Null(input.AttachmentObjectId);
         Assert.DoesNotContain(SourceUrl, input.ToString(), StringComparison.Ordinal);
         Assert.Null(input.AvatarUrl);
@@ -134,8 +135,8 @@ public sealed class InboundMessageMapperTests
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
-    public void BlankPlaceholder_FallsBackToMessage(string placeholder)
-        => Assert.Equal("[message]", Map(Payload() with { Text = null, Placeholder = placeholder }).Body);
+    public void BlankPlaceholder_FallsBackToUnsupported(string placeholder)
+        => Assert.Equal(MessagePlaceholders.Unsupported, Map(Payload() with { Text = null, Placeholder = placeholder }).Body);
 
     [Fact]
     public void QuotedId_IsMapped()

@@ -97,7 +97,7 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
         Assert.Equal("PSID-1", payload.ThreadId);
         Assert.Equal("mid.1", payload.MessageId);
         Assert.Equal(1700000000000L, payload.TimestampMs);
-        Assert.Equal("[message]", payload.Placeholder);
+        Assert.Equal("[unsupported]", payload.Placeholder);
         Assert.Equal("xin chào", payload.Text);
         using JsonDocument doc = JsonDocument.Parse(json);
         Assert.False(doc.RootElement.TryGetProperty("object", out _));
@@ -107,8 +107,8 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("image", "[image]")]
-    [InlineData("", "[attachment]")]
+    [InlineData("image", "[chat.photo]")]
+    [InlineData("", "[unsupported]")]
     public async Task AttachmentMessage_StagesPlaceholderAndSourceUrlForTheConnector(string type, string placeholder)
     {
         OrganizationId organization = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);

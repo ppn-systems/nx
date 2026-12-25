@@ -4,6 +4,7 @@
 using System;
 using System.Text.Json.Nodes;
 using Nx.Connector.Zalo.Inbound;
+using Nx.Contracts.Omnichannel.Messages;
 using Xunit;
 using Zalo.Net.Contracts;
 
@@ -20,23 +21,23 @@ public sealed class ZaloContentClassifierTests
         {
             { "webchat", "xin chào", "Text", "xin chào", 0, null },
             { "webchat", "json:" + "\"xin chào\"", "Text", "xin chào", 0, null },
-            { "webchat", "json:" + "{\"a\":1}", "Unsupported", ZaloContentClassifier.Unsupported, 0, null },
+            { "webchat", "json:" + "{\"a\":1}", "Unsupported", MessagePlaceholders.Unsupported, 0, null },
             { "chat.sticker", "json:" + "{\"thumb\":\"https://cdn.example.invalid/s.png\"}", "Sticker", null, 1, "chat.sticker" },
             { "chat.sticker", "json:" + "{\"href\":\"https://cdn.example.invalid/s.png\"}", "Sticker", null, 1, "chat.sticker" },
-            { "chat.sticker", "json:" + "{\"thumb\":\"http://cdn.example.invalid/s.png\"}", "Sticker", ZaloContentClassifier.Sticker, 0, null },
-            { "chat.sticker", "json:" + "{\"x\":1}", "Sticker", ZaloContentClassifier.Sticker, 0, null },
+            { "chat.sticker", "json:" + "{\"thumb\":\"http://cdn.example.invalid/s.png\"}", "Sticker", MessagePlaceholders.Sticker, 0, null },
+            { "chat.sticker", "json:" + "{\"x\":1}", "Sticker", MessagePlaceholders.Sticker, 0, null },
             { "chat.recommended", "json:" + "{\"title\":\"Sample title\",\"href\":\"https://example.invalid/a\"}", "LinkCard", "Sample title\nhttps://example.invalid/a", 0, null },
             { "chat.recommended", "json:" + "{\"href\":\"https://example.invalid/a\"}", "LinkCard", "https://example.invalid/a", 0, null },
             { "chat.recommended", "json:" + "{\"title\":\"Sample title\"}", "LinkCard", "Sample title", 0, null },
             { "chat.recommended", "json:" + "{\"title\":\"Sample title\",\"href\":\"javascript:alert(1)\"}", "LinkCard", "Sample title", 0, null },
-            { "chat.recommended", "json:" + "{\"x\":1}", "LinkCard", ZaloContentClassifier.Link, 0, null },
+            { "chat.recommended", "json:" + "{\"x\":1}", "LinkCard", MessagePlaceholders.Link, 0, null },
             { "chat.recommended", "json:" + "{\"title\":\"" + longTitle + "\"}", "LinkCard", new string('x', 300), 0, null },
-            { "chat.recommended", "json:" + "{\"action\":\"recommened.misscall\",\"title\":\"" + Sentinel + "\"}", "Call", ZaloContentClassifier.CallMissed, 0, null },
-            { "chat.recommended", "json:" + "{\"action\":\"recommened.calltime\",\"title\":\"" + Sentinel + "\"}", "Call", ZaloContentClassifier.CallAnswered, 0, null },
-            { "chat.recommended", "json:" + "{\"action\":\"recommended.misscall\"}", "Call", ZaloContentClassifier.CallMissed, 0, null },
-            { "chat.recommended", "json:" + "{\"action\":\"recommened.other\",\"title\":\"" + Sentinel + "\"}", "Unsupported", ZaloContentClassifier.Unsupported, 0, null },
-            { "chat.location", "{\"sentinel\":1}", "Unsupported", ZaloContentClassifier.Unsupported, 0, null },
-            { "chat.location", "json:" + "{\"sentinel\":1}", "Unsupported", ZaloContentClassifier.Unsupported, 0, null },
+            { "chat.recommended", "json:" + "{\"action\":\"recommened.misscall\",\"title\":\"" + Sentinel + "\"}", "Call", MessagePlaceholders.MissedCall, 0, null },
+            { "chat.recommended", "json:" + "{\"action\":\"recommened.calltime\",\"title\":\"" + Sentinel + "\"}", "Call", MessagePlaceholders.AnsweredCall, 0, null },
+            { "chat.recommended", "json:" + "{\"action\":\"recommended.misscall\"}", "Call", MessagePlaceholders.MissedCall, 0, null },
+            { "chat.recommended", "json:" + "{\"action\":\"recommened.other\",\"title\":\"" + Sentinel + "\"}", "Unsupported", MessagePlaceholders.Unsupported, 0, null },
+            { "chat.location", "{\"sentinel\":1}", "Unsupported", MessagePlaceholders.Unsupported, 0, null },
+            { "chat.location", "json:" + "{\"sentinel\":1}", "Unsupported", MessagePlaceholders.Unsupported, 0, null },
         };
     }
 
@@ -74,7 +75,7 @@ public sealed class ZaloContentClassifierTests
     {
         ZaloClassifiedContent result = ZaloContentClassifier.Classify(Event("chat.recommended", JsonNode.Parse("{\"action\":\"recommened.misscall\",\"title\":\"" + Sentinel + "\"}")));
 
-        Assert.Equal(ZaloContentClassifier.CallMissed, result.Text);
+        Assert.Equal(MessagePlaceholders.MissedCall, result.Text);
         Assert.DoesNotContain(Sentinel, result.Text, StringComparison.Ordinal);
     }
 
@@ -86,7 +87,7 @@ public sealed class ZaloContentClassifierTests
         {
             ZaloClassifiedContent result = ZaloContentClassifier.Classify(Event("chat.unknown", value));
 
-            Assert.Equal(ZaloContentClassifier.Unsupported, result.Text);
+            Assert.Equal(MessagePlaceholders.Unsupported, result.Text);
             Assert.DoesNotContain("sentinel", result.Text, StringComparison.Ordinal);
         }
     }

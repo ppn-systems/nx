@@ -3,12 +3,13 @@
 
 using System;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Localization;
 
 namespace Nx.UI.Core.Text;
 
 /// <summary>
-/// Maps the placeholder bodies a channel connector stores for calls and unrenderable provider
+/// Maps the <see cref="MessagePlaceholders"/> words a channel connector stores for calls and unrenderable provider
 /// messages to localized display text. Pure: no state, no I/O. Display paths call this; the raw
 /// <c>ChatMessageItem.Body</c> stays raw for copy, forward, edit and search.
 /// </summary>
@@ -21,30 +22,6 @@ namespace Nx.UI.Core.Text;
 /// </remarks>
 public static class MessageBodyDisplay
 {
-    /// <summary>Mirror of the connector constant in <c>satellites/Nx.Connector.Zalo/Inbound/ZaloContentClassifier.cs</c>.</summary>
-    public const string CallMissedToken = "[call.missed]";
-
-    /// <summary>Mirror of the connector constant in <c>satellites/Nx.Connector.Zalo/Inbound/ZaloContentClassifier.cs</c>.</summary>
-    public const string CallAnsweredToken = "[call.answered]";
-
-    /// <summary>Mirror of the connector constant in <c>satellites/Nx.Connector.Zalo/Inbound/ZaloContentClassifier.cs</c>.</summary>
-    public const string UnsupportedToken = "[unsupported]";
-
-    /// <summary>A picture the connector could not fetch: it stores the provider's message type in brackets.</summary>
-    public const string PhotoNotFetchedToken = "[chat.photo]";
-
-    /// <summary>As <see cref="PhotoNotFetchedToken"/>, for an animated picture.</summary>
-    public const string GifNotFetchedToken = "[chat.gif]";
-
-    /// <summary>As <see cref="PhotoNotFetchedToken"/>, for a video.</summary>
-    public const string VideoNotFetchedToken = "[chat.video.msg]";
-
-    /// <summary>As <see cref="PhotoNotFetchedToken"/>, for a file.</summary>
-    public const string FileNotFetchedToken = "[share.file]";
-
-    /// <summary>As <see cref="PhotoNotFetchedToken"/>, for a voice message.</summary>
-    public const string VoiceNotFetchedToken = "[chat.voice]";
-
     /// <summary>True only for an exact, whole-body token match inside an external-channel room.</summary>
     public static bool IsPlaceholder(string? body, ChannelKind? externalChannel)
         => externalChannel is not null && KeyOf(body) is not null;
@@ -61,26 +38,17 @@ public static class MessageBodyDisplay
         return body ?? string.Empty;
     }
 
-    private static string? KeyOf(string? body)
+    private static string? KeyOf(string? body) => body switch
     {
-        if (string.Equals(body, CallMissedToken, StringComparison.Ordinal))
-        {
-            return "ChannelBodyCallMissed";
-        }
-
-        if (string.Equals(body, CallAnsweredToken, StringComparison.Ordinal))
-        {
-            return "ChannelBodyCallAnswered";
-        }
-
-        return body switch
-        {
-            UnsupportedToken => "ChannelBodyUnsupported",
-            PhotoNotFetchedToken or GifNotFetchedToken => "ChannelBodyImageNotFetched",
-            VideoNotFetchedToken => "ChannelBodyVideoNotFetched",
-            FileNotFetchedToken => "ChannelBodyFileNotFetched",
-            VoiceNotFetchedToken => "ChannelBodyVoiceNotFetched",
-            _ => null,
-        };
-    }
+        MessagePlaceholders.MissedCall => "ChannelBodyCallMissed",
+        MessagePlaceholders.AnsweredCall => "ChannelBodyCallAnswered",
+        MessagePlaceholders.Picture or MessagePlaceholders.StoredAnimatedPicture => "ChannelBodyImageNotFetched",
+        MessagePlaceholders.Video => "ChannelBodyVideoNotFetched",
+        MessagePlaceholders.Voice => "ChannelBodyVoiceNotFetched",
+        MessagePlaceholders.File => "ChannelBodyFileNotFetched",
+        MessagePlaceholders.Sticker => "ChannelBodySticker",
+        MessagePlaceholders.Link => "ChannelBodyLink",
+        MessagePlaceholders.Unsupported => "ChannelBodyUnsupported",
+        _ => null,
+    };
 }

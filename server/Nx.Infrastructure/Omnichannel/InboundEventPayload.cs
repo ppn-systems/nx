@@ -20,7 +20,7 @@ namespace Nx.Infrastructure.Omnichannel;
 /// <param name="TimestampMs">Provider timestamp in Unix milliseconds (0 when unknown).</param>
 /// <param name="IsSelf">True when the message was sent by the connected account itself.</param>
 /// <param name="Text">Message text; <see langword="null"/> when the content is not plain text. Never logged.</param>
-/// <param name="Placeholder">Body shown when there is neither text nor a stored attachment.</param>
+/// <param name="Placeholder">Body stored when there is neither text nor a stored attachment: one of <c>MessagePlaceholders</c>.</param>
 /// <param name="Attachments">Attachments of the message.</param>
 /// <param name="IsGroup">The message belongs to a group conversation (<paramref name="ThreadId"/> is the group id).</param>
 /// <param name="GroupName">Group title, or <see langword="null"/> when unknown.</param>

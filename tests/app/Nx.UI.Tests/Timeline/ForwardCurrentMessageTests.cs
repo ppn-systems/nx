@@ -485,7 +485,7 @@ public sealed class ForwardCurrentMessageTests
     public static TheoryData<string> Tokens =>
     [
         "[call.missed]", "[call.answered]", "[unsupported]", "[chat.photo]", "[chat.gif]", "[chat.video.msg]", "[share.file]",
-        "[chat.voice]",
+        "[chat.voice]", "[sticker]", "[link]",
     ];
 
     [Theory]
@@ -504,16 +504,16 @@ public sealed class ForwardCurrentMessageTests
     }
 
     [Fact]
-    public async Task APlaceholderWithAStoredFile_IsOfferedAsBefore()
+    public async Task APlaceholderWithAStoredFile_OffersNoForwarding_AndNoDialogOpens()
     {
         Harness h = await Harness.CreateAsync(body: "[share.file]", fromACustomerConversation: true, storedFile: s_page).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.True(h.Entry.CanShare);
+            Assert.False(h.Entry.CanShare);
 
             h.OpenShare();
 
-            Assert.True(h.Modal.IsOpen);
+            Assert.False(h.Modal.IsOpen);
         }
     }
 
@@ -570,6 +570,8 @@ public sealed class ForwardCurrentMessageTests
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Equal([(s_first, "original")], h.Sent);
+            // The first target has the message, so "not forwarded" would be untrue.
+            Assert.Equal(h.Loc.Get(StoppedKey), h.Vm.ActionBanner.Text);
         }
     }
 

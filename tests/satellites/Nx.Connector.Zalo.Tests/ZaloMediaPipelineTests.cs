@@ -17,6 +17,7 @@ using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Media;
 using Nx.Satellites.Http;
 using Nx.Connector.Zalo.Runtime;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -78,7 +79,7 @@ public sealed class ZaloMediaPipelineTests
         Assert.DoesNotContain("http", enqueued, StringComparison.OrdinalIgnoreCase);
         InboundEventPayload payload = JsonSerializer.Deserialize(enqueued, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
         Assert.Equal(InboundEventPayload.CurrentVersion, payload.V);
-        Assert.Equal("[webchat]", payload.Placeholder);
+        Assert.Equal(MessagePlaceholders.Unsupported, payload.Placeholder);
         Assert.DoesNotContain("sourceUrl", enqueued, StringComparison.Ordinal);
         InboundEventAttachment attachment = Assert.Single(payload.Attachments!);
         Assert.NotEqual(Guid.Empty, attachment.ObjectId);

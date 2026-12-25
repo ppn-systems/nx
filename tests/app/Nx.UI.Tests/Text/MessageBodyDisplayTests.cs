@@ -2,8 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.IO;
+using System.Linq;
+using System.Reflection;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Text;
@@ -19,7 +21,15 @@ public sealed class MessageBodyDisplayTests
         { "[call.missed]", "Cuộc gọi nhỡ", "Missed call" },
         { "[call.answered]", "Cuộc gọi", "Call" },
         { "[unsupported]", "Tin nhắn chưa hỗ trợ — xem trên điện thoại", "Unsupported message — view it on your phone" },
+        { "[sticker]", "Nhãn dán — xem trên điện thoại", "Sticker — view it on your phone" },
+        { "[link]", "Liên kết — xem trên điện thoại", "Link — view it on your phone" },
     };
+
+    /// <summary>Every word of the closed set, read from the class so that a new one cannot be left out.</summary>
+    public static TheoryData<string> EveryPlaceholder =>
+    [
+        .. typeof(MessagePlaceholders).GetFields(BindingFlags.Public | BindingFlags.Static).Select(static f => (string)f.GetRawConstantValue()!),
+    ];
 
     public static TheoryData<string?> NearMisses => new()
     {
@@ -27,8 +37,8 @@ public sealed class MessageBodyDisplayTests
         "[call.missed] ",
         "[CALL.MISSED]",
         "hi [call.missed]",
-        "[sticker]",
-        "[link]",
+        "[message]",
+        "[image]",
         string.Empty,
         null,
     };
@@ -79,29 +89,16 @@ public sealed class MessageBodyDisplayTests
     }
 
     [Theory]
-    [InlineData("CallMissed", MessageBodyDisplay.CallMissedToken)]
-    [InlineData("CallAnswered", MessageBodyDisplay.CallAnsweredToken)]
-    [InlineData("Unsupported", MessageBodyDisplay.UnsupportedToken)]
-    public void TokenConstants_MatchTheConnectorClassifier(string name, string token)
+    [MemberData(nameof(EveryPlaceholder))]
+    public void EveryWordOfTheSet_HasASentenceInBothLanguages(string word)
     {
-        string path = Path.Combine(FindRepositoryRoot(), "satellites", "Nx.Connector.Zalo", "Inbound", "ZaloContentClassifier.cs");
-        string text = File.ReadAllText(path);
-        Assert.Contains($"public const string {name} = \"{token}\";", text, StringComparison.Ordinal);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
+        foreach (AppLocale locale in new[] { AppLocale.Vietnamese, AppLocale.English })
         {
-            if (File.Exists(Path.Combine(dir.FullName, "AGENTS.md")) && Directory.Exists(Path.Combine(dir.FullName, "satellites")))
-            {
-                return dir.FullName;
-            }
+            string shown = MessageBodyDisplay.Resolve(word, ChannelKind.ZaloPersonal, new LocalizationService { Locale = locale });
 
-            dir = dir.Parent;
+            Assert.NotEqual(word, shown);
+            // A missing string shows its key.
+            Assert.DoesNotContain("ChannelBody", shown, StringComparison.Ordinal);
         }
-
-        throw new DirectoryNotFoundException("Could not locate the repository root.");
     }
 }

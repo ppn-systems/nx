@@ -2412,6 +2412,12 @@
   <data name="ChannelBodyUnsupported" xml:space="preserve">
     <value>Tin nhắn chưa hỗ trợ — xem trên điện thoại</value>
   </data>
+  <data name="ChannelBodySticker" xml:space="preserve">
+    <value>Nhãn dán — xem trên điện thoại</value>
+  </data>
+  <data name="ChannelBodyLink" xml:space="preserve">
+    <value>Liên kết — xem trên điện thoại</value>
+  </data>
   <data name="GroupConversationFallbackTitle" xml:space="preserve">
     <value>Nhóm</value>
   </data>

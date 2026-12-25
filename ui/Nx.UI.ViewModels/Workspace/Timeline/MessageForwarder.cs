@@ -63,8 +63,7 @@ internal sealed class MessageForwarder : IDisposable
     /// <summary>Opens the share dialog for <paramref name="message"/> unless its room blocks sharing.</summary>
     public void Open(ChatMessageItem message)
     {
-        // A poll is its room's: the text alone would be a question nobody can answer.
-        if (message.Poll is not null || _room.IsRoomSharingBlocked(message.RoomId) || this.IsBarePlaceholder(message))
+        if (!IsOffered(message, _room.IsRoomSharingBlocked(message.RoomId), this.IsPlaceholder(message)))
         {
             return;
         }
@@ -131,12 +130,16 @@ internal sealed class MessageForwarder : IDisposable
         _expiry = null;
     }
 
-    /// <summary>True when the message carries a stored file that can go along with it.</summary>
-    internal static bool HasFile(ChatMessageItem message) => message.Attachment is { ObjectId: var objectId } && objectId != Guid.Empty;
+    /// <summary>
+    /// The one rule for offering to send a message on, for the row's button and for <see cref="Open"/>. A poll is its
+    /// room's: the text alone would be a question nobody can answer. A placeholder is a connector's word for what is
+    /// missing, and a file does not go along from a customer conversation.
+    /// </summary>
+    internal static bool IsOffered(ChatMessageItem message, bool sharingBlocked, bool isPlaceholder)
+        => !sharingBlocked && message.Poll is null && !isPlaceholder;
 
-    // Its body is a connector's token: without a file, only the token would arrive.
-    private bool IsBarePlaceholder(ChatMessageItem message)
-        => !HasFile(message) && MessageBodyDisplay.IsPlaceholder(message.Body, _cache.FindRoom(message.RoomId)?.ExternalChannel);
+    private bool IsPlaceholder(ChatMessageItem message)
+        => MessageBodyDisplay.IsPlaceholder(message.Body, _cache.FindRoom(message.RoomId)?.ExternalChannel);
 
     // The message as the client holds it now; null when it must not be sent on. A row that is not held can be a removed
     // one or one of a room whose rows were dropped, and that cannot be told apart.
@@ -205,6 +208,13 @@ internal sealed class MessageForwarder : IDisposable
                 return;
             }
 
+            // With a target that already has the message, "not forwarded" would be untrue.
+            if (started && this.IsPlaceholder(current))
+            {
+                _notice.Show(_loc.Get("ForwardStoppedNotice"));
+                return;
+            }
+
             // Asked again before each target: an edit during an earlier send changes what would go out.
             if (this.Refusal(sourceMessage, [targetRoomIds[i]], description) is { } stopped)
             {
@@ -255,7 +265,7 @@ internal sealed class MessageForwarder : IDisposable
     // The notice that says why these targets must not get this; null when nothing stands against it.
     private string? Refusal(ChatMessageItem opened, IReadOnlyList<Guid> targetRoomIds, string description)
     {
-        if (this.Current(opened) is { } now && this.IsBarePlaceholder(now))
+        if (this.Current(opened) is { } now && this.IsPlaceholder(now))
         {
             return _loc.Get("ForwardPlaceholderStopped");
         }

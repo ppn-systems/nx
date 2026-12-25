@@ -34,8 +34,11 @@
                 </AutomationProperties.Name>
                 <parts:SenderAvatarView />
             </Button>
-            <!-- Nothing to open: the same picture, with no tab stop, no pointer and no button. -->
+            <!-- Nothing to open: the same picture, with no tab stop, no pointer and no button. The margin stands where the
+                 button has its border, so both lie in the same place. -->
             <parts:SenderAvatarView IsVisible="{Binding !HasSenderProfileAction}"
+                                    HorizontalAlignment="Left"
+                                    Margin="1"
                                     IsHitTestVisible="False"
                                     AutomationProperties.Name="{Binding SenderName}" />
         </Panel>

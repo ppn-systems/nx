@@ -50,7 +50,7 @@ public sealed class MessengerWebhookEchoTests
         InboundEventPayload[] payloads = [.. _store.Rows.Select(static r => Parse(r.Json))];
         Assert.All(payloads, static p => Assert.True(p.IsSelf));
         Assert.All(payloads, static p => Assert.Equal("PSID-1", p.ThreadId));
-        Assert.Equal(["[image]", "[file]"], payloads.Select(static p => p.Placeholder));
+        Assert.Equal(["[chat.photo]", "[share.file]"], payloads.Select(static p => p.Placeholder));
         Assert.Equal(["chào bạn", null], payloads.Select(static p => p.Text));
     }
 

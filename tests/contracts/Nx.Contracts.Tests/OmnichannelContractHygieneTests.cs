@@ -53,13 +53,29 @@ public sealed class OmnichannelContractHygieneTests
     {
         string[] staticClasses = [.. s_contractsAssembly
             .GetExportedTypes()
-            .Where(static t => t.IsAbstract && t.IsSealed)
+            .Where(static t => t.IsAbstract && t.IsSealed && !DeclaresOnlyConstants(t))
             .Select(static t => t.Name)
             .Order(StringComparer.Ordinal)];
 
-        // ChannelCapabilitiesTable is a pure data table with lookups and no I/O.
-        Assert.Equal([nameof(ChannelCapabilitiesTable), nameof(OmnichannelOpCode)], staticClasses);
+        // A class of constants holds no logic. ChannelCapabilitiesTable is a pure data table with lookups and no I/O.
+        Assert.Equal([nameof(ChannelCapabilitiesTable)], staticClasses);
     }
+
+    [Theory]
+    [InlineData(typeof(OnlyConstants), true)]
+    [InlineData(typeof(WithAMethod), false)]
+    [InlineData(typeof(WithAStaticField), false)]
+    [InlineData(typeof(WithAProperty), false)]
+    [InlineData(typeof(WithANestedType), false)]
+    public void OnlyAClassOfConstants_NeedsNoEntry(Type type, bool constantsOnly)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        Assert.Equal(constantsOnly, DeclaresOnlyConstants(type));
+    }
+
+    private static bool DeclaresOnlyConstants(Type type)
+        => type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .All(static m => m is FieldInfo { IsLiteral: true });
 
     [Fact]
     public void CapabilityTypes_ReferenceNoTaskTypes()
@@ -78,6 +94,35 @@ public sealed class OmnichannelContractHygieneTests
 
                 Assert.DoesNotContain(used, static t => t == typeof(Task) || t == typeof(ValueTask) || (t.IsGenericType && (t.GetGenericTypeDefinition() == typeof(Task<>) || t.GetGenericTypeDefinition() == typeof(ValueTask<>))));
             }
+        }
+    }
+
+    private static class OnlyConstants
+    {
+        public const string Word = "word";
+    }
+
+    private static class WithAMethod
+    {
+        public const string Word = "word";
+
+        public static string Read() => Word;
+    }
+
+    private static class WithAStaticField
+    {
+        public static readonly string Word = "word";
+    }
+
+    private static class WithAProperty
+    {
+        public static string Word => "word";
+    }
+
+    private static class WithANestedType
+    {
+        public static class Inner
+        {
         }
     }
 }
