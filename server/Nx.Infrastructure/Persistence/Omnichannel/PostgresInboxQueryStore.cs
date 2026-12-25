@@ -136,7 +136,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
     }
 
     /// <inheritdoc />
-    public async Task<ContactProfile?> UpdateContactAsync(
+    public async Task<UpdateContactOutcome> UpdateContactAsync(
         OrganizationId organizationId,
         Guid contactId,
         string? displayNameOverride,
@@ -147,25 +147,27 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            Guid? survivor = await ResolveAsync(session, organizationId, contactId, ct).ConfigureAwait(false);
-            if (survivor is not { } id)
-            {
-                return null;
-            }
-
+            // The update waits for a merge that holds the row and then judges the row the merge left.
+            int written;
             using (NpgsqlCommand update = new(InboxQuerySql.UpdateContact, session.Connection, session.Transaction))
             {
                 Add(update, organizationId.Value);
-                Add(update, id);
+                Add(update, contactId);
                 Add(update, displayNameOverride);
                 Add(update, phone);
                 Add(update, now);
-                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                written = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            ContactProfile? profile = await ReadProfileAsync(session, organizationId, id, ct).ConfigureAwait(false);
+            if (written == 0)
+            {
+                bool merged = await IsMergedAsync(session, organizationId, contactId, ct).ConfigureAwait(false);
+                return new UpdateContactOutcome(merged ? OpStatus.Conflict : OpStatus.NotFound, null);
+            }
+
+            ContactProfile? profile = await ReadProfileAsync(session, organizationId, contactId, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return profile;
+            return new UpdateContactOutcome(OpStatus.Ok, profile);
         }
     }
 
@@ -437,13 +439,12 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         return rows;
     }
 
-    private static async Task<Guid?> ResolveAsync(OrganizationDbSession session, OrganizationId organizationId, Guid contactId, CancellationToken ct)
+    private static async Task<bool> IsMergedAsync(OrganizationDbSession session, OrganizationId organizationId, Guid contactId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(InboxQuerySql.ResolveContact, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboxQuerySql.IsContactMerged, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, contactId);
-        object? id = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-        return id is Guid found ? found : null;
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
     }
 
     private static async Task<Dictionary<Guid, Guid>> ResolveManyAsync(

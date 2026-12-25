@@ -23,6 +23,11 @@ public sealed record MergeContactsOutcome(
     IReadOnlyList<Guid> MovedConversationIds,
     IReadOnlyList<Guid> MergedContactIds);
 
+/// <summary>Result of writing the agent-edited name and phone of a contact.</summary>
+/// <param name="Status"><see cref="OpStatus.Ok"/>, <see cref="OpStatus.NotFound"/> (unknown or other-organization id) or <see cref="OpStatus.Conflict"/> (the named contact was merged into another one).</param>
+/// <param name="Contact">The written profile; <see langword="null"/> unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
+public sealed record UpdateContactOutcome(OpStatus Status, ContactProfile? Contact);
+
 /// <summary>
 /// Read and write port for inbox rows, and the contact profile.
 /// Every operation is scoped by <see cref="OrganizationId"/> (fail-closed) and never logs phones.
@@ -55,9 +60,11 @@ public interface IInboxQueryStore
     /// <summary>
     /// Sets the agent-edited name and phone. A <see langword="null"/> <paramref name="displayNameOverride"/> clears the override
     /// (the name reverts to the provider name); a <see langword="null"/> <paramref name="phone"/> clears the phone
-    /// (<c>phone_source = 0</c>), a value sets it with <c>phone_source = 2</c>. Returns the updated surviving profile, or <see langword="null"/>.
+    /// (<c>phone_source = 0</c>), a value sets it with <c>phone_source = 2</c>. Only the named contact is written, never the one it
+    /// was merged into: a merged contact is <see cref="OpStatus.Conflict"/>, decided on the locked row, so also when the merge
+    /// commits while this call waits for it. Nothing is written unless the status is <see cref="OpStatus.Ok"/>.
     /// </summary>
-    Task<ContactProfile?> UpdateContactAsync(
+    Task<UpdateContactOutcome> UpdateContactAsync(
         OrganizationId organizationId,
         Guid contactId,
         string? displayNameOverride,

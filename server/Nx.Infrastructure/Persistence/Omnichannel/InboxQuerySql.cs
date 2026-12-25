@@ -99,7 +99,7 @@ internal static class InboxQuerySql
         internal const string MaxChainHops = "8";
     }
 
-    // Recursive merge-chain walk shared by ResolveContact and GetContactProfile; ends at the closing parenthesis of the chain CTE.
+    // Recursive merge-chain walk of GetContactProfile; ends at the closing parenthesis of the chain CTE.
     private const string ResolveChain = $"""
         WITH RECURSIVE chain AS (
             SELECT c.id, c.merged_into_id, 0 AS depth
@@ -131,9 +131,9 @@ internal static class InboxQuerySql
         SELECT start_id, id FROM chain WHERE merged_into_id IS NULL;
         """;
 
-    internal const string ResolveContact = $"""
-        {ResolveChain}
-        SELECT id FROM chain WHERE merged_into_id IS NULL ORDER BY depth DESC LIMIT 1;
+    // $1 organization, $2 contact id. Says why UpdateContact wrote no row.
+    internal const string IsContactMerged = """
+        SELECT merged_into_id IS NOT NULL FROM omni_contact WHERE organization_id = $1 AND id = $2;
         """;
 
     // $1 organization, $2 contact id (any id on a merge chain)

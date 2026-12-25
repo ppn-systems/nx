@@ -469,6 +469,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.FollowInputs(room);
         if (moved)
         {
+            // Also while editing: the header must not name the customer the conversation had before.
+            _room.ActiveRoomTitle = room.Title;
+            _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
             _ = this.LoadContactAsync(room);
         }
     }
@@ -537,7 +540,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         string nextName = this.EditCustomerNameInput.Trim();
         string nextTitle = nextName.Length > 0 ? nextName : room.Title;
-        string nextPhone = (this.EditCustomerHandleInput ?? string.Empty).Trim();
+        string nextPhone = this.EditCustomerHandleInput.Trim();
         Guid roomId = room.RoomId;
         int pushesBefore = _conversationPushes.GetValueOrDefault(roomId);
         _ = _loadedPhones.Remove(roomId);
@@ -595,6 +598,14 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             _room.ActiveRoomTitle = held.Title;
             _room.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(held.Title);
             this.DetailsCustomerHandle = held.CustomerHandle;
+            if (status == OpStatus.Conflict)
+            {
+                // What was typed was meant for a customer that was merged away: the editor takes what the conversation
+                // holds now, and follows the customer that stays when it arrives later.
+                _filledName = this.EditCustomerNameInput;
+                _filledHandle = this.EditCustomerHandleInput;
+                this.FollowInputs(held);
+            }
         }
 
         this.ListInvalidated?.Invoke();
@@ -676,6 +687,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         return (status, kind) switch
         {
+            (OpStatus.Conflict, OmnichannelErrorKind.Contact) => _loc.OmnichannelErrorContactMerged,
             (OpStatus.Conflict, OmnichannelErrorKind.QuickReply) => _loc.OmnichannelErrorQuickReplyDuplicate,
             (OpStatus.Conflict, OmnichannelErrorKind.Tag) => _loc.OmnichannelErrorTagDuplicate,
             (OpStatus.Invalid, OmnichannelErrorKind.QuickReply) => _loc.OmnichannelErrorQuickReplyInvalid,

@@ -12,6 +12,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
@@ -314,6 +315,33 @@ public sealed class ContactMergeLockOrderIntegrationTests : IAsyncLifetime
         await erasure.ConfigureAwait(true);
         Assert.Equal($"erased:{s_low:D}", await this.ThreadOfAsync(s_low).ConfigureAwait(true));
         Assert.Equal($"erased:{s_high:D}", await this.ThreadOfAsync(s_high).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ContactUpdate_WaitingForAMergeOfTheContact_WritesNothingAndIsAConflict()
+    {
+        Guid source = await this.NewContactAsync().ConfigureAwait(true);
+        Guid target = await this.NewContactAsync().ConfigureAwait(true);
+
+        // A second connection does what a merge does to the row and has not committed: a read still sees it unmerged.
+        using Holder merge = await Holder.BeginAsync(_adminDataSource!).ConfigureAwait(true);
+        await merge.ExecAsync(
+            "UPDATE omni_contact SET merged_into_id = $3 WHERE organization_id = $1 AND id = $2",
+            _organization.Value,
+            source,
+            target).ConfigureAwait(true);
+        Assert.Equal(source, (await _query!.GetContactAsync(_organization, source).ConfigureAwait(true))!.Id);
+
+        Task<UpdateContactOutcome> update = Task.Run(() => _query.UpdateContactAsync(_organization, source, "Typed", "0900000001", s_now));
+        await this.WaitForBlockedAsync(1).ConfigureAwait(true);
+        await merge.CommitAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Conflict, (await update.ConfigureAwait(true)).Status);
+        foreach (Guid contact in (Guid[])[source, target])
+        {
+            ContactProfile stored = (await _query.GetContactAsync(_organization, contact).ConfigureAwait(true))!;
+            Assert.Equal((target, "C", string.Empty), (stored.Id, stored.DisplayName, stored.Phone));
+        }
     }
 
     [Fact]

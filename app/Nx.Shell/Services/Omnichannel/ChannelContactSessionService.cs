@@ -74,6 +74,10 @@ internal sealed class ChannelContactSessionService
                     },
                 ct).ConfigureAwait(false);
         }
+        else if (status == OpStatus.Conflict)
+        {
+            await this.FollowMergeAsync(contactId, ct).ConfigureAwait(false);
+        }
 
         return status;
     }
@@ -120,20 +124,56 @@ internal sealed class ChannelContactSessionService
                 continue;
             }
 
-            if (_rooms.Update(
-                pair.Key,
-                r => r with
-                {
-                    Title = string.IsNullOrWhiteSpace(contact.DisplayName) ? r.Title : contact.DisplayName,
-                    ContactName = contact.DisplayName,
-                    CustomerHandle = contact.Phone,
-                }) is not { } updated)
-            {
-                continue;
-            }
-
-            _ = _rooms.PersistAsync(updated);
-            _rooms.RaiseRoomChanged(updated);
+            this.ApplyContact(pair.Key, contact.ContactId, contact);
         }
+    }
+
+    // The server refused the save because the customer was merged: reading it leads to the customer that stays, which
+    // every conversation of the merged one now belongs to. A read that fails changes nothing; the push still comes.
+    private async Task FollowMergeAsync(Guid mergedId, CancellationToken ct)
+    {
+        GetChannelContactOutcome outcome = await SocketCallGuard.OutcomeAsync(
+            () => _socket.GetChannelContactAsync(mergedId, ct),
+            new GetChannelContactOutcome(OpStatus.Fault, null)).ConfigureAwait(false);
+        if (!outcome.IsOk || outcome.Contact is not { } stays)
+        {
+            return;
+        }
+
+        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _rooms.Entries)
+        {
+            if (pair.Value.ChannelContactId == mergedId)
+            {
+                this.ApplyContact(pair.Key, mergedId, stays);
+            }
+        }
+    }
+
+    // Another thread may move the room to another contact at any time, so the contact it names is checked in the write.
+    private void ApplyContact(Guid roomId, Guid heldContact, ChannelContactSnapshot contact)
+    {
+        bool applied = false;
+        ConversationRoomItem? updated = _rooms.Update(
+            roomId,
+            r =>
+            {
+                applied = r.ChannelContactId == heldContact;
+                return !applied
+                    ? r
+                    : r with
+                    {
+                        ChannelContactId = contact.ContactId,
+                        Title = string.IsNullOrWhiteSpace(contact.DisplayName) ? r.Title : contact.DisplayName,
+                        ContactName = contact.DisplayName,
+                        CustomerHandle = contact.Phone,
+                    };
+            });
+        if (!applied || updated is null)
+        {
+            return;
+        }
+
+        _ = _rooms.PersistAsync(updated);
+        _rooms.RaiseRoomChanged(updated);
     }
 }

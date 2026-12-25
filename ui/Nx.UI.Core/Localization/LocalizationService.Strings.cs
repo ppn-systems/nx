@@ -1570,6 +1570,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized omnichannel string <c>OmnichannelErrorContactNotFound</c>.</summary>
     public string OmnichannelErrorContactNotFound => this.Get(nameof(this.OmnichannelErrorContactNotFound));
 
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorContactMerged</c>.</summary>
+    public string OmnichannelErrorContactMerged => this.Get(nameof(this.OmnichannelErrorContactMerged));
+
     /// <summary>Localized omnichannel string <c>OmnichannelQuickReplySharedToggle</c>.</summary>
     public string OmnichannelQuickReplySharedToggle => this.Get(nameof(this.OmnichannelQuickReplySharedToggle));
 

@@ -119,6 +119,41 @@ public sealed class InboxServiceTests
         Assert.Equal(survivor, result.Contact!.Id);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task UpdateContact_OfAMergedContact_IsAConflictAndWritesNothing_TheSurvivorStillSaves(int merges)
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid survivor) = this.Seed([]);
+        Guid named = Guid.CreateVersion7();
+        Guid between = merges == 1 ? survivor : Guid.CreateVersion7();
+        _inbox.SeedMerge(s_organization, named, between);
+        if (between != survivor)
+        {
+            _inbox.SeedMerge(s_organization, between, survivor);
+        }
+
+        Assert.Equal(OpStatus.Conflict, await service.UpdateContactAsync(AdminCtx, named, "Typed", "0912345678").ConfigureAwait(true));
+
+        Assert.Equal("Khách Zalo", _inbox.Peek(s_organization, survivor)!.DisplayName);
+        Assert.Empty(_realtime.ContactChanges);
+        Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, survivor, "Chị Lan", "").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task UpdateContact_OfAMergedContact_WithoutSightOfTheSurvivor_IsNotFound()
+    {
+        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        (_, Guid survivor) = this.Seed([s_a1.Value]);
+        Guid stale = Guid.CreateVersion7();
+        _inbox.SeedMerge(s_organization, stale, survivor);
+        await this.RestrictToAssigneesAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, await service.UpdateContactAsync(AgentCtx(s_a2), stale, "Typed", "").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, await service.UpdateContactAsync(AgentCtx(s_a1), stale, "Typed", "").ConfigureAwait(true));
+    }
+
     [Fact]
     public async Task UpdateContact_ValidatesNameAndPhone_NormalizesPhone_AndEmptyStringsClear()
     {

@@ -27,6 +27,8 @@ public interface IInboxService
 
     /// <summary>
     /// Sets the agent-edited name and phone (<c>omnichannel.conversation.handle</c> plus visibility). An empty string clears.
+    /// A contact that was merged into another one is <see cref="OpStatus.Conflict"/> and nothing is written; a caller who may not
+    /// see the customer gets <see cref="OpStatus.NotFound"/> and learns nothing of a merge.
     /// </summary>
     Task<OpStatus> UpdateContactAsync(RequestContext context, Guid contactId, string displayName, string phone, CancellationToken ct = default);
 

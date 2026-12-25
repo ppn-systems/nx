@@ -189,7 +189,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     }
 
     /// <inheritdoc />
-    public async Task<ContactProfile?> UpdateContactAsync(
+    public async Task<UpdateContactOutcome> UpdateContactAsync(
         OrganizationId organizationId,
         Guid contactId,
         string? displayNameOverride,
@@ -197,10 +197,18 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         DateTimeOffset now,
         CancellationToken ct = default)
     {
+        lock (_gate)
+        {
+            if (_merged.ContainsKey((organizationId, contactId)))
+            {
+                return new UpdateContactOutcome(OpStatus.Conflict, null);
+            }
+        }
+
         ContactProfile? current = await this.GetContactAsync(organizationId, contactId, ct).ConfigureAwait(false);
         if (current is null)
         {
-            return null;
+            return new UpdateContactOutcome(OpStatus.NotFound, null);
         }
 
         ContactProfile updated = current with
@@ -216,7 +224,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         }
 
         _conversations.SetContactNameOverride(organizationId, current.Id, displayNameOverride);
-        return updated;
+        return new UpdateContactOutcome(OpStatus.Ok, updated);
     }
 
     /// <inheritdoc />

@@ -81,10 +81,15 @@ public sealed class InboxContactMergeChainIntegrationTests : IAsyncLifetime
         Assert.Equal(ids[8], profile.Id);
         Assert.Equal("root", profile.DisplayName);
 
-        ContactProfile? updated = await _query.UpdateContactAsync(organization, ids[0], "renamed", null, s_now).ConfigureAwait(true);
-        Assert.NotNull(updated);
-        Assert.Equal(ids[8], updated.Id);
-        Assert.Equal("renamed", updated.DisplayName);
+        foreach (Guid merged in (Guid[])[ids[0], ids[7]])
+        {
+            UpdateContactOutcome refused = await _query.UpdateContactAsync(organization, merged, "renamed", null, s_now).ConfigureAwait(true);
+            Assert.Equal((OpStatus.Conflict, null), (refused.Status, refused.Contact));
+        }
+
+        Assert.Equal("root", await this.DisplayNameAsync(organization, ids[8]).ConfigureAwait(true));
+        UpdateContactOutcome updated = await _query.UpdateContactAsync(organization, ids[8], "renamed", null, s_now).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, updated.Status);
         Assert.Equal("renamed", await this.DisplayNameAsync(organization, ids[8]).ConfigureAwait(true));
     }
 
@@ -95,7 +100,7 @@ public sealed class InboxContactMergeChainIntegrationTests : IAsyncLifetime
         Guid[] ids = await this.ChainAsync(organization, 9).ConfigureAwait(true);
 
         Assert.Null(await _query!.GetContactAsync(organization, ids[0]).ConfigureAwait(true));
-        Assert.Null(await _query.UpdateContactAsync(organization, ids[0], "renamed", null, s_now).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, (await _query.UpdateContactAsync(organization, ids[0], "renamed", null, s_now).ConfigureAwait(true)).Status);
 
         for (int i = 0; i < 9; i++)
         {
@@ -138,7 +143,9 @@ public sealed class InboxContactMergeChainIntegrationTests : IAsyncLifetime
         await this.InsertContactAsync(organizationA, local, "local", foreign).ConfigureAwait(true);
 
         Assert.Null(await _query!.GetContactAsync(organizationA, local).ConfigureAwait(true));
-        Assert.Null(await _query.UpdateContactAsync(organizationA, local, "pwn", null, s_now).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Conflict, (await _query.UpdateContactAsync(organizationA, local, "pwn", null, s_now).ConfigureAwait(true)).Status);
+        // Another organization learns nothing of the merge: the contact does not exist for it.
+        Assert.Equal(OpStatus.NotFound, (await _query.UpdateContactAsync(organizationB, local, "pwn", null, s_now).ConfigureAwait(true)).Status);
         Assert.Equal("FOREIGN", await this.DisplayNameAsync(organizationB, foreign).ConfigureAwait(true));
         Assert.Equal("local", await this.DisplayNameAsync(organizationA, local).ConfigureAwait(true));
 

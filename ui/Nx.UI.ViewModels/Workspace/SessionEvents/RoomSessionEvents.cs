@@ -72,6 +72,11 @@ internal sealed class RoomSessionEvents : IDisposable
             history.HistoryRemoved += this.OnSessionHistoryRemoved;
         }
 
+        if (session is ISessionConnectionWorkspaceSession connection)
+        {
+            connection.ConnectionStateChanged += this.OnSessionConnectionStateChanged;
+        }
+
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         // Made after the mute coordinator, so preferences are already merged when the rooms are applied.
@@ -88,6 +93,11 @@ internal sealed class RoomSessionEvents : IDisposable
         if (_session is IRoomMembersWorkspaceSession memberships)
         {
             memberships.RoomMembersChanged -= this.OnSessionRoomMembersChanged;
+        }
+
+        if (_session is ISessionConnectionWorkspaceSession connection)
+        {
+            connection.ConnectionStateChanged -= this.OnSessionConnectionStateChanged;
         }
 
         _session.MessageReceived -= this.OnSessionMessageReceived;
@@ -126,6 +136,11 @@ internal sealed class RoomSessionEvents : IDisposable
                 _ = _room.Board.ReloadStoredAsync(message.RoomId);
             }
 
+            if (message.IsFromCustomer)
+            {
+                _room.GroupParticipants.NoteSender(message.RoomId, message.SenderId);
+            }
+
             // A room event says that somebody else changed who is in the room or who leads it.
             if (message.IsSystem)
             {
@@ -139,6 +154,16 @@ internal sealed class RoomSessionEvents : IDisposable
             if (!_disposed)
             {
                 _members.Request(roomId);
+            }
+        });
+
+    // What was pushed while the connection was away is lost, also a new member of the open group.
+    private void OnSessionConnectionStateChanged(WorkspaceConnectionState state)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed && state == WorkspaceConnectionState.Connected)
+            {
+                _room.GroupParticipants.ReadAgain();
             }
         });
 

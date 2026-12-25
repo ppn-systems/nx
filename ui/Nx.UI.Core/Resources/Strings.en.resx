@@ -1986,6 +1986,9 @@
   <data name="OmnichannelErrorContactNotFound" xml:space="preserve">
     <value>This customer is no longer available.</value>
   </data>
+  <data name="OmnichannelErrorContactMerged" xml:space="preserve">
+    <value>This customer was just merged into another one. Your change wasn't saved.</value>
+  </data>
   <data name="OmnichannelQuickReplySharedToggle" xml:space="preserve">
     <value>Share with the organization</value>
   </data>
