@@ -300,7 +300,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.GroupParticipants.SetConversation(Guid.Empty, false);
         this.Relationship.Refresh();
         this.NotifySharingBlockedChanged();
-        this.RoomActions.RefreshDangerRights();
     }
 
     /// <summary>Redraws what a push changed about the open room, keeping the drawer page the member is on.</summary>
