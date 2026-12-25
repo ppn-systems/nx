@@ -444,7 +444,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
             AssertColumn(lines, "member-offline", static text => 0);
             AssertColumn(lines, "member-unreplied-label", static text => 0);
             // The numbers are set to the right: they end together, and so does a line without one.
-            AssertColumn(lines, "member-unreplied", static text => text.Bounds.Width);
+            AssertColumn(lines, "member-unreplied", static text => text.DesiredSize.Width);
             foreach (Grid line in lines)
             {
                 TextBlock name = line.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Classes.Contains("member-name") && t.IsVisible);
