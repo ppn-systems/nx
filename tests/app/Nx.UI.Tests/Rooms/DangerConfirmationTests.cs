@@ -562,6 +562,21 @@ public sealed class DangerConfirmationTests
         Assert.Equal(["row 6", "unsent"], scene.Bodies);
     }
 
+    // With nothing left, a late copy has no newer row to stand beside, so nothing but the clear turns it away.
+    [Fact]
+    public async Task ALateCopyOfAClearedMessage_StaysAway_WhenNothingIsLeft()
+    {
+        ChatMessageItem old = Message(4);
+        Scene scene = await OpenAsync(arrange: session => Serve(session, s_room, old, Message(5))).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        scene.Vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
+        await scene.ConfirmAsync().ConfigureAwait(true);
+
+        scene.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(old with { ModSeq = 9 });
+
+        Assert.Empty(scene.Bodies);
+    }
+
     [Fact]
     public async Task APageAskedForBeforeTheClear_BringsNothingClearedBack()
     {

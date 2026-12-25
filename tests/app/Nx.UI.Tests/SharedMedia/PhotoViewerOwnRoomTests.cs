@@ -386,6 +386,25 @@ public sealed class PhotoViewerOwnRoomTests
         Assert.Empty(scene.Copied);
     }
 
+    // The viewer can stand in its own window over rows that are held no longer: the clear still takes its photos.
+    [SingleThreadFact]
+    public async Task ClearedHistory_ClosesTheViewer_ThoughTheRoomHoldsNoRowsAnyMore()
+    {
+        Scene scene = new();
+        WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
+        await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
+        // A catch-up of a room that is not on screen drops its rows.
+        scene.Session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_room);
+        Assert.True(Viewer(vm).IsOpen);
+
+        await vm.Room.RoomActions.Confirmation.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.False(Viewer(vm).IsOpen);
+    }
+
     [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
