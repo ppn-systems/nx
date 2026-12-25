@@ -38,13 +38,15 @@ public sealed record MediaRehostRequest(
 /// <param name="ContentType">The sniffed content type.</param>
 /// <param name="SizeBytes">The stored size.</param>
 /// <param name="FileName">The stored file name.</param>
+/// <param name="IsStorageFailure">Whether the download worked and the bucket write or the record failed.</param>
 public sealed record MediaRehostResult(
     MediaDownloadFailure Failure,
     bool IsTransient,
     Guid ObjectId = default,
     string ContentType = "",
     long SizeBytes = 0,
-    string FileName = "")
+    string FileName = "",
+    bool IsStorageFailure = false)
 {
     /// <summary>Gets whether the object was stored.</summary>
     public bool IsSuccess => this.Failure == MediaDownloadFailure.None;
@@ -117,7 +119,7 @@ public sealed class MediaRehoster
         StorageObjectRecord record = StorageDomainPolicy.NewCommittedOmniMedia(
             request.OrganizationId, objectId, fileName, contentType, download.Bytes.Length, width, height, _time.GetUtcNow());
         MediaRehostResult stored = new(MediaDownloadFailure.None, IsTransient: false, objectId.Value, contentType, download.Bytes.Length, fileName);
-        MediaRehostResult failed = new(MediaDownloadFailure.Transport, IsTransient: true);
+        MediaRehostResult failed = new(MediaDownloadFailure.Transport, IsTransient: true, IsStorageFailure: true);
         try
         {
             await _blobs.PutAsync(record.ObjectKey, download.Bytes, contentType, ct).ConfigureAwait(false);

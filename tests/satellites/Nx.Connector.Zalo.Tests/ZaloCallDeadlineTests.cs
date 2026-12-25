@@ -196,7 +196,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
 
         Task<string> first = refresher.ProcessAsync(job, CancellationToken.None);
         await this.TimeOutAsync(first).ConfigureAwait(true);
-        Assert.Equal("failed", await first.ConfigureAwait(true));
+        Assert.Equal("failed (provider)", await first.ConfigureAwait(true));
 
         _time.Advance(TimeSpan.FromDays(8));
         Assert.True(refresher.Enqueue(_organization, _account, "peer-1", job.Session!));

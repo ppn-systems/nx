@@ -1003,6 +1003,7 @@ public sealed class InMemoryOmnichannelStore :
                 return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Prepended, false, input.Kind, input.IsSelf));
             }
 
+            string previousName = _contactNames.GetValueOrDefault((organizationId, conversation.ContactId), string.Empty);
             if (input.Kind == ChannelConversationKind.Group && hasName)
             {
                 _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
@@ -1028,7 +1029,8 @@ public sealed class InMemoryOmnichannelStore :
                 LastInboundAt = input.IsSelf ? conversation.LastInboundAt : input.SentAt,
                 WaitingSince = input.IsSelf ? null : conversation.WaitingSince ?? input.SentAt,
             };
-            bool contactChanged = false;
+            bool contactChanged = seq > 1
+                && !string.Equals(previousName, _contactNames.GetValueOrDefault((organizationId, conversation.ContactId), string.Empty), StringComparison.Ordinal);
             if (input.Kind == ChannelConversationKind.Direct && !input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
             {
                 (OrganizationId, Guid) key = (organizationId, conversation.ContactId);
@@ -1348,6 +1350,9 @@ public sealed class InMemoryOmnichannelStore :
         => throw new NotSupportedException("Connector-only operation.");
 
     public Task<bool> SetContactAvatarAsync(OrganizationId organizationId, Guid contactId, Guid objectId, string sourceHash, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<bool> SetContactProfileNameAsync(OrganizationId organizationId, Guid contactId, string displayName, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
     public Task<OutboundAttachment?> GetOutboundAttachmentAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)

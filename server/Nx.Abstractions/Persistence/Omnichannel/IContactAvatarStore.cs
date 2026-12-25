@@ -10,7 +10,8 @@ using Nx.Domain.Omnichannel;
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
 /// <summary>
-/// Persistence port for the re-hosted avatar of an omnichannel contact.
+/// Persistence port for what a connector learns from a provider profile: the re-hosted avatar of an omnichannel contact and, for a
+/// contact without one, its name. Every write announces the contact to the host when it commits.
 /// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
 /// </summary>
 public interface IContactAvatarStore
@@ -24,12 +25,24 @@ public interface IContactAvatarStore
 
     /// <summary>
     /// Points a contact at its re-hosted avatar object and records the provider avatar hash. The replaced object is queued for
-    /// deletion in the same transaction when no contact and no message references it.
+    /// deletion in the same transaction when no contact and no message references it. Returns <see langword="false"/> for an erased
+    /// contact, and the refused object is then queued for deletion instead.
     /// </summary>
     Task<bool> SetContactAvatarAsync(
         OrganizationId organizationId,
         Guid contactId,
         Guid objectId,
         string sourceHash,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Gives a contact the name of its provider profile, only while its name is empty or the thread id of one of its identities.
+    /// A name an agent set or one the customer's messages gave stays, and so does an erased or merged contact. Returns whether the
+    /// name changed.
+    /// </summary>
+    Task<bool> SetContactProfileNameAsync(
+        OrganizationId organizationId,
+        Guid contactId,
+        string displayName,
         CancellationToken ct = default);
 }

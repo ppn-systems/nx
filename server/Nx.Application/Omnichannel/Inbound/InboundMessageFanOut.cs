@@ -205,7 +205,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         }
     }
 
-    // Published once, after commit and after the message publish, only when this call changed the detected phone.
+    // Published once, after commit and after the message publish, only when this call changed the detected phone or the name.
     // Neither the phone nor any name reaches a log line.
     [SuppressMessage(
         "Design",

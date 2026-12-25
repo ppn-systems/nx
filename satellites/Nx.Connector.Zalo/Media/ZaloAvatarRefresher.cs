@@ -16,6 +16,7 @@ using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Http;
 using Nx.Satellites.Media;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
@@ -23,14 +24,19 @@ using Zalo.Net.Contracts;
 namespace Nx.Connector.Zalo.Media;
 
 /// <summary>
-/// Keeps contact avatars re-hosted. On first sight of a contact and then at most every 7 days it reads the provider profile, hashes the
-/// avatar URL path and re-downloads only when the hash changed. Work runs on a bounded channel (capacity 64) off the message path.
+/// Keeps contact avatars re-hosted. On first sight of a contact and then at most every 7 days it reads the provider profile, hands its
+/// name to a contact that has none yet, hashes the avatar URL path and re-downloads only when the hash changed. A failed check may be
+/// repeated sooner, when the contact's next message asks for it. Work runs on a bounded channel (capacity 64) off the message path.
 /// </summary>
 internal sealed class ZaloAvatarRefresher
 {
     public const int QueueCapacity = 64;
 
+    private const string FailedStorage = "failed (storage)";
+
     private static readonly TimeSpan s_recheck = TimeSpan.FromDays(7);
+    // After a failed check: how long until the next one may run, by the number of failures in a row.
+    private static readonly TimeSpan[] s_failureDelays = [TimeSpan.FromMinutes(10), TimeSpan.FromHours(1), TimeSpan.FromHours(6), TimeSpan.FromHours(24)];
     private static readonly TimeSpan[] s_contactRetryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)];
 
     private readonly IContactAvatarStore _avatars;
@@ -66,12 +72,12 @@ internal sealed class ZaloAvatarRefresher
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(path)));
     }
 
-    /// <summary>Queues a check unless the contact was checked within 7 days; never blocks and drops when the queue is full.</summary>
+    /// <summary>Queues a check unless the contact's last one is too recent; never blocks and drops when the queue is full.</summary>
     public bool Enqueue(OrganizationId organizationId, Guid channelAccountId, string providerUserId, ZaloSession session)
     {
         ArgumentException.ThrowIfNullOrEmpty(providerUserId);
         ArgumentNullException.ThrowIfNull(session);
-        if (_checked.TryGetValue((channelAccountId, providerUserId), out CheckStamp? last) && _time.GetUtcNow() - last.At < s_recheck)
+        if (!this.IsDue((channelAccountId, providerUserId), sourceHash: null))
         {
             return false;
         }
@@ -81,7 +87,7 @@ internal sealed class ZaloAvatarRefresher
 
     /// <summary>
     /// Queues a group picture check from the cached group list (no provider call). Returns <see langword="false"/> for a blank URL, when the
-    /// same picture was checked within 7 days, or when the queue is full; a changed URL path bypasses the 7-day gate.
+    /// same picture was checked too recently, or when the queue is full; a changed URL path bypasses the wait.
     /// </summary>
     public bool EnqueueGroup(OrganizationId organizationId, Guid channelAccountId, string groupThreadId, string avatarUrl)
     {
@@ -92,9 +98,7 @@ internal sealed class ZaloAvatarRefresher
         }
 
         string identityKey = GroupIdentityKey.For(groupThreadId);
-        if (_checked.TryGetValue((channelAccountId, identityKey), out CheckStamp? last)
-            && _time.GetUtcNow() - last.At < s_recheck
-            && string.Equals(last.SourceHash, HashSource(avatarUrl), StringComparison.Ordinal))
+        if (!this.IsDue((channelAccountId, identityKey), HashSource(avatarUrl)))
         {
             return false;
         }
@@ -128,6 +132,15 @@ internal sealed class ZaloAvatarRefresher
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "An avatar failure must never stop the worker or the message path.")]
     internal async Task<string> ProcessAsync(AvatarJob job, CancellationToken ct)
     {
+        (Guid, string) key = (job.ChannelAccountId, job.IdentityKey);
+        string? knownHash = job.KnownAvatarUrl is { Length: > 0 } known ? HashSource(known) : null;
+
+        // Several messages can queue the same contact before its first check ran; only one of them reaches the provider.
+        if (!this.IsDue(key, knownHash))
+        {
+            return "skipped";
+        }
+
         string outcome;
         try
         {
@@ -135,17 +148,18 @@ internal sealed class ZaloAvatarRefresher
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            // One loop serves every account, so only shutdown may leave it: a database outage, a bad provider answer or an inner timeout
-            // fails this check alone. Only the type is logged, because the text can carry a URL or personal data.
+            // One loop serves every account, so only shutdown may leave it: a database outage or an inner timeout fails this check
+            // alone. Only the type is logged, because the text can carry a URL or personal data.
             _logger.AvatarStoreFailed(job.ChannelAccountId, ErrorDescription.Of(ex));
-            outcome = "failed";
+            outcome = FailedStorage;
         }
 
         if (outcome != "retry")
         {
-            _checked[(job.ChannelAccountId, job.IdentityKey)] = new CheckStamp(
-                _time.GetUtcNow(),
-                job.KnownAvatarUrl is { Length: > 0 } known ? HashSource(known) : null);
+            int failures = !outcome.StartsWith("failed", StringComparison.Ordinal) ? 0
+                : _checked.TryGetValue(key, out CheckStamp? last) ? last.Failures + 1
+                : 1;
+            _checked[key] = new CheckStamp(_time.GetUtcNow(), knownHash, failures);
         }
         else
         {
@@ -156,6 +170,24 @@ internal sealed class ZaloAvatarRefresher
         return outcome;
     }
 
+    private bool IsDue((Guid ChannelAccountId, string IdentityKey) key, string? sourceHash)
+    {
+        if (!_checked.TryGetValue(key, out CheckStamp? last))
+        {
+            return true;
+        }
+
+        // A group's picture that changed since the last check is due at once.
+        if (sourceHash is not null && !string.Equals(last.SourceHash, sourceHash, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        TimeSpan wait = last.Failures == 0 ? s_recheck : s_failureDelays[Math.Min(last.Failures, s_failureDelays.Length) - 1];
+        return _time.GetUtcNow() - last.At >= wait;
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever the provider throws fails this check alone.")]
     private async Task<string> CheckAsync(AvatarJob job, CancellationToken ct)
     {
         ContactAvatarState? state = await _avatars
@@ -170,11 +202,29 @@ internal sealed class ZaloAvatarRefresher
         string? avatarUrl = job.KnownAvatarUrl;
         if (string.IsNullOrWhiteSpace(avatarUrl))
         {
-            ZaloUserProfile profile = await ProviderCall.ReadAsync(
-                _callTimeout,
-                _time,
-                call => _api.GetUserProfileAsync(job.Session!, job.IdentityKey, call),
-                ct).ConfigureAwait(false);
+            ZaloUserProfile profile;
+            try
+            {
+                profile = await ProviderCall.ReadAsync(
+                    _callTimeout,
+                    _time,
+                    call => _api.GetUserProfileAsync(job.Session!, job.IdentityKey, call),
+                    ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                _logger.AvatarStoreFailed(job.ChannelAccountId, ErrorDescription.Of(ex));
+                return "failed (provider)";
+            }
+
+            // The store replaces only a name that is still the thread id, or empty.
+            if (!string.IsNullOrWhiteSpace(profile.DisplayName))
+            {
+                _ = await _avatars
+                    .SetContactProfileNameAsync(job.OrganizationId, state.ContactId, profile.DisplayName.Trim(), ct)
+                    .ConfigureAwait(false);
+            }
+
             avatarUrl = profile.AvatarUrl;
         }
 
@@ -192,15 +242,30 @@ internal sealed class ZaloAvatarRefresher
         MediaRehostResult media = await _rehoster.RehostAvatarAsync(job.OrganizationId, avatarUrl, ct).ConfigureAwait(false);
         if (!media.IsSuccess)
         {
-            return "failed";
+            return FailureOutcome(media);
         }
 
         return await _avatars
             .SetContactAvatarAsync(job.OrganizationId, state.ContactId, media.ObjectId, hash, ct)
             .ConfigureAwait(false)
             ? "updated"
-            : "failed";
+            : FailedStorage;
     }
+
+    // A closed set of causes: never a URL, a name or a provider id.
+    private static string FailureOutcome(MediaRehostResult media)
+        => media.IsStorageFailure
+            ? FailedStorage
+            : media.Failure switch
+            {
+                MediaDownloadFailure.InvalidUrl or MediaDownloadFailure.SchemeNotAllowed
+                    or MediaDownloadFailure.HostNotAllowed or MediaDownloadFailure.PrivateAddress => "failed (host refused)",
+                MediaDownloadFailure.TooLarge => "failed (too large)",
+                MediaDownloadFailure.TypeMismatch or MediaDownloadFailure.UnsupportedType => "failed (type refused)",
+                MediaDownloadFailure.None or MediaDownloadFailure.HttpStatus or MediaDownloadFailure.TooManyRedirects
+                    or MediaDownloadFailure.Timeout or MediaDownloadFailure.Transport or MediaDownloadFailure.EmptyBody => "failed (download)",
+                _ => "failed (download)",
+            };
 
     private void ScheduleRetry(AvatarJob job)
     {
@@ -213,7 +278,7 @@ internal sealed class ZaloAvatarRefresher
         });
     }
 
-    private sealed record CheckStamp(DateTimeOffset At, string? SourceHash);
+    private sealed record CheckStamp(DateTimeOffset At, string? SourceHash, int Failures);
 
     internal sealed record AvatarJob(OrganizationId OrganizationId, Guid ChannelAccountId, string IdentityKey, string? KnownAvatarUrl, ZaloSession? Session, int Attempt)
     {

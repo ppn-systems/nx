@@ -115,7 +115,7 @@ public sealed class ZaloFailureLogTests
             .ProcessAsync(ZaloAvatarRefresher.AvatarJob.ForContact(_organization, _account, "u-1", TestData.Session(TestData.Material())), default)
             .ConfigureAwait(true);
 
-        Assert.Equal("failed", outcome);
+        Assert.Equal("failed (provider)", outcome);
         string line = Assert.Single(_logger.Lines, l => l.Contains("(HttpRequestException)", StringComparison.Ordinal));
         Assert.DoesNotContain(Sentinel, line, StringComparison.Ordinal);
     }

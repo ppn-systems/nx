@@ -190,7 +190,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                     Add(title, contactId);
                     Add(title, input.DisplayName);
                     Add(title, now);
-                    _ = await title.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    contactChanged = await title.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0 && seq > 1;
                 }
 
                 if (input.GroupMemberCount > 0)
@@ -221,7 +221,8 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                     Add(providerName, contactId);
                     Add(providerName, input.DisplayName);
                     Add(providerName, now);
-                    _ = await providerName.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    // A new conversation is published with its contact, so only a later change of the name is announced.
+                    contactChanged = await providerName.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0 && seq > 1;
                 }
 
                 // Customer text only (never is_self: that would store the shop's own hotline); the number is never logged.
@@ -232,7 +233,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                     Add(phone, contactId);
                     Add(phone, detectedPhone);
                     Add(phone, now);
-                    contactChanged = await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+                    contactChanged |= await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
                 }
             }
 
