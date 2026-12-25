@@ -26,7 +26,14 @@ public sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
         _bucket = settings.Bucket;
         _sse = string.IsNullOrEmpty(settings.ServerSideEncryption) ? null : ServerSideEncryptionMethod.FindValue(settings.ServerSideEncryption);
 
-        AmazonS3Config config = new() { ForcePathStyle = settings.ForcePathStyle, AuthenticationRegion = settings.Region };
+        // By default the SDK adds a checksum to an upload and asks for one on a download, which not every S3-compatible bucket has.
+        AmazonS3Config config = new()
+        {
+            ForcePathStyle = settings.ForcePathStyle,
+            AuthenticationRegion = settings.Region,
+            RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+            ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
+        };
         if (!string.IsNullOrEmpty(settings.Endpoint))
         {
             config.ServiceURL = settings.Endpoint;
@@ -45,6 +52,7 @@ public sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
         ArgumentException.ThrowIfNullOrEmpty(key);
         ArgumentNullException.ThrowIfNull(bytes);
 
+        // One plain body whose SHA-256 is signed: Cloudflare R2 refuses the SDK's chunked, streaming signature.
         using MemoryStream body = new(bytes, writable: false);
         PutObjectRequest request = new()
         {
@@ -53,7 +61,7 @@ public sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
             InputStream = body,
             ContentType = contentType,
             AutoCloseStream = false,
-            DisablePayloadSigning = false,
+            UseChunkEncoding = false,
         };
         if (_sse is { } method)
         {
