@@ -146,6 +146,7 @@
 0x20AA Nx.Contracts.Chat.Administration.C2S.SetRoomClosed | 0:RoomId:Guid | 1:IsClosed:Boolean
 0x20AC Nx.Contracts.Chat.Rooms.C2S.ListPublicChannels | 0:Query:String | 1:AfterRoomId:Guid | 2:Limit:Int32
 0x20AD Nx.Contracts.Chat.Rooms.S2C.ListPublicChannelsReply | 0:Status:OpStatus | 1:Channels:PublicChannelWire[] | 2:HasMore:Boolean
+0x20AE Nx.Contracts.Chat.Messages.C2S.ClearRoomHistoryForEveryone | 0:RoomId:Guid | 1:UpToRoomSeq:Int64
 0x20B2 Nx.Contracts.Chat.Polls.C2S.CreatePoll | 0:RoomId:Guid | 1:ClientMessageId:Guid | 2:Question:String | 3:Options:String[] | 4:Multiple:Boolean | 5:Anonymous:Boolean | 6:ClosesAtUnixMs:Int64
 0x20B3 Nx.Contracts.Chat.Polls.S2C.CreatePollReply | 0:Status:OpStatus | 1:Messages:MessageWire[]
 0x20B4 Nx.Contracts.Chat.Polls.C2S.VotePoll | 0:RoomId:Guid | 1:MessageId:Guid | 2:OptionMask:Int32

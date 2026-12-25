@@ -397,7 +397,7 @@ public sealed class RetentionPurgeService
                 async () =>
                 {
                     TombstoneBatchResult result = await _retention
-                        .TombstoneClearedMessagesAsync(organizationId, room.RoomId, room.PurgedBelowSeq, room.MinClearedBeforeSeq, now, _batchSize, ct)
+                        .TombstoneClearedMessagesAsync(organizationId, room.RoomId, room.PurgedBelowSeq, room.ErasableUpToSeq, now, _batchSize, ct)
                         .ConfigureAwait(false);
                     counts.Tombstoned += result.MessagesTombstoned;
                     counts.Queued += result.ObjectsQueued;
@@ -407,9 +407,9 @@ public sealed class RetentionPurgeService
             budget -= batches;
             if (drained)
             {
-                // Everything up to the minimum member watermark is now cleared; a full batch leaves the watermark alone so the
+                // Everything up to the erasable position is now cleared; a full batch leaves the watermark alone so the
                 // next pass continues (tombstoned rows no longer match, so nothing is skipped or repeated).
-                await _retention.AdvanceRoomPurgeWatermarkAsync(organizationId, room.RoomId, room.MinClearedBeforeSeq, ct).ConfigureAwait(false);
+                await _retention.AdvanceRoomPurgeWatermarkAsync(organizationId, room.RoomId, room.ErasableUpToSeq, ct).ConfigureAwait(false);
             }
         }
     }

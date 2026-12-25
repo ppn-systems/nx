@@ -8,6 +8,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Chat.Rooms.S2C;
@@ -185,6 +186,26 @@ public sealed class ChatModerationHandlers
             _registry,
             (_moderation, roomId, isBlocked),
             static (rc, state, ct) => state._moderation.SetRoomSharingBlockedAsync(rc, state.roomId, state.isBlocked, ct));
+    }
+
+    /// <summary>Opcode <c>0x20AE</c>. Clears a group's history for every member up to a sequence.</summary>
+    [PacketOpcode(ChatOpCode.ClearRoomHistoryForEveryone)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(5, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleClearRoomHistoryForEveryoneAsync(IPacketContext<ClearRoomHistoryForEveryone> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        RoomId roomId = new(context.Packet.RoomId);
+        long upToSeq = context.Packet.UpToRoomSeq;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_moderation, roomId, upToSeq),
+            static (rc, state, ct) => state._moderation.ClearHistoryForEveryoneAsync(rc, state.roomId, state.upToSeq, ct));
     }
 
     /// <summary>Opcode <c>0x204A</c>. Deletes/archives a group or channel.</summary>

@@ -1272,6 +1272,10 @@
   <data name="Error_PasswordTooShort" xml:space="preserve"><value>Mật khẩu cần có ít nhất {0} ký tự.</value></data>
   <data name="Audit_Name_74" xml:space="preserve"><value>Đổi quy tắc đăng nhập</value></data>
   <data name="Audit_Sentence_74" xml:space="preserve"><value>đã đổi quy tắc đăng nhập của tổ chức</value></data>
+  <data name="Audit_Name_75" xml:space="preserve"><value>Xóa lịch sử nhóm chat cho mọi người</value></data>
+  <data name="Audit_Sentence_75" xml:space="preserve"><value>đã xóa lịch sử một nhóm chat cho mọi người</value></data>
+  <data name="Audit_Name_76" xml:space="preserve"><value>Giải tán nhóm chat</value></data>
+  <data name="Audit_Sentence_76" xml:space="preserve"><value>đã giải tán một nhóm chat</value></data>
   <data name="Audit_Detail_reason" xml:space="preserve"><value>Lý do</value></data>
   <data name="Audit_SessionReason_8" xml:space="preserve"><value>Quá số thiết bị cho phép</value></data>
   <data name="Audit_Detail_minPasswordLength" xml:space="preserve"><value>Độ dài mật khẩu tối thiểu</value></data>

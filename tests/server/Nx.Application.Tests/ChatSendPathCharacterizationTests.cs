@@ -208,7 +208,7 @@ public sealed class ChatSendPathCharacterizationTests : IAsyncLifetime
         MemberId outsider = members[3];
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1], members[2]]).ConfigureAwait(true);
         RoomId archived = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
-        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, _db.Now).ConfigureAwait(true);
+        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, default, _db.Now).ConfigureAwait(true);
         RoomId modOnly = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
         _ = await _db.Moderation.UpdateRoomManagementAsync(organization, modOnly, RoomMemberPermissions.None, false, true, 0).ConfigureAwait(true);
         RoomId other = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);

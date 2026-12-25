@@ -112,6 +112,12 @@ public interface IRoomSocketClient
     /// <summary>Clears the caller's own visible history up to <paramref name="upToRoomSeq"/>.</summary>
     Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 
+    /// <summary>
+    /// Clears a group's history for every member up to <paramref name="upToRoomSeq"/>. It cannot be undone; the server allows
+    /// the room's owner and organization administrators.
+    /// </summary>
+    Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
+
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     Task<(OpStatus Status, IReadOnlyList<MutualGroupSnapshot> Groups)> ListMutualGroupsAsync(
         Guid peerMemberId,

@@ -214,4 +214,10 @@ public enum AuditAction : byte
 
     /// <summary>An administrator changed the organization's sign-in rules.</summary>
     SignInRulesChanged = 74,
+
+    /// <summary>A room owner or an organization administrator cleared a room's history for every member.</summary>
+    RoomHistoryClearedForEveryone = 75,
+
+    /// <summary>A room owner or an organization administrator dissolved a room.</summary>
+    RoomDeleted = 76,
 }

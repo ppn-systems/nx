@@ -97,6 +97,7 @@ internal static class WorkspaceModelMapper
         RoomSystemEventCodes.AdministratorClosedRoom => "SystemEventRoomClosed",
         RoomSystemEventCodes.AdministratorReopenedRoom => "SystemEventRoomReopened",
         RoomSystemEventCodes.ReminderDue => "SystemEventReminderDue",
+        RoomSystemEventCodes.HistoryCleared => "SystemEventHistoryCleared",
         _ => "SystemEventRoomChanged",
     });
 

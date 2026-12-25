@@ -373,6 +373,19 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             },
             ct);
 
+    /// <inheritdoc />
+    public Task<OpStatus> ClearRoomHistoryForEveryoneAsync(
+        Guid roomId,
+        long upToRoomSeq,
+        CancellationToken ct = default)
+        => _channel.SendMutationAsync<ClearRoomHistoryForEveryone>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.UpToRoomSeq = upToRoomSeq;
+            },
+            ct);
+
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     public Task<(OpStatus Status, IReadOnlyList<MutualGroupSnapshot> Groups)> ListMutualGroupsAsync(
         Guid peerMemberId,

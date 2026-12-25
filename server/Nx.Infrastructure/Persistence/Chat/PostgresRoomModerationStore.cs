@@ -7,10 +7,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Chat;
 
@@ -242,6 +247,7 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
     public async Task<IReadOnlyList<MemberId>> DeleteRoomAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId actorId,
         DateTimeOffset archivedAtUtc,
         CancellationToken ct = default)
     {
@@ -259,12 +265,13 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             _ = cmd.Parameters.AddWithValue(archivedAtUtc);
 
             object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            await session.CommitAsync(ct).ConfigureAwait(false);
             if (scalar is null)
             {
                 return [];
             }
 
+            await AuditAsync(session, organizationId, actorId, AuditAction.RoomDeleted, roomId, archivedAtUtc, ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
             List<MemberId> memberIds = new(members.Count);
             for (int i = 0; i < members.Count; i++)
             {
@@ -274,4 +281,145 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             return memberIds;
         }
     }
+
+    /// <inheritdoc />
+    public async Task<ClearedForEveryone> ClearHistoryForEveryoneAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId actorId,
+        OrganizationRole actorRole,
+        long upToRoomSeq,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            // The room row first: a send, an add, a role change and another clear wait here, so what is read below stays true.
+            RoomRecord? room = await ReadRoomForUpdateAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+            if (room is null || room.ArchivedAt is not null)
+            {
+                return new ClearedForEveryone(OpStatus.NotFound, [], null);
+            }
+
+            RoomMemberRecord? actor = await ReadMemberAsync(session, organizationId, roomId, actorId, ct).ConfigureAwait(false);
+            OpStatus allowed = RoomAuthorizer.ResolveClearHistoryForEveryone(actorRole, room, actor, upToRoomSeq);
+            if (allowed != OpStatus.Ok)
+            {
+                return new ClearedForEveryone(allowed, [], null);
+            }
+
+            // Then the members, in id order, as every writer of several member rows does. The update is its own statement, so it
+            // counts a mention whose send committed while this one waited.
+            List<MemberId> members = await LockMembersAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+            int floorRaised = await ExecuteAsync(session, RoomModerationSql.RaiseHistoryFloorTo, organizationId, roomId, upToRoomSeq, ct)
+                .ConfigureAwait(false);
+            int membersRaised = await ExecuteAsync(session, RoomModerationSql.ClearEveryMember, organizationId, roomId, upToRoomSeq, ct)
+                .ConfigureAwait(false);
+            if (floorRaised == 0 && membersRaised == 0)
+            {
+                return new ClearedForEveryone(OpStatus.Ok, [], null);
+            }
+
+            MessageRecord message = await RoomSystemEventAppender.AppendAsync(
+                session, organizationId, roomId, actorId, RoomSystemEventCodes.HistoryCleared, nowUtc, ct).ConfigureAwait(false);
+            await AuditAsync(session, organizationId, actorId, AuditAction.RoomHistoryClearedForEveryone, roomId, nowUtc, ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return new ClearedForEveryone(OpStatus.Ok, members, message);
+        }
+    }
+
+    private static async Task<RoomRecord?> ReadRoomForUpdateAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(RoomAdministrationSql.LockRoom, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(roomId.Value);
+
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            return await reader.ReadAsync(ct).ConfigureAwait(false)
+                ? await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false)
+                : null;
+        }
+    }
+
+    private static async Task<RoomMemberRecord?> ReadMemberAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(RoomMembershipSql.GetRoomMember, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(roomId.Value);
+        _ = cmd.Parameters.AddWithValue(memberId.Value);
+
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            return await reader.ReadAsync(ct).ConfigureAwait(false)
+                ? await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false)
+                : null;
+        }
+    }
+
+    private static async Task<List<MemberId>> LockMembersAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(RoomModerationSql.LockEveryMember, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(roomId.Value);
+
+        List<MemberId> members = [];
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                members.Add(new MemberId(reader.GetGuid(0)));
+            }
+        }
+
+        return members;
+    }
+
+    private static async Task<int> ExecuteAsync(
+        OrganizationDbSession session,
+        string sql,
+        OrganizationId organizationId,
+        RoomId roomId,
+        long upToRoomSeq,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(roomId.Value);
+        _ = cmd.Parameters.AddWithValue(upToRoomSeq);
+        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static Task AuditAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        MemberId actorId,
+        AuditAction action,
+        RoomId roomId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct)
+        => AuditLogWriter.InsertAuditLogAsync(
+            session,
+            organizationId,
+            AuditLogEntry.Create(organizationId, actorId, action, nowUtc, targetKind: AuditTargetKind.Room, targetId: roomId.Value),
+            ct);
 }

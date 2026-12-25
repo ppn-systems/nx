@@ -29,4 +29,7 @@ public static class RoomSystemEventCodes
 
     /// <summary>The time of a reminder on the room's board came; the sender is the member who made it.</summary>
     public const string ReminderDue = "reminder.due";
+
+    /// <summary>The history up to here was cleared for every member; the sender is the member who did it.</summary>
+    public const string HistoryCleared = "history.cleared";
 }

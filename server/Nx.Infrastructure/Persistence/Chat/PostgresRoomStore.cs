@@ -72,6 +72,39 @@ public sealed class PostgresRoomStore : IRoomStore
         CancellationToken ct = default)
         => this.ReadRoomMemberAsync(RoomMembershipSql.GetLiveRoomMember, organizationId, roomId, memberId, ct);
 
+    /// <inheritdoc />
+    public async Task<(RoomMemberRecord? Member, bool FileCleared)> GetLiveRoomMemberForFileAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.GetLiveRoomMemberForFile);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
+
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return (null, false);
+                }
+
+                RoomMemberRecord member = await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false);
+                return (member, reader.GetBoolean(reader.FieldCount - 1));
+            }
+        }
+    }
+
     private async Task<RoomMemberRecord?> ReadRoomMemberAsync(
         string sql,
         OrganizationId organizationId,

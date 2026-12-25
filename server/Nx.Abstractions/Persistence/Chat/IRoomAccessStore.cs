@@ -32,4 +32,15 @@ public interface IRoomAccessStore
         RoomId roomId,
         MemberId memberId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether the member cleared every message of the room that holds the file, alone or with everybody: the file is then gone
+    /// for them. <see langword="false"/> for a file no message of the room holds.
+    /// </summary>
+    Task<bool> IsFileClearedForMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        StorageObjectId objectId,
+        CancellationToken ct = default);
 }

@@ -11,6 +11,7 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -157,9 +158,11 @@ public sealed partial class InMemoryChatStore
     public Task<IReadOnlyList<MemberId>> DeleteRoomAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId actorId,
         DateTimeOffset archivedAtUtc,
         CancellationToken ct = default)
     {
+        _ = actorId;
         _ = ct;
         lock (_gate)
         {
@@ -181,6 +184,55 @@ public sealed partial class InMemoryChatStore
                     .Select(static m => m.MemberId),
             ];
             return Task.FromResult<IReadOnlyList<MemberId>>(memberIds);
+        }
+    }
+
+    public Task<ClearedForEveryone> ClearHistoryForEveryoneAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId actorId,
+        OrganizationRole actorRole,
+        long upToRoomSeq,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) || room.ArchivedAt is not null)
+            {
+                return Task.FromResult(new ClearedForEveryone(OpStatus.NotFound, [], null));
+            }
+
+            _ = _members.TryGetValue((organizationId, roomId, actorId), out RoomMemberRecord? actor);
+            OpStatus allowed = RoomAuthorizer.ResolveClearHistoryForEveryone(actorRole, room, actor, upToRoomSeq);
+            if (allowed != OpStatus.Ok)
+            {
+                return Task.FromResult(new ClearedForEveryone(allowed, [], null));
+            }
+
+            bool changed = _historyFloors.GetValueOrDefault((organizationId, roomId)) < upToRoomSeq;
+            _historyFloors[(organizationId, roomId)] = Math.Max(_historyFloors.GetValueOrDefault((organizationId, roomId)), upToRoomSeq);
+            List<RoomMemberRecord> members = [.. _members.Values.Where(m => m.OrganizationId == organizationId && m.RoomId == roomId)];
+            foreach (RoomMemberRecord member in members)
+            {
+                if (member.ClearedBeforeSeq < upToRoomSeq)
+                {
+                    changed = true;
+                    RoomMemberRecord after = member with { ClearedBeforeSeq = upToRoomSeq };
+                    _members[(organizationId, roomId, member.MemberId)] = after with
+                    {
+                        MentionCount = this.CountOwnMentions(organizationId, _messages[(organizationId, roomId)], after, nowUtc),
+                    };
+                }
+            }
+
+            return Task.FromResult(changed
+                ? new ClearedForEveryone(
+                    OpStatus.Ok,
+                    [.. members.Select(static m => m.MemberId)],
+                    this.AppendEventLocked(organizationId, roomId, actorId, RoomSystemEventCodes.HistoryCleared, nowUtc))
+                : new ClearedForEveryone(OpStatus.Ok, [], null));
         }
     }
 

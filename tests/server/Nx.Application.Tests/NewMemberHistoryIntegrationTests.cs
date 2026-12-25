@@ -15,6 +15,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat;
@@ -76,6 +77,25 @@ public sealed class NewMemberHistoryIntegrationTests : IAsyncLifetime
         Assert.Equal(visibleAfterSend, synced);
     }
 
+    /// <summary>A clear for everybody holds for whoever comes later, although the room shows its history to new members.</summary>
+    [Theory]
+    [InlineData(Way.Add)]
+    [InlineData(Way.JoinPublic)]
+    [InlineData(Way.AcceptInvitation)]
+    [InlineData(Way.UnitGroup)]
+    public async Task NewMember_AfterAClearForEveryone_ReadsNothingBelowIt(Way way)
+    {
+        Scene s = await this.ArrangeAsync(way, allowHistory: true).ConfigureAwait(true);
+        ClearedForEveryone cleared = await _db.Moderation
+            .ClearHistoryForEveryoneAsync(s.Organization, s.Room, s.Owner, OrganizationRole.Owner, EarlierMessages, _db.Now).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, cleared.Status);
+
+        await this.EnterAsync(way, s).ConfigureAwait(true);
+
+        long[] synced = await this.SyncedSeqsAsync(s).ConfigureAwait(true);
+        Assert.Equal([EarlierMessages + 1L], synced);
+    }
+
     [Theory]
     [InlineData(Way.Add)]
     [InlineData(Way.UnitGroup)]
@@ -127,7 +147,7 @@ public sealed class NewMemberHistoryIntegrationTests : IAsyncLifetime
         PostgresRetentionStore retention = new(_db.Runtime);
         ClearedHistoryRoom room = Assert.Single(await retention.ListClearedHistoryRoomsAsync(s.Organization, 10).ConfigureAwait(true));
         Assert.Equal(s.Room, room.RoomId);
-        Assert.Equal(2L, room.MinClearedBeforeSeq);
+        Assert.Equal(2L, room.ErasableUpToSeq);
     }
 
     private async Task<Scene> ArrangeAsync(Way way, bool allowHistory)

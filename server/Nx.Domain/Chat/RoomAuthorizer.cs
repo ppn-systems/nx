@@ -350,6 +350,39 @@ public static class RoomAuthorizer
     }
 
     /// <summary>
+    /// Decides whether the caller may clear the history of <paramref name="room"/> for every member up to
+    /// <paramref name="upToRoomSeq"/>: the owner of the room, or an organization administrator or owner. A direct room never,
+    /// since one person must not take the other's copy away; a closed room never. A sequence the room has not reached is
+    /// <see cref="OpStatus.Invalid"/>.
+    /// </summary>
+    public static OpStatus ResolveClearHistoryForEveryone(
+        OrganizationRole callerRole,
+        RoomRecord room,
+        RoomMemberRecord? membership,
+        long upToRoomSeq)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        bool isOrganizationAdmin = callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
+        // Somebody outside a direct room must not even learn that it exists.
+        if (membership is null && (room.Kind == RoomKind.Direct || !isOrganizationAdmin))
+        {
+            return ChatDomainPolicy.ResolveNonMemberStatus(room.Kind);
+        }
+
+        if (room.Kind == RoomKind.Direct)
+        {
+            return OpStatus.Invalid;
+        }
+
+        if (room.ClosedAt is not null || (!isOrganizationAdmin && membership?.Role != RoomMemberRole.Owner))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        return upToRoomSeq < 0 || upToRoomSeq > room.LastSeq ? OpStatus.Invalid : OpStatus.Ok;
+    }
+
+    /// <summary>
     /// Returns true if the caller may end a poll: its author; in a group also a moderator or owner of it, or an organization
     /// administrator who is a member. A direct room leaves it to the author.
     /// </summary>
