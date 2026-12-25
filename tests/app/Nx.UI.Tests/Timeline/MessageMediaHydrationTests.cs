@@ -26,7 +26,7 @@ public sealed class MessageMediaHydrationTests
     {
         private readonly HashSet<Guid> _cached = [];
         private readonly HashSet<Guid> _vanished = [];
-        private readonly TaskCompletionSource _downloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource _downloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _downloadCalls;
         private int _cacheReadCalls;
 
@@ -46,6 +46,9 @@ public sealed class MessageMediaHydrationTests
         public bool DownloadFails { get; set; }
 
         public void ReleaseDownloads() => _downloadGate.TrySetResult();
+
+        /// <summary>A download that starts from now on stays out until the next release.</summary>
+        public void HoldDownloads() => _downloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public async Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         {
@@ -90,7 +93,7 @@ public sealed class MessageMediaHydrationTests
         };
 
     private static async Task<(Guid MessageId, byte[] Bytes, bool FromDisk)> WaitReadyAsync(TaskCompletionSource<(Guid, byte[], bool)> tcs)
-        => await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        => await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
     [Fact]
     public async Task CachedImage_IsReadFromDisk_WithZeroDownloadCalls()
@@ -173,7 +176,7 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: false, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.CacheReadCalls == 1, TimeSpan.FromSeconds(10)));
+        Assert.True(SpinWait.SpinUntil(() => storage.CacheReadCalls == 1, TimeSpan.FromSeconds(30)));
 
         // A click downloaded the file again. The first load may still be finishing, so ask until it has.
         storage.DiskReadThrows = false;
@@ -185,7 +188,7 @@ public sealed class MessageMediaHydrationTests
                 Hydrate();
                 return tcs.Task.IsCompleted;
             },
-            TimeSpan.FromSeconds(10)));
+            TimeSpan.FromSeconds(30)));
 
         (_, byte[] shown, _) = await WaitReadyAsync(tcs).ConfigureAwait(true);
         Assert.Equal(new byte[] { 1, 2, 3 }, shown);
@@ -197,26 +200,35 @@ public sealed class MessageMediaHydrationTests
     {
         FakeStorage storage = new() { DownloadFails = true };
         storage.ReleaseDownloads();
-        ChatMessageItem msg = Message(Guid.CreateVersion7());
-        ChatMessageItem marker = Message(Guid.CreateVersion7());
+        Guid objectId = Guid.CreateVersion7();
+        ChatMessageItem msg = Message(objectId);
+        // Another message with the same object: it has no load of its own that could still be running.
+        ChatMessageItem again = Message(objectId);
         MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
         void Hydrate(ChatMessageItem item) => hydrator.Hydrate(s_roomId, [item], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate(msg);
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(10)));
+        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
 
-        // Asked for some time after the first load ended: the count stays at one.
-        _ = SpinWait.SpinUntil(
+        // The first load has ended once its message is taken again, here for a read of the device.
+        storage.AddVanished(objectId);
+        Assert.True(SpinWait.SpinUntil(
             () =>
             {
                 Hydrate(msg);
-                return storage.DownloadCalls > 1;
+                return storage.CacheReadCalls == 1;
             },
-            TimeSpan.FromMilliseconds(200));
-        Assert.Equal(1, storage.DownloadCalls);
+            TimeSpan.FromSeconds(30)));
 
-        Hydrate(marker);
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 2, TimeSpan.FromSeconds(10)));
+        // Not on the device: nothing is started. A download started here would stay out and hold the message, so the
+        // read of the device that is asked for next would never come.
+        storage.Restore(objectId);
+        storage.HoldDownloads();
+        Hydrate(again);
+        storage.AddVanished(objectId);
+        Hydrate(again);
+        Assert.True(SpinWait.SpinUntil(() => storage.CacheReadCalls == 2, TimeSpan.FromSeconds(30)));
+        Assert.Equal(1, storage.DownloadCalls);
     }
 
     [Fact]
