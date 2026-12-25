@@ -167,7 +167,8 @@ internal sealed class ZaloInboundMapper
         {
             if (classified.Kind == ZaloContentKind.Recall)
             {
-                await _recalls.MarkAsync(organizationId, channelAccountId, message.ThreadId, classified.RecalledMsgId, ct).ConfigureAwait(false);
+                bool fromHistory = message.Content is ZaloHistoryContent;
+                await _recalls.MarkAsync(organizationId, channelAccountId, message.ThreadId, classified.RecalledMsgIds, fromHistory, ct).ConfigureAwait(false);
             }
 
             return InboundOutcome.SkippedHistory;
