@@ -49,6 +49,7 @@ public sealed class RoomDisappearingViewModelTests
                 this.Context.Find,
                 () => true,
                 () => false,
+                () => false,
                 this.Applied.Add,
                 () => { },
                 _ => { },

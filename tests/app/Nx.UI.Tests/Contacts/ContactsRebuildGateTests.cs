@@ -101,7 +101,7 @@ public sealed class ContactsRebuildGateTests
             _ = h.Session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             int before = h.Vm.Contacts.Groups.JoinedGroups.Count;
             JoinedGroupContactItemViewModel first = h.Vm.Contacts.Groups.JoinedGroups[0];
-            await first.LeaveGroupCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await first.LeaveGroupCommand.ThenConfirmAsync(h.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             Assert.Equal(1, counter.Count);
             Assert.Equal(before - 1, h.Vm.Contacts.Groups.JoinedGroups.Count);
         });

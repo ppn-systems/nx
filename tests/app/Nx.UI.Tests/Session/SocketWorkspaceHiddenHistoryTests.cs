@@ -28,6 +28,7 @@ using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -387,7 +388,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
                 Assert.True(loads > 0);
 
                 ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First(static m => m.DeleteForMeCommand is not null).DeleteForMeCommand!.Execute(null);
-                await ws.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await ws.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(ws.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
                 Assert.Equal(loads, session.MessageLoadCount);
             }

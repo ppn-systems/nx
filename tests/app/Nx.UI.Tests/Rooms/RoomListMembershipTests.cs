@@ -15,6 +15,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;
@@ -163,7 +164,7 @@ public sealed class RoomListMembershipTests
             vm.SetCompactLayout(true);
             await vm.SelectRoomAsync(s_first).ConfigureAwait(true);
 
-            await vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
             AssertClosed(vm);
             Assert.False(vm.Navigation.IsMobileDetailsOpen);
@@ -181,7 +182,7 @@ public sealed class RoomListMembershipTests
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            await vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
             Assert.Equal(s_second, vm.Room.ActiveRoomId);
             Assert.True(vm.Navigation.IsDetailsPaneOpen);

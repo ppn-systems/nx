@@ -309,5 +309,9 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
+
+        <!-- Asked before a history is cleared or a group is left or dissolved, from the details or the contacts. Drawn last. -->
+        <views:DangerConfirmModalView DataContext="{Binding ActiveWorkspace.Room.RoomActions.Confirmation}"
+                                      IsVisible="{Binding IsOpen, FallbackValue=False}" />
     </Grid>
 </UserControl>

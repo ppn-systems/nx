@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.DangerConfirmModalView"
+             x:DataType="rooms:DangerConfirmViewModel">
+    <!-- No Confirm command for Enter: a dangerous action runs only from its own button. -->
+    <Border Background="{DynamicResource Nx.BackdropScrim}"
+            behaviors:DialogBehavior.IsDialog="True"
+            behaviors:DialogBehavior.Close="{Binding CloseCommand}"
+            AutomationProperties.Name="{Binding Title}"
+            PointerPressed="OnBackdropPointerPressed">
+        <Border MaxWidth="420"
+                Margin="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
+                    <TextBlock x:Name="DangerTitle" Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Border>
+                <ScrollViewer x:Name="DangerBody" Grid.Row="1">
+                    <StackPanel Margin="16" Spacing="12">
+                        <TextBlock x:Name="DangerMessage" Text="{Binding Message}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock x:Name="DangerWarning" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <CheckBox x:Name="DangerAcknowledge"
+                                  IsVisible="{Binding NeedsAcknowledgement}"
+                                  IsChecked="{Binding IsAcknowledged, Mode=TwoWay}"
+                                  IsEnabled="{Binding !IsBusy}">
+                            <TextBlock Text="{Binding L.DangerDissolveAcknowledge}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </CheckBox>
+                        <TextBlock x:Name="DangerRefusal" Text="{Binding Notice.Text}" IsVisible="{Binding Notice.HasText}" AutomationProperties.LiveSetting="Assertive" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                        <TextBlock x:Name="DangerBusy" Text="{Binding L.DangerBusyNotice}" IsVisible="{Binding IsBusy}" AutomationProperties.LiveSetting="Polite" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                    </StackPanel>
+                </ScrollViewer>
+                <Border Grid.Row="2" Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
+                    <WrapPanel HorizontalAlignment="Right" ItemSpacing="10" LineSpacing="8">
+                        <Button x:Name="DangerCancel" Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Elevated}">
+                            <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Button>
+                        <Button x:Name="DangerConfirm" Command="{Binding ConfirmCommand}" AutomationProperties.Name="{Binding ConfirmText}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.DangerBg}">
+                            <TextBlock Text="{Binding ConfirmText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Danger}" />
+                        </Button>
+                    </WrapPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</UserControl>

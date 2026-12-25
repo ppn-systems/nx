@@ -8,7 +8,7 @@ using Nx.UI.Core.Models;
 namespace Nx.UI.ViewModels.Workspace.State;
 
 /// <summary>One load of a room on its way, and what happened to the room meanwhile that its answer may not show.</summary>
-internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open) : IDisposable
+internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open, Func<ChatMessageItem, bool> isCleared) : IDisposable
 {
     private readonly List<RoomLoad> _open = open;
 
@@ -18,9 +18,6 @@ internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open) : IDisposable
 
     /// <summary>Messages removed on this device since the load began.</summary>
     public HashSet<Guid> Removed { get; } = [];
-
-    /// <summary>The history of the room was cleared since the load began.</summary>
-    public bool IsCleared { get; set; }
 
     /// <summary>
     /// Whether <paramref name="row"/> is a later version of the message than <paramref name="other"/>. Internal rows
@@ -45,9 +42,9 @@ internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open) : IDisposable
     public IReadOnlyList<ChatMessageItem> Filter(IReadOnlyList<ChatMessageItem> loaded)
     {
         List<ChatMessageItem> page = [];
-        for (int i = 0; i < loaded.Count && !this.IsCleared; i++)
+        for (int i = 0; i < loaded.Count; i++)
         {
-            if (!this.Removed.Contains(loaded[i].MessageId))
+            if (!this.Removed.Contains(loaded[i].MessageId) && !isCleared(loaded[i]))
             {
                 page.Add(_changed.TryGetValue(loaded[i].MessageId, out ChatMessageItem? changed) && IsNewer(changed, loaded[i])
                     ? changed

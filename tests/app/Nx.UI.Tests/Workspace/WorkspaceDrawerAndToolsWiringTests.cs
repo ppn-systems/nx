@@ -257,7 +257,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
         {
             Assert.NotEmpty(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
 
-            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
             Assert.Empty(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
             Assert.False(vm.MessageTimeline.SharedMedia.HasPhotosVideos);
