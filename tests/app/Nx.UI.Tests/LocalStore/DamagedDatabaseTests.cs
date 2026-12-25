@@ -134,7 +134,7 @@ public sealed class DamagedDatabaseTests : IDisposable
         await this.SqlAsync(null, "PRAGMA user_version = 99").ConfigureAwait(true);
         await File.WriteAllTextAsync(this.FilePath + ".damaged", string.Empty).ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<LocalStoreSchemaTooNewException>(() => this.OpenAsync(null)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<LocalStoreSchemaTooNewException>(this.OpenAndCloseAsync).ConfigureAwait(true);
 
         Assert.Empty(this.SetAside());
     }
@@ -185,32 +185,65 @@ public sealed class DamagedDatabaseTests : IDisposable
         }
     }
 
+    // The database is set aside already and a directory stands where its WAL would go.
     [Fact]
     public async Task AWalThatWillNotMove_KeepsTheOldOnesApart_AndTheNextOpenGoesOn()
     {
         await this.OldAndNewAsync().ConfigureAwait(true);
-        FakeTimeProvider time = new(DateTimeOffset.FromUnixTimeMilliseconds(7_000));
-        // A directory stands where the WAL would go.
+        File.Move(this.FilePath, this.FilePath + ".unreadable-7000");
         DirectoryInfo blocker = Directory.CreateDirectory(this.FilePath + ".unreadable-7000-wal");
 
-        // Another handle on the database keeps its WAL from being folded in when the reading is done.
-        SqliteConnection holder = await this.ConnectAsync(null).ConfigureAwait(true);
-        await using (holder.ConfigureAwait(true))
-        {
-            Run(holder, "SELECT count(*) FROM drafts");
-            Assert.False(await LocalStoreRecovery.TryReplaceAsync(this.FilePath, null, CancellationToken.None, time).ConfigureAwait(true));
-        }
-
-        Exception? failed = await Record.ExceptionAsync(() => this.OpenAsync(null)).ConfigureAwait(true);
+        Exception? failed = await Record.ExceptionAsync(this.OpenAndCloseAsync).ConfigureAwait(true);
 
         Assert.True(failed is IOException or UnauthorizedAccessException);
         Assert.False(File.Exists(this.FilePath));
         Assert.True(File.Exists(this.FilePath + ".new"));
         blocker.Delete();
-
-        // The new file was built from the old one, WAL and all.
-        Assert.Equal("cu", await this.DraftAsync().ConfigureAwait(true));
+        Assert.Equal("moi", await this.DraftAsync().ConfigureAwait(true));
         Assert.True(File.Exists(this.FilePath + ".unreadable-7000-wal"));
+        Assert.False(File.Exists(this.FilePath + ".damaged"));
+    }
+
+    [Fact]
+    public async Task ADatabaseThatWillNotMove_Stays_AndTheNextOpenReplacesIt()
+    {
+        await this.SeedAsync(null).ConfigureAwait(true);
+        await File.WriteAllTextAsync(this.FilePath + ".damaged", string.Empty).ConfigureAwait(true);
+        FakeTimeProvider time = new(DateTimeOffset.FromUnixTimeMilliseconds(7_000));
+        DirectoryInfo blocker = Directory.CreateDirectory(this.FilePath + ".unreadable-7000");
+
+        Assert.False(await LocalStoreRecovery.TryReplaceAsync(this.FilePath, null, CancellationToken.None, time).ConfigureAwait(true));
+
+        Assert.True(File.Exists(this.FilePath));
+        Assert.Empty(this.SetAside());
+        blocker.Delete();
+        Assert.Equal("nhap", await this.DraftAsync().ConfigureAwait(true));
+        Assert.NotEmpty(this.SetAside());
+    }
+
+    // Windows cannot rename a database that is open; elsewhere it can. Either way nothing is lost.
+    [Fact]
+    public async Task ADatabaseHeldOpen_IsReplacedOnlyWhereItCanBeRenamed()
+    {
+        await this.SeedAsync(null).ConfigureAwait(true);
+        await File.WriteAllTextAsync(this.FilePath + ".damaged", string.Empty).ConfigureAwait(true);
+        SqliteConnection holder = await this.ConnectAsync(null).ConfigureAwait(true);
+        await using (holder.ConfigureAwait(true))
+        {
+            Run(holder, "SELECT count(*) FROM drafts");
+
+            bool replaced = await LocalStoreRecovery.TryReplaceAsync(this.FilePath, null, CancellationToken.None).ConfigureAwait(true);
+
+            Assert.Equal(!OperatingSystem.IsWindows(), replaced);
+            Assert.Equal(replaced, this.SetAside().Length > 0);
+            Assert.True(File.Exists(this.FilePath));
+            using SqliteCommand count = holder.CreateCommand();
+            count.CommandText = "SELECT count(*) FROM drafts";
+            Assert.Equal(1L, await count.ExecuteScalarAsync().ConfigureAwait(true));
+        }
+
+        Assert.Equal("nhap", await this.DraftAsync().ConfigureAwait(true));
+        Assert.NotEmpty(this.SetAside());
         Assert.False(File.Exists(this.FilePath + ".damaged"));
     }
 
@@ -263,6 +296,13 @@ public sealed class DamagedDatabaseTests : IDisposable
 
     private Task<SqliteLocalWorkspaceStore> OpenAsync(byte[]? key)
         => SqliteLocalWorkspaceStore.OpenAsync(Scope, this.FilePath, databaseKey: key);
+
+    // For an open that is expected to fail: a store it gives all the same is closed, so that its files can be removed.
+    private async Task OpenAndCloseAsync()
+    {
+        SqliteLocalWorkspaceStore store = await this.OpenAsync(null).ConfigureAwait(true);
+        await store.DisposeAsync().ConfigureAwait(true);
+    }
 
     private string[] SetAside() => Directory.GetFiles(_directory.FullName, "workspace.db.unreadable-*");
 
