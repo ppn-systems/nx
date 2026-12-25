@@ -5,7 +5,7 @@
 - Depends on: nothing. 632 (server) runs in parallel; 627, 628 and 630 are open and touch `ActiveRoomViewModel` and `WorkspaceViewModel`: keep edits there small.
 - Declared paths:
   - `app/Nx.Shell/Services/Omnichannel/**`, `app/Nx.Shell/Services/Session/SocketWorkspaceSession*.cs`, `app/Nx.Shell/Services/Session/WorkspaceModelMapper.cs`
-  - `ui/Nx.UI.Core/Models/ChatMessageItem.cs`, `ui/Nx.UI.Core/Resources/*.resx`, `ui/Nx.UI.Core/Services/IncomingNotificationPolicy.cs`
+  - `ui/Nx.UI.Core/Text/MessageBodyDisplay.cs`, `ui/Nx.UI.Core/Text/RoomPreviewText.cs`, `ui/Nx.UI.Core/Models/ChatMessageItem.cs`, `ui/Nx.UI.Core/Resources/*.resx`, `ui/Nx.UI.Core/Services/IncomingNotificationPolicy.cs`
   - `ui/Nx.UI.ViewModels/Workspace/Timeline/**`, `ui/Nx.UI.ViewModels/Workspace/State/**`, `ui/Nx.UI.ViewModels/Workspace/Rooms/ActiveRoomViewModel.cs`, `ui/Nx.UI.ViewModels/Workspace/WorkspaceViewModel.cs`
   - `ui/Nx.UI.Components/Views/Timeline/**`, `ui/Nx.UI.Components/Views/MessageEntryTemplateSelector.cs`, `ui/Nx.UI.Components/Views/Composer/ComposerInputView.axaml`, `ui/Nx.UI.Components/Views/AgentAvailabilityPanelView.axaml`, `ui/Nx.UI.Components/Themes/ControlStyles.axaml`
   - `ui/Nx.UI.Showcase/**` where a screen needs data for it
@@ -33,7 +33,7 @@
 6. A message sent from the phone counts as no unread message and raises no notification. Check `RoomList` near 633 and `TimelineEntryProjector` near 131, which ask `!IsMine`, and the "new messages" divider.
 7. The composer's text box has no frame and no background of its own in any state (normal, hover, focus, disabled), light and dark. The bar around it shows the focus, so the keyboard user still sees it.
 8. The gap in the availability panel is the usual 8, and both choices stay whole at the narrowest list width in both languages.
-9. Every place that shows a customer conversation's last message translates the connector's tokens: list, notification, search. The raw text stays in the model where copy or search needs it.
+9. Every place that shows a customer conversation's last message translates the connector's tokens: list, notification, search. The raw text stays in the model where copy or search needs it. The connector also stores the type in brackets when a file could not be fetched (`[chat.photo]`, `[chat.gif]`, `[chat.video.msg]`, `[share.file]`, `[chat.voice]`): these read as "Không tải được ảnh — xem trên điện thoại" and the like for a video, a file and a voice message, in both languages.
 10. Italic lines are whole in both rows, at every text length up to the bubble's width.
 
 ## Definition of done
