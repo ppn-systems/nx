@@ -22,7 +22,7 @@ Both only matter with `NX_ZALO_CONVERSATION_MARKER_SYNC` on; it is off by defaul
 ## Decided
 
 - `Revert` announces the row it changed in the same statement, ids only, like `ApplyPulled`. An intent overtaken by a newer one changes nothing and announces nothing, as today.
-- The pull reads all conversations of the account, in keyset pages by id inside one transaction. The read time given to the guard is that of the first page, so a mark a member sets while the pages are read is never overwritten. No page may miss or repeat a conversation when one is created meanwhile.
+- The pull reads all conversations of the account, in keyset pages by `provider_thread_id` over `ux_omni_conversation_thread` (amended by the decision on issue #793; by id would read other accounts' rows) inside one transaction. The read time given to the guard is that of the first page, so a mark a member sets while the pages are read is never overwritten. No page may miss or repeat a conversation when one is created meanwhile; one created meanwhile may wait for the next pull, and one erased meanwhile is never returned twice.
 - No migration, no new index unless the plan of a page shows that it reads more than its page; if so, stop and report it.
 
 ## Definition of done

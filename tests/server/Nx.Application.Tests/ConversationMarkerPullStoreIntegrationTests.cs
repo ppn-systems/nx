@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -250,6 +251,125 @@ public sealed class ConversationMarkerPullStoreIntegrationTests : IAsyncLifetime
         // The row was just written (updated_at = now()), which is later than the same explicit readAt: the second run is a no-op.
         Assert.Equal(0, await this.ApplyAsync(seed, ConversationMarkerChange.Pin(true), readAt).ConfigureAwait(true));
         Assert.Equal(1, await this.ApplyAsync(seed, ConversationMarkerChange.Pin(true), DateTimeOffset.UtcNow.AddHours(1)).ConfigureAwait(true));
+    }
+
+    // Thread ids sort against the creation order, so the newest conversation is on the first page and the oldest on the last.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public async Task ReadMarkerStates_MoreThanAPage_ReturnsEveryConversationOfTheAccountOnce(int pageSize)
+    {
+        Seeded seed = await this.SeedAsync("pages").ConfigureAwait(true);
+        _ = await this.SeedAsync("elsewhere").ConfigureAwait(true);
+        List<Guid> expected = [seed.Conversation];
+        foreach (string thread in new[] { "d", "c", "b" })
+        {
+            expected.Add(await this.AddConversationAsync(seed, seed.Account, thread).ConfigureAwait(true));
+        }
+
+        _ = await this.AddConversationAsync(seed, await this.AddAccountAsync(seed).ConfigureAwait(true), "c").ConfigureAwait(true);
+        _ = await _markers!.RecordMarkerIntentAsync(seed.Organization, expected[^1], ConversationMarkerChange.Pin(true), seed.Member).ConfigureAwait(true);
+        PostgresConversationMarkerPullStore pulls = new(_runtimeDataSource!, pageSize, pageRead: null);
+
+        ConversationMarkerLocalSnapshot snapshot = await pulls.ReadMarkerStatesAsync(seed.Organization, seed.Account).ConfigureAwait(true);
+
+        Assert.Equal(expected.Order(), snapshot.States.Select(static s => s.ConversationId).Order());
+        ConversationMarkerLocalState newest = Assert.Single(snapshot.States, s => s.ConversationId == expected[^1]);
+        Assert.True(newest.Pinned);
+        Assert.True(newest.PinPending);
+    }
+
+    [Fact]
+    public async Task ReadMarkerStates_MarkWrittenBetweenPages_WinsOverThePull()
+    {
+        Seeded seed = await this.SeedAsync("between").ConfigureAwait(true);
+        Guid first = await this.AddConversationAsync(seed, seed.Account, "a").ConfigureAwait(true);
+        int pages = 0;
+        PostgresConversationMarkerPullStore pulls = new(_runtimeDataSource!, 1, async token =>
+        {
+            // After the first page a member marks the conversation of the second one, and the connector has flushed it.
+            if (++pages == 1)
+            {
+                _ = await _markers!.RecordMarkerIntentAsync(seed.Organization, seed.Conversation, ConversationMarkerChange.ManualUnread(true), seed.Member, token).ConfigureAwait(false);
+                await this.ExecAsync($"DELETE FROM omni_conversation_marker_push WHERE organization_id = '{seed.Organization.Value}';").ConfigureAwait(false);
+            }
+        });
+
+        ConversationMarkerLocalSnapshot snapshot = await pulls.ReadMarkerStatesAsync(seed.Organization, seed.Account).ConfigureAwait(true);
+
+        Assert.Equal([first, seed.Conversation], snapshot.States.Select(static s => s.ConversationId));
+        Assert.True(snapshot.States[1].UpdatedAt > snapshot.ReadAt);
+        Assert.Equal(0, await this.ApplyAsync(seed, ConversationMarkerChange.ManualUnread(false), snapshot.ReadAt).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ReadMarkerStates_ConversationsCreatedBetweenPages_NeitherMissNorRepeatOne()
+    {
+        Seeded seed = await this.SeedAsync("created").ConfigureAwait(true);
+        Guid b = await this.AddConversationAsync(seed, seed.Account, "b").ConfigureAwait(true);
+        Guid d = await this.AddConversationAsync(seed, seed.Account, "d").ConfigureAwait(true);
+        Guid later = Guid.Empty;
+        int pages = 0;
+        PostgresConversationMarkerPullStore pulls = new(_runtimeDataSource!, 1, async token =>
+        {
+            if (++pages == 1)
+            {
+                _ = await this.AddConversationAsync(seed, seed.Account, "a").ConfigureAwait(false);
+                later = await this.AddConversationAsync(seed, seed.Account, "c").ConfigureAwait(false);
+            }
+        });
+
+        ConversationMarkerLocalSnapshot snapshot = await pulls.ReadMarkerStatesAsync(seed.Organization, seed.Account).ConfigureAwait(true);
+
+        // "a" sorts before the page already read and waits for the next pull.
+        Assert.Equal([b, later, d, seed.Conversation], snapshot.States.Select(static s => s.ConversationId));
+    }
+
+    [Fact]
+    public async Task ReadMarkerStates_ConversationErasedBetweenPages_IsReturnedOnce()
+    {
+        Seeded seed = await this.SeedAsync("erased").ConfigureAwait(true);
+        Guid first = await this.AddConversationAsync(seed, seed.Account, "a").ConfigureAwait(true);
+        int pages = 0;
+        PostgresConversationMarkerPullStore pulls = new(_runtimeDataSource!, 1, async token =>
+        {
+            // What the erasure does to the thread id; it now sorts after the page already read.
+            if (++pages == 1)
+            {
+                await this.ExecAsync($"UPDATE omni_conversation SET provider_thread_id = 'erased:' || id::text WHERE id = '{first}';").ConfigureAwait(false);
+            }
+        });
+
+        ConversationMarkerLocalSnapshot snapshot = await pulls.ReadMarkerStatesAsync(seed.Organization, seed.Account).ConfigureAwait(true);
+
+        Assert.Equal([first, seed.Conversation], snapshot.States.Select(static s => s.ConversationId));
+        Assert.Equal("a", snapshot.States[0].ProviderThreadId);
+    }
+
+    private async Task<Guid> AddAccountAsync(Seeded seed)
+    {
+        Guid account = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, created_by_member_id)
+                VALUES ('{seed.Organization.Value}', '{account}', 1, 'Zalo', 'uid-{account:N}', 2, '{seed.Member.Value}');
+            """).ConfigureAwait(false);
+        return account;
+    }
+
+    private async Task<Guid> AddConversationAsync(Seeded seed, Guid account, string threadId)
+    {
+        Guid conversation = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state)
+                SELECT '{seed.Organization.Value}', '{conversation}', '{account}', contact_id, '{threadId}', 1
+                FROM omni_conversation WHERE organization_id = '{seed.Organization.Value}' AND id = '{seed.Conversation}';
+            """).ConfigureAwait(false);
+        return conversation;
     }
 
     private Task<int> ApplyAsync(Seeded seed, ConversationMarkerChange change, DateTimeOffset readAt)
