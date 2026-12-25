@@ -140,6 +140,71 @@ public sealed class ConversationMarkerStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_conversation_marker_push WHERE organization_id = '{seed.Organization.Value}' AND kind = 1;").ConfigureAwait(true));
     }
 
+    [Theory]
+    [InlineData(ConversationMarkerKind.Pin)]
+    [InlineData(ConversationMarkerKind.Mute)]
+    [InlineData(ConversationMarkerKind.ManualUnread)]
+    public async Task Revert_AnnouncesTheRestoredRowOnce_IdsOnly(ConversationMarkerKind kind)
+    {
+        Seeded seed = await this.SeedAsync("announce").ConfigureAwait(true);
+        _ = await _markers!.RecordMarkerIntentAsync(seed.Organization, seed.Conversation, Change(kind), seed.Member).ConfigureAwait(true);
+
+        IReadOnlyList<string> payloads = await this.MarkerNotificationsAsync(
+            () => _pushes!.RevertMarkerPushAsync(seed.Organization, seed.Conversation, kind, 1, "api_error")).ConfigureAwait(true);
+
+        Assert.Equal($"{seed.Organization.Value}:{seed.Conversation}", Assert.Single(payloads));
+
+        // What the relay reads when it is told is the restored value: the notification is delivered at commit.
+        ConversationMarkerState state = (await _markers.GetMarkerStateAsync(seed.Organization, seed.Conversation).ConfigureAwait(true))!;
+        Assert.False(state.Pinned);
+        Assert.Null(state.MutedUntil);
+        Assert.False(state.ManualUnread);
+    }
+
+    [Fact]
+    public async Task Revert_OfARefusedUnmute_RestoresTheMuteAndAnnouncesIt()
+    {
+        Seeded seed = await this.SeedAsync("unmute").ConfigureAwait(true);
+        _ = await _markers!.RecordMarkerIntentAsync(seed.Organization, seed.Conversation, ConversationMarkerChange.MuteForever(), seed.Member).ConfigureAwait(true);
+        await _pushes!.CompleteMarkerPushAsync(seed.Organization, seed.Conversation, ConversationMarkerKind.Mute, 1).ConfigureAwait(true);
+        _ = await _markers.RecordMarkerIntentAsync(seed.Organization, seed.Conversation, ConversationMarkerChange.Unmute(), seed.Member).ConfigureAwait(true);
+
+        IReadOnlyList<string> payloads = await this.MarkerNotificationsAsync(
+            () => _pushes.RevertMarkerPushAsync(seed.Organization, seed.Conversation, ConversationMarkerKind.Mute, 1, "api_error")).ConfigureAwait(true);
+
+        _ = Assert.Single(payloads);
+        Assert.Equal(-1L, (await _markers.GetMarkerStateAsync(seed.Organization, seed.Conversation).ConfigureAwait(true))!.MutedUntilUnixMs);
+    }
+
+    [Fact]
+    public async Task Revert_OfAnOvertakenIntent_ChangesAndAnnouncesNothing()
+    {
+        Seeded seed = await this.SeedAsync("overtaken").ConfigureAwait(true);
+        _ = await _markers!.RecordMarkerIntentAsync(seed.Organization, seed.Conversation, ConversationMarkerChange.Pin(true), seed.Member).ConfigureAwait(true);
+        _ = await _markers.RecordMarkerIntentAsync(seed.Organization, seed.Conversation, ConversationMarkerChange.Pin(true), seed.Member).ConfigureAwait(true);
+
+        IReadOnlyList<string> payloads = await this.MarkerNotificationsAsync(
+            () => _pushes!.RevertMarkerPushAsync(seed.Organization, seed.Conversation, ConversationMarkerKind.Pin, 1, "api_error")).ConfigureAwait(true);
+
+        Assert.Empty(payloads);
+        Assert.True((await _markers.GetMarkerStateAsync(seed.Organization, seed.Conversation).ConfigureAwait(true))!.Pinned);
+    }
+
+    [Fact]
+    public async Task Revert_AsAnotherOrganization_LeavesTheRowUntouchedAndUnannounced()
+    {
+        Seeded a = await this.SeedAsync("alpha").ConfigureAwait(true);
+        Seeded b = await this.SeedAsync("beta").ConfigureAwait(true);
+        _ = await _markers!.RecordMarkerIntentAsync(a.Organization, a.Conversation, ConversationMarkerChange.Pin(true), a.Member).ConfigureAwait(true);
+
+        IReadOnlyList<string> payloads = await this.MarkerNotificationsAsync(
+            () => _pushes!.RevertMarkerPushAsync(b.Organization, a.Conversation, ConversationMarkerKind.Pin, 1, "api_error")).ConfigureAwait(true);
+
+        Assert.Empty(payloads);
+        Assert.True((await _markers.GetMarkerStateAsync(a.Organization, a.Conversation).ConfigureAwait(true))!.Pinned);
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_conversation_marker_push WHERE organization_id = '{a.Organization.Value}';").ConfigureAwait(true));
+    }
+
     [Fact]
     public async Task Claim_SkipsRowsNotDueAndRowsUnderLease()
     {
@@ -206,6 +271,44 @@ public sealed class ConversationMarkerStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(seed.Account, Guid.Parse(parts[2]));
         Assert.DoesNotContain(SecretThreadId, payload, StringComparison.Ordinal);
         Assert.DoesNotContain("uid-", payload, StringComparison.Ordinal);
+    }
+
+    private static ConversationMarkerChange Change(ConversationMarkerKind kind)
+        => kind switch
+        {
+            ConversationMarkerKind.Pin => ConversationMarkerChange.Pin(true),
+            ConversationMarkerKind.Mute => ConversationMarkerChange.MuteForever(),
+            ConversationMarkerKind.ManualUnread => ConversationMarkerChange.ManualUnread(true),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+
+    // Everything the action sends on the channel the relay listens to. A marker sent after the action ends the wait: notifications
+    // arrive in commit order, so all of the action's are in by then.
+    private async Task<IReadOnlyList<string>> MarkerNotificationsAsync(Func<Task> action)
+    {
+        const string end = "end";
+        List<string> payloads = [];
+        NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (listener.ConfigureAwait(false))
+        {
+            listener.Notification += (_, e) => payloads.Add(e.Payload);
+            using (NpgsqlCommand listen = new("LISTEN nx_omni_marker_changed;", listener))
+            {
+                _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+
+            await action().ConfigureAwait(false);
+            await this.ExecAsync($"SELECT pg_notify('nx_omni_marker_changed', '{end}');").ConfigureAwait(false);
+
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+            while (!payloads.Contains(end))
+            {
+                await listener.WaitAsync(timeout.Token).ConfigureAwait(false);
+            }
+        }
+
+        _ = payloads.Remove(end);
+        return payloads;
     }
 
     private async Task<Seeded> SeedAsync(string slug)

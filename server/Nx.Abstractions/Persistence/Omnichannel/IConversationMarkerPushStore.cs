@@ -37,6 +37,9 @@ public interface IConversationMarkerPushStore
     /// <summary>Gives a claimed row back without consuming an attempt.</summary>
     Task ReleaseMarkerPushAsync(OrganizationId organizationId, Guid conversationId, ConversationMarkerKind kind, long intentVersion, DateTimeOffset nextAttemptAt, CancellationToken ct = default);
 
-    /// <summary>Writes the previous value back as the effective value and deletes the row.</summary>
+    /// <summary>
+    /// Writes the previous value back as the effective value and deletes the row. The write announces the conversation with an
+    /// ids-only notification, so apps stop showing the refused value; a stale intent version changes and announces nothing.
+    /// </summary>
     Task RevertMarkerPushAsync(OrganizationId organizationId, Guid conversationId, ConversationMarkerKind kind, long intentVersion, string errorCode, CancellationToken ct = default);
 }

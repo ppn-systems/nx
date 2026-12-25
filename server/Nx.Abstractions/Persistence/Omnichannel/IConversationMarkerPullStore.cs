@@ -17,7 +17,10 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// </summary>
 public interface IConversationMarkerPullStore
 {
-    /// <summary>Reads the marker states of the conversations of one channel account together with the database time of the read.</summary>
+    /// <summary>
+    /// Reads the marker states of all conversations of one channel account, each once, together with the database time the read
+    /// started. A conversation created or erased while the read runs may be left to the next read.
+    /// </summary>
     Task<ConversationMarkerLocalSnapshot> ReadMarkerStatesAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
 
     /// <summary>Writes provider changes unless a local intent is pending or the marker was written after <paramref name="readAt"/>.</summary>
