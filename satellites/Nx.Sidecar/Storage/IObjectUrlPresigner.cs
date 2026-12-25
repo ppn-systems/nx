@@ -11,7 +11,8 @@ public interface IObjectUrlPresigner
 {
     /// <summary>
     /// Creates a presigned URL for the ticket method (<c>PUT</c> or <c>GET</c> for clients, <c>HEAD</c> or <c>DELETE</c> for the Host),
-    /// binding the ticket's content type (and size for uploads) into the signature.
+    /// binding the ticket's content type (and size for uploads) into the signature. An upload URL also signs
+    /// <c>If-None-Match: *</c>, so it writes its key once.
     /// </summary>
     string CreatePresignedUrl(StoragePresignTicket ticket, DateTimeOffset nowUtc, TimeSpan lifetime);
 }

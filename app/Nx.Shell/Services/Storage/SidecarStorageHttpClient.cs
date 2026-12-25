@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -18,7 +20,8 @@ namespace Nx.Shell.Services.Storage;
 /// AOT-safe HTTP client exchanging signed tickets with <c>Nx.Sidecar</c> for presigned S3 upload/download URLs
 /// and caching immutable object bytes locally keyed strictly by <c>ObjectId</c>.
 /// A transfer is cut when no bytes move for <see cref="StallLimit"/>, not because it takes long. Once the whole body of
-/// an upload is taken, only its size-derived total limit applies.
+/// an upload is taken, only its size-derived total limit applies. An upload link writes its object once: an upload
+/// whose answer was lost is sent once more, and "the object exists" then means the earlier attempt arrived.
 /// </summary>
 public sealed class SidecarStorageHttpClient : IDisposable
 {
@@ -85,7 +88,7 @@ public sealed class SidecarStorageHttpClient : IDisposable
             _time,
             StallLimit,
             s_uploadBaseLimit + TimeSpan.FromSeconds((double)data.Length / UploadFloorBytesPerSecond),
-            deadline => this.PutAsync(new Uri(presignedUrl, UriKind.Absolute), mediaType, data, deadline),
+            deadline => this.PutAsync(new Uri(presignedUrl, UriKind.Absolute), mediaType, presigned?.Headers, data, deadline),
             open.Token).ConfigureAwait(false);
         if (!accepted)
         {
@@ -142,17 +145,68 @@ public sealed class SidecarStorageHttpClient : IDisposable
         return data;
     }
 
-    private async Task<bool> PutAsync(Uri url, MediaTypeHeaderValue mediaType, byte[] data, TransferDeadline deadline)
+    // The answer to a whole body can be lost on the way. The body is then sent once more, which the store refuses where
+    // the first one arrived.
+    private async Task<bool> PutAsync(
+        Uri url,
+        MediaTypeHeaderValue mediaType,
+        Dictionary<string, string>? headers,
+        byte[] data,
+        TransferDeadline deadline)
+    {
+        bool sentWhole = false;
+        try
+        {
+            return await this.SendAsync(url, mediaType, headers, data, askFirst: false, () => sentWhole = true, deadline)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (sentWhole && ex is HttpRequestException or IOException)
+        {
+            deadline.Restart(StallLimit);
+            return await this.SendAsync(url, mediaType, headers, data, askFirst: true, static () => { }, deadline)
+                .ConfigureAwait(false);
+        }
+    }
+
+    // True where the object is there: the store took this body, or holds the one an earlier attempt brought. The server
+    // checks the object when the upload is completed.
+    private async Task<bool> SendAsync(
+        Uri url,
+        MediaTypeHeaderValue mediaType,
+        Dictionary<string, string>? headers,
+        byte[] data,
+        bool askFirst,
+        Action sentWhole,
+        TransferDeadline deadline)
     {
         // After the last byte is taken, the operating system, or a handler that drained the body at once, may still be sending it.
         using ChunkedUploadContent content = new(
             data,
             chunkSent: () => deadline.Restart(StallLimit),
-            allSent: deadline.StopIdleLimit);
+            allSent: () =>
+            {
+                sentWhole();
+                deadline.StopIdleLimit();
+            });
         content.Headers.ContentType = mediaType;
 
-        using HttpResponseMessage response = await _http.PutAsync(url, content, deadline.Token).ConfigureAwait(false);
-        return response.IsSuccessStatusCode;
+        using HttpRequestMessage request = new(HttpMethod.Put, url) { Content = content };
+        if (headers is not null)
+        {
+            foreach ((string name, string value) in headers)
+            {
+                _ = request.Headers.TryAddWithoutValidation(name, value);
+            }
+        }
+
+        // A second attempt is likely refused: ask before the bytes go out again.
+        if (askFirst)
+        {
+            request.Headers.ExpectContinue = true;
+        }
+
+        using HttpResponseMessage response = await _http.SendAsync(request, deadline.Token).ConfigureAwait(false);
+        return response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.PreconditionFailed;
     }
 
     // Returns null for a refusal and for a body larger than any file this client accepts.

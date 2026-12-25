@@ -27,12 +27,22 @@ public static class StorageDomainPolicy
 
     /// <summary>
     /// Age after which a pending upload is abandoned: it can no longer be completed and the pending-object sweeper removes it.
-    /// More than 5x the longest a presigned PUT can still be valid (ticket plus presign lifetime).
+    /// More than 5x the longest a presigned PUT can still be valid (its ticket's lifetime).
     /// </summary>
     public static readonly TimeSpan PendingUploadRetention = TimeSpan.FromHours(1);
 
     /// <summary>Default lifetime of a presigned ticket (5 minutes).</summary>
     public static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How long a presigned link made now may live: until its ticket ends, and never longer than
+    /// <see cref="TicketLifetime"/>.
+    /// </summary>
+    public static TimeSpan LinkLifetime(long ticketExpiresAtUnixMs, DateTimeOffset nowUtc)
+    {
+        TimeSpan left = TimeSpan.FromMilliseconds(ticketExpiresAtUnixMs - nowUtc.ToUnixTimeMilliseconds());
+        return left < TicketLifetime ? left : TicketLifetime;
+    }
 
     /// <summary>Validates upload metadata and normalizes file name and content type.</summary>
     public static bool TryValidateUploadRequest(

@@ -37,6 +37,16 @@ Gate **không** thấy lỗi xảy ra sau cửa sổ của nó (host chết sau 
 
 Quy trình xử lý sự cố, xác định phạm vi theo tổ chức bằng nhật ký hoạt động và mẫu thông báo trong 72 giờ: [breach-notification-runbook.md](breach-notification-runbook.md).
 
+## Kho S3 phải hỗ trợ gì
+
+Cloudflare R2 và SeaweedFS 4.58 (bản trong `deploy/`) đáp ứng đủ. Kho S3 khác phải có:
+
+- URL ký sẵn (Signature V4) cho `PUT`, `GET`, `HEAD`, `DELETE`, và ghi đè `response-content-type`, `response-content-disposition` khi `GET`.
+- **Ghi có điều kiện `If-None-Match: *` trên `PUT`**: khóa đã tồn tại thì trả `412`, kể cả khi hai `PUT` đến cùng lúc. Link tải lên chỉ ghi được một lần nhờ header này (header nằm trong chữ ký, nên `PUT` thiếu nó bị từ chối). Amazon S3 và Cloudflare R2 công bố hỗ trợ; SeaweedFS 4.58 được đo trong test tương thích S3. Kho bỏ qua header thì người tải lên thay được file đã gửi trong thời hạn của link: không dùng kho đó. Không có thiết lập nào tắt điều kiện này.
+- Mọi proxy đứng trước kho phải chuyển nguyên `Content-Type`, `Content-Length` và `If-None-Match`.
+
+`host`, `sidecar` và ứng dụng phải cùng bản: ứng dụng hoặc `host` cũ không gửi `If-None-Match` nên tải lên (và xuất dữ liệu) bị từ chối.
+
 ## Self-host object storage (SeaweedFS)
 
 SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt `NX_SELF_HOST_STORAGE=true` trong `.env` trên host (hoặc variable cùng tên) để `remote-deploy.sh` bật compose profile `self-host-storage`, chạy `object-storage` (SeaweedFS, không publish cổng) và `object-storage-init` (tạo bucket private `NX_S3_BUCKET`, idempotent).
