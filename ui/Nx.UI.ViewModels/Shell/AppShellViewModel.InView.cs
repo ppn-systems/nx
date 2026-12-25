@@ -39,9 +39,17 @@ public sealed partial class AppShellViewModel
         return new InViewHold(this);
     }
 
-    partial void OnIsWorkspaceLockedChanged(bool value) => this.TellWhoIsInView();
+    partial void OnIsWorkspaceLockedChanged(bool value)
+    {
+        this.TellWhoIsInView();
+        this.GoOnRestoring();
+    }
 
-    partial void OnIsShowingChooseServerChanged(bool value) => this.TellWhoIsInView();
+    partial void OnIsShowingChooseServerChanged(bool value)
+    {
+        this.TellWhoIsInView();
+        this.GoOnRestoring();
+    }
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -56,6 +64,7 @@ public sealed partial class AppShellViewModel
         if (e.PropertyName == nameof(RequiredPasswordViewModel.IsBlocking))
         {
             this.TellWhoIsInView();
+            this.GoOnRestoring();
         }
     }
 

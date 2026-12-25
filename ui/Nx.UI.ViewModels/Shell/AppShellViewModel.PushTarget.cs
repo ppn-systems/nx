@@ -55,15 +55,6 @@ public sealed partial class AppShellViewModel
         this.DropPushTarget();
     }
 
-    // A restored session that is released or discarded is never attached: nothing is kept for it.
-    private void ForgetRestoredForPushTarget(IWorkspaceSession session)
-    {
-        if (ReferenceEquals(session, _restoredForPushTarget))
-        {
-            _restoredForPushTarget = null;
-        }
-    }
-
     // Called whenever one of the things a target waits for has ended.
     private async Task TryOpenPushTargetAsync()
     {
@@ -132,7 +123,7 @@ public sealed partial class AppShellViewModel
         }
 
         // Leaving the choose-server screen can make the idle lock apply.
-        if (!this.ActivateScopeIfKnown(chosen.Account.ScopeKey) || this.EvaluateIdleLock())
+        if (!this.SwitchToScope(chosen.Account.ScopeKey) || this.EvaluateIdleLock())
         {
             return;
         }
@@ -228,6 +219,8 @@ public sealed partial class AppShellViewModel
         int signOuts = _explicitSignOuts;
         Guid organizationId = pending.Target.OrganizationId;
 
+        bool isGivenUp = false;
+
         // Something else came to stand for this organization, or for the shell, while the session was being restored.
         bool IsSuperseded()
         {
@@ -237,6 +230,7 @@ public sealed partial class AppShellViewModel
                 || _scopes.Scopes.Any(scope => scope.Workspace.Account.OrganizationId == organizationId);
             if (superseded)
             {
+                isGivenUp = true;
                 pending.IsRestoreAsked = false;
             }
 
@@ -252,6 +246,14 @@ public sealed partial class AppShellViewModel
                 // Attaching this session does not unlock the workspace, should it have been locked meanwhile.
                 _restoredForPushTarget = session;
                 await _privacyGate.AttachOrHoldRestoredAsync(session, CancellationToken.None, IsSuperseded).ConfigureAwait(true);
+
+                // While it was here the start-up restore could not get this account: it comes back as if never asked for.
+                if (isGivenUp && _listedAtStart.Contains(session.Account.ScopeKey))
+                {
+                    await this.RestoreAccountAsync(restore, session.Account.ScopeKey, isFirst: false, CancellationToken.None)
+                        .ConfigureAwait(true);
+                    this.GoOnRestoring();
+                }
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)

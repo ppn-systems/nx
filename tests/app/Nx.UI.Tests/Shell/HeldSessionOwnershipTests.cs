@@ -62,10 +62,10 @@ public sealed class HeldSessionOwnershipTests
     }
 
     [Fact]
-    public async Task RestoreReplacingAHeldSignIn_ReleasesTheSignIn()
+    public async Task RestoreAfterAHeldSignIn_DoesNotTakeTheHold()
     {
         ConnectedSessionProbe signedIn = Probe();
-        ConnectedSessionProbe restored = Probe();
+        ConnectedSessionProbe restored = new(scopeKey: "fedcba9876543210");
         _restored = restored.Session;
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
@@ -73,7 +73,7 @@ public sealed class HeldSessionOwnershipTests
             await this.SignInAsync(shell, signedIn).ConfigureAwait(true);
             await shell.RestoreLastSessionAsync().ConfigureAwait(true);
 
-            Assert.Equal(1, signedIn.Disposals);
+            Assert.Equal(0, signedIn.Disposals);
             Assert.Equal(0, restored.Disposals);
         }
 
@@ -415,8 +415,7 @@ public sealed class HeldSessionOwnershipTests
             .Returns(Task.FromResult(new ServerConnectionOutcome(true, ServerProbeStatus.TrustedPinned, server, null)));
         _ = gateway.SignInWithPasswordAsync(server, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new PasswordSignInOutcome(true, IdentityAuthFailure.None, _signIns.Dequeue())));
-        _ = ((ISessionRestoreGateway)gateway).RestoreLastSessionAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(_restored));
+        ((ISessionRestoreGateway)gateway).HasOneStoredAccount(() => Task.FromResult(_restored));
         return new(
             new SynchronousUIDispatcher(),
             gateway,

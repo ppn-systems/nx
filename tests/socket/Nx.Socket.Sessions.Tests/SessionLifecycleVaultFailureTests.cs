@@ -150,7 +150,7 @@ public sealed class SessionLifecycleVaultFailureTests
             return this.ThrowOnRead ? ValueTask.FromException<SessionVaultEntry?>(new IOException("vault locked")) : _inner.ReadAsync(key, ct);
         }
 
-        public ValueTask<SessionVaultEntry?> ReadMostRecentAsync(CancellationToken ct = default) => _inner.ReadMostRecentAsync(ct);
+        public ValueTask<IReadOnlyList<SessionVaultEntry>> ReadAllAsync(CancellationToken ct = default) => _inner.ReadAllAsync(ct);
 
         public ValueTask WriteAsync(SessionVaultEntry entry, CancellationToken ct = default)
         {

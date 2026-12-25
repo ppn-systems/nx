@@ -2,21 +2,26 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Nx.UI.Core.Abstractions;
 
-/// <summary>Optional capability of an <see cref="IServerConnectionGateway"/> that can restore the last signed-in account.</summary>
+/// <summary>Optional capability of an <see cref="IServerConnectionGateway"/> that can restore stored accounts.</summary>
 public interface ISessionRestoreGateway
 {
-    /// <summary>
-    /// Returns the last-used account's session without waiting for the network, or <see langword="null"/> when there is none.
-    /// </summary>
-    Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default);
+    /// <summary>The scope keys of the stored accounts, the most recently used first.</summary>
+    Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// As <see cref="RestoreLastSessionAsync"/>, for the most recently used stored account of
+    /// Returns the session of the stored account <paramref name="scopeKey"/> without waiting for the network, or
+    /// <see langword="null"/> when it cannot be restored or the account already has a session.
+    /// </summary>
+    Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default);
+
+    /// <summary>
+    /// As <see cref="RestoreAccountAsync"/>, for the most recently used stored account of
     /// <paramref name="organizationId"/>.
     /// </summary>
     Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default);

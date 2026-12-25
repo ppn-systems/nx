@@ -284,7 +284,7 @@ internal sealed class RecordingVault(FakeSessionTransport? transport = null) : I
         return await _inner.ReadAsync(key, CancellationToken.None).ConfigureAwait(false);
     }
 
-    public ValueTask<SessionVaultEntry?> ReadMostRecentAsync(CancellationToken ct = default) => _inner.ReadMostRecentAsync(ct);
+    public ValueTask<IReadOnlyList<SessionVaultEntry>> ReadAllAsync(CancellationToken ct = default) => _inner.ReadAllAsync(ct);
 
     public ValueTask WriteAsync(SessionVaultEntry entry, CancellationToken ct = default)
     {

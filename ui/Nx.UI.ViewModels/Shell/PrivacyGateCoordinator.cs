@@ -31,7 +31,9 @@ internal sealed partial class PrivacyGateCoordinator
     private readonly Func<Task> _signOutActive;
     private readonly Action<bool> _setShowingChooseServer;
     private readonly Func<bool> _hasActiveWorkspace;
-    private readonly Action _declined;
+    private readonly Action<string?> _declined;
+    private readonly Action _declineShown;
+    private readonly Func<IWorkspaceSession, Task> _defer;
     private readonly Action<IWorkspaceSession> _released;
     private IWorkspaceSession? _held;
 
@@ -48,7 +50,9 @@ internal sealed partial class PrivacyGateCoordinator
         Func<Task> signOutActive,
         Action<bool> setShowingChooseServer,
         Func<bool> hasActiveWorkspace,
-        Action declined,
+        Action<string?> declined,
+        Action declineShown,
+        Func<IWorkspaceSession, Task> defer,
         Action<IWorkspaceSession> released,
         RequiredPasswordViewModel password,
         IUIDispatcher dispatcher,
@@ -62,6 +66,8 @@ internal sealed partial class PrivacyGateCoordinator
         _setShowingChooseServer = setShowingChooseServer;
         _hasActiveWorkspace = hasActiveWorkspace;
         _declined = declined;
+        _declineShown = declineShown;
+        _defer = defer;
         _released = released;
         _password = password;
         _dispatcher = dispatcher;
@@ -74,6 +80,29 @@ internal sealed partial class PrivacyGateCoordinator
 
     /// <summary>Whether a session waits for its notice or for a new password.</summary>
     public bool IsHolding => _held is not null;
+
+    /// <summary>Whether a restored session would be held: for a new password, or for a notice not acknowledged on this device.</summary>
+    public async Task<bool> NeedsGateAsync(IWorkspaceSession session, CancellationToken ct)
+    {
+        string scopeKey = session.Account.ScopeKey;
+        return session.IsPasswordChangeRequired
+            || (_gate.HasClient(scopeKey) && !await _gate.IsLocallyAcknowledgedAsync(scopeKey, ct).ConfigureAwait(true));
+    }
+
+    /// <summary>
+    /// Gives the held session back, neither signed out nor released, when <paramref name="matches"/> it; the caller owns it
+    /// again.
+    /// </summary>
+    public IWorkspaceSession? SetAside(Func<IWorkspaceSession, bool> matches)
+    {
+        if (_held is null || !matches(_held))
+        {
+            return null;
+        }
+
+        _gate.Dismiss(_held.Account.ScopeKey);
+        return this.Take();
+    }
 
     /// <summary>Creates the gate view model; without a store and a client source the gate is disabled and always lets the workspace through.</summary>
     public static PrivacyNoticeGateViewModel CreateGate(
@@ -117,7 +146,11 @@ internal sealed partial class PrivacyGateCoordinator
         }
     }
 
-    /// <summary>Restores a session: attaches it when the notice is acknowledged locally, otherwise holds it out of the workspace until the server confirms the acknowledgement. Takes over the session.</summary>
+    /// <summary>
+    /// Restores a session: attaches it when the notice is acknowledged locally, otherwise holds it out of the workspace until
+    /// the server confirms the acknowledgement. Takes over the session. A restored one never replaces a held one: it is handed
+    /// back to wait for the hold.
+    /// </summary>
     /// <param name="session">The restored session.</param>
     /// <param name="ct">Cancels the look-up of the acknowledgement.</param>
     /// <param name="isSuperseded">Asked after that look-up; when true, the session is released instead.</param>
@@ -129,6 +162,10 @@ internal sealed partial class PrivacyGateCoordinator
             if (isSuperseded?.Invoke() == true)
             {
                 await this.ReleaseAsync(session).ConfigureAwait(true);
+            }
+            else if (_held is not null)
+            {
+                await _defer(session).ConfigureAwait(true);
             }
             else
             {
@@ -142,8 +179,7 @@ internal sealed partial class PrivacyGateCoordinator
         bool mayShow;
         try
         {
-            mayShow = !_gate.HasClient(restoredScope)
-                || await _gate.IsLocallyAcknowledgedAsync(restoredScope, ct).ConfigureAwait(true);
+            mayShow = !await this.NeedsGateAsync(session, ct).ConfigureAwait(true);
         }
         catch (Exception)
         {
@@ -157,8 +193,12 @@ internal sealed partial class PrivacyGateCoordinator
         }
         else if (mayShow)
         {
-            this.DiscardHeldOf(restoredScope);
             await _attach(session).ConfigureAwait(true);
+        }
+        else if (_held is not null)
+        {
+            // Asked after the look-up: something came to be held while it ran.
+            await _defer(session).ConfigureAwait(true);
         }
         else
         {
@@ -343,7 +383,7 @@ internal sealed partial class PrivacyGateCoordinator
     {
         try
         {
-            _declined();
+            _declined(_held?.Account.ScopeKey);
             if (this.Take() is { } held)
             {
                 // The screen changes before the sign-out is waited for: a sign-in made meanwhile keeps its own notice.
@@ -351,6 +391,7 @@ internal sealed partial class PrivacyGateCoordinator
                 _setShowingChooseServer(true);
                 _gate.Dismiss(held.Account.ScopeKey);
                 _gate.Reset();
+                _declineShown();
                 await discarded.ConfigureAwait(true);
                 return;
             }
@@ -365,6 +406,7 @@ internal sealed partial class PrivacyGateCoordinator
             finally
             {
                 _gate.Reset();
+                _declineShown();
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

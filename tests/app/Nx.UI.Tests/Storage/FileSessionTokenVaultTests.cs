@@ -14,6 +14,7 @@ using Nx.Shell.Platform;
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Protection;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Protection;
 using Xunit;
 
@@ -90,6 +91,36 @@ public sealed class FileSessionTokenVaultTests : IDisposable
         Assert.NotEqual(Guid.Empty, first);
         Assert.Equal(first, second);
         Assert.Equal(first, third);
+    }
+
+    [Fact]
+    public async Task ReadAll_ReturnsEveryEntry_TheMostRecentlyUsedFirst()
+    {
+        FileSessionTokenVault vault = new(this.FilePath);
+        Assert.Empty(await vault.ReadAllAsync().ConfigureAwait(true));
+        SessionVaultEntry middle = Entry("a", "t1", 20);
+        SessionVaultEntry oldest = Entry("b", "t2", 10);
+        SessionVaultEntry newest = Entry("c", "t3", 30);
+        await vault.WriteAsync(middle).ConfigureAwait(true);
+        await vault.WriteAsync(oldest).ConfigureAwait(true);
+        await vault.WriteAsync(newest).ConfigureAwait(true);
+
+        Assert.Equal([newest, middle, oldest], await new FileSessionTokenVault(this.FilePath).ReadAllAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ReadAll_OfAFileThatCannotBeRead_Throws_AndLeavesIt()
+    {
+        await new FileSessionTokenVault(this.FilePath).WriteAsync(Entry("a", "t1", 1)).ConfigureAwait(true);
+        byte[] before = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        FileSessionTokenVault failing = new(
+            this.FilePath,
+            unprotect: static _ => throw new IOException("locked"),
+            retryDelay: static _ => { });
+
+        _ = await Assert.ThrowsAsync<SessionVaultUnavailableException>(async () => await failing.ReadAllAsync().ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Equal(before, await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true));
     }
 
     [Fact]

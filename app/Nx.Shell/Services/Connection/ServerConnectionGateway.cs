@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -253,8 +254,19 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     }
 
     /// <inheritdoc />
-    public async Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
-        => await this.RestoreAsync(await _vault.ReadMostRecentAsync(ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+    public async Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+        return [.. entries.Select(ScopeKeyOf).Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <inheritdoc />
+    public async Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
+    {
+        IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+        SessionVaultEntry? entry = entries.FirstOrDefault(entry => string.Equals(ScopeKeyOf(entry), scopeKey, StringComparison.Ordinal));
+        return await this.RestoreAsync(entry, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public async Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
@@ -294,7 +306,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
 
             ServerAccountDescriptor descriptor = new()
             {
-                ScopeKey = ServerScopeKey.Compute(entry.HostKey, entry.OrganizationId, entry.Key.MemberId),
+                ScopeKey = ScopeKeyOf(entry),
                 Server = server,
                 OrganizationId = entry.OrganizationId,
                 OrganizationName = entry.OrganizationName is { Length: > 0 } stored ? stored : entry.Key.OrganizationSlug,
@@ -367,6 +379,9 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             _ = _privacyClients.TryRemove(new KeyValuePair<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)>(scopeKey, entry));
         }
     }
+
+    private static string ScopeKeyOf(SessionVaultEntry entry)
+        => ServerScopeKey.Compute(entry.HostKey, entry.OrganizationId, entry.Key.MemberId);
 
     // Removes the stored token and ends the server session. Does nothing when the lifecycle never signed in.
     private async Task DiscardSignInAsync(SessionLifecycle? lifecycle)

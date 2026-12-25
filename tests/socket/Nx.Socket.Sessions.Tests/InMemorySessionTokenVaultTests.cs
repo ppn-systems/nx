@@ -27,6 +27,21 @@ public sealed class InMemorySessionTokenVaultTests
         Assert.Null(await vault.ReadMostRecentOfOrganizationAsync(Guid.CreateVersion7()).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task ReadAll_ReturnsEveryEntry_TheMostRecentlyUsedFirst()
+    {
+        InMemorySessionTokenVault vault = new();
+        Assert.Empty(await vault.ReadAllAsync().ConfigureAwait(true));
+        SessionVaultEntry middle = Entry("a", s_organization, 20);
+        SessionVaultEntry oldest = Entry("b", s_organization, 10);
+        SessionVaultEntry newest = Entry("c", s_otherOrganization, 30);
+        await vault.WriteAsync(middle).ConfigureAwait(true);
+        await vault.WriteAsync(oldest).ConfigureAwait(true);
+        await vault.WriteAsync(newest).ConfigureAwait(true);
+
+        Assert.Equal([newest, middle, oldest], await vault.ReadAllAsync().ConfigureAwait(true));
+    }
+
     private static SessionVaultEntry Entry(string slug, Guid organizationId, long lastUsed)
         => new(
             SessionVaultKey.Create("a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", slug, organizationId),

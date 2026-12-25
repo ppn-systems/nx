@@ -27,20 +27,12 @@ public sealed class InMemorySessionTokenVault : ISessionTokenVault
     }
 
     /// <inheritdoc />
-    public ValueTask<SessionVaultEntry?> ReadMostRecentAsync(CancellationToken ct = default)
+    public ValueTask<IReadOnlyList<SessionVaultEntry>> ReadAllAsync(CancellationToken ct = default)
     {
         lock (_gate)
         {
-            SessionVaultEntry? best = null;
-            foreach (SessionVaultEntry entry in _entries.Values)
-            {
-                if (best is null || entry.LastUsedAtUnixMs > best.LastUsedAtUnixMs)
-                {
-                    best = entry;
-                }
-            }
-
-            return ValueTask.FromResult(best);
+            return ValueTask.FromResult<IReadOnlyList<SessionVaultEntry>>(
+                [.. _entries.Values.OrderByDescending(static entry => entry.LastUsedAtUnixMs)]);
         }
     }
 

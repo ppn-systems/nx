@@ -210,7 +210,10 @@ public sealed class SessionRestoreShellTests
 
     private sealed class BlockingGateway(ManualResetEventSlim release) : PlainGateway, ISessionRestoreGateway
     {
-        public Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+        public Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<string>>(["stored-account"]);
+
+        public Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
         {
             _ = release.Wait(TimeSpan.FromSeconds(10), ct);
             return Task.FromResult<IWorkspaceSession?>(null);
@@ -224,7 +227,10 @@ public sealed class SessionRestoreShellTests
     {
         public int RestoreCalls { get; private set; }
 
-        public Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+        public Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<string>>(["stored-account"]);
+
+        public Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
         {
             this.RestoreCalls++;
             return Task.FromResult(session);

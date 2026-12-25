@@ -314,8 +314,7 @@ public sealed class RequiredPasswordShellTests
             .Returns(Task.FromResult(new ServerConnectionOutcome(true, ServerProbeStatus.TrustedPinned, server, null)));
         _ = gateway.SignInWithPasswordAsync(server, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new PasswordSignInOutcome(true, IdentityAuthFailure.None, session)));
-        _ = ((ISessionRestoreGateway)gateway).RestoreLastSessionAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IWorkspaceSession?>(session));
+        ((ISessionRestoreGateway)gateway).HasOneStoredAccount(() => Task.FromResult<IWorkspaceSession?>(session));
         return new(
             new SynchronousUIDispatcher(),
             gateway,

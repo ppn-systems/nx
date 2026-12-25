@@ -18,7 +18,7 @@ internal sealed class ConnectedSessionProbe
     private readonly List<Action<WorkspaceConnectionState>> _stateChanged = [];
     private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public ConnectedSessionProbe(string scopeKey = "0123456789abcdef", WorkspaceConnectionState state = WorkspaceConnectionState.Reconnecting, bool registersPush = false)
+    public ConnectedSessionProbe(string scopeKey = "0123456789abcdef", WorkspaceConnectionState state = WorkspaceConnectionState.Reconnecting, bool registersPush = false, Guid? organizationId = null, string organization = "Organization")
     {
         this.Session = registersPush
             ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IPushRegistrationWorkspaceSession>()
@@ -33,8 +33,8 @@ internal sealed class ConnectedSessionProbe
                 WebSocketUrl = "wss://chat.example.test/ws/",
                 ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
             },
-            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = "Organization",
+            OrganizationId = organizationId ?? Guid.Parse("01930000-0000-7000-8000-000000000001"),
+            OrganizationName = organization,
             MemberId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
             DisplayName = "Tôi",
         });

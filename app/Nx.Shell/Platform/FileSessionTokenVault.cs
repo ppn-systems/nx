@@ -75,20 +75,12 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     }
 
     /// <inheritdoc />
-    public ValueTask<SessionVaultEntry?> ReadMostRecentAsync(CancellationToken ct = default)
+    public ValueTask<IReadOnlyList<SessionVaultEntry>> ReadAllAsync(CancellationToken ct = default)
     {
         lock (_gate)
         {
-            SessionVaultEntry? best = null;
-            foreach (SessionVaultEntry entry in this.Load().File.Entries)
-            {
-                if (best is null || entry.LastUsedAtUnixMs > best.LastUsedAtUnixMs)
-                {
-                    best = entry;
-                }
-            }
-
-            return ValueTask.FromResult(best);
+            return ValueTask.FromResult<IReadOnlyList<SessionVaultEntry>>(
+                [.. this.Load().File.Entries.OrderByDescending(static entry => entry.LastUsedAtUnixMs)]);
         }
     }
 
