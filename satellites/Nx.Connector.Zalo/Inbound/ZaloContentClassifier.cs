@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -21,7 +22,7 @@ internal enum ZaloContentKind
     Unsupported,
     SkippedHistory,
 
-    /// <summary>A message was recalled; <see cref="ZaloClassifiedContent.RecalledMsgId"/> names it.</summary>
+    /// <summary>Messages were recalled or deleted for both sides; <see cref="ZaloClassifiedContent.RecalledMsgIds"/> names them.</summary>
     Recall,
 
     /// <summary>A message was removed for the account itself only.</summary>
@@ -39,8 +40,8 @@ internal sealed record ZaloClassifiedContent(
     string MsgType,
     string Action)
 {
-    /// <summary>The provider id of the recalled message; <see langword="null"/> when the recall names none that can be used.</summary>
-    public string? RecalledMsgId { get; init; }
+    /// <summary>The provider ids of the recalled messages; empty when the recall names none that can be used.</summary>
+    public IReadOnlyList<string> RecalledMsgIds { get; init; } = [];
 }
 
 /// <summary>Marks content that came from the history backfill, where every non-text message carries serialised provider JSON.</summary>
@@ -62,6 +63,10 @@ internal static class ZaloContentClassifier
     private const string DeleteType = "chat.delete";
     private const string RecalledIdName = "globalMsgId";
     private const string DeleteMarkName = "deleteMsg";
+    private const string DeleteActionName = "actionType";
+    private const string DeletedIdName = "globalDelMsgId";
+    private const string DeletedForBoth = "1";
+    private const int MaxDeletedPerEvent = 50;
     private const int MaxMsgIdLength = 20;
 
     private const int MaxTokenLength = 48;
@@ -80,8 +85,7 @@ internal static class ZaloContentClassifier
 
         if (msgType == DeleteType)
         {
-            ZaloContentKind kind = content is ZaloHistoryContent ? ZaloContentKind.SkippedHistory : ZaloContentKind.Removal;
-            return new ZaloClassifiedContent(kind, null, s_noAttachments, safeType, string.Empty);
+            return ClassifyDelete(content, safeType);
         }
 
         if (TryClassifyRecall(msgType, content, safeType) is { } recall)
@@ -146,10 +150,10 @@ internal static class ZaloContentClassifier
         bool history = content is ZaloHistoryContent;
         JsonElement body = content switch
         {
-            ZaloHistoryContent entry when byType || !IsTextType(msgType) => ParseObject(entry.Raw),
+            ZaloHistoryContent entry when byType || !IsTextType(msgType) => ParseJson(entry.Raw),
             JsonElement element => element,
-            JsonObject obj => ParseObject(obj.ToJsonString()),
-            string raw when byType => ParseObject(raw),
+            JsonObject obj => ParseJson(obj.ToJsonString()),
+            string raw when byType => ParseJson(raw),
             _ => default,
         };
 
@@ -162,10 +166,46 @@ internal static class ZaloContentClassifier
         string? msgId = isObject && body.TryGetProperty(RecalledIdName, out JsonElement id) ? ReadMsgId(id) : null;
         return history && msgId is null
             ? new ZaloClassifiedContent(ZaloContentKind.SkippedHistory, null, s_noAttachments, safeType, string.Empty)
-            : new ZaloClassifiedContent(ZaloContentKind.Recall, null, s_noAttachments, safeType, string.Empty) { RecalledMsgId = msgId };
+            : new ZaloClassifiedContent(ZaloContentKind.Recall, null, s_noAttachments, safeType, string.Empty) { RecalledMsgIds = msgId is null ? [] : [msgId] };
     }
 
-    private static JsonElement ParseObject(string json)
+    // "chat.delete" removes a message either for the person who did it or for both sides; only the second is a recall. Its content
+    // is one object or an array of them. Anything that does not say "both sides" about a usable id stays a removal.
+    private static ZaloClassifiedContent ClassifyDelete(object? content, string safeType)
+    {
+        JsonElement body = content switch
+        {
+            ZaloHistoryContent entry => ParseJson(entry.Raw),
+            JsonElement element => element,
+            JsonNode node => ParseJson(node.ToJsonString()),
+            string raw => ParseJson(raw),
+            _ => default,
+        };
+
+        IEnumerable<JsonElement> entries = body.ValueKind == JsonValueKind.Array ? body.EnumerateArray() : [body];
+        string[] ids = [.. entries.Select(ReadDeletedForBothId).OfType<string>().Take(MaxDeletedPerEvent)];
+        ZaloContentKind kind = ids.Length > 0 ? ZaloContentKind.Recall
+            : content is ZaloHistoryContent ? ZaloContentKind.SkippedHistory
+            : ZaloContentKind.Removal;
+        return new ZaloClassifiedContent(kind, null, s_noAttachments, safeType, string.Empty) { RecalledMsgIds = ids };
+    }
+
+    private static string? ReadDeletedForBothId(JsonElement entry)
+    {
+        if (entry.ValueKind != JsonValueKind.Object
+            || !entry.TryGetProperty(DeleteActionName, out JsonElement action)
+            || !entry.TryGetProperty(DeletedIdName, out JsonElement id))
+        {
+            return null;
+        }
+
+        string? actionType = action.ValueKind == JsonValueKind.String ? action.GetString()
+            : action.ValueKind == JsonValueKind.Number ? action.GetRawText()
+            : null;
+        return actionType == DeletedForBoth ? ReadMsgId(id) : null;
+    }
+
+    private static JsonElement ParseJson(string json)
     {
         try
         {

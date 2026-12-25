@@ -3,6 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
+using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -72,7 +76,7 @@ public sealed class ZaloRecallTests : IAsyncLifetime
             ZaloClassifiedContent result = ZaloContentClassifier.Classify(Undo(content));
 
             Assert.Equal(ZaloContentKind.Recall, result.Kind);
-            Assert.Equal(expected, result.RecalledMsgId);
+            Assert.Equal(expected is null ? [] : [expected], result.RecalledMsgIds);
             Assert.Null(result.Text);
             Assert.Empty(result.Attachments);
         }
@@ -84,7 +88,7 @@ public sealed class ZaloRecallTests : IAsyncLifetime
         ZaloClassifiedContent result = ZaloContentClassifier.Classify(Undo(null));
 
         Assert.Equal(ZaloContentKind.Recall, result.Kind);
-        Assert.Null(result.RecalledMsgId);
+        Assert.Empty(result.RecalledMsgIds);
     }
 
     [Theory]
@@ -97,7 +101,7 @@ public sealed class ZaloRecallTests : IAsyncLifetime
             ZaloClassifiedContent result = ZaloContentClassifier.Classify(Event(msgType, content));
 
             Assert.Equal(ZaloContentKind.Recall, result.Kind);
-            Assert.Equal("6021123456789", result.RecalledMsgId);
+            Assert.Equal(["6021123456789"], result.RecalledMsgIds);
         }
     }
 
@@ -125,7 +129,7 @@ public sealed class ZaloRecallTests : IAsyncLifetime
         ZaloClassifiedContent result = ZaloContentClassifier.Classify(Event(msgType, new ZaloHistoryContent(raw)));
 
         Assert.Equal(ZaloContentKind.Recall, result.Kind);
-        Assert.Equal(expected, result.RecalledMsgId);
+        Assert.Equal([expected], result.RecalledMsgIds);
     }
 
     [Theory]
@@ -250,7 +254,7 @@ public sealed class ZaloRecallTests : IAsyncLifetime
     [Fact]
     public async Task FailedWrite_IsTriedAgain()
     {
-        _states.FailNext();
+        _states.Fail(new TimeoutException());
         _states.Script(RecallByProviderIdResult.Marked);
         _ = await this.HandleAsync(Undo(Element(Body))).ConfigureAwait(true);
         await _states.WaitForCallAsync().ConfigureAwait(true);
@@ -311,6 +315,199 @@ public sealed class ZaloRecallTests : IAsyncLifetime
         this.AssertDropped("too_many_waiting");
     }
 
+    [Theory]
+    [InlineData("[{\"actionType\":1,\"globalDelMsgId\":11,\"clientDelMsgId\":91},{\"actionType\":\"1\",\"globalDelMsgId\":\"12\"}]", "11,12")]
+    [InlineData("{\"actionType\":1,\"globalDelMsgId\":11}", "11")]
+    [InlineData("[{\"actionType\":0,\"globalDelMsgId\":11},{\"actionType\":\"0\",\"globalDelMsgId\":12}]", "")]
+    [InlineData("[{\"actionType\":0,\"globalDelMsgId\":11},{\"actionType\":1,\"globalDelMsgId\":12},{\"actionType\":2,\"globalDelMsgId\":13}]", "12")]
+    [InlineData("[null,5,\"x\",[],{},{\"actionType\":1},{\"globalDelMsgId\":11},{\"actionType\":true,\"globalDelMsgId\":12},{\"actionType\":1,\"globalDelMsgId\":0},{\"actionType\":1,\"globalDelMsgId\":\"1a\"},{\"actionType\":1,\"clientDelMsgId\":13},{\"actionType\":1,\"globalMsgId\":14},{\"actionType\":1,\"globalDelMsgId\":15}]", "15")]
+    [InlineData("[]", "")]
+    [InlineData("5", "")]
+    [InlineData("\"text\"", "")]
+    public async Task DeleteForBothSides_MarksTheNamedMessages_AndNeverStoresARow(string json, string expected)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        string[] ids = expected.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        _states.Script([.. ids.Select(_ => RecallByProviderIdResult.Marked)]);
+
+        InboundOutcome outcome = await this.HandleAsync(Event("chat.delete", Element(json))).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.SkippedHistory, outcome);
+        Assert.Equal(ids.Select(id => (_organization, _account, "thread-1", id)), _states.Calls);
+        Assert.Empty(_events.ReceivedCalls());
+        Assert.Empty(_logger.Lines);
+        Assert.Null(ZaloInboundMapper.ToPayload(Event("chat.delete", Element(json))));
+        Assert.Equal(
+            ids.Length > 0 ? ZaloContentKind.Recall : ZaloContentKind.Removal,
+            ZaloContentClassifier.Classify(Event("chat.delete", Element(json))).Kind);
+    }
+
+    [Fact]
+    public async Task DeleteOfManyMessages_StopsAtFifty()
+    {
+        string json = "[" + string.Join(',', Enumerable.Range(1, 60).Select(i => "{\"actionType\":1,\"globalDelMsgId\":" + i + "}")) + "]";
+
+        _ = await this.HandleAsync(Event("chat.delete", Element(json))).ConfigureAwait(true);
+
+        Assert.Equal(Enumerable.Range(1, 50).Select(i => i.ToString(CultureInfo.InvariantCulture)), _states.Calls.Select(call => call.MessageId));
+        Assert.Equal(50, _marker.Waiting);
+        Assert.Empty(_events.ReceivedCalls());
+    }
+
+    [Fact]
+    public void DeleteContent_AsANodeOrAString_IsReadTheSameWay()
+    {
+        const string Json = "[{\"actionType\":1,\"globalDelMsgId\":11}]";
+
+        foreach (object content in new object[] { JsonNode.Parse(Json)!, Json })
+        {
+            Assert.Equal(["11"], ZaloContentClassifier.Classify(Event("chat.delete", content)).RecalledMsgIds);
+        }
+    }
+
+    [Fact]
+    public void TypedText_ThatLooksLikeADelete_StaysText()
+    {
+        const string Json = "[{\"actionType\":1,\"globalDelMsgId\":11}]";
+
+        ZaloClassifiedContent live = ZaloContentClassifier.Classify(Event("webchat", Json));
+        ZaloClassifiedContent history = ZaloContentClassifier.Classify(Event("webchat", new ZaloHistoryContent(Json)));
+
+        Assert.Equal((ZaloContentKind.Text, Json), (live.Kind, live.Text));
+        Assert.Equal((ZaloContentKind.Text, Json), (history.Kind, history.Text));
+    }
+
+    [Theory]
+    [InlineData("chat.delete", "[{\"actionType\":1,\"globalDelMsgId\":6021123456789}]")]
+    [InlineData("chat.undo", Body)]
+    public async Task RecallFromHistory_IsTriedOnce_AndNeverWaits(string msgType, string raw)
+    {
+        InboundOutcome outcome = await this.HandleAsync(History(msgType, raw)).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.SkippedHistory, outcome);
+        Assert.Equal("6021123456789", Assert.Single(_states.Calls).MessageId);
+        Assert.Equal(0, _time.Timers);
+        Assert.Equal(0, _marker.Waiting);
+        this.AssertDropped("not_found");
+    }
+
+    [Fact]
+    public async Task DeleteForOneSide_FromHistory_MarksNothing()
+    {
+        _ = await this.HandleAsync(History("chat.delete", "[{\"actionType\":0,\"globalDelMsgId\":11}]")).ConfigureAwait(true);
+
+        Assert.Empty(_states.Calls);
+        Assert.Empty(_events.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task HistoryLoadOfUnknownMessages_LeavesThePlacesOfLiveRecallsFree()
+    {
+        for (int i = 1; i <= ZaloRecallMarker.MaxWaiting; i++)
+        {
+            _ = await this.HandleAsync(History("chat.undo", "{\"globalMsgId\":" + i + "}")).ConfigureAwait(true);
+        }
+
+        _ = await this.HandleAsync(Undo(Element(Body))).ConfigureAwait(true);
+
+        Assert.Equal(1, _marker.Waiting);
+        Assert.Equal(1, _time.Timers);
+    }
+
+    [Fact]
+    public async Task PlaceOfAnEndedRetry_IsFreeAgain()
+    {
+        for (int i = 1; i <= ZaloRecallMarker.MaxWaiting; i++)
+        {
+            _ = await this.HandleAsync(Undo(Element("{\"globalMsgId\":" + i + "}"))).ConfigureAwait(true);
+        }
+
+        _states.Script([.. Enumerable.Repeat(RecallByProviderIdResult.Marked, ZaloRecallMarker.MaxWaiting)]);
+        _time.Advance(TimeSpan.FromSeconds(5));
+        using CancellationTokenSource timeout = new(s_wait);
+        while (_marker.Waiting > 0)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token).ConfigureAwait(true);
+        }
+
+        _ = await this.HandleAsync(Undo(Element(Body))).ConfigureAwait(true);
+
+        Assert.Equal(1, _marker.Waiting);
+        Assert.Empty(_logger.Lines);
+    }
+
+    [Fact]
+    public async Task Dispose_WaitsForEveryRunningRetry()
+    {
+        _ = await this.HandleAsync(Undo(Element("{\"globalMsgId\":1}"))).ConfigureAwait(true);
+        _ = await this.HandleAsync(Undo(Element("{\"globalMsgId\":2}"))).ConfigureAwait(true);
+        TaskCompletionSource<RecallByProviderIdResult> first = _states.Hold();
+        TaskCompletionSource<RecallByProviderIdResult> second = _states.Hold();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        for (int i = 0; i < 4; i++)
+        {
+            await _states.WaitForCallAsync().ConfigureAwait(true);
+        }
+
+        Task disposal = _marker.DisposeAsync().AsTask();
+        Assert.False(disposal.IsCompleted);
+        first.SetResult(RecallByProviderIdResult.Marked);
+        Assert.False(disposal.IsCompleted);
+        second.SetResult(RecallByProviderIdResult.Marked);
+
+        await disposal.WaitAsync(s_wait).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(typeof(FailingDatabaseException))]
+    [InlineData(typeof(TimeoutException))]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(OperationCanceledException))]
+    public async Task FailedStore_IsTriedAgain_AfterTheFirstTryAndAfterARetry(Type failure)
+    {
+        Exception error = failure == typeof(FailingDatabaseException) ? new FailingDatabaseException()
+            : failure == typeof(TimeoutException) ? new TimeoutException()
+            : failure == typeof(IOException) ? new IOException()
+            : new OperationCanceledException();
+        _states.Fail(error);
+        _states.Fail(error);
+        _states.Script(RecallByProviderIdResult.Marked);
+
+        _ = await this.HandleAsync(Undo(Element(Body))).ConfigureAwait(true);
+        await _states.WaitForCallAsync().ConfigureAwait(true);
+        foreach (TimeSpan delay in new[] { TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30) })
+        {
+            await _time.WaitForTimerAsync().ConfigureAwait(true);
+            _time.Advance(delay);
+            await _states.WaitForCallAsync().ConfigureAwait(true);
+        }
+
+        await _marker.DisposeAsync().ConfigureAwait(true);
+        Assert.Equal(3, _states.Calls.Count);
+        Assert.Equal(2, _logger.Lines.Count);
+    }
+
+    [Fact]
+    public async Task SameIdOnASecondAccount_WaitsAndIsRetriedOnItsOwn()
+    {
+        Guid other = Guid.CreateVersion7();
+        _ = await this.HandleAsync(Undo(Element(Body))).ConfigureAwait(true);
+        _ = await _mapper.HandleAsync(_organization, other, Undo(Element(Body)), CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(2, _marker.Waiting);
+        _time.Advance(TimeSpan.FromSeconds(5));
+        for (int i = 0; i < 4; i++)
+        {
+            await _states.WaitForCallAsync().ConfigureAwait(true);
+        }
+
+        Assert.Equal(2, _states.Calls.Count(call => call.Account == _account));
+        Assert.Equal(2, _states.Calls.Count(call => call.Account == other));
+    }
+
+    private static ZaloMessageEvent History(string msgType, string raw)
+        => ZaloInboundMapper.FromHistory(new ZaloHistoryMessage("m-9", "c-9", "thread-1", false, "peer-1", "Peer", raw, msgType, 1700000000000, false));
+
     private void AssertDropped(string outcome)
     {
         string line = Assert.Single(_logger.Lines);
@@ -334,6 +531,8 @@ public sealed class ZaloRecallTests : IAsyncLifetime
         using JsonDocument document = JsonDocument.Parse(json);
         return document.RootElement.Clone();
     }
+
+    private sealed class FailingDatabaseException : DbException;
 
     private sealed class TimerCountingTime : FakeTimeProvider
     {
@@ -380,7 +579,8 @@ public sealed class ZaloRecallTests : IAsyncLifetime
         private readonly List<(OrganizationId Organization, Guid Account, string Thread, string MessageId)> _calls = [];
         private readonly Queue<RecallByProviderIdResult> _script = new();
         private readonly SemaphoreSlim _called = new(0);
-        private bool _failNext;
+        private readonly Queue<Exception> _failures = new();
+        private readonly Queue<TaskCompletionSource<RecallByProviderIdResult>> _held = new();
 
         public IReadOnlyList<(OrganizationId Organization, Guid Account, string Thread, string MessageId)> Calls
         {
@@ -401,7 +601,25 @@ public sealed class ZaloRecallTests : IAsyncLifetime
             }
         }
 
-        public void FailNext() => _failNext = true;
+        public void Fail(Exception error)
+        {
+            lock (_gate)
+            {
+                _failures.Enqueue(error);
+            }
+        }
+
+        /// <summary>The next call that has no held answer yet returns a task that ends when the test says so.</summary>
+        public TaskCompletionSource<RecallByProviderIdResult> Hold()
+        {
+            TaskCompletionSource<RecallByProviderIdResult> held = new();
+            lock (_gate)
+            {
+                _held.Enqueue(held);
+            }
+
+            return held;
+        }
 
         public async Task WaitForCallAsync() => Assert.True(await _called.WaitAsync(s_wait).ConfigureAwait(false));
 
@@ -410,11 +628,12 @@ public sealed class ZaloRecallTests : IAsyncLifetime
             lock (_gate)
             {
                 _calls.Add((organizationId, channelAccountId, providerThreadId, providerMessageId));
-                bool fail = _failNext;
-                _failNext = false;
-                RecallByProviderIdResult result = !fail && _script.TryDequeue(out RecallByProviderIdResult next) ? next : RecallByProviderIdResult.NotFound;
+                Task<RecallByProviderIdResult> answer =
+                    _held.TryDequeue(out TaskCompletionSource<RecallByProviderIdResult>? held) ? held.Task
+                    : _failures.TryDequeue(out Exception? error) ? Task.FromException<RecallByProviderIdResult>(error)
+                    : Task.FromResult(_script.TryDequeue(out RecallByProviderIdResult next) ? next : RecallByProviderIdResult.NotFound);
                 _ = _called.Release();
-                return fail ? Task.FromException<RecallByProviderIdResult>(new TimeoutException()) : Task.FromResult(result);
+                return answer;
             }
         }
 

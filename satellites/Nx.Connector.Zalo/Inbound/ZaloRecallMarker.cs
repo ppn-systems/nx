@@ -16,9 +16,9 @@ using Nx.Domain.Identifiers;
 namespace Nx.Connector.Zalo.Inbound;
 
 /// <summary>
-/// Marks the message that a recall event names. The original can still be on its way through the inbound events, so a recall that
-/// finds nothing is tried again after each of <see cref="s_retryDelays"/>, without holding up the caller, and then dropped.
-/// Disposing ends every wait.
+/// Marks the messages that a recall event names. The original can still be on its way through the inbound events, so a live recall
+/// that finds nothing is tried again after each of <see cref="s_retryDelays"/>, without holding up the caller, and then dropped.
+/// A recall out of a history load is tried once, so that a load cannot fill the places of the live ones. Disposing ends every wait.
 /// </summary>
 internal sealed class ZaloRecallMarker : IAsyncDisposable
 {
@@ -45,21 +45,52 @@ internal sealed class ZaloRecallMarker : IAsyncDisposable
         _logger = logger;
     }
 
-    /// <summary>Makes the first try, and leaves the later ones to run on their own when it finds nothing.</summary>
-    public async Task MarkAsync(OrganizationId organizationId, Guid channelAccountId, string? threadId, string? messageId, CancellationToken ct)
+    /// <summary>How many recalls wait for a later try (for tests).</summary>
+    internal int Waiting
     {
-        if (string.IsNullOrEmpty(threadId) || string.IsNullOrEmpty(messageId))
+        get
+        {
+            lock (_gate)
+            {
+                return _waiting.Count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Makes the first try for each message. When it finds nothing and <paramref name="mayWait"/> is set, the later tries run on
+    /// their own.
+    /// </summary>
+    public async Task MarkAsync(OrganizationId organizationId, Guid channelAccountId, string? threadId, IReadOnlyList<string> messageIds, bool mayWait, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(messageIds);
+        if (string.IsNullOrEmpty(threadId) || messageIds.Count == 0)
         {
             _logger.RecallDropped(channelAccountId, "no_id");
             return;
         }
 
-        Recall recall = new(organizationId, channelAccountId, threadId, messageId);
-        if (await this.TryMarkAsync(recall, ct).ConfigureAwait(false))
+        foreach (string messageId in messageIds)
         {
-            return;
-        }
+            Recall recall = new(organizationId, channelAccountId, threadId, messageId);
+            if (await this.TryMarkAsync(recall, ct).ConfigureAwait(false))
+            {
+                continue;
+            }
 
+            if (mayWait)
+            {
+                this.Wait(recall);
+            }
+            else
+            {
+                _logger.RecallDropped(channelAccountId, "not_found");
+            }
+        }
+    }
+
+    private void Wait(Recall recall)
+    {
         lock (_gate)
         {
             // A replay of an event that already waits adds nothing.
@@ -70,7 +101,7 @@ internal sealed class ZaloRecallMarker : IAsyncDisposable
 
             if (_waiting.Count >= MaxWaiting)
             {
-                _logger.RecallDropped(channelAccountId, "too_many_waiting");
+                _logger.RecallDropped(recall.ChannelAccountId, "too_many_waiting");
                 return;
             }
 
