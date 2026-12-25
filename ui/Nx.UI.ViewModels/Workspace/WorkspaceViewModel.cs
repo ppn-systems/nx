@@ -226,6 +226,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.MessageComposer.ListInvalidated += this.RefreshConversationList;
         this.MessageComposer.DialogSendRefused += this.ActionBanner.Show;
         this.MessageTimeline.QuoteReplyRequested += this.MessageComposer.StartQuoteReply;
+        this.MessageTimeline.CustomerDetailsRequested += this.ShowCustomerDetails;
         this.MessageTimeline.MessagesEnded += this.MessageComposer.BlankQuote;
         this.MessageTimeline.MessagesEnded += (_, ended) => messageSearch.Remove(new MessageRemoval(Guid.Empty, ended));
         this.MessageTimeline.MessagesRemoved += messageSearch.Remove;
@@ -673,6 +674,17 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Toggles the right-hand contextual details drawer or pushes full-screen Info on mobile.</summary>
     [RelayCommand]
     private void ToggleDetailsPane() => _sections.ToggleDetails();
+
+    // What the header button does when the details are closed; open details come back to their first page.
+    private void ShowCustomerDetails()
+    {
+        if (!(this.Navigation.IsCompactLayout ? this.Navigation.IsMobileDetailsOpen : this.Navigation.IsDetailsPaneOpen))
+        {
+            _sections.ToggleDetails();
+        }
+
+        this.Room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
+    }
 
     /// <summary>Navigates back to the conversation list on narrow/mobile layouts.</summary>
     [RelayCommand]

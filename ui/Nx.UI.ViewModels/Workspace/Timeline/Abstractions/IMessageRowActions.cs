@@ -65,6 +65,9 @@ public interface IMessageRowActions
     /// <summary>Opens the sender's profile.</summary>
     Task OpenSenderProfileAsync(MessageEntryViewModel row);
 
+    /// <summary>Shows the details of the customer of the open conversation.</summary>
+    void OpenCustomerDetails();
+
     /// <summary>Opens the forward dialog.</summary>
     void Share(MessageEntryViewModel row);
 

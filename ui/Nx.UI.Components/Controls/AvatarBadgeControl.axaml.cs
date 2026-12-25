@@ -282,6 +282,8 @@ public sealed partial class AvatarBadgeControl : UserControl
 
     private async Task DecodeAvatarAsync(byte[] bytes, int pixelWidth, CancellationToken token)
     {
+        // Taken here, on the UI thread: read on the pool thread it can make a dispatcher that thread then owns.
+        Dispatcher ui = Dispatcher.UIThread;
         try
         {
             Bitmap? decoded = await Task.Run(() => ThumbnailDecoder.TryDecodeToWidth(bytes, pixelWidth), token).ConfigureAwait(false);
@@ -290,7 +292,7 @@ public sealed partial class AvatarBadgeControl : UserControl
                 return;
             }
 
-            Dispatcher.UIThread.Post(
+            ui.Post(
                 () =>
                 {
                     if (!token.IsCancellationRequested && ReferenceEquals(this.ImageBytes, bytes))

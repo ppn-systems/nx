@@ -2979,6 +2979,21 @@
   <data name="ConversationListNoChannelAccount" xml:space="preserve">
     <value>Chưa kết nối tài khoản kênh nào. Quản trị viên kết nối trên trang quản trị.</value>
   </data>
+  <data name="SenderPhoneOrOtherApp" xml:space="preserve">
+    <value>Gửi từ điện thoại hoặc ứng dụng khác</value>
+  </data>
+  <data name="ChannelBodyImageNotFetched" xml:space="preserve">
+    <value>Không tải được ảnh — xem trên điện thoại</value>
+  </data>
+  <data name="ChannelBodyVideoNotFetched" xml:space="preserve">
+    <value>Không tải được video — xem trên điện thoại</value>
+  </data>
+  <data name="ChannelBodyFileNotFetched" xml:space="preserve">
+    <value>Không tải được tệp — xem trên điện thoại</value>
+  </data>
+  <data name="ChannelBodyVoiceNotFetched" xml:space="preserve">
+    <value>Không tải được tin nhắn thoại — xem trên điện thoại</value>
+  </data>
   <data name="DangerClearTitle" xml:space="preserve">
     <value>Xóa lịch sử trò chuyện?</value>
   </data>

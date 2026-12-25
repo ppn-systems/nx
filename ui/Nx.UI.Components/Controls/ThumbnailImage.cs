@@ -177,6 +177,8 @@ public sealed class ThumbnailImage : Image
 
     private async Task DecodeAsync(byte[] bytes, int pixelWidth, ThumbnailKey key, CancellationToken token)
     {
+        // Taken here, on the UI thread: read on the pool thread it can make a dispatcher that thread then owns.
+        Dispatcher ui = Dispatcher.UIThread;
         try
         {
             Func<Stream, int?, Bitmap>? codec = this.Codec;
@@ -202,7 +204,7 @@ public sealed class ThumbnailImage : Image
                 ThumbnailCache.Shared.Add(key, decoded);
             }
 
-            Dispatcher.UIThread.Post(
+            ui.Post(
                 () =>
                 {
                     if (!token.IsCancellationRequested && ReferenceEquals(this.Bytes, bytes))

@@ -62,7 +62,7 @@ public sealed class FailureReasonLineHeadlessTests
             Map(room, 2, "Em gửi chị lịch học", DeliveryState.Failed, DeliveryFailureReason.ReplyWindowClosed),
             Map(room, 3, "Chị xem giúp em nhé", DeliveryState.Failed, DeliveryFailureReason.OutcomeUnknown),
             Map(room, 4, "Bảng giá kèm theo", DeliveryState.PartiallySent, DeliveryFailureReason.Other),
-            // A colleague's reply, drawn by the incoming row.
+            // A colleague's reply, on the right like every reply of the organization.
             Map(room, 5, "Để anh gửi lại", DeliveryState.Failed, DeliveryFailureReason.ReplyWindowClosed, sender: s_colleague),
             // The customer's own message never says why, whatever it carries.
             Map(room, 6, "Cảm ơn em", DeliveryState.Failed, DeliveryFailureReason.Throttled, MessageDirection.Inbound, Guid.Empty),

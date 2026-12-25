@@ -71,7 +71,7 @@ internal static class OmnichannelModelMapper
             LastSeq = s.LastSeq,
             LastReadSeq = s.LastReadSeq,
             UnreadCount = s.UnreadCount,
-            LastMessagePreview = s.LastMessagePreview,
+            LastMessagePreview = MessageBodyDisplay.Resolve(s.LastMessagePreview, s.Channel, loc),
             LastActivityAtUtc = s.LastMessageAtUnixMs > 0
                 ? DateTimeOffset.FromUnixTimeMilliseconds(s.LastMessageAtUnixMs)
                 : default,
@@ -130,6 +130,11 @@ internal static class OmnichannelModelMapper
         else if (isMine)
         {
             senderName = selfDisplayName;
+        }
+        else if (m.SenderMemberId == Guid.Empty && m.Direction == MessageDirection.Outbound)
+        {
+            // Typed in the provider's own app, so no member stands behind it.
+            senderName = loc?.Get("SenderPhoneOrOtherApp") ?? string.Empty;
         }
         else
         {

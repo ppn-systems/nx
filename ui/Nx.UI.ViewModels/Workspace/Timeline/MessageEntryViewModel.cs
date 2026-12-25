@@ -49,7 +49,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             this.CopyTextCommand = new AsyncRelayCommand(() => actions.CopyTextAsync(this));
         }
 
-        if (actions.CanOpenSenderProfile && !message.IsMine && message.SenderId != Guid.Empty)
+        if (model.Header.Target == SenderTarget.CustomerDetails)
+        {
+            this.OpenSenderProfileCommand = new RelayCommand(actions.OpenCustomerDetails);
+        }
+        else if (model.Header.Target == SenderTarget.Member && actions.CanOpenSenderProfile && !message.IsMine && message.SenderId != Guid.Empty)
         {
             this.OpenSenderProfileCommand = new AsyncRelayCommand(() => actions.OpenSenderProfileAsync(this));
         }
@@ -149,8 +153,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     [ObservableProperty]
     public partial bool IsHighlighted { get; set; }
 
-    /// <summary>True for right-aligned outgoing bubbles.</summary>
-    public bool IsOutgoing => this.Message is { IsMine: true, IsInternalNote: false };
+    /// <summary>True for right-aligned bubbles: see <see cref="ChatMessageItem.IsOnOwnSide"/>.</summary>
+    public bool IsOutgoing => this.Model.Header.IsOwnSide;
 
     /// <summary>True for amber omnichannel internal agent notes.</summary>
     public bool IsInternalNote => this.Message.IsInternalNote;
@@ -160,6 +164,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>True when the sender avatar renders beside this bubble (last message in a group).</summary>
     public bool ShowAvatar => this.Model.Header.ShowAvatar;
+
+    /// <summary>The sender's picture, or <see langword="null"/> while there is none: the initials show then.</summary>
+    public byte[]? AvatarBytes => this.Model.Header.AvatarBytes;
+
+    /// <summary>True when the sender has a picture to show.</summary>
+    public bool HasAvatarPicture => this.AvatarBytes is { Length: > 0 };
 
     /// <summary>True when an empty avatar column spacer keeps grouped bubbles aligned.</summary>
     public bool ShowAvatarSpacer => this.Model.Header.ShowAvatarSpacer;

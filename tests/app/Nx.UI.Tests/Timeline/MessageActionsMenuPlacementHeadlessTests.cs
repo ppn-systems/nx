@@ -29,7 +29,7 @@ public sealed class MessageActionsMenuPlacementHeadlessTests
         // does not move the menu back by itself.
         ChannelRecallMenuTimelineTests.Harness harness = await ChannelRecallMenuTimelineTests.Harness
             .CreateAsync(
-                ChannelRecallMenuTimelineTests.Own() with { IsMine = mine, Body = string.Concat(Enumerable.Repeat("Xin chào ", 30)) },
+                ChannelRecallMenuTimelineTests.Own() with { IsMine = mine, IsFromCustomer = !mine, Body = string.Concat(Enumerable.Repeat("Xin chào ", 30)) },
                 ChannelKind.ZaloPersonal,
                 group: true)
             .ConfigureAwait(true);

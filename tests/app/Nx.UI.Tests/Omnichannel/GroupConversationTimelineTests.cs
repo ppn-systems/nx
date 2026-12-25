@@ -135,6 +135,7 @@ public sealed class GroupConversationTimelineTests
             SenderId = sender,
             SenderName = name,
             IsMine = false,
+            IsFromCustomer = true,
             Body = "xin chào",
             DeliveryState = MessageDeliveryState.Sent,
             CreatedAtUtc = s_base.AddSeconds(offsetSeconds),
