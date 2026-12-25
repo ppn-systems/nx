@@ -118,7 +118,7 @@ public sealed class ZaloInboundMapperTests
     public async Task FromHistory_NonTextMessage_IsSkipped_AndNeverEnqueued()
     {
         IInboundEventStore store = Substitute.For<IInboundEventStore>();
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls());
 
         InboundOutcome outcome = await mapper
             .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), ZaloInboundMapper.FromHistory(History("chat.sticker", "{\"sentinel\":1}")), default)
@@ -133,7 +133,7 @@ public sealed class ZaloInboundMapperTests
     public async Task FromHistory_TextMessage_StoresTheText()
     {
         (IInboundEventStore store, Func<string?> captured) = CapturingStore();
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls());
 
         InboundOutcome outcome = await mapper
             .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), ZaloInboundMapper.FromHistory(History("webchat", "xin chào")), default)
@@ -169,7 +169,7 @@ public sealed class ZaloInboundMapperTests
             string? key = null;
             string? json = null;
             _ = store.TryEnqueueInboundEventAsync(organization, account, Arg.Do<string>(k => key = k), Arg.Do<string>(j => json = j), Arg.Any<CancellationToken>()).Returns(true);
-            ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+            ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls());
             Assert.Equal(InboundOutcome.Enqueued, await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true));
             return (key!, JsonSerializer.Deserialize(json!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!);
         }
@@ -185,7 +185,7 @@ public sealed class ZaloInboundMapperTests
         GuardedMediaDownloader downloader = new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
         ZaloMediaRehoster rehoster = new(new MediaRehoster(downloader, new FakeBlobStore(), media, time, NullLogger.Instance));
         (IInboundEventStore store, Func<string?> captured) = CapturingStore();
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance, rehoster);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls(), rehoster);
         ZaloMessageEvent message = ZaloContentClassifierTests.Event("chat.sticker", JsonNode.Parse("{\"thumb\":\"" + StickerUrl + "\"}"));
 
         InboundOutcome outcome = await mapper.HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), message, default).ConfigureAwait(true);
@@ -222,7 +222,7 @@ public sealed class ZaloInboundMapperTests
     public async Task UnknownMsgType_NeverStoresProviderContent(bool objectContent)
     {
         (IInboundEventStore store, Func<string?> captured) = CapturingStore();
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls());
         const string Json = "{\"sentinel\":\"SENTINEL-CONTENT\"}";
         ZaloMessageEvent message = ZaloContentClassifierTests.Event("chat.mystery", objectContent ? JsonNode.Parse(Json) : Json) with { RawJson = "RAW-JSON-SENTINEL" };
 
@@ -241,7 +241,7 @@ public sealed class ZaloInboundMapperTests
         string? captured = null;
         _ = store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => captured = j), Arg.Any<System.Threading.CancellationToken>())
             .Returns(true);
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls());
 
         InboundOutcome outcome = await mapper
             .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(rawJson: "RAW-JSON-SENTINEL"), default)
@@ -261,7 +261,7 @@ public sealed class ZaloInboundMapperTests
         _ = api.GetAllGroupsAsync(Arg.Any<ZaloSession>(), Arg.Any<System.Threading.CancellationToken>())
             .Returns([new ZaloGroupInfo("thread-1", "Nhóm bán hàng", null, 42, "o")]);
         ZaloGroupDirectory directory = new(api, TimeProvider.System, NullLogger.Instance);
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance, groups: directory);
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls(), groups: directory);
 
         InboundOutcome outcome = await mapper
             .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(type: ZaloThreadType.Group), default, TestData.Session(TestData.Material()))
@@ -279,7 +279,7 @@ public sealed class ZaloInboundMapperTests
     {
         (IInboundEventStore store, Func<string?> captured) = CapturingStore();
         IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls(), groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
 
         InboundOutcome outcome = await mapper
             .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(type: ZaloThreadType.Group), default)
@@ -311,7 +311,7 @@ public sealed class ZaloInboundMapperTests
             TimeProvider.System,
             NullLogger.Instance));
         ZaloAvatarRefresher avatars = new(avatarStore, api, rehoster, TimeProvider.System, NullLogger.Instance);
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls(), avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
         ZaloSession session = TestData.Session(TestData.Material());
         Guid account = Guid.CreateVersion7();
         using SemaphoreSlim profileRead = new(0);
@@ -371,7 +371,7 @@ public sealed class ZaloInboundMapperTests
     {
         (IInboundEventStore store, _) = CapturingStore();
         (ZaloAvatarRefresher avatars, IContactAvatarStore avatarStore, IZaloSessionApi api) = GroupAvatarRig("https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1");
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls(), avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
         ZaloSession session = TestData.Session(TestData.Material());
         OrganizationId organization = OrganizationId.NewVersion7();
         Guid account = Guid.CreateVersion7();
@@ -394,7 +394,7 @@ public sealed class ZaloInboundMapperTests
     {
         (IInboundEventStore store, _) = CapturingStore();
         (ZaloAvatarRefresher avatars, IContactAvatarStore avatarStore, IZaloSessionApi api) = GroupAvatarRig(null);
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls(), avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
         ZaloSession session = TestData.Session(TestData.Material());
         OrganizationId organization = OrganizationId.NewVersion7();
         Guid account = Guid.CreateVersion7();
@@ -414,7 +414,7 @@ public sealed class ZaloInboundMapperTests
     {
         (IInboundEventStore store, Func<string?> captured) = CapturingStore();
         (_, _, IZaloSessionApi api) = GroupAvatarRig("https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1");
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: null, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls(), avatars: null, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
 
         InboundOutcome outcome = await mapper
             .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), TestData.Message(type: ZaloThreadType.Group), default, TestData.Session(TestData.Material()))
@@ -431,7 +431,7 @@ public sealed class ZaloInboundMapperTests
         (ZaloAvatarRefresher avatars, IContactAvatarStore avatarStore, IZaloSessionApi api) = GroupAvatarRig("https://s120-ava-talk.zadn.vn/g/1.jpg?ts=1");
         _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
             .Returns(new ZaloUserProfile("thread-1", "X", string.Empty));
-        ZaloInboundMapper mapper = new(store, NullLogger.Instance, avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls(), avatars: avatars, groups: new ZaloGroupDirectory(api, TimeProvider.System, NullLogger.Instance));
         ZaloSession session = TestData.Session(TestData.Material());
         OrganizationId organization = OrganizationId.NewVersion7();
         Guid account = Guid.CreateVersion7();

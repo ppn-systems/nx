@@ -20,6 +20,12 @@ internal enum ZaloContentKind
     Call,
     Unsupported,
     SkippedHistory,
+
+    /// <summary>A message was recalled; <see cref="ZaloClassifiedContent.RecalledMsgId"/> names it.</summary>
+    Recall,
+
+    /// <summary>A message was removed for the account itself only.</summary>
+    Removal,
 }
 
 /// <summary>
@@ -31,7 +37,11 @@ internal sealed record ZaloClassifiedContent(
     string? Text,
     IReadOnlyList<ZaloAttachment> Attachments,
     string MsgType,
-    string Action);
+    string Action)
+{
+    /// <summary>The provider id of the recalled message; <see langword="null"/> when the recall names none that can be used.</summary>
+    public string? RecalledMsgId { get; init; }
+}
 
 /// <summary>Marks content that came from the history backfill, where every non-text message carries serialised provider JSON.</summary>
 internal sealed record ZaloHistoryContent(string Raw);
@@ -48,6 +58,12 @@ internal static class ZaloContentClassifier
     public const string Link = "[link]";
     public const string Unsupported = "[unsupported]";
 
+    private const string UndoType = "chat.undo";
+    private const string DeleteType = "chat.delete";
+    private const string RecalledIdName = "globalMsgId";
+    private const string DeleteMarkName = "deleteMsg";
+    private const int MaxMsgIdLength = 20;
+
     private const int MaxTokenLength = 48;
     private const int MaxTitleLength = 300;
     private const int MaxHrefLength = 1000;
@@ -61,6 +77,17 @@ internal static class ZaloContentClassifier
         string msgType = message.MsgType ?? string.Empty;
         string safeType = SafeToken(msgType);
         object? content = message.Content;
+
+        if (msgType == DeleteType)
+        {
+            ZaloContentKind kind = content is ZaloHistoryContent ? ZaloContentKind.SkippedHistory : ZaloContentKind.Removal;
+            return new ZaloClassifiedContent(kind, null, s_noAttachments, safeType, string.Empty);
+        }
+
+        if (TryClassifyRecall(msgType, content, safeType) is { } recall)
+        {
+            return recall;
+        }
 
         if (content is ZaloHistoryContent history)
         {
@@ -108,6 +135,72 @@ internal static class ZaloContentClassifier
         }
 
         return value;
+    }
+
+    // A recall is told by its type, or by the two names that the recall content of Zalo's web protocol carries. Only an object is
+    // looked at for the names: a string is what a person typed. The history carries every content as a string, so there the text
+    // types stay text.
+    private static ZaloClassifiedContent? TryClassifyRecall(string msgType, object? content, string safeType)
+    {
+        bool byType = msgType == UndoType;
+        bool history = content is ZaloHistoryContent;
+        JsonElement body = content switch
+        {
+            ZaloHistoryContent entry when byType || !IsTextType(msgType) => ParseObject(entry.Raw),
+            JsonElement element => element,
+            JsonObject obj => ParseObject(obj.ToJsonString()),
+            string raw when byType => ParseObject(raw),
+            _ => default,
+        };
+
+        bool isObject = body.ValueKind == JsonValueKind.Object;
+        if (!byType && !(isObject && body.TryGetProperty(DeleteMarkName, out _) && body.TryGetProperty(RecalledIdName, out _)))
+        {
+            return null;
+        }
+
+        string? msgId = isObject && body.TryGetProperty(RecalledIdName, out JsonElement id) ? ReadMsgId(id) : null;
+        return history && msgId is null
+            ? new ZaloClassifiedContent(ZaloContentKind.SkippedHistory, null, s_noAttachments, safeType, string.Empty)
+            : new ZaloClassifiedContent(ZaloContentKind.Recall, null, s_noAttachments, safeType, string.Empty) { RecalledMsgId = msgId };
+    }
+
+    private static JsonElement ParseObject(string json)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            return document.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
+    // A message id is a positive whole number, sent as a number or as a string; it is compared as the text Zalo gave.
+    private static string? ReadMsgId(JsonElement id)
+    {
+        string? text = id.ValueKind == JsonValueKind.String ? id.GetString()
+            : id.ValueKind == JsonValueKind.Number ? id.GetRawText()
+            : null;
+        if (string.IsNullOrEmpty(text) || text.Length > MaxMsgIdLength)
+        {
+            return null;
+        }
+
+        bool nonZero = false;
+        foreach (char c in text)
+        {
+            if (!char.IsAsciiDigit(c))
+            {
+                return null;
+            }
+
+            nonZero |= c != '0';
+        }
+
+        return nonZero ? text : null;
     }
 
     private static ZaloClassifiedContent MakeUnsupported(string msgType, string action)

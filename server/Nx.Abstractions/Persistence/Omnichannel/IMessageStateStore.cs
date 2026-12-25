@@ -9,6 +9,19 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
+/// <summary>What a recall by provider id found.</summary>
+public enum RecallByProviderIdResult
+{
+    /// <summary>No such message in the thread (it may not be applied yet).</summary>
+    NotFound,
+
+    /// <summary>The message is now recalled.</summary>
+    Marked,
+
+    /// <summary>The message was recalled before; nothing changed.</summary>
+    AlreadyRecalled,
+}
+
 /// <summary>
 /// Persistence port for applying recall and reaction state to stored messages.
 /// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
@@ -31,4 +44,19 @@ public interface IMessageStateStore
         string providerMessageId,
         DateTimeOffset at,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// <see cref="MarkRecalledByProviderIdAsync"/> that also tells a message recalled before from one that is not there. A store
+    /// that cannot tell answers <see cref="RecallByProviderIdResult.NotFound"/> for both.
+    /// </summary>
+    async Task<RecallByProviderIdResult> RecallByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        DateTimeOffset at,
+        CancellationToken ct = default)
+        => await this.MarkRecalledByProviderIdAsync(organizationId, channelAccountId, providerThreadId, providerMessageId, at, ct).ConfigureAwait(false)
+            ? RecallByProviderIdResult.Marked
+            : RecallByProviderIdResult.NotFound;
 }

@@ -25,7 +25,10 @@ internal enum InboundOutcome
     Enqueued,
     Duplicate,
 
-    /// <summary>A backfilled non-text history entry; skipped because its content is unparsed provider JSON.</summary>
+    /// <summary>
+    /// Nothing is stored: a backfilled non-text history entry (its content is unparsed provider JSON), or a recall or a removal,
+    /// which is not a message.
+    /// </summary>
     SkippedHistory,
 }
 
@@ -37,6 +40,7 @@ internal sealed class ZaloInboundMapper
 {
     private readonly IInboundEventStore _inboundEvents;
     private readonly ILogger _logger;
+    private readonly ZaloRecallMarker _recalls;
     private readonly ZaloMediaRehoster? _media;
     private readonly ZaloAvatarRefresher? _avatars;
     private readonly ZaloContentShapeLog? _shapeLog;
@@ -44,14 +48,17 @@ internal sealed class ZaloInboundMapper
 
     /// <param name="inboundEvents">Inbound event inbox store.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="recalls">Marks the messages that a recall event names.</param>
     /// <param name="media">Re-hosts attachments; when <see langword="null"/> attachments keep their type but no object (placeholder).</param>
     /// <param name="avatars">Keeps contact avatars re-hosted; optional.</param>
     /// <param name="shapeLog">Names-only shape log of unclassified content; optional (default off).</param>
     /// <param name="groups">Cached group titles and member counts for group frames; optional (a group frame is then enqueued without them).</param>
-    public ZaloInboundMapper(IInboundEventStore inboundEvents, ILogger logger, ZaloMediaRehoster? media = null, ZaloAvatarRefresher? avatars = null, ZaloContentShapeLog? shapeLog = null, ZaloGroupDirectory? groups = null)
+    public ZaloInboundMapper(IInboundEventStore inboundEvents, ILogger logger, ZaloRecallMarker recalls, ZaloMediaRehoster? media = null, ZaloAvatarRefresher? avatars = null, ZaloContentShapeLog? shapeLog = null, ZaloGroupDirectory? groups = null)
     {
         ArgumentNullException.ThrowIfNull(inboundEvents);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(recalls);
+        _recalls = recalls;
         _inboundEvents = inboundEvents;
         _logger = logger;
         _media = media;
@@ -68,7 +75,7 @@ internal sealed class ZaloInboundMapper
     }
 
     /// <summary>
-    /// Maps a message to the neutral inbound payload; <see langword="null"/> for skipped history entries. A group frame keeps the group id in
+    /// Maps a message to the neutral inbound payload; <see langword="null"/> for skipped history entries, recalls and removals. A group frame keeps the group id in
     /// <c>ThreadId</c> and the sender in <c>SenderId</c>/<c>SenderName</c>; <paramref name="group"/> supplies its title and member count. Never copies <c>RawJson</c>
     /// and never carries a provider URL: <paramref name="rehosted"/> holds the already re-hosted attachments (empty ids when re-hosting
     /// was skipped or failed).
@@ -78,7 +85,7 @@ internal sealed class ZaloInboundMapper
         ArgumentNullException.ThrowIfNull(message);
 
         ZaloClassifiedContent classified = ZaloContentClassifier.Classify(message);
-        if (classified.Kind == ZaloContentKind.SkippedHistory)
+        if (classified.Kind is ZaloContentKind.SkippedHistory or ZaloContentKind.Recall or ZaloContentKind.Removal)
         {
             return null;
         }
@@ -153,6 +160,16 @@ internal sealed class ZaloInboundMapper
         _shapeLog?.Record(message, classified);
         if (classified.Kind == ZaloContentKind.SkippedHistory)
         {
+            return InboundOutcome.SkippedHistory;
+        }
+
+        if (classified.Kind is ZaloContentKind.Recall or ZaloContentKind.Removal)
+        {
+            if (classified.Kind == ZaloContentKind.Recall)
+            {
+                await _recalls.MarkAsync(organizationId, channelAccountId, message.ThreadId, classified.RecalledMsgId, ct).ConfigureAwait(false);
+            }
+
             return InboundOutcome.SkippedHistory;
         }
 

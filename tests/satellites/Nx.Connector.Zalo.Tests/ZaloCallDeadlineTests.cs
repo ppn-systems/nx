@@ -375,7 +375,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
 
     private ZaloAccountRuntime Runtime(bool backfill = false)
         => new(
-            new ZaloRuntimeServices(_accounts, _protector, _clients, _api, new ZaloInboundMapper(_inbound, NullLogger.Instance), _time, NullLogger.Instance),
+            new ZaloRuntimeServices(_accounts, _protector, _clients, _api, new ZaloInboundMapper(_inbound, NullLogger.Instance, TestData.Recalls()), _time, NullLogger.Instance),
             _organization,
             _account,
             backfill);
@@ -386,7 +386,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
         _ = _commands.ClaimConnectorCommandsAsync(default, default, default, default, default)
             .ReturnsForAnyArgs(new ConnectorCommandClaim([first], 0), new ConnectorCommandClaim([second], 0));
         ZaloHistoryCommandHandler history = new(
-            _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
+            _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
         return new ZaloCommandProcessor(
             _accounts, _commands, Substitute.For<IMessageStateStore>(), _clients, _api, _protector, Substitute.For<IZaloRuntimeController>(), _time, NullLogger.Instance, history, _sessions);
     }

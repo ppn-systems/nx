@@ -64,7 +64,7 @@ public sealed class ZaloContactProfileTests
                 return true;
             });
         ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler());
-        ZaloInboundMapper mapper = new(events, NullLogger.Instance, avatars: refresher);
+        ZaloInboundMapper mapper = new(events, NullLogger.Instance, TestData.Recalls(), avatars: refresher);
         ZaloMessageEvent own = TestData.Message() with { IsSelf = true, ThreadId = Peer };
         using CancellationTokenSource stop = new();
         Task worker = refresher.RunAsync(stop.Token);

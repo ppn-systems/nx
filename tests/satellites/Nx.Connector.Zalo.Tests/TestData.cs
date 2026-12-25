@@ -3,6 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Zalo.Inbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
@@ -28,6 +32,10 @@ internal static class TestData
 
     public static ZaloSession Session(ZaloSessionMaterial material)
         => new(material, material.Uid, [], new Dictionary<string, string[]>(), 30000, null);
+
+    /// <summary>A recall marker for tests that deliver no recall.</summary>
+    public static ZaloRecallMarker Recalls()
+        => new(Substitute.For<IMessageStateStore>(), TimeProvider.System, NullLogger.Instance);
 
     public static ZaloMessageEvent Message(
         string msgId = "m-1",
