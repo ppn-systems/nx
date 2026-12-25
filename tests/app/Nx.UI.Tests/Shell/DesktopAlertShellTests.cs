@@ -340,6 +340,11 @@ public sealed class DesktopAlertShellTests
 
             account.IsAuthenticated = false;
             _time.Advance(AppShellViewModel.OfflineCloseAfter + TimeSpan.FromSeconds(1));
+            for (int i = 0; i < 3000 && shell.ActiveWorkspace is not null; i++)
+            {
+                await Task.Delay(10).ConfigureAwait(true);
+            }
+
 
             Assert.Null(shell.ActiveWorkspace);
             Assert.Equal(1, notification.Closed);

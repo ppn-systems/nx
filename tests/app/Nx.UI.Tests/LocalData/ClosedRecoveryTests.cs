@@ -65,6 +65,8 @@ public sealed class ClosedRecoveryTests : IDisposable
                     await Task.Delay(20).ConfigureAwait(true);
                 }
 
+                await _app.SettleAsync().ConfigureAwait(true);
+
                 Assert.Equal(sessions, _app.SessionsMade);
                 Assert.False(shell.IsShowingChooseServer);
                 Assert.True(shell.ClosedAccount!.NeedsConnection);

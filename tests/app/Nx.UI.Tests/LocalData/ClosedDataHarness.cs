@@ -246,6 +246,34 @@ internal sealed class ClosedDataHarness : IDisposable
         }
     }
 
+    /// <summary>Moves the clock and lets everything that became due reach the test's thread.</summary>
+    /// <remarks>
+    /// The clock runs its timers on one thread at a time: while a session's loop on the pool makes a timer,
+    /// <see cref="FakeTimeProvider.Advance"/> returns at once and that thread runs the callbacks, a moment later.
+    /// </remarks>
+    public async Task AdvanceAsync(TimeSpan by)
+    {
+        this.Time.Advance(by);
+        await this.SettleAsync().ConfigureAwait(true);
+    }
+
+    // A timer due now runs after every one that was due before it, and what it posts is queued behind what they posted.
+    public async Task SettleAsync()
+    {
+        SingleThreadUIDispatcher dispatcher = new();
+        TaskCompletionSource handled = new();
+        Stopwatch waited = Stopwatch.StartNew();
+        while (!handled.Task.IsCompleted)
+        {
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "The clock did not get there.");
+            ITimer marker = this.Time.CreateTimer(_ => dispatcher.Post(() => _ = handled.TrySetResult()), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+            await using (marker.ConfigureAwait(true))
+            {
+                await Task.Delay(10).ConfigureAwait(true);
+            }
+        }
+    }
+
     public void Dispose()
     {
         try

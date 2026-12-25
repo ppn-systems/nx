@@ -93,13 +93,13 @@ public sealed class ClosedDataShellTests : IDisposable
             shell.ActiveWorkspace!.MessageTimeline.PhotoViewer.IsOpen = true;
             WorkspaceViewModel workspace = shell.ActiveWorkspace!;
             shell.OpenSettingsSectionCommand.Execute(SettingsSection.General);
-            _app.Time.Advance(TimeSpan.FromSeconds(1));
+            await _app.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
             _app.IsOnline = false;
 
-            _app.Time.Advance(AppShellViewModel.OfflineCloseAfter - TimeSpan.FromSeconds(1));
+            await _app.AdvanceAsync(AppShellViewModel.OfflineCloseAfter - TimeSpan.FromSeconds(1)).ConfigureAwait(true);
             Assert.Same(workspace, shell.ActiveWorkspace);
 
-            _app.Time.Advance(TimeSpan.FromSeconds(1));
+            await _app.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
             Assert.Null(shell.ActiveWorkspace);
             Assert.True(shell.IsShowingClosedData);
             Assert.True(shell.ClosedAccount!.NeedsConnection);
@@ -129,6 +129,7 @@ public sealed class ClosedDataShellTests : IDisposable
                 await Task.Delay(2).ConfigureAwait(true);
             }
 
+            await _app.SettleAsync().ConfigureAwait(true);
             Assert.Same(workspace, shell.ActiveWorkspace);
         }
     }
@@ -388,7 +389,7 @@ public sealed class ClosedDataShellTests : IDisposable
 
     private async Task CloseAsync(AppShellViewModel shell)
     {
-        _app.Time.Advance(TimeSpan.FromSeconds(1));
+        await _app.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
         _app.IsOnline = false;
         _app.Time.Advance(AppShellViewModel.OfflineCloseAfter);
         await _app.UntilAsync(() => shell.ActiveWorkspace is null && shell.IsShowingClosedData).ConfigureAwait(true);
