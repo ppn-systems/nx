@@ -26,6 +26,7 @@ public sealed partial class AppShellViewModel
     // Put on the hold after waiting: a sign-in takes the hold from them without signing them out.
     private readonly HashSet<IWorkspaceSession> _served = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<string> _decidedByMember = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _listedAtStart = new(StringComparer.Ordinal);
     private int _memberActions;
     private bool _hasShownRestored;
     private bool _isRestoringAccounts;
@@ -56,6 +57,7 @@ public sealed partial class AppShellViewModel
                 // Vault, preference and local-store I/O must not run on the UI thread: restore off-thread, attach back on
                 // the captured context.
                 accounts = await Task.Run(() => this.ListAccountsToRestoreAsync(restore, ct), ct).ConfigureAwait(true);
+                _listedAtStart.UnionWith(accounts);
                 if (accounts.Count > 0)
                 {
                     await this.RestoreAccountAsync(restore, accounts[0], isFirst: true, ct).ConfigureAwait(true);
@@ -129,8 +131,7 @@ public sealed partial class AppShellViewModel
 
                 if (needsGate)
                 {
-                    _restored[session] = Quiet;
-                    _waitingForGate.Add(session);
+                    await this.WaitForGateAsync(session).ConfigureAwait(true);
                     return;
                 }
             }
@@ -150,6 +151,19 @@ public sealed partial class AppShellViewModel
         _restored[session] = takesScreen ? _memberActions : Quiet;
         await _privacyGate.AttachOrHoldRestoredAsync(session, ct, () => this.IsAccountTaken(scopeKey)).ConfigureAwait(true);
         _hasShownRestored |= takesScreen;
+    }
+
+    // Asked at the moment of queueing: the shell may be gone, or the member may have signed in to the account meanwhile.
+    private async Task WaitForGateAsync(IWorkspaceSession session)
+    {
+        if (this.IsAccountTaken(session.Account.ScopeKey))
+        {
+            await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+        }
+        else
+        {
+            _waitingForGate.Add(session);
+        }
     }
 
     private bool CanTakeScreen() => !this.IsScreenSettled && this.ActiveWorkspace is null && !_privacyGate.IsHolding;
@@ -209,7 +223,7 @@ public sealed partial class AppShellViewModel
             return;
         }
 
-        if (_scopes.Scopes.FirstOrDefault(static scope => !scope.IsLoading) is not { } scope)
+        if (_scopes.Scopes.FirstOrDefault() is not { } scope)
         {
             return;
         }
@@ -252,6 +266,22 @@ public sealed partial class AppShellViewModel
             && !this.RequiredPassword.IsBlocking
             && !this.IsWorkspaceLocked
             && !(this.IsShowingChooseServer && this.IsScreenSettled);
+
+    // A sign-out left no account to stand behind the sign-in screen: the next waiting one comes now, not while the member
+    // types, and the one after it when that is declined too.
+    private async Task ServeInPlaceOfSignedOutAsync()
+    {
+        while (!_disposed
+            && _scopes.Count == 0
+            && !_privacyGate.IsHolding
+            && !this.PrivacyNotice.IsBlocking
+            && _waitingForGate.Count > 0)
+        {
+            IWorkspaceSession session = _waitingForGate[0];
+            _waitingForGate.RemoveAt(0);
+            await this.ServeAsync(session).ConfigureAwait(true);
+        }
+    }
 
     private async Task ServeAsync(IWorkspaceSession session)
     {
@@ -301,8 +331,7 @@ public sealed partial class AppShellViewModel
             && !string.Equals(held.Account.ScopeKey, scopeKey, StringComparison.Ordinal)) is { } aside)
         {
             _ = _served.Remove(aside);
-            _restored[aside] = Quiet;
-            _waitingForGate.Add(aside);
+            await this.WaitForGateAsync(aside).ConfigureAwait(true);
         }
 
         await this.ReleaseWaitingAsync(waiting => string.Equals(waiting.Account.ScopeKey, scopeKey, StringComparison.Ordinal))

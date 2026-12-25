@@ -219,6 +219,8 @@ public sealed partial class AppShellViewModel
         int signOuts = _explicitSignOuts;
         Guid organizationId = pending.Target.OrganizationId;
 
+        bool isGivenUp = false;
+
         // Something else came to stand for this organization, or for the shell, while the session was being restored.
         bool IsSuperseded()
         {
@@ -228,6 +230,7 @@ public sealed partial class AppShellViewModel
                 || _scopes.Scopes.Any(scope => scope.Workspace.Account.OrganizationId == organizationId);
             if (superseded)
             {
+                isGivenUp = true;
                 pending.IsRestoreAsked = false;
             }
 
@@ -243,6 +246,14 @@ public sealed partial class AppShellViewModel
                 // Attaching this session does not unlock the workspace, should it have been locked meanwhile.
                 _restoredForPushTarget = session;
                 await _privacyGate.AttachOrHoldRestoredAsync(session, CancellationToken.None, IsSuperseded).ConfigureAwait(true);
+
+                // While it was here the start-up restore could not get this account: it comes back as if never asked for.
+                if (isGivenUp && _listedAtStart.Contains(session.Account.ScopeKey))
+                {
+                    await this.RestoreAccountAsync(restore, session.Account.ScopeKey, isFirst: false, CancellationToken.None)
+                        .ConfigureAwait(true);
+                    this.GoOnRestoring();
+                }
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)

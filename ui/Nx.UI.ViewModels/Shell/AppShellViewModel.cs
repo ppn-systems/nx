@@ -112,6 +112,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             value => this.IsShowingChooseServer = value,
             () => this.ActiveWorkspace is not null,
             this.OnHeldSignOut,
+            () => _ = this.ServeInPlaceOfSignedOutAsync(),
+            this.WaitForGateAsync,
             this.ForgetRestored,
             this.RequiredPassword,
             _dispatcher,
@@ -597,6 +599,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         // Before the sign-out, which takes its time: the app may be ended meanwhile.
         _ = this.ActiveWorkspace.StoreDraftAsync();
         await this.RemoveScopeAsync(this.ActiveWorkspace.Account.ScopeKey, signOut: true, endedByServer: false).ConfigureAwait(true);
+        _ = this.ServeInPlaceOfSignedOutAsync();
     }
 
     private async Task RemoveScopeAsync(string scopeKey, bool signOut, bool endedByServer)

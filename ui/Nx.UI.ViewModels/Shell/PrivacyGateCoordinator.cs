@@ -32,6 +32,8 @@ internal sealed partial class PrivacyGateCoordinator
     private readonly Action<bool> _setShowingChooseServer;
     private readonly Func<bool> _hasActiveWorkspace;
     private readonly Action<string?> _declined;
+    private readonly Action _declineShown;
+    private readonly Func<IWorkspaceSession, Task> _defer;
     private readonly Action<IWorkspaceSession> _released;
     private IWorkspaceSession? _held;
 
@@ -49,6 +51,8 @@ internal sealed partial class PrivacyGateCoordinator
         Action<bool> setShowingChooseServer,
         Func<bool> hasActiveWorkspace,
         Action<string?> declined,
+        Action declineShown,
+        Func<IWorkspaceSession, Task> defer,
         Action<IWorkspaceSession> released,
         RequiredPasswordViewModel password,
         IUIDispatcher dispatcher,
@@ -62,6 +66,8 @@ internal sealed partial class PrivacyGateCoordinator
         _setShowingChooseServer = setShowingChooseServer;
         _hasActiveWorkspace = hasActiveWorkspace;
         _declined = declined;
+        _declineShown = declineShown;
+        _defer = defer;
         _released = released;
         _password = password;
         _dispatcher = dispatcher;
@@ -140,7 +146,11 @@ internal sealed partial class PrivacyGateCoordinator
         }
     }
 
-    /// <summary>Restores a session: attaches it when the notice is acknowledged locally, otherwise holds it out of the workspace until the server confirms the acknowledgement. Takes over the session.</summary>
+    /// <summary>
+    /// Restores a session: attaches it when the notice is acknowledged locally, otherwise holds it out of the workspace until
+    /// the server confirms the acknowledgement. Takes over the session. A restored one never replaces a held one: it is handed
+    /// back to wait for the hold.
+    /// </summary>
     /// <param name="session">The restored session.</param>
     /// <param name="ct">Cancels the look-up of the acknowledgement.</param>
     /// <param name="isSuperseded">Asked after that look-up; when true, the session is released instead.</param>
@@ -152,6 +162,10 @@ internal sealed partial class PrivacyGateCoordinator
             if (isSuperseded?.Invoke() == true)
             {
                 await this.ReleaseAsync(session).ConfigureAwait(true);
+            }
+            else if (_held is not null)
+            {
+                await _defer(session).ConfigureAwait(true);
             }
             else
             {
@@ -180,6 +194,11 @@ internal sealed partial class PrivacyGateCoordinator
         else if (mayShow)
         {
             await _attach(session).ConfigureAwait(true);
+        }
+        else if (_held is not null)
+        {
+            // Asked after the look-up: something came to be held while it ran.
+            await _defer(session).ConfigureAwait(true);
         }
         else
         {
@@ -372,6 +391,7 @@ internal sealed partial class PrivacyGateCoordinator
                 _setShowingChooseServer(true);
                 _gate.Dismiss(held.Account.ScopeKey);
                 _gate.Reset();
+                _declineShown();
                 await discarded.ConfigureAwait(true);
                 return;
             }
@@ -386,6 +406,7 @@ internal sealed partial class PrivacyGateCoordinator
             finally
             {
                 _gate.Reset();
+                _declineShown();
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -36,6 +36,7 @@ public sealed class RestoreEveryAccountShellTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
     private readonly InMemoryUserPreferencesStore _preferences = new();
     private readonly PrivacyNoticeGateViewModelTests.MemoryAckStore _acks = new();
+    private readonly Dictionary<string, Func<Task<PrivacyAckRecord?>>> _ackReads = new(StringComparer.Ordinal);
     private readonly List<Stored> _stored = [];
     private readonly Queue<IWorkspaceSession> _signIns = new();
 
@@ -868,6 +869,338 @@ public sealed class RestoreEveryAccountShellTests
         Assert.Equal(0, e.Restores);
     }
 
+    [SingleThreadTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DisposalWhileAGatedAccountIsRead_ReleasesItOnce(bool needsPassword)
+    {
+        _ = this.Add("a").Acknowledged(_acks);
+        Stored b = this.Add("b").Hold();
+        if (needsPassword)
+        {
+            _ = b.RequirePassword();
+        }
+
+        AppShellViewModel shell = this.CreateShell(gated: true);
+        Task restore = shell.RestoreLastSessionAsync();
+        await b.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+        await shell.DisposeAsync().ConfigureAwait(true);
+        b.Answer();
+        await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+        b.AssertDisposedOnceAndNotSignedOut();
+    }
+
+    [SingleThreadFact]
+    public async Task ASignInWhileAGatedAccountIsRead_ClosesTheStoredSessionAtOnce()
+    {
+        _ = this.Add("a");
+        Stored b = this.Add("b").RequirePassword().Hold();
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Task restore = shell.RestoreLastSessionAsync();
+            await b.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
+            ConnectedSessionProbe signedIn = Probe(b.ScopeKey);
+            _ = signedIn.Session.IsPasswordChangeRequired.Returns(true);
+            await this.SignInAsync(shell, signedIn).ConfigureAwait(true);
+
+            b.Answer();
+            await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            Assert.Equal(1, b.Probe.Disposals);
+            Assert.Equal(0, signedIn.Disposals);
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AHeldAccount_IsNotReplacedByOneThatCameToNeedAGateDuringItsRead(bool needsPassword)
+    {
+        Stored a = this.Add("a");
+        Stored b = this.Add("b").Acknowledged(_acks);
+        TaskCompletionSource<PrivacyAckRecord?> read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads = 0;
+        _ackReads.Add(b.ScopeKey, () =>
+        {
+            if (++reads == 1)
+            {
+                _ = asked.TrySetResult();
+                return read.Task;
+            }
+
+            return Task.FromResult<PrivacyAckRecord?>(null);
+        });
+        AppShellViewModel shell = this.CreateShell(gated: true);
+        await using (shell.ConfigureAwait(true))
+        {
+            Task restore = shell.RestoreLastSessionAsync();
+            await asked.Task.WaitAsync(s_signalWait).ConfigureAwait(true);
+            if (needsPassword)
+            {
+                _ = b.RequirePassword();
+            }
+
+            read.SetResult(new PrivacyAckRecord(PrivacyNoticeContent.CurrentVersion, 1));
+            await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            Assert.Equal(0, a.Probe.Disposals);
+            Assert.Equal(0, b.Probe.Disposals);
+            _ = ((ISessionConnectionWorkspaceSession)a.Probe.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
+            await AcceptAsync(shell).ConfigureAwait(true);
+            Assert.Equal(needsPassword, shell.RequiredPassword.IsBlocking);
+            Assert.Equal(!needsPassword, shell.PrivacyNotice.IsBlocking);
+        }
+
+        a.AssertDisposedOnceAndNotSignedOut();
+        b.AssertDisposedOnceAndNotSignedOut();
+    }
+
+    [SingleThreadFact]
+    public async Task APasswordChangeThatLeadsToANotice_DoesNotReplaceTheAccountHeldMeanwhile()
+    {
+        // With an account on screen, the next waiting one is served as soon as a password screen goes.
+        _ = this.Add("shown").Acknowledged(_acks);
+        Stored a = this.Add("a").RequirePassword();
+        Stored b = this.Add("b").RequirePassword();
+        AppShellViewModel shell = this.CreateShell(gated: true);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+
+            a.ChangePassword();
+
+            _ = ((ISessionConnectionWorkspaceSession)b.Probe.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
+            Assert.Equal(0, a.Probe.Disposals);
+            Assert.Equal(0, b.Probe.Disposals);
+            Assert.True(shell.RequiredPassword.IsBlocking);
+        }
+
+        a.AssertDisposedOnceAndNotSignedOut();
+        b.AssertDisposedOnceAndNotSignedOut();
+    }
+
+    [SingleThreadFact]
+    public async Task AnAcknowledgementThatCannotBeRead_ReleasesTheSessionOnce()
+    {
+        _ = this.Add("a").Acknowledged(_acks);
+        Stored b = this.Add("b");
+        _ackReads.Add(b.ScopeKey, static () => throw new InvalidOperationException("The file is unreadable."));
+        AppShellViewModel shell = this.CreateShell(gated: true);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+
+            Assert.Equal(1, b.Probe.Disposals);
+        }
+
+        b.AssertDisposedOnceAndNotSignedOut();
+    }
+
+    [SingleThreadFact]
+    public async Task AGatedAccount_ComesOnlyAfterEveryOtherOne()
+    {
+        _ = this.Add("a");
+        Stored b = this.Add("b").RequirePassword();
+        Stored c = this.Add("c").Hold();
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Task restore = shell.RestoreLastSessionAsync();
+            await c.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            shell.ShowAddServerCommand.Execute(null);
+            shell.ChooseServer.CancelCommand.Execute(null);
+            Assert.False(shell.RequiredPassword.IsBlocking);
+
+            c.Answer();
+            await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+            Assert.True(shell.RequiredPassword.IsBlocking);
+            Assert.Equal(0, b.Probe.Disposals);
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Declining_WithNothingBehindIt_ServesTheNextWaitingAccountAtOnce(int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            _ = this.Add("account" + i).RequirePassword();
+        }
+
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+
+            for (int i = 1; i < count; i++)
+            {
+                shell.RequiredPassword.SignOutCommand.Execute(null);
+
+                Assert.True(shell.IsShowingChooseServer);
+                Assert.True(shell.RequiredPassword.IsBlocking);
+                Assert.Equal(1, _stored[i - 1].Probe.Disposals);
+                Assert.Equal(0, _stored[i].Probe.Disposals);
+            }
+
+            _stored[^1].ChangePassword();
+
+            Assert.Equal(_stored[^1].ScopeKey, Assert.Single(shell.Servers).ScopeKey);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task SigningOutTheShownAccount_WithNothingBehindIt_ServesTheWaitingOneAtOnce()
+    {
+        _ = this.Add("a");
+        Stored b = this.Add("b").RequirePassword().Hold();
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Task restore = shell.RestoreLastSessionAsync();
+            await b.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
+            shell.ShowAddServerCommand.Execute(null);
+            b.Answer();
+            await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+            Assert.False(shell.RequiredPassword.IsBlocking);
+
+            await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.True(shell.RequiredPassword.IsBlocking);
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SigningOutOnTheNoticeOfTheShownAccount_ServesTheWaitingOneAtOnce(bool needsPassword)
+    {
+        Stored a = this.Add("a").Acknowledged(_acks);
+        Stored b = this.Add("b").Hold();
+        if (needsPassword)
+        {
+            _ = b.RequirePassword();
+        }
+
+        AppShellViewModel shell = this.CreateShell(gated: true);
+        await using (shell.ConfigureAwait(true))
+        {
+            Task restore = shell.RestoreLastSessionAsync();
+            await b.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
+            shell.PrivacyNotice.ShowChecking(a.ScopeKey);
+            b.Answer();
+            await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            shell.PrivacyNotice.SignOutCommand.Execute(null);
+
+            Assert.Equal(needsPassword, shell.RequiredPassword.IsBlocking);
+            Assert.Equal(!needsPassword, shell.PrivacyNotice.IsBlocking);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task Declining_WithAnAccountBehindTheSignInScreen_LeavesTheWaitingOnesWaiting()
+    {
+        _ = this.Add("a").RequirePassword();
+        _ = this.Add("b");
+        _ = this.Add("c").RequirePassword();
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+
+            shell.RequiredPassword.SignOutCommand.Execute(null);
+
+            Assert.True(shell.IsShowingChooseServer);
+            Assert.False(shell.RequiredPassword.IsBlocking);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task Declining_PassesOverAWaitingAccountTheServerEnded()
+    {
+        _ = this.Add("a").RequirePassword();
+        Stored b = this.Add("b").RequirePassword();
+        Stored c = this.Add("c").RequirePassword();
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            _ = ((ISessionConnectionWorkspaceSession)b.Probe.Session).ConnectionState.Returns(WorkspaceConnectionState.SignedOut);
+
+            shell.RequiredPassword.SignOutCommand.Execute(null);
+
+            Assert.True(shell.RequiredPassword.IsBlocking);
+            Assert.Equal(1, b.Probe.Disposals);
+            Assert.Equal(0, c.Probe.Disposals);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task TheAccountPutBehindTheSignInScreen_IsTheOneTheShellNames()
+    {
+        _ = this.Add("a");
+        Stored b = this.Add("b").Hold();
+        byte[] picture = [4, 5];
+        _ = b.Probe.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Profile(isConnected: true, picture));
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            Task restore = shell.RestoreLastSessionAsync();
+            await b.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
+            await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            b.Answer();
+            await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            Assert.True(shell.IsShowingChooseServer);
+            Assert.Equal(b.ScopeKey, shell.ActiveWorkspace?.Account.ScopeKey);
+            Assert.Equal("b-organization", shell.Settings.OrganizationName);
+            Assert.Equal(picture, shell.ActiveAccountAvatarBytes);
+            Assert.True(Assert.Single(shell.Servers).IsSelected);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AnAccountAPushTookAndGaveUp_StillComesBack()
+    {
+        Stored a = this.Add("a").Hold();
+        Guid organization = Guid.Parse("01930000-0000-7000-8000-00000000000b");
+        Stored b = this.Add("b", organization);
+        b.Fail(throws: false);
+        ConnectedSessionProbe pushed = new(b.ScopeKey, WorkspaceConnectionState.Connected, organizationId: organization);
+        TaskCompletionSource<IWorkspaceSession?> push = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        AppShellViewModel shell = this.CreateShell(created: restore =>
+            _ = restore.RestoreSessionAsync(organization, Arg.Any<CancellationToken>()).Returns(call =>
+            {
+                _ = asked.TrySetResult();
+                return push.Task;
+            }));
+        await using (shell.ConfigureAwait(true))
+        {
+            Task restore = shell.RestoreLastSessionAsync();
+            await shell.OpenPushTargetAsync(new RoomPushTarget(organization, Guid.CreateVersion7())).ConfigureAwait(true);
+            a.Answer();
+            await asked.Task.WaitAsync(s_signalWait).ConfigureAwait(true);
+            await b.Asked.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            // The push holds the account's one session, so the start-up restore got nothing; a sign-out then drops the push.
+            await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            b.Recover();
+            push.SetResult(pushed.Session);
+            await restore.WaitAsync(s_signalWait).ConfigureAwait(true);
+
+            Assert.Equal(1, pushed.Disposals);
+            Assert.Equal(b.ScopeKey, Assert.Single(shell.Servers).ScopeKey);
+        }
+    }
+
     private static async Task AcceptAsync(AppShellViewModel shell)
     {
         Assert.Equal(PrivacyNoticeGateState.Required, shell.PrivacyNotice.State);
@@ -934,10 +1267,20 @@ public sealed class RestoreEveryAccountShellTests
             new InMemoryClipboardService(),
             new InMemoryFilePickerService(),
             _time,
-            privacyAckStore: gated ? _acks : null,
+            privacyAckStore: gated ? new HookedAcks(_acks, _ackReads) : null,
             privacyNoticeClients: gated ? new PrivacyNoticeGateViewModelTests.Source(client) : null);
         shell.SetCompactLayout(true);
         return shell;
+    }
+
+    // The device's acknowledgements, with a way to hold or break the read of one account.
+    private sealed class HookedAcks(IPrivacyAckStore stored, Dictionary<string, Func<Task<PrivacyAckRecord?>>> reads) : IPrivacyAckStore
+    {
+        public Task<PrivacyAckRecord?> GetAsync(string scopeKey, CancellationToken ct = default)
+            => reads.TryGetValue(scopeKey, out Func<Task<PrivacyAckRecord?>>? read) ? read() : stored.GetAsync(scopeKey, ct);
+
+        public Task SaveAsync(string scopeKey, PrivacyAckRecord record, CancellationToken ct = default)
+            => stored.SaveAsync(scopeKey, record, ct);
     }
 
     /// <summary>One stored account and what restoring it gives.</summary>
@@ -981,6 +1324,8 @@ public sealed class RestoreEveryAccountShellTests
         public void Answer() => _held?.TrySetResult(this.Probe.Session);
 
         public void Fail(bool throws) => _throws = throws;
+
+        public void Recover() => _throws = null;
 
         public Stored RequirePassword()
         {
