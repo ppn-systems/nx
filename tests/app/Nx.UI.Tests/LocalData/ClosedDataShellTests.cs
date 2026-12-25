@@ -12,8 +12,8 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.Contracts.Common;
+using Nx.Shell.Platform;
 using Nx.UI.Components.Views;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Components.Windows;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.ViewModels.Workspace.Rooms;
@@ -335,7 +335,8 @@ public sealed class ClosedDataShellTests : IDisposable
             async () =>
             {
                 _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
-                AppShellViewModel shell = _app.Shell(new SynchronousUIDispatcher());
+                // What a timer posts from the pool must reach the screen's thread.
+                AppShellViewModel shell = _app.Shell(new UIDispatcher());
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };

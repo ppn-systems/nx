@@ -260,13 +260,14 @@ internal sealed class ClosedDataHarness : IDisposable
     // A timer due now runs after every one that was due before it, and what it posts is queued behind what they posted.
     public async Task SettleAsync()
     {
-        SingleThreadUIDispatcher dispatcher = new();
+        // The test's own thread, whichever kind of test this is; SingleThreadUIDispatcher posts to the same queue.
+        SynchronizationContext context = SynchronizationContext.Current!;
         TaskCompletionSource handled = new();
         Stopwatch waited = Stopwatch.StartNew();
         while (!handled.Task.IsCompleted)
         {
             Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "The clock did not get there.");
-            ITimer marker = this.Time.CreateTimer(_ => dispatcher.Post(() => _ = handled.TrySetResult()), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+            ITimer marker = this.Time.CreateTimer(tick => context.Post(static state => _ = ((TaskCompletionSource)state!).TrySetResult(), handled), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
             await using (marker.ConfigureAwait(true))
             {
                 await Task.Delay(10).ConfigureAwait(true);
