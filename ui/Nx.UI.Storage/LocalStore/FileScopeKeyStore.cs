@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
@@ -57,6 +58,146 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         _root = root ?? ClientStoragePaths.ScopesDirectory;
         _protect = protect;
         _unprotect = unprotect;
+    }
+
+    /// <summary>The database file of <paramref name="scopeKey"/>, beside its key.</summary>
+    /// <param name="scopeKey">The scope.</param>
+    /// <returns>The path.</returns>
+    public string GetWorkspaceDatabasePath(string scopeKey)
+        => Path.Combine(Path.GetDirectoryName(this.KeyPath(scopeKey))!, "workspace.db");
+
+    /// <summary>The scopes that have a folder here.</summary>
+    /// <returns>Their scope keys.</returns>
+    public List<string> ListScopeKeys()
+    {
+        List<string> found = [];
+        if (Directory.Exists(_root))
+        {
+            foreach (string directory in Directory.EnumerateDirectories(_root))
+            {
+                string name = Path.GetFileName(directory);
+                if (ScopeKeyPattern().IsMatch(name))
+                {
+                    found.Add(name);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// Sets aside the database key of <paramref name="scopeKey"/> and what it opened, when reading it fails for good in a way
+    /// <paramref name="isGone"/> accepts. A store that does not answer leaves everything where it is.
+    /// </summary>
+    /// <param name="scopeKey">The scope.</param>
+    /// <param name="moves">Records the renames.</param>
+    /// <param name="isGone">Whether this failure to decrypt these stored bytes means that the key cannot be had again.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="IOException">The key could not be read now: the store does not answer, or a newer app wrote the file.</exception>
+    public async Task SetAsideAsync(string scopeKey, SetAsideMoves moves, Func<Exception, byte[], bool> isGone, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(moves);
+        ArgumentNullException.ThrowIfNull(isGone);
+        string path = this.KeyPath(scopeKey);
+        string database = this.GetWorkspaceDatabasePath(scopeKey);
+        if (!File.Exists(path))
+        {
+            // An undo that could not put the key back: what it opened follows it.
+            if (File.Exists(path + SetAsideMoves.Suffix) && File.Exists(database))
+            {
+                this.MoveData(scopeKey, moves);
+            }
+
+            return;
+        }
+
+        byte[] stored = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
+        for (int attempt = 1; ; attempt++)
+        {
+            Exception failure;
+            try
+            {
+                byte[] key = _unprotect is null ? (byte[])stored.Clone() : _unprotect(stored);
+                int length = key.Length;
+                CryptographicOperations.ZeroMemory(key);
+                if (length == KeyLength)
+                {
+                    return;
+                }
+
+                failure = new CryptographicException("The database key file has an unexpected length.");
+            }
+            catch (Exception ex) when (ex is CryptographicException or ArgumentException or NotSupportedException)
+            {
+                failure = ex;
+            }
+
+            if (!isGone(failure, stored))
+            {
+                return;
+            }
+
+            // A momentary failure of the system must not set data aside: the same answer three times.
+            if (attempt >= ReadAttempts)
+            {
+                break;
+            }
+
+            await _retryDelay(attempt == 1 ? s_firstRetryDelay : s_secondRetryDelay, ct).ConfigureAwait(false);
+        }
+
+        // The key file goes last: as long as it is there, the next attempt finishes what was left.
+        this.MoveData(scopeKey, moves);
+        moves.Move(path);
+    }
+
+    private void MoveData(string scopeKey, SetAsideMoves moves)
+    {
+        string database = this.GetWorkspaceDatabasePath(scopeKey);
+        string root = Path.GetDirectoryName(Path.GetFullPath(_root))!;
+        moves.Move(Path.Combine(root, "media", scopeKey));
+        moves.Move(database + "-wal");
+        moves.Move(database + "-shm");
+        moves.Move(database);
+    }
+
+    /// <summary>
+    /// For a sign-in by hand: a database key that alone can never be read again is set aside with what it opened, so that
+    /// a new one is made. Nothing happens while the protection itself does not work.
+    /// </summary>
+    /// <param name="scopeKey">The scope.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <returns>A task.</returns>
+    public async Task SetAsideUnreadableAsync(string scopeKey, CancellationToken ct = default)
+    {
+        if (_protect is not null)
+        {
+            try
+            {
+                _ = _protect(new byte[KeyLength]);
+            }
+            catch (Exception ex) when (ex is CryptographicException or IOException)
+            {
+                return;
+            }
+        }
+
+        SetAsideMoves moves = new();
+        try
+        {
+            await this.SetAsideAsync(scopeKey, moves, static (_, _) => true, ct).ConfigureAwait(false);
+        }
+        catch (IOException) when (moves.IsEmpty)
+        {
+            // The store does not answer, or a newer app wrote the file: it stays.
+        }
+        catch
+        {
+            moves.Undo();
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -390,5 +531,77 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         }
 
         return Path.Combine(_root, scopeKey, "db.key");
+    }
+}
+
+/// <summary>
+/// The renames that set aside what a lost key protected: nothing is deleted except an older set-aside copy of the same
+/// file. <see cref="Undo"/> puts back what this instance renamed.
+/// </summary>
+public sealed class SetAsideMoves
+{
+    internal const string Suffix = ".lost-key";
+    private readonly List<string> _moved = [];
+    private readonly Action<string>? _beforeMove;
+
+    /// <summary>Initializes a new <see cref="SetAsideMoves"/>.</summary>
+    /// <param name="beforeMove">Runs before each rename.</param>
+    public SetAsideMoves(Action<string>? beforeMove = null) => _beforeMove = beforeMove;
+
+    /// <summary>Whether nothing was renamed.</summary>
+    internal bool IsEmpty => _moved.Count == 0;
+
+    /// <summary>Renames the file or folder at <paramref name="path"/>; does nothing when there is none.</summary>
+    /// <param name="path">What to set aside.</param>
+    public void Move(string path)
+    {
+        string target = path + Suffix;
+        if (File.Exists(path))
+        {
+            _beforeMove?.Invoke(path);
+            File.Move(path, target, overwrite: true);
+        }
+        else if (Directory.Exists(path))
+        {
+            _beforeMove?.Invoke(path);
+            if (Directory.Exists(target))
+            {
+                Directory.Delete(target, recursive: true);
+            }
+
+            Directory.Move(path, target);
+        }
+        else
+        {
+            return;
+        }
+
+        _moved.Add(path);
+    }
+
+    /// <summary>Renames back, the latest first. What cannot be renamed back stays set aside.</summary>
+    public void Undo()
+    {
+        for (int i = _moved.Count - 1; i >= 0; i--)
+        {
+            string path = _moved[i];
+            try
+            {
+                if (Directory.Exists(path + Suffix))
+                {
+                    Directory.Move(path + Suffix, path);
+                }
+                else
+                {
+                    File.Move(path + Suffix, path, overwrite: false);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The data is kept under its set-aside name.
+            }
+        }
+
+        _moved.Clear();
     }
 }

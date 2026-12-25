@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -200,6 +201,10 @@ public sealed partial class ChooseServerViewModel : ObservableObject
             (this.ErrorTitle, this.ErrorMessage) =
                 ConnectionErrorLocalizer.DescribeConnectionFailure(_loc, outcome, this.ServerUrlInput);
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            this.ShowStorageFailure(form);
+        }
         finally
         {
             this.IsBusy = false;
@@ -229,6 +234,10 @@ public sealed partial class ChooseServerViewModel : ObservableObject
                 this.PendingTofuServer = null;
                 this.PinnedServer = pinned;
             }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            this.ShowStorageFailure(form);
         }
         finally
         {
@@ -290,6 +299,10 @@ public sealed partial class ChooseServerViewModel : ObservableObject
                 ? ConnectionErrorLocalizer.DescribeConnectionFailure(_loc, new ServerConnectionOutcome(false, ServerProbeStatus.HostKeyMismatch, null, null), this.ServerUrlInput)
                 : (_loc.Get("ErrorSignInTitle"), ConnectionErrorLocalizer.DescribeSignInFailure(_loc, outcome));
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            this.ShowStorageFailure(form);
+        }
         finally
         {
             this.IsBusy = false;
@@ -343,6 +356,18 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         this.HasError = true;
         this.ErrorTitle = _loc.Get("SessionEndedTitle");
         this.ErrorMessage = _loc.Get("SessionEndedMessage");
+    }
+
+    private void ShowStorageFailure(int form)
+    {
+        if (form != _form)
+        {
+            return;
+        }
+
+        this.HasError = true;
+        this.ErrorTitle = _loc.Get("ErrorDeviceStorageTitle");
+        this.ErrorMessage = _loc.Get("ErrorDeviceStorageMessage");
     }
 
     private void ClearError()

@@ -10,11 +10,13 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Shell.Platform.Protection;
 using Nx.Shell.Serialization;
 using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Storage;
+using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Platform;
 
@@ -26,6 +28,7 @@ namespace Nx.Shell.Platform;
 /// A missing file reads as an empty vault. A file that exists but cannot be read throws <see cref="SessionVaultUnavailableException"/>
 /// and is never overwritten; a corrupt file is restored from the previous-generation <c>.bak</c> or renamed to <c>.corrupt-&lt;ms&gt;</c>.
 /// A decrypt failure of the primary file is retried a bounded number of times before the file is treated as corrupt.
+/// A file whose key is gone for good is left where it is and reads as unreadable; only a sign-in by hand sets it aside.
 /// Nothing is logged and no message contains file contents.
 /// </summary>
 public sealed class FileSessionTokenVault : ISessionTokenVault
@@ -46,6 +49,9 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     private readonly TimeProvider _time;
     private readonly Lock _gate = new();
     private bool _upgradeAttempted;
+
+    // The device id of a sign-in made while the vault cannot be saved, kept for the save that follows.
+    private Guid _pendingDeviceId;
 
     /// <summary>Initializes a new <see cref="FileSessionTokenVault"/>.</summary>
     /// <param name="filePath">Vault file; defaults to <see cref="ClientStoragePaths.SessionVaultFilePath"/>.</param>
@@ -69,7 +75,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     {
         lock (_gate)
         {
-            SessionVaultFile file = this.Load().File;
+            SessionVaultFile file = this.LoadReadable().File;
             return ValueTask.FromResult(file.Entries.Find(e => e.Key == key));
         }
     }
@@ -80,7 +86,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         lock (_gate)
         {
             return ValueTask.FromResult<IReadOnlyList<SessionVaultEntry>>(
-                [.. this.Load().File.Entries.OrderByDescending(static entry => entry.LastUsedAtUnixMs)]);
+                [.. this.LoadReadable().File.Entries.OrderByDescending(static entry => entry.LastUsedAtUnixMs)]);
         }
     }
 
@@ -89,7 +95,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     {
         lock (_gate)
         {
-            return ValueTask.FromResult(this.Load().File.Entries
+            return ValueTask.FromResult(this.LoadReadable().File.Entries
                 .Where(entry => entry.OrganizationId == organizationId)
                 .MaxBy(static entry => entry.LastUsedAtUnixMs));
         }
@@ -101,7 +107,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         ArgumentNullException.ThrowIfNull(entry);
         lock (_gate)
         {
-            LoadedVault loaded = this.Load();
+            LoadedVault loaded = this.LoadReadable();
             SessionVaultFile file = loaded.File;
             _ = file.Entries.RemoveAll(e => e.Key == entry.Key);
             file.Entries.Add(entry);
@@ -140,7 +146,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             LoadedVault loaded = this.Load();
             SessionVaultFile file = loaded.File;
             int removed = file.Entries.RemoveAll(Matches);
-            if (removed > 0 || this.BackupHolds(Matches))
+            if (!loaded.KeyLost && (removed > 0 || this.BackupHolds(Matches)))
             {
                 // Order matters: the previous generation goes first, so that no interruption leaves the token in it.
                 TryDelete(this.BackupPath);
@@ -164,10 +170,91 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 return ValueTask.FromResult(file.DeviceId);
             }
 
-            SessionVaultFile created = file with { DeviceId = Guid.CreateVersion7() };
-            this.Save(created, loaded.PrimaryIsGood);
-            return ValueTask.FromResult(created.DeviceId);
+            if (_pendingDeviceId == Guid.Empty)
+            {
+                _pendingDeviceId = Guid.CreateVersion7();
+            }
+
+            if (!loaded.KeyLost)
+            {
+                try
+                {
+                    this.Save(file, loaded.PrimaryIsGood);
+                }
+                catch (SecretKeyLostException)
+                {
+                    // Other files of the lost key are still there: nothing is written before the server accepted the password.
+                    this.SawLostKey = true;
+                }
+            }
+
+            return ValueTask.FromResult(_pendingDeviceId);
         }
+    }
+
+    /// <summary>Gets whether this process has seen that the key of a stored secret is gone for good.</summary>
+    internal bool SawLostKey { get; private set; }
+
+    /// <summary>Test seam: runs before each rename that sets a file aside.</summary>
+    internal Action<string>? BeforeSetAside { get; set; }
+
+    /// <summary>Whether the vault cannot be saved because the key is gone for good. A store that does not answer throws.</summary>
+    internal bool IsKeyLost()
+    {
+        lock (_gate)
+        {
+            if (this.Load().KeyLost)
+            {
+                return true;
+            }
+
+            try
+            {
+                this.CreateKey();
+                return false;
+            }
+            catch (SecretKeyLostException)
+            {
+                this.SawLostKey = true;
+                return true;
+            }
+        }
+    }
+
+    /// <summary>Protects a throwaway value, which makes the key when there is none and nothing it protected is left.</summary>
+    internal void CreateKey()
+    {
+        if (_protect is not null)
+        {
+            _ = _protect("{}"u8.ToArray());
+        }
+    }
+
+    /// <summary>Renames the vault and its previous generation, each when its key is gone or it is a damaged file of a key.</summary>
+    internal void SetAsideLost(SetAsideMoves moves)
+    {
+        lock (_gate)
+        {
+            foreach (string path in new[] { _path, this.BackupPath })
+            {
+                ReadKind kind = this.TryLoadFile(path, retryDecrypt: false, out _, out _);
+                if (kind == ReadKind.KeyLost || (kind == ReadKind.Permanent && LostKeyRecovery.IsUnderAKey(File.ReadAllBytes(path))))
+                {
+                    moves.Move(path);
+                }
+            }
+        }
+    }
+
+    private LoadedVault LoadReadable()
+    {
+        LoadedVault loaded = this.Load();
+        return loaded.KeyLost
+            ? throw new SessionVaultUnavailableException(
+                "The key of the session vault is gone; it was left untouched.",
+                new SecretKeyLostException("The key of the session vault is gone."),
+                isPermanent: true)
+            : loaded;
     }
 
     /// <summary>
@@ -199,9 +286,17 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         }
 
         // Permanent corruption of the primary: the previous generation is the only recovery path.
-        if (this.TryLoadFile(this.BackupPath, retryDecrypt: false, out SessionVaultFile? backup, out _) == ReadKind.Loaded)
+        ReadKind previous = this.TryLoadFile(this.BackupPath, retryDecrypt: false, out SessionVaultFile? backup, out _);
+        if (previous == ReadKind.Loaded)
         {
             return new LoadedVault(backup!, PrimaryIsGood: false);
+        }
+
+        if (kind == ReadKind.KeyLost || previous == ReadKind.KeyLost)
+        {
+            // Not corrupt: nothing is renamed until the member signs in.
+            this.SawLostKey = true;
+            return new LoadedVault(Empty(), PrimaryIsGood: false, KeyLost: true);
         }
 
         this.Quarantine();
@@ -237,6 +332,10 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
                 {
                     return ReadKind.Absent;
+                }
+                catch (SecretKeyLostException)
+                {
+                    return ReadKind.KeyLost;
                 }
                 catch (CryptographicException) when (retryDecrypt && decryptAttempt < DecryptAttempts)
                 {
@@ -441,6 +540,11 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
 
     private void Save(SessionVaultFile file, bool backupPrimary, bool verify = false)
     {
+        if (file.DeviceId == Guid.Empty && _pendingDeviceId != Guid.Empty)
+        {
+            file = file with { DeviceId = _pendingDeviceId };
+        }
+
         byte[] plain = JsonSerializer.SerializeToUtf8Bytes(file, SessionVaultJsonContext.Default.SessionVaultFile);
         byte[]? toWrite = null;
         string temp = _path + ".tmp";
@@ -579,7 +683,8 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         Absent,
         Loaded,
         Permanent,
+        KeyLost,
     }
 
-    private readonly record struct LoadedVault(SessionVaultFile File, bool PrimaryIsGood);
+    private readonly record struct LoadedVault(SessionVaultFile File, bool PrimaryIsGood, bool KeyLost = false);
 }

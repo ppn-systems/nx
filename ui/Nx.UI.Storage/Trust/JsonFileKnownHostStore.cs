@@ -29,8 +29,23 @@ public sealed class JsonFileKnownHostStore : IKnownHostStore
         _store = new AtomicJsonFileStore<List<KnownHostRecord>>(
             resolvedPath,
             KnownHostStoreJsonContext.Default.ListKnownHostRecord,
-            static () => []);
+            static () => [],
+            this.RebuildAsync,
+            static records => records.TrueForAll(static record =>
+                record is not null
+                && !string.IsNullOrEmpty(record.HostKey)
+                && !string.IsNullOrEmpty(record.WebSocketUrl)
+                && !string.IsNullOrEmpty(record.PublicKeyHex)));
     }
+
+    /// <summary>
+    /// Reads the pins the member confirmed from somewhere else, to rebuild a damaged file. It throws when that source
+    /// cannot be read now, and then nothing is overwritten. Without it a damaged file is replaced by an empty list.
+    /// </summary>
+    public Func<CancellationToken, Task<IReadOnlyList<KnownHostRecord>>>? ReadConfirmedPins { get; set; }
+
+    private async Task<List<KnownHostRecord>> RebuildAsync(CancellationToken ct)
+        => this.ReadConfirmedPins is { } read ? [.. await read(ct).ConfigureAwait(false)] : [];
 
     /// <inheritdoc />
     public async Task<KnownHostRecord?> GetAsync(string hostKey, CancellationToken ct = default)
