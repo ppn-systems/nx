@@ -4,6 +4,7 @@
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 
@@ -88,10 +89,18 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
     /// <summary>Decoded image bytes when loaded.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImageBytes))]
+    [NotifyPropertyChangedFor(nameof(HasThumbnail))]
     public partial byte[]? ImageBytes { get; set; }
 
     /// <summary>True when <see cref="ImageBytes"/> is available for display.</summary>
     public bool HasImageBytes => this.ImageBytes is { Length: > 0 };
+
+    /// <summary>True when there is a picture to draw in the tile: bytes that can be decoded.</summary>
+    public bool HasThumbnail => this.HasImageBytes && !UndecodableImages.Contains(this.ImageBytes);
+
+    /// <summary>Called by the tile when the image bytes could not be decoded.</summary>
+    [RelayCommand]
+    private void ImageDecodeFailed() => this.OnPropertyChanged(nameof(this.HasThumbnail));
 
     /// <summary>True when this thumbnail is the currently viewed photo.</summary>
     [ObservableProperty]

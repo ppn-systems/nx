@@ -34,6 +34,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private readonly Action<ChatMessageItem> _share;
     private readonly Func<Guid, bool> _isRoomBlocked;
     private readonly Func<Guid, bool> _isRoomGone;
+    private readonly Func<Guid, bool> _hasEnded;
     private readonly IUIDispatcher _dispatcher;
     private ITimer? _expiry;
 
@@ -54,7 +55,8 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ActionNotice notice,
         Func<Guid, bool> isRoomBlocked,
         Func<Guid, bool> isRoomGone,
-        IUIDispatcher dispatcher)
+        IUIDispatcher dispatcher,
+        Func<Guid, bool> hasEnded)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -68,6 +70,8 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ArgumentNullException.ThrowIfNull(isRoomBlocked);
         ArgumentNullException.ThrowIfNull(isRoomGone);
         ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(hasEnded);
+        _hasEnded = hasEnded;
         _isRoomBlocked = isRoomBlocked;
         _isRoomGone = isRoomGone;
         _dispatcher = dispatcher;
@@ -283,7 +287,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     }
 
     private bool IsGone(PhotoFilmstripItemViewModel photo, Guid roomId)
-        => _isRoomGone(roomId) || this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
+        => _isRoomGone(roomId) || _hasEnded(photo.ObjectId) || this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
 
     // No push says that a disappearing message ended: the viewer looks again when the next one does.
     private void WatchExpiry()
@@ -464,10 +468,17 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
             return;
         }
 
+        // Read before the wait: the row of a recalled message names no file any more.
+        Guid objectId = _messagesOf(roomId)?.Find(m => m.MessageId == messageId)?.Attachment?.ObjectId ?? Guid.Empty;
         _notice.Show(string.Empty);
         (byte[]? bytes, string failure) = await AttachmentFetch
             .RunAsync(() => this.DownloadBytesAsync(roomId, messageId), -1, _session, _loc)
             .ConfigureAwait(true);
+        if (_hasEnded(objectId))
+        {
+            return;
+        }
+
         if (bytes is null)
         {
             _notice.Show(failure);

@@ -29,6 +29,11 @@ internal sealed class RoomTimelines(KeptMessages kept)
     // quote them and their files stay shut.
     private readonly Dictionary<Guid, Dictionary<Guid, Guid>> _ended = [];
 
+    // The file of every message that was ever held, and the messages known to be recalled: a recalled row names no
+    // file any more, and what runs for it must still find out.
+    private readonly Dictionary<Guid, Guid> _files = [];
+    private readonly HashSet<Guid> _recalled = [];
+
     // Kept rows that a load or a retry found ended: they left the rows, and nothing was told yet.
     private readonly List<ChatMessageItem> _untold = [];
 
@@ -41,11 +46,26 @@ internal sealed class RoomTimelines(KeptMessages kept)
     /// <summary>When the next held row ends; <see langword="null"/> when none can.</summary>
     public DateTimeOffset? NextEnd => _untold.Count > 0 ? DateTimeOffset.MinValue : _ends.Count > 0 ? _ends.Min.End : null;
 
-    /// <summary>Whether the file belonged to an ended message and no held row that has not ended holds it.</summary>
+    /// <summary>
+    /// Whether the file belonged to a message that ended or was recalled, and no held row that has neither holds it.
+    /// </summary>
     public bool HasEnded(Guid objectId)
         => objectId != Guid.Empty
-            && _ended.Values.Any(files => files.ContainsValue(objectId))
-            && !_roomMessages.Values.Any(rows => rows.Exists(row => row.Attachment?.ObjectId == objectId && !this.IsExpired(row)));
+            && (_ended.Values.Any(files => files.ContainsValue(objectId))
+                || _files.Any(file => file.Value == objectId && _recalled.Contains(file.Key)))
+            && !_roomMessages.Values.Any(rows => rows.Exists(row => !row.IsRecalled && row.Attachment?.ObjectId == objectId && !this.IsExpired(row)));
+
+    /// <summary>Records the recalls among rows that were read, also of messages that are not held.</summary>
+    public void NoteRecalled(IReadOnlyList<ChatMessageItem> rows)
+    {
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].IsRecalled)
+            {
+                _ = _recalled.Add(rows[i].MessageId);
+            }
+        }
+    }
 
     /// <summary>
     /// Takes the rows whose time is up out of every room, open or not.
@@ -119,8 +139,14 @@ internal sealed class RoomTimelines(KeptMessages kept)
                 _ = this.BlankQuotes(roomId, gone.Keys.ToHashSet(), 0);
             }
 
+            this.NoteRecalled(list);
             for (int i = 0; i < list.Count; i++)
             {
+                if (list[i] is { IsRecalled: false, Attachment: { } file })
+                {
+                    _files[list[i].MessageId] = file.ObjectId;
+                }
+
                 if (list[i].ExpiresAtUtc is { } end && (earliest is null || end < earliest))
                 {
                     earliest = end;
@@ -664,6 +690,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
         }
 
         message = this.Dated(roomId, message);
+        this.NoteRecalled([message]);
         if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
         {
             list = [];
