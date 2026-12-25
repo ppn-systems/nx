@@ -1856,9 +1856,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>AgentAvailabilityOffline</c>.</summary>
     public string AgentAvailabilityOffline => this.Get(nameof(this.AgentAvailabilityOffline));
 
-    /// <summary>Localized string <c>AgentAvailabilityOnline</c>.</summary>
-    public string AgentAvailabilityOnline => this.Get(nameof(this.AgentAvailabilityOnline));
-
     /// <summary>Localized string <c>AgentAvailabilityLockedByManager</c>.</summary>
     public string AgentAvailabilityLockedByManager => this.Get(nameof(this.AgentAvailabilityLockedByManager));
 
@@ -1876,6 +1873,9 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>AgentAvailabilityUnknownMember</c>.</summary>
     public string AgentAvailabilityUnknownMember => this.Get(nameof(this.AgentAvailabilityUnknownMember));
+
+    /// <summary>Localized string <c>AgentAvailabilityTeamSummary</c>.</summary>
+    public string AgentAvailabilityTeamSummary => this.Get(nameof(this.AgentAvailabilityTeamSummary));
 
     /// <summary>Localized string <c>SharingBlockedLabel</c>.</summary>
     public string SharingBlockedLabel => this.Get(nameof(this.SharingBlockedLabel));

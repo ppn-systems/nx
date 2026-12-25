@@ -2271,9 +2271,6 @@
   <data name="AgentAvailabilityOffline" xml:space="preserve">
     <value>Offline</value>
   </data>
-  <data name="AgentAvailabilityOnline" xml:space="preserve">
-    <value>Online</value>
-  </data>
   <data name="AgentAvailabilityLockedByManager" xml:space="preserve">
     <value>A manager locked your receiving status. Ask a manager to unlock it.</value>
   </data>
@@ -2291,6 +2288,9 @@
   </data>
   <data name="AgentAvailabilityUnknownMember" xml:space="preserve">
     <value>Unnamed member</value>
+  </data>
+  <data name="AgentAvailabilityTeamSummary" xml:space="preserve">
+    <value>{0}/{1} available</value>
   </data>
   <data name="SharingBlockedLabel" xml:space="preserve">
     <value>Block sharing</value>

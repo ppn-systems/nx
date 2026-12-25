@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             x:Class="Nx.UI.Components.Views.AgentStatusRowView"
+             x:DataType="vm:WorkspaceViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.own-status">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.own-status.away">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Warning}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.own-status.locked">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+    <!-- Shaped like a row of the list: the customers below lose one row and no more. -->
+    <Button x:Name="AgentStatusRow"
+            Command="{Binding AgentStatus.OpenDialogCommand}"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            Padding="16,9"
+            Margin="6,6,6,0"
+            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+            Background="Transparent">
+        <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="AgentStatus.CanUse" />
+                <Binding Path="Navigation.IsOmnichannelSection" />
+                <Binding Path="!ConversationList.IsStrangersFilterActive" />
+                <Binding Path="ConversationList.SearchQuery" Converter="{x:Static views:AgentStatusRowView.IsNotSearching}" />
+            </MultiBinding>
+        </Button.IsVisible>
+        <AutomationProperties.Name>
+            <MultiBinding StringFormat="{}{0}: {1}">
+                <Binding Path="L.AgentAvailabilityTitle" />
+                <MultiBinding Converter="{x:Static views:AgentStatusRowView.StatusWord}">
+                    <Binding Path="AgentStatus.OwnAvailability" />
+                    <Binding Path="L.AgentAvailabilityAvailable" />
+                    <Binding Path="L.AgentAvailabilityAway" />
+                    <Binding Path="L.AgentAvailabilityLocked" />
+                </MultiBinding>
+            </MultiBinding>
+        </AutomationProperties.Name>
+        <Grid ColumnDefinitions="Auto,10,*">
+            <Panel Grid.Column="0" Width="44" Height="44">
+                <Border CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        Background="{DynamicResource Nx.PrimaryButtonBg}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Headset}"
+                              Width="21"
+                              Height="21"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource Nx.TextOnAccent}" />
+                </Border>
+                <!-- The ring has the list's colour, so that the dot stands out from the circle. -->
+                <Border Width="14"
+                        Height="14"
+                        Padding="2"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource Nx.SidebarBg}">
+                    <Panel>
+                        <Ellipse x:Name="AvailableDot" IsVisible="{Binding AgentStatus.IsOwnAvailable}" Fill="{DynamicResource Nx.Success}" />
+                        <Ellipse x:Name="AwayDot" IsVisible="{Binding AgentStatus.IsOwnAway}" Fill="{DynamicResource Nx.Warning}" />
+                        <Ellipse x:Name="LockedDot" IsVisible="{Binding AgentStatus.IsOwnLocked}" Fill="{DynamicResource Nx.Danger}" />
+                    </Panel>
+                </Border>
+            </Panel>
+            <Grid Grid.Column="2" RowDefinitions="Auto,4,Auto" VerticalAlignment="Center">
+                <TextBlock x:Name="RowTitle"
+                           Grid.Row="0"
+                           Text="{Binding L.AgentAvailabilityTitle}"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <!-- The count stands where a row has its badge: beside the short word, so that the title stays whole. -->
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock x:Name="OwnStatus"
+                               Grid.Column="0"
+                               Classes="own-status"
+                               Classes.away="{Binding AgentStatus.IsOwnAway}"
+                               Classes.locked="{Binding AgentStatus.IsOwnLocked}"
+                               FontSize="12.5"
+                               TextTrimming="CharacterEllipsis">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{x:Static views:AgentStatusRowView.StatusWord}">
+                                <Binding Path="AgentStatus.OwnAvailability" />
+                                <Binding Path="L.AgentAvailabilityAvailable" />
+                                <Binding Path="L.AgentAvailabilityAway" />
+                                <Binding Path="L.AgentAvailabilityLocked" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                    <!-- Without the permission to see the team there is no team to count. -->
+                    <TextBlock x:Name="TeamSummary"
+                               Grid.Column="1"
+                               IsVisible="{Binding AgentStatus.Team.Count}"
+                               VerticalAlignment="Center"
+                               FontSize="11"
+                               Foreground="{DynamicResource Nx.TextMuted}">
+                        <TextBlock.Text>
+                            <MultiBinding Converter="{x:Static views:AgentStatusRowView.TeamCount}">
+                                <Binding Path="L.AgentAvailabilityTeamSummary" />
+                                <Binding Path="AgentStatus.AvailableCount" />
+                                <Binding Path="AgentStatus.Team.Count" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Button>
+</UserControl>

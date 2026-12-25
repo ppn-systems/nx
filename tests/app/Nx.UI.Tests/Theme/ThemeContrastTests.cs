@@ -35,9 +35,9 @@ public sealed class ThemeContrastTests
         ("InternalNoteAccent", "InternalNoteBackground"),
         ("OverseeText", "OverseeBannerBg"),
         ("TextOnDanger", "UnreadBadge"),
-        ("Danger", "Surface SidebarBg SurfaceRaised SurfacePill DangerBg"),
+        ("Danger", "Surface SidebarBg SurfaceRaised SurfacePill SurfaceHover DangerBg"),
         ("Success", "Surface SidebarBg SurfaceRaised SuccessBg"),
-        ("Warning", "Surface SidebarBg SurfaceRaised"),
+        ("Warning", "Surface SidebarBg SurfaceRaised SurfaceHover"),
         ("TextOnColor", "ZaloBadge MessengerBadge FileBadge0 FileBadge1 FileBadge2 FileBadge3 FileBadge4 FileBadge5 FileBadge6 FileBadge7"),
     ];
 

@@ -409,7 +409,7 @@
 
         <!-- Strangers Summary Row + Virtualized Conversation List -->
         <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*">
-            <views:AgentAvailabilityPanelView Grid.Row="0" IsVisible="{Binding Navigation.IsOmnichannelSection}" />
+            <views:AgentStatusRowView Grid.Row="0" />
 
             <!-- Manager notice: channel accounts that need to be signed in again; never dismissable -->
             <Border Grid.Row="1"

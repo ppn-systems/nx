@@ -102,6 +102,10 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
     [ObservableProperty]
     public partial AgentAvailabilityFailure LastFailure { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the details dialog is open.</summary>
+    [ObservableProperty]
+    public partial bool IsDialogOpen { get; set; }
+
     private OmnichannelPermissionSet Permissions => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
 
     private Guid SelfId => _session.Account?.MemberId ?? Guid.Empty;
@@ -198,6 +202,14 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
         _subscription = null;
         this.ClearTeam();
     }
+
+    /// <summary>Opens the details dialog.</summary>
+    [RelayCommand]
+    public void OpenDialog() => this.IsDialogOpen = true;
+
+    /// <summary>Closes the details dialog.</summary>
+    [RelayCommand]
+    public void CloseDialog() => this.IsDialogOpen = false;
 
     /// <summary>Sets the own status to Available.</summary>
     [RelayCommand(CanExecute = nameof(CanChangeOwn))]
@@ -406,6 +418,7 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
             _lastCanViewTeam = canViewTeam;
             if (!this.CanUse)
             {
+                this.CloseDialog();
                 if (_started)
                 {
                     this.End();
