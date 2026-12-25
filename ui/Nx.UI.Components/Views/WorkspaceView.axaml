@@ -126,6 +126,9 @@
 
             <!-- Quick Reminder / Note Modal -->
             <parts:QuickBoardDialogView />
+
+            <!-- Receive status, opened by its row of the customer list -->
+            <views:AgentStatusDialogView />
         </Grid>
 
         <!-- User / Colleague Profile Modal Overlay -->
