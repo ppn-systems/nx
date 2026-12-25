@@ -249,8 +249,8 @@ public sealed class LazyRowHeadlessTests
     [InlineData(true, false, true)]
     public async Task ThePointer_BringsTheButtons_IntoTheRoomHeldForThem(bool mine, bool sharingBlocked, bool messengerRoom)
     {
+        // In a customer room only what the customer wrote stands on the other side.
         (WorkspaceViewModel vm, _) = await OpenAsync(
-            // In a customer room only what the customer wrote stands on the other side.
             [Message(mine) with { IsFromCustomer = messengerRoom && !mine }],
             room => room with { IsSharingBlocked = sharingBlocked, ExternalChannel = messengerRoom ? ChannelKind.FacebookPage : null, Section = messengerRoom ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat }).ConfigureAwait(true);
 
