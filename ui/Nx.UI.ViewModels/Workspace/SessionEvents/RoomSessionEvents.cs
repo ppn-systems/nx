@@ -290,12 +290,20 @@ internal sealed class RoomSessionEvents : IDisposable
 
             this.ApplyNamesToOpenMembers();
             IReadOnlyList<Guid> changed = _cache.ApplyMemberNames();
+            ConversationRoomItem? open = _cache.FindRoom(_room.ActiveRoomId);
+
+            // Whatever replaced the list since the name was learnt has named its rows already, but not the header.
+            if (open is not null)
+            {
+                _room.ShowTitle(open);
+            }
+
             if (changed.Count == 0)
             {
                 return;
             }
 
-            if (_cache.FindRoom(_room.ActiveRoomId) is { } open && changed.Contains(open.RoomId))
+            if (open is not null && changed.Contains(open.RoomId))
             {
                 _timeline.RebuildTimeline(open);
                 _timeline.SharedMedia.Rebuild(open.RoomId);

@@ -525,42 +525,42 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             case nameof(ActiveRoomViewModel.ActiveRoomId):
                 _placeholderStoppedSend = false;
-                this.NotifyPlaceholderNoticeChanged();
                 this.RefreshQuickReplyPreviews();
-                this.NotifyTextLimitChanged();
-                break;
-            case nameof(ActiveRoomViewModel.IsOmnichannelRoom):
-                this.NotifyPlaceholderNoticeChanged();
-                this.OnPropertyChanged(nameof(this.IsComposerVisible));
-                this.OnPropertyChanged(nameof(this.ComposerWatermark));
-                this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
-                this.OnPropertyChanged(nameof(this.OffersContactCard));
-                this.OnPropertyChanged(nameof(this.SendButtonLabel));
-                this.OnPropertyChanged(nameof(this.IsSendBlocked));
-                this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
-                this.NotifyTextLimitChanged();
-                break;
-            case nameof(ActiveRoomViewModel.IsExternalSendUnavailable):
-            case nameof(ActiveRoomViewModel.ActiveRoomRefusesSend):
-                this.NotifySendBlockedChanged();
-                this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
                 break;
             case nameof(ActiveRoomViewModel.ActiveRoomTitle):
-                this.OnPropertyChanged(nameof(this.ComposerWatermark));
                 this.RefreshQuickReplyPreviews();
-                break;
-            case nameof(ActiveRoomViewModel.IsOverseeReadOnly):
-                this.OnPropertyChanged(nameof(this.IsComposerVisible));
-                break;
-            case nameof(ActiveRoomViewModel.IsRoomClosed):
-                this.OnPropertyChanged(nameof(this.PostingRestrictedText));
                 break;
             case nameof(ActiveRoomViewModel.IsPostingRestricted):
                 this.ApplyPostingRight();
                 break;
-            default:
+            case nameof(ActiveRoomViewModel.IsOmnichannelRoom):
+            case nameof(ActiveRoomViewModel.IsOverseeReadOnly):
+            case nameof(ActiveRoomViewModel.IsRoomClosed):
+            case nameof(ActiveRoomViewModel.IsExternalSendUnavailable):
+            case nameof(ActiveRoomViewModel.ActiveRoomRefusesSend):
                 break;
+            default:
+                return;
         }
+
+        this.NotifyOpenRoomChanged();
+    }
+
+    // Everything here that is read from the open room. The first room opened and the last one closed change most of
+    // it without any one flag of the room changing, so all of it is raised together; a binding skips an equal value.
+    private void NotifyOpenRoomChanged()
+    {
+        this.OnPropertyChanged(nameof(this.IsComposerVisible));
+        this.OnPropertyChanged(nameof(this.IsPostingRestricted));
+        this.OnPropertyChanged(nameof(this.PostingRestrictedText));
+        this.OnPropertyChanged(nameof(this.IsInternalNoteMode));
+        this.OnPropertyChanged(nameof(this.OffersContactCard));
+        this.OnPropertyChanged(nameof(this.ComposerWatermark));
+        this.OnPropertyChanged(nameof(this.SendButtonLabel));
+        this.OnPropertyChanged(nameof(this.IsComposerInputEnabled));
+        this.OnPropertyChanged(nameof(this.TextLimitText));
+        this.NotifySendBlockedChanged();
+        this.NotifyPlaceholderNoticeChanged();
     }
 
     // The draft, the mode and the waiting attachments stay as they are and come back with the composer.
@@ -575,12 +575,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             this.QuickBoardModal.CloseCommand.Execute(null);
             this.ClipboardLink.SuggestedClipboardLink = string.Empty;
         }
-
-        this.OnPropertyChanged(nameof(this.IsPostingRestricted));
-        this.OnPropertyChanged(nameof(this.PostingRestrictedText));
-        this.OnPropertyChanged(nameof(this.IsComposerVisible));
-        this.OnPropertyChanged(nameof(this.CanSendMessage));
-        this.OnPropertyChanged(nameof(this.CanSubmitComposer));
     }
 
     // A reply that is open ends; the typed text stays.
@@ -596,14 +590,6 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             this.NotifySendBlockedChanged();
         }
-    }
-
-    // The limit is the open conversation's: a text kept from one platform is judged again on another.
-    private void NotifyTextLimitChanged()
-    {
-        this.OnPropertyChanged(nameof(this.TextLimitText));
-        this.OnPropertyChanged(nameof(this.CanSendMessage));
-        this.OnPropertyChanged(nameof(this.CanSubmitComposer));
     }
 
     private void NotifySendBlockedChanged()

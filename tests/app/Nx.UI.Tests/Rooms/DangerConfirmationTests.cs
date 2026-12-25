@@ -37,6 +37,7 @@ public sealed class DangerConfirmationTests
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000d627");
     private static readonly Guid s_other = Guid.Parse("01930000-0000-7000-8000-00000000d628");
     private static readonly Guid s_colleague = Guid.Parse("01930000-0000-7000-8000-00000000d629");
+    private static readonly Guid s_third = Guid.Parse("01930000-0000-7000-8000-00000000d62a");
 
     /// <summary>The four buttons that ask.</summary>
     public enum Ask
@@ -52,7 +53,7 @@ public sealed class DangerConfirmationTests
         RoomId = id ?? s_room,
         Section = WorkspaceSection.InternalChat,
         Kind = ConversationKind.PrivateChannel,
-        Title = id == s_other ? "Other" : "Team",
+        Title = id == s_other ? "Other" : id == s_third ? "Third" : "Team",
         MyRole = RoomMemberRole.Owner,
         LastSeq = 5,
     };
@@ -110,7 +111,7 @@ public sealed class DangerConfirmationTests
         Action<IWorkspaceSession>? arrange = null,
         bool awaitRoom = true)
     {
-        ConversationRoomItem[] rooms = [room ?? Room(), Room(s_other)];
+        ConversationRoomItem[] rooms = [room ?? Room(), Room(s_other), Room(s_third)];
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, withConnection: withConnection);
         if (organizationAdmin)
         {
@@ -322,7 +323,9 @@ public sealed class DangerConfirmationTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Command(ask).Execute(null);
 
-        await scene.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        // Not the first of the list: that one is what is opened when the open room goes away.
+        Guid opened = scene.Vm.ConversationList.Conversations.Last(c => c.RoomId != s_room).RoomId;
+        await scene.Vm.SelectRoomAsync(opened).ConfigureAwait(true);
         await scene.ConfirmAsync().ConfigureAwait(true);
 
         object?[] arguments = scene.Session.ReceivedCalls()
@@ -330,7 +333,7 @@ public sealed class DangerConfirmationTests
                 or nameof(IWorkspaceSession.LeaveRoomAsync) or nameof(IWorkspaceSession.DeleteRoomAsync))
             .GetArguments();
         Assert.Equal(s_room, arguments[0]);
-        Assert.Equal(s_other, scene.Vm.Room.ActiveRoomId);
+        Assert.Equal(opened, scene.Vm.Room.ActiveRoomId);
         Assert.Equal(ask == Ask.Clear, scene.Vm.ConversationList.Conversations.Any(c => c.RoomId == s_room));
     }
 
@@ -657,6 +660,21 @@ public sealed class DangerConfirmationTests
         Assert.Equal(["row 6", "unsent"], scene.Bodies);
     }
 
+    // With nothing left, a late copy has no newer row to stand beside, so nothing but the clear turns it away.
+    [Fact]
+    public async Task ALateCopyOfAClearedMessage_StaysAway_WhenNothingIsLeft()
+    {
+        ChatMessageItem old = Message(4);
+        Scene scene = await OpenAsync(arrange: session => Serve(session, s_room, old, Message(5))).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        scene.Vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
+        await scene.ConfirmAsync().ConfigureAwait(true);
+
+        scene.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(old with { ModSeq = 9 });
+
+        Assert.Empty(scene.Bodies);
+    }
+
     [Fact]
     public async Task APageAskedForBeforeTheClear_BringsNothingClearedBack()
     {
@@ -701,6 +719,45 @@ public sealed class DangerConfirmationTests
 
         page.SetResult([]);
         await scene.Opening.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AClearConfirmedWhileTheCachedMembersAreRead_ShowsNothingCleared()
+    {
+        TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> cachedMembers = new();
+        Scene scene = await OpenAsync(
+            arrange: session =>
+            {
+                _ = session.LoadCachedMessagesAsync(s_room, Arg.Any<CancellationToken>())
+                    .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Message(4), Message(5)]));
+                _ = session.LoadCachedMembersAsync(s_room, Arg.Any<CancellationToken>()).Returns(cachedMembers.Task);
+                Serve(session, s_room);
+            },
+            awaitRoom: false).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        scene.Vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
+        await scene.ConfirmAsync().ConfigureAwait(true);
+
+        cachedMembers.SetResult([]);
+        await scene.Opening.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Empty(scene.Bodies);
+    }
+
+    [Fact]
+    public async Task TheQuestionAboutADirectChat_NamesTheOtherPerson()
+    {
+        ConversationRoomItem direct = Room() with { Kind = ConversationKind.Direct, PeerMemberId = s_colleague, Title = "stand-in" };
+        Scene scene = await OpenAsync(direct, arrange: static session => _ = ((IMemberNameWorkspaceSession)session)
+            .WithMemberName(Arg.Any<ConversationRoomItem>())
+            .Returns(static call => call.Arg<ConversationRoomItem>() is { Kind: ConversationKind.Direct } room
+                ? room with { Title = "Anna Trần" }
+                : call.Arg<ConversationRoomItem>())).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+
+        scene.Vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
+
+        Assert.Contains("Anna Trần", scene.Question.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -18,8 +18,8 @@ namespace Nx.Shell.Services.Session;
 public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(Guid? targetMemberId = null, CancellationToken ct = default)
-        => _profile.GetMemberProfileAsync(targetMemberId, ct);
+    public async Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(Guid? targetMemberId = null, CancellationToken ct = default)
+        => this.WithProfileNameLearnt(await _profile.GetMemberProfileAsync(targetMemberId, ct).ConfigureAwait(false));
 
     /// <inheritdoc />
     public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)

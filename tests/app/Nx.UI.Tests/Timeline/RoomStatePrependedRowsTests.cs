@@ -214,6 +214,19 @@ public sealed class RoomStatePrependedRowsTests
         Assert.Equal([3L, 4L], cache.Seqs());
     }
 
+    // A question asked earlier can be confirmed after a later one.
+    [Fact]
+    public void AnEarlierClear_DoesNotLowerALaterOne()
+    {
+        CacheHandle cache = CacheHandle.Create(Msg(5));
+        cache.ClearUpTo(3);
+        cache.ClearUpTo(2);
+
+        _ = cache.Prepend(Msg(3), Msg(4));
+
+        Assert.Equal([4L, 5L], cache.Seqs());
+    }
+
     // What was known about the history that is gone says nothing about what is left.
     [Fact]
     public void AClear_ForgetsWhatWasKnownAboutTheHistory()
