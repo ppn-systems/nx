@@ -76,7 +76,7 @@ internal sealed class RoomSyncSessionService(
         _ = _unstored.AddOrUpdate(roomId, _ => With(UnstoredMessages.None), (_, before) => With(before));
     }
 
-    /// <summary>Keeps the list row of a room that the store did not take; <see langword="null"/> once it did.</summary>
+    /// <summary>Keeps the list row of a room that the store did not take; <see langword="null"/> once any later write of it did.</summary>
     public void KeepRoomRow(Guid roomId, ConversationRoomItem? row)
     {
         if (row is null)

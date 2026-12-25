@@ -133,7 +133,7 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
         List<Guid> senders = [];
         foreach (ChatMessageItem message in messages)
         {
-            if (message.IsMine || message.IsSystem || _channelRoomStore.Contains(message.RoomId))
+            if (message.IsMine || (message.IsSystem && !message.IsHistoryCleared) || _channelRoomStore.Contains(message.RoomId))
             {
                 continue;
             }

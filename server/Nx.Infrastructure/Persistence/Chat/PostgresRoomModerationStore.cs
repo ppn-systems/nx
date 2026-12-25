@@ -314,11 +314,11 @@ public sealed class PostgresRoomModerationStore : IRoomModerationStore
             // Then the members, in id order, as every writer of several member rows does. The update is its own statement, so it
             // counts a mention whose send committed while this one waited.
             List<MemberId> members = await LockMembersAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
-            int floorRaised = await ExecuteAsync(session, RoomModerationSql.RaiseHistoryFloorTo, organizationId, roomId, upToRoomSeq, ct)
+            int recorded = await ExecuteAsync(session, RoomModerationSql.RecordClearForEveryone, organizationId, roomId, upToRoomSeq, ct)
                 .ConfigureAwait(false);
             int membersRaised = await ExecuteAsync(session, RoomModerationSql.ClearEveryMember, organizationId, roomId, upToRoomSeq, ct)
                 .ConfigureAwait(false);
-            if (floorRaised == 0 && membersRaised == 0)
+            if (recorded == 0 && membersRaised == 0)
             {
                 return new ClearedForEveryone(OpStatus.Ok, [], null);
             }

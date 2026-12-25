@@ -188,7 +188,7 @@ public sealed class ChatModerationHandlers
             static (rc, state, ct) => state._moderation.SetRoomSharingBlockedAsync(rc, state.roomId, state.isBlocked, ct));
     }
 
-    /// <summary>Opcode <c>0x20AE</c>. Clears a group's history for every member up to a sequence.</summary>
+    /// <summary>Opcode <c>0x20AE</c>. Clears the history of a group or a direct chat for every member up to a sequence.</summary>
     [PacketOpcode(ChatOpCode.ClearRoomHistoryForEveryone)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]

@@ -231,7 +231,7 @@ public static class ChatOpCode
     /// <summary>Server reply to <see cref="ListPublicChannels"/>.</summary>
     public const ushort ListPublicChannelsReply = 0x20AD;
 
-    /// <summary>Client request clearing a group's history for every member. Replies with <c>MutationResult</c>.</summary>
+    /// <summary>Client request clearing a history for every member, in a group or a direct chat. Replies with <c>MutationResult</c>.</summary>
     public const ushort ClearRoomHistoryForEveryone = 0x20AE;
 
     /// <summary>Client request creating a poll as a message.</summary>

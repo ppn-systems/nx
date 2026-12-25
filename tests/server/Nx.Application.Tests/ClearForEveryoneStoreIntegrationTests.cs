@@ -8,6 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Retention;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Retention;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -66,6 +69,103 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(2L, await this.ClearedAsync(s, s.Member).ConfigureAwait(true));
         Assert.Equal(4L, await this.LastSeqAsync(s.Room).ConfigureAwait(true));
         Assert.Equal(1L, await this.AuditRowsAsync(s, AuditAction.RoomHistoryClearedForEveryone).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFloorRaisedByAddingAMember_ErasesNothing_AndAClearErasesOnlyWhatWasCleared(bool everybodyLeft)
+    {
+        Scene s = await this.SeedAsync().ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE room SET kind = {(short)RoomKind.PrivateChannel}, allow_new_member_history = {!everybodyLeft} WHERE id = '{s.Room.Value}'").ConfigureAwait(true);
+        _ = await this.SendAsync(s, s.Owner).ConfigureAwait(true);
+        await this.AddAndRaiseAsync(s).ConfigureAwait(true);
+        PostgresRetentionStore retention = new(_db.Runtime);
+        if (everybodyLeft)
+        {
+            await _db.ExecAdminAsync($"DELETE FROM room_member WHERE room_id = '{s.Room.Value}'").ConfigureAwait(true);
+        }
+
+        Assert.Equal(1L, await this.FloorAsync(s.Room).ConfigureAwait(true));
+        Assert.Empty(await retention.ListClearedHistoryRoomsAsync(s.Organization, 10).ConfigureAwait(true));
+        TombstoneBatchResult nothing = await retention.TombstoneClearedMessagesAsync(s.Organization, s.Room, 0, 1, _db.Now, 100).ConfigureAwait(true);
+        Assert.Equal(0, nothing.MessagesTombstoned);
+    }
+
+    [Fact]
+    public async Task AClearBelowAFloorAlreadyRaised_IsRecorded_AndOnlyWhatItClearedMayBeErased()
+    {
+        Scene s = await this.SeedAsync().ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE room SET kind = {(short)RoomKind.PrivateChannel}, allow_new_member_history = true WHERE id = '{s.Room.Value}'").ConfigureAwait(true);
+        _ = await this.SendAsync(s, s.Owner).ConfigureAwait(true);
+        _ = await this.ClearAsync(s, s.Owner, OrganizationRole.Member, upTo: 1).ConfigureAwait(true);
+        _ = await this.SendAsync(s, s.Owner).ConfigureAwait(true);
+        await this.AddAndRaiseAsync(s).ConfigureAwait(true);
+        PostgresRetentionStore retention = new(_db.Runtime);
+
+        ClearedHistoryRoom room = Assert.Single(await retention.ListClearedHistoryRoomsAsync(s.Organization, 10).ConfigureAwait(true));
+
+        Assert.Equal(1L, room.ErasableUpToSeq);
+        await _db.ExecAdminAsync($"UPDATE room SET legal_hold = true WHERE id = '{s.Room.Value}'").ConfigureAwait(true);
+        Assert.Empty(await retention.ListClearedHistoryRoomsAsync(s.Organization, 10).ConfigureAwait(true));
+        TombstoneBatchResult held = await retention.TombstoneClearedMessagesAsync(s.Organization, s.Room, 0, 1, _db.Now, 100).ConfigureAwait(true);
+        Assert.Equal(0, held.MessagesTombstoned);
+
+        // The floor already stands above the position: the clear still counts, and says so.
+        await _db.ExecAdminAsync($"UPDATE room SET legal_hold = false, history_floor_seq = last_seq WHERE id = '{s.Room.Value}'; UPDATE room_member SET cleared_before_seq = (SELECT last_seq FROM room WHERE id = room_member.room_id) WHERE room_id = '{s.Room.Value}'").ConfigureAwait(true);
+        ClearedForEveryone cleared = await this.ClearAsync(s, s.Owner, OrganizationRole.Member, upTo: 3).ConfigureAwait(true);
+
+        Assert.NotNull(cleared.Event);
+        Assert.Equal(3L, Assert.Single(await retention.ListClearedHistoryRoomsAsync(s.Organization, 10).ConfigureAwait(true)).ErasableUpToSeq);
+    }
+
+    /// <summary>Two writers of several member rows take them in the same order, whatever order the rows lie in.</summary>
+    [Fact]
+    public async Task MemberRows_AreLockedInIdOrder()
+    {
+        Scene s = await this.SeedAsync().ConfigureAwait(true);
+        _ = await this.SendAsync(s, s.Owner).ConfigureAwait(true);
+        MemberId[] ordered = [.. new[] { s.Owner, s.Member, s.Other }.OrderBy(static m => m.Value.ToString(), StringComparer.Ordinal)];
+        // The lowest id is written last, so that a scan of the table meets it last.
+        await _db.ExecAdminAsync($"UPDATE room_member SET mention_count = mention_count WHERE room_id = '{s.Room.Value}' AND member_id = '{ordered[0].Value}'").ConfigureAwait(true);
+
+        // Without index scans the rows come in the order they lie, unless the statement says otherwise.
+        NpgsqlConnectionStringBuilder unordered = new(_db.RuntimeConnectionString) { Options = "-c enable_indexscan=off -c enable_indexonlyscan=off" };
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(unordered.ConnectionString);
+        NpgsqlConnection other = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
+        Task<ClearedForEveryone> clear;
+        await using (dataSource.ConfigureAwait(true))
+        await using (other.ConfigureAwait(true))
+        {
+            NpgsqlTransaction tx = await other.BeginTransactionAsync().ConfigureAwait(true);
+            await using (tx.ConfigureAwait(true))
+            {
+                await LockMemberAsync(other, tx, s.Room, ordered[0]).ConfigureAwait(true);
+                clear = new PostgresRoomModerationStore(dataSource)
+                    .ClearHistoryForEveryoneAsync(s.Organization, s.Room, s.Owner, OrganizationRole.Member, 1, _db.Now);
+                await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
+                // A clear that already held a later row would deadlock here.
+                await LockMemberAsync(other, tx, s.Room, ordered[^1]).WaitAsync(s_bound).ConfigureAwait(true);
+                await tx.CommitAsync().ConfigureAwait(true);
+            }
+        }
+
+        Assert.Equal(OpStatus.Ok, (await clear.WaitAsync(s_bound).ConfigureAwait(true)).Status);
+    }
+
+    private static async Task LockMemberAsync(NpgsqlConnection connection, NpgsqlTransaction tx, RoomId room, MemberId member)
+    {
+        using NpgsqlCommand cmd = new($"SELECT 1 FROM room_member WHERE room_id = '{room.Value}' AND member_id = '{member.Value}' FOR UPDATE", connection, tx);
+        _ = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
+    }
+
+    // The administration's own add, which raises the floor of a private channel.
+    private async Task AddAndRaiseAsync(Scene s)
+    {
+        MemberId newcomer = await _db.AddMemberAsync(s.Organization, Contracts.Identity.Members.MemberStatus.Active).ConfigureAwait(false);
+        AdministeredRoomChange change = await new PostgresRoomAdministrationStore(_db.Runtime)
+            .AddMembersAsync(s.Organization, s.Room, s.Owner, [newcomer], _db.Now).ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, change.Status);
     }
 
     [Fact]

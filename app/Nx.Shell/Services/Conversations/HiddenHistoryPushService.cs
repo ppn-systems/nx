@@ -158,7 +158,6 @@ internal sealed class HiddenHistoryPushService(
                 try
                 {
                     await store.UpsertRoomAsync(room, ct).ConfigureAwait(false);
-                    roomSync.KeepRoomRow(room.RoomId, null);
                 }
 #pragma warning disable CA1031 // The store is a cache (a full disk, for one): the screen and later pushes go on.
                 catch (Exception) when (!ct.IsCancellationRequested)

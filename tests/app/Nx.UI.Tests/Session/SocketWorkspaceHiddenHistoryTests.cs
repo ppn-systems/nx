@@ -175,6 +175,33 @@ public sealed class SocketWorkspaceHiddenHistoryTests
         Assert.Equal("sau", offline.Single(r => r.RoomId == s_room).Title);
     }
 
+    [Fact]
+    public async Task AKeptRoomRow_IsDropped_WhenALaterWriteOfTheRowSucceeds()
+    {
+        SignalingTimeProvider time = new(s_now);
+        ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
+        LoggedWorkspaceStore store = new();
+        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(s_room, Snap(s_room, 1)));
+        _ = socket.Messages.SyncRoomAsync(s_room, long.MaxValue, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(Ok(s_room) with { ClearedUpToSeq = 1 });
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(Rooms("truoc"));
+        await using SocketWorkspaceSession session = CreateSession(socket, store, time);
+        _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+        _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(Rooms("giu"));
+        store.ThrowOnUpsertRoom = true;
+        await PushAndWaitAsync(session, push, time).ConfigureAwait(true);
+
+        // The disk recovers and the row is written again, by the same path or any other.
+        store.ThrowOnUpsertRoom = false;
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(Rooms("moi"));
+        await PushAndWaitAsync(session, push, time).ConfigureAwait(true);
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns<SyncRoomsOutcome>(_ => throw new IOException("down"));
+
+        IReadOnlyList<ConversationRoomItem> offline = await session.LoadRoomsAsync().ConfigureAwait(true);
+        Assert.Equal("moi", offline.Single(r => r.RoomId == s_room).Title);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

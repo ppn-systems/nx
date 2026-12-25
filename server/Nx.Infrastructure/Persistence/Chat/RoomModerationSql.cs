@@ -81,10 +81,12 @@ internal static class RoomModerationSql
         FOR UPDATE;
         """;
 
-    internal const string RaiseHistoryFloorTo = """
+    // cleared_for_all_seq is what the purge may erase. The floor may already be higher, from a member added since.
+    internal const string RecordClearForEveryone = """
         UPDATE room
-        SET history_floor_seq = $3
-        WHERE organization_id = $1 AND id = $2 AND history_floor_seq < $3;
+        SET history_floor_seq = GREATEST(history_floor_seq, $3),
+            cleared_for_all_seq = $3
+        WHERE organization_id = $1 AND id = $2 AND cleared_for_all_seq < $3;
         """;
 
     // A member who is already at or above the position is not touched: their count is right as it is.

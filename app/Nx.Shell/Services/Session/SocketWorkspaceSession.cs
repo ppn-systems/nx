@@ -110,6 +110,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
         _subscriptions.Add(_socket.Messages.SubscribeRoomTimeline(this.OnTimelinePush));
         _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
+        _store.RoomRowWritten = roomId => _roomSync.KeepRoomRow(roomId, null);
         _hiddenHistory = new HiddenHistoryPushService(socket.Rooms, _roomSync, _store, _loc, _time, () => this.Account.MemberId);
         _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanges(new RoomCacheEviction(_store, push =>
         {
@@ -523,7 +524,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         }
 
         this.MessageReceived?.Invoke(this.WithMemberName(message));
-        if (!message.IsSystem)
+        if (!message.IsSystem || message.IsHistoryCleared)
         {
             _memberDirectory.Want(message.SenderId);
         }

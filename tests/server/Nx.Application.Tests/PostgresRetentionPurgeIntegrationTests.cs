@@ -361,17 +361,17 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Assert.Equal(0, result.MessagesTombstoned);
     }
 
-    /// <summary>What a clear for everybody leaves behind: below the floor nobody reads again, whatever new members may see.</summary>
+    /// <summary>What a clear for everybody leaves behind: up to its position nobody reads again, whatever new members may see.</summary>
     [Theory]
     [InlineData(5L, 5)]
     [InlineData(3L, 3)]
-    public async Task ClearedHistory_AllowNewMemberHistory_IsPurgedUpToTheFloor_AndItsFilesAreQueued(long floor, int purged)
+    public async Task ClearedHistory_AllowNewMemberHistory_IsPurgedUpToTheClear_AndItsFilesAreQueued(long floor, int purged)
     {
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("floor").ConfigureAwait(true);
         Guid second = await this.SeedMemberAsync(organization, "Second").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member, allowNewMemberHistory: true, cleared: 5).ConfigureAwait(true);
         await this.AddRoomMemberAsync(organization, room, second, cleared: 5).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET history_floor_seq = {floor} WHERE id = '{room}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE room SET history_floor_seq = 6, cleared_for_all_seq = {floor} WHERE id = '{room}';").ConfigureAwait(true);
         Guid file = await this.SeedObjectAsync(organization, member).ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 1, null, file).ConfigureAwait(true);
         for (long seq = 2; seq <= 6; seq++)
@@ -390,11 +390,11 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ClearedHistory_BelowTheFloor_UnderLegalHold_IsKept(bool organizationHold)
+    public async Task ClearedForEveryone_UnderLegalHold_IsKept(bool organizationHold)
     {
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("held").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member, legalHold: !organizationHold, allowNewMemberHistory: true, cleared: 2).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET history_floor_seq = 2 WHERE id = '{room}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 2 WHERE id = '{room}';").ConfigureAwait(true);
         if (organizationHold)
         {
             await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
@@ -411,13 +411,13 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Assert.Equal(2L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE room_id = '{room}' AND body IS NOT NULL;").ConfigureAwait(true));
     }
 
-    /// <summary>The tombstone statement judges the floor itself; a position read before is not trusted.</summary>
+    /// <summary>The tombstone statement judges the position itself; one read before is not trusted.</summary>
     [Fact]
-    public async Task ClearedHistory_AllowNewMemberHistory_AboveTheFloor_IsNeverTombstoned()
+    public async Task ClearedHistory_AllowNewMemberHistory_AboveTheClear_IsNeverTombstoned()
     {
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("above").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member, allowNewMemberHistory: true, cleared: 2).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET history_floor_seq = 1 WHERE id = '{room}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 1 WHERE id = '{room}';").ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 1, null).ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 2, null).ConfigureAwait(true);
 
@@ -428,11 +428,11 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ClearedHistory_ARoomEveryoneLeft_IsPurgedUpToTheFloor()
+    public async Task ClearedHistory_ARoomEveryoneLeft_IsPurgedOnlyUpToWhatWasCleared()
     {
         (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("empty").ConfigureAwait(true);
         Guid room = await this.SeedRoomAsync(organization, member).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET history_floor_seq = 1 WHERE id = '{room}'; DELETE FROM room_member WHERE room_id = '{room}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE room SET history_floor_seq = 2, cleared_for_all_seq = 1 WHERE id = '{room}'; DELETE FROM room_member WHERE room_id = '{room}';").ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 1, null).ConfigureAwait(true);
         _ = await this.SeedMessageAsync(organization, room, member, 2, null).ConfigureAwait(true);
 
