@@ -97,7 +97,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
 
         Guid contactA = (await _stores!.Conversations.GetConversationAsync(f.Organization, f.C1).ConfigureAwait(true))!.ContactId;
         Assert.Null(await _query!.GetContactAsync(organizationB, contactA).ConfigureAwait(true));
-        Assert.Null(await _query.UpdateContactAsync(organizationB, contactA, "Hijack", "0912345678", At(9)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, (await _query.UpdateContactAsync(organizationB, contactA, "Hijack", "0912345678", At(9)).ConfigureAwait(true)).Status);
         Assert.Empty(await _query.GetRowsAsync(organizationB, MemberId.Empty, [f.C1]).ConfigureAwait(true));
 
         ContactProfile untouched = (await _query.GetContactAsync(f.Organization, contactA).ConfigureAwait(true))!;
@@ -123,14 +123,14 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal("0988111222", (await _query.GetContactAsync(organization, contact).ConfigureAwait(true))!.Phone);
 
         // The agent sets a phone: source 2 is never overwritten by detection.
-        Assert.NotNull(await _query.UpdateContactAsync(organization, contact, null, "+84 377 654 321", At(2)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, (await _query.UpdateContactAsync(organization, contact, null, "+84 377 654 321", At(2)).ConfigureAwait(true)).Status);
         _ = await this.ReceiveAsync(organization, account, "t1", "u1", "Lan", "m3", "số khác 0911222333", At(3)).ConfigureAwait(true);
         ContactProfile agent = (await _query.GetContactAsync(organization, contact).ConfigureAwait(true))!;
         Assert.Equal("+84 377 654 321", agent.Phone);
         Assert.Equal(2, agent.PhoneSource);
 
         // Clearing the phone resets the source, so detection works again.
-        Assert.NotNull(await _query.UpdateContactAsync(organization, contact, null, null, At(4)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, (await _query.UpdateContactAsync(organization, contact, null, null, At(4)).ConfigureAwait(true)).Status);
         ContactProfile cleared = (await _query.GetContactAsync(organization, contact).ConfigureAwait(true))!;
         Assert.Equal(string.Empty, cleared.Phone);
         Assert.Equal(0, cleared.PhoneSource);
@@ -178,7 +178,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.False(same.ContactChanged);
 
         Guid contact = (await _stores.Conversations.GetConversationAsync(organization, set.ConversationId).ConfigureAwait(true))!.ContactId;
-        Assert.NotNull(await _query!.UpdateContactAsync(organization, contact, null, "0377654321", At(3)).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, (await _query!.UpdateContactAsync(organization, contact, null, "0377654321", At(3)).ConfigureAwait(true)).Status);
         ApplyInboundResult agentSet = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, Inbound(account, "t1", "u1", "Lan", "m4", "số khác 0911222333", At(4))).ConfigureAwait(true);
         Assert.False(agentSet.ContactChanged);
 
@@ -196,7 +196,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Guid conversation = await this.ReceiveAsync(organization, account, "t1", "u1", "Nguyễn Văn An", "m1", "xin chào", At(0)).ConfigureAwait(true);
         Guid contact = (await _stores!.Conversations.GetConversationAsync(organization, conversation).ConfigureAwait(true))!.ContactId;
 
-        ContactProfile edited = (await _query!.UpdateContactAsync(organization, contact, "Anh An VIP", null, At(1)).ConfigureAwait(true))!;
+        ContactProfile edited = (await _query!.UpdateContactAsync(organization, contact, "Anh An VIP", null, At(1)).ConfigureAwait(true)).Contact!;
         Assert.Equal("Anh An VIP", edited.DisplayName);
         Assert.Equal("Nguyễn Văn An", edited.ProviderDisplayName);
 
@@ -207,7 +207,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal("An Nguyen (Zalo)", afterProvider.ProviderDisplayName);
         Assert.Equal("Anh An VIP", (await _query.GetRowsAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
 
-        ContactProfile cleared = (await _query.UpdateContactAsync(organization, contact, null, null, At(3)).ConfigureAwait(true))!;
+        ContactProfile cleared = (await _query.UpdateContactAsync(organization, contact, null, null, At(3)).ConfigureAwait(true)).Contact!;
         Assert.Equal("An Nguyen (Zalo)", cleared.DisplayName);
         Assert.Equal("An Nguyen (Zalo)", (await _query.GetRowsAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
     }
@@ -225,8 +225,9 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(f.C3, Assert.Single(viaStale.ConversationIds));
         Assert.Equal(1, await this.CountAsync($"SELECT count(*) FROM omni_channel_identity AS i JOIN omni_channel_account AS a ON a.organization_id = i.organization_id AND a.id = i.channel_account_id WHERE i.organization_id = '{f.Organization.Value}' AND i.contact_id = '{survivor}' AND i.channel_account_id = '{f.AccountB}' AND a.channel_kind = {(short)ChannelKind.ZaloPersonal}").ConfigureAwait(true));
 
-        ContactProfile? updated = await _query.UpdateContactAsync(f.Organization, stale, "Đã gộp", null, At(9)).ConfigureAwait(true);
-        Assert.Equal(survivor, updated!.Id);
+        Assert.Equal(OpStatus.Conflict, (await _query.UpdateContactAsync(f.Organization, stale, "Đã gộp", null, At(9)).ConfigureAwait(true)).Status);
+        Assert.NotEqual("Đã gộp", (await _query.GetContactAsync(f.Organization, survivor).ConfigureAwait(true))!.DisplayName);
+        Assert.Equal(OpStatus.Ok, (await _query.UpdateContactAsync(f.Organization, survivor, "Đã gộp", null, At(9)).ConfigureAwait(true)).Status);
         Assert.Equal("Đã gộp", (await _query.GetContactAsync(f.Organization, survivor).ConfigureAwait(true))!.DisplayName);
         Assert.Null(await _query.GetContactAsync(f.Organization, Guid.CreateVersion7()).ConfigureAwait(true));
     }
@@ -629,7 +630,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Guid spare = await this.ContactOfAsync(organization, second).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE omni_conversation SET contact_id = '{contact}' WHERE organization_id = '{organization.Value}' AND id = '{second}';").ConfigureAwait(true);
 
-        ContactProfile? profile = await _query!.UpdateContactAsync(organization, contact, "Chị Lan", "0912345678", At(5)).ConfigureAwait(true);
+        ContactProfile? profile = (await _query!.UpdateContactAsync(organization, contact, "Chị Lan", "0912345678", At(5)).ConfigureAwait(true)).Contact;
 
         Assert.NotNull(profile);
         Assert.Equal(contact, profile.Id);

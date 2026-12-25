@@ -63,8 +63,8 @@ public sealed class GroupParticipantsViewModelTests
         Assert.True(condition());
     }
 
-    private static GroupParticipantsViewModel Create(FakeGroupParticipantClient? client, Func<bool>? open = null)
-        => new(client, new LocalizationService(), open ?? (() => true));
+    private static GroupParticipantsViewModel Create(FakeGroupParticipantClient? client, Func<bool>? open = null, TimeProvider? time = null)
+        => new(client, new LocalizationService(), open ?? (() => true), time ?? TimeProvider.System);
 
     [Fact]
     public async Task Load_GroupConversationWithDetailsOpen_FillsItemsAndInitials()
@@ -323,7 +323,7 @@ public sealed class GroupParticipantsViewModelTests
         FakeGroupParticipantClient client = new();
         LocalizationService loc = new();
 #pragma warning disable CA2000 // Ownership moves to the caller, which disposes it.
-        GroupParticipantsViewModel vm = new(client, loc, () => true);
+        GroupParticipantsViewModel vm = new(client, loc, () => true, TimeProvider.System);
 #pragma warning restore CA2000
         vm.SetConversation(s_groupA, true);
         client.Calls[0].Result.SetResult(list);

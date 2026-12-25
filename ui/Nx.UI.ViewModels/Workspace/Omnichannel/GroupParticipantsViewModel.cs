@@ -11,6 +11,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace.Omnichannel;
@@ -21,7 +22,12 @@ namespace Nx.UI.ViewModels.Workspace.Omnichannel;
 /// </summary>
 public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisposable
 {
+    // The shortest time from the start of one quiet read to the start of the next.
+    private static readonly TimeSpan s_rereadGap = TimeSpan.FromSeconds(10);
+
     private readonly IGroupParticipantClient? _client;
+    private readonly TimeProvider _time;
+    private readonly HashSet<Guid> _senders = [];
     private readonly LocalizationService _loc;
     private readonly Func<bool> _isDetailsOpen;
     private Guid _conversationId;
@@ -33,11 +39,18 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
     private bool _hasCounts;
     private CancellationTokenSource? _cts;
 
+    // Non-null while quiet reads are due or running for the shown conversation.
+    private CancellationTokenSource? _rereads;
+    private bool _stale;
+    private long? _rereadAt;
+
     /// <summary>Creates the panel; a <see langword="null"/> <paramref name="client"/> keeps it hidden.</summary>
-    public GroupParticipantsViewModel(IGroupParticipantClient? client, LocalizationService localization, Func<bool> isDetailsOpen)
+    public GroupParticipantsViewModel(IGroupParticipantClient? client, LocalizationService localization, Func<bool> isDetailsOpen, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(isDetailsOpen);
+        ArgumentNullException.ThrowIfNull(time);
+        _time = time;
         _client = client;
         _loc = localization;
         _isDetailsOpen = isDetailsOpen;
@@ -127,6 +140,8 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
             return;
         }
 
+        // This read is newer than whatever a quiet one was due for.
+        this.StopRereads();
         Guid conversationId = _conversationId;
         CancellationTokenSource cts = new();
         _cts = cts;
@@ -162,10 +177,37 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
             {
                 _cts = null;
                 this.IsLoading = false;
+                this.StartRereads();
             }
 
             cts.Dispose();
         }
+    }
+
+    /// <summary>
+    /// A customer wrote in <paramref name="conversationId"/>: a sender who is not listed makes the open section read again.
+    /// </summary>
+    public void NoteSender(Guid conversationId, Guid senderId)
+    {
+        if (conversationId == _conversationId && !_senders.Contains(senderId))
+        {
+            this.ReadAgain();
+        }
+    }
+
+    /// <summary>
+    /// Reads the shown list again without a loading state: at most once in 10 seconds, with one trailing read for what
+    /// came in between. The rows stay until the answer replaces them, and a failed read keeps them.
+    /// </summary>
+    public void ReadAgain()
+    {
+        if (_client is null || !this.IsVisible || !_isDetailsOpen())
+        {
+            return;
+        }
+
+        _stale = true;
+        this.StartRereads();
     }
 
     /// <summary>Raises the localized text properties and recomputes the count and hint after a language change.</summary>
@@ -186,12 +228,80 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
         _cts?.Dispose();
         _cts = null;
         this.CancelAndClear();
+        _rereads?.Dispose();
     }
 
     [RelayCommand]
     private Task RetryAsync() => this.RefreshAsync();
 
     private void RefreshIfNeeded() => _ = this.RefreshAsync();
+
+    // While the first read is out, it starts them when it ends.
+    private void StartRereads()
+    {
+        if (_stale && _rereads is null && _cts is null)
+        {
+            CancellationTokenSource rereads = new();
+            _rereads = rereads;
+            _ = this.RereadAsync(rereads);
+        }
+    }
+
+    private void StopRereads()
+    {
+        _rereads?.Cancel();
+        _rereads?.Dispose();
+        _rereads = null;
+        _stale = false;
+    }
+
+    private async Task RereadAsync(CancellationTokenSource rereads)
+    {
+        CancellationToken ct = rereads.Token;
+        try
+        {
+            while (_stale && !ct.IsCancellationRequested)
+            {
+                TimeSpan rest = _rereadAt is { } last ? s_rereadGap - _time.GetElapsedTime(last) : TimeSpan.Zero;
+                if (rest > TimeSpan.Zero)
+                {
+                    await Task.Delay(rest, _time, ct).ConfigureAwait(true);
+                }
+
+                _stale = false;
+                _rereadAt = _time.GetTimestamp();
+                await this.ReadQuietlyAsync(ct).ConfigureAwait(true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The conversation or the details closed, or a full read took over.
+        }
+        finally
+        {
+            if (ReferenceEquals(_rereads, rereads))
+            {
+                _rereads = null;
+                rereads.Dispose();
+            }
+        }
+    }
+
+    private async Task ReadQuietlyAsync(CancellationToken ct)
+    {
+        try
+        {
+            GroupParticipantList list = await _client!.GetAsync(_conversationId, ct).ConfigureAwait(true);
+            if (!ct.IsCancellationRequested && list.Status == OpStatus.Ok)
+            {
+                this.Apply(list);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // What is shown stays; the next new sender or reconnect reads again.
+        }
+    }
 
     private void Apply(GroupParticipantList list)
     {
@@ -210,7 +320,14 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
         }
 
         this.Items.ReplaceAll(rows);
+        _senders.Clear();
+        foreach (GroupParticipantItem item in list.Items)
+        {
+            _ = _senders.Add(GroupSenderIdentity.ToSenderId(item.ProviderUserId));
+        }
+
         _loaded = true;
+        this.HasError = false;
         this.HasItems = rows.Count > 0;
         this.IsEmpty = rows.Count == 0;
         _shown = rows.Count;
@@ -243,6 +360,9 @@ public sealed partial class GroupParticipantsViewModel : ObservableObject, IDisp
         CancellationTokenSource? cts = _cts;
         _cts = null;
         cts?.Cancel();
+        this.StopRereads();
+        _rereadAt = null;
+        _senders.Clear();
 
         this.Items.Clear();
         _loaded = false;

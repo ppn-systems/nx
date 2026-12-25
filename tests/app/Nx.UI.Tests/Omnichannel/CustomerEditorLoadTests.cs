@@ -348,6 +348,25 @@ public sealed class CustomerEditorLoadTests
     }
 
     [Fact]
+    public async Task OpeningThatEndsAfterAMerge_DoesNotBringBackTheContactItStartedWith()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = h.HoldMembers();
+            Task open = h.OpenOtherAsync(Phone);
+            h.Merge(s_other);
+
+            members.SetResult([]);
+            await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+            Assert.Equal(Phone, h.Vm.CustomerInfo.DetailsCustomerHandle);
+            h.Vm.CustomerInfo.EditCustomerNameInput = "Mai Anh";
+            Assert.True(h.Vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
+        }
+    }
+
+    [Fact]
     public async Task SaveRefusedAfterTheListMovedTheCustomer_PutsNoOldNumberBack()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
@@ -522,6 +541,14 @@ public sealed class CustomerEditorLoadTests
             h._rooms = [first, second];
             h.Vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
             return h;
+        }
+
+        // The next opening stays at its read of the members until the test ends it.
+        public TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> HoldMembers()
+        {
+            TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _ = this.Session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(members.Task);
+            return members;
         }
 
         // Returns once the request is out; the opening itself stays unfinished until the test ends the load.

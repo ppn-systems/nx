@@ -222,6 +222,99 @@ public sealed class MergedCustomerAndRemovedTagTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveAnsweredWithConflict_SaysSoAndShowsTheCustomerThatStays(bool readFails)
+    {
+        Inbox h = await Inbox.OpenAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Info.BeginEditCustomerInfoCommand.Execute(null);
+            h.Info.EditCustomerNameInput = "Typed name";
+            h.Info.EditCustomerHandleInput = "0900000009";
+            h.UpdateAnswer = Task.FromResult(OpStatus.Conflict);
+            h.MergedInto[s_old] = s_new;
+            h.Names[s_new] = "Lan Stays";
+            h.ReadsFail = readFails;
+
+            await h.Info.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(new LocalizationService().OmnichannelErrorContactMerged, h.Info.ContactErrorText);
+            Assert.True(h.Info.IsEditingCustomerInfo);
+            if (readFails)
+            {
+                // The read after the refusal brought nothing; the push that comes later does what it would have done.
+                Assert.Equal(("Khách", OldPhone), (h.Info.EditCustomerNameInput, h.Info.EditCustomerHandleInput));
+                h.ReadsFail = false;
+                h.PushContact(s_new, NewPhone);
+                h.PushConversation(s_new, "Lan Stays");
+            }
+
+            Assert.Equal(("Lan Stays", NewPhone), (h.Info.EditCustomerNameInput, h.Info.EditCustomerHandleInput));
+            Assert.Equal(("Lan Stays", NewPhone), (h.Vm.Room.ActiveRoomTitle, h.Info.DetailsCustomerHandle));
+            ConversationRoomItem stored = await h.StoredAsync().ConfigureAwait(true);
+            Assert.Equal((s_new, "Lan Stays"), (stored.ChannelContactId, stored.Title));
+            // What was typed was sent once, for the contact it was typed for.
+            Assert.Equal((s_old, "Typed name", "0900000009"), Assert.Single(h.Saved));
+
+            h.UpdateAnswer = Task.FromResult(OpStatus.Ok);
+            await h.Info.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Equal((s_new, "Lan Stays", NewPhone), h.Saved[^1]);
+        }
+    }
+
+    [Fact]
+    public async Task SaveRefusedForAnotherReason_KeepsWhatWasTyped()
+    {
+        Inbox h = await Inbox.OpenAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Info.BeginEditCustomerInfoCommand.Execute(null);
+            h.Info.EditCustomerNameInput = "Typed name";
+            h.UpdateAnswer = Task.FromResult(OpStatus.RateLimited);
+
+            await h.Info.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal("Typed name", h.Info.EditCustomerNameInput);
+        }
+    }
+
+    [Fact]
+    public async Task CopiedMark_EndsWhenTheConversationMovesToAnotherContact()
+    {
+        Inbox h = await Inbox.OpenAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Info.CopyCustomerHandleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(h.Info.IsCustomerHandleCopied);
+
+            h.PushConversation(s_new);
+
+            Assert.False(h.Info.IsCustomerHandleCopied);
+        }
+    }
+
+    [Fact]
+    public async Task RequestOfTheOldContactStillOut_DoesNotHideThatTheNewOnesFailed()
+    {
+        Inbox h = await Inbox.OpenAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Hold = true;
+            Task open = h.Vm.SelectRoomAsync(s_room);
+            await Until(() => h.Asked(s_old)).ConfigureAwait(true);
+            h.Hold = false;
+            h.ReadsFail = true;
+
+            h.PushConversation(s_new);
+
+            Assert.True(h.Info.HasCustomerDetailsLoadFailed);
+            h.Answer(s_old, OldPhone);
+            await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        }
+    }
+
     [Fact]
     public async Task PushThatKeepsTheContact_ReadsNothingAgain_AndKeepsThePhone()
     {
@@ -296,6 +389,13 @@ public sealed class MergedCustomerAndRemovedTagTests
         public int Reads { get; private set; }
 
         public Task<OpStatus> UpdateAnswer { get; set; } = Task.FromResult(OpStatus.Ok);
+
+        // Contacts that a read leads away from, and names other than the usual one.
+        public Dictionary<Guid, Guid> MergedInto { get; } = [];
+
+        public Dictionary<Guid, string> Names { get; } = [];
+
+        public bool ReadsFail { get; set; }
 
         public Dictionary<Guid, string> Phones { get; } = new() { [s_old] = OldPhone, [s_new] = NewPhone };
 
@@ -376,7 +476,12 @@ public sealed class MergedCustomerAndRemovedTagTests
                 localStore: store);
 
             // The workspace owns the session and disposes it.
-            h.Vm = new WorkspaceViewModel(h.Session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService());
+            h.Vm = new WorkspaceViewModel(
+                h.Session,
+                new SynchronousUIDispatcher(),
+                new LocalizationService(),
+                new InMemoryFilePickerService(),
+                clipboardTextWriter: static _ => Task.CompletedTask);
             return h;
         }
 
@@ -385,8 +490,11 @@ public sealed class MergedCustomerAndRemovedTagTests
 
         public void PushConversation(Guid contactId, params Guid[] tags) => _conversation!(Snapshot(s_room, contactId, tags));
 
+        public void PushConversation(Guid contactId, string name)
+            => _conversation!(Snapshot(s_room, contactId, []) with { ContactDisplayName = name });
+
         public void PushContact(Guid contactId, string phone)
-            => _contact!(new ChannelContactSnapshot(contactId, "Khách", phone, Guid.Empty, [], 0));
+            => _contact!(new ChannelContactSnapshot(contactId, this.Names.GetValueOrDefault(contactId, "Khách"), phone, Guid.Empty, [], 0));
 
         public void PushContactsChanged() => _contacts!(new ContactsChangedPush(ContactsChangeKind.SnapshotChanged, Guid.Empty));
 
@@ -420,9 +528,16 @@ public sealed class MergedCustomerAndRemovedTagTests
         private Task<GetChannelContactOutcome> ReadAsync(Guid contactId)
         {
             this.Reads++;
+            if (this.ReadsFail)
+            {
+                return Task.FromResult(new GetChannelContactOutcome(OpStatus.Fault, null));
+            }
+
             if (!this.Hold)
             {
-                return Task.FromResult(Found(contactId, this.Phones.GetValueOrDefault(contactId, string.Empty)));
+                Guid stays = this.MergedInto.GetValueOrDefault(contactId, contactId);
+                GetChannelContactOutcome found = Found(stays, this.Phones.GetValueOrDefault(stays, string.Empty));
+                return Task.FromResult(found with { Contact = found.Contact! with { DisplayName = this.Names.GetValueOrDefault(stays, "Khách") } });
             }
 
             TaskCompletionSource<GetChannelContactOutcome> held = new(TaskCreationOptions.RunContinuationsAsynchronously);

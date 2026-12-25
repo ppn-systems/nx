@@ -130,12 +130,13 @@ public sealed class InboxService : IInboxService
             return OpStatus.NotFound;
         }
 
-        ContactProfile? updated = await _inbox
-            .UpdateContactAsync(context.OrganizationId, existing.Id, name.Length == 0 ? null : name, normalizedPhone, _time.GetUtcNow(), ct)
+        // The id the caller named, not the survivor the read led to: a form of a merged contact must not be saved over it.
+        UpdateContactOutcome outcome = await _inbox
+            .UpdateContactAsync(context.OrganizationId, contactId, name.Length == 0 ? null : name, normalizedPhone, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
-        if (updated is null)
+        if (outcome.Contact is not { } updated)
         {
-            return OpStatus.NotFound;
+            return outcome.Status;
         }
 
         _logger.ContactUpdated(context.OrganizationId.Value, updated.Id);

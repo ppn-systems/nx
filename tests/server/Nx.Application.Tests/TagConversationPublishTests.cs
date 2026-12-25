@@ -484,7 +484,7 @@ public sealed class TagConversationPublishTests
         public Task<ContactProfile?> GetContactAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
             => inner.GetContactAsync(organizationId, contactId, ct);
 
-        public Task<ContactProfile?> UpdateContactAsync(OrganizationId organizationId, Guid contactId, string? displayNameOverride, string? phone, DateTimeOffset now, CancellationToken ct = default)
+        public Task<UpdateContactOutcome> UpdateContactAsync(OrganizationId organizationId, Guid contactId, string? displayNameOverride, string? phone, DateTimeOffset now, CancellationToken ct = default)
             => inner.UpdateContactAsync(organizationId, contactId, displayNameOverride, phone, now, ct);
 
         public Task<MergeContactsOutcome> MergeContactsAsync(OrganizationId organizationId, MemberId actorMemberId, Guid targetContactId, IReadOnlyList<Guid> sourceContactIds, DateTimeOffset now, CancellationToken ct = default)

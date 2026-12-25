@@ -132,7 +132,8 @@ internal static class ChannelVmFixture
         OmnichannelPermissionSet permissions,
         IReadOnlyList<QuickReplyTemplate>? replies = null,
         IReadOnlyList<ConversationLabelItem>? labels = null,
-        IReadOnlyList<Guid>? assignees = null)
+        IReadOnlyList<Guid>? assignees = null,
+        bool withConnection = false)
     {
         ConversationRoomItem room = new()
         {
@@ -148,7 +149,11 @@ internal static class ChannelVmFixture
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
 
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, IRoomHistoryWorkspaceSession, IMemberNameWorkspaceSession>();
+        IWorkspaceSession session = withConnection
+            ? (IWorkspaceSession)Substitute.For(
+                [typeof(IWorkspaceSession), typeof(IRoomHistoryWorkspaceSession), typeof(IMemberNameWorkspaceSession), typeof(ISessionConnectionWorkspaceSession)],
+                [])
+            : Substitute.For<IWorkspaceSession, IRoomHistoryWorkspaceSession, IMemberNameWorkspaceSession>();
         IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
         _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(static call => call.Arg<ConversationRoomItem>());
         _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());

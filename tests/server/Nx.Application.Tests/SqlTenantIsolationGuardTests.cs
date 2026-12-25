@@ -296,7 +296,7 @@ public sealed partial class SqlTenantIsolationGuardTests
     }
 
     [Fact]
-    public void ContactMergeChain_RecursiveStepIsOrganizationScoped_InResolveContactAndGetContactProfile()
+    public void ContactMergeChain_RecursiveStepIsOrganizationScoped_InGetContactProfileAndResolveContacts()
     {
         const string RecursiveJoin = "JOIN chain ON n.organization_id = $1 AND n.id = chain.merged_into_id";
         const string RecursiveSeed = "WHERE c.organization_id = $1 AND c.id = $2";
@@ -304,7 +304,6 @@ public sealed partial class SqlTenantIsolationGuardTests
 
         foreach ((string name, string sql, string seed) in new[]
         {
-            (nameof(InboxQuerySql.ResolveContact), InboxQuerySql.ResolveContact, RecursiveSeed),
             (nameof(InboxQuerySql.GetContactProfile), InboxQuerySql.GetContactProfile, RecursiveSeed),
             (nameof(InboxQuerySql.ResolveContacts), InboxQuerySql.ResolveContacts, SetSeed),
         })
@@ -321,7 +320,7 @@ public sealed partial class SqlTenantIsolationGuardTests
         [
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetRows)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetEventRows)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContact)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.IsContactMerged)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContacts)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.MoveSourcesToSurvivor)),
             (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContactProfile)),

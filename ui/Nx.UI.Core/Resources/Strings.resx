@@ -1989,6 +1989,9 @@
   <data name="OmnichannelErrorContactNotFound" xml:space="preserve">
     <value>Khách hàng này không còn khả dụng.</value>
   </data>
+  <data name="OmnichannelErrorContactMerged" xml:space="preserve">
+    <value>Khách hàng này vừa được gộp vào khách hàng khác. Thay đổi của bạn chưa được lưu.</value>
+  </data>
   <data name="OmnichannelQuickReplySharedToggle" xml:space="preserve">
     <value>Chia sẻ với cả tổ chức</value>
   </data>
