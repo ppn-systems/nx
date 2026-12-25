@@ -72,7 +72,6 @@ public sealed class ReplyWindowViewModel : ObservableObject, IDisposable
         this.Refresh();
     }
 
-    /// <summary>Raises every property again and arms the timer for the next change of the text or of the state.</summary>
     /// <summary>No conversation is open: there is no window to count down.</summary>
     internal void Clear()
     {
@@ -80,6 +79,7 @@ public sealed class ReplyWindowViewModel : ObservableObject, IDisposable
         this.Refresh();
     }
 
+    /// <summary>Raises every property again and arms the timer for the next change of the text or of the state.</summary>
     internal void Refresh()
     {
         if (_disposed)
