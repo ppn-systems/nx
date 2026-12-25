@@ -16,10 +16,9 @@
             <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupHighlightAdminsLabel}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ManageGroupHighlightAdminsLabel}" Grid.Column="1" IsChecked="{Binding Room.Management.HighlightAdminMessages, Mode=TwoWay}" /></Grid>
             <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupNewMemberHistoryLabel}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch AutomationProperties.Name="{Binding L.ManageGroupNewMemberHistoryLabel}" Grid.Column="1" IsChecked="{Binding Room.Management.AllowNewMemberHistory, Mode=TwoWay}" /></Grid>
         </StackPanel>
-        <Border Height="1" Background="{DynamicResource Nx.Border}" />
-        <TextBlock Text="{Binding Room.RoomActions.Notice.Text}" IsVisible="{Binding Room.RoomActions.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+        <Border Height="1" Background="{DynamicResource Nx.Border}" IsVisible="{Binding Room.RoomActions.CanDissolve}" />
         <Button Command="{Binding Room.RoomActions.DeleteCommand}"
-                IsEnabled="{Binding !Room.IsRoomClosed}"
+                IsVisible="{Binding Room.RoomActions.CanDissolve}"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center"
                 Padding="10,9"

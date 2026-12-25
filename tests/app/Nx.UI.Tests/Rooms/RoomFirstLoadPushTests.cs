@@ -137,7 +137,7 @@ public sealed class RoomFirstLoadPushTests
             await open.ConfigureAwait(true);
             Assert.Equal([_first.MessageId, _second.MessageId, push.MessageId], Ids(vm));
 
-            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomA).ConfigureAwait(true);
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
 
@@ -223,7 +223,7 @@ public sealed class RoomFirstLoadPushTests
         {
             _ = session.LastMessageLoadFailed(s_roomB).Returns(loadFailed);
             Task open = vm.SelectRoomAsync(s_roomB);
-            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             _load.SetResult(page);
             await open.ConfigureAwait(true);
 
@@ -240,7 +240,7 @@ public sealed class RoomFirstLoadPushTests
         {
             _ = session.LoadCachedMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(disk.Task);
             Task open = vm.SelectRoomAsync(s_roomB);
-            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             disk.SetResult(_disk);
             _load.SetResult(_disk);
             await open.ConfigureAwait(true);
@@ -362,7 +362,7 @@ public sealed class RoomFirstLoadPushTests
             _ = session.LoadCachedMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(disk.Task);
             Task open = vm.SelectRoomAsync(s_roomB);
             Push(session, Message(3, "đẩy"));
-            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             _ = disk.TrySetResult([]);
             _load.SetResult(page);
             await open.ConfigureAwait(true);
@@ -485,7 +485,7 @@ public sealed class RoomFirstLoadPushTests
         await this.RunAsync(async (vm, _) =>
         {
             Task reload = await this.BeginReloadAsync(vm).ConfigureAwait(true);
-            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             _load.SetResult(_disk);
             await reload.ConfigureAwait(true);
 
@@ -504,7 +504,7 @@ public sealed class RoomFirstLoadPushTests
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
             _ = session.LoadCachedMessagesAsync(s_roomB, Arg.Any<CancellationToken>()).Returns(caughtUp.Task);
             session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_roomB);
-            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             caughtUp.SetResult(_disk);
 
             Assert.Empty(Ids(vm));

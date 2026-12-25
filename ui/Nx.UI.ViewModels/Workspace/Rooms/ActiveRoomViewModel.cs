@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -103,6 +104,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             cache.FindRoom,
             () => this.CanChangeRoomSettings,
             () => session.Account.IsOrganizationAdmin,
+            () => cache.ActiveMembers.Any(m => m.Role == RoomMemberRole.Owner && m.MemberId != session.Account.MemberId),
             room => this.RoomUpdated?.Invoke(room),
             () => this.ListInvalidated?.Invoke(),
             room => this.HistoryCleared?.Invoke(room),
@@ -243,6 +245,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ActiveRoomRefusesSend = !GroupConversationPolicy.AllowsSend(room);
         this.ReplyWindow.Show(room);
+        this.RoomActions.RefreshDangerRights();
     }
 
     // Oversee has its own read-only banner.

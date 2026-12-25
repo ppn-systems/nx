@@ -264,7 +264,7 @@ public sealed class ZaloShutdownTests : IDisposable
         });
         IZaloLeaseManager leases = Substitute.For<IZaloLeaseManager>();
         using ZaloRuntimeRegistry registry = new(
-            new ZaloRuntimeServices(_accounts, _protector, _clients, _api, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), _time, NullLogger.Instance),
+            new ZaloRuntimeServices(_accounts, _protector, _clients, _api, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), _time, NullLogger.Instance),
             leases,
             10);
         ZaloOutboundSender sender = new(
@@ -464,7 +464,7 @@ public sealed class ZaloShutdownTests : IDisposable
     private ZaloCommandProcessor Processor()
     {
         ZaloHistoryCommandHandler history = new(
-            _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
+            _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
         return new ZaloCommandProcessor(
             _accounts, _commands, _states, _clients, _api, _protector, _runtimes, _time, NullLogger.Instance, history, _sessions, friends: _friends);
     }

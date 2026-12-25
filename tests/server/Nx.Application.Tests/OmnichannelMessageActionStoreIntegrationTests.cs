@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Messages;
@@ -260,6 +261,27 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
 
         ChannelMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Organization, s.InboundMessageId).ConfigureAwait(true))!;
         _ = Assert.NotNull(message.RecalledAt);
+    }
+
+    [Fact]
+    public async Task RecallByProviderIdResult_TellsNotThereFromRecalledBefore_InItsOwnThreadAndOrganizationOnly()
+    {
+        Seeded s = await this.SeedConversationAsync("result").ConfigureAwait(true);
+        AppendOutboundResult note = (await _stores!.OutboundMessages.AppendInternalNoteAsync(s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "ghi chú").ConfigureAwait(true))!.Value;
+        // A note can never be found by a provider id: the schema gives it none.
+        PostgresException refused = await Assert.ThrowsAsync<PostgresException>(() => this.ExecAsync($"UPDATE omni_message SET provider_message_id = 'prov-note' WHERE id = '{note.MessageId}';")).ConfigureAwait(true);
+        Assert.Equal("23514", refused.SqlState);
+        Task<RecallByProviderIdResult> RecallAsync(OrganizationId organization, string thread, string id)
+            => _stores.MessageStates.RecallByProviderIdAsync(organization, s.AccountId, thread, id, DateTimeOffset.UtcNow);
+
+        Assert.Equal(RecallByProviderIdResult.NotFound, await RecallAsync(s.Organization, "thread-1", "nope").ConfigureAwait(true));
+        Assert.Equal(RecallByProviderIdResult.NotFound, await RecallAsync(s.Organization, "other-thread", "prov-in-1").ConfigureAwait(true));
+        Assert.Equal(RecallByProviderIdResult.NotFound, await RecallAsync(OrganizationId.NewVersion7(), "thread-1", "prov-in-1").ConfigureAwait(true));
+        Assert.Equal(RecallByProviderIdResult.Marked, await RecallAsync(s.Organization, "thread-1", "prov-in-1").ConfigureAwait(true));
+        Assert.Equal(RecallByProviderIdResult.AlreadyRecalled, await RecallAsync(s.Organization, "thread-1", "prov-in-1").ConfigureAwait(true));
+        Assert.Equal(RecallByProviderIdResult.NotFound, await RecallAsync(s.Organization, "other-thread", "prov-in-1").ConfigureAwait(true));
+        Assert.Equal(RecallByProviderIdResult.NotFound, await RecallAsync(OrganizationId.NewVersion7(), "thread-1", "prov-in-1").ConfigureAwait(true));
+        Assert.Null((await _stores.Messages.GetMessageAsync(s.Organization, note.MessageId).ConfigureAwait(true))!.RecalledAt);
     }
 
     [Fact]

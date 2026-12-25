@@ -49,7 +49,7 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
             _protector,
             factory,
             _api,
-            new ZaloInboundMapper(_inboundEvents, NullLogger.Instance),
+            new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()),
             _time,
             NullLogger.Instance);
 

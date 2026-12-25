@@ -96,11 +96,10 @@ internal sealed class WorkspaceRefresher : IDisposable
 
     public void ApplyRoomHistoryCleared(ConversationRoomItem room)
     {
-        _cache.DropKept(room.RoomId);
-        _cache.SetRoomMessages(room.RoomId, []);
+        // room is the row as it was when the member was asked: what came after stays, as do sends with no sequence.
+        IReadOnlyList<Guid> cleared = _cache.ClearUpTo(room.RoomId, room.LastSeq);
         _timeline.WithdrawPhotos(room.RoomId);
-        _timeline.RebuildTimeline(room);
-        _timeline.SharedMedia.Rebuild(room.RoomId);
+        _timeline.DropHidden(room.RoomId, room.LastSeq, cleared);
     }
 
     public void OnOmnichannelPermissionsApplied()

@@ -273,8 +273,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.ConversationList,
             _opener,
             _closer,
-            this.ActionBanner,
+            this.Room.RoomActions,
             () => this.NewDirectChatModal.IsOpen = false);
+        this.WireDangerConfirmation();
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
         _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
@@ -434,6 +435,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         _disposed = true;
+        this.UnwireDangerConfirmation();
         _session.OrganizationProfileChanged -= this.OnOrganizationProfileChanged;
         this.Announcements.Dispose();
         this.DeviceSessions.Dispose();
@@ -506,7 +508,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         ActionNotice[] notices =
         [
-            this.Room.RoomActions.Notice,
+            this.Room.RoomActions.Confirmation.Notice,
             this.Room.RoomMembers.Notice,
             this.Room.AddMembersModal.Notice,
             this.Room.Board.Notice,
@@ -583,6 +585,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private async Task RemoveActiveRoomFromListAsync(Guid roomId)
     {
         _closer.Forget(roomId);
+
+        // Another room was opened before the answer came: the member stays in it.
+        if (this.Room.ActiveRoomId != Guid.Empty && this.Room.ActiveRoomId != roomId)
+        {
+            return;
+        }
+
         if (this.ConversationList.Conversations.Count > 0)
         {
             await this.SelectRoomAsync(this.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);

@@ -23,7 +23,7 @@ public sealed class ZaloInboundEnqueueIntegrationTests
     public async Task SameEventDeliveredThreeTimes_YieldsOneRow()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync().ConfigureAwait(true);
-        ZaloInboundMapper mapper = new(_db.InboundEvents, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(_db.InboundEvents, NullLogger.Instance, TestData.Recalls());
         ZaloMessageEvent message = TestData.Message("replayed");
 
         InboundOutcome first = await mapper.HandleAsync(organization, account, message, default).ConfigureAwait(true);
@@ -40,7 +40,7 @@ public sealed class ZaloInboundEnqueueIntegrationTests
     public async Task GroupEvent_YieldsOneRow_KeyedByMessageId()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync().ConfigureAwait(true);
-        ZaloInboundMapper mapper = new(_db.InboundEvents, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(_db.InboundEvents, NullLogger.Instance, TestData.Recalls());
 
         ZaloMessageEvent message = TestData.Message("group-1", ZaloThreadType.Group);
 
