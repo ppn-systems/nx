@@ -6,9 +6,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using NSubstitute;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Components.Controls;
@@ -211,9 +213,20 @@ public sealed class CustomerRowsHeadlessTests
 
         await scene.RunAsync(host =>
         {
-            Assert.Equal("Anh An", ShownName(Assert.Single(RowViews(host))));
+            Control row = Assert.Single(RowViews(host));
+            Assert.Equal("Anh An", ShownName(row));
             Assert.Empty(Pictures(host));
-            Assert.Null(AvatarButton(host).Command);
+
+            // The picture stays, but it is no button: no tab stop, no pointer, nothing to announce as one.
+            SenderAvatarView avatar = Assert.Single(row.GetVisualDescendants().OfType<SenderAvatarView>(), static a => a.IsEffectivelyVisible);
+            Assert.Null(avatar.FindAncestorOfType<Button>());
+            Assert.False(avatar.IsHitTestVisible);
+            Assert.Equal("Anh An", AutomationProperties.GetName(avatar));
+            Assert.DoesNotContain(
+                row.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible),
+                static b => AutomationProperties.GetName(b)?.Contains("Anh An", StringComparison.Ordinal) == true);
+            Assert.False(avatar.Focusable);
+            Assert.DoesNotContain(avatar.GetVisualDescendants().OfType<Control>(), static c => c.Focusable);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
@@ -242,6 +255,130 @@ public sealed class CustomerRowsHeadlessTests
             Assert.Empty(scene.OpenedProfiles);
             return Task.CompletedTask;
         }, width: compact ? 390 : 900).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(RoomMemberRole.Owner, true)]
+    [InlineData(RoomMemberRole.Member, false)]
+    public async Task ALeadersKey_IsDrawnOverTheirPicture(RoomMemberRole role, bool keyed)
+    {
+        ConversationRoomItem room = InternalRoom(ConversationKind.PublicChannel) with { HighlightAdminMessages = true };
+        ConversationMemberItem[] members =
+        [
+            new ConversationMemberItem { MemberId = CustomerRowsScene.Colleague, DisplayName = "Bình Trần", AvatarObjectId = CustomerRowsScene.Picture, Role = role },
+        ];
+        CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
+            room, [FromColleague(room)], members, static () => Task.FromResult<byte[]?>(s_png)).ConfigureAwait(true);
+
+        await scene.RunAsync(async host =>
+        {
+            await PictureScene.UntilAsync(() =>
+            {
+                host.Pump();
+                return Pictures(host).Length == 1;
+            }).ConfigureAwait(true);
+
+            Border key = Assert.Single(
+                host.View.GetVisualDescendants().OfType<Border>(),
+                static b => b.Name == "SenderPictureAdminKey" && b.FindAncestorOfType<Button>()?.IsEffectivelyVisible == true);
+            Assert.Equal(keyed, key.IsEffectivelyVisible);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ARowMappedInAnotherColour_TakesTheColourOfTheConversation()
+    {
+        ConversationRoomItem room = CustomerRowsScene.Customer("Khách Lan");
+        ChatMessageItem mapped = CustomerRowsScene.Map(room, 1, "xin chào", MessageDirection.Inbound);
+        CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
+            room, [mapped with { SenderColorIndex = (byte)(room.AvatarColorIndex + 1) }]).ConfigureAwait(true);
+
+        await scene.RunAsync(host =>
+        {
+            Assert.Equal(room.AvatarColorIndex, Assert.Single(scene.Rows).AvatarColorIndex);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task APictureThatDidNotLoad_IsAskedForAgainWhenTheRoomIsOpenedAgain()
+    {
+        bool reachable = false;
+        ConversationRoomItem room = CustomerRowsScene.Customer("Khách Lan", CustomerRowsScene.Picture);
+        ConversationRoomItem other = CustomerRowsScene.Customer("Khách Hà") with { RoomId = Guid.Parse("01930000-0000-7000-8000-00000000e203") };
+        CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
+            room,
+            [CustomerRowsScene.Map(room, 1, "một", MessageDirection.Inbound)],
+            download: () => Task.FromResult(reachable ? s_png : null)).ConfigureAwait(true);
+        _ = scene.Session.LoadMessagesAsync(other.RoomId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([CustomerRowsScene.Map(other, 2, "hai", MessageDirection.Inbound)]));
+
+        await scene.RunAsync(async host =>
+        {
+            scene.PushConversation(other);
+            host.Pump();
+            Assert.Empty(Pictures(host));
+            await scene.Workspace.SelectRoomAsync(other.RoomId).ConfigureAwait(true);
+            host.Pump();
+
+            reachable = true;
+            await scene.Workspace.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+            await PictureScene.UntilAsync(() =>
+            {
+                host.Pump();
+                return Pictures(host).Length == 1;
+            }).ConfigureAwait(true);
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData("[chat.photo]", false)]
+    [InlineData("ảnh đẹp", true)]
+    public async Task APlaceholderRow_ShowsNoForwardButton(string body, bool offered)
+    {
+        ConversationRoomItem room = CustomerRowsScene.Customer("Khách Lan");
+        CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
+            room, [CustomerRowsScene.Map(room, 1, body, MessageDirection.Inbound)]).ConfigureAwait(true);
+
+        await scene.RunAsync(host =>
+        {
+            Button forward = host.View.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "ShareMessageButton");
+            Assert.Equal(offered, forward.IsVisible);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheQuoteBar_NamesARenamedCustomerAsTheRowsDo(bool renamedByTheAgent)
+    {
+        ConversationRoomItem room = CustomerRowsScene.Customer("8431234567890");
+        CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
+            room, [CustomerRowsScene.Map(room, 1, "xin chào", MessageDirection.Inbound)]).ConfigureAwait(true);
+        _ = scene.Session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(OpStatus.Ok));
+
+        await scene.RunAsync(async host =>
+        {
+            Assert.Single(scene.Rows).ReplyCommand.Execute(null);
+            Assert.Equal("8431234567890", scene.Workspace.MessageComposer.QuoteReplyAuthor);
+
+            if (renamedByTheAgent)
+            {
+                scene.Workspace.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+                scene.Workspace.CustomerInfo.EditCustomerNameInput = "Chị Thu";
+                await scene.Workspace.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+            else
+            {
+                scene.PushConversation(CustomerRowsScene.Customer("Chị Thu"));
+            }
+
+            host.Pump();
+            Assert.Equal("Chị Thu", Assert.Single(scene.Rows).SenderName);
+            Assert.Equal("Chị Thu", scene.Workspace.MessageComposer.QuoteReplyAuthor);
+        }).ConfigureAwait(true);
     }
 
     [Theory]

@@ -203,6 +203,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     /// <summary>Raised when a quote reply to a message was asked for: message, sender, author name and body.</summary>
     public event Action<Guid, Guid, string, string>? QuoteReplyRequested;
 
+    /// <summary>Raised after the rows of the open room were built again.</summary>
+    public event Action? RowsBuilt;
+
     /// <summary>Raised when a change here moves a sidebar row.</summary>
     public event Action? ListInvalidated;
 
@@ -394,6 +397,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
         _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
+        this.RowsBuilt?.Invoke();
     }
 
     private TimelineProjectionContext CreateProjectionContext(ConversationRoomItem room)

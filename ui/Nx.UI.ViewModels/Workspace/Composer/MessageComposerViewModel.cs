@@ -16,6 +16,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
@@ -807,15 +808,17 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.FocusComposerRequested?.Invoke();
     }
 
-    /// <summary>The sender of the quoted row got a name: the quote above the composer follows.</summary>
+    /// <summary>The rows were built again: the quote above the composer names its sender as they do.</summary>
     internal void RefreshQuoteAuthor()
     {
         if (this.ActiveQuoteReply is { } quote
-            && _cache.TryGetRoomMessages(_room.ActiveRoomId, out List<ChatMessageItem>? rows)
+            && _cache.FindRoom(_room.ActiveRoomId) is { } room
+            && _cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? rows)
             && rows?.Find(m => m.MessageId == quote.TargetMessageId) is { } target
-            && target.SenderName != quote.AuthorName)
+            && TimelineEntryProjector.AsShown(room, target).SenderName is var name
+            && name != quote.AuthorName)
         {
-            this.ActiveQuoteReply = quote with { AuthorName = target.SenderName };
+            this.ActiveQuoteReply = quote with { AuthorName = name };
         }
     }
 

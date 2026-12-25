@@ -482,6 +482,97 @@ public sealed class ForwardCurrentMessageTests
         }
     }
 
+    public static TheoryData<string> Tokens =>
+    [
+        "[call.missed]", "[call.answered]", "[unsupported]", "[chat.photo]", "[chat.gif]", "[chat.video.msg]", "[share.file]",
+        "[chat.voice]",
+    ];
+
+    [Theory]
+    [MemberData(nameof(Tokens))]
+    public async Task APlaceholderWithoutAFile_OffersNoForwarding_AndNoDialogOpens(string token)
+    {
+        Harness h = await Harness.CreateAsync(body: token, fromACustomerConversation: true).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            Assert.False(h.Entry.CanShare);
+
+            h.OpenShare();
+
+            Assert.False(h.Modal.IsOpen);
+        }
+    }
+
+    [Fact]
+    public async Task APlaceholderWithAStoredFile_IsOfferedAsBefore()
+    {
+        Harness h = await Harness.CreateAsync(body: "[share.file]", fromACustomerConversation: true, storedFile: s_page).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            Assert.True(h.Entry.CanShare);
+
+            h.OpenShare();
+
+            Assert.True(h.Modal.IsOpen);
+        }
+    }
+
+    [Fact]
+    public async Task ATokenTypedInAnInternalRoom_IsForwardedAsTyped()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(body: "[unsupported]").ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal([(s_first, "[unsupported]")], h.Sent);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BecomingAPlaceholderWhileOpen_SendsNothingAndSaysWhy(bool toACustomer)
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(fromACustomerConversation: true).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(toACustomer ? s_customer : s_first);
+            h.Modal.DescriptionText = "note";
+            h.Push(h.Source with { Body = "[unsupported]", IsEdited = true, ModSeq = 2 });
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Empty(h.Sent);
+            Assert.True(h.Modal.IsOpen);
+            Assert.Equal("Chưa chuyển tiếp được vì tin này không có nội dung để gửi đi.", h.Vm.ActionBanner.Text);
+        }
+    }
+
+    [Fact]
+    public async Task BecomingAPlaceholderBetweenTargets_Stops()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        Harness h = await Harness.CreateAsync(fromACustomerConversation: true).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.OpenShare();
+            h.Select(s_first);
+            h.Select(s_second);
+            h.AfterFirstSend = () => h.Push(h.Source with { Body = "[unsupported]", IsEdited = true, ModSeq = 2 });
+
+            await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
+
+            Assert.Equal([(s_first, "original")], h.Sent);
+        }
+    }
+
     private static string Card(AppLocale language)
         => new LocalizationService { Locale = language }.ContactCardPrefix + " Tùng (tung@truong.example)";
 
@@ -549,7 +640,9 @@ public sealed class ForwardCurrentMessageTests
             int disappearingSeconds = 0,
             string body = "original",
             bool noteInACustomerConversation = false,
-            bool withAttachment = false)
+            bool withAttachment = false,
+            bool fromACustomerConversation = false,
+            Guid storedFile = default)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
             _ = session.Account.Returns(new ServerAccountDescriptor
@@ -577,8 +670,8 @@ public sealed class ForwardCurrentMessageTests
                 IsMine = true,
                 Body = body,
                 IsInternalNote = noteInACustomerConversation,
-                Attachment = withAttachment
-                    ? new ChatAttachmentPreview { FileName = "a.txt", FileSizeLabel = "1 KB", PreviewTitle = "a.txt", PreviewSummary = "a.txt" }
+                Attachment = withAttachment || storedFile != Guid.Empty
+                    ? new ChatAttachmentPreview { ObjectId = storedFile, FileName = "a.txt", FileSizeLabel = "1 KB", PreviewTitle = "a.txt", PreviewSummary = "a.txt" }
                     : null,
                 CreatedAtUtc = s_now,
                 ExpiresAtUtc = expiresAtUtc,
@@ -586,7 +679,7 @@ public sealed class ForwardCurrentMessageTests
             };
             List<ConversationRoomItem> rooms =
             [
-                Room(s_source, "source", noteInACustomerConversation ? ChannelKind.ZaloPersonal : null, disappearingSeconds) with { LastSeq = 1, LastReadSeq = 1 },
+                Room(s_source, "source", noteInACustomerConversation || fromACustomerConversation ? ChannelKind.ZaloPersonal : null, disappearingSeconds) with { LastSeq = 1, LastReadSeq = 1 },
                 Room(s_first, "first"),
                 Room(s_second, "second"),
                 Room(s_customer, "customer", ChannelKind.ZaloPersonal),

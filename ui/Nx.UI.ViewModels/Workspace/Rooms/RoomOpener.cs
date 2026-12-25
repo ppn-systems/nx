@@ -193,7 +193,6 @@ internal sealed class RoomOpener : IDisposable
         _timeline.RebuildTimeline(room);
         _ = _timeline.RefreshShownPollsAsync();
         _timeline.RequestScrollToBottom();
-        _composer.RefreshQuoteAuthor();
         await this.RefreshDetailsAsync(room, members, reload: false, ct).ConfigureAwait(true);
 
         await _timeline.ReadMarker.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
