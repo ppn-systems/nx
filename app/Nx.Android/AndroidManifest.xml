@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Backups are disabled on purpose: a restored sessions.bin or db.key cannot be decrypted without the device's Keystore key. -->
     <application android:label="Nx" android:icon="@mipmap/ic_launcher" android:allowBackup="false">
+        <!-- For a push the system shows itself; without it the solid launcher icon stands there as a blank shape. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_nx" />
         <!-- Hands a received file to another app: not exported, and only the one URI of an intent can be read, for that intent. -->
         <provider android:name="androidx.core.content.FileProvider"
                   android:authorities="${applicationId}.handoff"
