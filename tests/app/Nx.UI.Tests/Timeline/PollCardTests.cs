@@ -338,7 +338,7 @@ public sealed class PollCardTests
         }).ConfigureAwait(true);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task WhenTheEndTimePasses_TheCardStopsOfferingTheVote_WithNothingElseChanging()
     {
         IWorkspaceSession session = Session();

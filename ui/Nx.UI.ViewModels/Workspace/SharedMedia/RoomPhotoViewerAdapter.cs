@@ -34,6 +34,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private readonly Action<ChatMessageItem> _share;
     private readonly Func<Guid, bool> _isRoomBlocked;
     private readonly Func<Guid, bool> _isRoomGone;
+    private readonly Func<Guid, bool> _isMessageOver;
     private readonly IUIDispatcher _dispatcher;
     private ITimer? _expiry;
 
@@ -54,7 +55,8 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ActionNotice notice,
         Func<Guid, bool> isRoomBlocked,
         Func<Guid, bool> isRoomGone,
-        IUIDispatcher dispatcher)
+        IUIDispatcher dispatcher,
+        Func<Guid, bool> isMessageOver)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -68,6 +70,8 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ArgumentNullException.ThrowIfNull(isRoomBlocked);
         ArgumentNullException.ThrowIfNull(isRoomGone);
         ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(isMessageOver);
+        _isMessageOver = isMessageOver;
         _isRoomBlocked = isRoomBlocked;
         _isRoomGone = isRoomGone;
         _dispatcher = dispatcher;
@@ -277,7 +281,9 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private bool IsGone(PhotoFilmstripItemViewModel photo, ChatMessageItem? row)
     {
         photo.ExpiresAtUtc = row?.ExpiresAtUtc ?? photo.ExpiresAtUtc;
+        // Recalls and ends are asked by message: the row may not be held, and another may carry the same file.
         return photo.IsWithdrawn
+            || _isMessageOver(photo.MessageId)
             || this.IsExpired(photo.ExpiresAtUtc)
             || row is { IsRecalled: true } or { Attachment: not { IsImage: true } };
     }
@@ -468,6 +474,11 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         (byte[]? bytes, string failure) = await AttachmentFetch
             .RunAsync(() => this.DownloadBytesAsync(roomId, messageId), -1, _session, _loc)
             .ConfigureAwait(true);
+        if (_isMessageOver(messageId))
+        {
+            return;
+        }
+
         if (bytes is null)
         {
             _notice.Show(failure);

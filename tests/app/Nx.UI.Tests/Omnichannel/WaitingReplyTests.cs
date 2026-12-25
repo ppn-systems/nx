@@ -312,7 +312,7 @@ public sealed class WaitingReplyTests
     }
 
     // Forwarding reads the state in one place: where a message without a told end finds it in the room's setting.
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task EndedMessage_IsNotLeftToForward_WaitingOrNot(bool waiting)
@@ -341,7 +341,7 @@ public sealed class WaitingReplyTests
         ];
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));
 
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);

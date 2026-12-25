@@ -587,6 +587,7 @@ public sealed partial class InMemoryChatStore :
                 ClientMessageId = request.ClientMessageId,
                 Kind = request.Kind,
                 ReplyToMessageId = request.ReplyToMessageId,
+                QuotedSenderId = replyTargetSenderId,
                 Body = request.Body,
                 MentionIds = appliedMentions,
                 MentionAll = request.MentionAll,

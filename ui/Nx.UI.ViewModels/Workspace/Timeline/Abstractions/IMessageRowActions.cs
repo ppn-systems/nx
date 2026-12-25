@@ -89,6 +89,6 @@ public interface IMessageRowActions
     /// <summary>Opens the recall confirmation.</summary>
     void BeginRecall(MessageEntryViewModel row);
 
-    /// <summary>Remembers that the member loaded the preview.</summary>
-    void MarkPreviewLoaded(MessageEntryViewModel row);
+    /// <summary>Loads the picture of the row and shows it; a failure is told and the row keeps asking.</summary>
+    Task LoadPreviewAsync(MessageEntryViewModel row);
 }

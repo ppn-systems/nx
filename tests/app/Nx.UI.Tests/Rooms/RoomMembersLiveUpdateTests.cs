@@ -287,22 +287,30 @@ public sealed class RoomMembersLiveUpdateTests
             scene.Members = [scene.Me(RoomMemberRole.Member), Owner, Lan, Minh];
             scene.Push(s_room);
             await scene.ElapseAsync(TimeSpan.FromMilliseconds(300)).ConfigureAwait(true);
+            // It must be running before the next change, or the two make one read and no second one follows.
+            await scene.WaitForAsync(() => scene.Loads > before).ConfigureAwait(true);
             // Slow: the gap counts from its end.
             await scene.ElapseAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
             scene.Push(s_room);
+            int waits = scene.Waits;
             held.SetResult();
-            // The read has ended once its rows are on screen; no time passes while that is waited for.
-            await scene.ElapseUntilAsync(() => scene.Vm.Room.RoomMembers.Entries.Count == 4, TimeSpan.Zero).ConfigureAwait(true);
+            // The read ends some turns after its rows show. The wait for the next read is set as it ends, which is
+            // where the gap counts from.
+            await scene.WaitForAsync(() => scene.Waits > waits).ConfigureAwait(true);
+            Assert.Equal(4, scene.Vm.Room.RoomMembers.Entries.Count);
             await scene.ElapseAsync(TimeSpan.FromMilliseconds(4999)).ConfigureAwait(true);
             Assert.Equal(before + 1, scene.Loads);
 
-            await scene.ElapseUntilAsync(() => scene.Loads == before + 2, TimeSpan.FromMilliseconds(1)).ConfigureAwait(true);
+            await scene.ElapseAsync(TimeSpan.FromMilliseconds(1)).ConfigureAwait(true);
+            await scene.WaitForAsync(() => scene.Loads > before + 1).ConfigureAwait(true);
+            Assert.Equal(before + 2, scene.Loads);
 
             // Another room has had no read, so it does not wait for this one's gap.
             await scene.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
             int other = scene.Loads;
             scene.Push(s_other);
             await scene.ElapseAsync(TimeSpan.FromMilliseconds(300)).ConfigureAwait(true);
+            await scene.WaitForAsync(() => scene.Loads > other).ConfigureAwait(true);
             Assert.Equal(other + 1, scene.Loads);
         }
     }
@@ -379,7 +387,7 @@ public sealed class RoomMembersLiveUpdateTests
     private sealed class Scene : IAsyncDisposable
     {
         private readonly SessionHarness _harness = new([]);
-        private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 3, 0, 0, TimeSpan.Zero));
+        private readonly CountingTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 3, 0, 0, TimeSpan.Zero));
         private TaskCompletionSource? _hold;
         private bool _refused;
         private bool _throws;
@@ -395,6 +403,9 @@ public sealed class RoomMembersLiveUpdateTests
         public int MemberCount { get; set; } = 3;
 
         public int Loads { get; private set; }
+
+        // The waits set on the fake clock so far.
+        public int Waits => _time.Timers;
 
         public RoomMemberSnapshot Me(RoomMemberRole role) => new(SessionHarness.Me, "Tôi", role, Guid.Empty);
 
@@ -459,6 +470,9 @@ public sealed class RoomMembersLiveUpdateTests
             }
         }
 
+        // With the clock standing still, so that only what was already due can make the condition true.
+        public Task WaitForAsync(Func<bool> done) => this.ElapseUntilAsync(done, TimeSpan.Zero);
+
         // The room list push the server sends the member whose role changed; the session syncs its rooms after it.
         public async Task PushMyRoomAsync()
         {
@@ -498,5 +512,19 @@ public sealed class RoomMembersLiveUpdateTests
                     new ChatRoomSummarySnapshot(s_room, RoomKind.PrivateChannel, "Nhóm", string.Empty, Guid.Empty, 1, this.MemberCount, this.MyRole, 1, 0, 0, 0, MemberPermissions: RoomMemberPermissions.SendMessages),
                     new ChatRoomSummarySnapshot(s_other, RoomKind.PrivateChannel, "Khác", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 1, 0, 0, 0),
                 ]);
+    }
+
+    private sealed class CountingTimeProvider(DateTimeOffset start) : FakeTimeProvider(start)
+    {
+        private int _timers;
+
+        public int Timers => Volatile.Read(ref _timers);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            ITimer timer = base.CreateTimer(callback, state, dueTime, period);
+            _ = Interlocked.Increment(ref _timers);
+            return timer;
+        }
     }
 }

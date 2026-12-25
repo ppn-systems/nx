@@ -156,7 +156,7 @@
 0x20BA Nx.Contracts.Chat.Polls.C2S.ListPollVoters | 0:RoomId:Guid | 1:MessageId:Guid | 2:Option:Int32 | 3:AfterMemberId:Guid | 4:Limit:Int32
 0x20BB Nx.Contracts.Chat.Polls.S2C.ListPollVotersReply | 0:Status:OpStatus | 1:Voters:PollVoterWire[] | 2:HasMore:Boolean
 0x20BC Nx.Contracts.Chat.Polls.S2C.PollChangedEvent | 0:RoomId:Guid | 1:MessageId:Guid | 2:Polls:PollWire[]
-0x2800 Nx.Contracts.Chat.Messages.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKind | 3:Message:MessageWire
+0x2800 Nx.Contracts.Chat.Messages.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKind | 3:Message:MessageWire | 4:QuotedSenderMemberId:Guid
 0x2801 Nx.Contracts.Chat.Rooms.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x2802 Nx.Contracts.Chat.Labels.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]
 0x2803 Nx.Contracts.Chat.Contacts.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind | 1:SubjectId:Guid

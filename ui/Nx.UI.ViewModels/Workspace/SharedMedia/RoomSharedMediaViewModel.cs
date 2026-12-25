@@ -33,6 +33,9 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly HashSet<(Guid, Guid, string)> _selectedKeys = [];
     private Guid _lastRoomId;
 
+    // What of the messages the lists were built from, so that a change that alters none of it builds nothing.
+    private List<(Guid MessageId, Guid ObjectId, bool HasBytes, string Links)> _shown = [];
+
     /// <summary>Creates the lists over a message provider and the host actions.</summary>
     public RoomSharedMediaViewModel(
         LocalizationService localization,
@@ -126,6 +129,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         DateTimeOffset now = _time.GetUtcNow();
 
         IReadOnlyList<ChatMessageItem>? messages = _messagesOf(roomId);
+        _shown = Listed(messages);
         if (messages is not null)
         {
             for (int i = messages.Count - 1; i >= 0; i--)
@@ -242,6 +246,38 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         this.FilesTab.SetSource(files);
         this.LinksTab.SetSource(links);
         this.RefreshSelection();
+    }
+
+    /// <summary>
+    /// Rebuilds the lists when the panel shows this room and a file, picture or link of it came, went or changed.
+    /// </summary>
+    internal void Follow(Guid roomId)
+    {
+        if (roomId == _lastRoomId && !Listed(_messagesOf(roomId)).SequenceEqual(_shown))
+        {
+            this.Rebuild(roomId);
+        }
+    }
+
+    private static List<(Guid MessageId, Guid ObjectId, bool HasBytes, string Links)> Listed(IReadOnlyList<ChatMessageItem>? messages)
+    {
+        List<(Guid, Guid, bool, string)> listed = [];
+        for (int i = 0; i < messages?.Count; i++)
+        {
+            ChatMessageItem m = messages[i];
+            if (m.IsRecalled)
+            {
+                continue;
+            }
+
+            string links = string.IsNullOrWhiteSpace(m.Body) ? string.Empty : string.Join(' ', UrlPattern().Matches(m.Body).Select(static match => match.Value));
+            if (m.Attachment is not null || links.Length > 0)
+            {
+                listed.Add((m.MessageId, m.Attachment?.ObjectId ?? Guid.Empty, m.Attachment?.ImageBytes is not null, links));
+            }
+        }
+
+        return listed;
     }
 
     /// <summary>Re-evaluates the sharing-gated flags of every row after the sharing flag flipped.</summary>

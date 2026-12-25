@@ -147,7 +147,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.Toast = new NotificationToastViewModel(
             notificationService,
             this.SwitchToScope,
-            roomId => this.ActiveWorkspace is { } ws ? ws.SelectRoomAsync(roomId) : Task.CompletedTask,
+            this.OpenToastRoomAsync,
             () => this.Settings.IsOpen = false);
         _endedSessions = new EndedSessionNotice(this.Toast, _loc, this.SignInAgain);
 

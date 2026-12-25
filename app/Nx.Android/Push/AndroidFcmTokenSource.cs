@@ -56,7 +56,7 @@ public sealed class AndroidFcmTokenSource : IPushTokenSource
     /// <inheritdoc />
     public PushDevicePlatform Platform => PushDevicePlatform.Android;
 
-    // Shared by every instance: a re-created activity builds a new source while sessions still listen to the old one.
+    // Static, as the messaging service that reports a rotated token has no reference to the source.
     private static event EventHandler<string>? SharedTokenChanged;
 
     /// <inheritdoc />

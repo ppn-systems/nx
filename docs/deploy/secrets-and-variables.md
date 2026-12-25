@@ -12,6 +12,8 @@ CI và deploy-admin restore NuGet chỉ từ nuget.org (kể cả Nalix.*), khô
 
 Chỉ **bảy khóa lõi** là bắt buộc để deploy: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, `DEPLOY_SSH_KNOWN_HOSTS`, `POSTGRES_PASSWORD`, `NX_DB_RUNTIME_PASSWORD`. Thiếu khóa nào khác thì tính năng tương ứng bị tắt, phần còn lại vẫn deploy và chạy; `deploy.yml` in `::warning::` nêu tên tính năng và tên khóa còn thiếu (không bao giờ in giá trị), qua `deploy/resolve-features.sh`. Giá trị **sai định dạng** vẫn làm deploy thất bại.
 
+Mỗi connector cần **cả hai**: khóa của nó và tên của nó trong `NX_OMNICHANNEL_CONNECTORS` (`zalo` với `NX_OMNI_SECRET_KEY`, `messenger` với `NX_PAGE_TOKEN_KEY`). Có khóa mà danh sách không nêu tên thì connector không chạy; deploy vẫn thành công và in `::warning::` nêu biến và giá trị cần thêm.
+
 | Tính năng | Khóa cần có | Khi thiếu |
 |:--|:--|:--|
 | File (ảnh, video, tệp) | `NX_STORAGE_TICKET_SECRET`, `NX_SIDECAR_PUBLIC_URL`, `NX_S3_ENDPOINT`, `NX_S3_BUCKET`, `NX_S3_ACCESS_KEY`, `NX_S3_SECRET_KEY` | Tắt cả nhóm (cả `NX_SELF_HOST_STORAGE`): không tải lên/tải xuống được; connector giữ attachment ở dạng placeholder |
@@ -91,7 +93,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ZALO_HISTORY_LOAD` | Variable | Optional | connector-zalo | Bật tải theo yêu cầu tin nhắn cũ hơn của hội thoại nhóm (chỉ nhóm). Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
 | `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
-| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
+| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; mỗi connector cần cả khóa lẫn tên trong danh sách này; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Optional (mặc định bằng slug) | host | Tên hiển thị tổ chức; chỉ dùng khi tạo tổ chức, sau đó đổi trong trang quản trị | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Email chủ sở hữu tổ chức | `owner@example.com` |
@@ -205,7 +207,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 | `NX_ZALO_HISTORY_LOAD` | Variable | Optional | connector-zalo | Bật tải theo yêu cầu tin nhắn cũ hơn của hội thoại nhóm (chỉ nhóm). Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
 | `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
-| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
+| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; mỗi connector cần cả khóa lẫn tên trong danh sách này; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORGANIZATION_SLUG` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORGANIZATION_NAME` | Variable | Optional (mặc định bằng slug) | host | Tên hiển thị tổ chức; chỉ dùng khi tạo tổ chức, sau đó đổi trong trang quản trị | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Optional (cần cho lần deploy đầu tiên) | host | Email chủ sở hữu tổ chức | `owner@example.com` |
