@@ -14,6 +14,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -187,19 +188,17 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: false, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.CacheReadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.CacheReadCalls == 1).ConfigureAwait(true);
 
         // A click downloaded the file again. The first load may still be finishing, so ask until it has.
         storage.DiskReadThrows = false;
         storage.Restore(objectId);
         storage.AddCached(objectId);
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate();
                 return tcs.Task.IsCompleted;
-            },
-            TimeSpan.FromSeconds(30)));
+            }).ConfigureAwait(true);
 
         (_, byte[] shown, _) = await WaitReadyAsync(tcs).ConfigureAwait(true);
         Assert.Equal(new byte[] { 1, 2, 3 }, shown);
@@ -219,18 +218,16 @@ public sealed class MessageMediaHydrationTests
         void Hydrate(ChatMessageItem item) => hydrator.Hydrate(s_roomId, [item], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate(msg);
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
 
         // The failure is remembered once the message is taken for a read of the device alone. Each further call can take
         // it again, so the reads are counted no further than "one has happened".
         storage.AddVanished(objectId);
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate(msg);
                 return storage.CacheReadCalls >= 1;
-            },
-            TimeSpan.FromSeconds(30)));
+            }).ConfigureAwait(true);
 
         // Not on the device: nothing is started for the other message. A download started here would stay out and hold
         // it, so the read of the device asked for next would never reach it.
@@ -246,7 +243,7 @@ public sealed class MessageMediaHydrationTests
     }
 
     [Fact]
-    public void ALoadThatFailsWhileItsMessageIsAskedForAgain_IsNotRepeated()
+    public async Task ALoadThatFailsWhileItsMessageIsAskedForAgain_IsNotRepeated()
     {
         FakeStorage storage = new() { DownloadFails = true };
         ChatMessageItem msg = Message(Guid.CreateVersion7());
@@ -258,7 +255,7 @@ public sealed class MessageMediaHydrationTests
             .GetValue(hydrator)!;
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
 
         // The first load ends between what the second call asks the storage and what it decides.
         storage.OnNextCachedCheck = () =>
@@ -268,7 +265,8 @@ public sealed class MessageMediaHydrationTests
             // A download started from here on stays out, and so does its message.
             storage.HoldDownloads();
         };
-        Hydrate();
+        // On a thread of its own: the hook blocks, and the failing load it waits for must not be queued behind it.
+        await Task.Factory.StartNew(Hydrate, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(true);
 
         Assert.True(loading.IsEmpty);
         Assert.Equal(1, storage.DownloadCalls);
@@ -286,23 +284,21 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
         storage.AddCached(objectId);
 
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate();
                 return tcs.Task.IsCompleted;
-            },
-            TimeSpan.FromSeconds(30)));
+            }).ConfigureAwait(true);
         (_, byte[] shown, _) = await WaitReadyAsync(tcs).ConfigureAwait(true);
         Assert.Equal(new byte[] { 1, 2, 3 }, shown);
         Assert.Equal(1, storage.DownloadCalls);
     }
 
     [Fact]
-    public void FailedDownload_IsNotRepeated_WhenTheFileOnTheDeviceCannotBeRead()
+    public async Task FailedDownload_IsNotRepeated_WhenTheFileOnTheDeviceCannotBeRead()
     {
         FakeStorage storage = new() { DownloadFails = true };
         storage.ReleaseDownloads();
@@ -312,21 +308,19 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
         storage.AddVanished(objectId);
 
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate();
                 return storage.CacheReadCalls >= 3;
-            },
-            TimeSpan.FromSeconds(30)));
+            }).ConfigureAwait(true);
         Assert.Equal(1, storage.DownloadCalls);
     }
 
     [Fact]
-    public void FailureOfALoadStartedBeforeAReconnect_IsNotRemembered()
+    public async Task FailureOfALoadStartedBeforeAReconnect_IsNotRemembered()
     {
         FakeStorage storage = new() { DownloadFails = true };
         ChatMessageItem msg = Message(Guid.CreateVersion7());
@@ -334,17 +328,15 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
         hydrator.ForgetFailures();
         storage.ReleaseDownloads();
 
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate();
                 return storage.DownloadCalls >= 2;
-            },
-            TimeSpan.FromSeconds(30)));
+            }).ConfigureAwait(true);
     }
 
     [Fact]
