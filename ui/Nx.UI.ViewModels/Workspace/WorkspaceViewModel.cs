@@ -281,7 +281,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
         _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync);
-        _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener);
+        _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener, _cache, _closer);
         _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
         _loc.LocaleChanged += this.OnServerKeyLocaleChanged;
         _connection = new WorkspaceConnection(
@@ -692,6 +692,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private void BackToConversationList() => _sections.BackToList();
 
     /// <summary>Switches between Internal Chat, Omnichannel Inbox, Contacts, and Mobile Me sections.</summary>
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private Task SwitchSectionAsync(WorkspaceSection section) => _sections.SwitchAsync(section);
 }

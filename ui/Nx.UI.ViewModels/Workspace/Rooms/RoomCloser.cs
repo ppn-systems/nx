@@ -91,8 +91,25 @@ internal sealed class RoomCloser
     /// <inheritdoc cref="RoomReadMarker.ForgetRefusal" />
     public void ForgetReadRefusal(Guid roomId) => _timeline.ReadMarker.ForgetRefusal(roomId);
 
+    // The open room is left with its draft kept, and the composer holds nothing of it.
+    public void Leave(bool closeDetails, bool keepRows = false)
+    {
+        _composer.LeaveActiveRoom();
+        this.CloseActive(closeDetails, keepRows);
+        _composer.Drafts.Restore(Guid.Empty);
+    }
+
+    // Rows kept of a room that was left go when no other room takes their place.
+    public void DropRowsOfNoRoom()
+    {
+        if (_room.ActiveRoomId == Guid.Empty)
+        {
+            _timeline.TimelineEntries.Clear();
+        }
+    }
+
     // Leaves no room selected and nothing of the closed one on screen.
-    public void CloseActive(bool closeDetails)
+    public void CloseActive(bool closeDetails, bool keepRows = false)
     {
         if (closeDetails)
         {
@@ -106,7 +123,11 @@ internal sealed class RoomCloser
         _timeline.History.SetRoom(null);
         _timeline.SharedMedia.Rebuild(Guid.Empty);
         _timeline.InChatSearch.Reset();
-        _timeline.TimelineEntries.Clear();
+        if (!keepRows)
+        {
+            _timeline.TimelineEntries.Clear();
+        }
+
         _composer.Autocomplete.ChannelMentionPicker.SetConversation(Guid.Empty);
     }
 

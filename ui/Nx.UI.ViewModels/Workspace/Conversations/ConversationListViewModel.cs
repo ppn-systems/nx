@@ -70,7 +70,11 @@ public sealed partial class ConversationListViewModel : ObservableObject
         this.OmnichannelLabels = omnichannelLabels;
         this.MessageSearch = messageSearch;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
+        cache.RoomList.Gone += roomId => _rows.Remove(roomId);
     }
+
+    // Every row made so far, also those off screen: coming back to a section or a filter makes none again.
+    private readonly Dictionary<Guid, ConversationListItemViewModel> _rows = [];
 
     /// <summary>Raised when the user picks a row; never for a selection made by the list itself.</summary>
     public event Action<Guid>? ConversationPicked;
@@ -388,11 +392,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
             && unread.StrangerRoomCount > 0;
         this.RefreshContactsIfInputsChanged(now);
 
-        Dictionary<Guid, ConversationListItemViewModel> existing = new(this.Conversations.Count);
-        for (int i = 0; i < this.Conversations.Count; i++)
-        {
-            existing[this.Conversations[i].RoomId] = this.Conversations[i];
-        }
+        HashSet<ConversationListItemViewModel> onScreen = [.. this.Conversations];
 
         Dictionary<Guid, int>? internalLabelColors = null;
         Dictionary<Guid, int>? omnichannelLabelColors = null;
@@ -406,7 +406,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
             bool hasLabel = labelColors.TryGetValue(r.RoomId, out int labelColor);
             string unitBadge = UnitBadgeFormatter.Format(r.ManagedUnitKind, _loc);
             string muteText = RoomMuteState.Describe(r, now, _time.LocalTimeZone, _loc);
-            if (existing.TryGetValue(r.RoomId, out ConversationListItemViewModel? reused)
+            if (_rows.TryGetValue(r.RoomId, out ConversationListItemViewModel? reused)
                 && reused.HasSameImmutableShape(r, unitBadge))
             {
                 reused.UpdateInPlace(
@@ -422,6 +422,12 @@ public sealed partial class ConversationListViewModel : ObservableObject
                     RoomMuteState.IsActive(r, now),
                     r.IsMarkedUnread,
                     muteText);
+                // A picture that did not load is asked for again when the row comes back on screen.
+                if (reused.AvatarBytes is null && !onScreen.Contains(reused))
+                {
+                    this.LoadAvatar(reused);
+                }
+
                 items.Add(reused);
                 continue;
             }
@@ -453,22 +459,20 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 IsMarkedUnread = r.IsMarkedUnread,
                 OffersMarkers = ThreadMarkerPolicy.Offers(r),
             };
-            if (r.AvatarObjectId != Guid.Empty)
-            {
-                item.AvatarBytes = this.TryGetAvatar(r.AvatarObjectId);
-                if (item.AvatarBytes is null)
-                {
-                    this.RequestAvatar(r.AvatarObjectId, bytes => item.AvatarBytes = bytes);
-                }
-            }
-
+            this.LoadAvatar(item);
+            _rows[r.RoomId] = item;
             items.Add(item);
         }
 
         _suppressSelectionCallback = true;
         try
         {
-            this.Conversations.SynchronizeTo(items);
+            if (this.Conversations.SynchronizeOrReplaceTo(items))
+            {
+                // The list control dropped its selection with the rows.
+                this.SelectedConversation = null;
+            }
+
             ConversationListItemViewModel? active = this.FindConversationItem(_room.ActiveRoomId);
             if (!ReferenceEquals(this.SelectedConversation, active))
             {
@@ -561,6 +565,20 @@ public sealed partial class ConversationListViewModel : ObservableObject
 
     /// <summary>True when Omnichannel has unread messages.</summary>
     public bool HasOmnichannelUnread => this.OmnichannelUnreadTotal > 0;
+
+    private void LoadAvatar(ConversationListItemViewModel item)
+    {
+        if (item.AvatarObjectId == Guid.Empty)
+        {
+            return;
+        }
+
+        item.AvatarBytes = this.TryGetAvatar(item.AvatarObjectId);
+        if (item.AvatarBytes is null)
+        {
+            this.RequestAvatar(item.AvatarObjectId, bytes => item.AvatarBytes = bytes);
+        }
+    }
 
     private byte[]? TryGetAvatar(Guid objectId)
         => _avatars.TryGet(objectId, out byte[]? bytes) ? bytes : null;

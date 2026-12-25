@@ -17,6 +17,8 @@ namespace Nx.UI.ViewModels.Collections;
 /// <typeparam name="T">Element type.</typeparam>
 public sealed class ObservableRangeList<T> : ObservableCollection<T>
 {
+    private const int FewItems = 8;
+
     /// <summary>Replaces all items in one batched reset notification.</summary>
     public void ReplaceAll(IEnumerable<T> items)
     {
@@ -153,6 +155,40 @@ public sealed class ObservableRangeList<T> : ObservableCollection<T>
         {
             this.RemoveRange(target.Count, this.Count - target.Count);
         }
+    }
+
+    /// <summary>
+    /// <see cref="SynchronizeTo"/> while the list and <paramref name="target"/> have at least half of the longer one in
+    /// common, or both are short; otherwise one <see cref="NotifyCollectionChangedAction.Reset"/>.
+    /// </summary>
+    /// <returns><see langword="true"/> when the list was replaced.</returns>
+    [SuppressMessage("Performance", "CA1859:Use concrete types when possible for improved performance", Justification = "Public API takes the abstraction; callers pass different list types.")]
+    public bool SynchronizeOrReplaceTo(IReadOnlyList<T> target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        int longer = Math.Max(this.Count, target.Count);
+        if (longer > FewItems)
+        {
+            HashSet<T> wanted = [.. target];
+            int common = 0;
+            for (int i = 0; i < this.Count; i++)
+            {
+                if (wanted.Contains(this[i]))
+                {
+                    common++;
+                }
+            }
+
+            if (common * 2 < longer)
+            {
+                this.ReplaceAll(target);
+                return true;
+            }
+        }
+
+        this.SynchronizeTo(target);
+        return false;
     }
 
     private void InsertRange(int index, IReadOnlyList<T> source, int count)

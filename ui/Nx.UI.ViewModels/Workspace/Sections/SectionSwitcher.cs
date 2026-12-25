@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
@@ -24,6 +26,13 @@ internal sealed class SectionSwitcher : IDisposable
     private readonly ConversationListViewModel _list;
     private readonly ContactsViewModel _contacts;
     private readonly RoomOpener _opener;
+    private readonly RoomStateCache _cache;
+    private readonly RoomCloser _closer;
+
+    // What each section was left with, for as long as the workspace lives.
+    private readonly Dictionary<WorkspaceSection, Guid> _openRooms = [];
+    private readonly Dictionary<WorkspaceSection, ConversationFilterKind> _filters = [];
+    private int _switches;
     private bool _disposed;
 
     public SectionSwitcher(
@@ -33,7 +42,9 @@ internal sealed class SectionSwitcher : IDisposable
         MessageComposerViewModel composer,
         ConversationListViewModel list,
         ContactsViewModel contacts,
-        RoomOpener opener)
+        RoomOpener opener,
+        RoomStateCache cache,
+        RoomCloser closer)
     {
         _dispatcher = dispatcher;
         _navigation = navigation;
@@ -42,14 +53,67 @@ internal sealed class SectionSwitcher : IDisposable
         _list = list;
         _contacts = contacts;
         _opener = opener;
+        _cache = cache;
+        _closer = closer;
         _navigation.PropertyChanged += this.OnNavigationChanged;
+        _navigation.PropertyChanging += this.OnNavigationChanging;
+        _room.PropertyChanged += this.OnRoomChanged;
+        _cache.RoomList.Gone += this.Forget;
     }
 
     public void Dispose()
     {
         _disposed = true;
         _navigation.PropertyChanged -= this.OnNavigationChanged;
+        _navigation.PropertyChanging -= this.OnNavigationChanging;
+        _room.PropertyChanged -= this.OnRoomChanged;
+        _cache.RoomList.Gone -= this.Forget;
     }
+
+    /// <summary>Somebody else decided what shows: the conversation a switch was about to open stays shut.</summary>
+    public void CancelPendingOpen()
+    {
+        _switches++;
+        _closer.DropRowsOfNoRoom();
+    }
+
+    private static bool HoldsConversations(WorkspaceSection section)
+        => section is WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel;
+
+    private void OnNavigationChanging(object? sender, PropertyChangingEventArgs e)
+    {
+        if (e.PropertyName == nameof(WorkspaceNavigationViewModel.ActiveSection) && HoldsConversations(_navigation.ActiveSection))
+        {
+            _filters[_navigation.ActiveSection] = _list.ActiveFilter;
+        }
+    }
+
+    // Every way a room opens passes here, so the section it belongs to remembers it.
+    private void OnRoomChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId) && _cache.FindRoom(_room.ActiveRoomId) is { } room)
+        {
+            _openRooms[room.Section] = room.RoomId;
+        }
+    }
+
+    // A room that left the list is not brought back, also when it returns to the list later.
+    private void Forget(Guid roomId)
+    {
+        foreach (WorkspaceSection section in _openRooms.Where(p => p.Value == roomId).Select(static p => p.Key).ToArray())
+        {
+            _ = _openRooms.Remove(section);
+        }
+    }
+
+    // The remembered conversation while the member can still reach it, else the first of the list.
+    private Guid RoomToOpen(WorkspaceSection section)
+        => _openRooms.TryGetValue(section, out Guid roomId)
+            && _cache.FindRoom(roomId) is { IsClosed: false } room
+            && room.Section == section
+            && (!room.IsHidden || _list.ShowHiddenConversations)
+                ? roomId
+                : _list.Conversations.Count > 0 ? _list.Conversations[0].RoomId : Guid.Empty;
 
     // What the sidebar search can find depends on the section, and more than this class moves between sections.
     private void OnNavigationChanged(object? sender, PropertyChangedEventArgs e)
@@ -114,9 +178,25 @@ internal sealed class SectionSwitcher : IDisposable
             return;
         }
 
+        int switched = ++_switches;
         _navigation.IsMobileDetailsOpen = false;
         _composer.Panels.CloseAll();
         _navigation.IsMobileConversationOpen = false;
+
+        // Before the section changes: a room of the other section is never shown, or typed into, under this one. Its
+        // rows stay, unseen, for the frame until the next room's take their place: taking them out and putting others
+        // in costs several times as much as replacing them.
+        bool opens = HoldsConversations(section) && !_navigation.IsCompactLayout;
+        // The phone shows the list alone, as it did.
+        if (opens && _cache.FindRoom(_room.ActiveRoomId) is { } open && open.Section != section)
+        {
+            _closer.Leave(closeDetails: false, keepRows: true);
+        }
+
+        if (!opens)
+        {
+            _closer.DropRowsOfNoRoom();
+        }
 
         _navigation.ActiveSection = section;
         if (section == WorkspaceSection.PersonalMe)
@@ -124,7 +204,7 @@ internal sealed class SectionSwitcher : IDisposable
             return;
         }
 
-        _list.ActiveFilter = ConversationFilterKind.All;
+        _list.ActiveFilter = _filters.GetValueOrDefault(section, ConversationFilterKind.All);
         _list.IsStrangersFilterActive = false;
         _list.RebuildFilterTabs();
         _list.RefreshConversationList();
@@ -138,14 +218,38 @@ internal sealed class SectionSwitcher : IDisposable
         if (_navigation.IsCompactLayout)
         {
             _list.ClearSelection();
-
+            _navigation.RequestListPosition();
             return;
         }
 
-        if (_list.Conversations.Count > 0)
+        // The row is selected before the list goes back to where it was: selecting it later would scroll to it.
+        Guid shown = _room.ActiveRoomId;
+        _list.Select(shown == Guid.Empty ? this.RoomToOpen(section) : shown);
+        _navigation.RequestListPosition();
+
+        // The list first: the conversation is opened once the view has drawn it.
+        if (_navigation.NextFrame is { } nextFrame)
         {
-            await _opener.SelectAsync(_list.Conversations[0].RoomId, false, CancellationToken.None).ConfigureAwait(true);
+            await nextFrame().ConfigureAwait(true);
         }
+
+        // Another switch came meanwhile, and it sees to the rest.
+        if (_disposed || switched != _switches)
+        {
+            return;
+        }
+
+        // A picked row, a tapped notification or the phone layout may have come instead.
+        Guid roomId = _navigation.ActiveSection == section && !_navigation.IsCompactLayout && _room.ActiveRoomId == shown
+            ? this.RoomToOpen(section)
+            : Guid.Empty;
+        if (roomId == Guid.Empty)
+        {
+            _closer.DropRowsOfNoRoom();
+            return;
+        }
+
+        await this.SelectRoomFromUIAsync(roomId).ConfigureAwait(true);
     }
 
     public void BackToList()
@@ -172,6 +276,7 @@ internal sealed class SectionSwitcher : IDisposable
 
     public async Task OpenStrangersAsync()
     {
+        this.CancelPendingOpen();
         _navigation.ActiveSection = WorkspaceSection.InternalChat;
         _list.ActiveFilter = ConversationFilterKind.All;
         _list.IsStrangersFilterActive = true;
