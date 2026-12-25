@@ -51,7 +51,11 @@ internal sealed class SingleThreadContext : SynchronizationContext, IDisposable
                 _ = task.ContinueWith(
                     t =>
                     {
-                        if (t.IsFaulted)
+                        if (t.IsCanceled)
+                        {
+                            _ = tcs.TrySetCanceled();
+                        }
+                        else if (t.IsFaulted)
                         {
                             _ = tcs.TrySetException(t.Exception.InnerExceptions);
                         }

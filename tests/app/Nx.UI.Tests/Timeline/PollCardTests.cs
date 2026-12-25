@@ -113,7 +113,7 @@ public sealed class PollCardTests
         }, width: 1280).ConfigureAwait(true);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ASingleChoice_ReplacesOrWithdraws_AMultipleChoiceToggles()
     {
         IWorkspaceSession session = Session();
@@ -129,7 +129,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task APushedState_KeepsTheChoiceWithoutAMask_AndAnOlderOneIsIgnored()
     {
         IWorkspaceSession session = Session();
@@ -150,7 +150,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ARefusedVote_LeavesTheShownChoice_AndAsksForTheStateAgain()
     {
         IWorkspaceSession session = Session();
@@ -168,7 +168,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TheShownPolls_AreAskedForWhenTheRoomIsShown_AndAfterAReconnect()
     {
         IWorkspaceSession session = Session();
@@ -195,7 +195,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData("oversee")]
     [InlineData("closedRoom")]
     [InlineData("closed")]
@@ -222,7 +222,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(true, RoomMemberRole.Member, true)]
     [InlineData(false, RoomMemberRole.Member, false)]
     [InlineData(false, RoomMemberRole.Moderator, true)]
@@ -242,7 +242,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task APoll_IsNeitherEditedNorForwarded()
     {
         IWorkspaceSession session = Session();
@@ -260,7 +260,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task WhoVoted_IsAskedPageByPage_AndNotOfferedForAnAnonymousPoll(bool anonymous)
@@ -366,7 +366,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AnOpenedVoterList_StaysOpenWhenTheCountsChange_AndKeepsItsNamesWhenTheReadFails()
     {
         IWorkspaceSession session = Session();
@@ -396,7 +396,7 @@ public sealed class PollCardTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData("push", false)]
     [InlineData("push", true)]
     [InlineData("page", false)]

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
@@ -77,12 +78,31 @@ internal static class PhoneRoom
     }
 
     /// <summary>A workspace that shows the room in the phone layout when <paramref name="compact"/> is set.</summary>
-    public static async Task<WorkspaceViewModel> OpenAsync(
+    /// <remarks>
+    /// It is opened and lives on one thread, as in the app: the test's own thread under
+    /// <see cref="SingleThreadFactAttribute"/>, and the headless UI thread, where its views are shown, otherwise.
+    /// A picture read in the background is then never put into the lists while another thread walks them.
+    /// </remarks>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The caller disposes the view model.")]
+    public static Task<WorkspaceViewModel> OpenAsync(
         IReadOnlyList<ChatMessageItem> messages,
         bool compact = true,
         IWorkspaceSession? session = null,
         Func<ConversationRoomItem, ConversationRoomItem>? shape = null,
         FakeTimeProvider? time = null)
+        => SingleThreadContext.OfCurrentThread is null
+            ? SharedHeadlessSession.Instance.Dispatch(
+                () => OpenOnThisThreadAsync(new HeadlessUIDispatcher(), messages, compact, session, shape, time),
+                System.Threading.CancellationToken.None)
+            : OpenOnThisThreadAsync(new SingleThreadUIDispatcher(), messages, compact, session, shape, time);
+
+    private static async Task<WorkspaceViewModel> OpenOnThisThreadAsync(
+        IUIDispatcher dispatcher,
+        IReadOnlyList<ChatMessageItem> messages,
+        bool compact,
+        IWorkspaceSession? session,
+        Func<ConversationRoomItem, ConversationRoomItem>? shape,
+        FakeTimeProvider? time)
     {
         session ??= Substitute.For<IWorkspaceSession>();
         _ = session.Account.Returns(new ServerAccountDescriptor
@@ -122,7 +142,6 @@ internal static class PhoneRoom
                 [.. messages.Where(static m => m.IsKept).Select(static m => new KeptMessage(new OutgoingMessage(s_room, m.ClientMessageId, m.Body), m, 1))]));
         _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<byte[]?>(picture));
-        IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new SynchronousUIDispatcher() : new SingleThreadUIDispatcher();
         WorkspaceViewModel vm = new(session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), time ?? new FakeTimeProvider(s_now));
         await vm.InitializeAsync().ConfigureAwait(true);
         vm.Navigation.IsCompactLayout = compact;
@@ -137,6 +156,22 @@ internal static class PhoneRoom
         {
             Uri source = new($"avares://Nx.UI.Components/Themes/{file}.axaml");
             window.Resources.MergedDictionaries.Add(new ResourceInclude(source) { Source = source });
+        }
+    }
+
+    // The headless UI thread: a post from it runs at once, a post from background work waits for that thread.
+    private sealed class HeadlessUIDispatcher : IUIDispatcher
+    {
+        public void Post(Action action)
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                action();
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(action);
+            }
         }
     }
 

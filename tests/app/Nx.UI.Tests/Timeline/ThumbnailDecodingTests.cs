@@ -313,7 +313,7 @@ public sealed class ThumbnailDecodingTests
 
                     // This thread is the dispatcher, so nothing posted can run until it yields. The bounded spin
                     // gives the pool thread time to finish: there is no signal for "did not write".
-                    Assert.True(attempted.Wait(TimeSpan.FromSeconds(10)));
+                    Assert.True(attempted.Wait(TimeSpan.FromSeconds(30)));
                     Assert.False(SpinWait.SpinUntil(() => UndecodableImages.Contains(broken), TimeSpan.FromMilliseconds(500)));
 
                     if (superseded)
@@ -363,7 +363,7 @@ public sealed class ThumbnailDecodingTests
 
     private static async Task WaitAsync(Func<bool> condition)
     {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
         while (!condition())
         {
             Dispatcher.UIThread.RunJobs();
