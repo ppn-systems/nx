@@ -3,6 +3,7 @@
 
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Channels;
 
@@ -46,6 +47,37 @@ public static class FriendRequestOutcomeText
             ChannelFriendRequestStatus.Pending => string.Empty,
             _ => Generic,
         };
+
+    /// <summary>
+    /// Returns the resource key for the end of a request that changes something at the provider (a send or a
+    /// withdrawal). Where no known cause says it did not arrive, the text says that nobody knows.
+    /// </summary>
+    /// <param name="poll">The last answer, or null when the wait ended without one.</param>
+    /// <param name="withdrawal">True for a withdrawal, false for a send.</param>
+    public static string KeyForChangePoll(ChannelFriendRequestPoll? poll, bool withdrawal)
+    {
+        if (poll is null)
+        {
+            return KeyForUnknownChange(withdrawal);
+        }
+
+        string key = poll.Status == OpStatus.Ok
+            ? KeyForPoll(poll.RequestStatus, poll.ErrorCode)
+            : KeyForStart(poll.Status, ChannelFriendRequestRefusal.None);
+        return key is Generic or "FriendRequestExpired" ? KeyForUnknownChange(withdrawal) : key;
+    }
+
+    /// <summary>
+    /// Returns the resource key for the refused start of a send or a withdrawal. A start that faulted may have
+    /// reached the server.
+    /// </summary>
+    public static string KeyForChangeStart(OpStatus status, ChannelFriendRequestRefusal refusal, bool withdrawal)
+        => status == OpStatus.Fault && refusal == ChannelFriendRequestRefusal.None
+            ? KeyForUnknownChange(withdrawal)
+            : KeyForStart(status, refusal);
+
+    private static string KeyForUnknownChange(bool withdrawal)
+        => withdrawal ? "FriendRequestWithdrawUnknown" : "FriendRequestSendUnknown";
 
     private static string KeyForStatusOnly(OpStatus status)
         => status switch

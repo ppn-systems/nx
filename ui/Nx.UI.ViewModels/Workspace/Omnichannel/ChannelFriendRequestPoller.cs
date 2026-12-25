@@ -26,7 +26,8 @@ public static class ChannelFriendRequestPoller
 
     /// <summary>
     /// Polls until the request leaves <see cref="ChannelFriendRequestStatus.Pending"/> or the server refuses a poll.
-    /// Returns null when <see cref="Window"/> elapsed while still pending.
+    /// A poll that faults, is rate limited or gets no answer is made again: the command runs on without it.
+    /// Returns null when <see cref="Window"/> elapsed without an outcome.
     /// </summary>
     public static async Task<ChannelFriendRequestPoll?> WaitAsync(
         IChannelFriendRequestClient client,
@@ -40,8 +41,8 @@ public static class ChannelFriendRequestPoller
         do
         {
             ct.ThrowIfCancellationRequested();
-            ChannelFriendRequestPoll poll = await client.GetAsync(requestId, ct).ConfigureAwait(true);
-            if (poll.Status != OpStatus.Ok || poll.RequestStatus != ChannelFriendRequestStatus.Pending)
+            ChannelFriendRequestPoll? poll = await ReadAsync(client, requestId, ct).ConfigureAwait(true);
+            if (poll is not null && Ends(poll))
             {
                 return poll;
             }
@@ -52,4 +53,22 @@ public static class ChannelFriendRequestPoller
 
         return null;
     }
+
+    // Null when the call got no answer.
+    private static async Task<ChannelFriendRequestPoll?> ReadAsync(IChannelFriendRequestClient client, Guid requestId, CancellationToken ct)
+    {
+        try
+        {
+            return await client.GetAsync(requestId, ct).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    // A refusal stays a refusal however often it is asked; a finished request has its outcome.
+    private static bool Ends(ChannelFriendRequestPoll poll)
+        => poll.Status is OpStatus.Forbidden or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.Unavailable
+            || (poll.Status == OpStatus.Ok && poll.RequestStatus != ChannelFriendRequestStatus.Pending);
 }

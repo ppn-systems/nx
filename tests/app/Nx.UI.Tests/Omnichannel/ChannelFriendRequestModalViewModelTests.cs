@@ -12,6 +12,9 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
+using Nx.Shell.Services.Omnichannel;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -281,7 +284,8 @@ public sealed class ChannelFriendRequestModalViewModelTests
 
     [Theory]
     [InlineData(ChannelFriendRequestStatus.Blocked, "", "FriendRequestBlocked")]
-    [InlineData(ChannelFriendRequestStatus.Failed, "expired", "FriendRequestExpired")]
+    [InlineData(ChannelFriendRequestStatus.Failed, "expired", "FriendRequestSendUnknown")]
+    [InlineData(ChannelFriendRequestStatus.Failed, "provider_error", "FriendRequestSendUnknown")]
     [InlineData(ChannelFriendRequestStatus.Failed, "already_friends", "FriendRequestAlreadyFriends")]
     public async Task Send_PollTerminal_ShowsText(ChannelFriendRequestStatus status, string code, string key)
     {
@@ -505,6 +509,198 @@ public sealed class ChannelFriendRequestModalViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData(AppLocale.Vietnamese)]
+    [InlineData(AppLocale.English)]
+    public async Task Send_And_Withdraw_WithAnUnknownOutcome_SaySoInBothLanguages(AppLocale locale)
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        f.Loc.Locale = locale;
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).Returns(Ok(s_undo));
+        _ = f.Client.GetAsync(s_undo, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Failed, code: "provider_error"));
+
+        await f.Vm.WithdrawCommand.ExecuteAsync(f.Vm.SentRequests[0]).ConfigureAwait(true);
+
+        Assert.Equal(f.Loc.FriendRequestWithdrawUnknown, f.Vm.StatusText);
+        Assert.NotEqual("FriendRequestWithdrawUnknown", f.Loc.FriendRequestWithdrawUnknown);
+        Assert.NotEqual("FriendRequestSendUnknown", f.Loc.FriendRequestSendUnknown);
+        Assert.NotEqual(f.Loc.FriendRequestSendUnknown, f.Loc.FriendRequestWithdrawUnknown);
+        _ = Assert.Single(f.Vm.SentRequests);
+    }
+
+    [Fact]
+    public async Task Withdraw_Expired_SaysTheOutcomeIsUnknown()
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).Returns(Ok(s_undo));
+        _ = f.Client.GetAsync(s_undo, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Failed, code: "expired"));
+
+        await f.Vm.WithdrawCommand.ExecuteAsync(f.Vm.SentRequests[0]).ConfigureAwait(true);
+
+        Assert.Equal(f.Loc.FriendRequestWithdrawUnknown, f.Vm.StatusText);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Ok)]
+    [InlineData(OpStatus.Fault)]
+    public async Task Send_WindowOverWithoutAnOutcome_SaysItIsUnknown(OpStatus everyPoll)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        _ = f.Client.SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_send));
+        _ = f.Client.GetAsync(s_send, Arg.Any<CancellationToken>())
+            .Returns(new ChannelFriendRequestPoll(everyPoll, ChannelFriendRequestStatus.Pending, string.Empty, string.Empty));
+        await f.FindAsync().ConfigureAwait(true);
+
+        Task running = f.Vm.SendCommand.ExecuteAsync(null);
+        await f.AdvancePollTimersAsync((int)(ChannelFriendRequestPoller.Window / ChannelFriendRequestPoller.Interval)).ConfigureAwait(true);
+        await running.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(f.Loc.FriendRequestSendUnknown, f.Vm.StatusText);
+        Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
+    }
+
+    [Fact]
+    public async Task Withdraw_WindowOver_SaysItIsUnknown_AndKeepsTheRow()
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).Returns(Ok(s_undo));
+        _ = f.Client.GetAsync(s_undo, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Pending));
+
+        Task running = f.Vm.WithdrawCommand.ExecuteAsync(f.Vm.SentRequests[0]);
+        await f.AdvancePollTimersAsync((int)(ChannelFriendRequestPoller.Window / ChannelFriendRequestPoller.Interval)).ConfigureAwait(true);
+        await running.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(f.Loc.FriendRequestWithdrawUnknown, f.Vm.StatusText);
+        _ = Assert.Single(f.Vm.SentRequests);
+    }
+
+    [Theory]
+    [InlineData("fault")]
+    [InlineData("rate limit")]
+    [InlineData("timeout")]
+    [InlineData("cancelled by the connection")]
+    public async Task Send_OnePollThatFails_DoesNotEndTheWait(string failure)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        _ = f.Client.SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_send));
+        int polls = 0;
+        _ = f.Client.GetAsync(s_send, Arg.Any<CancellationToken>()).Returns(_ => ++polls > 1
+            ? Task.FromResult(Poll(ChannelFriendRequestStatus.Sent))
+            : failure switch
+            {
+                "fault" => Task.FromResult(new ChannelFriendRequestPoll(OpStatus.Fault, default, string.Empty, string.Empty)),
+                "rate limit" => Task.FromResult(new ChannelFriendRequestPoll(OpStatus.RateLimited, default, string.Empty, string.Empty)),
+                "timeout" => Task.FromException<ChannelFriendRequestPoll>(new TimeoutException()),
+                _ => Task.FromException<ChannelFriendRequestPoll>(new OperationCanceledException()),
+            });
+        await f.FindAsync().ConfigureAwait(true);
+
+        Task running = f.Vm.SendCommand.ExecuteAsync(null);
+        await f.AdvancePollTimersAsync(1).ConfigureAwait(true);
+        await running.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        SentFriendRequest sent = Assert.Single(f.Vm.SentRequests);
+        Assert.True(f.Vm.WithdrawCommand.CanExecute(sent));
+        Assert.Equal(FriendRequestPhase.Sent, f.Vm.Phase);
+    }
+
+    [Fact]
+    public async Task Send_ThroughTheShellAdapter_ALostConnectionDuringTheWait_StillEndsInSent()
+    {
+        using Fixture f = new();
+        IChannelFriendSocketClient socket = Substitute.For<IChannelFriendSocketClient>();
+        _ = socket.FindChannelFriendByPhoneAsync(default, default!, default)
+            .ReturnsForAnyArgs(new ChannelFriendRequestStartOutcome(OpStatus.Ok, ChannelFriendRequestRefusal.None, s_lookup));
+        _ = socket.SendChannelFriendRequestAsync(default, default, default!, default)
+            .ReturnsForAnyArgs(new ChannelFriendRequestStartOutcome(OpStatus.Ok, ChannelFriendRequestRefusal.None, s_send));
+        _ = socket.GetChannelFriendRequestAsync(s_lookup, Arg.Any<CancellationToken>())
+            .Returns(new ChannelFriendRequestPollOutcome(OpStatus.Ok, ChannelFriendRequestStatus.Found, "An", string.Empty));
+        int polls = 0;
+        _ = socket.GetChannelFriendRequestAsync(s_send, Arg.Any<CancellationToken>()).Returns(_ => ++polls > 1
+            ? Task.FromResult(new ChannelFriendRequestPollOutcome(OpStatus.Ok, ChannelFriendRequestStatus.Sent, string.Empty, string.Empty))
+            : Task.FromException<ChannelFriendRequestPollOutcome>(new InvalidOperationException("not connected")));
+        _ = f.Session.FriendRequestClient.Returns(new ChannelFriendRequestSessionService(socket));
+        await f.FindAsync().ConfigureAwait(true);
+
+        Task running = f.Vm.SendCommand.ExecuteAsync(null);
+        await f.AdvancePollTimersAsync(1).ConfigureAwait(true);
+        await running.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        _ = Assert.Single(f.Vm.SentRequests);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Forbidden, "FriendRequestForbidden")]
+    [InlineData(OpStatus.Unavailable, "FriendRequestUnavailable")]
+    [InlineData(OpStatus.Unauthorized, "FriendRequestSendUnknown")]
+    [InlineData(OpStatus.NotFound, "FriendRequestSendUnknown")]
+    public async Task Send_PollRefused_EndsAtOnce(OpStatus status, string key)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        _ = f.Client.SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_send));
+        _ = f.Client.GetAsync(s_send, Arg.Any<CancellationToken>())
+            .Returns(new ChannelFriendRequestPoll(status, default, string.Empty, string.Empty));
+        await f.FindAsync().ConfigureAwait(true);
+
+        await f.Vm.SendCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        _ = await f.Client.Received(1).GetAsync(s_send, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal(f.Loc.Get(key), f.Vm.StatusText);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Send_StartWithoutAnAnswer_SaysItIsUnknown_AndOffersNoSecondSend(bool throws)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        _ = f.Client.SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ => throws
+            ? Task.FromException<ChannelFriendRequestStart>(new TimeoutException())
+            : Task.FromResult(Refused(OpStatus.Fault, ChannelFriendRequestRefusal.None)));
+        await f.FindAsync().ConfigureAwait(true);
+
+        await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(f.Loc.FriendRequestSendUnknown, f.Vm.StatusText);
+        Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
+        Assert.False(f.Vm.SendCommand.CanExecute(null));
+        _ = await f.Client.Received(1).SendAsync(s_account, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Withdraw_StartWithoutAnAnswer_SaysItIsUnknown(bool throws)
+    {
+        using Fixture f = await Fixture.WithSentAsync().ConfigureAwait(true);
+        _ = f.Client.UndoAsync(s_account, s_send, Arg.Any<CancellationToken>()).Returns(_ => throws
+            ? Task.FromException<ChannelFriendRequestStart>(new OperationCanceledException())
+            : Task.FromResult(Refused(OpStatus.Fault, ChannelFriendRequestRefusal.None)));
+
+        await f.Vm.WithdrawCommand.ExecuteAsync(f.Vm.SentRequests[0]).ConfigureAwait(true);
+
+        Assert.Equal(f.Loc.FriendRequestWithdrawUnknown, f.Vm.StatusText);
+        Assert.False(f.Vm.IsBusy);
+        _ = Assert.Single(f.Vm.SentRequests);
+    }
+
+    [Fact]
+    public async Task Find_StartThatFaults_KeepsTheLookupText()
+    {
+        using Fixture f = new();
+        _ = f.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Refused(OpStatus.Fault, ChannelFriendRequestRefusal.None));
+        f.Open();
+        f.Vm.PhoneInput = "0901234567";
+
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(f.Loc.FriendRequestFailedGeneric, f.Vm.StatusText);
+    }
+
     private sealed class Fixture : IDisposable
     {
         public Fixture()
@@ -575,6 +771,13 @@ public sealed class ChannelFriendRequestModalViewModelTests
                 await this.Time.WaitForTimersAsync(timer).ConfigureAwait(true);
                 this.Time.Advance(ChannelFriendRequestPoller.Interval);
             }
+        }
+
+        public async Task FindAsync()
+        {
+            this.Open();
+            this.Vm.PhoneInput = "0901234567";
+            await this.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
         }
 
         public void Open()

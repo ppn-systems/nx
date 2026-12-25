@@ -1990,6 +1990,12 @@ public sealed partial class LocalizationService
     /// <summary>Localized text for <c>FriendRequestExpired</c>.</summary>
     public string FriendRequestExpired => this.Get(nameof(this.FriendRequestExpired));
 
+    /// <summary>Localized text for <c>FriendRequestSendUnknown</c>.</summary>
+    public string FriendRequestSendUnknown => this.Get(nameof(this.FriendRequestSendUnknown));
+
+    /// <summary>Localized text for <c>FriendRequestWithdrawUnknown</c>.</summary>
+    public string FriendRequestWithdrawUnknown => this.Get(nameof(this.FriendRequestWithdrawUnknown));
+
     /// <summary>Localized text for <c>FriendRequestAlreadyFriends</c>.</summary>
     public string FriendRequestAlreadyFriends => this.Get(nameof(this.FriendRequestAlreadyFriends));
 
