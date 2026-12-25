@@ -55,14 +55,10 @@
                                   Height="14"
                                   VerticalAlignment="Center"
                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox Grid.Column="2"
+                        <TextBox Classes="search inline" Grid.Column="2"
                                  Text="{Binding SearchQuery, Mode=TwoWay}"
                                  PlaceholderText="{Binding L.ShareSearchPlaceholder}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 FontSize="13"
-                                 Padding="0,5"
-                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                                 FontSize="13" />
                     </Grid>
                 </Border>
 

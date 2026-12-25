@@ -31,15 +31,11 @@
                                   Margin="0,0,8,0"
                                   VerticalAlignment="Center"
                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox x:Name="ContactsSidebarSearchInput"
+                        <TextBox Classes="search inline" x:Name="ContactsSidebarSearchInput"
                                  Grid.Column="1"
                                  Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
                                  PlaceholderText="{Binding L.SearchPlaceholder}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 FontSize="12.5"
-                                 Padding="0,5"
-                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                                 FontSize="12.5" />
                     </Grid>
                 </Border>
 

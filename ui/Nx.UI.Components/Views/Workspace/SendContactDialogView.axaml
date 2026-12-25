@@ -28,7 +28,8 @@
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>
-                <TextBox Grid.Row="1"
+                <TextBox Classes="search"
+                         Grid.Row="1"
                          Margin="0,0,0,8"
                          Text="{Binding MessageComposer.SendContactModal.SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                          PlaceholderText="{Binding L.MemberSearchPlaceholder}" />

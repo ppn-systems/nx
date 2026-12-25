@@ -27,7 +27,7 @@
                            FontSize="12"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <TextBox Text="{Binding CustomerInfo.OmnichannelMerge.MergeSearchText, Mode=TwoWay}"
+                <TextBox Classes="search" Text="{Binding CustomerInfo.OmnichannelMerge.MergeSearchText, Mode=TwoWay}"
                          IsVisible="{Binding !CustomerInfo.OmnichannelMerge.IsConfirming}"
                          PlaceholderText="{Binding L.OmnichannelMergeSearchPlaceholder}"
                          AutomationProperties.Name="{Binding L.OmnichannelMergeSearchPlaceholder}"

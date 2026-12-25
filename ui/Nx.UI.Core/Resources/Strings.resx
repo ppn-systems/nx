@@ -2454,6 +2454,18 @@
   <data name="FriendRequestPhoneWatermark" xml:space="preserve">
     <value>0901 234 567</value>
   </data>
+  <data name="FriendRequestAccountLabel" xml:space="preserve">
+    <value>Gửi từ tài khoản</value>
+  </data>
+  <data name="FriendRequestAccountPlaceholder" xml:space="preserve">
+    <value>Chọn tài khoản</value>
+  </data>
+  <data name="FriendRequestAccountNumbered" xml:space="preserve">
+    <value>Tài khoản {0}</value>
+  </data>
+  <data name="FriendRequestByPhoneLabel" xml:space="preserve">
+    <value>Kết bạn qua SĐT</value>
+  </data>
   <data name="FriendRequestFindButton" xml:space="preserve">
     <value>Tìm</value>
   </data>

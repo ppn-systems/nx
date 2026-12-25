@@ -479,6 +479,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         this.CustomerInfo.CustomerChannels.Refresh();
+        this.CustomerInfo.NotifyFriendRequestAvailability();
         this.NotifyBadgeCounts();
         _muteCoordinator.Rearm();
     }
