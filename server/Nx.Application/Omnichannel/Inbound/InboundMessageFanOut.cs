@@ -59,9 +59,9 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
     {
         if (result.Placement == InboundPlacement.Prepended)
         {
-            // Older than everything stored: only the message event, so an open client can render the row. No routing,
-            // summary or contact publish (the conversation row did not change).
-            await this.PublishMessageAsync(organizationId, result, ct).ConfigureAwait(false);
+            // Older than everything stored: the message event, so an open client can render the row, and the summary only
+            // when this message moved the reply window. No routing or contact publish.
+            await this.PublishPrependedAsync(organizationId, result, ct).ConfigureAwait(false);
             return;
         }
 
@@ -114,14 +114,29 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
-    private async Task PublishMessageAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    private async Task PublishPrependedAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
     {
         try
         {
             ChannelMessageRecord? message = await _messages
                 .GetMessageBySeqAsync(organizationId, result.ConversationId, result.Seq, ct)
                 .ConfigureAwait(false);
-            if (message is not null)
+            if (message is null)
+            {
+                return;
+            }
+
+            ConversationSummary? summary = result.FromAccount
+                ? null
+                : await this.ReadSummaryAsync(organizationId, result, ct).ConfigureAwait(false);
+
+            // A prepended row is older than every stored one, so the conversation's last inbound time is its own only when
+            // it is what set it.
+            if (summary?.Conversation.LastInboundAt == message.CreatedAt)
+            {
+                await _realtime.PublishMessageAndConversationAsync(organizationId, message, summary, ct).ConfigureAwait(false);
+            }
+            else
             {
                 await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
             }

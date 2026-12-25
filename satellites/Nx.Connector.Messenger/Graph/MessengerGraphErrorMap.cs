@@ -41,8 +41,10 @@ internal static class MessengerGraphErrorMap
             // The Page is restricted, or another app holds the conversation.
             (10, 1893063) or (10, 2018300) or (100, 2534037) => (OutboundFailureCodes.PermissionDenied, GraphOutcome.Fail),
             (200, _) => (OutboundFailureCodes.PermissionDenied, GraphOutcome.Fail),
+            // Unknown or temporary faults. Subcode 1357046 of code 1 says that the message was sent all the same.
             (1, _) or (2, _) => (OutboundFailureCodes.ProviderErrorUnknown, GraphOutcome.Unknown),
-            _ when httpStatus >= 500 => (OutboundFailureCodes.ProviderErrorUnknown, GraphOutcome.Unknown),
+            // Any other readable error of a 4xx answer is a refusal; a code of 0 means that no error could be read.
+            _ when code != 0 && httpStatus is >= 400 and < 500 => (OutboundFailureCodes.ProviderApiError, GraphOutcome.Fail),
             _ => (OutboundFailureCodes.ProviderErrorUnknown, GraphOutcome.Unknown),
         };
 }

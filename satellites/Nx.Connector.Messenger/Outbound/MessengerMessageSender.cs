@@ -25,7 +25,8 @@ namespace Nx.Connector.Messenger.Outbound;
 /// <summary>
 /// Facebook Page adapter of the shared outbound loop: delivers claimed text and attachment jobs through the Graph Send API.
 /// The job id is the idempotency key and the ledger's send fence is the guard: an ambiguous outcome (HTTP 5xx, transport
-/// fault, deadline) is failed, never retried, because the Send API has no idempotency key.
+/// fault after the request may have left, deadline) is failed, never retried, because the Send API has no idempotency key.
+/// A fault of the name lookup, the connection or the TLS handshake left nothing behind and is retried.
 /// </summary>
 internal sealed class MessengerMessageSender : IMessageSender
 {
@@ -85,11 +86,21 @@ internal sealed class MessengerMessageSender : IMessageSender
     // The verified file ready to upload: bytes fetched and re-sniffed, name forced to ASCII with the sniffed extension.
     private sealed record PreparedAttachment(byte[] Bytes, string FileName, string ContentType);
 
+    // Raised by SocketsHttpHandler before it writes a request. A followed redirect is reported as Unknown by the Graph client.
+    private static bool NothingWasSent(HttpRequestError error)
+        => error is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError;
+
     // Per-batch state: once a token is rejected, the rest of the batch must not call Graph with it.
-    private sealed class Batch(MessengerMessageSender owner, OrganizationId organizationId, ChannelAccountRecord? account) : IMessageSendBatch
+    private sealed class Batch(MessengerMessageSender owner, OrganizationId organizationId, ChannelAccountRecord? first) : IMessageSendBatch
     {
+        private ChannelAccountRecord? _account = first;
         private bool _authExpired;
         private PageTokenLookup? _token;
+
+        // A rejected token that the account had already replaced: the account and the token are read again, once.
+        private bool _rereadDue;
+        private bool _reread;
+        private bool _overtaken;
 
         public Task DeliverAsync(OutboundJobRecord job, OutboundAttempt attempt, CancellationToken ct)
             => this.DeliverCoreAsync(job, attempt, ct);
@@ -97,6 +108,21 @@ internal sealed class MessengerMessageSender : IMessageSender
         private async Task DeliverCoreAsync(OutboundJobRecord job, OutboundAttempt attempt, CancellationToken ct)
         {
             OutboundJobLedger ledger = owner._ledger;
+            if (_overtaken)
+            {
+                // Replaced twice within one batch: nothing was sent, so a later pass tries with what is stored then.
+                await ledger.FailAsync(organizationId, job, OutboundFailureCodes.AccountNotActive, true, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (_rereadDue)
+            {
+                _account = await owner._accounts.GetChannelAccountAsync(organizationId, job.ChannelAccountId, ct).ConfigureAwait(false);
+                _token = null;
+                _rereadDue = false;
+            }
+
+            ChannelAccountRecord? account = _account;
             if (_authExpired
                 || account is not { Kind: ChannelKind.FacebookPage, State: ChannelAccountState.Active }
                 || string.IsNullOrEmpty(account.ExternalAccountUid))
@@ -157,6 +183,11 @@ internal sealed class MessengerMessageSender : IMessageSender
                 await ledger.FailAsync(organizationId, job, OutboundFailureCodes.SendOutcomeUnknown, false, ct).ConfigureAwait(false);
                 return;
             }
+            catch (HttpRequestException ex) when (NothingWasSent(ex.HttpRequestError))
+            {
+                await ledger.FailAsync(organizationId, job, OutboundFailureCodes.TransportError, true, ct).ConfigureAwait(false);
+                return;
+            }
             catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
             {
                 await ledger.FailAsync(organizationId, job, OutboundFailureCodes.SendOutcomeUnknown, false, ct).ConfigureAwait(false);
@@ -185,8 +216,32 @@ internal sealed class MessengerMessageSender : IMessageSender
             await ledger.FailAsync(organizationId, job, reason, false, ct).ConfigureAwait(false);
             if (outcome == GraphOutcome.AuthExpired)
             {
+                await this.ExpireAsync(account, ct).ConfigureAwait(false);
+            }
+        }
+
+        // Only the connection that the rejected token belongs to is marked: a reconnect or a disconnect since then stands.
+        private async Task ExpireAsync(ChannelAccountRecord rejected, CancellationToken ct)
+        {
+            bool applied = false;
+            await owner._ledger.RecordAsync(
+                async write => applied = await owner._accounts
+                    .TryExpireChannelAccountAsync(organizationId, rejected.Id, rejected.LastConnectedAt, OutboundFailureCodes.AuthExpired, write)
+                    .ConfigureAwait(false),
+                ct).ConfigureAwait(false);
+
+            if (applied)
+            {
                 _authExpired = true;
-                await ledger.RecordAsync(write => owner._accounts.SetChannelAccountStateAsync(organizationId, account.Id, ChannelAccountState.NeedsRelogin, OutboundFailureCodes.AuthExpired, write), ct).ConfigureAwait(false);
+            }
+            else if (_reread)
+            {
+                _overtaken = true;
+            }
+            else
+            {
+                _reread = true;
+                _rereadDue = true;
             }
         }
     }

@@ -124,6 +124,13 @@ internal static class InboundMessageSql
           AND provider_cli_message_id IS NULL AND direction <> {MessageDirectionInternalNote};
         """;
 
+    // A customer's message older than everything stored still opens the reply window. Run under the conversation lock.
+    internal const string RaiseLastInbound = """
+        UPDATE omni_conversation
+        SET last_inbound_at = $3, updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND (last_inbound_at IS NULL OR last_inbound_at < $3);
+        """;
+
     internal const string FindMessageByProviderId = """
         SELECT seq, id
         FROM omni_message

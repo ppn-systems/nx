@@ -528,6 +528,28 @@ public sealed class InMemoryOmnichannelStore :
         return Task.CompletedTask;
     }
 
+    public Task<bool> TryExpireChannelAccountAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        DateTimeOffset? lastConnectedAt,
+        string reason,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account)
+                || account.State != ChannelAccountState.Active
+                || account.LastConnectedAt != lastConnectedAt)
+            {
+                return Task.FromResult(false);
+            }
+
+            _accounts[(organizationId, channelAccountId)] = account with { State = ChannelAccountState.NeedsRelogin, StateReason = reason };
+            return Task.FromResult(true);
+        }
+    }
+
     public Task SaveSessionMaterialAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
@@ -973,6 +995,11 @@ public sealed class InMemoryOmnichannelStore :
             list.Add(message);
             if (placement.Placement == InboundPlacement.Prepended)
             {
+                if (!input.IsSelf && (conversation.LastInboundAt is null || conversation.LastInboundAt < input.SentAt))
+                {
+                    _conversations[(organizationId, conversation.Id)] = conversation with { LastInboundAt = input.SentAt };
+                }
+
                 return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Prepended, false, input.Kind, input.IsSelf));
             }
 

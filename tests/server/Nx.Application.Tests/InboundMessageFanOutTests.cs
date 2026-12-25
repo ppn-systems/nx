@@ -77,6 +77,36 @@ public sealed class InboundMessageFanOutTests
         Assert.Empty(this._inbox.ReceivedCalls());
     }
 
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    public async Task Prepended_PublishesTheSummaryOnlyWhenTheMessageMovedTheReplyWindow(bool movedTheWindow, bool fromAccount, bool summaryExpected)
+    {
+        ApplyInboundResult result = this.Arrange(contactChanged: false) with { Placement = InboundPlacement.Prepended, FromAccount = fromAccount };
+        DateTimeOffset sentAt = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
+        ChannelMessageRecord message = new() { OrganizationId = this._organization, ConversationId = this._conversationId, Seq = 7, Id = Guid.CreateVersion7(), Direction = MessageDirection.Inbound, CreatedAt = sentAt };
+        ConversationRecord conversation = new()
+        {
+            OrganizationId = this._organization,
+            Id = this._conversationId,
+            ChannelAccountId = Guid.CreateVersion7(),
+            ContactId = Guid.CreateVersion7(),
+            ProviderThreadId = "thread-1",
+            State = ConversationState.Open,
+            LastInboundAt = movedTheWindow ? sentAt : sentAt.AddHours(1),
+        };
+        ConversationSummary summary = new() { Conversation = conversation };
+        _ = this._messages.GetMessageBySeqAsync(this._organization, this._conversationId, 7, Arg.Any<CancellationToken>()).Returns(message);
+        _ = this._conversations.GetConversationSummaryAsync(this._organization, MemberId.Empty, this._conversationId, Arg.Any<CancellationToken>()).Returns(summary);
+
+        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
+
+        await this._realtime.Received(summaryExpected ? 1 : 0).PublishMessageAndConversationAsync(this._organization, message, summary, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._realtime.Received(summaryExpected ? 0 : 1).PublishChannelMessageAsync(this._organization, message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await this._routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
+    }
+
     [Fact]
     public async Task Appended_StillRoutesAndPublishesSummary()
     {

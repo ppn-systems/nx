@@ -34,13 +34,18 @@ public sealed class MessengerGraphErrorMapTests
     [InlineData(400, 10, 1893063, "permission_denied", "Fail")]
     [InlineData(400, 10, 2018300, "permission_denied", "Fail")]
     [InlineData(400, 100, 2534037, "permission_denied", "Fail")]
-    [InlineData(400, 10, 0, "graph_error_unknown", "Unknown")]
-    [InlineData(400, 100, 0, "graph_error_unknown", "Unknown")]
-    [InlineData(400, 80004, 0, "graph_error_unknown", "Unknown")]
+    [InlineData(400, 10, 0, "zalo_api_error", "Fail")]
+    [InlineData(400, 100, 0, "zalo_api_error", "Fail")]
+    [InlineData(400, 80004, 0, "zalo_api_error", "Fail")]
+    [InlineData(403, 368, 0, "zalo_api_error", "Fail")]
+    [InlineData(400, 0, 0, "graph_error_unknown", "Unknown")]
     [InlineData(500, 0, 0, "graph_error_unknown", "Unknown")]
+    [InlineData(500, 100, 0, "graph_error_unknown", "Unknown")]
+    [InlineData(200, 100, 0, "graph_error_unknown", "Unknown")]
+    [InlineData(400, 1, 1357046, "graph_error_unknown", "Unknown")]
     [InlineData(400, 2, 0, "graph_error_unknown", "Unknown")]
     [InlineData(400, 1, 0, "graph_error_unknown", "Unknown")]
-    [InlineData(400, 9999, 0, "graph_error_unknown", "Unknown")]
+    [InlineData(400, 9999, 0, "zalo_api_error", "Fail")]
     public void Classify_MapsCodeToOutcome(int status, int code, int subcode, string reason, string outcome)
     {
         (string actualReason, GraphOutcome actualOutcome) = MessengerGraphErrorMap.Classify(status, code, subcode);

@@ -166,7 +166,8 @@ public sealed class MessengerThrottleTests : IDisposable
     [InlineData(400, 10, 2018278, 30)]
     [InlineData(400, 190, 0, 30)]
     [InlineData(500, 0, 0, 120)]
-    [InlineData(400, 9999, 0, 120)]
+    [InlineData(400, 9999, 0, 30)]
+    [InlineData(400, 0, 0, 120)]
     public async Task OnlyADefiniteAnswer_StartsTheRefusalCountAgain(int status, int code, int subcode, int nextPause)
     {
         _ = this.Write("first");

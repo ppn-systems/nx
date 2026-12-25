@@ -104,7 +104,22 @@ internal sealed class MessengerGraphClient : IMessengerGraphClient
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", pageAccessToken);
 
-        using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        // Absolute from the start: HttpClient keeps this instance, and a followed redirect replaces it.
+        Uri target = new(_http.BaseAddress!, request.RequestUri!);
+        request.RequestUri = target;
+
+        HttpResponseMessage answer;
+        try
+        {
+            answer = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex) when (!ReferenceEquals(request.RequestUri, target))
+        {
+            // The message had already been written when the redirect came, so this fault cannot say that nothing was sent.
+            throw new HttpRequestException(HttpRequestError.Unknown, "A redirected request failed.", ex);
+        }
+
+        using HttpResponseMessage response = answer;
         int status = (int)response.StatusCode;
         string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 

@@ -226,6 +226,33 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
     }
 
     /// <inheritdoc />
+    public async Task<bool> TryExpireChannelAccountAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        DateTimeOffset? lastConnectedAt,
+        string reason,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.TryExpireChannelAccount);
+            Add(first, organizationId.Value);
+            Add(first, channelAccountId);
+            Add(first, (short)ChannelAccountState.NeedsRelogin);
+            Add(first, reason);
+            Add(first, lastConnectedAt?.ToUniversalTime());
+            int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return rows > 0;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task MarkChannelAccountsServedAsync(
         OrganizationId organizationId,
         IReadOnlyList<Guid> channelAccountIds,
