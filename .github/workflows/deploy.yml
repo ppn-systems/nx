@@ -180,6 +180,15 @@ jobs:
               *) echo "::error::NX_OMNICHANNEL_CONNECTORS is invalid"; bad=1 ;;
             esac
           done
+          # Checked as the connector reads it: its base64 decoder skips space, tab, CR and LF.
+          omni_key="${NX_OMNI_SECRET_KEY:-}"
+          omni_key="${omni_key//[$' \t\r\n']/}"
+          if [ -n "$omni_key" ]; then
+            key_re='^[A-Za-z0-9+/]{43}=$'
+            if [[ ! $omni_key =~ $key_re ]]; then
+              echo "::error::NX_OMNI_SECRET_KEY is invalid"; bad=1
+            fi
+          fi
           if [ -n "${NX_PAGE_TOKEN_KEY:-}" ]; then
             key_re='^[A-Za-z0-9+/]{43}=$'
             if [[ $NX_PAGE_TOKEN_KEY == *$'\n'* || $NX_PAGE_TOKEN_KEY == *$'\r'* || ! $NX_PAGE_TOKEN_KEY =~ $key_re ]]; then
