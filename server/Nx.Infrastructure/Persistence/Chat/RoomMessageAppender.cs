@@ -68,6 +68,7 @@ internal static class RoomMessageAppender
                 ClientMessageId = request.ClientMessageId,
                 Kind = request.Kind,
                 ReplyToMessageId = request.ReplyToMessageId,
+                QuotedSenderId = snapshot.ReplyTargetErased ? null : snapshot.ReplyTargetSenderId,
                 Body = request.Body,
                 MentionIds = plan.AppliedMentions,
                 MentionAll = request.MentionAll,
@@ -172,12 +173,14 @@ internal static class RoomMessageAppender
                 }
 
                 MemberId? replyTargetSenderId = null;
+                bool replyTargetErased = false;
                 if (request.ReplyToMessageId is not null)
                 {
                     _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
                     if (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
                         replyTargetSenderId = new MemberId(reader.GetGuid(0));
+                        replyTargetErased = reader.GetBoolean(1);
                     }
                 }
 
@@ -213,6 +216,7 @@ internal static class RoomMessageAppender
                     disappearingSeconds,
                     senderRole,
                     replyTargetSenderId,
+                    replyTargetErased,
                     members,
                     isClosed,
                     attachmentGone);
@@ -364,6 +368,7 @@ internal static class RoomMessageAppender
         int DisappearingSeconds,
         RoomMemberRole? SenderRole,
         MemberId? ReplyTargetSenderId,
+        bool ReplyTargetErased,
         List<RoomMemberRecord> Members,
         bool IsClosed,
         bool AttachmentGone);

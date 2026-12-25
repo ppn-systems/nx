@@ -80,6 +80,11 @@ public sealed record ChatMessageItem
     /// <summary>Optional inline quote-reply preview.</summary>
     public QuoteReplyPreview? QuoteReply { get; init; }
 
+    /// <summary>
+    /// Whether the message quotes one the current user wrote. Only the push that announces a new message says so.
+    /// </summary>
+    public bool RepliesToMe { get; init; }
+
     /// <summary>Optional image or file attachment preview.</summary>
     public ChatAttachmentPreview? Attachment { get; init; }
 

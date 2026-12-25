@@ -55,6 +55,25 @@ public sealed class SocketWorkspaceDeltaSyncTests
         }
     }
 
+    [Theory]
+    [InlineData("01930000-0000-7000-8000-00000000c100", true)]
+    [InlineData("01930000-0000-7000-8000-00000000c101", false)]
+    [InlineData("00000000-0000-0000-0000-000000000000", false)]
+    public async Task APushedMessage_AnswersMe_WhenTheQuotedWriterIsMe(string quotedSender, bool answersMe)
+    {
+        ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            List<ChatMessageItem> received = [];
+            session.MessageReceived += received.Add;
+
+            push(Push(Snap(1, 1, "a")) with { QuotedSenderMemberId = Guid.Parse(quotedSender) });
+
+            Assert.Equal(answersMe, Assert.Single(received).RepliesToMe);
+        }
+    }
+
     [Fact]
     public async Task DeltaEdit_ReplacesLocalBody()
     {

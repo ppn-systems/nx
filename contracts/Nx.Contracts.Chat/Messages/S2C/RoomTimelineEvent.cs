@@ -34,4 +34,11 @@ public sealed partial class RoomTimelineEvent : PacketBase<RoomTimelineEvent>, I
     /// <summary>Full current message snapshot for this event.</summary>
     [SerializeOrder(3)]
     public MessageWire Message { get; set; } = new();
+
+    /// <summary>
+    /// Writer of the message this one quotes, set on the push that announces a new message.
+    /// <see cref="Guid.Empty"/> without a quote, when that writer's personal data was erased, and on every other push.
+    /// </summary>
+    [SerializeOrder(4)]
+    public Guid QuotedSenderMemberId { get; set; }
 }

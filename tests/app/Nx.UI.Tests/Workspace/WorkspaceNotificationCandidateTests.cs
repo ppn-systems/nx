@@ -195,19 +195,50 @@ public sealed class WorkspaceNotificationCandidateTests
     }
 
     [Fact]
-    public async Task IncomingMessage_MentionsLevel_ReplyToMyCachedMessage_RaisesCandidate()
+    public async Task IncomingMessage_MentionsLevel_ReplyToMyMessageThatIsNotHeld_RaisesCandidateOnce()
     {
         NotifyLevelWorkspaceHarness h = await StartAsync(ConversationKind.PrivateChannel, NotifyLevel.Mentions).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            ChatMessageItem mine = NotifyLevelWorkspaceHarness.Incoming(s_other, 2, mine: true);
-            h.Push(mine);
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 3, quote: new QuoteReplyPreview(mine.MessageId, "Tôi", "noi dung")));
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 4, quote: new QuoteReplyPreview(Guid.NewGuid(), "Ai đó", "x")));
+            ChatMessageItem reply = Reply(3, toMe: true);
+            h.Push(reply);
+            h.Push(reply);
 
             Assert.Equal([s_other], h.Candidates);
         }
     }
+
+    [Fact]
+    public async Task IncomingMessage_MentionsLevel_ReplyToSomebodyElse_RaisesNothing()
+    {
+        NotifyLevelWorkspaceHarness h = await StartAsync(ConversationKind.PrivateChannel, NotifyLevel.Mentions).ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            h.Push(Reply(3, toMe: false));
+
+            Assert.Empty(h.Candidates);
+        }
+    }
+
+    [Theory]
+    [InlineData(NotifyLevel.None, false)]
+    [InlineData(NotifyLevel.Mentions, true)]
+    public async Task IncomingMessage_ReplyToMe_InAMutedRoomOrAtLevelNone_RaisesNothing(NotifyLevel level, bool muted)
+    {
+        ConversationRoomItem quiet = NotifyLevelWorkspaceHarness.Room(s_other, ConversationKind.PrivateChannel, level) with { IsMuted = muted };
+        NotifyLevelWorkspaceHarness h = new([NotifyLevelWorkspaceHarness.Room(s_active, ConversationKind.PublicChannel, NotifyLevel.Default), quiet]);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.Vm.InitializeAsync().ConfigureAwait(true);
+
+            h.Push(Reply(3, toMe: true));
+
+            Assert.Empty(h.Candidates);
+        }
+    }
+
+    private static ChatMessageItem Reply(long seq, bool toMe)
+        => NotifyLevelWorkspaceHarness.Incoming(s_other, seq, quote: new QuoteReplyPreview(Guid.NewGuid(), "Ai đó", "x")) with { RepliesToMe = toMe };
 
     [Fact]
     public async Task IncomingMessage_MentionsLevelChannel_StillIncrementsUnreadCount()
