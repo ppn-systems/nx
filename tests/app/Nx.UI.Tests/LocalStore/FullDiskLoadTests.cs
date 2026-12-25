@@ -112,10 +112,10 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         Assert.Equal(4, await _store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
         Assert.Equal(4, (await _store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true)).Count);
 
-        // Without the server nothing taken away comes back, and nothing is added.
+        // Without the server the member still sees what was shown, and nothing taken away comes back.
         this.Answer(new SyncRoomOutcome(OpStatus.Unavailable, s_room, false, []));
         IReadOnlyList<ChatMessageItem> offline = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        Assert.Equal([Id(2), Id(4)], offline.Select(static m => m.MessageId));
+        Assert.Equal([Id(2), Id(4), Id(5)], offline.Select(static m => m.MessageId));
         Assert.True(offline[0].IsRecalled);
         Assert.Equal(string.Empty, offline[1].QuoteReply!.Snippet);
         Assert.True(_harness.Session.LastMessageLoadFailed(s_room));
@@ -255,8 +255,289 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
 
         IReadOnlyList<ChatMessageItem> offline = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
 
-        Assert.True(Assert.Single(offline).IsRecalled);
+        Assert.Equal([1L, 2L], offline.Select(static m => m.RoomSeq));
+        Assert.True(offline[0].IsRecalled);
         Assert.True(_harness.Session.LastMessageLoadFailed(s_talk));
+    }
+
+    [Fact]
+    public async Task RowsANewestPageTookAway_DoNotComeBackWithoutTheServer()
+    {
+        this.Answer(Message(1, 1), Message(2, 2));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Answer(Message(3, 3, s_long));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        this.Answer(new SyncRoomOutcome(OpStatus.Ok, s_room, true, [Message(9, 9, s_long)]));
+
+        IReadOnlyList<ChatMessageItem> answered = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        this.Answer(new SyncRoomOutcome(OpStatus.Unavailable, s_room, false, []));
+        IReadOnlyList<ChatMessageItem> offline = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        IReadOnlyList<ChatMessageItem> cached = await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true);
+
+        Assert.Equal([Id(9)], answered.Select(static m => m.MessageId));
+        Assert.Equal([Id(9)], offline.Select(static m => m.MessageId));
+        Assert.Equal([Id(9)], cached.Select(static m => m.MessageId));
+    }
+
+    [Fact]
+    public async Task CustomerRowsANewestPageTookAway_DoNotComeBackWithoutTheServer()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        this.Page(0, false, 1, Channel(1, 1));
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        DiskCap.Fill(_store);
+
+        // Too far behind: the pages run out and the newest one is asked for.
+        for (int page = 1; page <= 5; page++)
+        {
+            this.Page(page, true, page + 1, Channel(1 + page, 1 + page));
+        }
+
+        this.Page(0, false, 20, Channel(9, 20) with { Body = s_long });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        _ = _harness.Socket.ChannelMessages.SyncConversationAsync(s_talk, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SyncConversationOutcome>(new IOException("offline")));
+
+        IReadOnlyList<ChatMessageItem> offline = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+
+        Assert.Equal([9L], offline.Select(static m => m.RoomSeq));
+    }
+
+    [Fact]
+    public async Task ALaterPartialSync_ForgetsNothingOfAnEarlierOne()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        this.Page(0, false, 1, Channel(1, 1));
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Page(1, true, 2, Channel(2, 2) with { Body = s_long });
+        this.Page(2, false, 3, Channel(1, 3) with { IsRecalled = true, Body = string.Empty });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        this.PageFails(2);
+
+        IReadOnlyList<ChatMessageItem> partial = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+
+        Assert.Equal([1L, 2L], partial.Select(static m => m.RoomSeq));
+        Assert.True(partial[0].IsRecalled);
+    }
+
+    // With room again the hide is stored, but the rows it names are only in what was kept.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RowsOnlyOnScreen_GoWhenAnotherDeviceHidesThem(bool roomAgain)
+    {
+        this.Rooms("cu");
+        DiskCap.Fill(_store);
+        this.Answer(Message(1, 1, s_long), Message(2, 2, s_long));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        if (roomAgain)
+        {
+            DiskCap.Free(_store);
+        }
+
+        _ = _harness.Socket.Messages.SyncRoomAsync(s_room, long.MaxValue, Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, []) { HiddenMessageIds = [Id(1)] });
+        TaskCompletionSource<RoomHistoryRemoval> told = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _harness.Session.HistoryRemoved += removal => _ = told.TrySetResult(removal);
+
+        _harness.PushRoomList(new ChatRoomListPush(s_room, RoomListChangeKind.HistoryHidden, 0, 0, 0));
+
+        Assert.Contains(Id(1), (await told.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true)).MessageIds);
+        this.Answer(new SyncRoomOutcome(OpStatus.Unavailable, s_room, false, []));
+        IReadOnlyList<ChatMessageItem> offline = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        Assert.Equal([Id(2)], offline.Select(static m => m.MessageId));
+    }
+
+    [Fact]
+    public async Task OnTheSameChange_TheServersRowWins_AndWithoutItTheStoredOne()
+    {
+        this.Answer(Message(1, 1, "luu"));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Answer(Message(1, 1, s_long));
+
+        IReadOnlyList<ChatMessageItem> answered = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        IReadOnlyList<ChatMessageItem> cached = await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true);
+
+        Assert.Equal(s_long, Assert.Single(answered).Body);
+        Assert.Equal("luu", Assert.Single(cached).Body);
+    }
+
+    [Fact]
+    public async Task AChangeStoredSinceTheAnswer_Stands()
+    {
+        this.Answer(Message(1, 1));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Answer(Message(1, 2, s_long));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        DiskCap.Free(_store);
+        ChatMessageItem item = Assert.Single(await _store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
+        await _store.UpsertMessagesAsync(s_room, [new StoredMessage(item with { Body = "sau", ModSeq = 3 }, 3, 0)]).ConfigureAwait(true);
+
+        IReadOnlyList<ChatMessageItem> cached = await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true);
+
+        Assert.Equal("sau", Assert.Single(cached).Body);
+    }
+
+    [Fact]
+    public async Task AKeptRowThatHasExpired_TakesTheStoredOneWithIt()
+    {
+        this.Answer(Message(1, 1));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Answer(Message(1, 2, s_long) with { ExpiresAtUnixMs = 1 });
+
+        Assert.Empty(await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TheCachedLook_ShowsARecallTheStoreDidNotTake()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        this.Page(0, false, 1, Channel(1, 1));
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        this.Answer(Message(1, 1));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Page(1, false, 3, Channel(1, 2) with { IsRecalled = true, Body = string.Empty }, Channel(2, 3) with { Body = s_long });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        this.Answer(Message(1, 2) with { IsRecalled = true, Body = string.Empty }, Message(2, 3, s_long));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+
+        Assert.True((await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true))[0].IsRecalled);
+        Assert.True((await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true))[0].IsRecalled);
+    }
+
+    [Fact]
+    public async Task AGoodWrite_EndsWhatWasKeptOfARoom()
+    {
+        DiskCap.Fill(_store);
+        this.Answer(Message(1, 1, s_long));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        DiskCap.Free(_store);
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        await _store.DeleteMessageAsync(s_room, Id(1)).ConfigureAwait(true);
+
+        Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AGoodWrite_EndsWhatWasKeptOfAConversation()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        DiskCap.Free(_store);
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        await _store.DeleteMessageAsync(s_talk, Id(1001)).ConfigureAwait(true);
+
+        Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AConversationTakenAwayWhileAnswering_ShowsNothing()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        this.Page(0, false, 1, Channel(1, 1));
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        await this.SqlAsync("CREATE TRIGGER keep BEFORE DELETE ON messages BEGIN SELECT RAISE(ABORT, 'no'); END").ConfigureAwait(true);
+        this.PageTakenAway(1, Channel(2, 2));
+
+        Assert.Empty(await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task NothingIsKept_OfAConversationTakenAwayWhileAnswering()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.PageTakenAway(0, Channel(2, 2) with { Body = s_long });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        DiskCap.Free(_store);
+        await this.ConversationAsync().ConfigureAwait(true);
+
+        Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task APageStoredSince_AlsoLeavesWhatWasKept()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        DiskCap.Free(_store);
+
+        // The newest page no longer holds the first message, and the page after it is not reached.
+        this.Page(0, true, 2, Channel(2, 2));
+        this.PageFails(2);
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+
+        Assert.Equal([2L], (await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true)).Select(static m => m.RoomSeq));
+    }
+
+    [Fact]
+    public async Task ARemovedConversation_LeavesNothingKept()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        DiskCap.Free(_store);
+        _harness.PushConversationRemoved(s_talk);
+        await this.ConversationAsync().ConfigureAwait(true);
+
+        Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ARefusedConversationList_LeavesNothingKept()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        DiskCap.Free(_store);
+        _ = _harness.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncConversationsOutcome(OpStatus.Forbidden, []));
+        _ = await _harness.Session.LoadRoomsAsync().ConfigureAwait(true);
+        await this.ConversationAsync().ConfigureAwait(true);
+
+        Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(RoomListChangeKind.Left)]
+    [InlineData(RoomListChangeKind.RoomDeleted)]
+    public async Task ARemovedRoom_LeavesNothingKept(RoomListChangeKind kind)
+    {
+        DiskCap.Fill(_store);
+        this.Answer(Message(1, 1, s_long));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+
+        _harness.PushRoomList(new ChatRoomListPush(s_room, kind, 0, 0, 0));
+
+        Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SigningOut_LeavesNothingKept()
+    {
+        await this.ConversationAsync().ConfigureAwait(true);
+        DiskCap.Fill(_store);
+        this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
+        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+        this.Answer(Message(1, 1, s_long));
+        _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+
+        await _harness.Session.SignOutAsync().ConfigureAwait(true);
+
+        Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true));
+        Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));
     }
 
     [Fact]
@@ -334,6 +615,19 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     private void Page(long since, bool more, long cursor, params ChannelMessageSnapshot[] messages)
         => _ = _harness.Socket.ChannelMessages.SyncConversationAsync(s_talk, since, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationOutcome(OpStatus.Ok, s_talk, more, cursor, messages));
+
+    private void PageFails(long since)
+        => _ = _harness.Socket.ChannelMessages.SyncConversationAsync(s_talk, since, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SyncConversationOutcome>(new IOException("offline")));
+
+    // The server takes the conversation away while the page is on its way.
+    private void PageTakenAway(long since, ChannelMessageSnapshot message)
+        => _ = _harness.Socket.ChannelMessages.SyncConversationAsync(s_talk, since, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                _harness.PushConversationRemoved(s_talk);
+                return new SyncConversationOutcome(OpStatus.Ok, s_talk, false, since + 1, [message]);
+            });
 
     // The store holds the quoted text of a reply this device took in with it.
     private async Task StoreQuoteAsync(int reply, int target)

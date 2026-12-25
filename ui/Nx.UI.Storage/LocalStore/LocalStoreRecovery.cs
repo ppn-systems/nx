@@ -46,25 +46,30 @@ internal static class LocalStoreRecovery
     }
 
     /// <summary>Before an open: finishes a replacement cut short, and replaces a file that was marked.</summary>
+    /// <exception cref="IOException">
+    /// A replacement cut short cannot be finished now. Nothing may be opened at <paramref name="path"/> then: a new file
+    /// would be read together with the side files of the old one.
+    /// </exception>
     public static async Task PrepareAsync(string path, byte[]? key, CancellationToken ct)
     {
-        // The new file is moved in only after the old one was set aside, so it is complete when the old one is gone.
-        if (!File.Exists(path) && File.Exists(path + ReplacementSuffix))
-        {
-            File.Move(path + ReplacementSuffix, path);
-            File.Delete(path + MarkerSuffix);
-        }
-        else if (File.Exists(path + MarkerSuffix))
+        if (File.Exists(path) && File.Exists(path + MarkerSuffix))
         {
             _ = await TryReplaceAsync(path, key, ct).ConfigureAwait(false);
+        }
+
+        // The new file is written whole before the old one is set aside, so it is complete when the old one is gone.
+        if (!File.Exists(path) && File.Exists(path + ReplacementSuffix))
+        {
+            FinishSwap(path);
         }
     }
 
     /// <summary>
     /// Builds the new database beside the damaged one, then swaps them. False, with the old file in place, when it is
-    /// locked, written by a newer version, or the new file cannot be written (a full disk).
+    /// locked, written by a newer version, or the new file cannot be written (a full disk). False also when the swap
+    /// stops halfway on a file that will not move; <see cref="PrepareAsync"/> finishes it.
     /// </summary>
-    public static async Task<bool> TryReplaceAsync(string path, byte[]? key, CancellationToken ct)
+    public static async Task<bool> TryReplaceAsync(string path, byte[]? key, CancellationToken ct, TimeProvider? time = null)
     {
         string fresh = path + ReplacementSuffix;
         Mark(path);
@@ -85,18 +90,24 @@ internal static class LocalStoreRecovery
             return false;
         }
 
-        SetAside(path);
+        try
+        {
+            SetAside(path, time);
+            FinishSwap(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The new file stays: it may be all that stands between the old side files and an empty database.
+            return false;
+        }
 
-        // Before the move: a marker left beside the new file would have it replaced, and the damaged one dropped.
-        File.Delete(path + MarkerSuffix);
-        File.Move(fresh, path);
         return true;
     }
 
     /// <summary>Moves the database and its side files away and drops any set aside before.</summary>
-    public static void SetAside(string path)
+    public static void SetAside(string path, TimeProvider? time = null)
     {
-        string suffix = SetAsideSuffix + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+        string suffix = NewSuffix(time);
         foreach (string extra in s_files)
         {
             string source = path + extra;
@@ -106,6 +117,52 @@ internal static class LocalStoreRecovery
             }
         }
 
+        Prune(path, suffix);
+    }
+
+    private static string NewSuffix(TimeProvider? time)
+        => SetAsideSuffix + (time ?? TimeProvider.System).GetUtcNow().ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+
+    // The old database is gone and the new one waits. Side files still under the old name follow the one set aside:
+    // left here, they would be read into the new file.
+    private static void FinishSwap(string path)
+    {
+        string[] left = [.. s_files.Skip(1).Where(extra => File.Exists(path + extra))];
+        if (left.Length > 0)
+        {
+            string suffix = NewestSetAsideSuffix(path) ?? NewSuffix(null);
+            foreach (string extra in left)
+            {
+                File.Move(path + extra, path + suffix + extra, overwrite: true);
+            }
+
+            Prune(path, suffix);
+        }
+
+        // Before the move: a marker left beside the new file would have it replaced, and the damaged one dropped.
+        File.Delete(path + MarkerSuffix);
+        File.Move(path + ReplacementSuffix, path);
+    }
+
+    private static string? NewestSetAsideSuffix(string path)
+    {
+        string full = Path.GetFullPath(path);
+        string prefix = Path.GetFileName(full) + SetAsideSuffix;
+        long newest = -1;
+        foreach (string file in Directory.GetFiles(Path.GetDirectoryName(full)!, prefix + "*"))
+        {
+            // Only the database itself has a name that ends in the number.
+            if (long.TryParse(Path.GetFileName(file)[prefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out long at))
+            {
+                newest = Math.Max(newest, at);
+            }
+        }
+
+        return newest < 0 ? null : SetAsideSuffix + newest.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static void Prune(string path, string suffix)
+    {
         string full = Path.GetFullPath(path);
         string name = Path.GetFileName(full);
         foreach (string older in Directory.GetFiles(Path.GetDirectoryName(full)!, name + SetAsideSuffix + "*"))

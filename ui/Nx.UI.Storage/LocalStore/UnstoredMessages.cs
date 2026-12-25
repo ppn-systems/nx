@@ -24,7 +24,7 @@ public sealed class UnstoredMessages
     private readonly ImmutableHashSet<Guid> _hidden;
     private readonly long _clearedUpTo;
 
-    // What the answer alone takes out of the stored rows: a page that replaces them.
+    // What a newest page takes out of the stored rows.
     private readonly ImmutableHashSet<Guid> _dropped;
     private readonly long _replacedUpToChange;
     private readonly bool _skipOlderThanStored;
@@ -53,13 +53,18 @@ public sealed class UnstoredMessages
     /// <param name="rows">The messages the server sent.</param>
     /// <param name="removals">What the member no longer sees.</param>
     /// <param name="replaced">Stored ids that the answer replaces, as a newest page does.</param>
-    public UnstoredMessages WithRoomAnswer(IReadOnlyList<StoredMessage> rows, RoomRemovals removals, IReadOnlyList<Guid> replaced)
+    /// <param name="newestPage">Whether the rows are the newest page, which replaces what was kept from before.</param>
+    public UnstoredMessages WithRoomAnswer(
+        IReadOnlyList<StoredMessage> rows, RoomRemovals removals, IReadOnlyList<Guid> replaced, bool newestPage)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(removals);
         ArgumentNullException.ThrowIfNull(replaced);
+        ImmutableDictionary<Guid, StoredMessage> held = newestPage
+            ? _rows.RemoveRange(_rows.Keys.Except(rows.Select(static r => r.Message.MessageId)))
+            : _rows;
         return new UnstoredMessages(
-            Newest(_rows, rows),
+            Newest(held, rows),
             _hidden.Union(removals.HiddenMessageIds),
             Math.Max(_clearedUpTo, removals.ClearedUpToSeq),
             _dropped.Union(replaced),
@@ -81,14 +86,14 @@ public sealed class UnstoredMessages
     }
 
     /// <summary>
-    /// The stored rows of the room as this answer leaves them. A failed read of the store leaves the server's rows
+    /// The stored rows of the room as the kept answers leave them. A failed read of the store leaves the server's rows
     /// alone when <paramref name="answered"/> is true, and is thrown otherwise.
     /// </summary>
     /// <param name="store">The store that did not take the answer.</param>
     /// <param name="roomId">The room.</param>
     /// <param name="answered">
-    /// Whether this load got the answer itself. A later load without one only takes out and brings up to date what is
-    /// stored; it adds nothing.
+    /// Whether this load got an answer of its own. Without one a stored row wins over a kept one of the same change,
+    /// as it may hold a later reaction.
     /// </param>
     /// <param name="limit">The limit of a normal load.</param>
     /// <param name="now">The clock expiry is measured by.</param>
@@ -119,8 +124,7 @@ public sealed class UnstoredMessages
         Dictionary<Guid, ChatMessageItem> shown = [];
         foreach (ChatMessageItem item in stored)
         {
-            bool replaced = answered
-                && (_dropped.Contains(item.MessageId) || (item.ChangeSeq > 0 && item.ChangeSeq <= _replacedUpToChange));
+            bool replaced = _dropped.Contains(item.MessageId) || (item.ChangeSeq > 0 && item.ChangeSeq <= _replacedUpToChange);
             if (!replaced || _rows.ContainsKey(item.MessageId))
             {
                 shown[item.MessageId] = item;
@@ -136,15 +140,19 @@ public sealed class UnstoredMessages
             ChatMessageItem? held = shown.GetValueOrDefault(id);
             if (held is null)
             {
-                if (!answered || row.Message.RoomSeq < floor)
+                if (row.Message.RoomSeq < floor)
                 {
                     continue;
                 }
             }
-            else if (Math.Max(held.ModSeq, held.ChangeSeq) > row.ModSeq)
+            else
             {
-                // A later change was stored since.
-                continue;
+                long stands = Math.Max(held.ModSeq, held.ChangeSeq);
+                if (stands > row.ModSeq || (!answered && stands == row.ModSeq))
+                {
+                    // Stored since: a later change, or a reaction on the same one.
+                    continue;
+                }
             }
 
             if (row.ExpiresAtUnixMs > 0 && row.ExpiresAtUnixMs <= nowMs)

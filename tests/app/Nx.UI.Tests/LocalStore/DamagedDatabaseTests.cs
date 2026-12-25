@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -10,6 +11,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
@@ -152,6 +154,104 @@ public sealed class DamagedDatabaseTests : IDisposable
         Assert.False(File.Exists(this.FilePath + ".damaged"));
     }
 
+    // The renames of a swap, in order: the database, its WAL, its shared memory; then the new file moves in.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task ASwapCutShortAfterAnyRename_NeverReadsTheOldWalIntoTheNewFile(int renamed)
+    {
+        await this.OldAndNewAsync().ConfigureAwait(true);
+        string[] sides = [string.Empty, "-wal", "-shm"];
+        for (int i = 0; i < renamed; i++)
+        {
+            File.Move(this.FilePath + sides[i], this.FilePath + ".unreadable-7" + sides[i]);
+        }
+
+        // With nothing renamed yet the new file is built again, from the old one.
+        string expected = renamed == 0 ? "cu" : "moi";
+        Assert.Equal(expected, await this.DraftAsync().ConfigureAwait(true));
+        string[] aside = [.. this.SetAside().Order(StringComparer.Ordinal)];
+        Assert.Equal(expected, await this.DraftAsync().ConfigureAwait(true));
+
+        Assert.False(File.Exists(this.FilePath + ".damaged"));
+        Assert.False(File.Exists(this.FilePath + ".new"));
+        Assert.Equal(aside, this.SetAside().Order(StringComparer.Ordinal));
+        if (renamed > 0)
+        {
+            // Read before the swap goes on, the old WAL is checkpointed away; left behind by a cut, it is kept.
+            Assert.Contains(aside, static f => f.EndsWith("-wal", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task AWalThatWillNotMove_KeepsTheOldOnesApart_AndTheNextOpenGoesOn()
+    {
+        await this.OldAndNewAsync().ConfigureAwait(true);
+        FakeTimeProvider time = new(DateTimeOffset.FromUnixTimeMilliseconds(7_000));
+        // A directory stands where the WAL would go.
+        DirectoryInfo blocker = Directory.CreateDirectory(this.FilePath + ".unreadable-7000-wal");
+
+        // Another handle on the database keeps its WAL from being folded in when the reading is done.
+        SqliteConnection holder = await this.ConnectAsync(null).ConfigureAwait(true);
+        await using (holder.ConfigureAwait(true))
+        {
+            Run(holder, "SELECT count(*) FROM drafts");
+            Assert.False(await LocalStoreRecovery.TryReplaceAsync(this.FilePath, null, CancellationToken.None, time).ConfigureAwait(true));
+        }
+
+        Exception? failed = await Record.ExceptionAsync(() => this.OpenAsync(null)).ConfigureAwait(true);
+
+        Assert.True(failed is IOException or UnauthorizedAccessException);
+        Assert.False(File.Exists(this.FilePath));
+        Assert.True(File.Exists(this.FilePath + ".new"));
+        blocker.Delete();
+
+        // The new file was built from the old one, WAL and all.
+        Assert.Equal("cu", await this.DraftAsync().ConfigureAwait(true));
+        Assert.True(File.Exists(this.FilePath + ".unreadable-7000-wal"));
+        Assert.False(File.Exists(this.FilePath + ".damaged"));
+    }
+
+    [Fact]
+    public async Task DamageFarIntoTheDrafts_KeepsTheOnesListedFromTheOtherEnd()
+    {
+        SqliteLocalWorkspaceStore seeded = await this.OpenAsync(null).ConfigureAwait(true);
+        List<Guid> rooms = [.. Enumerable.Range(0, 200).Select(static _ => Guid.CreateVersion7()).OrderBy(static id => id.ToString("D"), StringComparer.Ordinal)];
+        await using (seeded.ConfigureAwait(true))
+        {
+            foreach (Guid room in rooms)
+            {
+                await seeded.SaveDraftAsync(room, new RoomDraftState(new string('n', 400), null, ComposerMode.PublicReply)).ConfigureAwait(true);
+            }
+        }
+
+        await this.DamageFirstLeafAsync("drafts").ConfigureAwait(true);
+        await File.WriteAllTextAsync(this.FilePath + ".damaged", string.Empty).ConfigureAwait(true);
+
+        SqliteLocalWorkspaceStore store = await this.OpenAsync(null).ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            IReadOnlyDictionary<Guid, RoomDraftState> drafts = await store.LoadDraftsAsync().ConfigureAwait(true);
+            Assert.InRange(drafts.Count, 1, rooms.Count - 1);
+            Assert.Contains(rooms[^1], drafts.Keys);
+        }
+    }
+
+    [Fact]
+    public async Task APlainDamagedFile_IsReadThoughTheStoreNowHasAKey()
+    {
+        await this.SeedAsync(null).ConfigureAwait(true);
+        await File.WriteAllTextAsync(this.FilePath + ".damaged", string.Empty).ConfigureAwait(true);
+
+        SqliteLocalWorkspaceStore store = await this.OpenAsync(Key(true)).ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            await this.AssertReplacedAsync(store).ConfigureAwait(true);
+        }
+    }
+
     private static byte[]? Key(bool encrypted) => encrypted ? [.. Enumerable.Repeat((byte)5, 32)] : null;
 
     private static void Run(SqliteConnection connection, string sql)
@@ -198,6 +298,70 @@ public sealed class DamagedDatabaseTests : IDisposable
             },
             new ChatMessageItem { MessageId = client, RoomId = s_room, RoomSeq = 0, SenderId = Guid.CreateVersion7(), SenderName = "An", Body = "chua gui", CreatedAtUtc = DateTimeOffset.UnixEpoch },
             1)).ConfigureAwait(true);
+    }
+
+    // A damaged store as a crash leaves it, its draft "cu" only in the WAL, and beside it the new file, draft "moi".
+    private async Task OldAndNewAsync()
+    {
+        Dictionary<string, byte[]> old = [];
+        SqliteLocalWorkspaceStore store = await this.OpenAsync(null).ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            await store.SaveDraftAsync(s_room, new RoomDraftState("cu", null, ComposerMode.PublicReply)).ConfigureAwait(true);
+            foreach (string side in (string[])[string.Empty, "-wal", "-shm"])
+            {
+                using FileStream from = new(this.FilePath + side, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using MemoryStream bytes = new();
+                await from.CopyToAsync(bytes).ConfigureAwait(true);
+                old[side] = bytes.ToArray();
+            }
+        }
+
+        SqliteLocalWorkspaceStore fresh = await SqliteLocalWorkspaceStore.OpenAsync(Scope, this.FilePath + ".new").ConfigureAwait(true);
+        await using (fresh.ConfigureAwait(true))
+        {
+            await fresh.SaveDraftAsync(s_room, new RoomDraftState("moi", null, ComposerMode.PublicReply)).ConfigureAwait(true);
+        }
+
+        SqliteConnection.ClearAllPools();
+        foreach ((string side, byte[] bytes) in old)
+        {
+            await File.WriteAllBytesAsync(this.FilePath + side, bytes).ConfigureAwait(true);
+        }
+
+        await File.WriteAllTextAsync(this.FilePath + ".damaged", string.Empty).ConfigureAwait(true);
+    }
+
+    private async Task<string> DraftAsync()
+    {
+        SqliteLocalWorkspaceStore store = await this.OpenAsync(null).ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            return Assert.Single(await store.LoadDraftsAsync().ConfigureAwait(true)).Value.Text;
+        }
+    }
+
+    // Overwrites the leaf page that holds the lowest keys of a table without rowid.
+    private async Task DamageFirstLeafAsync(string name)
+    {
+        long root;
+        SqliteConnection connection = await this.ConnectAsync(null).ConfigureAwait(true);
+        await using (connection.ConfigureAwait(true))
+        {
+            Run(connection, "PRAGMA wal_checkpoint(TRUNCATE)");
+            using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT rootpage FROM sqlite_master WHERE name = '" + name + "'";
+            root = Convert.ToInt64(await command.ExecuteScalarAsync().ConfigureAwait(true), CultureInfo.InvariantCulture);
+        }
+
+        byte[] file = await File.ReadAllBytesAsync(this.FilePath).ConfigureAwait(true);
+        int page = (int)(root - 1) * PageSize;
+        // An interior page of an index tree: its first cell starts with the number of its left child.
+        Assert.Equal(2, file[page]);
+        int cell = page + BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(page + 12));
+        int leaf = (int)(BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(cell)) - 1) * PageSize;
+        file.AsSpan(leaf, 200).Fill(0xA7);
+        await File.WriteAllBytesAsync(this.FilePath, file).ConfigureAwait(true);
     }
 
     private async Task<SqliteConnection> ConnectAsync(byte[]? key)

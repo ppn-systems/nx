@@ -113,6 +113,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _hiddenHistory = new HiddenHistoryPushService(socket.Rooms, _roomSync, _store, _loc, _time, () => this.Account.MemberId);
         _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanges(new RoomCacheEviction(_store, push =>
         {
+            _roomSync.OnRoomListPush(push);
             _hiddenHistory.OnPush(push);
             _roomList.OnPush(push);
         }).OnPush));

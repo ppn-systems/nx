@@ -159,15 +159,12 @@ internal sealed class RoomSyncSessionService(
         }
 
         RoomRemovals told = new(outcome.ClearedUpToSeq, [.. outcome.HiddenMessageIds]);
-        UnstoredMessages answer = UnstoredMessages.None.WithRoomAnswer(stored, told, replaced);
-        if (!written)
-        {
-            _ = _unstored.AddOrUpdate(
-                roomId,
-                static (_, now) => now.Answer,
-                static (_, before, now) => before.WithRoomAnswer(now.Rows, now.Told, []),
-                (Answer: answer, Rows: stored, Told: told));
-        }
+        UnstoredMessages With(UnstoredMessages before) => before.WithRoomAnswer(stored, told, replaced, outcome.HasMore);
+
+        // A kept value takes in every answer, written or not: what this one hides may be only there.
+        UnstoredMessages answer = written && !_unstored.ContainsKey(roomId)
+            ? With(UnstoredMessages.None)
+            : _unstored.AddOrUpdate(roomId, _ => With(UnstoredMessages.None), (_, before) => With(before));
 
         if (outcome.ClearedUpToSeq > 0 || gone.Count > 0)
         {
@@ -177,11 +174,23 @@ internal sealed class RoomSyncSessionService(
         return (answer, written);
     }
 
-    // The stored rows, as far as the server is known to leave them.
-    private Task<IReadOnlyList<ChatMessageItem>> LoadCachedAsync(Guid roomId, CancellationToken ct)
+    /// <summary>The stored rows of an internal room, as far as the server is known to leave them.</summary>
+    public Task<IReadOnlyList<ChatMessageItem>> LoadCachedAsync(Guid roomId, CancellationToken ct)
         => _unstored.TryGetValue(roomId, out UnstoredMessages? unstored)
             ? unstored.LoadOverAsync(store, roomId, answered: false, CachedMessageLimit, time.GetUtcNow(), ct)
             : store.LoadMessagesAsync(roomId, CachedMessageLimit, ct);
+
+    /// <summary>Forgets what was kept of a room the member left or that was deleted.</summary>
+    public void OnRoomListPush(ChatRoomListPush push)
+    {
+        if (push.ChangeKind is RoomListChangeKind.Left or RoomListChangeKind.RoomDeleted)
+        {
+            _ = _unstored.TryRemove(push.RoomId, out _);
+        }
+    }
+
+    /// <summary>Forgets every kept answer, at sign-out.</summary>
+    public void ForgetUnstored() => _unstored.Clear();
 
     /// <summary>Whether the server has said that the room is an internal one.</summary>
     public bool IsInternalRoom(Guid roomId) => _internalRooms.ContainsKey(roomId);
@@ -280,7 +289,13 @@ internal sealed class RoomSyncSessionService(
 
             if (!written)
             {
-                return await answer.LoadOverAsync(store, roomId, answered: true, CachedMessageLimit, time.GetUtcNow(), ct).ConfigureAwait(false);
+                IReadOnlyList<ChatMessageItem> shown = await answer
+                    .LoadOverAsync(store, roomId, answered: true, CachedMessageLimit, time.GetUtcNow(), ct)
+                    .ConfigureAwait(false);
+
+                // Noted as shown, so that a hide or a clear made on another device takes them away.
+                this.NoteHistory(roomId, shown);
+                return shown;
             }
 
             _ = _unstored.TryRemove(roomId, out _);

@@ -77,6 +77,7 @@ internal sealed class OmnichannelRoomSessionService(
             if (outcome.Status == OpStatus.Forbidden)
             {
                 channelRooms.Clear();
+                _unstored.Clear();
                 this.LastListFailed = false;
                 return;
             }
@@ -228,6 +229,7 @@ internal sealed class OmnichannelRoomSessionService(
 
     private async Task RemoveStoredAsync(Guid roomId)
     {
+        _ = _unstored.TryRemove(roomId, out _);
         try
         {
             await store.RemoveRoomAsync(roomId, CancellationToken.None).ConfigureAwait(false);
@@ -277,6 +279,13 @@ internal sealed class OmnichannelRoomSessionService(
         return await this.ShownAsync(roomId, answer, ct).ConfigureAwait(false);
     }
 
+    /// <summary>The stored rows of a conversation, as far as the server is known to leave them.</summary>
+    public Task<IReadOnlyList<ChatMessageItem>> LoadCachedAsync(Guid roomId, CancellationToken ct)
+        => this.ShownAsync(roomId, new Answer(), ct);
+
+    /// <summary>Forgets every kept answer, at sign-out.</summary>
+    public void ForgetUnstored() => _unstored.Clear();
+
     // The stored rows, with what the server answered and the store did not take over them.
     private async Task<IReadOnlyList<ChatMessageItem>> ShownAsync(Guid roomId, Answer answer, CancellationToken ct)
     {
@@ -284,17 +293,17 @@ internal sealed class OmnichannelRoomSessionService(
 
         // Customer messages do not expire on a clock, so none is needed here.
         DateTimeOffset now = default;
+        bool answered = answer.Rows is not null;
 
-        // A conversation taken away while it was answering shows nothing of the answer.
-        bool answered = answer.Rows is not null && channelRooms.TryGet(roomId, out _);
-        if (answered && !answer.Written)
+        // A conversation taken away while it was answering shows nothing.
+        if (answered && !channelRooms.TryGet(roomId, out _))
         {
-            return await answer.Rows!.LoadOverAsync(store, roomId, answered: true, limit, now, ct).ConfigureAwait(false);
+            return [];
         }
 
         if (_unstored.TryGetValue(roomId, out UnstoredMessages? unstored))
         {
-            return await unstored.LoadOverAsync(store, roomId, answered: false, limit, now, ct).ConfigureAwait(false);
+            return await unstored.LoadOverAsync(store, roomId, answered, limit, now, ct).ConfigureAwait(false);
         }
 
         try
@@ -366,7 +375,8 @@ internal sealed class OmnichannelRoomSessionService(
                 stored.Add(new StoredMessage(item, item.ChangeSeq, 0));
             }
 
-            answer.Rows = (answer.Rows ?? UnstoredMessages.None).WithConversationPage(stored, cursor == 0 ? outcome.Cursor : 0);
+            long replacedUpTo = cursor == 0 ? outcome.Cursor : 0;
+            answer.Rows = (answer.Rows ?? UnstoredMessages.None).WithConversationPage(stored, replacedUpTo);
 
             // After a page that was not taken no later one is written: its cursor would pass the missing changes. The
             // rest is still read, so that the answer is whole.
@@ -386,9 +396,11 @@ internal sealed class OmnichannelRoomSessionService(
                 }
             }
 
-            if (!answer.Written)
+            // A kept value takes in every page, written or not, so that a later partial sync forgets nothing of it.
+            if ((!answer.Written || _unstored.ContainsKey(room.RoomId)) && channelRooms.TryGet(room.RoomId, out _))
             {
-                _unstored[room.RoomId] = answer.Rows;
+                _ = _unstored.AddOrUpdate(
+                    room.RoomId, _ => answer.Rows, (_, before) => before.WithConversationPage(stored, replacedUpTo));
             }
 
             if (!outcome.HasMore || outcome.Cursor <= cursor)
