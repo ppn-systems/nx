@@ -11,6 +11,17 @@
         <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
         <Setter Property="Opacity" Value="1" />
     </Style>
+    <!-- A search field: its text and placeholder sit on the centre line of the box, and of the icon beside it. -->
+    <Style Selector="TextBox.search">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <!-- The frame and the icon are drawn around the field, so it brings none of its own. -->
+    <Style Selector="TextBox.search.inline">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+    </Style>
     <!-- A slanted last letter reaches past the width that was measured: the padding keeps it whole. -->
     <Style Selector="TextBlock.italic-line">
         <Setter Property="Padding" Value="0,0,4,0" />

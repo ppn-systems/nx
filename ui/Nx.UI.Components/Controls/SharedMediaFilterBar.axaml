@@ -8,6 +8,7 @@
              x:Name="Root">
     <StackPanel Spacing="8">
         <TextBox x:Name="MediaStorageSearchBox"
+                 Classes="search"
                  Text="{Binding Query, Mode=TwoWay}"
                  PlaceholderText="{Binding #Root.Placeholder}"
                  AutomationProperties.Name="{Binding #Root.Placeholder}"
@@ -50,6 +51,7 @@
                                 Padding="6">
                             <StackPanel Spacing="6">
                                 <TextBox x:Name="MediaStorageSenderSearchBox"
+                                         Classes="search"
                                          Text="{Binding SenderQuery, Mode=TwoWay}"
                                          PlaceholderText="{Binding SenderSearchPlaceholder}"
                                          AutomationProperties.Name="{Binding SenderSearchPlaceholder}"

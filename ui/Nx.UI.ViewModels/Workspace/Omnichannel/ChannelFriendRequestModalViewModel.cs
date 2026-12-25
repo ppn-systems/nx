@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -43,6 +45,11 @@ public enum FriendRequestPhase
     Failed,
 }
 
+/// <summary>A channel account a friend request can be sent from.</summary>
+/// <param name="AccountId">The account.</param>
+/// <param name="Name">What the member knows it by; never an id.</param>
+public sealed record FriendRequestAccountOption(Guid AccountId, string Name);
+
 /// <summary>
 /// Modal that looks up one user by phone, sends a friend request and withdraws requests sent in this session.
 /// The phone number lives only in <see cref="PhoneInput"/> and is cleared as soon as it is no longer needed; nothing
@@ -58,7 +65,10 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     private readonly IActiveRoomContext _room;
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<OmnichannelPermissionSet> _permissions;
+    private readonly Func<IReadOnlyList<ConversationRoomItem>> _rooms;
+    private readonly Func<bool> _isConversationShown;
     private CancellationTokenSource? _operation;
+    private int _numbered;
     private Guid _account;
     private Guid _openedFor;
     private Guid _lookupId;
@@ -71,13 +81,17 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     /// <param name="room">Read-only view of the active room.</param>
     /// <param name="findRoom">Reads a conversation from the list.</param>
     /// <param name="permissions">Reads the granted omnichannel permissions.</param>
+    /// <param name="rooms">Reads the conversations the client holds.</param>
+    /// <param name="isConversationShown">Reads whether the active room is on screen.</param>
     public ChannelFriendRequestModalViewModel(
         IOmnichannelWorkspaceSession session,
         LocalizationService loc,
         TimeProvider time,
         IActiveRoomContext room,
         Func<Guid, ConversationRoomItem?> findRoom,
-        Func<OmnichannelPermissionSet> permissions)
+        Func<OmnichannelPermissionSet> permissions,
+        Func<IReadOnlyList<ConversationRoomItem>> rooms,
+        Func<bool> isConversationShown)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(loc);
@@ -85,12 +99,16 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(isConversationShown);
         _session = session;
         _loc = loc;
         _time = time;
         _room = room;
         _findRoom = findRoom;
         _permissions = permissions;
+        _rooms = rooms;
+        _isConversationShown = isConversationShown;
     }
 
     /// <summary>Localized resource accessor.</summary>
@@ -139,6 +157,27 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     [NotifyCanExecuteChangedFor(nameof(FindCommand), nameof(SendCommand), nameof(WithdrawCommand))]
     public partial bool IsBusy { get; set; }
 
+    /// <summary>True while the modal was opened from the list, so that it belongs to no conversation.</summary>
+    [ObservableProperty]
+    public partial bool IsFromList { get; set; }
+
+    /// <summary>The account the request goes from when the modal belongs to no conversation; null until picked.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccountName))]
+    public partial FriendRequestAccountOption? SelectedAccount { get; set; }
+
+    /// <summary>Name of the picked account; empty until one is picked.</summary>
+    public string AccountName => this.SelectedAccount?.Name ?? string.Empty;
+
+    /// <summary>The accounts to pick from when the modal was opened from the list.</summary>
+    public ObservableCollection<FriendRequestAccountOption> Accounts { get; } = [];
+
+    /// <summary>Gets a value indicating whether the member has more than one account to pick from.</summary>
+    public bool IsAccountChoiceVisible => this.Accounts.Count > 1;
+
+    /// <summary>Gets a value indicating whether the only account is named instead of offered.</summary>
+    public bool IsAccountNameVisible => this.Accounts.Count == 1;
+
     /// <summary>Friend requests sent in this session (newest first, at most 20, in memory only).</summary>
     public ObservableCollection<SentFriendRequest> SentRequests { get; } = [];
 
@@ -157,8 +196,31 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
     /// <summary>Gets a value indicating whether the entry may be offered for the active room.</summary>
     public bool CanOpen => FriendRequestAvailability.CanOffer(_room.ActiveRoom, _permissions(), _session.FriendRequestClient is not null);
 
-    /// <summary>Re-evaluates <see cref="CanOpen"/> after the room or the permissions changed.</summary>
-    public void NotifyAvailabilityChanged() => this.OnPropertyChanged(nameof(this.CanOpen));
+    /// <summary>Gets a value indicating whether the list may offer the entry: some account can send a request.</summary>
+    public bool CanOpenFromList => this.ReachableAccounts().Count > 0;
+
+    /// <summary>
+    /// Re-evaluates <see cref="CanOpen"/> and <see cref="CanOpenFromList"/> after the room, the conversations or the
+    /// permissions changed, and closes a modal opened from the list whose account can no longer be reached.
+    /// </summary>
+    public void NotifyAvailabilityChanged()
+    {
+        this.OnPropertyChanged(nameof(this.CanOpen));
+        this.OnPropertyChanged(nameof(this.CanOpenFromList));
+        if (!this.IsOpen || !this.IsFromList)
+        {
+            return;
+        }
+
+        IReadOnlyList<Guid> reachable = this.ReachableAccounts();
+        if (reachable.Count == 0 || (_account != Guid.Empty && !reachable.Contains(_account)))
+        {
+            this.Close();
+            return;
+        }
+
+        this.ShowAccounts(reachable);
+    }
 
     /// <summary>Clears the phone and every other in-memory trace, and cancels the running operation.</summary>
     public void Dispose()
@@ -181,8 +243,29 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         }
 
         this.ResetSession();
+        this.IsFromList = false;
         _account = room.ChannelAccountId;
         _openedFor = room.RoomId;
+        this.IsOpen = true;
+    }
+
+    [RelayCommand]
+    private void OpenFromList()
+    {
+        IReadOnlyList<Guid> reachable = this.ReachableAccounts();
+        if (_disposed || reachable.Count == 0)
+        {
+            return;
+        }
+
+        this.ResetSession();
+        this.IsFromList = true;
+        _openedFor = Guid.Empty;
+        this.ShowAccounts(reachable);
+
+        // One account needs no choice. With several, only the conversation on screen says which one is meant.
+        Guid meant = reachable.Count == 1 ? reachable[0] : _isConversationShown() ? _room.ActiveRoom?.ChannelAccountId ?? Guid.Empty : Guid.Empty;
+        this.SelectedAccount = this.Accounts.FirstOrDefault(option => option.AccountId == meant);
         this.IsOpen = true;
     }
 
@@ -383,10 +466,43 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         }
     }
 
-    // True when the conversation the dialog was opened for is gone, or no longer offers a request: nothing is sent.
+    private IReadOnlyList<Guid> ReachableAccounts()
+        => FriendRequestAvailability.Accounts(_rooms(), _permissions(), _session.FriendRequestClient is not null);
+
+    // Only what changed is touched: a list that is filled again would drop the picked account.
+    private void ShowAccounts(IReadOnlyList<Guid> reachable)
+    {
+        for (int i = this.Accounts.Count - 1; i >= 0; i--)
+        {
+            if (!reachable.Contains(this.Accounts[i].AccountId))
+            {
+                this.Accounts.RemoveAt(i);
+            }
+        }
+
+        foreach (Guid accountId in reachable)
+        {
+            if (this.Accounts.All(option => option.AccountId != accountId))
+            {
+                _numbered++;
+                string? name = _session.FindChannelAccountName(accountId);
+                this.Accounts.Add(new FriendRequestAccountOption(
+                    accountId,
+                    string.IsNullOrWhiteSpace(name) ? _loc.Format("FriendRequestAccountNumbered", _numbered) : name));
+            }
+        }
+
+        this.OnPropertyChanged(nameof(this.IsAccountChoiceVisible));
+        this.OnPropertyChanged(nameof(this.IsAccountNameVisible));
+    }
+
+    // True when the conversation or the account the dialog was opened for no longer offers a request: nothing is sent.
     private bool RefuseWhenNoLongerOffered()
     {
-        if (FriendRequestAvailability.CanOffer(_findRoom(_openedFor), _permissions(), hasClient: true))
+        bool offered = this.IsFromList
+            ? this.ReachableAccounts().Contains(_account)
+            : FriendRequestAvailability.CanOffer(_findRoom(_openedFor), _permissions(), hasClient: true);
+        if (offered)
         {
             return false;
         }
@@ -398,7 +514,24 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         return true;
     }
 
-    private bool CanFind() => !this.IsBusy && !this.IsUnavailable && this.Phase != FriendRequestPhase.Found;
+    private bool CanFind() => _account != Guid.Empty && !this.IsBusy && !this.IsUnavailable && this.Phase != FriendRequestPhase.Found;
+
+    // What one account found is never sent from another. The choice is disabled while a call runs.
+    partial void OnSelectedAccountChanged(FriendRequestAccountOption? value)
+    {
+        Guid picked = value?.AccountId ?? Guid.Empty;
+        if (!this.IsFromList || picked == _account)
+        {
+            return;
+        }
+
+        _account = picked;
+        this.ClearFound();
+        this.GreetingInput = string.Empty;
+        this.StatusText = string.Empty;
+        this.Phase = FriendRequestPhase.Input;
+        this.FindCommand.NotifyCanExecuteChanged();
+    }
 
     private bool CanSend() => !this.IsBusy && !this.IsUnavailable && this.Phase == FriendRequestPhase.Found;
 
@@ -474,6 +607,10 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         this.IsBusy = false;
         this.IsUnavailable = false;
         this.Phase = FriendRequestPhase.Input;
+        _account = Guid.Empty;
+        _numbered = 0;
+        this.SelectedAccount = null;
+        this.Accounts.Clear();
     }
 
     private void ClearFound()
