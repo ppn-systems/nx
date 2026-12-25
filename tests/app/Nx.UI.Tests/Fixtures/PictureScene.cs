@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -87,8 +88,8 @@ internal sealed class PictureScene : IAsyncDisposable
             .Returns(call => Task.FromResult(this.Cached.GetValueOrDefault(call.Arg<Guid>())));
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
-            _ = Interlocked.Increment(ref _downloads);
-            return this.Download();
+            _requested.Enqueue(call.Arg<Guid>());
+            return this.Download(call.Arg<Guid>());
         });
 
         this.Workspace = new WorkspaceViewModel(
@@ -104,7 +105,7 @@ internal sealed class PictureScene : IAsyncDisposable
             });
     }
 
-    private int _downloads;
+    private readonly ConcurrentQueue<Guid> _requested = new();
 
     public IWorkspaceSession Session { get; }
 
@@ -126,9 +127,11 @@ internal sealed class PictureScene : IAsyncDisposable
     public List<byte[]> Copied { get; } = [];
 
     /// <summary>What the next download answers.</summary>
-    public Func<Task<byte[]?>> Download { get; set; } = static () => Task.FromResult<byte[]?>([4, 2]);
+    public Func<Guid, Task<byte[]?>> Download { get; set; } = static _ => Task.FromResult<byte[]?>([4, 2]);
 
-    public int Downloads => Volatile.Read(ref _downloads);
+    public int Downloads => _requested.Count;
+
+    public int DownloadsOf(ChatMessageItem message) => _requested.Count(id => id == message.Attachment!.ObjectId);
 
     public static async Task<PictureScene> OpenAsync(bool autoPreload = true, params ChatMessageItem[] page)
     {

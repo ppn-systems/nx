@@ -102,7 +102,7 @@ public sealed class SharedMediaFollowsRoomTests
         await using (scene.ConfigureAwait(true))
         {
             TaskCompletionSource<byte[]?> download = new();
-            scene.Download = () => download.Task;
+            scene.Download = _ => download.Task;
             RoomSharedMediaViewModel panel = scene.Workspace.MessageTimeline.SharedMedia;
             SharedMediaEntryViewModel entry = Assert.Single(panel.Files);
             Task running;
@@ -135,7 +135,7 @@ public sealed class SharedMediaFollowsRoomTests
         await using (scene.ConfigureAwait(true))
         {
             TaskCompletionSource<byte[]?> download = new();
-            scene.Download = () => download.Task;
+            scene.Download = _ => download.Task;
             Task running = Assert.Single(scene.Workspace.MessageTimeline.SharedMedia.Files).DownloadCommand.ExecuteAsync(null);
 
             // The page after the reconnect no longer reaches back to the file.
@@ -184,7 +184,7 @@ public sealed class SharedMediaFollowsRoomTests
         await using (scene.ConfigureAwait(true))
         {
             TaskCompletionSource<byte[]?> download = new();
-            scene.Download = () => download.Task;
+            scene.Download = _ => download.Task;
             Task running = Assert.Single(scene.Workspace.MessageTimeline.SharedMedia.PhotosVideos).CopyCommand.ExecuteAsync(null);
             if (recall)
             {
@@ -206,7 +206,7 @@ public sealed class SharedMediaFollowsRoomTests
         await using (scene.ConfigureAwait(true))
         {
             TaskCompletionSource<byte[]?> download = new();
-            scene.Download = () => download.Task;
+            scene.Download = _ => download.Task;
             scene.Workspace.MessageTimeline.OpenPhotoViewer(picture.MessageId);
             Task running = scene.Workspace.MessageTimeline.PhotoViewer.SaveImageCommand.ExecuteAsync(null);
 

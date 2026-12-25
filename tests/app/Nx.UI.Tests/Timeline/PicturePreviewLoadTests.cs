@@ -19,7 +19,7 @@ public sealed class PicturePreviewLoadTests
         await using (scene.ConfigureAwait(true))
         {
             TaskCompletionSource<byte[]?> download = new();
-            scene.Download = () => download.Task;
+            scene.Download = _ => download.Task;
             Assert.True(scene.Row(picture).ShowAttachmentLoadButton);
             Assert.Equal(0, scene.Downloads);
 
@@ -43,14 +43,14 @@ public sealed class PicturePreviewLoadTests
         PictureScene scene = await PictureScene.OpenAsync(autoPreload: false, picture).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            scene.Download = static () => Task.FromResult<byte[]?>(null);
+            scene.Download = static _ => Task.FromResult<byte[]?>(null);
 
             await scene.Row(picture).PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.True(scene.Row(picture).ShowAttachmentLoadButton);
             Assert.Equal(scene.Loc.AttachmentUnavailableNotice, scene.Workspace.ActionBanner.Text);
 
-            scene.Download = static () => Task.FromResult<byte[]?>([4, 2]);
+            scene.Download = static _ => Task.FromResult<byte[]?>([4, 2]);
             await scene.Row(picture).PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(2, scene.Downloads);
@@ -83,33 +83,45 @@ public sealed class PicturePreviewLoadTests
         PictureScene scene = await PictureScene.OpenAsync(page: []).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            scene.Download = static () => Task.FromResult<byte[]?>(null);
-            scene.Push(picture);
-            scene.Page.Add(picture);
-            await PictureScene.UntilAsync(() => scene.Downloads == 1).ConfigureAwait(true);
-            await Task.Delay(100).ConfigureAwait(true);
-            scene.Push(scene.Next(body: "vẽ lại"));
-            await Task.Delay(100).ConfigureAwait(true);
-            Assert.Equal(1, scene.Downloads);
-
-            // Still failing: the reconnect tries once, and neither the resync nor a later rebuild tries again.
-            scene.Reconnect();
-            await PictureScene.UntilAsync(() => scene.Downloads == 2).ConfigureAwait(true);
-            await Task.Delay(100).ConfigureAwait(true);
-            scene.Push(scene.Next(body: "vẽ lại lần nữa"));
-            await Task.Delay(100).ConfigureAwait(true);
-            Assert.Equal(2, scene.Downloads);
-
-            // What the session does with a download that worked: the object is on the device.
-            scene.Download = () =>
+            bool works = false;
+            scene.Download = id =>
             {
-                scene.Cached[picture.Attachment!.ObjectId] = [4, 2];
+                if (id == picture.Attachment!.ObjectId && !works)
+                {
+                    return Task.FromResult<byte[]?>(null);
+                }
+
+                // What the session does with a download that worked: the object is on the device.
+                scene.Cached[id] = [4, 2];
                 return Task.FromResult<byte[]?>([4, 2]);
             };
+            scene.Page.Add(picture);
+            scene.Push(picture);
+            await PictureScene.UntilAsync(() => scene.DownloadsOf(picture) == 1).ConfigureAwait(true);
+
+            // Another picture arrives: its download shows that the rows were drawn and asked for again.
+            await ArriveAsync().ConfigureAwait(true);
+            Assert.Equal(1, scene.DownloadsOf(picture));
+
+            // Still failing: the reconnect tries once, and no later rebuild tries again.
+            scene.Reconnect();
+            await PictureScene.UntilAsync(() => scene.DownloadsOf(picture) == 2).ConfigureAwait(true);
+            await ArriveAsync().ConfigureAwait(true);
+            Assert.Equal(2, scene.DownloadsOf(picture));
+
+            works = true;
             scene.Reconnect();
 
             await PictureScene.UntilAsync(() => scene.Row(picture).ShowRenderedImagePreview).ConfigureAwait(true);
-            Assert.Equal(3, scene.Downloads);
+            Assert.Equal(3, scene.DownloadsOf(picture));
+        }
+
+        async Task ArriveAsync()
+        {
+            ChatMessageItem other = scene.Next(PictureScene.Picture());
+            scene.Page.Add(other);
+            scene.Push(other);
+            await PictureScene.UntilAsync(() => scene.Row(other).ShowRenderedImagePreview).ConfigureAwait(true);
         }
     }
 }
