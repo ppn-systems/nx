@@ -38,6 +38,10 @@ The 15 minutes are measured by three clocks and the longest counts: the process 
 `SuspendAwareClock`), so a date set back does not lengthen it. It is checked every second and before anything is shown when the app comes back to the front.
 The screen of a closed account says that it connects, or that a connection is needed; the account rail shows names of accounts and organizations only.
 
+A restore that fails for a passing reason (a session file that cannot be read, a socket that cannot be made) keeps the account closed and is tried again; only
+stored sign-ins that were read and hold none for it, or the server's refusal, end it. Signing out on that screen removes the stored token also when there is no
+session yet, and while the file cannot be read it is tried again as long as the app runs.
+
 ### What stays outside the sealed store
 
 | File | Personal data it holds | Protection |
