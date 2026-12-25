@@ -85,6 +85,48 @@ public sealed class DirectRoomNameTests
         scene.AssertOpen("Lan");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ANameLearntWhileTheChatIsOnScreen_ChangesItWithoutReopening(bool byMemberList)
+    {
+        Scene scene = new();
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        _ = scene.Harness.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Unavailable, null));
+        _ = scene.Harness.Socket.Rooms.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Unavailable, (IReadOnlyList<RoomMemberSnapshot>)[]));
+        scene.Lists();
+        scene.Serves(Direct(s_room, s_lan));
+        await scene.StartAsync().ConfigureAwait(true);
+        await scene.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+        _ = await scene.Harness.Session.ResolveMemberNamesAsync([s_lan]).ConfigureAwait(true);
+        scene.Ui.RunAll();
+        scene.AssertOpen(s_standIn);
+        Assert.Equal(s_standIn, scene.Title(s_room));
+
+        // The header and the details bind to these two, and are drawn again only when told.
+        List<string?> told = [];
+        scene.Vm.Room.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        if (byMemberList)
+        {
+            _ = scene.Harness.Socket.Rooms.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>())
+                .Returns((OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[new RoomMemberSnapshot(s_lan, "Lan", RoomMemberRole.Member, Guid.Empty)]));
+            _ = await scene.Harness.Session.LoadMembersAsync(s_room).ConfigureAwait(true);
+        }
+        else
+        {
+            scene.Lists(("Lan", s_lan));
+            _ = await scene.Harness.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        }
+
+        await scene.UntilAsync(() => scene.Title(s_room) == "Lan").ConfigureAwait(true);
+
+        scene.AssertOpen("Lan");
+        Assert.Contains(nameof(scene.Vm.Room.ActiveRoomTitle), told);
+        Assert.Contains(nameof(scene.Vm.Room.ActiveRoomInitials), told);
+    }
+
     [Fact]
     public async Task ARename_ReachesTheListTheHeaderTheComposerAndTheNotice()
     {
