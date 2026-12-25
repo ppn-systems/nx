@@ -145,7 +145,7 @@ public sealed class ClosedDataShellTests : IDisposable
             _app.IsOnline = false;
             if (dateSetBack)
             {
-                _app.Time.AdjustTime(_app.Time.GetUtcNow() - TimeSpan.FromDays(1));
+                _app.Time.DateChange = -TimeSpan.FromDays(1);
             }
 
             _app.SinceBoot += AppShellViewModel.OfflineCloseAfter;
@@ -167,7 +167,7 @@ public sealed class ClosedDataShellTests : IDisposable
         {
             shell.SetAppInFront(false);
             _app.IsOnline = false;
-            _app.Time.AdjustTime(_app.Time.GetUtcNow() + AppShellViewModel.OfflineCloseAfter);
+            _app.Time.DateChange = AppShellViewModel.OfflineCloseAfter;
 
             shell.SetAppInFront(true);
 

@@ -105,7 +105,7 @@ internal sealed class ClosedDataHarness : IDisposable
 
     public string Root { get; } = Path.Combine(Path.GetTempPath(), "nx-closed-" + Guid.NewGuid().ToString("N"));
 
-    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 25, 8, 0, 0, TimeSpan.Zero));
+    public DatedTime Time { get; } = new();
 
     public ISocketSession Socket { get; }
 
@@ -238,5 +238,13 @@ internal sealed class ClosedDataHarness : IDisposable
         {
             // A still-closing SQLite handle must not fail the test run.
         }
+    }
+
+    /// <summary>A fake clock whose date can be changed alone, as the settings of a device can.</summary>
+    internal sealed class DatedTime() : FakeTimeProvider(new DateTimeOffset(2026, 12, 25, 8, 0, 0, TimeSpan.Zero))
+    {
+        public TimeSpan DateChange { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + this.DateChange;
     }
 }
