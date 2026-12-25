@@ -297,6 +297,7 @@ internal sealed class RoomSessionEvents : IDisposable
 
             if (_cache.FindRoom(_room.ActiveRoomId) is { } open && changed.Contains(open.RoomId))
             {
+                _room.ShowTitle(open);
                 _timeline.RebuildTimeline(open);
                 _timeline.SharedMedia.Rebuild(open.RoomId);
                 _composer.RefreshQuoteAuthor();
