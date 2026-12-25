@@ -267,6 +267,7 @@ public sealed class ZaloRecallTests : IAsyncLifetime
         _ = await this.HandleAsync(Undo(Element(Body))).ConfigureAwait(true);
 
         await _marker.DisposeAsync().AsTask().WaitAsync(s_wait).ConfigureAwait(true);
+        Assert.Equal(1, _time.EndedTimers);
         _time.Advance(TimeSpan.FromHours(1));
         _ = await this.HandleAsync(Undo(Element(Body))).ConfigureAwait(true);
 
@@ -338,18 +339,38 @@ public sealed class ZaloRecallTests : IAsyncLifetime
     {
         private readonly SemaphoreSlim _created = new(0);
         private int _timers;
+        private int _ended;
 
         public int Timers => Volatile.Read(ref _timers);
+
+        public int EndedTimers => Volatile.Read(ref _ended);
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             ITimer timer = base.CreateTimer(callback, state, dueTime, period);
             _ = Interlocked.Increment(ref _timers);
             _ = _created.Release();
-            return timer;
+            return new WatchedTimer(timer, () => Interlocked.Increment(ref _ended));
         }
 
         public async Task WaitForTimerAsync() => Assert.True(await _created.WaitAsync(s_wait).ConfigureAwait(false));
+    }
+
+    private sealed class WatchedTimer(ITimer timer, Action ended) : ITimer
+    {
+        public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
+
+        public void Dispose()
+        {
+            ended();
+            timer.Dispose();
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            ended();
+            return timer.DisposeAsync();
+        }
     }
 
     // Answers as scripted, and "not found" after that.
