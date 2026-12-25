@@ -2,9 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Exceptions;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Networking.Protocols;
 using Nalix.Abstractions.Primitives;
@@ -21,6 +23,7 @@ using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Socket.Storage;
+using Nx.Socket.Trust;
 
 namespace Nx.Socket.Connection;
 
@@ -42,13 +45,24 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     private const int PinnedMaxInboundMessageBytes = 10 * 1024 * 1024;
 
     private readonly SocketSessionOptions _options;
-    private readonly WebSocketSession _session;
+    private readonly TransportOptions _transportOptions;
+    private readonly WebSocketTransportOptions _webSocketOptions;
+    private readonly Lock _subscriptionsLock = new();
+    private readonly List<Subscription> _subscriptions = [];
+
+    // One Nalix session per connect. A request only ever goes to the one whose hello succeeded, and a retry stays on
+    // it: that one is never connected again, so nothing of the app can follow onto a server still to be proved.
+    private WebSocketSession _session;
+    private volatile WebSocketSession? _negotiated;
+    [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "A connect may still be on its way to it; it never allocates a wait handle here.")]
     private readonly SemaphoreSlim _connectGate = new(1, 1);
+
+    // Cancelled once, by dispose. Neither this nor the gate is disposed: a connect may still be on its way to them.
+    [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "A connect may still link to it; it has no timer and no wait handle.")]
+    private readonly CancellationTokenSource _closing = new();
     private readonly string _host;
     private readonly ushort _port;
-    private bool _isNegotiated;
     private bool _isAuthenticated;
-    private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SocketSession"/>.</summary>
     /// <param name="options">Connection and key-pinning/probe options.</param>
@@ -88,8 +102,8 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
             KeepAliveIntervalMillis = 15_000,
             KeepAliveTimeoutMillis = 5_000,
             KeepAliveMissThreshold = 3,
-            ResumeEnabled = !options.AllowTofuProbe,
-            ResumeFallbackToHandshake = true,
+            // Every connect has a new Nalix session, so there is never anything to resume. Nalix's default is on.
+            ResumeEnabled = false,
             TimeSyncEnabled = true,
             AutoReconnectEnabled = false,
         };
@@ -105,6 +119,8 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
             wsOptions.MaxMessageSize = PinnedMaxInboundMessageBytes;
         }
 
+        _transportOptions = transportOptions;
+        _webSocketOptions = wsOptions;
         _session = new WebSocketSession(transportOptions, wsOptions);
 
         this.Messages = new ChatMessageSocketClient(this);
@@ -213,8 +229,16 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     /// <inheritdoc />
     public IPushDeviceSocketClient PushDevices { get; }
 
+    /// <summary>Test-only hook that a connect awaits when it reaches a <see cref="ConnectStage"/>.</summary>
+    internal Func<ConnectStage, Task>? StageReached { get; set; }
+
+    /// <summary>Test-only override of how long a connect waits for the answer to its hello.</summary>
+    internal int HelloTimeoutMs { get; set; } = DefaultHelloTimeoutMs;
+
+    private bool IsDisposed => _closing.IsCancellationRequested;
+
     /// <summary>Gets a value indicating whether <see cref="WireHello"/> succeeded on this session.</summary>
-    public bool IsNegotiated => _isNegotiated && _session.IsConnected;
+    public bool IsNegotiated => _negotiated is { IsConnected: true };
 
     /// <summary>Gets a value indicating whether an authenticated member session is active on this connection.</summary>
     public bool IsAuthenticated => _isAuthenticated && this.IsNegotiated;
@@ -228,54 +252,115 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     /// <summary>
     /// Connects over WebSocket, completes the X25519 handshake, and negotiates <see cref="WireHello"/>.
     /// </summary>
+    /// <exception cref="ObjectDisposedException">The session was disposed before or while connecting.</exception>
     public async Task<WireHelloOutcome> ConnectAndNegotiateAsync(CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        using CancellationTokenSource attempt = CancellationTokenSource.CreateLinkedTokenSource(ct, _closing.Token);
+        try
+        {
+            WireHelloOutcome outcome = await this.ConnectInTurnAsync(attempt.Token).ConfigureAwait(false);
 
+            // The answer may have been in before dispose: a closed session still reports no success.
+            ObjectDisposedException.ThrowIf(this.IsDisposed, this);
+            return outcome;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && this.IsDisposed)
+        {
+            // What the attempt ran into while the session was closing says nothing to its caller.
+            ct.ThrowIfCancellationRequested();
+            throw new ObjectDisposedException(this.GetType().FullName);
+        }
+    }
+
+    private async Task<WireHelloOutcome> ConnectInTurnAsync(CancellationToken ct)
+    {
         await _connectGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            _isNegotiated = false;
             _isAuthenticated = false;
+            await this.ReachAsync(ConnectStage.Renewing).ConfigureAwait(false);
+            await this.RenewConnectionAsync().ConfigureAwait(false);
 
-            if (_options.AllowTofuProbe)
+            try
             {
-                await _session.ConnectAsync(_host, _port, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                await this.ReachAsync(ConnectStage.Dialing).ConfigureAwait(false);
+                await this.DialAsync(ct).ConfigureAwait(false);
                 await _session.HandshakeAsync(ct).ConfigureAwait(false);
+
+                // The handshake is done: the server holds the pinned key, whatever becomes of the hello.
+                try
+                {
+                    using PacketScope<WireHello> lease = PacketFactory<WireHello>.Acquire();
+                    WireHello hello = lease.Value;
+                    hello.ProtocolVersion = _options.ProtocolVersionOverride ?? WireProtocol.Version;
+                    hello.Platform = _options.Platform;
+                    hello.Build = _options.Build ?? string.Empty;
+
+                    RequestOptions reqOptions = RequestOptions.Default
+                        .WithTimeout(this.HelloTimeoutMs)
+                        .WithEncrypt(true)
+                        .WithFailOnDirective();
+
+                    using WireHelloReply reply = await _session
+                        .RequestAsync<WireHelloReply>(hello, reqOptions, predicate: null, ct)
+                        .ConfigureAwait(false);
+
+                    await this.ReachAsync(ConnectStage.Answered).ConfigureAwait(false);
+                    if (reply.Status == WireHelloStatus.Ok)
+                    {
+                        _negotiated = _session;
+                        return new WireHelloOutcome(reply.Status, reply.RequiredVersion);
+                    }
+
+                    await this.DisconnectCoreAsync().ConfigureAwait(false);
+                    return new WireHelloOutcome(reply.Status, reply.RequiredVersion);
+                }
+                catch (Exception ex)
+                {
+                    ServerKeyMismatch.MarkProved(ex);
+                    throw;
+                }
             }
-            else
+            catch
             {
-                _ = await _session.ConnectWithResumeAsync(_host, _port, ct).ConfigureAwait(false);
+                // A caller that gets an exception has no connection: nothing more goes to a server that may not be ours.
+                await this.CloseAfterFailureAsync().ConfigureAwait(false);
+                throw;
             }
-
-            using PacketScope<WireHello> lease = PacketFactory<WireHello>.Acquire();
-            WireHello hello = lease.Value;
-            hello.ProtocolVersion = _options.ProtocolVersionOverride ?? WireProtocol.Version;
-            hello.Platform = _options.Platform;
-            hello.Build = _options.Build ?? string.Empty;
-
-            RequestOptions reqOptions = RequestOptions.Default
-                .WithTimeout(DefaultHelloTimeoutMs)
-                .WithEncrypt(true)
-                .WithFailOnDirective();
-
-            using WireHelloReply reply = await _session
-                .RequestAsync<WireHelloReply>(hello, reqOptions, predicate: null, ct)
-                .ConfigureAwait(false);
-
-            if (reply.Status == WireHelloStatus.Ok)
-            {
-                _isNegotiated = true;
-                return new WireHelloOutcome(reply.Status, reply.RequiredVersion);
-            }
-
-            await this.DisconnectCoreAsync().ConfigureAwait(false);
-            return new WireHelloOutcome(reply.Status, reply.RequiredVersion);
         }
         finally
         {
             _ = _connectGate.Release();
         }
+    }
+
+    private Task ReachAsync(ConnectStage stage) => this.StageReached?.Invoke(stage) ?? Task.CompletedTask;
+
+    // Nalix has no way to end a dial: cancelling its ConnectAsync only stops the wait. A dial nobody wants any more is
+    // therefore taken out of the session, so that nothing waits for it or speaks on it, and closed in the background.
+    private async Task DialAsync(CancellationToken ct)
+    {
+        WebSocketSession dialing = _session;
+        Task connect = dialing.ConnectAsync(_host, _port, CancellationToken.None);
+        try
+        {
+            await connect.WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            _ = this.ReplaceConnection();
+            _ = CloseAbandonedAsync(dialing, connect);
+            throw;
+        }
+    }
+
+    // Nalix's DisposeAsync waits for the dial to end, so it also closes one that opens late. A dial that fails is
+    // observed here: nobody else is left to see it.
+    private static async Task CloseAbandonedAsync(WebSocketSession abandoned, Task connect)
+    {
+        await connect.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await abandoned.DisposeAsync().ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -321,15 +406,18 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         CancellationToken ct)
         where TResponse : class, IPacket, IPacketStaticOpcode
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(this.IsDisposed, this);
         ArgumentNullException.ThrowIfNull(request);
 
         RequestOptions reqOptions = BuildRequestOptions(timeoutMs, retry);
         _options.RequestOptionsObserver?.Invoke(reqOptions);
 
+        // Nothing of the app is written to a server that has not proved its key and answered the hello.
+        WebSocketSession connection = _negotiated ?? throw new NetworkException("The connection is not negotiated.");
+
         try
         {
-            return await _session
+            return await connection
                 .RequestAsync<TResponse>(request, reqOptions, predicate: null, ct)
                 .ConfigureAwait(false);
         }
@@ -357,34 +445,33 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     public IDisposable Subscribe<TPacket>(Action<TPacket> callback)
         where TPacket : class, IPacket, IPacketStaticOpcode
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(this.IsDisposed, this);
         ArgumentNullException.ThrowIfNull(callback);
-        return _session.On(callback);
+        Subscription subscription = new(this, session => session.On(callback));
+        lock (_subscriptionsLock)
+        {
+            _subscriptions.Add(subscription);
+            subscription.Attach(_session);
+        }
+
+        return subscription;
     }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _isNegotiated = false;
-        _isAuthenticated = false;
-
+        // Ends a running connect and every waiting one, then takes its turn after it: a second dispose does the same,
+        // so no caller returns while a connection is still open.
+        await _closing.CancelAsync().ConfigureAwait(false);
+        await _connectGate.WaitAsync().ConfigureAwait(false);
         try
         {
-            await this.DisconnectCoreAsync().ConfigureAwait(false);
+            await _session.DisposeAsync().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        finally
         {
-            // Ignore teardown errors during disposal.
+            _ = _connectGate.Release();
         }
-
-        await _session.DisposeAsync().ConfigureAwait(false);
-        _connectGate.Dispose();
     }
 
     async Task<OpStatus> ISocketRequestChannel.SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
@@ -392,7 +479,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         CancellationToken ct,
         int timeoutMs)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(this.IsDisposed, this);
 
         using PacketScope<TRequest> lease = PacketFactory<TRequest>.Acquire();
         populate(lease.Value);
@@ -413,7 +500,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         CancellationToken ct,
         RequestRetryMode retry)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(this.IsDisposed, this);
 
         using PacketScope<TRequest> lease = PacketFactory<TRequest>.Acquire();
         populate(lease.Value);
@@ -431,16 +518,58 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         CancellationToken ct)
         => this.SendAsync<TResponse>(request, timeoutMs, RequestRetryMode.Idempotent, ct);
 
-    void ISocketRequestChannel.ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+    void ISocketRequestChannel.ThrowIfDisposed() => ObjectDisposedException.ThrowIf(this.IsDisposed, this);
 
     void ISocketRequestChannel.MarkAuthenticated() => _isAuthenticated = true;
 
     /// <summary>Test hook: closes the transport without disposing the session.</summary>
     internal Task DropConnectionAsync() => this.DisconnectCoreAsync();
 
+    // Takes no token, so a cancelled caller still closes; its own failure never replaces the one being thrown.
+    private async Task CloseAfterFailureAsync()
+    {
+        try
+        {
+            await this.DisconnectCoreAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The connect failure is what the caller needs to see.
+        }
+    }
+
+    // The previous connection is closed for good before the next one opens; subscriptions move to the new one.
+    private async Task RenewConnectionAsync()
+    {
+        WebSocketSession previous = this.ReplaceConnection();
+        try
+        {
+            await previous.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // It is gone either way.
+        }
+    }
+
+    private WebSocketSession ReplaceConnection()
+    {
+        WebSocketSession previous = _session;
+        WebSocketSession next = new(_transportOptions, _webSocketOptions);
+        lock (_subscriptionsLock)
+        {
+            _session = next;
+            foreach (Subscription subscription in _subscriptions)
+            {
+                subscription.Attach(next);
+            }
+        }
+
+        return previous;
+    }
+
     private async Task DisconnectCoreAsync()
     {
-        _isNegotiated = false;
         _isAuthenticated = false;
         if (_session.IsConnected)
         {
@@ -479,6 +608,41 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         catch (FormatException)
         {
             return false;
+        }
+    }
+
+    /// <summary>The points of a connect that a test can hold it at.</summary>
+    internal enum ConnectStage
+    {
+        /// <summary>It has its turn and has not yet replaced the previous connection.</summary>
+        Renewing,
+
+        /// <summary>It is about to open the new connection.</summary>
+        Dialing,
+
+        /// <summary>The server has answered the hello.</summary>
+        Answered,
+    }
+
+    // A subscription outlives the connection it was made on.
+    private sealed class Subscription(SocketSession owner, Func<WebSocketSession, IDisposable> attach) : IDisposable
+    {
+        private IDisposable? _current;
+
+        public void Attach(WebSocketSession session)
+        {
+            _current?.Dispose();
+            _current = attach(session);
+        }
+
+        public void Dispose()
+        {
+            lock (owner._subscriptionsLock)
+            {
+                _ = owner._subscriptions.Remove(this);
+                _current?.Dispose();
+                _current = null;
+            }
         }
     }
 }

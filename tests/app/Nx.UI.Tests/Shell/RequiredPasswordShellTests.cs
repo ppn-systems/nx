@@ -11,6 +11,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -238,6 +239,44 @@ public sealed class RequiredPasswordShellTests
                     Dispatcher.UIThread.RunJobs();
                     Assert.False(shell.RequiredPassword.IsBlocking);
                     window.Close();
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task SystemBack_IsLeftToTheSystem_AndChangesNothingBehindTheScreen()
+    {
+        Held held = Held.Create(WorkspaceConnectionState.Connected);
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                AppShellViewModel shell = this.CreateShell(held.Session);
+                await using (shell.ConfigureAwait(true))
+                {
+                    AppShellView view = new() { DataContext = shell };
+                    Window window = HeadlessWindows.Track(new Window { Width = 400, Height = 800, Content = view });
+                    try
+                    {
+                        window.Show();
+                        await SignInAsync(shell).ConfigureAwait(true);
+                        Dispatcher.UIThread.RunJobs();
+                        Assert.True(shell.RequiredPassword.IsBlocking);
+
+                        // The server screen under the gate has a step of its own to go back.
+                        Assert.True(shell.IsShowingChooseServer && shell.ChooseServer.HasPinnedServer);
+                        RoutedEventArgs back = new(TopLevel.BackRequestedEvent);
+                        window.RaiseEvent(back);
+
+                        Assert.False(back.Handled);
+                        Assert.True(shell.ChooseServer.HasPinnedServer);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
                 }
 
                 return true;

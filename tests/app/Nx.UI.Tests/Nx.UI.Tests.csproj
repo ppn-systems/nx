@@ -15,6 +15,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\..\socket\Nx.Socket.Tests\StalledServer.cs" Link="Fixtures\StalledServer.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\..\socket\Nx.Socket.Sessions\Nx.Socket.Sessions.csproj" />

@@ -4,7 +4,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Abstractions.Exceptions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Common.Wire;
@@ -87,7 +86,7 @@ public static class ServerProbeClient
                     ServerPublicKeyHex = observedKey,
                 };
             }
-            catch (NetworkException ex) when (hasPinnedKey && IsKeyMismatchFailure(ex))
+            catch (Exception ex) when (hasPinnedKey && ServerKeyMismatch.IsMatch(ex))
             {
                 return new ServerProbeOutcome
                 {
@@ -109,8 +108,4 @@ public static class ServerProbeClient
             }
         }
     }
-
-    private static bool IsKeyMismatchFailure(NetworkException ex)
-        => ex.Message.Contains("proof is invalid", StringComparison.OrdinalIgnoreCase)
-            || ex.Message.Contains("Man-in-the-Middle", StringComparison.OrdinalIgnoreCase);
 }

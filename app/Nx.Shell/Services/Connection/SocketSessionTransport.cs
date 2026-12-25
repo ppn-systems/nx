@@ -12,6 +12,7 @@ using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
+using Nx.Socket.Trust;
 
 namespace Nx.Shell.Services.Connection;
 
@@ -30,6 +31,14 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
         catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus refusal))
         {
             throw new SessionRefusedException(refusal, ex);
+        }
+        catch (Exception ex) when (ServerKeyMismatch.IsMatch(ex))
+        {
+            return TransportConnectStatus.ServerKeyMismatch;
+        }
+        catch (Exception ex) when (ServerKeyMismatch.CameAfterProof(ex) && !ct.IsCancellationRequested)
+        {
+            return TransportConnectStatus.ProvedUnanswered;
         }
 
         return hello.Status switch

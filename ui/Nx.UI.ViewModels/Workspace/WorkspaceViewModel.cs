@@ -276,10 +276,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync);
         _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener);
         _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
+        _loc.LocaleChanged += this.OnServerKeyLocaleChanged;
         _connection = new WorkspaceConnection(
             _session,
             _dispatcher,
-            reconnecting => this.IsReconnecting = reconnecting,
+            state =>
+            {
+                this.IsReconnecting = state == WorkspaceConnectionState.Reconnecting;
+                this.IsServerKeyChanged = state == WorkspaceConnectionState.ServerKeyChanged;
+            },
             () =>
             {
                 _roomList.Abandon();
@@ -435,6 +440,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _customerAccessEvents.Dispose();
         _sections.Dispose();
         _refresher.Dispose();
+        _loc.LocaleChanged -= this.OnServerKeyLocaleChanged;
         this.Room.Presence.Dispose();
         this.Room.ReplyWindow.Dispose();
         _muteCoordinator.Dispose();
@@ -519,6 +525,20 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>True exactly while the session is restoring or re-establishing its connection.</summary>
     [ObservableProperty]
     public partial bool IsReconnecting { get; set; }
+
+    /// <summary>True while the server has not proved its pinned identity, so the app does not connect to it.</summary>
+    [ObservableProperty]
+    public partial bool IsServerKeyChanged { get; set; }
+
+    /// <summary>What to tell the member while <see cref="IsServerKeyChanged"/>: the server's name and whom to contact.</summary>
+    public string ServerKeyChangedMessage
+        => _loc.Format("ErrorHostKeyChangedMessageFormat", ServerName(_session.Account.Server.HostKey));
+
+    // The default port is not part of the name a member knows the server by.
+    private static string ServerName(string hostKey)
+        => hostKey.EndsWith(":443", StringComparison.Ordinal) ? hostKey[..^4] : hostKey;
+
+    private void OnServerKeyLocaleChanged() => this.OnPropertyChanged(nameof(this.ServerKeyChangedMessage));
 
     /// <summary>Pending incoming friend requests + group invitations count for the left rail badge.</summary>
     [ObservableProperty]

@@ -39,6 +39,7 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
             SessionState.Reconnecting => WorkspaceConnectionState.Reconnecting,
             SessionState.SignedOut => WorkspaceConnectionState.SignedOut,
             SessionState.Connected => WorkspaceConnectionState.Connected,
+            SessionState.ServerKeyChanged => WorkspaceConnectionState.ServerKeyChanged,
             _ => WorkspaceConnectionState.Connected,
         };
 
