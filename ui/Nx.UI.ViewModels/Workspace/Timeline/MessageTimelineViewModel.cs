@@ -19,6 +19,7 @@ using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
+using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -124,7 +125,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
             onBulkDownloadSaved: _attachments.TellSaved);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
-        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq))
+        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq, messageId) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq, messageId))
         {
             BeginJump = this.BeginJump,
             WatchJump = this.WatchJump,
@@ -153,9 +154,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _dispatcher);
         this.PhotoViewer = _photoViewer.Viewer;
         this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
-            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate);
+            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate, this.RemoveRecalledFromSearches);
         _operations = new MessageOperations(_session, _cache, _room, _loc, _time, actionBanner, clipboardTextWriter, _photoViewer, this.SharedMedia, this.Intake, this.RebuildTimeline,
-            () => this.ListInvalidated?.Invoke());
+            () => this.ListInvalidated?.Invoke(), this.RemoveFromSearches);
         _rowActions = new MessageRowActions(this, _operations, _attachments, _forwarder, onOpenMemberProfile);
         room.TimelineInvalidated += this.RebuildTimeline;
         room.RestrictedRoomShown += this.EndEditOfRoom;
@@ -169,6 +170,26 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     /// <summary>Raised after messages of a room ended, for what is open outside the timeline.</summary>
     internal event Action<Guid, IReadOnlySet<Guid>>? MessagesEnded;
+
+    /// <summary>Raised when messages left the member's view other than by ending, for what is open outside the timeline.</summary>
+    internal event Action<MessageRemoval>? MessagesRemoved;
+
+    // The one way a recall, a hide, a cleared history or a lost room reaches the search results.
+    internal void RemoveFromSearches(MessageRemoval removal)
+    {
+        this.InChatSearch.Remove(removal);
+        this.MessagesRemoved?.Invoke(removal);
+    }
+
+    // A recall the client learns by loading rows: the catch-up after a reconnect, a room opened, a page of history.
+    private void RemoveRecalledFromSearches(Guid roomId, IReadOnlyList<ChatMessageItem> rows)
+    {
+        HashSet<Guid> recalled = [.. rows.Where(static m => m.IsRecalled).Select(static m => m.MessageId)];
+        if (recalled.Count > 0)
+        {
+            this.RemoveFromSearches(new MessageRemoval(roomId, recalled));
+        }
+    }
 
     private DateTimeOffset? NextEnd()
     {
@@ -335,6 +356,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
+        this.RemoveRecalledFromSearches(room.RoomId, messages);
         bool isSameRoom = _entriesRoomId == room.RoomId;
         IReadOnlyList<ChatMessageItem> seen = _room.Presence.ApplySeen(room, messages);
         this.MessageDetails.Follow(seen);
@@ -495,7 +517,12 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _forwarder.Refresh();
     }
 
-    internal void PhotoViewerPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page) => _photoViewer.PageLoaded(roomId, page);
+    // The first load of a room after it was opened. A recall the catch-up brought need not be among its newest rows.
+    internal void RoomPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page)
+    {
+        _photoViewer.PageLoaded(roomId, page);
+        this.RemoveRecalledFromSearches(roomId, _session.SyncedChanges(roomId) ?? []);
+    }
 
     internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);
 
@@ -511,7 +538,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         try
         {
             IReadOnlyList<ChatMessageItem> ended = _cache.TakeEnded();
-            this.InChatSearch.Remove(ended.Select(static m => m.MessageId).ToHashSet());
+            this.InChatSearch.Remove(new MessageRemoval(Guid.Empty, ended.Select(static m => m.MessageId).ToHashSet()));
             foreach (IGrouping<Guid, ChatMessageItem> room in ended.GroupBy(static m => m.RoomId))
             {
                 this.ShowEnded(room.Key, [.. room]);
@@ -565,6 +592,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
 
         this.MessageDetails.CloseIfHidden(roomId, upToSeq, gone);
+        this.RemoveFromSearches(new MessageRemoval(roomId, gone, upToSeq));
         bool removed = false;
         foreach (Guid messageId in gone)
         {

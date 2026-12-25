@@ -102,7 +102,7 @@ public sealed class RoomInChatSearchFilterTests
                     Title = "Team",
                 },
             };
-            MessageJumpCoordinator jump = new(context, _ => Task.CompletedTask, _ => true, (_, _) => Task.FromResult(false));
+            MessageJumpCoordinator jump = new(context, _ => Task.CompletedTask, _ => true, (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
             FakeTimeProvider time = new(s_now);
             time.SetLocalTimeZone(s_zone);
             this.Vm = new RoomInChatSearchViewModel(session, new LocalizationService(), time, context, jump, () => this.Members);

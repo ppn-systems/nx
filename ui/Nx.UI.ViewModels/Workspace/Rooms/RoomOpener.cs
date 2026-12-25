@@ -167,7 +167,7 @@ internal sealed class RoomOpener : IDisposable
                 if (!loadFailed)
                 {
                     brought = page;
-                    _timeline.PhotoViewerPageLoaded(roomId, page);
+                    _timeline.RoomPageLoaded(roomId, page);
                 }
             }
             finally

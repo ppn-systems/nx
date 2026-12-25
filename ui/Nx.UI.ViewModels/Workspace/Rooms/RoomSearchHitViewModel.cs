@@ -52,9 +52,6 @@ public sealed partial class RoomSearchHitViewModel
     /// <summary>Formatted message timestamp.</summary>
     public string TimestampText { get; }
 
-    /// <summary>Creation time of the matched message; the keyset cursor of the next page.</summary>
-    public DateTimeOffset CreatedAtUtc { get; init; }
-
     /// <summary>When the matched message ends; <see langword="null"/> when never.</summary>
     public DateTimeOffset? ExpiresAtUtc { get; init; }
 

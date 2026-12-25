@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -60,14 +61,24 @@ internal sealed class RoomList : IRoomMuteStore
 
     private ConversationRoomItem Named(ConversationRoomItem room) => this.Name?.Invoke(room) ?? room;
 
+    /// <summary>Raised for each room that left the list: removed, or missing from the list that replaced it.</summary>
+    public event Action<Guid>? Gone;
+
     public void Replace(IReadOnlyList<ConversationRoomItem> rooms)
     {
         if (!ReferenceEquals(rooms, _rooms))
         {
+            HashSet<Guid> gone = [.. _rooms.Select(static r => r.RoomId)];
             _rooms.Clear();
             for (int i = 0; i < rooms.Count; i++)
             {
                 _rooms.Add(this.Named(rooms[i]));
+                _ = gone.Remove(rooms[i].RoomId);
+            }
+
+            foreach (Guid roomId in gone)
+            {
+                this.Gone?.Invoke(roomId);
             }
         }
     }
@@ -546,6 +557,7 @@ internal sealed class RoomList : IRoomMuteStore
 
         _ = _countedByList.Remove(roomId);
         _ = _rooms.RemoveAll(r => r.RoomId == roomId);
+        this.Gone?.Invoke(roomId);
     }
 
     public bool UpdateRoomReadState(Guid roomId, long lastReadSeq, int mentionCount)

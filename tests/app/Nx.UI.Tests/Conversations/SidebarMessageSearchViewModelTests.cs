@@ -46,6 +46,8 @@ public sealed class SidebarMessageSearchViewModelTests
 
         public WorkspaceSection Section { get; set; } = WorkspaceSection.InternalChat;
 
+        public bool RoomOpens { get; set; } = true;
+
         public SidebarMessageSearchViewModel Vm { get; }
 
         public Harness()
@@ -61,11 +63,11 @@ public sealed class SidebarMessageSearchViewModelTests
                 id =>
                 {
                     this.Selected.Add(id);
-                    this.Context.ActiveRoomId = id;
+                    this.Context.ActiveRoomId = this.RoomOpens ? id : this.Context.ActiveRoomId;
                     return Task.CompletedTask;
                 },
                 _ => this.HighlightResult,
-                (_, _) => Task.FromResult(false));
+                (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
             this.Vm = new SidebarMessageSearchViewModel(
                 this.Session,
                 new LocalizationService(),
@@ -322,6 +324,21 @@ public sealed class SidebarMessageSearchViewModelTests
         Assert.True(h.Vm.HasNoResults);
         Assert.False(h.Vm.IsSearching);
         Assert.Empty(h.Vm.Results);
+    }
+
+    [Fact]
+    public async Task Jump_ToARoomThatCouldNotBeOpened_SaysTheJumpFailed()
+    {
+        Harness h = new() { RoomOpens = false, HighlightResult = false };
+        h.Returns("báo cáo", Hit("báo cáo", s_roomB, roomSeq: 7));
+        h.Vm.SetQuery("báo cáo");
+        h.Time.Advance(SidebarMessageSearchViewModel.Debounce);
+        await h.Vm.Settled.ConfigureAwait(true);
+
+        h.Vm.Results[0].JumpCommand.Execute(null);
+        await Task.Yield();
+
+        Assert.Equal(new LocalizationService().ActionFailedNotice, h.Vm.Notice);
     }
 
     [Fact]
