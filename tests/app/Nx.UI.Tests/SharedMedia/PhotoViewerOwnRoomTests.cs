@@ -371,7 +371,7 @@ public sealed class PhotoViewerOwnRoomTests
                 Row(vm, s_first).DeleteForMeCommand.Execute(null);
                 break;
             case "historyCleared":
-                await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
                 break;
             default:
                 scene.Serve();

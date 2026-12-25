@@ -72,6 +72,7 @@ public sealed class DialogKeyboardHeadlessTests
             s => s.Vm.Room.EditRoomProfileModal.SaveCommand),
         Dialog("disappearing", (s, v) => s.Vm.Room.RoomActions.Disappearing.IsOpen = v, s => s.Vm.Room.RoomActions.Disappearing.IsOpen),
         Dialog("mute", (s, v) => s.Vm.Room.MuteModal.IsOpen = v, s => s.Vm.Room.MuteModal.IsOpen),
+        Dialog("danger confirmation", (s, v) => s.Vm.Room.RoomActions.Confirmation.IsOpen = v, s => s.Vm.Room.RoomActions.Confirmation.IsOpen),
         Dialog(
             "profile",
             (s, v) => s.Shell.Profile.IsOpen = v,
@@ -192,7 +193,7 @@ public sealed class DialogKeyboardHeadlessTests
             ];
 
             // A scrim that takes no pointer input, like the drop hint, covers nothing and is no dialog.
-            Assert.Equal(20, scrims.Length);
+            Assert.Equal(21, scrims.Length);
             Assert.All(scrims, border => Assert.True(
                 DialogBehavior.GetIsDialog(border),
                 $"a scrim in {border.FindLogicalAncestorOfType<UserControl>()?.GetType().Name} has no dialog behaviour"));

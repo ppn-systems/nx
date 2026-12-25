@@ -200,7 +200,7 @@
                                                         <Button Command="{Binding OpenGroupCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                                                             <TextBlock Text="{Binding L.ContactsActionOpenGroup}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                         </Button>
-                                                        <Button Command="{Binding LeaveGroupCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
+                                                        <Button Command="{Binding LeaveGroupCommand}" IsVisible="{Binding CanLeave}" Click="OnLeaveGroupClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent">
                                                             <TextBlock Text="{Binding L.ContactsActionLeaveGroup}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
                                                         </Button>
                                                     </StackPanel>
