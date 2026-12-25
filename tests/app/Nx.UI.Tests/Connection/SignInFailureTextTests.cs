@@ -123,7 +123,7 @@ public sealed class SignInFailureTextTests : IDisposable
         ISessionTokenVault vault = Substitute.For<ISessionTokenVault>();
         _ = vault.GetOrCreateDeviceIdAsync(Arg.Any<CancellationToken>()).Returns<Guid>(_ => throw new IOException("locked"));
 
-        await this.AssertShowsAsync("ErrorSignInFailedMessage", vault).ConfigureAwait(true);
+        await this.AssertShowsAsync("ErrorDeviceStorageMessage", vault).ConfigureAwait(true);
     }
 
     [Fact]
@@ -143,6 +143,8 @@ public sealed class SignInFailureTextTests : IDisposable
     [InlineData("ErrorSignInServerBusyMessage")]
     [InlineData("ErrorSignInUpdateRequiredMessage")]
     [InlineData("ErrorSignInFailedMessage")]
+    [InlineData("ErrorDeviceStorageMessage")]
+    [InlineData("ErrorDeviceStorageTitle")]
     public void NewText_ExistsInBothLanguages(string key)
     {
         string vietnamese = _loc.Get(key);

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
@@ -22,8 +23,19 @@ public sealed partial class SqliteLocalWorkspaceStore
         return _queue.RunAsync<IReadOnlyList<ConversationRoomItem>>(async workerCt =>
         {
             // A message can have expired since the last write: it leaves the disk now, not only the answer.
-            await this.ScrubExpiredRoomsAsync(workerCt).ConfigureAwait(false);
-            return await this.ReadRoomsAsync(workerCt).ConfigureAwait(false);
+            try
+            {
+                await this.ScrubExpiredRoomsAsync(workerCt).ConfigureAwait(false);
+            }
+            catch (SqliteException ex)
+            {
+                // The disk does not take it (it is full): the rooms are still read, without the ended preview.
+                this.NoteDamage(ex);
+            }
+
+            List<ConversationRoomItem> rooms = await this.ReadRoomsAsync(workerCt).ConfigureAwait(false);
+            DateTimeOffset now = _time.GetUtcNow();
+            return [.. rooms.Select(r => StoredRoomPreview.Applies(r) && r.LastMessageExpiresAtUtc <= now ? _preview.Sanitize(r, null, now) : r)];
         }, ct);
     }
 

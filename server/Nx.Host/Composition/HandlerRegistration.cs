@@ -65,6 +65,11 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new PrivacyNoticeHandlers(privacyNoticeService, registry));
         }
 
+        if (services.LocalDataKeyShares is { } localDataKeyShareService)
+        {
+            _ = builder.MapHandlers(() => new LocalDataKeyShareHandlers(localDataKeyShareService, registry));
+        }
+
         if (services.DataSubjects is { } dataSubjectService)
         {
             _ = builder.MapHandlers(() => new DataSubjectHandlers(dataSubjectService, registry));

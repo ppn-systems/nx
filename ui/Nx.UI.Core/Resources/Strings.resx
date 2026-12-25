@@ -234,6 +234,12 @@
   <data name="ErrorNetworkDefaultMessage" xml:space="preserve">
     <value>Không thể kết nối đến máy chủ đã nhập. Vui lòng kiểm tra lại tên máy chủ hoặc kết nối mạng của bạn.</value>
   </data>
+  <data name="ErrorDeviceStorageTitle" xml:space="preserve">
+    <value>Chưa đọc được dữ liệu trên thiết bị</value>
+  </data>
+  <data name="ErrorDeviceStorageMessage" xml:space="preserve">
+    <value>Thiết bị chưa cho ứng dụng đọc dữ liệu đã lưu. Hãy mở khóa thiết bị rồi thử lại. Dữ liệu của bạn vẫn còn nguyên.</value>
+  </data>
   <data name="ErrorSignInTitle" xml:space="preserve">
     <value>Đăng nhập thất bại</value>
   </data>
@@ -805,31 +811,16 @@
     <value>Ảnh, video và tệp tin</value>
   </data>
   <data name="SettingsStorageMediaDesc" xml:space="preserve">
-    <value>Ảnh, video và tài liệu đã tải về trên máy tính này</value>
-  </data>
-  <data name="SettingsStorageCacheTitle" xml:space="preserve">
-    <value>Bộ nhớ đệm</value>
-  </data>
-  <data name="SettingsStorageCacheDesc" xml:space="preserve">
-    <value>Dữ liệu tạm giúp tăng tốc ứng dụng, có thể xóa để giải phóng dung lượng</value>
+    <value>Ảnh, video và tài liệu đã tải về của mọi tài khoản trên thiết bị này; xóa được, khi cần sẽ tải lại</value>
   </data>
   <data name="SettingsStorageClearCacheTooltip" xml:space="preserve">
-    <value>Xóa bộ nhớ đệm</value>
+    <value>Xóa tệp đã tải về của mọi tài khoản</value>
   </data>
   <data name="SettingsStorageSystemTitle" xml:space="preserve">
     <value>Dữ liệu hệ thống</value>
   </data>
   <data name="SettingsStorageSystemDesc" xml:space="preserve">
-    <value>Tin nhắn văn bản và thiết lập cần thiết cho ứng dụng</value>
-  </data>
-  <data name="SettingsStorageOtherSection" xml:space="preserve">
-    <value>Dữ liệu khác</value>
-  </data>
-  <data name="SettingsStorageOtherAccountsTitle" xml:space="preserve">
-    <value>Tài khoản khác</value>
-  </data>
-  <data name="SettingsStorageOtherAccountsDesc" xml:space="preserve">
-    <value>Dữ liệu của các tài khoản khác đã đăng nhập trên thiết bị này</value>
+    <value>Tin nhắn, thiết lập, ảnh chụp màn hình và dữ liệu khác của ứng dụng</value>
   </data>
   <data name="SettingsStorageUpdatedFormat" xml:space="preserve">
     <value>Cập nhật lần cuối lúc {0}.</value>

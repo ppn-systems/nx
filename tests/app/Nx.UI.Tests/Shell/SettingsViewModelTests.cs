@@ -76,7 +76,6 @@ public sealed class SettingsViewModelTests
                 new InMemoryUserPreferencesStore(),
                 new SimulatedStorageUsageService(time),
                 time,
-                static () => 0,
                 static () => Task.CompletedTask,
                 new InMemoryStartupRegistrationService());
             int raised = 0;
@@ -105,15 +104,15 @@ public sealed class SettingsViewModelTests
         {
             await shell.Settings.LoadAsync().ConfigureAwait(true);
 
-            // 1. Open Storage section and verify Clear Cache zeroes CacheBytes.
+            // 1. Open Storage section and verify Clear Cache zeroes the media figure.
             shell.OpenSettingsSectionCommand.Execute(SettingsSection.Storage);
             Assert.True(shell.Settings.IsOpen);
             Assert.True(shell.Settings.IsStorageSection);
-            Assert.True(shell.Settings.Storage.HasClearableCache);
+            Assert.True(shell.Settings.Storage.HasClearableMedia);
 
             await shell.Settings.Storage.ClearCacheCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.False(shell.Settings.Storage.HasClearableCache);
-            Assert.Equal("0 B", shell.Settings.Storage.CacheSizeFormatted);
+            Assert.False(shell.Settings.Storage.HasClearableMedia);
+            Assert.Equal("0 B", shell.Settings.Storage.MediaSizeFormatted);
 
             // 2. Switch Theme via Settings cards -> propagates to AppShellViewModel.ThemePreference.
             shell.Settings.SelectLightThemeCommand.Execute(null);

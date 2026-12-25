@@ -91,6 +91,12 @@ internal sealed class FakeSessionTransport : ISessionTransport
 
     public bool SignOutThrows { get; set; }
 
+    /// <summary>A sign-out that is never answered, and ends only when its token is cancelled.</summary>
+    public bool SignOutWaitsForItsToken { get; set; }
+
+    /// <summary>Whether a sign-out was asked for with a token that was already cancelled.</summary>
+    public bool SignOutStartedCancelled { get; private set; }
+
     public int ConnectCalls => Volatile.Read(ref _connectCalls);
 
     public int SignInCalls => Volatile.Read(ref _signInCalls);
@@ -185,7 +191,13 @@ internal sealed class FakeSessionTransport : ISessionTransport
     public Task<OpStatus> SignOutAsync(CancellationToken ct = default)
     {
         this.Log.Enqueue("signout");
+        this.SignOutStartedCancelled |= ct.IsCancellationRequested;
         _ = Interlocked.Increment(ref _signOutCalls);
+        if (this.SignOutWaitsForItsToken)
+        {
+            return Task.Delay(Timeout.InfiniteTimeSpan, ct).ContinueWith(static _ => OpStatus.Ok, ct, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+
         if (this.SignOutThrows)
         {
             return Task.FromException<OpStatus>(new IOException("signout"));

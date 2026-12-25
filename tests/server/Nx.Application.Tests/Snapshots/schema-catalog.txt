@@ -93,6 +93,10 @@ column | friendship.created_at timestamp with time zone notnull=true gen= ident=
 column | friendship.member_high_id uuid notnull=true gen= ident= default= collation=-
 column | friendship.member_low_id uuid notnull=true gen= ident= default= collation=-
 column | friendship.organization_id uuid notnull=true gen= ident= default= collation=-
+column | local_data_key_share.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | local_data_key_share.key_share bytea notnull=true gen= ident= default= collation=-
+column | local_data_key_share.member_id uuid notnull=true gen= ident= default= collation=-
+column | local_data_key_share.organization_id uuid notnull=true gen= ident= default= collation=-
 column | member.allow_stranger_messages boolean notnull=true gen= ident= default=true collation=-
 column | member.avatar_object_id uuid notnull=false gen= ident= default= collation=-
 column | member.bio_description text notnull=true gen= ident= default=''::text collation="default"
@@ -640,6 +644,9 @@ constraint | friendship ck_friendship_canonical CHECK ((member_low_id < member_h
 constraint | friendship friendship_organization_id_member_high_id_fkey FOREIGN KEY (organization_id, member_high_id) REFERENCES member(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | friendship friendship_organization_id_member_low_id_fkey FOREIGN KEY (organization_id, member_low_id) REFERENCES member(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | friendship friendship_pkey PRIMARY KEY (organization_id, member_low_id, member_high_id) deferrable=false validated=true
+constraint | local_data_key_share local_data_key_share_key_share_check CHECK ((octet_length(key_share) = 32)) deferrable=false validated=true
+constraint | local_data_key_share local_data_key_share_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | local_data_key_share local_data_key_share_pkey PRIMARY KEY (organization_id, member_id) deferrable=false validated=true
 constraint | member member_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
 constraint | member member_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | member_privacy_ack member_privacy_ack_notice_version_check CHECK ((notice_version > 0)) deferrable=false validated=true
@@ -993,6 +1000,17 @@ grant-table | friendship nx_app DELETE grantable=false
 grant-table | friendship nx_app INSERT grantable=false
 grant-table | friendship nx_app SELECT grantable=false
 grant-table | friendship nx_app UPDATE grantable=false
+grant-table | local_data_key_share <owner> DELETE grantable=false
+grant-table | local_data_key_share <owner> INSERT grantable=false
+grant-table | local_data_key_share <owner> MAINTAIN grantable=false
+grant-table | local_data_key_share <owner> REFERENCES grantable=false
+grant-table | local_data_key_share <owner> SELECT grantable=false
+grant-table | local_data_key_share <owner> TRIGGER grantable=false
+grant-table | local_data_key_share <owner> TRUNCATE grantable=false
+grant-table | local_data_key_share <owner> UPDATE grantable=false
+grant-table | local_data_key_share nx_app DELETE grantable=false
+grant-table | local_data_key_share nx_app INSERT grantable=false
+grant-table | local_data_key_share nx_app SELECT grantable=false
 grant-table | member <owner> DELETE grantable=false
 grant-table | member <owner> INSERT grantable=false
 grant-table | member <owner> MAINTAIN grantable=false
@@ -1648,6 +1666,7 @@ index | CREATE UNIQUE INDEX device_session_pkey ON public.device_session USING b
 index | CREATE UNIQUE INDEX device_session_token_lookup_pkey ON public.device_session_token_lookup USING btree (token_hash)
 index | CREATE UNIQUE INDEX friend_request_pkey ON public.friend_request USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX friendship_pkey ON public.friendship USING btree (organization_id, member_low_id, member_high_id)
+index | CREATE UNIQUE INDEX local_data_key_share_pkey ON public.local_data_key_share USING btree (organization_id, member_id)
 index | CREATE UNIQUE INDEX member_pkey ON public.member USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX member_privacy_ack_pkey ON public.member_privacy_ack USING btree (organization_id, member_id, notice_version)
 index | CREATE UNIQUE INDEX member_role_pkey ON public.member_role USING btree (organization_id, member_id, role_id)
@@ -1732,6 +1751,7 @@ policy | data_subject_request nx_data_subject_request_organization_isolation per
 policy | device_session nx_device_session_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | friend_request nx_friend_request_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | friendship nx_friendship_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | local_data_key_share nx_local_data_key_share_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | member nx_member_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | member_privacy_ack nx_member_privacy_ack_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | member_role nx_member_role_organization_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1788,6 +1808,7 @@ table | device_session kind=r rls=true force=true opts= owner=<owner>
 table | device_session_token_lookup kind=r rls=false force=false opts= owner=<owner>
 table | friend_request kind=r rls=true force=true opts= owner=<owner>
 table | friendship kind=r rls=true force=true opts= owner=<owner>
+table | local_data_key_share kind=r rls=true force=true opts= owner=<owner>
 table | member kind=r rls=true force=true opts= owner=<owner>
 table | member_privacy_ack kind=r rls=true force=true opts= owner=<owner>
 table | member_role kind=r rls=true force=true opts= owner=<owner>

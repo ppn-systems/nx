@@ -20,7 +20,7 @@ using Nx.Domain.Identity;
 
 namespace Nx.Server.TestDoubles;
 
-public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader, IPrivacyNoticeStore, IIdentityAuditWriter
+public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader, IPrivacyNoticeStore, IIdentityAuditWriter, ILocalDataKeyShareStore
 {
     private readonly Lock _gate = new();
     private long _nextRoleRevision = 1;
@@ -34,6 +34,39 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
     private readonly Dictionary<(OrganizationId Organization, DeviceSessionId Session), byte[]?[]> _retiredSlots = new();
     private readonly List<AuditLogEntry> _audits = [];
     private readonly Dictionary<(OrganizationId Organization, MemberId Member, int Version), DateTimeOffset> _privacyAcks = new();
+    private readonly Dictionary<(OrganizationId Organization, MemberId Member), byte[]> _localDataKeyShares = new();
+
+    public Task<byte[]?> GetOrCreateAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DeviceSessionId sessionId,
+        byte[] candidate,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        lock (_gate)
+        {
+            if (_organizations.GetValueOrDefault(organizationId)?.Status != OrganizationStatus.Active
+                || !_members.TryGetValue((organizationId, memberId), out MemberRecord? member)
+                || member.Status != MemberStatus.Active
+                || member.MustChangePassword
+                || !_sessions.TryGetValue((organizationId, sessionId), out DeviceSessionRecord? session)
+                || session.MemberId != memberId
+                || !IsLive(session, nowUtc))
+            {
+                return Task.FromResult<byte[]?>(null);
+            }
+
+            if (!_localDataKeyShares.TryGetValue((organizationId, memberId), out byte[]? share))
+            {
+                share = [.. candidate];
+                _localDataKeyShares.Add((organizationId, memberId), share);
+            }
+
+            return Task.FromResult<byte[]?>([.. share]);
+        }
+    }
 
     public Task<OrganizationRecord?> GetOrganizationAsync(OrganizationId organizationId, CancellationToken ct = default)
     {

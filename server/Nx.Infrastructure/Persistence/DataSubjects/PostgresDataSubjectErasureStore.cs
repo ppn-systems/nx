@@ -64,6 +64,8 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             _ = await ExecAsync(db, DataSubjectSql.QueueMemberExportObjects, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.CancelMemberExports, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubMember, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
+            // After the scrub, which holds the member row: a first request that runs now waits and then makes no new value.
+            _ = await ExecAsync(db, DataSubjectSql.DeleteMemberLocalDataKeyShare, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberRoles, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.RevokeMemberSessions, ct, organizationId.Value, memberId.Value, nowUtc, (short)revokeReason).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberSessionTokenLookups, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);

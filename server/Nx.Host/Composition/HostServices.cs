@@ -59,6 +59,9 @@ internal sealed record HostServices
     /// <summary>Gets the privacy notice service.</summary>
     public IPrivacyNoticeService? PrivacyNotices { get; init; }
 
+    /// <summary>Gets the local data key share service.</summary>
+    public ILocalDataKeyShareService? LocalDataKeyShares { get; init; }
+
     /// <summary>Gets the data-subject service.</summary>
     public IDataSubjectService? DataSubjects { get; init; }
 

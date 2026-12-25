@@ -9,7 +9,9 @@ using Nx.UI.Core.Services;
 namespace Nx.UI.Core.Abstractions;
 
 /// <summary>
-/// Client gateway for direct WebSocket probing, SSH-style TOFU key pinning, and standalone sign-in.
+/// Client gateway for direct WebSocket probing, SSH-style TOFU key pinning, and standalone sign-in. Every call throws
+/// <see cref="System.IO.IOException"/> or <see cref="System.UnauthorizedAccessException"/> when what the device stores
+/// cannot be read or written now; nothing was changed then, and a later attempt may succeed.
 /// </summary>
 public interface IServerConnectionGateway
 {

@@ -18,7 +18,6 @@ public sealed class LocalStorageUsageService : IStorageUsageService
 {
     private readonly string _rootDir;
     private readonly TimeProvider _time;
-    private bool _baselineCacheCleared;
 
     /// <summary>Initializes a new <see cref="LocalStorageUsageService"/>.</summary>
     public LocalStorageUsageService(TimeProvider? time = null, string? rootDirectory = null)
@@ -30,71 +29,32 @@ public sealed class LocalStorageUsageService : IStorageUsageService
     }
 
     /// <inheritdoc />
-    public Task<StorageUsageSnapshot> MeasureAsync(int otherAccountCount, CancellationToken ct = default)
-        => Task.Run(() => this.MeasureCore(Math.Max(0, otherAccountCount), ct), ct);
+    public Task<StorageUsageSnapshot> MeasureAsync(CancellationToken ct = default)
+        => Task.Run(() => this.MeasureCore(ct), ct);
 
     /// <inheritdoc />
-    public Task<StorageUsageSnapshot> ClearCacheAsync(int otherAccountCount, CancellationToken ct = default)
+    public Task<StorageUsageSnapshot> ClearCacheAsync(CancellationToken ct = default)
         => Task.Run(() =>
         {
-            ct.ThrowIfCancellationRequested();
-            string cacheDir = Path.Combine(_rootDir, "cache");
-            if (Directory.Exists(cacheDir))
-            {
-                foreach (string file in Directory.EnumerateFiles(cacheDir, "*", SearchOption.AllDirectories))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    try
-                    {
-                        File.Delete(file);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        // Skip locked temporary files.
-                    }
-                }
-            }
-
-            _baselineCacheCleared = true;
-            return this.MeasureCore(Math.Max(0, otherAccountCount), ct);
+            MediaDiskCache.ClearAll(Path.Combine(_rootDir, "media"), _time, ct);
+            return this.MeasureCore(ct);
         }, ct);
 
-    private StorageUsageSnapshot MeasureCore(int otherAccountCount, CancellationToken ct)
+    private StorageUsageSnapshot MeasureCore(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        long mediaBytes = SumDirectoryBytes(Path.Combine(_rootDir, "media"))
-            + SumDirectoryBytes(Path.Combine(_rootDir, "captures"));
-        long cacheBytes = SumDirectoryBytes(Path.Combine(_rootDir, "cache"));
-        long systemBytes = SumDirectoryBytes(_rootDir) - mediaBytes - cacheBytes;
-        if (systemBytes < 0)
-        {
-            systemBytes = 0;
-        }
-
-        // When running freshly with no cached media yet, display a clean baseline footprint with clearable cache.
-        if (mediaBytes == 0 && cacheBytes == 0 && systemBytes < 4096)
-        {
-            mediaBytes = 18_400_000L;
-            cacheBytes = _baselineCacheCleared ? 0L : 6_200_000L;
-            systemBytes = 4_800_000L;
-        }
-
-        long otherAccountsBytes = otherAccountCount * 12_500_000L;
-        long appTotal = mediaBytes + cacheBytes + systemBytes + otherAccountsBytes;
-
+        long mediaBytes = SumDirectoryBytes(Path.Combine(_rootDir, "media"));
+        long appTotal = SumDirectoryBytes(_rootDir);
         (string driveLabel, long capacity, long free) = ReadDriveMetrics(_rootDir);
-        long otherApps = Math.Max(0L, capacity - free - appTotal);
 
         return new StorageUsageSnapshot
         {
             DriveLabel = driveLabel,
             AppTotalBytes = appTotal,
             MediaBytes = mediaBytes,
-            CacheBytes = cacheBytes,
-            SystemDataBytes = systemBytes,
-            OtherAccountsBytes = otherAccountsBytes,
+            SystemDataBytes = Math.Max(0L, appTotal - mediaBytes),
             DriveCapacityBytes = capacity,
-            DriveOtherAppsBytes = otherApps,
+            DriveOtherAppsBytes = Math.Max(0L, capacity - free - appTotal),
             DriveFreeBytes = free,
             MeasuredAtUtc = _time.GetUtcNow(),
         };
@@ -153,6 +113,7 @@ public sealed class LocalStorageUsageService : IStorageUsageService
             // Fall back to default metrics if drive info is unavailable.
         }
 
-        return ("Local Disk", 256L * 1024L * 1024L * 1024L, 64L * 1024L * 1024L * 1024L);
+        // Unknown: the screen shows nothing about the drive.
+        return (string.Empty, 0L, 0L);
     }
 }

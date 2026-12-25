@@ -63,13 +63,13 @@ public sealed class KeptMessageStoreTests
         await AssertStoreAsync(store, second).ConfigureAwait(true);
     }
 
-    // "Clear cache" empties the cache directory only. Unsent messages are the member's work and live in the database.
+    // "Clear" empties the media cache only. Unsent messages are the member's work and live in the database.
     [Fact]
     public void TheDatabase_IsNotWhereClearCacheDeletes()
     {
-        string cache = Path.Combine(ClientStoragePaths.AppDataRootDirectory, "cache") + Path.DirectorySeparatorChar;
+        string media = ClientStoragePaths.MediaDirectory + Path.DirectorySeparatorChar;
 
-        Assert.DoesNotContain(cache, ClientStoragePaths.GetWorkspaceDatabasePath("0123456789abcdef"), StringComparison.Ordinal);
+        Assert.DoesNotContain(media, ClientStoragePaths.GetWorkspaceDatabasePath("0123456789abcdef"), StringComparison.Ordinal);
     }
 
     private static async Task AssertStoreAsync(ILocalWorkspaceStore store, KeptMessage second)

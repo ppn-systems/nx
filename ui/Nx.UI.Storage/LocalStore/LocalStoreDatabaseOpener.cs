@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -13,7 +12,7 @@ namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>
 /// Opens and keys a workspace database file. Plaintext files are encrypted in place when a key is given;
-/// unreadable files are moved aside, never deleted.
+/// unreadable files are moved aside (the newest one set aside is kept).
 /// </summary>
 internal static class LocalStoreDatabaseOpener
 {
@@ -61,7 +60,7 @@ internal static class LocalStoreDatabaseOpener
         }
     }
 
-    private static async Task<SqliteConnection> OpenRawAsync(string path, byte[]? key, CancellationToken ct)
+    internal static async Task<SqliteConnection> OpenRawAsync(string path, byte[]? key, CancellationToken ct)
     {
         SqliteConnectionStringBuilder builder = new()
         {
@@ -137,7 +136,7 @@ internal static class LocalStoreDatabaseOpener
         }
 
         // Wrong or lost key: keep the bytes for forensics, start fresh (the server is the source of truth).
-        MoveAside(path);
+        LocalStoreRecovery.SetAside(path);
         return await OpenRawAsync(path, key, ct).ConfigureAwait(false);
     }
 
@@ -159,19 +158,6 @@ internal static class LocalStoreDatabaseOpener
         catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteNotADb)
         {
             return false;
-        }
-    }
-
-    private static void MoveAside(string path)
-    {
-        string suffix = ".unreadable-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
-        foreach (string extra in new[] { string.Empty, "-wal", "-shm" })
-        {
-            string source = path + extra;
-            if (File.Exists(source))
-            {
-                File.Move(source, path + suffix + extra, overwrite: true);
-            }
         }
     }
 

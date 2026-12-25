@@ -18,42 +18,37 @@ public sealed class SimulatedStorageUsageService(TimeProvider? time = null) : IS
     private bool _cacheCleared;
 
     /// <inheritdoc />
-    public Task<StorageUsageSnapshot> MeasureAsync(int otherAccountCount, CancellationToken ct = default)
+    public Task<StorageUsageSnapshot> MeasureAsync(CancellationToken ct = default)
     {
         _ = ct;
-        return Task.FromResult(this.BuildSnapshot(Math.Max(0, otherAccountCount)));
+        return Task.FromResult(this.BuildSnapshot());
     }
 
     /// <inheritdoc />
-    public Task<StorageUsageSnapshot> ClearCacheAsync(int otherAccountCount, CancellationToken ct = default)
+    public Task<StorageUsageSnapshot> ClearCacheAsync(CancellationToken ct = default)
     {
         _ = ct;
         _cacheCleared = true;
-        return Task.FromResult(this.BuildSnapshot(Math.Max(0, otherAccountCount)));
+        return Task.FromResult(this.BuildSnapshot());
     }
 
-    private StorageUsageSnapshot BuildSnapshot(int otherAccounts)
+    private StorageUsageSnapshot BuildSnapshot()
     {
-        const long mediaBytes = 742_400_000L;
-        long cacheBytes = _cacheCleared ? 0L : 148_900_000L;
+        long mediaBytes = _cacheCleared ? 0L : 742_400_000L;
         const long systemBytes = 52_428_800L;
-        long otherAccountBytes = otherAccounts * 124_000_000L;
-        long appTotal = mediaBytes + cacheBytes + systemBytes + otherAccountBytes;
+        long appTotal = mediaBytes + systemBytes;
 
         const long capacity = 256L * 1024L * 1024L * 1024L;
         const long free = 68L * 1024L * 1024L * 1024L;
-        long otherApps = Math.Max(0L, capacity - free - appTotal);
 
         return new StorageUsageSnapshot
         {
             DriveLabel = "Local Disk (C:)",
             AppTotalBytes = appTotal,
             MediaBytes = mediaBytes,
-            CacheBytes = cacheBytes,
             SystemDataBytes = systemBytes,
-            OtherAccountsBytes = otherAccountBytes,
             DriveCapacityBytes = capacity,
-            DriveOtherAppsBytes = otherApps,
+            DriveOtherAppsBytes = Math.Max(0L, capacity - free - appTotal),
             DriveFreeBytes = free,
             MeasuredAtUtc = _time.GetUtcNow(),
         };
