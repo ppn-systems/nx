@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Threading;
@@ -23,6 +24,8 @@ namespace Nx.Connector.Zalo.Commands;
 /// <summary>
 /// Runs one friend lookup or friend request command: at most one provider call, never retried. The command result and every log line
 /// carry ids and short codes only; the phone, the provider user id, the greeting and provider text are never copied out.
+/// The commands of one channel account run one after another, so the outcome of a block is on record before the next one
+/// asks whether the account is paused.
 /// </summary>
 internal sealed class ZaloFriendCommandHandler
 {
@@ -33,6 +36,10 @@ internal sealed class ZaloFriendCommandHandler
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly TimeSpan _callTimeout;
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _accountGates = new();
+
+    // Blocks whose row could not be written (the write failed, or the Host had already expired the row): they pause too.
+    private readonly ConcurrentDictionary<Guid, DateTimeOffset> _unrecordedBlocks = new();
 
     public ZaloFriendCommandHandler(
         IChannelFriendRequestStore friends,
@@ -82,8 +89,30 @@ internal sealed class ZaloFriendCommandHandler
         }
     }
 
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever the write raised, the provider call succeeded.")]
     private async Task RunAsync(ConnectorCommandRecord command, FriendCommandMode mode, CancellationToken ct)
+    {
+        if (command.ChannelAccountId is not { } account)
+        {
+            await this.RunAloneAsync(command, mode, ct).ConfigureAwait(false);
+            return;
+        }
+
+        // A stop while waiting cancels here: nothing was asked of Zalo, so the command goes back to pending.
+        SemaphoreSlim gate = _accountGates.GetOrAdd(account, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await this.RunAloneAsync(command, mode, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = gate.Release();
+        }
+    }
+
+    // Reads the clock, the row and the pause only now: all of them may have changed while the command waited.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever the write raised, the provider call succeeded.")]
+    private async Task RunAloneAsync(ConnectorCommandRecord command, FriendCommandMode mode, CancellationToken ct)
     {
         DateTimeOffset now = _time.GetUtcNow();
         if (command.ExpiresAt <= now)
@@ -121,7 +150,7 @@ internal sealed class ZaloFriendCommandHandler
         ChannelFriendBlockStreak streak = await _friends
             .GetBlockStreakAsync(command.OrganizationId, accountId, now - ChannelFriendRequestPolicy.Window, ct)
             .ConfigureAwait(false);
-        if (streak.LastBlockedAt is DateTimeOffset lastBlocked && now < lastBlocked + ChannelFriendRequestPolicy.PauseFor(streak.Count))
+        if (this.IsPaused(accountId, streak, now))
         {
             await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "account_paused").ConfigureAwait(false);
             return;
@@ -240,6 +269,17 @@ internal sealed class ZaloFriendCommandHandler
         await this.FinishAsync(command, ChannelFriendRequestStatus.Found, profile.Uid, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("found", name), ct).ConfigureAwait(false);
     }
 
+    private bool IsPaused(Guid accountId, ChannelFriendBlockStreak streak, DateTimeOffset now)
+    {
+        if (streak.LastBlockedAt is DateTimeOffset lastBlocked && now < lastBlocked + ChannelFriendRequestPolicy.PauseFor(streak.Count))
+        {
+            return true;
+        }
+
+        return _unrecordedBlocks.TryGetValue(accountId, out DateTimeOffset unrecorded)
+            && now < unrecorded + ChannelFriendRequestPolicy.PauseFor(streak.Count + 1);
+    }
+
     private static ChannelFriendRequestKind ExpectedKind(FriendCommandMode mode) => mode switch
     {
         FriendCommandMode.Find => ChannelFriendRequestKind.Lookup,
@@ -282,6 +322,12 @@ internal sealed class ZaloFriendCommandHandler
             return;
         }
 
+        if (failure == ZaloFriendOutcome.Blocked && command.ChannelAccountId is { } blockedAccount)
+        {
+            // Held until the row says so itself (FinishAsync drops it then).
+            _unrecordedBlocks[blockedAccount] = _time.GetUtcNow();
+        }
+
         string code = ZaloFriendErrorMap.ErrorCode(failure);
         ChannelFriendRequestStatus status = failure == ZaloFriendOutcome.Blocked ? ChannelFriendRequestStatus.Blocked : ChannelFriendRequestStatus.Failed;
         await this.FinishAsync(
@@ -321,12 +367,18 @@ internal sealed class ZaloFriendCommandHandler
         FriendCommandResultPayload result,
         CancellationToken stop)
     {
+        bool recorded = false;
         await StopBoundedWrite.RunAsync(
-            async write => _ = await _friends
+            async write => recorded = await _friends
                 .SetOutcomeAsync(command.OrganizationId, command.Id, status, providerUserId, errorCode, _time.GetUtcNow(), write)
                 .ConfigureAwait(false),
             _time,
             stop).ConfigureAwait(false);
+        if (recorded && status == ChannelFriendRequestStatus.Blocked && command.ChannelAccountId is { } accountId)
+        {
+            _ = _unrecordedBlocks.TryRemove(accountId, out _);
+        }
+
         await this.WriteAsync(command, state, result, stop).ConfigureAwait(false);
         _logger.FriendCommandFinished(command.Id, command.Kind, status);
     }

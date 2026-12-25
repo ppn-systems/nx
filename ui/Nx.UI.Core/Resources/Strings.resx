@@ -2532,6 +2532,12 @@
   <data name="FriendRequestExpired" xml:space="preserve">
     <value>Yêu cầu đã hết thời gian chờ. Vui lòng thử lại.</value>
   </data>
+  <data name="FriendRequestSendUnknown" xml:space="preserve">
+    <value>Không rõ lời mời kết bạn đã đến nơi hay chưa. Hãy kiểm tra trong Zalo trước khi gửi lại.</value>
+  </data>
+  <data name="FriendRequestWithdrawUnknown" xml:space="preserve">
+    <value>Không rõ lời mời kết bạn đã được thu hồi hay chưa. Hãy kiểm tra trong Zalo trước khi thu hồi lại.</value>
+  </data>
   <data name="FriendRequestAlreadyFriends" xml:space="preserve">
     <value>Hai bên đã là bạn bè.</value>
   </data>

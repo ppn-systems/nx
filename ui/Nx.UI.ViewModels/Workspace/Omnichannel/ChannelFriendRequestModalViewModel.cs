@@ -277,7 +277,7 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         this.Phase = FriendRequestPhase.Sending;
         try
         {
-            ChannelFriendRequestStart start = await client.SendAsync(_account, lookupId, greeting, ct).ConfigureAwait(true);
+            ChannelFriendRequestStart start = await StartChangeAsync(client.SendAsync(_account, lookupId, greeting, ct)).ConfigureAwait(true);
             if (ct.IsCancellationRequested)
             {
                 return;
@@ -285,7 +285,12 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
 
             if (start.Status != OpStatus.Ok)
             {
-                if (start.Refusal == ChannelFriendRequestRefusal.LookupMissing)
+                if (start is { Status: OpStatus.Fault, Refusal: ChannelFriendRequestRefusal.None })
+                {
+                    // It may have arrived: no Send button stays behind to send it a second time.
+                    this.EndSendWithout(FriendRequestOutcomeText.KeyForChangeStart(start.Status, start.Refusal, withdrawal: false));
+                }
+                else if (start.Refusal == ChannelFriendRequestRefusal.LookupMissing)
                 {
                     this.ApplyStartRefusal(start, FriendRequestPhase.Input);
                     this.ClearFound();
@@ -329,7 +334,7 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         this.SetStatus(string.Empty);
         try
         {
-            ChannelFriendRequestStart start = await client.UndoAsync(item.ChannelAccountId, item.RequestId, ct).ConfigureAwait(true);
+            ChannelFriendRequestStart start = await StartChangeAsync(client.UndoAsync(item.ChannelAccountId, item.RequestId, ct)).ConfigureAwait(true);
             if (ct.IsCancellationRequested)
             {
                 return;
@@ -337,7 +342,7 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
 
             if (start.Status != OpStatus.Ok)
             {
-                this.SetStatus(FriendRequestOutcomeText.KeyForStart(start.Status, start.Refusal));
+                this.SetStatus(FriendRequestOutcomeText.KeyForChangeStart(start.Status, start.Refusal, withdrawal: true));
                 this.MarkUnavailableIfSwitchedOff(start);
                 if (start.Refusal == ChannelFriendRequestRefusal.UndoTargetMissing)
                 {
@@ -360,7 +365,7 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
             }
             else
             {
-                this.SetStatus(PollKey(poll));
+                this.SetStatus(FriendRequestOutcomeText.KeyForChangePoll(poll, withdrawal: true));
             }
         }
         catch (OperationCanceledException)
@@ -480,6 +485,19 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
 
     private void SetStatus(string key) => this.StatusText = key.Length == 0 ? string.Empty : _loc.Get(key);
 
+    // A send or a withdrawal that got no answer may have arrived, like one that faulted.
+    private static async Task<ChannelFriendRequestStart> StartChangeAsync(Task<ChannelFriendRequestStart> call)
+    {
+        try
+        {
+            return await call.ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            return new ChannelFriendRequestStart(OpStatus.Fault, ChannelFriendRequestRefusal.None, Guid.Empty);
+        }
+    }
+
     private static string PollKey(ChannelFriendRequestPoll? poll)
         => poll is null
             ? "FriendRequestExpired"
@@ -548,7 +566,12 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
             return;
         }
 
-        this.SetStatus(PollKey(poll));
+        this.EndSendWithout(FriendRequestOutcomeText.KeyForChangePoll(poll, withdrawal: false));
+    }
+
+    private void EndSendWithout(string key)
+    {
+        this.SetStatus(key);
         this.ClearFound();
         this.GreetingInput = string.Empty;
         this.Phase = FriendRequestPhase.Failed;

@@ -2532,6 +2532,12 @@
   <data name="FriendRequestExpired" xml:space="preserve">
     <value>The request timed out. Please try again.</value>
   </data>
+  <data name="FriendRequestSendUnknown" xml:space="preserve">
+    <value>It is not known whether the friend request arrived. Check in Zalo before sending again.</value>
+  </data>
+  <data name="FriendRequestWithdrawUnknown" xml:space="preserve">
+    <value>It is not known whether the friend request was withdrawn. Check in Zalo before withdrawing again.</value>
+  </data>
   <data name="FriendRequestAlreadyFriends" xml:space="preserve">
     <value>You are already friends.</value>
   </data>

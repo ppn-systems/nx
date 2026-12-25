@@ -595,6 +595,203 @@ public sealed class ZaloFriendCommandTests : IDisposable
         Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(next.Id).Status);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task Processor_CommandsOfOneAccount_AfterABlockedOne_MakeNoCall(int count)
+    {
+        TaskCompletionSource answer = this.HoldSends();
+        ConnectorCommandRecord[] commands = [.. Enumerable.Range(0, count).Select(_ => this.SendCommand())];
+        ZaloCommandProcessor processor = this.Processor(commands);
+
+        await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
+        _ = Assert.Single(_api.ReceivedCalls());
+        answer.SetException(new ZaloApiException("HTTP 429 Too Many Requests", null));
+        await processor.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+        _ = Assert.Single(_api.ReceivedCalls());
+        Assert.Equal(ChannelFriendRequestStatus.Blocked, _friends.Row(commands[0].Id).Status);
+        Assert.All(commands.Skip(1), c => Assert.Equal("account_paused", _friends.Row(c.Id).ErrorCode));
+    }
+
+    [Fact]
+    public async Task Processor_AnotherAccount_DoesNotWait()
+    {
+        TaskCompletionSource answer = this.HoldSends();
+        Guid other = Guid.CreateVersion7();
+        _ = _sessions.GetSession(other).Returns(TestData.Session(TestData.Material()));
+        ConnectorCommandRecord held = this.SendCommand();
+        ConnectorCommandRecord beside = this.SendCommand(account: other);
+        ZaloCommandProcessor processor = this.Processor(held, beside);
+
+        await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
+
+        Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(beside.Id).Status);
+        Assert.Equal(ChannelFriendRequestStatus.Pending, _friends.Row(held.Id).Status);
+        answer.SetResult();
+        await processor.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(held.Id).Status);
+    }
+
+    [Fact]
+    public async Task Processor_CommandThatExpiredWhileWaiting_MakesNoCall()
+    {
+        TaskCompletionSource answer = this.HoldSends();
+        ConnectorCommandRecord held = this.SendCommand();
+        ConnectorCommandRecord waiting = this.SendCommand(expiresAt: _time.GetUtcNow().AddSeconds(10));
+        ZaloCommandProcessor processor = this.Processor(held, waiting);
+
+        await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
+        _time.Advance(TimeSpan.FromSeconds(11));
+        answer.SetResult();
+        await processor.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+        _ = Assert.Single(_api.ReceivedCalls());
+        Assert.Equal("expired", _friends.Row(waiting.Id).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Processor_RowNoLongerPendingAfterWaiting_MakesNoCall()
+    {
+        TaskCompletionSource answer = this.HoldSends();
+        ConnectorCommandRecord held = this.SendCommand();
+        ConnectorCommandRecord waiting = this.SendCommand();
+        ZaloCommandProcessor processor = this.Processor(held, waiting);
+
+        await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
+        _friends.Expire(waiting.Id, _time.GetUtcNow());
+        answer.SetResult();
+        await processor.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+        _ = Assert.Single(_api.ReceivedCalls());
+        Assert.Contains("invalid_request", this.Written().Json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Processor_StopWhileWaiting_ReturnsTheCommandToPending()
+    {
+        TaskCompletionSource answer = this.HoldSends();
+        TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConnectorCommandRecord held = this.SendCommand();
+        ConnectorCommandRecord waiting = this.SendCommand();
+        ZaloCommandProcessor processor = this.Processor(held, waiting);
+        using CancellationTokenSource stop = new();
+        _ = _commands.ReleaseConnectorCommandAsync(_organization, waiting.Id, Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _ = released.TrySetResult();
+                return Task.FromResult(true);
+            });
+
+        await processor.ProcessOrganizationAsync(_organization, stop.Token);
+        await stop.CancelAsync();
+
+        // Given back while the first call is still at Zalo: it does not wait for its turn to learn of the stop.
+        await released.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        answer.SetResult();
+        await processor.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+        _ = Assert.Single(_api.ReceivedCalls());
+        await _commands.Received(1).ReleaseConnectorCommandAsync(_organization, waiting.Id, Arg.Any<CancellationToken>());
+        await _commands.DidNotReceive().ReleaseConnectorCommandAsync(_organization, held.Id, Arg.Any<CancellationToken>());
+        Assert.Equal(ChannelFriendRequestStatus.Pending, _friends.Row(waiting.Id).Status);
+    }
+
+    [Fact]
+    public async Task Command_WhoseOutcomeCannotBeWritten_LeavesTheAccountFree()
+    {
+        _ = _api.SendFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("provider text", 1004));
+        _friends.FailWrites = true;
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _handler.SendAsync(this.SendCommand(), CancellationToken.None));
+
+        _friends.FailWrites = false;
+        ConnectorCommandRecord next = this.SendCommand();
+        await _handler.SendAsync(next, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal("already_friends", _friends.Row(next.Id).ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Block_ThatCouldNotBeRecorded_StillPausesTheAccount_UntilThePauseIsOver(bool writeFails)
+    {
+        ConnectorCommandRecord first = this.SendCommand();
+        _ = _api.SendFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                if (!writeFails)
+                {
+                    // The Host gave up on the row while Zalo was still being asked.
+                    _friends.Expire(first.Id, _time.GetUtcNow());
+                }
+
+                return Task.FromException(new ZaloApiException("HTTP 429 Too Many Requests", null));
+            });
+        _friends.FailWrites = writeFails;
+        Exception? failed = await Record.ExceptionAsync(() => _handler.SendAsync(first, CancellationToken.None));
+        Assert.Equal(writeFails, failed is not null);
+        _friends.FailWrites = false;
+        _api.ClearReceivedCalls();
+
+        ConnectorCommandRecord during = this.SendCommand();
+        await _handler.SendAsync(during, CancellationToken.None);
+        Assert.Equal("account_paused", _friends.Row(during.Id).ErrorCode);
+        Assert.Empty(_api.ReceivedCalls());
+
+        _time.Advance(ChannelFriendRequestPolicy.PauseFor(1));
+        await _handler.SendAsync(this.SendCommand(), CancellationToken.None);
+        _ = Assert.Single(_api.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Block_ThatWasRecorded_PausesNoLongerThanItsRowSays()
+    {
+        _ = _api.SendFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("HTTP 429 Too Many Requests", null));
+        await _handler.SendAsync(this.SendCommand(), CancellationToken.None);
+        _api.ClearReceivedCalls();
+
+        _time.Advance(ChannelFriendRequestPolicy.PauseFor(1));
+        await _handler.SendAsync(this.SendCommand(), CancellationToken.None);
+
+        _ = Assert.Single(_api.ReceivedCalls());
+    }
+
+    // The first send stays at Zalo until the returned source is completed.
+    private TaskCompletionSource HoldSends()
+    {
+        TaskCompletionSource answer = new();
+        int calls = 0;
+        _ = _api.SendFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Interlocked.Increment(ref calls) == 1 ? answer.Task : Task.CompletedTask);
+        return answer;
+    }
+
+    private ConnectorCommandRecord SendCommand(Guid? account = null, DateTimeOffset? expiresAt = null)
+        => this.Command(ConnectorCommandKind.SendFriendRequest, $"{{\"providerUserId\":\"{ProviderUid}\"}}", expiresAt, account: account);
+
+    private ZaloCommandProcessor Processor(params ConnectorCommandRecord[] claimed)
+    {
+        _ = _commands.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(new ConnectorCommandClaim([.. claimed], 0));
+        return new ZaloCommandProcessor(
+            Substitute.For<IChannelAccountStore>(),
+            _commands,
+            Substitute.For<IMessageStateStore>(),
+            Substitute.For<IZaloClientFactory>(),
+            _api,
+            _protector,
+            Substitute.For<IZaloRuntimeController>(),
+            _time,
+            NullLogger.Instance,
+            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            _sessions,
+            null,
+            _friends);
+    }
+
     private (ConnectorCommandRecord Command, Guid SendId) UndoCommand(
         ChannelFriendRequestStatus sendStatus = ChannelFriendRequestStatus.Sent,
         Guid? sendAccount = null,
@@ -652,14 +849,14 @@ public sealed class ZaloFriendCommandTests : IDisposable
         return ((ConnectorCommandState)args[2]!, (string)args[3]!);
     }
 
-    private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json, DateTimeOffset? expiresAt = null, bool seedRow = true)
+    private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json, DateTimeOffset? expiresAt = null, bool seedRow = true, Guid? account = null)
     {
         ConnectorCommandRecord command = new()
         {
             OrganizationId = _organization,
             Id = Guid.CreateVersion7(),
             ChannelKind = ChannelKind.ZaloPersonal,
-            ChannelAccountId = _account,
+            ChannelAccountId = account ?? _account,
             Kind = kind,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = _member,
@@ -671,7 +868,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
             _friends.Seed(
                 _organization,
                 command.Id,
-                _account,
+                account ?? _account,
                 kind == ConnectorCommandKind.FindUserByPhone ? ChannelFriendRequestKind.Lookup : ChannelFriendRequestKind.Send,
                 _member);
         }
@@ -682,6 +879,8 @@ public sealed class ZaloFriendCommandTests : IDisposable
     private sealed class FakeFriendStore : IChannelFriendRequestStore
     {
         private readonly List<ChannelFriendRequestRecord> _rows = [];
+
+        public bool FailWrites { get; set; }
 
         public void Add(ChannelFriendRequestRecord row) => _rows.Add(row);
 
@@ -752,6 +951,11 @@ public sealed class ZaloFriendCommandTests : IDisposable
 
         public Task<bool> SetOutcomeAsync(OrganizationId organizationId, Guid id, ChannelFriendRequestStatus status, string? providerUserId, string? errorCode, DateTimeOffset nowUtc, CancellationToken ct = default)
         {
+            if (this.FailWrites)
+            {
+                throw new InvalidOperationException("The store is down.");
+            }
+
             int index = _rows.FindIndex(r => r.OrganizationId == organizationId && r.Id == id && r.Status == ChannelFriendRequestStatus.Pending);
             if (index < 0)
             {
