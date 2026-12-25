@@ -84,6 +84,7 @@ public sealed class MessageJumpCoordinator
                         else if (roomId == _openingRoom && !_opening.IsCompleted)
                         {
                             // A second click while the room still loads arrives when that load does.
+                            opened = true;
                             await _opening.ConfigureAwait(true);
                         }
 

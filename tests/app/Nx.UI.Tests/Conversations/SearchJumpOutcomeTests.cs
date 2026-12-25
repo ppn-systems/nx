@@ -168,8 +168,10 @@ public sealed class SearchJumpOutcomeTests
         Assert.Equal(string.Empty, search.Notice);
     }
 
-    [SingleThreadFact]
-    public async Task Jump_WhoseRoomWasLeftWhileItOpened_SaysNothing()
+    [SingleThreadTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Jump_WhoseRoomWasLeftWhileItOpened_SaysNothing(int clicks)
     {
         HistoryServerDouble server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
@@ -178,9 +180,18 @@ public sealed class SearchJumpOutcomeTests
         SidebarMessageSearchViewModel search = await SearchElsewhereAsync(server, vm).ConfigureAwait(true);
         int asked = server.Asked.Count;
 
-        Click(search, 7);
+        for (int i = 0; i < clicks; i++)
+        {
+            Click(search, 7);
+        }
+
         await vm.SelectRoomAsync(HistoryServerDouble.Room).ConfigureAwait(true);
         opening.SetResult([Elsewhere(7)]);
+        // The clicks resume through the test's own queue: let it run dry before looking.
+        for (int i = 0; i < 100; i++)
+        {
+            await Task.Yield();
+        }
 
         Assert.Equal(string.Empty, search.Notice);
         Assert.Equal(asked, server.Asked.Count);
