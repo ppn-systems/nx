@@ -32,6 +32,15 @@
                         CornerRadius="12,12,4,12"
                         Padding="13,9">
                     <StackPanel Spacing="5">
+                        <!-- On this side only a row that is not the member's own names its sender. -->
+                        <TextBlock x:Name="SenderNameLine"
+                                   Text="{Binding SenderName}"
+                                   IsVisible="{Binding ShowSenderHeader}"
+                                   TextTrimming="CharacterEllipsis"
+                                   FontSize="12.5"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+
                         <controls:QuoteReplyCardControl IsVisible="{Binding HasQuoteReply}" />
 
                         <controls:RichMessageTextControl Spans="{Binding BodySpans}"
@@ -54,12 +63,14 @@
                         <TextBlock Text="{Binding RecalledText}"
                                    IsVisible="{Binding IsRecalled}"
                                    FontStyle="Italic"
+                                   Classes="italic-line"
                                    FontSize="13.5"
                                    Foreground="{DynamicResource Nx.BubbleMineMuted}" />
 
                         <TextBlock Text="{Binding PlaceholderText}"
                                    IsVisible="{Binding IsPlaceholderBody}"
                                    FontStyle="Italic"
+                                   Classes="italic-line"
                                    FontSize="13.5"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
 

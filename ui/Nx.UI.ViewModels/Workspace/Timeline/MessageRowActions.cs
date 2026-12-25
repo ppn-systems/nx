@@ -80,6 +80,8 @@ internal sealed class MessageRowActions(
 
     public Task OpenSenderProfileAsync(MessageEntryViewModel row) => openMemberProfile?.Invoke(row.Message.SenderId) ?? Task.CompletedTask;
 
+    public void OpenCustomerDetails() => timeline.RequestCustomerDetails();
+
     public void Share(MessageEntryViewModel row) => forwarder.Open(row.Message);
 
     public Task CopyTextAsync(MessageEntryViewModel row) => operations.CopyTextAsync(row.Message.Body);

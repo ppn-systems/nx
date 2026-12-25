@@ -2976,4 +2976,19 @@
   <data name="ConversationListNoChannelAccount" xml:space="preserve">
     <value>No channel account is connected. An administrator connects one in the admin portal.</value>
   </data>
+  <data name="SenderPhoneOrOtherApp" xml:space="preserve">
+    <value>Sent from the phone or another app</value>
+  </data>
+  <data name="ChannelBodyImageNotFetched" xml:space="preserve">
+    <value>Image could not be loaded — see it on the phone</value>
+  </data>
+  <data name="ChannelBodyVideoNotFetched" xml:space="preserve">
+    <value>Video could not be loaded — see it on the phone</value>
+  </data>
+  <data name="ChannelBodyFileNotFetched" xml:space="preserve">
+    <value>File could not be loaded — see it on the phone</value>
+  </data>
+  <data name="ChannelBodyVoiceNotFetched" xml:space="preserve">
+    <value>Voice message could not be loaded — hear it on the phone</value>
+  </data>
 </root>

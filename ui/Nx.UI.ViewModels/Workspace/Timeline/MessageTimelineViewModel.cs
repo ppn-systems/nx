@@ -365,6 +365,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         if (!isSameRoom)
         {
             _rowActions.DropPollVoters();
+            // A picture that did not load is asked for again when a room is opened.
+            _picturesAsked.Clear();
         }
 
         TimelineProjectionContext context = this.CreateProjectionContext(room);
@@ -419,6 +421,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             StarredMessageIds = _cache.StarredMessages,
             RecallAuthority = new RecallAuthority(_omnichannel.Permissions.CanHandle, _omnichannel.Permissions.CanAssign),
             RoomAvatarBytes = room.AvatarBytes ?? _room.ActiveRoomAvatarBytes,
+            MemberPictureIds = this.MemberPictureIds(),
+            PictureOf = this.SenderPicture,
             OpenInviteMembers = () => _room.AddMembersModal.OpenCommand.Execute(null),
             SavedPathOf = messageId => _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null,
             SeenByLabelOf = _room.Presence.SeenByLabel,
@@ -471,6 +475,17 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
+        this.ScheduleRebuild();
+    }
+
+    // Many pictures can arrive together: one pass of the dispatcher shows them all.
+    private void ScheduleRebuild()
+    {
+        if (_disposed || _mediaRebuildPending)
+        {
+            return;
+        }
+
         _mediaRebuildPending = true;
         _dispatcher.Post(() =>
         {
@@ -487,6 +502,44 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             }
         });
     }
+
+    // The sender pictures asked for, so that a rebuild does not ask again while one is on its way.
+    private readonly HashSet<Guid> _picturesAsked = [];
+
+    private byte[]? SenderPicture(Guid objectId)
+    {
+        if (_room.Avatars.TryGet(objectId, out byte[]? bytes))
+        {
+            return bytes;
+        }
+
+        if (_picturesAsked.Add(objectId))
+        {
+            _room.Avatars.Request(objectId, _ => this.ScheduleRebuild());
+        }
+
+        return null;
+    }
+
+    private Dictionary<Guid, Guid> MemberPictureIds()
+    {
+        Dictionary<Guid, Guid> pictures = [];
+        for (int i = 0; i < _cache.ActiveMembers.Count; i++)
+        {
+            ConversationMemberItem member = _cache.ActiveMembers[i];
+            if (member.AvatarObjectId != Guid.Empty)
+            {
+                pictures[member.MemberId] = member.AvatarObjectId;
+            }
+        }
+
+        return pictures;
+    }
+
+    /// <summary>Raised when a click on a customer's avatar asks for the customer's details.</summary>
+    internal event Action? CustomerDetailsRequested;
+
+    internal void RequestCustomerDetails() => this.CustomerDetailsRequested?.Invoke();
 
     // The pictures the member asked for and that are on their way: a second click starts no second download.
     private readonly HashSet<Guid> _previewsLoading = [];

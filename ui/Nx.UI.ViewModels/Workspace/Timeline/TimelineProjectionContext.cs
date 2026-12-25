@@ -45,6 +45,12 @@ internal sealed class TimelineProjectionContext
 
     public required byte[]? RoomAvatarBytes { get; init; }
 
+    /// <summary>The picture object of every member of the open room who has one.</summary>
+    public required IReadOnlyDictionary<Guid, Guid> MemberPictureIds { get; init; }
+
+    /// <summary>The bytes of a picture object, or <see langword="null"/> after asking for one not held yet.</summary>
+    public required Func<Guid, byte[]?> PictureOf { get; init; }
+
     public required Action OpenInviteMembers { get; init; }
 
     public required Func<Guid, string?> SavedPathOf { get; init; }

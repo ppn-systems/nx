@@ -184,6 +184,37 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomColorIndex = room.AvatarColorIndex;
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
         this.GroupParticipants.SetConversation(room.RoomId, room.Section == WorkspaceSection.Omnichannel && room.IsGroup);
+        this.FollowRowIdentity();
+    }
+
+    /// <summary>The picture loader of the workspace.</summary>
+    internal AvatarBytesHydrator Avatars => _avatars;
+
+    // What the rows of a customer conversation were last built with.
+    private (Guid RoomId, string Title, Guid AvatarObjectId) _rowIdentity;
+
+    partial void OnActiveRoomTitleChanged(string value) => this.FollowRowIdentity();
+
+    // The rows of a customer conversation carry its name and picture, so a change of either builds them again.
+    private void FollowRowIdentity()
+    {
+        if (_cache.FindRoom(this.ActiveRoomId) is not { Section: WorkspaceSection.Omnichannel } room)
+        {
+            return;
+        }
+
+        (Guid RoomId, string Title, Guid AvatarObjectId) now = (room.RoomId, room.Title, room.AvatarObjectId);
+        if (now == _rowIdentity)
+        {
+            return;
+        }
+
+        bool isSameRoom = now.RoomId == _rowIdentity.RoomId;
+        _rowIdentity = now;
+        if (isSameRoom)
+        {
+            this.TimelineInvalidated?.Invoke(room);
+        }
     }
 
     /// <summary>Shows the title of <paramref name="room"/> and the initials made from it.</summary>
@@ -430,6 +461,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.RaiseMuteState();
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ReplyWindow.Show(room);
+        this.FollowRowIdentity();
     }
 
     /// <summary>Raises the marker right again after the permissions or the channel accounts changed.</summary>
