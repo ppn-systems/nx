@@ -12,13 +12,15 @@ using Xunit;
 
 namespace Nx.UI.Tests.Platform;
 
-// A second start waits 3 s at most, and both ends of the pipe need the thread pool: beside the parallel tests, which
-// hold its threads, the listener can get none in time. So these run alone.
+// Both ends of the pipe need the thread pool: beside the parallel tests, which hold its threads, they can get none in
+// time. So these run alone, and whoever expects an answer waits far longer than the app does: threads can still be held.
 [CollectionDefinition(nameof(SingleInstanceTests), DisableParallelization = true)]
 [Collection(nameof(SingleInstanceTests))]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "A refused start gives no instance.")]
 public sealed class SingleInstanceTests : IDisposable
 {
+    private static readonly TimeSpan s_answered = TimeSpan.FromSeconds(30);
+
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "nx-single-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
@@ -39,10 +41,10 @@ public sealed class SingleInstanceTests : IDisposable
             int asked = 0;
             first.OnShowRequested(() => Interlocked.Increment(ref asked));
 
-            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? second));
+            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out SingleInstance? second));
             Assert.Null(second);
             Assert.Equal(1, Volatile.Read(ref asked));
-            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out _));
+            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
             Assert.Equal(2, Volatile.Read(ref asked));
         }
 
@@ -60,7 +62,7 @@ public sealed class SingleInstanceTests : IDisposable
         Assert.True(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? first));
         using (first)
         {
-            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out _));
+            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
             int asked = 0;
 
             first!.OnShowRequested(() => asked++);
@@ -87,13 +89,13 @@ public sealed class SingleInstanceTests : IDisposable
         _ = Directory.CreateDirectory(_directory);
         using FileStream held = new(Path.Combine(_directory, "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         string name = SingleInstance.PipeName(Environment.UserName, _directory);
-        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(20));
+        using CancellationTokenSource limit = new(s_answered + s_answered);
         Task listener = DropThenAnswerAsync(Listen(name), name, isRequestReadFirst, limit.Token);
 
-        Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out _));
+        Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
 
         // Without a second request the listener is still waiting for one here.
-        limit.CancelAfter(TimeSpan.FromSeconds(5));
+        limit.CancelAfter(s_answered);
         await listener.ConfigureAwait(true);
     }
 
@@ -122,13 +124,13 @@ public sealed class SingleInstanceTests : IDisposable
             await File.WriteAllBytesAsync(path, []).ConfigureAwait(true);
         }
 
-        Task caller = Task.Run(() => SingleInstance.TryStart(_directory, isShowcase: false, out _));
+        Task caller = Task.Run(() => SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
         await Task.Delay(TimeSpan.FromMilliseconds(500)).ConfigureAwait(true);
         Assert.False(caller.IsCompleted);
 
         notListening.Dispose();
         File.Delete(path);
-        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(5));
+        using CancellationTokenSource limit = new(s_answered);
         await AnswerOneAsync(Listen(name), limit.Token).ConfigureAwait(true);
         await caller.ConfigureAwait(true);
     }
@@ -140,7 +142,7 @@ public sealed class SingleInstanceTests : IDisposable
 
         bool isAnswered = await SingleInstance.AskUntilAnsweredAsync(
             _ => Task.FromResult(++asked > 0),
-            TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            s_answered).ConfigureAwait(true);
 
         Assert.True(isAnswered);
         Assert.Equal(1, asked);
@@ -173,7 +175,7 @@ public sealed class SingleInstanceTests : IDisposable
 
         bool isAnswered = await SingleInstance.AskUntilAnsweredAsync(
             _ => ++asked == 1 ? Task.FromException<bool>(Failure(failure)) : Task.FromResult(true),
-            TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            s_answered).ConfigureAwait(true);
 
         Assert.True(isAnswered);
         Assert.Equal(2, asked);
@@ -221,7 +223,7 @@ public sealed class SingleInstanceTests : IDisposable
 
                 Directory.Delete(socket, recursive: true);
 
-                Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out _));
+                Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
                 Assert.Equal(1, Volatile.Read(ref asked));
             }
         }

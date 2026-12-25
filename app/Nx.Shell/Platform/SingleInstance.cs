@@ -45,6 +45,10 @@ public sealed class SingleInstance : IDisposable
     /// <param name="instance">The lock of this start, to be disposed when the app ends; none for the demo.</param>
     /// <returns><see langword="false"/> after the running app was asked to show itself, or did not answer in time.</returns>
     public static bool TryStart(string directory, bool isShowcase, out SingleInstance? instance)
+        => TryStart(directory, isShowcase, s_answerWait, out instance);
+
+    // The wait for the running app's answer is a parameter so that a test that expects one can outlast a busy machine.
+    internal static bool TryStart(string directory, bool isShowcase, TimeSpan answerWait, out SingleInstance? instance)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
 
@@ -63,7 +67,7 @@ public sealed class SingleInstance : IDisposable
         }
         catch (IOException)
         {
-            _ = AskUntilAnsweredAsync(limit => AskOnceAsync(pipeName, limit), s_answerWait).GetAwaiter().GetResult();
+            _ = AskUntilAnsweredAsync(limit => AskOnceAsync(pipeName, limit), answerWait).GetAwaiter().GetResult();
             return false;
         }
     }
