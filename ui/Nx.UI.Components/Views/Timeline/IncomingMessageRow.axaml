@@ -18,58 +18,27 @@
     <Grid ColumnDefinitions="38,8,*"
           HorizontalAlignment="Left"
           MaxWidth="760">
-        <Button Grid.Column="0"
-                Command="{Binding OpenSenderProfileCommand}"
-                IsVisible="{Binding ShowAvatar}"
-                VerticalAlignment="Bottom"
-                Padding="0"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
-                Background="Transparent">
-            <AutomationProperties.Name>
-                <MultiBinding StringFormat="{}{0}: {1}">
-                    <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.QuickActionViewProfileLabel" />
-                    <Binding Path="SenderName" />
-                </MultiBinding>
-            </AutomationProperties.Name>
-            <Grid>
-                <controls:AvatarBadgeControl Initials="{Binding AvatarInitials}"
-                                             ColorIndex="{Binding AvatarColorIndex}"
-                                             ShowAdminKey="{Binding ShowAdminKeyBadge}"
-                                             AvatarSize="34"
-                                             InitialsFontSize="11.5" />
-                <!-- One decoded picture serves every row that shows it, so scrolling decodes nothing again. -->
-                <Border x:Name="SenderPicture"
-                        Width="34"
-                        Height="34"
-                        ClipToBounds="True"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
-                        IsVisible="{Binding HasAvatarPicture}">
-                    <Image x:Name="SenderPictureImage"
-                           Source="{Binding AvatarBytes, Converter={x:Static parts:SenderPictureConverter.Instance}}"
-                           Stretch="UniformToFill" />
-                </Border>
-                <!-- The picture lies over the badge of the control above, so the key is drawn again. -->
-                <Border Width="14"
-                        Height="14"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Bottom"
-                        Background="{DynamicResource Nx.GroupAdminChip}"
-                        BorderBrush="{DynamicResource Nx.GroupAdminChipBorder}"
-                        BorderThickness="1">
-                    <Border.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="HasAvatarPicture" />
-                            <Binding Path="ShowAdminKeyBadge" />
-                        </MultiBinding>
-                    </Border.IsVisible>
-                    <PathIcon Data="{DynamicResource Nx.Icon.Key}"
-                              Width="9"
-                              Height="9"
-                              Foreground="{DynamicResource Nx.GroupAdminKey}" />
-                </Border>
-            </Grid>
-        </Button>
+        <Panel Grid.Column="0"
+               IsVisible="{Binding ShowAvatar}"
+               VerticalAlignment="Bottom">
+            <Button Command="{Binding OpenSenderProfileCommand}"
+                    IsVisible="{Binding HasSenderProfileAction}"
+                    Padding="0"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                    Background="Transparent">
+                <AutomationProperties.Name>
+                    <MultiBinding StringFormat="{}{0}: {1}">
+                        <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.QuickActionViewProfileLabel" />
+                        <Binding Path="SenderName" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
+                <parts:SenderAvatarView />
+            </Button>
+            <!-- Nothing to open: the same picture, with no tab stop, no pointer and no button. -->
+            <parts:SenderAvatarView IsVisible="{Binding !HasSenderProfileAction}"
+                                    IsHitTestVisible="False"
+                                    AutomationProperties.Name="{Binding SenderName}" />
+        </Panel>
 
         <Border Grid.Column="0"
                 Width="34"

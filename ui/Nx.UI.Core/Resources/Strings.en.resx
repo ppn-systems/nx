@@ -1317,6 +1317,9 @@
   <data name="ForwardSourceGoneNotice" xml:space="preserve">
     <value>Not forwarded: the message was recalled, removed or has expired, or it can no longer be checked. Any note you added was not sent either.</value>
   </data>
+  <data name="ForwardPlaceholderStopped" xml:space="preserve">
+    <value>Not forwarded: this message has nothing that can be sent on.</value>
+  </data>
   <data name="ForwardStoppedNotice" xml:space="preserve">
     <value>Forwarding stopped: the message was recalled, removed or has expired, or it can no longer be checked. Some of the chosen conversations may already have it.</value>
   </data>

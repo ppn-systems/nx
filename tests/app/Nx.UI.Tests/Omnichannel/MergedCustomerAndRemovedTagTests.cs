@@ -97,7 +97,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             Assert.False(h.Info.HasCustomerDetailsLoadFailed);
 
             h.Answer(s_new, stays);
-            await Until(() => h.Info.SaveCustomerInfoCommand.CanExecute(null)).ConfigureAwait(true);
+            await LoadedAsync(h, stays).ConfigureAwait(true);
             Assert.Equal(stays, h.Info.DetailsCustomerHandle);
             Assert.Equal("Lan Anh", h.Info.EditCustomerNameInput);
 
@@ -134,7 +134,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             h.Phones[s_new] = NewPhone;
             h.Answer(s_new, NewPhone);
             await sync.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            await Until(() => h.Info.SaveCustomerInfoCommand.CanExecute(null)).ConfigureAwait(true);
+            await LoadedAsync(h, NewPhone).ConfigureAwait(true);
 
             await h.Info.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal((s_new, "Khách", NewPhone), Assert.Single(h.Saved));
@@ -357,6 +357,11 @@ public sealed class MergedCustomerAndRemovedTagTests
             Assert.Equal((s_new, string.Empty, "Khách"), (stored.ChannelContactId, stored.CustomerHandle, stored.ContactName));
         }
     }
+
+    // The editor can be saved a few statements before the loaded phone is in place. In the client those run on the one UI
+    // thread with no await between them; here they run beside the test, so the input, filled last, is waited for too.
+    private static Task LoadedAsync(Inbox h, string phone)
+        => Until(() => h.Info.SaveCustomerInfoCommand.CanExecute(null) && h.Info.EditCustomerHandleInput == phone);
 
     private static async Task Until(Func<bool> done)
     {

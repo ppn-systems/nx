@@ -381,7 +381,10 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     public bool CanPinMessage => !this.IsRecalled;
 
     /// <summary>True when the Forward/Share button should be shown.</summary>
-    public bool CanShare => !this.IsSharingBlocked && this.Message.Poll is null;
+    public bool CanShare => !this.IsSharingBlocked && this.Message.Poll is null && !(this.IsPlaceholderBody && !MessageForwarder.HasFile(this.Message));
+
+    /// <summary>True when the sender's avatar opens something; otherwise it only shows who wrote.</summary>
+    public bool HasSenderProfileAction => this.OpenSenderProfileCommand is not null;
 
     /// <summary>Starts an inline quote-reply targeting this message.</summary>
     public IRelayCommand ReplyCommand { get; }

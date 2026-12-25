@@ -62,7 +62,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     {
         this.Rooms("cu");
         _ = await _harness.Session.LoadRoomsAsync().ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Rooms(s_long);
 
         IReadOnlyList<ConversationRoomItem> rooms = await _harness.Session.LoadRoomsAsync().ConfigureAwait(true);
@@ -78,7 +78,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         Guid member = Guid.CreateVersion7();
         _ = _harness.Socket.Rooms.ListRoomMembersAsync(s_room, Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, [new RoomMemberSnapshot(member, s_long, RoomMemberRole.Member, Guid.Empty)]));
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
 
         (bool answered, IReadOnlyList<ConversationMemberItem> members) = await _harness.Session.ReloadMembersAsync(s_room).ConfigureAwait(true);
 
@@ -94,7 +94,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         this.Answer(Message(1, 1), Message(2, 2), Message(3, 3), Message(4, 4) with { ReplyToMessageId = Id(3) });
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         await this.StoreQuoteAsync(4, 3).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         ChatMessageSnapshot recalled = Message(2, 2) with { ModSeq = 5, IsRecalled = true, Body = string.Empty };
         this.Answer(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [recalled, Message(5, 6, s_long)])
         {
@@ -120,7 +120,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         Assert.Equal(string.Empty, offline[1].QuoteReply!.Snippet);
         Assert.True(_harness.Session.LastMessageLoadFailed(s_room));
 
-        DiskCap.Free(_store);
+        await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         this.Answer(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [recalled, Message(5, 6, s_long)])
         {
             ClearedUpToSeq = 1,
@@ -140,7 +140,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         this.Answer(Message(201, 201));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [Message(201, 202, s_long)]) { HiddenMessageIds = [Id(100)] });
 
         IReadOnlyList<ChatMessageItem> shown = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
@@ -185,7 +185,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     {
         this.Answer(Message(1, 1), Message(2, 2));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(new SyncRoomOutcome(OpStatus.Ok, s_room, true, [Message(9, 9, s_long)]));
 
         IReadOnlyList<ChatMessageItem> shown = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
@@ -215,13 +215,13 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         await this.ConversationAsync().ConfigureAwait(true);
         this.Page(0, false, 2, Channel(1, 1), Channel(2, 2));
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Page(2, true, 4, Channel(1, 3) with { IsRecalled = true, Body = string.Empty }, Channel(3, 4) with { Body = s_long });
         _ = _harness.Socket.ChannelMessages.SyncConversationAsync(s_talk, 4, Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(_ =>
+            .Returns(async _ =>
             {
                 // Room again: the later page could be written, and must not be.
-                DiskCap.Free(_store);
+                await DiskCap.FreeAsync(_store).ConfigureAwait(false);
                 return new SyncConversationOutcome(OpStatus.Ok, s_talk, false, 5, [Channel(4, 5)]);
             });
 
@@ -247,7 +247,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         await this.ConversationAsync().ConfigureAwait(true);
         this.Page(0, false, 1, Channel(1, 1));
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Page(1, false, 3, Channel(1, 2) with { IsRecalled = true, Body = string.Empty }, Channel(2, 3) with { Body = s_long });
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
         _ = _harness.Socket.ChannelMessages.SyncConversationAsync(s_talk, 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
@@ -265,7 +265,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     {
         this.Answer(Message(1, 1), Message(2, 2));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(Message(3, 3, s_long));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         this.Answer(new SyncRoomOutcome(OpStatus.Ok, s_room, true, [Message(9, 9, s_long)]));
@@ -286,7 +286,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         await this.ConversationAsync().ConfigureAwait(true);
         this.Page(0, false, 1, Channel(1, 1));
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
 
         // Too far behind: the pages run out and the newest one is asked for.
         for (int page = 1; page <= 5; page++)
@@ -310,7 +310,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         await this.ConversationAsync().ConfigureAwait(true);
         this.Page(0, false, 1, Channel(1, 1));
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Page(1, true, 2, Channel(2, 2) with { Body = s_long });
         this.Page(2, false, 3, Channel(1, 3) with { IsRecalled = true, Body = string.Empty });
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
@@ -329,12 +329,12 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     public async Task RowsOnlyOnScreen_GoWhenAnotherDeviceHidesThem(bool roomAgain)
     {
         this.Rooms("cu");
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(Message(1, 1, s_long), Message(2, 2, s_long));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         if (roomAgain)
         {
-            DiskCap.Free(_store);
+            await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         }
 
         _ = _harness.Socket.Messages.SyncRoomAsync(s_room, long.MaxValue, Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
@@ -355,7 +355,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     {
         this.Answer(Message(1, 1, "luu"));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(Message(1, 1, s_long));
 
         IReadOnlyList<ChatMessageItem> answered = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
@@ -370,10 +370,10 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     {
         this.Answer(Message(1, 1));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(Message(1, 2, s_long));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Free(_store);
+        await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         ChatMessageItem item = Assert.Single(await _store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
         await _store.UpsertMessagesAsync(s_room, [new StoredMessage(item with { Body = "sau", ModSeq = 3 }, 3, 0)]).ConfigureAwait(true);
 
@@ -387,7 +387,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     {
         this.Answer(Message(1, 1));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(Message(1, 2, s_long) with { ExpiresAtUnixMs = 1 });
 
         Assert.Empty(await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true));
@@ -401,7 +401,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
         this.Answer(Message(1, 1));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Page(1, false, 3, Channel(1, 2) with { IsRecalled = true, Body = string.Empty }, Channel(2, 3) with { Body = s_long });
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
         this.Answer(Message(1, 2) with { IsRecalled = true, Body = string.Empty }, Message(2, 3, s_long));
@@ -414,10 +414,10 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     [Fact]
     public async Task AGoodWrite_EndsWhatWasKeptOfARoom()
     {
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(Message(1, 1, s_long));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        DiskCap.Free(_store);
+        await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         await _store.DeleteMessageAsync(s_room, Id(1)).ConfigureAwait(true);
 
@@ -428,10 +428,10 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     public async Task AGoodWrite_EndsWhatWasKeptOfAConversation()
     {
         await this.ConversationAsync().ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        DiskCap.Free(_store);
+        await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
         await _store.DeleteMessageAsync(s_talk, Id(1001)).ConfigureAwait(true);
 
@@ -442,13 +442,13 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     public async Task NothingIsKept_OfAConversationTakenAwayWhileAnswering()
     {
         await this.ConversationAsync().ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
 
         // The first page is not stored; the conversation goes while the second is on its way.
         this.Page(0, true, 1, Channel(1, 1) with { Body = s_long });
         this.PageTakenAway(1, Channel(2, 2));
         Assert.Empty(await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true));
-        DiskCap.Free(_store);
+        await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         await this.ConversationAsync().ConfigureAwait(true);
 
         Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true));
@@ -458,10 +458,10 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     public async Task ARemovedConversation_LeavesNothingKept()
     {
         await this.ConversationAsync().ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        DiskCap.Free(_store);
+        await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         _harness.PushConversationRemoved(s_talk);
         await this.ConversationAsync().ConfigureAwait(true);
 
@@ -472,10 +472,10 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     public async Task ARefusedConversationList_LeavesNothingKept()
     {
         await this.ConversationAsync().ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        DiskCap.Free(_store);
+        await DiskCap.FreeAsync(_store).ConfigureAwait(true);
         _ = _harness.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Forbidden, []));
         _ = await _harness.Session.LoadRoomsAsync().ConfigureAwait(true);
@@ -489,7 +489,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     [InlineData(RoomListChangeKind.RoomDeleted)]
     public async Task ARemovedRoom_LeavesNothingKept(RoomListChangeKind kind)
     {
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Answer(Message(1, 1, s_long));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
@@ -502,7 +502,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     public async Task SigningOut_LeavesNothingKept()
     {
         await this.ConversationAsync().ConfigureAwait(true);
-        DiskCap.Fill(_store);
+        await DiskCap.FillAsync(_store).ConfigureAwait(true);
         this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
         _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
         this.Answer(Message(1, 1, s_long));

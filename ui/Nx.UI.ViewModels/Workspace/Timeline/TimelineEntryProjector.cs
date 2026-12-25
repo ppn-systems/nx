@@ -258,7 +258,16 @@ internal static class TimelineEntryProjector
         return entries;
     }
 
-    // A direct customer is named and coloured as the conversation is now, not as it was when a row was mapped.
+    /// <summary>
+    /// The message as its row shows it: a direct customer is named and coloured as the conversation is now, not as it
+    /// was when the row was mapped.
+    /// </summary>
+    internal static ChatMessageItem AsShown(ConversationRoomItem room, ChatMessageItem msg)
+        => room.Section == WorkspaceSection.Omnichannel && !room.IsGroup && msg.IsFromCustomer
+            && (msg.SenderName != room.Title || msg.SenderColorIndex != room.AvatarColorIndex)
+                ? msg with { SenderName = room.Title, SenderColorIndex = room.AvatarColorIndex }
+                : msg;
+
     private static IReadOnlyList<ChatMessageItem> WithPresentSender(ConversationRoomItem room, IReadOnlyList<ChatMessageItem> messages)
     {
         if (room.Section != WorkspaceSection.Omnichannel || room.IsGroup)
@@ -269,10 +278,7 @@ internal static class TimelineEntryProjector
         ChatMessageItem[] shown = new ChatMessageItem[messages.Count];
         for (int i = 0; i < shown.Length; i++)
         {
-            ChatMessageItem msg = messages[i];
-            shown[i] = msg.IsFromCustomer && (msg.SenderName != room.Title || msg.SenderColorIndex != room.AvatarColorIndex)
-                ? msg with { SenderName = room.Title, SenderColorIndex = room.AvatarColorIndex }
-                : msg;
+            shown[i] = AsShown(room, messages[i]);
         }
 
         return shown;

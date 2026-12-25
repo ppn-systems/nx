@@ -31,6 +31,7 @@ public sealed class RoomMembersLiveUpdateTests
     private static readonly Guid s_other = Guid.Parse("01930000-0000-7000-8000-00000000b002");
     private static readonly Guid s_owner = Guid.Parse("01930000-0000-7000-8000-00000000b011");
     private static readonly Guid s_lan = Guid.Parse("01930000-0000-7000-8000-00000000b012");
+    private static readonly Guid s_picture = Guid.Parse("01930000-0000-7000-8000-00000000b021");
     private static readonly Guid s_minh = Guid.Parse("01930000-0000-7000-8000-00000000b013");
 
     [SingleThreadFact]
@@ -404,6 +405,41 @@ public sealed class RoomMembersLiveUpdateTests
             await scene.PushMyRoomAsync().ConfigureAwait(true);
 
             Assert.Equal(new LocalizationService().FormatMemberCount(2), scene.Vm.Room.RoomMembers.CountText);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AReloadThatChangesAPicture_BuildsTheRowsOnce_AndOneThatChangesNothingNotAtAll()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Receive(s_lan);
+            int builds = 0;
+            scene.Vm.MessageTimeline.RowsBuilt += () => builds++;
+            async Task ReloadAsync()
+            {
+                int loads = scene.Loads;
+                scene.Push(s_room);
+                await scene.ElapseAsync().ConfigureAwait(true);
+                await scene.WaitForAsync(() => scene.Loads > loads).ConfigureAwait(true);
+                // A second read starts only when the first is done with: now what the first did can be judged.
+                scene.Push(s_room);
+                await scene.ElapseUntilAsync(() => scene.Loads > loads + 1).ConfigureAwait(true);
+                await scene.ElapseAsync().ConfigureAwait(true);
+            }
+
+            await ReloadAsync().ConfigureAwait(true);
+            Assert.Equal(0, builds);
+
+            scene.Members = [scene.Me(RoomMemberRole.Member), Owner, Lan with { AvatarObjectId = s_picture }];
+            await ReloadAsync().ConfigureAwait(true);
+            Assert.Equal(1, builds);
+
+            // Taken away again: once more.
+            scene.Members = [scene.Me(RoomMemberRole.Member), Owner, Lan];
+            await ReloadAsync().ConfigureAwait(true);
+            Assert.Equal(2, builds);
         }
     }
 

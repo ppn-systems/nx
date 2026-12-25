@@ -181,11 +181,12 @@ internal sealed class RoomSessionEvents : IDisposable
         _list.RefreshConversationList();
     }
 
-    // The rows, the mention list and the rows that depend on who leads the room follow the new list.
+    // The mention list follows the new list, and the rows do when it changes a picture or who leads the room.
     private async Task ReloadOpenMembersAsync(Guid roomId)
     {
         // Taken now: the cache changes its member list in place.
         HashSet<Guid> leaders = Leaders(_cache.ActiveMembers);
+        HashSet<(Guid, Guid)> pictures = Pictures(_cache.ActiveMembers);
         if (!await _room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true)
             || _disposed
             || _cache.FindRoom(roomId) is not { } room)
@@ -195,13 +196,17 @@ internal sealed class RoomSessionEvents : IDisposable
 
         IReadOnlyList<ConversationMemberItem> after = _cache.ActiveMembers;
         _composer.Autocomplete.RefreshMembers();
-        if (room.HighlightAdminMessages && !leaders.SetEquals(Leaders(after)) && _cache.HasLoadedMessages(roomId))
+        bool ledByOthers = room.HighlightAdminMessages && !leaders.SetEquals(Leaders(after));
+        if ((ledByOthers || !pictures.SetEquals(Pictures(after))) && _cache.HasLoadedMessages(roomId))
         {
             _timeline.RebuildTimeline(room);
         }
 
         static HashSet<Guid> Leaders(IReadOnlyList<ConversationMemberItem> members)
             => [.. members.Where(static m => m.Role is RoomMemberRole.Owner or RoomMemberRole.Moderator).Select(static m => m.MemberId)];
+
+        static HashSet<(Guid, Guid)> Pictures(IReadOnlyList<ConversationMemberItem> members)
+            => [.. members.Where(static m => m.AvatarObjectId != Guid.Empty).Select(static m => (m.MemberId, m.AvatarObjectId))];
     }
 
     private void OnSessionRoomReadStateUpdated(Guid roomId, long lastReadSeq, int mentionCount)
@@ -307,7 +312,6 @@ internal sealed class RoomSessionEvents : IDisposable
             {
                 _timeline.RebuildTimeline(open);
                 _timeline.SharedMedia.Rebuild(open.RoomId);
-                _composer.RefreshQuoteAuthor();
             }
 
             _list.RefreshConversationList();

@@ -73,7 +73,7 @@ public sealed class ButtonNameHeadlessTests
         => await RunAsync(ConversationKind.PrivateChannel, (vm, timeline, _) =>
         {
             Button avatar = timeline.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible
-                && b.DataContext is MessageEntryViewModel row && ReferenceEquals(b.Command, row.OpenSenderProfileCommand));
+                && b.DataContext is MessageEntryViewModel { OpenSenderProfileCommand: { } open } && ReferenceEquals(b.Command, open));
 
             Assert.Equal($"{vm.L.QuickActionViewProfileLabel}: {((MessageEntryViewModel)avatar.DataContext!).SenderName}", Name(avatar));
         }).ConfigureAwait(true);
@@ -121,7 +121,7 @@ public sealed class ButtonNameHeadlessTests
                 ShowcaseWorkspaceSession showcase = new(time);
                 await using (showcase.ConfigureAwait(true))
                 {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time, onOpenMemberProfile: static _ => Task.CompletedTask);
                     await using (vm.ConfigureAwait(true))
                     {
                         await vm.InitializeAsync().ConfigureAwait(true);
