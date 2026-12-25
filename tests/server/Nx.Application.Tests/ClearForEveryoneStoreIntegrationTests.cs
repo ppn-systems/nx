@@ -167,8 +167,12 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
             await _db.ExecAdminAsync($"UPDATE member SET status = {(short)Contracts.Identity.Members.MemberStatus.Disabled} WHERE id = '{other.Value}'").ConfigureAwait(true);
         }
 
+        Assert.Equal(1, (await this.SummaryAsync(direct, other).ConfigureAwait(true)).UnreadCountCapped);
+
         ClearedForEveryone cleared = await this.ClearAsync(direct, actor, OrganizationRole.Member, upTo: 2).ConfigureAwait(true);
 
+        // What the other had not read is gone from their count, and the system line is not counted.
+        Assert.Equal(0, (await this.SummaryAsync(direct, other).ConfigureAwait(true)).UnreadCountCapped);
         Assert.Equal((OpStatus.Ok, actor), (cleared.Status, cleared.Event!.SenderId));
         Assert.Equal(2, cleared.Members.Count);
         Assert.Equal(3L, Assert.Single(await this.SeenAsync(direct, s.Owner).ConfigureAwait(true)));
