@@ -181,7 +181,7 @@ public sealed class CustomerRowsStyleHeadlessTests
         ChatMessageItem recalled = CustomerRowsScene.Map(room, 1, "x", direction) with { IsRecalled = true };
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(room, [recalled]).ConfigureAwait(true);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        await scene.RunAsync(host =>
         {
             Style(host.Window);
             host.Pump();
@@ -203,7 +203,7 @@ public sealed class CustomerRowsStyleHeadlessTests
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
             room, [CustomerRowsScene.Map(room, 1, "Lịch học.", MessageDirection.Outbound)]).ConfigureAwait(true);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        await scene.RunAsync(host =>
         {
             Style(host.Window);
             host.Pump();

@@ -48,7 +48,7 @@ public sealed class CustomerRowsHeadlessTests
         ];
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(room, messages, localization: loc).ConfigureAwait(true);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        await scene.RunAsync(host =>
         {
             Control[] views = RowViews(host);
             Assert.Equal(
@@ -77,7 +77,7 @@ public sealed class CustomerRowsHeadlessTests
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
             numbered, [CustomerRowsScene.Map(numbered, 1, "xin chào", MessageDirection.Inbound)]).ConfigureAwait(true);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        await scene.RunAsync(host =>
         {
             Control row = Assert.Single(RowViews(host));
             Assert.Equal("8431234567890", ShownName(row));
@@ -102,7 +102,7 @@ public sealed class CustomerRowsHeadlessTests
         _ = scene.Session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(saved.Task);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, async host =>
+        await scene.RunAsync(async host =>
         {
             scene.Workspace.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             scene.Workspace.CustomerInfo.EditCustomerNameInput = "Chị Thu";
@@ -129,7 +129,7 @@ public sealed class CustomerRowsHeadlessTests
             ],
             download: () => download.Task).ConfigureAwait(true);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, async host =>
+        await scene.RunAsync(async host =>
         {
             Assert.Equal(3, RowViews(host).Length);
             Assert.Empty(Pictures(host));
@@ -159,7 +159,7 @@ public sealed class CustomerRowsHeadlessTests
         _ = scene.Session.LoadMessagesAsync(other.RoomId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([CustomerRowsScene.Map(other, 2, "hai", MessageDirection.Inbound)]));
 
-        await ConversationViewHost.RunAsync(scene.Workspace, async host =>
+        await scene.RunAsync(async host =>
         {
             scene.PushConversation(other);
             host.Pump();
@@ -189,7 +189,7 @@ public sealed class CustomerRowsHeadlessTests
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(room, [FromColleague(room)], members, () => download.Task).ConfigureAwait(true);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, async host =>
+        await scene.RunAsync(async host =>
         {
             download.SetResult(s_png);
             await PictureScene.UntilAsync(() =>
@@ -209,7 +209,7 @@ public sealed class CustomerRowsHeadlessTests
             [CustomerRowsScene.Map(room, 1, "chào cả nhóm", MessageDirection.Inbound, providerSender: "Anh An")],
             download: static () => Task.FromResult<byte[]?>(s_png)).ConfigureAwait(true);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        await scene.RunAsync(host =>
         {
             Assert.Equal("Anh An", ShownName(Assert.Single(RowViews(host))));
             Assert.Empty(Pictures(host));
@@ -230,7 +230,7 @@ public sealed class CustomerRowsHeadlessTests
         scene.Workspace.Navigation.IsDetailsPaneOpen = false;
         scene.Workspace.Navigation.IsMobileConversationOpen = true;
 
-        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        await scene.RunAsync(host =>
         {
             Button avatar = AvatarButton(host);
             avatar.Command!.Execute(null);
@@ -254,7 +254,7 @@ public sealed class CustomerRowsHeadlessTests
         scene.Workspace.SetCompactLayout(compact);
         scene.Workspace.Navigation.IsMobileConversationOpen = true;
 
-        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        await scene.RunAsync(host =>
         {
             AvatarButton(host).Command!.Execute(null);
             Assert.Equal([CustomerRowsScene.Colleague], scene.OpenedProfiles);
@@ -269,7 +269,7 @@ public sealed class CustomerRowsHeadlessTests
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
             room, [CustomerRowsScene.Map(room, 1, "đã đọc", MessageDirection.Inbound)]).ConfigureAwait(true);
 
-        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        await scene.RunAsync(host =>
         {
             scene.Workspace.MessageTimeline.UpdateScrollAtBottom(false);
             scene.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(

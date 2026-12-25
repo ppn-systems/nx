@@ -7,17 +7,18 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Shell.Platform;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
@@ -36,8 +37,11 @@ internal sealed class CustomerRowsScene
     public static readonly Guid Picture = Guid.Parse("01930000-0000-7000-8000-00000000f901");
     public static readonly DateTimeOffset Start = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
-    private CustomerRowsScene(IWorkspaceSession session, WorkspaceViewModel workspace, LocalizationService loc, List<Guid> openedProfiles)
+    private readonly SceneDispatcher _ui;
+
+    private CustomerRowsScene(IWorkspaceSession session, SceneDispatcher ui, WorkspaceViewModel workspace, LocalizationService loc, List<Guid> openedProfiles)
     {
+        _ui = ui;
         this.Session = session;
         this.Workspace = workspace;
         this.Loc = loc;
@@ -134,9 +138,10 @@ internal sealed class CustomerRowsScene
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => download?.Invoke() ?? Task.FromResult<byte[]?>(null));
         List<Guid> opened = [];
+        SceneDispatcher ui = new();
         WorkspaceViewModel workspace = new(
             session,
-            new UIDispatcher(),
+            ui,
             loc,
             new InMemoryFilePickerService(),
             new FakeTimeProvider(Start.AddHours(3)),
@@ -152,9 +157,58 @@ internal sealed class CustomerRowsScene
         }
 
         await workspace.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
-        return new CustomerRowsScene(session, workspace, loc, opened);
+        return new CustomerRowsScene(session, ui, workspace, loc, opened);
     }
+
+    /// <summary>Shows the conversation on the headless session; what was posted before then runs there.</summary>
+    public Task RunAsync(Func<ConversationViewHost, Task> body, int width = 900)
+        => ConversationViewHost.RunAsync(
+            this.Workspace,
+            host =>
+            {
+                _ui.Attach();
+                host.Pump();
+                return body(host);
+            },
+            width);
 
     public void PushConversation(ConversationRoomItem room)
         => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(room);
+
+    // Never reads Dispatcher.UIThread on a pool thread: between two dispatches of the headless session that read makes
+    // a dispatcher the pool thread owns, and the next test cannot start.
+    private sealed class SceneDispatcher : IUIDispatcher
+    {
+        private readonly Lock _sync = new();
+        private readonly List<Action> _waiting = [];
+        private Dispatcher? _ui;
+
+        public void Post(Action action)
+        {
+            lock (_sync)
+            {
+                if (_ui is null)
+                {
+                    _waiting.Add(action);
+                    return;
+                }
+            }
+
+            _ui.Post(action);
+        }
+
+        public void Attach()
+        {
+            lock (_sync)
+            {
+                _ui = Dispatcher.UIThread;
+                foreach (Action action in _waiting)
+                {
+                    _ui.Post(action);
+                }
+
+                _waiting.Clear();
+            }
+        }
+    }
 }
