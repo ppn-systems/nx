@@ -12,7 +12,11 @@ namespace Nx.UI.Core.Abstractions;
 /// </summary>
 public interface IKnownHostStore
 {
-    /// <summary>Looks up a previously pinned host record by canonical <paramref name="hostKey"/>.</summary>
+    /// <summary>
+    /// Looks up a previously pinned host record by canonical <paramref name="hostKey"/>. <see langword="null"/> means that no
+    /// pin exists; a list that cannot be read throws <see cref="System.IO.IOException"/> or
+    /// <see cref="System.UnauthorizedAccessException"/>, and so do the two writes, which then change nothing.
+    /// </summary>
     Task<KnownHostRecord?> GetAsync(string hostKey, CancellationToken ct = default);
 
     /// <summary>Saves or updates a user-confirmed host key pin.</summary>
