@@ -133,7 +133,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             preferencesStore,
             storageService,
             _time,
-            () => Math.Max(0, _scopes.Count - 1),
             this.SyncActiveWorkspaceAsync,
             startupService,
             this.LockWorkspaceNow,

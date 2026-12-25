@@ -805,31 +805,16 @@
     <value>Media &amp; files</value>
   </data>
   <data name="SettingsStorageMediaDesc" xml:space="preserve">
-    <value>Photos, videos, and documents downloaded on this computer</value>
-  </data>
-  <data name="SettingsStorageCacheTitle" xml:space="preserve">
-    <value>Cache</value>
-  </data>
-  <data name="SettingsStorageCacheDesc" xml:space="preserve">
-    <value>Temporary data used to speed up the app, safe to clear to free up space</value>
+    <value>Downloaded photos, videos, and documents of every account on this device; safe to clear, they download again when needed</value>
   </data>
   <data name="SettingsStorageClearCacheTooltip" xml:space="preserve">
-    <value>Clear cache</value>
+    <value>Clear the downloaded files of all accounts</value>
   </data>
   <data name="SettingsStorageSystemTitle" xml:space="preserve">
     <value>System data</value>
   </data>
   <data name="SettingsStorageSystemDesc" xml:space="preserve">
-    <value>Text messages and essential settings required for the app</value>
-  </data>
-  <data name="SettingsStorageOtherSection" xml:space="preserve">
-    <value>Other data</value>
-  </data>
-  <data name="SettingsStorageOtherAccountsTitle" xml:space="preserve">
-    <value>Other accounts</value>
-  </data>
-  <data name="SettingsStorageOtherAccountsDesc" xml:space="preserve">
-    <value>Data belonging to other accounts signed in on this device</value>
+    <value>Messages, settings, screen captures, and other app data</value>
   </data>
   <data name="SettingsStorageUpdatedFormat" xml:space="preserve">
     <value>Last updated at {0}.</value>

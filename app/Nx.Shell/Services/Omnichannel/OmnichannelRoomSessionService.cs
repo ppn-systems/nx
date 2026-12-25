@@ -17,6 +17,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Services.Omnichannel;
 
@@ -41,6 +42,9 @@ internal sealed class OmnichannelRoomSessionService(
     private readonly CancellationTokenSource _catchUpStop = new();
     private Guid _lastOpened;
     private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
+
+    // What the server answered and the store did not take; a later load without the server keeps to it.
+    private readonly ConcurrentDictionary<Guid, UnstoredMessages> _unstored = new();
 
     /// <summary>The running catch-up of cached conversations that changed; completed when none runs.</summary>
     public Task CatchUp { get; private set; } = Task.CompletedTask;
@@ -92,7 +96,16 @@ internal sealed class OmnichannelRoomSessionService(
                 bool full = outcome.Conversations.Count >= ConversationSyncLimit;
                 if (full)
                 {
-                    IReadOnlyList<ConversationRoomItem> stored = await store.LoadRoomsAsync(ct).ConfigureAwait(false);
+                    IReadOnlyList<ConversationRoomItem> stored = [];
+                    try
+                    {
+                        stored = await store.LoadRoomsAsync(ct).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        // A store that cannot be read leaves the server's list as it is.
+                    }
+
                     for (int i = 0; i < stored.Count; i++)
                     {
                         if (stored[i].Section == WorkspaceSection.Omnichannel)
@@ -234,7 +247,7 @@ internal sealed class OmnichannelRoomSessionService(
         }
 
         channelRooms.Remove(roomId);
-        await store.RemoveRoomAsync(roomId, ct).ConfigureAwait(false);
+        await this.RemoveStoredAsync(roomId).ConfigureAwait(false);
         if (!state.IsDisposed && !ct.IsCancellationRequested)
         {
             this.ConversationGone?.Invoke(roomId);
@@ -244,17 +257,53 @@ internal sealed class OmnichannelRoomSessionService(
     /// <summary>Brings the cached messages of a conversation up to the server's state and returns them.</summary>
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct)
     {
+        Answer answer = new();
         try
         {
-            OpStatus status = await this.SyncMessagesAsync(channelRooms[roomId], null, ct).ConfigureAwait(false);
+            OpStatus status = await this.SyncMessagesAsync(channelRooms[roomId], null, answer, ct).ConfigureAwait(false);
             _failedLoads[roomId] = status != OpStatus.Ok;
             await this.DropIfGoneAsync(roomId, status, ct).ConfigureAwait(false);
-            return await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
+            if (status is OpStatus.NotFound or OpStatus.Forbidden)
+            {
+                // Gone, whether or not the store could let go of it.
+                return [];
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _failedLoads[roomId] = true;
-            return await store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
+        }
+
+        return await this.ShownAsync(roomId, answer, ct).ConfigureAwait(false);
+    }
+
+    // The stored rows, with what the server answered and the store did not take over them.
+    private async Task<IReadOnlyList<ChatMessageItem>> ShownAsync(Guid roomId, Answer answer, CancellationToken ct)
+    {
+        const int limit = RoomSyncSessionService.CachedMessageLimit;
+
+        // Customer messages do not expire on a clock, so none is needed here.
+        DateTimeOffset now = default;
+
+        // A conversation taken away while it was answering shows nothing of the answer.
+        bool answered = answer.Rows is not null && channelRooms.TryGet(roomId, out _);
+        if (answered && !answer.Written)
+        {
+            return await answer.Rows!.LoadOverAsync(store, roomId, answered: true, limit, now, ct).ConfigureAwait(false);
+        }
+
+        if (_unstored.TryGetValue(roomId, out UnstoredMessages? unstored))
+        {
+            return await unstored.LoadOverAsync(store, roomId, answered: false, limit, now, ct).ConfigureAwait(false);
+        }
+
+        try
+        {
+            return await store.LoadMessagesAsync(roomId, limit, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (answered && ex is not OperationCanceledException)
+        {
+            return answer.Rows!.Over([], answered: true, limit, now);
         }
     }
 
@@ -267,13 +316,23 @@ internal sealed class OmnichannelRoomSessionService(
     }
 
     // Reads the changes after the stored cursor page by page into the local cache; returns the status of a refused page, else Ok.
-    private async Task<OpStatus> SyncMessagesAsync(ConversationRoomItem room, Action? onApplied, CancellationToken ct)
+    private async Task<OpStatus> SyncMessagesAsync(ConversationRoomItem room, Action? onApplied, Answer answer, CancellationToken ct)
     {
-        long cursor = await store.GetHighestModSeqAsync(room.RoomId, ct).ConfigureAwait(false);
-        if (cursor > 0 && await store.GetHighestRoomSeqAsync(room.RoomId, ct).ConfigureAwait(false) is null)
+        long cursor;
+        try
         {
-            // Nothing is cached any more, so the changes after the cursor would not fill the timeline.
+            cursor = await store.GetHighestModSeqAsync(room.RoomId, ct).ConfigureAwait(false);
+            if (cursor > 0 && await store.GetHighestRoomSeqAsync(room.RoomId, ct).ConfigureAwait(false) is null)
+            {
+                // Nothing is cached any more, so the changes after the cursor would not fill the timeline.
+                cursor = 0;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Nothing is known of what is stored: the newest page is asked for and nothing is written.
             cursor = 0;
+            answer.Written = false;
         }
 
         for (int page = 0; page <= MaxPages; page++)
@@ -307,10 +366,29 @@ internal sealed class OmnichannelRoomSessionService(
                 stored.Add(new StoredMessage(item, item.ChangeSeq, 0));
             }
 
-            await store.ApplyConversationSyncAsync(room.RoomId, stored, outcome.Cursor, cursor == 0, ct).ConfigureAwait(false);
-            if (stored.Count > 0)
+            answer.Rows = (answer.Rows ?? UnstoredMessages.None).WithConversationPage(stored, cursor == 0 ? outcome.Cursor : 0);
+
+            // After a page that was not taken no later one is written: its cursor would pass the missing changes. The
+            // rest is still read, so that the answer is whole.
+            if (answer.Written)
             {
-                onApplied?.Invoke();
+                try
+                {
+                    await store.ApplyConversationSyncAsync(room.RoomId, stored, outcome.Cursor, cursor == 0, ct).ConfigureAwait(false);
+                    if (stored.Count > 0)
+                    {
+                        onApplied?.Invoke();
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    answer.Written = false;
+                }
+            }
+
+            if (!answer.Written)
+            {
+                _unstored[room.RoomId] = answer.Rows;
             }
 
             if (!outcome.HasMore || outcome.Cursor <= cursor)
@@ -319,6 +397,11 @@ internal sealed class OmnichannelRoomSessionService(
             }
 
             cursor = outcome.Cursor;
+        }
+
+        if (answer.Written)
+        {
+            _ = _unstored.TryRemove(room.RoomId, out _);
         }
 
         return OpStatus.Ok;
@@ -347,7 +430,7 @@ internal sealed class OmnichannelRoomSessionService(
                 OpStatus status;
                 try
                 {
-                    status = await this.SyncMessagesAsync(room, () => changed = true, ct).ConfigureAwait(false);
+                    status = await this.SyncMessagesAsync(room, () => changed = true, new Answer(), ct).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -461,5 +544,13 @@ internal sealed class OmnichannelRoomSessionService(
                 rooms.Add(channelRooms.Restore(cached[i]));
             }
         }
+    }
+
+    // What one sync was answered, and whether the store took all of it.
+    private sealed class Answer
+    {
+        public UnstoredMessages? Rows { get; set; }
+
+        public bool Written { get; set; } = true;
     }
 }

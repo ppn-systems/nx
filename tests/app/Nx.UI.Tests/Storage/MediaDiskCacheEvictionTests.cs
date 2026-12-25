@@ -18,6 +18,8 @@ namespace Nx.UI.Tests.Storage;
 public sealed class MediaDiskCacheEvictionTests : IDisposable
 {
     private const string Scope = "0123456789abcdef";
+    private static readonly string[] s_wipeWords = ["Delete", "Clear", "Wipe", "Purge"];
+    private static readonly string[] s_productionFolders = ["app", "ui", "socket"];
     private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-mediaevict-" + Guid.NewGuid().ToString("N"));
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly FixedKeyStore _store = new();
@@ -176,14 +178,14 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
         await cache.SweepAsync();
     }
 
+    // Signing out never deletes local data. The one way to empty the cache is the member's own "Clear" button.
     [Fact]
-    public async Task Cache_HasNoWipeApi_SignOutKeepsFiles()
+    public async Task Cache_IsWipedOnlyByTheStorageScreen_SignOutKeepsFiles()
     {
         string[] names = [.. typeof(MediaDiskCache).GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(static m => m.Name)];
-        foreach (string forbidden in new[] { "Delete", "Clear", "Wipe", "Purge" })
-        {
-            Assert.DoesNotContain(names, n => n.Contains(forbidden, StringComparison.Ordinal));
-        }
+        string[] wipes = [.. names.Where(static n => s_wipeWords.Any(word => n.Contains(word, StringComparison.Ordinal)))];
+        Assert.Equal([nameof(MediaDiskCache.ClearAll)], wipes);
+        Assert.Equal(["LocalStorageUsageService.cs"], FilesContaining($"{nameof(MediaDiskCache)}.{nameof(MediaDiskCache.ClearAll)}("));
 
         MediaDiskCache first = this.NewCache();
         Guid id = Guid.CreateVersion7();
@@ -204,10 +206,25 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
         long expected = new DirectoryInfo(Path.Combine(_root, "media")).GetFiles("*", SearchOption.AllDirectories).Sum(static f => f.Length);
 
         LocalStorageUsageService usage = new(rootDirectory: _root);
-        Nx.UI.Core.Models.StorageUsageSnapshot measured = await usage.MeasureAsync(0);
+        Nx.UI.Core.Models.StorageUsageSnapshot measured = await usage.MeasureAsync();
 
         Assert.True(expected > 20_000);
         Assert.Equal(expected, measured.MediaBytes);
+    }
+
+    private static string[] FilesContaining(string call)
+    {
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Nx.sln")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        return [.. s_productionFolders
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root.FullName, folder), "*.cs", SearchOption.AllDirectories))
+            .Where(file => File.ReadAllText(file).Contains(call, StringComparison.Ordinal))
+            .Select(static file => Path.GetFileName(file))];
     }
 
     private sealed class FixedKeyStore : IScopeKeyStore

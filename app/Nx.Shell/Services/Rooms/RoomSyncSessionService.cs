@@ -18,6 +18,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
+using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Services.Rooms;
 
@@ -45,6 +46,9 @@ internal sealed class RoomSyncSessionService(
 
     // The rows of the history pages shown in this run: they are not stored, and may hold hidden messages.
     private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<Guid, long>> _shownHistory = new();
+
+    // What the server answered and the store did not take; a later load without the server keeps to it.
+    private readonly ConcurrentDictionary<Guid, UnstoredMessages> _unstored = new();
 
     /// <summary>Raised when a sync says that messages left the member's view of a room.</summary>
     public event Action<RoomHistoryRemoval>? HistoryRemoved;
@@ -80,7 +84,7 @@ internal sealed class RoomSyncSessionService(
             .ConfigureAwait(false);
         if (outcome.IsOk)
         {
-            await this.ApplyAsync(roomId, this.ToStored(outcome.Messages), outcome, held, onPush: true, ct).ConfigureAwait(false);
+            _ = await this.ApplyAsync(roomId, this.ToStored(outcome.Messages), outcome, held, onPush: true, readable: true, ct).ConfigureAwait(false);
         }
 
         return true;
@@ -115,10 +119,14 @@ internal sealed class RoomSyncSessionService(
     }
 
     // HasMore: the server returned the newest page only, so what was held and is not in it leaves this device.
-    private async Task ApplyAsync(Guid roomId, List<StoredMessage> stored, SyncRoomOutcome outcome, HeldRows held, bool onPush, CancellationToken ct)
+    // A write that fails is not a load that fails: the answer is returned for the caller to show all the same. Without
+    // a readable store nothing is written, so the cursor cannot pass rows that were never looked at.
+    private async Task<(UnstoredMessages Answer, bool Written)> ApplyAsync(
+        Guid roomId, List<StoredMessage> stored, SyncRoomOutcome outcome, HeldRows held, bool onPush, bool readable, CancellationToken ct)
     {
         List<Guid> gone = [.. outcome.HiddenMessageIds];
         List<Guid> unseen = [.. outcome.HiddenMessageIds];
+        List<Guid> replaced = [];
         if (outcome.HasMore)
         {
             HashSet<Guid> page = [.. stored.Select(static m => m.Message.MessageId)];
@@ -133,15 +141,47 @@ internal sealed class RoomSyncSessionService(
             }
 
             gone.AddRange(left);
+            replaced = left;
         }
 
         RoomRemovals removals = new(outcome.ClearedUpToSeq, unseen) { HeldIds = [.. held.Stored.Keys] };
-        await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, removals, ct).ConfigureAwait(false);
+        bool written = readable;
+        if (readable)
+        {
+            try
+            {
+                await store.ApplyRoomSyncAsync(roomId, stored, outcome.HasMore, removals, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                written = false;
+            }
+        }
+
+        RoomRemovals told = new(outcome.ClearedUpToSeq, [.. outcome.HiddenMessageIds]);
+        UnstoredMessages answer = UnstoredMessages.None.WithRoomAnswer(stored, told, replaced);
+        if (!written)
+        {
+            _ = _unstored.AddOrUpdate(
+                roomId,
+                static (_, now) => now.Answer,
+                static (_, before, now) => before.WithRoomAnswer(now.Rows, now.Told, []),
+                (Answer: answer, Rows: stored, Told: told));
+        }
+
         if (outcome.ClearedUpToSeq > 0 || gone.Count > 0)
         {
             this.HistoryRemoved?.Invoke(new RoomHistoryRemoval(roomId, outcome.ClearedUpToSeq, gone));
         }
+
+        return (answer, written);
     }
+
+    // The stored rows, as far as the server is known to leave them.
+    private Task<IReadOnlyList<ChatMessageItem>> LoadCachedAsync(Guid roomId, CancellationToken ct)
+        => _unstored.TryGetValue(roomId, out UnstoredMessages? unstored)
+            ? unstored.LoadOverAsync(store, roomId, answered: false, CachedMessageLimit, time.GetUtcNow(), ct)
+            : store.LoadMessagesAsync(roomId, CachedMessageLimit, ct);
 
     /// <summary>Whether the server has said that the room is an internal one.</summary>
     public bool IsInternalRoom(Guid roomId) => _internalRooms.ContainsKey(roomId);
@@ -182,8 +222,16 @@ internal sealed class RoomSyncSessionService(
 
             await appendChannelRooms(rooms, ct).ConfigureAwait(false);
 
-            // One merged replace: it deletes every cached room missing from the list.
-            await replacement.ReplaceAsync(rooms, ct).ConfigureAwait(false);
+            try
+            {
+                // One merged replace: it deletes every cached room missing from the list.
+                await replacement.ReplaceAsync(rooms, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The store is a cache (a full disk, for one): the server's list is shown all the same.
+            }
+
             this.LastRoomListFailed = false;
             return rooms;
         }
@@ -198,29 +246,57 @@ internal sealed class RoomSyncSessionService(
     {
         try
         {
-            long since = await store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
-            HeldRows held = await this.HoldAsync(roomId, ct).ConfigureAwait(false);
+            long since = 0;
+            HeldRows held = new(new Dictionary<Guid, long>(), []);
+            bool readable = true;
+            try
+            {
+                since = await store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
+                held = await this.HoldAsync(roomId, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Nothing is known of what is stored, so the newest page is asked for.
+                since = 0;
+                readable = false;
+            }
+
             SyncRoomOutcome outcome = await messageClient
                 .SyncRoomAsync(roomId, sinceModSeq: since, limit: CachedMessageLimit, lowestHeldSeq: held.Lowest, ct: ct)
                 .ConfigureAwait(false);
             if (!outcome.IsOk)
             {
                 _failedLoads[roomId] = true;
-                return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
+                return await this.LoadCachedAsync(roomId, ct).ConfigureAwait(false);
             }
 
             List<StoredMessage> stored = this.ToStored(outcome.Messages);
-            await this.ApplyAsync(roomId, stored, outcome, held, onPush: false, ct).ConfigureAwait(false);
+            (UnstoredMessages answer, bool written) = await this
+                .ApplyAsync(roomId, stored, outcome, held, onPush: false, readable, ct)
+                .ConfigureAwait(false);
             _internalRooms[roomId] = true;
             _failedLoads[roomId] = false;
             _changes[roomId] = outcome.HasMore ? null : [.. stored.ConvertAll(static m => m.Message)];
 
-            return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
+            if (!written)
+            {
+                return await answer.LoadOverAsync(store, roomId, answered: true, CachedMessageLimit, time.GetUtcNow(), ct).ConfigureAwait(false);
+            }
+
+            _ = _unstored.TryRemove(roomId, out _);
+            try
+            {
+                return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return answer.Over([], answered: true, CachedMessageLimit, time.GetUtcNow());
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _failedLoads[roomId] = true;
-            return await store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
+            return await this.LoadCachedAsync(roomId, ct).ConfigureAwait(false);
         }
     }
 
@@ -244,7 +320,15 @@ internal sealed class RoomSyncSessionService(
                 result.Add(WorkspaceModelMapper.MapRoomMember(members[i], loc));
             }
 
-            await store.ReplaceMembersAsync(roomId, result, ct).ConfigureAwait(false);
+            try
+            {
+                await store.ReplaceMembersAsync(roomId, result, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The store is a cache: the server's members are shown all the same.
+            }
+
             return (true, result);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
