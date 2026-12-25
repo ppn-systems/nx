@@ -54,7 +54,8 @@ internal static class Startup
         Func<IEgressProxyService>? omniProxyFactory = null,
         Action<OmnichannelNotifiers>? omniNotifiersCreated = null,
         ICareReportService? careReportService = null,
-        Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null)
+        Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null,
+        ILocalDataKeyShareService? localDataKeyShareService = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -127,6 +128,7 @@ internal static class Startup
             AuditLog = auditLogService,
             MemberAdmin = memberAdminService,
             PrivacyNotices = privacyNoticeService,
+            LocalDataKeyShares = localDataKeyShareService,
             DataSubjects = dataSubjectService,
             OrganizationUnits = organizationUnitService,
             OrganizationSettings = organizationSettingsService,

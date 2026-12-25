@@ -45,6 +45,9 @@ public sealed class PostgresIdentityStores
     /// <summary>Gets the privacy-notice acknowledgement store.</summary>
     public PostgresPrivacyNoticeStore PrivacyNotices { get; }
 
+    /// <summary>Gets the local data key share store.</summary>
+    public PostgresLocalDataKeyShareStore LocalDataKeyShares { get; }
+
     /// <summary>Gets the data-subject request store.</summary>
     public PostgresDataSubjectStores DataSubjects { get; }
 
@@ -63,6 +66,7 @@ public sealed class PostgresIdentityStores
         this.Audit = new PostgresIdentityAuditReader(dataSource);
         this.AuditWriter = new PostgresIdentityAuditWriter(dataSource);
         this.PrivacyNotices = new PostgresPrivacyNoticeStore(dataSource);
+        this.LocalDataKeyShares = new PostgresLocalDataKeyShareStore(dataSource);
         this.DataSubjects = new PostgresDataSubjectStores(dataSource);
     }
 }

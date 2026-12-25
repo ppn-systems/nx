@@ -41,7 +41,8 @@ public sealed class DataSubjectExportBuilder
     // Said in every export, so that the file is not read as everything the member ever wrote.
     private const string LeftOutNote =
         "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file. "
-        + "Names and topics of rooms, and which conversations carry which private label, are not included either.";
+        + "Names and topics of rooms, and which conversations carry which private label, are not included either. "
+        + "The server keeps a secret part of the key of the data on the member's devices once a device has asked for it; the value is not included.";
 
     /// <summary>Maximum message objects per <c>messages-NNNN.json</c> file.</summary>
     public const int MessagesPerFile = 5000;
