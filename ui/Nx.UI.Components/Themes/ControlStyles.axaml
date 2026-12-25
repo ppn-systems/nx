@@ -1,6 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Shape and colour of the Fluent controls that the views do not set themselves. -->
+    <StyleInclude Source="avares://Nx.UI.Components/Themes/MotionStyles.axaml" />
+
     <Style Selector="TextBox">
         <Setter Property="SelectionBrush" Value="{DynamicResource Nx.HighlightRowBg}" />
         <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Nx.TextPrimary}" />

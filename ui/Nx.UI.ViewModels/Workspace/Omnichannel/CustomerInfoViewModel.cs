@@ -117,6 +117,20 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.OnPropertyChanged(nameof(this.CanMergeCustomer));
     }
 
+    /// <summary>
+    /// The open conversation was left or taken away: nothing of its customer stays, also not what was typed into the
+    /// editor, which is dropped as it is when another conversation is opened.
+    /// </summary>
+    internal void Clear()
+    {
+        this.DetailsCustomerHandle = string.Empty;
+        this.IsEditingCustomerInfo = false;
+        this.IsCustomerHandleCopied = false;
+        this.EditCustomerNameInput = _filledName = string.Empty;
+        this.EditCustomerHandleInput = _filledHandle = string.Empty;
+        this.OmnichannelAssignment.Summary = string.Empty;
+    }
+
     /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
     internal void NotifyFriendRequestAvailability() => _friendRequestModal?.NotifyAvailabilityChanged();
 

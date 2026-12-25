@@ -10,7 +10,7 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
         <parts:TimelineHeaderView x:Name="Header" Grid.Row="0" />
         <parts:TimelineBannersView Grid.Row="1" />
-        <parts:MessageListView Grid.Row="2" />
+        <parts:MessageListView Grid.Row="2" IsVisible="{Binding Room.HasSelectedRoom}" />
         <parts:InboxErrorStripView Grid.Row="3" />
         <dock:ComposerView Grid.Row="4" />
         <parts:MessageDialogsView Grid.RowSpan="5" ZIndex="50" />

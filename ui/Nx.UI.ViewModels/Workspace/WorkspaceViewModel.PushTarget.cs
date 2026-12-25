@@ -16,6 +16,7 @@ public sealed partial class WorkspaceViewModel
     internal void ShowConversationList(WorkspaceSection section, Guid wanted = default)
     {
         _opener.MarkFirstLoadDone();
+        _sections.CancelPendingOpen();
         this.LeaveRoomTheSwitchWouldShow(section, wanted);
         this.Navigation.IsMobileDetailsOpen = false;
         this.MessageComposer.Panels.CloseAll();
@@ -75,8 +76,6 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        this.MessageComposer.LeaveActiveRoom();
-        _closer.CloseActive(closeDetails: wanted == Guid.Empty);
-        this.MessageComposer.Drafts.Restore(Guid.Empty);
+        _closer.Leave(closeDetails: wanted == Guid.Empty);
     }
 }

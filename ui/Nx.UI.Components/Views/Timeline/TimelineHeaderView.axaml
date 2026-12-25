@@ -27,21 +27,23 @@
                 <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
             </Button>
 
-            <controls:RoomInfoButton Grid.Column="1"
-                                     IsVisible="{Binding !Navigation.IsCompactLayout}"
-                                     Padding="0"
-                                     Margin="0,0,12,0"
-                                     CornerRadius="{DynamicResource Nx.RadiusPill}"
-                                     Background="Transparent">
-                <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
-                                             ColorIndex="{Binding Room.ActiveRoomColorIndex}"
-                                             ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
-                                             ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
-                                             AvatarSize="38"
-                                             InitialsFontSize="13" />
-            </controls:RoomInfoButton>
+            <!-- With no conversation selected the header keeps its place and offers nothing. -->
+            <Panel Grid.Column="1" IsVisible="{Binding Room.HasSelectedRoom}">
+                <controls:RoomInfoButton IsVisible="{Binding !Navigation.IsCompactLayout}"
+                                         Padding="0"
+                                         Margin="0,0,12,0"
+                                         CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                         Background="Transparent">
+                    <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
+                                                 ColorIndex="{Binding Room.ActiveRoomColorIndex}"
+                                                 ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
+                                                 ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
+                                                 AvatarSize="38"
+                                                 InitialsFontSize="13" />
+                </controls:RoomInfoButton>
+            </Panel>
 
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1" IsVisible="{Binding Room.HasSelectedRoom}">
                 <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
                     <TextBlock Grid.Column="0"
                                Text="{Binding Room.ActiveRoomTitle}"
@@ -189,7 +191,7 @@
                 </Grid>
             </StackPanel>
 
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Room.HasSelectedRoom}">
                 <!-- Desktop Header Buttons -->
                 <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
                         IsVisible="{Binding !Navigation.IsCompactLayout}"
