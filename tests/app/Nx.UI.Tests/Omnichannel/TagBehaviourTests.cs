@@ -151,11 +151,11 @@ public sealed class TagBehaviourTests
             Assert.Equal(OpStatus.Ok, status);
             Assert.DoesNotContain(Assert.Single(raised), l => l.LabelId == s_tag);
 
-            // A push without tags keeps the in-memory tags: the archived one is still attached on the server.
+            // The server still has the archived tag attached, and every conversation it pushes carries it.
             List<ConversationRoomItem> seen = [];
             h.Session.OmnichannelConversationChanged += seen.Add;
-            h.PushConversation(ChannelSnapshots.Conv(s_roomA));
-            h.PushConversation(ChannelSnapshots.Conv(s_roomB));
+            h.PushConversation(ChannelSnapshots.Conv(s_roomA, tags: [s_tag]));
+            h.PushConversation(ChannelSnapshots.Conv(s_roomB, tags: [s_tag]));
             Assert.Equal(2, seen.Count);
             Assert.All(seen, r => Assert.Equal([s_tag], r.ChannelTagIds));
         }

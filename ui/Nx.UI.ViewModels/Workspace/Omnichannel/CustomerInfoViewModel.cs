@@ -34,10 +34,14 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     private readonly ActionNotice _actionBanner;
     private readonly Dictionary<Guid, int> _conversationPushes = [];
     private readonly Dictionary<Guid, string> _loadedPhones = [];
-    private readonly Dictionary<Guid, Task> _contactLoads = [];
+    private readonly Dictionary<Guid, (Guid Contact, Task Load)> _contactLoads = [];
 
-    // Conversations whose latest load of the customer's details succeeded. Only their editor may save.
-    private readonly HashSet<Guid> _detailsLoaded = [];
+    // Per conversation, the contact whose details its latest load brought. Only while the conversation still names
+    // that contact may its editor save.
+    private readonly Dictionary<Guid, Guid> _detailsLoaded = [];
+
+    // The contact the panel of the open conversation shows.
+    private Guid _shownContact;
 
     // What the editor itself put into its inputs; an input that differs was typed by the member.
     private string _filledName = string.Empty;
@@ -106,6 +110,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     internal void ShowRoom(ConversationRoomItem room)
     {
         this.OmnichannelAssignment.Summary = room.AssigneeName;
+        _shownContact = room.ChannelContactId;
         this.DetailsCustomerHandle = room.CustomerHandle;
         this.IsEditingCustomerInfo = false;
         this.IsCustomerHandleCopied = false;
@@ -313,8 +318,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     /// <summary>For the editor: the open customer's details are not loaded and no request for them is running.</summary>
     public bool HasCustomerDetailsLoadFailed
-        => !_detailsLoaded.Contains(_room.ActiveRoomId)
-            && !_contactLoads.ContainsKey(_room.ActiveRoomId);
+        => !this.AreDetailsLoaded(_room.ActiveRoomId)
+            && !(_contactLoads.TryGetValue(_room.ActiveRoomId, out (Guid Contact, Task Load) running)
+                && running.Contact == this.ContactOf(_room.ActiveRoomId));
 
     /// <summary>
     /// True when the inline customer info editor can be saved: the customer's details are loaded, because a save
@@ -323,7 +329,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// </summary>
     public bool CanSaveCustomerInfo
         => this.CanEditCustomerInfo
-            && _detailsLoaded.Contains(_room.ActiveRoomId)
+            && this.AreDetailsLoaded(_room.ActiveRoomId)
             && (!string.IsNullOrWhiteSpace(this.EditCustomerNameInput)
                 || _cache.FindRoom(_room.ActiveRoomId) is { Section: WorkspaceSection.Omnichannel, ContactName.Length: 0 });
 
@@ -361,7 +367,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.EditCustomerHandleInput = _filledHandle = room.CustomerHandle;
         this.ClearError(OmnichannelAction.Contact, room.RoomId);
         this.IsEditingCustomerInfo = true;
-        if (!_detailsLoaded.Contains(room.RoomId))
+        if (!this.AreDetailsLoaded(room.RoomId))
         {
             _ = this.LoadContactAsync(room);
         }
@@ -373,19 +379,32 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     private Task RetryCustomerDetailsAsync()
         => _cache.FindRoom(_room.ActiveRoomId) is { } room ? this.LoadContactAsync(room) : Task.CompletedTask;
 
-    // One request at a time for a conversation: a second caller waits for the one that is running.
+    private Guid ContactOf(Guid roomId) => _cache.FindRoom(roomId)?.ChannelContactId ?? Guid.Empty;
+
+    private bool AreDetailsLoaded(Guid roomId)
+        => _detailsLoaded.TryGetValue(roomId, out Guid contact) && contact == this.ContactOf(roomId);
+
+    // One request at a time for a conversation and its contact: a second caller waits for the one that is running.
     private Task LoadContactAsync(ConversationRoomItem room)
     {
-        if (_contactLoads.TryGetValue(room.RoomId, out Task? running))
+        // What was asked for may be older than the list: the conversation as held now says who the customer is.
+        room = _cache.FindRoom(room.RoomId) ?? room;
+        if (room.RoomId == _room.ActiveRoomId)
         {
-            return running;
+            _ = this.FollowContact(room);
+        }
+
+        Guid contact = room.ChannelContactId;
+        if (_contactLoads.TryGetValue(room.RoomId, out (Guid Contact, Task Load) running) && running.Contact == contact)
+        {
+            return running.Load;
         }
 
         _ = _detailsLoaded.Remove(room.RoomId);
         Task load = this.ReadContactAsync(room);
         if (!load.IsCompleted)
         {
-            _contactLoads[room.RoomId] = load;
+            _contactLoads[room.RoomId] = (contact, load);
         }
 
         this.NotifyDetailsLoad();
@@ -399,7 +418,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             (OpStatus status, string? phone) = await _session
                 .LoadOmnichannelContactAsync(room.RoomId)
                 .ConfigureAwait(true);
-            if (status == OpStatus.Ok && phone is not null)
+
+            // An answer about the contact the conversation had before a merge changes nothing.
+            if (status == OpStatus.Ok && phone is not null && this.ContactOf(room.RoomId) == room.ChannelContactId)
             {
                 this.ApplyLoadedPhone(room, phone);
             }
@@ -410,14 +431,18 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         }
         finally
         {
-            _ = _contactLoads.Remove(room.RoomId);
+            if (_contactLoads.TryGetValue(room.RoomId, out (Guid Contact, Task Load) running) && running.Contact == room.ChannelContactId)
+            {
+                _ = _contactLoads.Remove(room.RoomId);
+            }
+
             this.NotifyDetailsLoad();
         }
     }
 
     private void ApplyLoadedPhone(ConversationRoomItem room, string phone)
     {
-        _ = _detailsLoaded.Add(room.RoomId);
+        _detailsLoaded[room.RoomId] = room.ChannelContactId;
         _loadedPhones[room.RoomId] = phone;
         ConversationRoomItem held = _cache.FindRoom(room.RoomId) ?? room;
         if (!string.Equals(held.CustomerHandle, phone, StringComparison.Ordinal))
@@ -439,6 +464,33 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// save does not put the old one, or an empty one, over it.
     /// </summary>
     internal void FollowPushedCustomer(ConversationRoomItem room)
+    {
+        bool moved = this.FollowContact(room);
+        this.FollowInputs(room);
+        if (moved)
+        {
+            _ = this.LoadContactAsync(room);
+        }
+    }
+
+    // The open conversation names another contact than the panel shows: nothing of the one before stays on it.
+    private bool FollowContact(ConversationRoomItem room)
+    {
+        if (room.ChannelContactId == _shownContact)
+        {
+            return false;
+        }
+
+        _shownContact = room.ChannelContactId;
+        _ = _detailsLoaded.Remove(room.RoomId);
+        this.DetailsCustomerHandle = room.CustomerHandle;
+        this.IsCustomerHandleCopied = false;
+        this.FollowInputs(room);
+        this.NotifyDetailsLoad();
+        return true;
+    }
+
+    private void FollowInputs(ConversationRoomItem room)
     {
         if (string.Equals(this.EditCustomerNameInput, _filledName, StringComparison.Ordinal))
         {
@@ -524,7 +576,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         }
 
         // What the server holds stays: a pushed conversation replaced the optimistic one, even with the same values.
-        if (_conversationPushes.GetValueOrDefault(roomId) == pushesBefore && _cache.FindRoom(roomId) is { } now)
+        if (_conversationPushes.GetValueOrDefault(roomId) == pushesBefore
+            && _cache.FindRoom(roomId) is { } now
+            && now.ChannelContactId == room.ChannelContactId)
         {
             _cache.UpdateRoom(now with
             {

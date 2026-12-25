@@ -180,6 +180,7 @@
                                     </StackPanel>
                                     <Button Grid.Column="3"
                                             Command="{Binding RemoveCommand}"
+                                            IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerInfo.OmnichannelAssignment.CanAssignActiveRoom}"
                                             ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.OmnichannelRemoveAssigneeTooltip}"
                                             Width="24"
                                             Height="24"

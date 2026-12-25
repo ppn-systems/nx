@@ -64,12 +64,14 @@ internal sealed class ChannelContactSessionService
         {
             await _rooms.UpdateAsync(
                 roomId,
-                r => r with
-                {
-                    Title = trimmedName.Length > 0 ? trimmedName : r.Title,
-                    ContactName = trimmedName,
-                    CustomerHandle = trimmedPhone,
-                },
+                r => r.ChannelContactId != contactId
+                    ? r
+                    : r with
+                    {
+                        Title = trimmedName.Length > 0 ? trimmedName : r.Title,
+                        ContactName = trimmedName,
+                        CustomerHandle = trimmedPhone,
+                    },
                 ct).ConfigureAwait(false);
         }
 
@@ -94,8 +96,18 @@ internal sealed class ChannelContactSessionService
         }
 
         string phone = outcome.Contact.Phone;
-        await _rooms.UpdateAsync(roomId, r => r with { CustomerHandle = phone }, ct).ConfigureAwait(false);
-        return (OpStatus.Ok, phone);
+        bool moved = false;
+        await _rooms.UpdateAsync(
+            roomId,
+            r =>
+            {
+                moved = r.ChannelContactId != contactId;
+                return moved ? r : r with { CustomerHandle = phone };
+            },
+            ct).ConfigureAwait(false);
+
+        // A merge while the request was out: this is the phone of the contact the conversation had before.
+        return moved ? (OpStatus.Conflict, string.Empty) : (OpStatus.Ok, phone);
     }
 
     /// <summary>Applies a contact push to every room of that contact: write, persist, raise, in that order.</summary>

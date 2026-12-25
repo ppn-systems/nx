@@ -38,6 +38,7 @@ public sealed class CustomerEditorLoadTests
     private const string Typed = "0900000002";
     private const string OtherPhone = "0900000003";
 
+    private static readonly Guid s_stays = Guid.Parse("01930000-0000-7000-8000-00000000e302");
     private static readonly Guid s_other = Guid.Parse("01930000-0000-7000-8000-00000000e202");
 
     [Fact]
@@ -323,6 +324,70 @@ public sealed class CustomerEditorLoadTests
     }
 
     [Fact]
+    public async Task MergeWhileALoadIsOut_AsksForTheNewContact_AndTheOldAnswerChangesNothing()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            Task open = (await h.OpenOtherHeldAsync().ConfigureAwait(true)).Open;
+            h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+
+            Task started = h.NextLoadAsync();
+            h.Merge(s_other);
+            await started.ConfigureAwait(true);
+            h.Pending[0].SetResult((OpStatus.Ok, Phone));
+            await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+            Assert.Equal(2, h.Pending.Count);
+            Assert.Equal(string.Empty, h.Vm.CustomerInfo.DetailsCustomerHandle);
+            Assert.Equal(string.Empty, h.Vm.CustomerInfo.EditCustomerHandleInput);
+            Assert.False(h.Vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
+            // The request for the contact that stays is still out.
+            Assert.False(h.Vm.CustomerInfo.HasCustomerDetailsLoadFailed);
+        }
+    }
+
+    [Fact]
+    public async Task SaveRefusedAfterTheListMovedTheCustomer_PutsNoOldNumberBack()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.OpenOtherAsync(Phone).ConfigureAwait(true);
+            h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+            h.Vm.CustomerInfo.EditCustomerHandleInput = string.Empty;
+            TaskCompletionSource<OpStatus> answer = new();
+            h.UpdateAnswer = answer.Task;
+            Task save = h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
+
+            h.ListMerged(s_other);
+            answer.SetResult(OpStatus.Fault);
+            await save.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+            Assert.Equal(string.Empty, h.Vm.CustomerInfo.DetailsCustomerHandle);
+        }
+    }
+
+    [Fact]
+    public async Task ListThatMovedTheCustomer_EndsTheRightToSaveAtOnce()
+    {
+        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        await using (h.Vm.ConfigureAwait(true))
+        {
+            await h.OpenOtherAsync(Phone).ConfigureAwait(true);
+            h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+            Assert.True(h.Vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
+
+            h.ListMerged(s_other);
+
+            Assert.False(h.Vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
+            Assert.True(h.Vm.CustomerInfo.HasCustomerDetailsLoadFailed);
+            await h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Empty(h.Saved);
+        }
+    }
+
+    [Fact]
     public async Task CancellingAfterTheLoadEnded_ShowsTheLoadedNumber()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
@@ -426,6 +491,8 @@ public sealed class CustomerEditorLoadTests
 
         public List<(Guid Room, string Name, string Phone)> Saved { get; } = [];
 
+        public Task<OpStatus> UpdateAnswer { get; set; } = Task.FromResult(OpStatus.Ok);
+
         private string _otherPhone = Phone;
 
         private ConversationRoomItem[] _rooms = [];
@@ -449,7 +516,7 @@ public sealed class CustomerEditorLoadTests
                 .Returns(call =>
                 {
                     h.Saved.Add((call.ArgAt<Guid>(0), call.ArgAt<string>(1), call.ArgAt<string>(2)));
-                    return Task.FromResult(OpStatus.Ok);
+                    return h.UpdateAnswer;
                 });
             h.Session = session;
             h._rooms = [first, second];
@@ -471,6 +538,21 @@ public sealed class CustomerEditorLoadTests
         public void Push(Guid roomId, string name, string phone)
             => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
                 _rooms.Single(r => r.RoomId == roomId) with { Title = name, ContactName = name, CustomerHandle = phone });
+
+        // The conversation the server pushes once its customer was merged into another contact.
+        public void Merge(Guid roomId)
+            => this.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Merged(_rooms.Single(r => r.RoomId == roomId)));
+
+        // The same seen only by a reload of the list, which opens nothing again.
+        public void ListMerged(Guid roomId)
+        {
+            _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(
+                [.. _rooms.Select(r => r.RoomId == roomId ? Merged(r) : r)]));
+            this.Session.ContactsChanged += Raise.Event<Action>();
+        }
+
+        private static ConversationRoomItem Merged(ConversationRoomItem room)
+            => room with { ChannelContactId = s_stays, CustomerHandle = string.Empty };
 
         public Task NextLoadAsync()
         {
