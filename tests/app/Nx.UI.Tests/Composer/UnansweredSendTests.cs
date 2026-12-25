@@ -17,6 +17,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -824,7 +825,8 @@ public sealed partial class UnansweredSendTests
                 });
 
             this.Time = new FakeTimeProvider(now ?? s_now);
-            this.Vm = new WorkspaceViewModel(this.Session, new SynchronousUIDispatcher(), new LocalizationService(), _picker, this.Time, clipboardTextWriter: text =>
+            IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new SynchronousUIDispatcher() : new SingleThreadUIDispatcher();
+            this.Vm = new WorkspaceViewModel(this.Session, dispatcher, new LocalizationService(), _picker, this.Time, clipboardTextWriter: text =>
             {
                 this.Copied = text;
                 return Task.CompletedTask;

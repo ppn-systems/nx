@@ -71,11 +71,11 @@ public sealed class AnnouncementTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AnAnnouncement_ArrivesEndsAndIsWithdrawn_WhileTheAppIsOpen()
     {
         ShowcaseWorkspaceSession session = new(_time);
-        WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel workspace = new(session, new SingleThreadUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), _time);
         await using (workspace.ConfigureAwait(true))
         {
             AnnouncementsViewModel announcements = workspace.Announcements;
