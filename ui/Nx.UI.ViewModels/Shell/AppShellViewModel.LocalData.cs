@@ -422,7 +422,6 @@ public sealed partial class AppShellViewModel
         _closed[scopeKey] = account;
 
         // Everything that shows something of the account goes before anything is waited for.
-        workspace.MessageTimeline.PhotoViewer.IsOpen = false;
         Task written = workspace.StoreDraftAsync();
         (IReadOnlyDictionary<Guid, RoomDraftState> drafts, IReadOnlyList<KeptMessage> messages) = workspace.CopyUnsent();
         _leftAt[scopeKey] = new LeftAt(roomId, drafts, messages);

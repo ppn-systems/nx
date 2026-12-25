@@ -252,9 +252,13 @@ public sealed class ClosedDataShellTests : IDisposable
         {
             await shell.RestoreLastSessionAsync().ConfigureAwait(true);
 
+            int sessions = _app.SessionsMade;
             await shell.OpenPushTargetAsync(new RoomPushTarget(ClosedDataHarness.Organization("acme"), ClosedDataHarness.OtherRoom)).ConfigureAwait(true);
             Assert.Null(shell.ActiveWorkspace);
             Assert.True(shell.IsShowingClosedData);
+
+            // The account that waits is not restored a second time for the tap.
+            Assert.Equal(sessions, _app.SessionsMade);
 
             _app.IsOnline = true;
             await _app.UntilAsync(() => shell.ActiveWorkspace?.Room.ActiveRoomId == ClosedDataHarness.OtherRoom, TimeSpan.FromSeconds(1)).ConfigureAwait(true);

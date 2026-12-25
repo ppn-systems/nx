@@ -116,6 +116,9 @@ internal sealed class ClosedDataHarness : IDisposable
 
     public int ShareRequests { get; private set; }
 
+    /// <summary>How many sessions the gateways made, each over its own socket.</summary>
+    public int SessionsMade { get; private set; }
+
     /// <summary>What the server refuses its value with, or <see langword="null"/>.</summary>
     public OpStatus? ShareRefusal { get; set; }
 
@@ -146,7 +149,11 @@ internal sealed class ClosedDataHarness : IDisposable
     public ServerConnectionGateway Gateway()
         => new(
             new JsonFileKnownHostStore(Path.Combine(this.Root, "known_hosts.json")),
-            (_, _) => this.Socket,
+            (_, _) =>
+            {
+                this.SessionsMade++;
+                return this.Socket;
+            },
             this.Time,
             scopeKeyStore: this.Keys(),
             sessionVault: new FileSessionTokenVault(Path.Combine(this.Root, "sessions.bin"), retryDelay: static _ => { }));
@@ -246,5 +253,8 @@ internal sealed class ClosedDataHarness : IDisposable
         public TimeSpan DateChange { get; set; }
 
         public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + this.DateChange;
+
+        // The base takes the date for this; a device's running clock does not move with it.
+        public override long GetTimestamp() => base.GetUtcNow().Ticks;
     }
 }
