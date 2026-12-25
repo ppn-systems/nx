@@ -180,11 +180,17 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     internal void ShowIdentity(ConversationRoomItem room)
     {
         this.ActiveRoomId = room.RoomId;
-        this.ActiveRoomTitle = room.Title;
-        this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
+        this.ShowTitle(room);
         this.ActiveRoomColorIndex = room.AvatarColorIndex;
         this.IsOmnichannelRoom = room.Section == WorkspaceSection.Omnichannel;
         this.GroupParticipants.SetConversation(room.RoomId, room.Section == WorkspaceSection.Omnichannel && room.IsGroup);
+    }
+
+    /// <summary>Shows the title of <paramref name="room"/> and the initials made from it.</summary>
+    internal void ShowTitle(ConversationRoomItem room)
+    {
+        this.ActiveRoomTitle = room.Title;
+        this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
     }
 
     /// <summary>Shows the markers, channel badge and send state of <paramref name="room"/>.</summary>
@@ -458,8 +464,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         // The dialog may belong to a room that is no longer on screen.
         if (updated.RoomId == this.ActiveRoomId)
         {
-            this.ActiveRoomTitle = updated.Title;
-            this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(updated.Title);
+            this.ShowTitle(updated);
             this.ActiveRoomAvatarBytes = avatarBytes ?? this.ActiveRoomAvatarBytes;
         }
 
@@ -602,7 +607,15 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
     public partial Guid ActiveRoomId { get; set; }
 
-    partial void OnActiveRoomIdChanged(Guid value) => this.Board.DropDraft();
+    partial void OnActiveRoomIdChanged(Guid value)
+    {
+        _ = value;
+        this.Board.DropDraft();
+
+        // Read from the cache by the id, so no other property says that they changed.
+        this.RaiseMuteState();
+        this.NotifyMarkerRightsChanged();
+    }
 
     /// <inheritdoc />
     ConversationRoomItem? IActiveRoomContext.ActiveRoom => _cache.FindRoom(this.ActiveRoomId);

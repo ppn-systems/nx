@@ -121,6 +121,38 @@ public sealed class ComposerQuoteWithFileTests
     });
 
     [Fact]
+    public Task ADraftThatComesBack_IsHeldInTheCustomerConversation_AndNotInAnInternalRoom() => RunAsync(async h =>
+    {
+        MessageComposerViewModel composer = h.Vm.MessageComposer;
+        composer.ComposerText = "gửi bạn";
+        composer.ActiveQuoteReply = s_quote;
+        await h.AddAsync(Source.Picker).ConfigureAwait(true);
+
+        await h.Vm.SelectRoomAsync(s_internal).ConfigureAwait(true);
+        Assert.False(composer.IsSendBlocked);
+        composer.ComposerText = "nội bộ";
+        composer.ActiveQuoteReply = s_quote;
+        await h.AddAsync(Source.Picker).ConfigureAwait(true);
+        Assert.True(composer.CanSendMessage);
+
+        await h.Vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
+        Assert.Equal("gửi bạn", composer.ComposerText);
+        Assert.Equal(s_quote, composer.ActiveQuoteReply);
+        Assert.True(composer.Attachments.HasPendingAttachment);
+        Assert.True(composer.IsSendBlocked);
+        Assert.False(composer.CanSendMessage);
+        Assert.False(composer.CanSubmitComposer);
+        Assert.Equal(h.Loc.Get("OmnichannelQuoteWithFileText"), composer.SendUnavailableText);
+
+        await h.Vm.SelectRoomAsync(s_internal).ConfigureAwait(true);
+        Assert.Equal("nội bộ", composer.ComposerText);
+        Assert.Equal(s_quote, composer.ActiveQuoteReply);
+        Assert.True(composer.Attachments.HasPendingAttachment);
+        Assert.False(composer.IsSendBlocked);
+        Assert.True(composer.CanSendMessage);
+    });
+
+    [Fact]
     public Task ANote_IsNotTold() => RunAsync(async h =>
     {
         MessageComposerViewModel composer = h.Vm.MessageComposer;
