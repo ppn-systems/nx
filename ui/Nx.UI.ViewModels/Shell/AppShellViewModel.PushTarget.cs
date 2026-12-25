@@ -55,6 +55,22 @@ public sealed partial class AppShellViewModel
         this.DropPushTarget();
     }
 
+    // What covers the workspace closes, as for a tapped push. A room the list does not have changes nothing here.
+    private Task OpenToastRoomAsync(Guid roomId)
+    {
+        if (this.ActiveWorkspace is not { } workspace)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (workspace.HasRoom(roomId))
+        {
+            this.CloseWhatCoversTheWorkspace();
+        }
+
+        return workspace.ShowAndSelectRoomAsync(roomId);
+    }
+
     // Called whenever one of the things a target waits for has ended.
     private async Task TryOpenPushTargetAsync()
     {

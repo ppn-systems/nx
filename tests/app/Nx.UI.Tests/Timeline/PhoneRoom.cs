@@ -13,6 +13,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using SkiaSharp;
 
@@ -121,7 +122,8 @@ internal static class PhoneRoom
                 [.. messages.Where(static m => m.IsKept).Select(static m => new KeptMessage(new OutgoingMessage(s_room, m.ClientMessageId, m.Body), m, 1))]));
         _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<byte[]?>(picture));
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time ?? new FakeTimeProvider(s_now));
+        IUIDispatcher dispatcher = SingleThreadContext.OfCurrentThread is null ? new SynchronousUIDispatcher() : new SingleThreadUIDispatcher();
+        WorkspaceViewModel vm = new(session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), time ?? new FakeTimeProvider(s_now));
         await vm.InitializeAsync().ConfigureAwait(true);
         vm.Navigation.IsCompactLayout = compact;
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);

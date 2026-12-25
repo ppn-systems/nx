@@ -96,7 +96,7 @@ internal sealed class MessageRowActions(
 
     public void BeginRecall(MessageEntryViewModel row) => timeline.MessageActions.BeginRecall(row.MessageId);
 
-    public void MarkPreviewLoaded(MessageEntryViewModel row) => timeline.MarkPreviewLoaded(row.MessageId);
+    public Task LoadPreviewAsync(MessageEntryViewModel row) => timeline.LoadPreviewAsync(row.Model.Rights.RoomId, row.MessageId);
 
     private static void Remember(MessageEntryViewModel row, string? savedPath)
     {

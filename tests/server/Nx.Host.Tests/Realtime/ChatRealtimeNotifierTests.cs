@@ -67,6 +67,26 @@ public sealed class ChatRealtimeNotifierTests
     }
 
     [Fact]
+    public async Task QuotedWriter_IsSaidOnlyByTheAnnouncementOfANewMessage()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        RoomId room = RoomId.NewVersion7();
+        MemberId quoted = RealtimeIds.NewMember();
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
+        await using ChatRealtimeNotifier notifier = this.Create();
+        Nx.Domain.Chat.MessageRecord reply = RealtimeHelpers.Message(organization, room, 3) with { QuotedSenderId = quoted };
+
+        await notifier.PublishRoomMessageCreatedAsync(organization, reply, null, CancellationToken.None);
+        await notifier.PublishRoomMessageChangedAsync(organization, reply with { ModSeq = 4 }, MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
+        await notifier.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, 5), null, CancellationToken.None);
+
+        Assert.Equal(
+            [quoted.Value, Guid.Empty, Guid.Empty],
+            reader.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).QuotedSenderMemberId));
+    }
+
+    [Fact]
     public async Task PublishRoomMessageChangedAsync_UsesGivenKindAndMessageModSeq()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();

@@ -636,7 +636,7 @@
   <data name="Channels_Login_Declined" xml:space="preserve"><value>Bạn đã từ chối đăng nhập trên điện thoại.</value></data>
   <data name="Channels_Login_Failed" xml:space="preserve"><value>Không đăng nhập được. Hãy thử lại.</value></data>
   <data name="Channels_Login_Cancelled" xml:space="preserve"><value>Đã hủy đăng nhập.</value></data>
-  <data name="Channels_Login_NoResponse" xml:space="preserve"><value>Bộ kết nối Zalo chưa phản hồi. Hãy thử lại sau ít phút.</value></data>
+  <data name="Channels_Login_NoResponse" xml:space="preserve"><value>Bộ kết nối Zalo chưa phản hồi. Có thể bộ kết nối chưa được bật hoặc đang khởi động lại. Hãy liên hệ người vận hành máy chủ.</value></data>
   <data name="Channels_Login_ConnectionLost" xml:space="preserve"><value>Mất kết nối trong lúc đăng nhập. Hãy thử lại.</value></data>
   <data name="Channels_Login_Retry" xml:space="preserve"><value>Thử lại</value></data>
   <data name="Toast_ChannelConnected" xml:space="preserve"><value>Đã kết nối tài khoản Zalo.</value></data>

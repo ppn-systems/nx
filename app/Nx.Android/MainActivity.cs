@@ -11,7 +11,6 @@ using Nx.Android.Push;
 using Nx.Android.Security;
 using Nx.Shell;
 using Nx.Shell.Platform.ContentProtection;
-using Nx.Shell.Push;
 
 namespace Nx.Android;
 
@@ -55,11 +54,6 @@ public sealed class MainActivity : AvaloniaMainActivity
     /// <inheritdoc />
     protected override void OnCreate(Bundle? savedInstanceState)
     {
-        // Install the push token source before the shell starts; registration itself happens after sign-in.
-        PushRegistrationHost.AppId = this.PackageName ?? "com.nx.chat";
-        PushRegistrationHost.TokenSource = new AndroidFcmTokenSource(this);
-        MessagingService.EnsureChannel(this);
-
         // The host re-applies the stored desired state, so an activity re-created while a protected room is open stays protected.
         ContentProtectionHost.Service = new AndroidContentProtectionService(this);
 

@@ -258,7 +258,11 @@ public sealed class RoomFirstLoadPushTests
         {
             _ = session.LastMessageLoadFailed(s_roomB).Returns(true);
             Task open = vm.SelectRoomAsync(s_roomB);
+            Assert.Equal([_first.MessageId, _second.MessageId], Ids(vm));
             _time.Advance(TimeSpan.FromMinutes(2));
+            // The timer fires during the load: the row is gone while the answer is still awaited.
+            await UntilAsync(() => Ids(vm).Count == 1).ConfigureAwait(true);
+            Assert.False(open.IsCompleted);
             _load.SetResult([]);
             await open.ConfigureAwait(true);
 
@@ -421,7 +425,7 @@ public sealed class RoomFirstLoadPushTests
         }).ConfigureAwait(true);
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ReloadOfARoomNotLoadedYet_CountsNothingAsNewBelow()
     {
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> rooms = new();
@@ -443,7 +447,7 @@ public sealed class RoomFirstLoadPushTests
         _ = session.LoadKeptMessagesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(kept));
         IReadOnlyList<ChatMessageItem> page = [theirs];
         _ = session.LoadMessagesAsync(s_roomA, Arg.Any<CancellationToken>()).Returns(Task.FromResult(page));
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+        WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             // Room A is opened from the cache with nothing on disk, and loaded once the list has answered.
@@ -531,6 +535,17 @@ public sealed class RoomFirstLoadPushTests
         Assert.Equal(recalled ? string.Empty : "b hai đã sửa", row.Body);
     }
 
+    private static async Task UntilAsync(Func<bool> done)
+    {
+        using CancellationTokenSource bound = new(TimeSpan.FromSeconds(30));
+        while (!done())
+        {
+            // A failed assertion, not a cancelled task: the context's RunAsync never completes on a cancelled one.
+            Assert.False(bound.IsCancellationRequested, "The timer did not take the row during the load.");
+            await Task.Delay(10).ConfigureAwait(true);
+        }
+    }
+
     private static void Push(IWorkspaceSession session, ChatMessageItem message)
         => session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
 
@@ -571,7 +586,7 @@ public sealed class RoomFirstLoadPushTests
         _ = await context.RunAsync(async () =>
         {
             IWorkspaceSession session = this.CreateSession();
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
+            WorkspaceViewModel vm = new(session, new SingleThreadUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

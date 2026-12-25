@@ -92,7 +92,8 @@ public sealed class RoomPhotoViewerAdapterTests
                 new WorkspaceViewModel(ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All), Substitute.For<IUIDispatcher>(), this.Loc, this.Picker, this.Time).ActionBanner,
                 _ => this.Context.ActiveRoom is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
                 _ => false,
-                Substitute.For<IUIDispatcher>());
+                Substitute.For<IUIDispatcher>(),
+                _ => false);
         }
 
         public ChatMessageItem Add(

@@ -151,7 +151,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             actionBanner,
             _room.IsRoomSharingBlocked,
             roomId => _cache.FindRoom(roomId) is null,
-            _dispatcher);
+            _dispatcher,
+            _cache.IsOver);
         this.PhotoViewer = _photoViewer.Viewer;
         this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
             entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate, this.RemoveRecalledFromSearches);
@@ -184,6 +185,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // A recall the client learns by loading rows: the catch-up after a reconnect, a room opened, a page of history.
     private void RemoveRecalledFromSearches(Guid roomId, IReadOnlyList<ChatMessageItem> rows)
     {
+        _cache.NoteRecalled(rows);
         HashSet<Guid> recalled = [.. rows.Where(static m => m.IsRecalled).Select(static m => m.MessageId)];
         if (recalled.Count > 0)
         {
@@ -385,6 +387,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _nextPollEnd = messages.Min(m => m.Poll is { ClosedAtUtc: null, ClosesAtUtc: { } end } && end > context.NowUtc ? end : (DateTimeOffset?)null);
         _pollEnds.Rearm();
 
+        // Every change of the rows passes here, so the shared media panel follows them all.
+        this.SharedMedia.Follow(room.RoomId);
+
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
         _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
     }
@@ -483,7 +488,75 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         });
     }
 
-    internal void MarkPreviewLoaded(Guid messageId) => _cache.MarkAttachmentLoaded(messageId);
+    // The pictures the member asked for and that are on their way: a second click starts no second download.
+    private readonly HashSet<Guid> _previewsLoading = [];
+
+    /// <summary>
+    /// Loads the one picture the member clicked, whatever the preference for automatic previews says. A failure is
+    /// told and leaves the row asking to be loaded.
+    /// </summary>
+    internal async Task LoadPreviewAsync(Guid roomId, Guid messageId)
+    {
+        if (this.HeldPicture(roomId, messageId) is not { } picture || !_previewsLoading.Add(messageId))
+        {
+            return;
+        }
+
+        try
+        {
+            byte[]? bytes = picture.ImageBytes;
+            if (bytes is not { Length: > 0 })
+            {
+                if (picture.ObjectId == Guid.Empty)
+                {
+                    return;
+                }
+
+                _actionBanner.Show(string.Empty);
+                (bytes, string failure) = await AttachmentFetch
+                    .RunAsync(
+                        async () => await _session.TryReadCachedObjectBytesAsync(picture.ObjectId).ConfigureAwait(true)
+                            ?? await _session.DownloadObjectBytesAsync(picture.ObjectId).ConfigureAwait(true),
+                        picture.SizeBytes,
+                        _session,
+                        _loc)
+                    .ConfigureAwait(true);
+                if (_disposed || this.HeldPicture(roomId, messageId) is null)
+                {
+                    return;
+                }
+
+                if (bytes is null)
+                {
+                    _actionBanner.Show(failure);
+                    return;
+                }
+            }
+
+            _cache.MarkAttachmentLoaded(messageId);
+            this.OnMessageMediaBytesReady(roomId, messageId, bytes, loadedFromDisk: false);
+        }
+        finally
+        {
+            _ = _previewsLoading.Remove(messageId);
+        }
+    }
+
+    private ChatAttachmentPreview? HeldPicture(Guid roomId, Guid messageId)
+        => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages)
+            && messages?.Find(m => m.MessageId == messageId) is { IsRecalled: false, Attachment: { IsImage: true } picture }
+                ? picture
+                : null;
+
+    /// <summary>The connection came back: the pictures that failed are tried once more, without a click.</summary>
+    internal void RetryFailedMedia()
+    {
+        _mediaHydrator?.ForgetFailures();
+        if (_cache.FindRoom(_room.ActiveRoomId) is { } open)
+        {
+            this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+        }
+    }
 
     // Shared media and the photo viewer act on messages the server has; a message held on this device is not one.
     private List<ChatMessageItem>? ServerRows(Guid roomId)
@@ -520,8 +593,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // The first load of a room after it was opened. A recall the catch-up brought need not be among its newest rows.
     internal void RoomPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page)
     {
-        _photoViewer.PageLoaded(roomId, page);
         this.RemoveRecalledFromSearches(roomId, _session.SyncedChanges(roomId) ?? []);
+        _photoViewer.PageLoaded(roomId, page);
     }
 
     internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);

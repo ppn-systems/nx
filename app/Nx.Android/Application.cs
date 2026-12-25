@@ -13,6 +13,7 @@ using Nx.Android.Security;
 using Nx.Shell;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Protection;
+using Nx.Shell.Push;
 
 namespace Nx.Android;
 
@@ -29,17 +30,14 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<ShellApplica
     }
 
     /// <inheritdoc />
-    public override void OnCreate()
-    {
-        base.OnCreate();
-
-        // Every process start, a push included: not only an activity finishes a sign-out made offline.
-        AndroidFcmTokenSource.ResumePendingDiscard(this);
-    }
-
-    /// <inheritdoc />
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
     {
+        // Runs in every process start, before the shell, which restores the sessions: a push or a token rotation starts
+        // a process without an activity. The source also finishes a sign-out made offline.
+        PushRegistrationHost.AppId = this.PackageName ?? "com.nx.chat";
+        PushRegistrationHost.TokenSource = new AndroidFcmTokenSource(this);
+        MessagingService.EnsureChannel(this);
+
         // The Keystore protector must be set before the shell builds the session vault and the database key store.
         SecretProtectorHost.Protector = new AndroidKeystoreSecretProtector();
         // Received files are opened and saved the Android way; also set before the shell starts.

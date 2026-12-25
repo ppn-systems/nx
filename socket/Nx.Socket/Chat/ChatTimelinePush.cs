@@ -13,4 +13,5 @@ public sealed record ChatTimelinePush(
     Guid RoomId,
     long RoomSeq,
     RoomTimelineEventKind Kind,
-    ChatMessageSnapshot Message);
+    ChatMessageSnapshot Message,
+    Guid QuotedSenderMemberId = default);

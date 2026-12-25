@@ -3,7 +3,8 @@
 # Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # A missing optional value switches only its own feature off. Reads ONLY environment variables.
 # stdout: one NAME=VALUE override per line (an empty value, or the filtered connector list; never a secret).
-# stderr: one ::warning:: line per switched-off feature, naming only the feature and variable NAMES.
+# stderr: one ::warning:: line per switched-off feature, naming only the feature and variable NAMES
+# (and, for a connector whose key is set but that is not listed, the connector name to add).
 # Malformed values are rejected by deploy.yml, not here. Always exits 0. Run by deploy.yml while it
 # writes the configuration fragment.
 set -u
@@ -40,6 +41,7 @@ fi
 # The connector list is filtered to the known names whose key is set.
 selected=""
 dropped=0
+listed=","
 rest="${NX_OMNICHANNEL_CONNECTORS:-},"
 while [ -n "$rest" ]; do
   item="${rest%%,*}"
@@ -50,6 +52,7 @@ while [ -n "$rest" ]; do
     messenger) feature="Messenger connector"; key=NX_PAGE_TOKEN_KEY ;;
     *) continue ;;
   esac
+  listed="$listed$item,"
   if is_set "$key"; then
     selected="${selected:+$selected,}$item"
   else
@@ -60,6 +63,15 @@ done
 if [ "$dropped" -eq 1 ]; then
   printf 'NX_OMNICHANNEL_CONNECTORS=%s\n' "$selected"
 fi
+# unlisted <name> <feature> <key>: a key without its connector usually means the list was forgotten.
+unlisted() {
+  case "$listed" in *",$1,"*) return 0 ;; esac
+  if is_set "$3"; then
+    warn "$2 is off; $3 is set but NX_OMNICHANNEL_CONNECTORS does not list it; add: $1"
+  fi
+}
+unlisted zalo "Zalo connector" NX_OMNI_SECRET_KEY
+unlisted messenger "Messenger connector" NX_PAGE_TOKEN_KEY
 
 # --- Messenger webhook ---
 collect_missing FACEBOOK_APP_SECRET FACEBOOK_VERIFY_TOKEN

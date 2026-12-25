@@ -294,7 +294,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 _roomList.Abandon();
                 this.MessageTimeline.ShowPollsOffline();
             },
-            ct => _loader.LoadNetworkAsync(true, ct));
+            ct =>
+            {
+                this.MessageTimeline.RetryFailedMedia();
+                return _loader.LoadNetworkAsync(true, ct);
+            });
         _ = this.RateLimit;
         _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();

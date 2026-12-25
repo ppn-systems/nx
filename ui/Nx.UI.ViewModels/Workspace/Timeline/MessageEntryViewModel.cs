@@ -117,11 +117,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.ReactionChoices = model.Rights is { HasReactionPicker: true, Palette: { } palette }
             ? ReactionBarBuilder.BuildChoices(message, palette, model.Labels.ReactionChoiceNames[palette], emoji => actions.ToggleReactionAsync(this, emoji))
             : [];
-        _markPreviewLoaded = () => actions.MarkPreviewLoaded(this);
+        _loadPreview = () => actions.LoadPreviewAsync(this);
         _isHandoffBlocked = () => actions.IsHandoffBlocked(this);
     }
 
-    private readonly Action _markPreviewLoaded;
+    private readonly Func<Task> _loadPreview;
     private readonly Func<bool> _isHandoffBlocked;
 
     /// <summary>The poll card; <see langword="null"/> when the message asks none.</summary>
@@ -498,8 +498,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
         if (this.ShowAttachmentLoadButton && this.IsImageAttachment && !this.IsImageUndecodable)
         {
-            card.IsAttachmentPreviewLoaded = true;
-            _markPreviewLoaded();
+            await _loadPreview().ConfigureAwait(true);
             return;
         }
 
