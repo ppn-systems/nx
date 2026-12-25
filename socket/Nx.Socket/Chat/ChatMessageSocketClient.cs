@@ -152,7 +152,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         return _channel.Subscribe<RoomTimelineEvent>(pkt =>
         {
             ChatMessageSnapshot message = ChatMessageMapper.CopyMessage(pkt.Message);
-            callback(new ChatTimelinePush(pkt.RoomId, pkt.RoomSeq, pkt.Kind, message));
+            callback(new ChatTimelinePush(pkt.RoomId, pkt.RoomSeq, pkt.Kind, message, pkt.QuotedSenderMemberId));
         });
     }
 

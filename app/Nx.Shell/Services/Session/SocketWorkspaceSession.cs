@@ -515,7 +515,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _ = this.PersistPushAsync(stored);
 
         // Stored without a looked-up name, shown at once with what is known, and the unknown is asked for afterwards.
-        ChatMessageItem message = stored.Message;
+        ChatMessageItem message = stored.Message with { RepliesToMe = push.QuotedSenderMemberId == this.Account.MemberId };
         if (message.IsSenderErased)
         {
             _memberDirectory.Erase(message.SenderId);

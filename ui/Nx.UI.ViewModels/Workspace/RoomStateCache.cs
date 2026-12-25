@@ -259,10 +259,7 @@ internal sealed class RoomStateCache
     {
         ConversationRoomItem? room = this.FindRoom(roomId);
         message = this.Name?.Invoke(message) ?? message;
-        (List<ChatMessageItem> rows, bool isUnknown, bool isStale) = _timelines.Put(roomId, message, room?.Section == WorkspaceSection.InternalChat);
-        bool repliesToMyMessage = room is not null
-            && message.QuoteReply is { } quote
-            && rows.Exists(m => m.IsMine && m.MessageId == quote.TargetMessageId);
-        return this.RoomList.ApplyMessage(roomId, message, isUnknown, isStale, repliesToMyMessage, activeRoomId, isAtBottom, loc);
+        (_, bool isUnknown, bool isStale) = _timelines.Put(roomId, message, room?.Section == WorkspaceSection.InternalChat);
+        return this.RoomList.ApplyMessage(roomId, message, isUnknown, isStale, message.RepliesToMe, activeRoomId, isAtBottom, loc);
     }
 }

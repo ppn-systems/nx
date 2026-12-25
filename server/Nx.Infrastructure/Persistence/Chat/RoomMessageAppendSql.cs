@@ -31,7 +31,8 @@ internal static class RoomMessageAppendSql
         """;
 
     internal const string GetMessageSenderForReply = $"""
-        SELECT sender_id
+        SELECT sender_id,
+               EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = message.organization_id AND sm.id = message.sender_id AND sm.erased_at IS NOT NULL)
         FROM message
         WHERE organization_id = $1 AND room_id = $2 AND id = $3 AND kind = {MessageKindUser};
         """;
