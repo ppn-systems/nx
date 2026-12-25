@@ -47,6 +47,16 @@ public sealed class LocalDataKeyShareSocketClientTests
     }
 
     [Fact]
+    public async Task AValueOfOnlyZeros_IsAMalformedReply()
+    {
+        using GetLocalDataKeyShareReply reply = Reply(OpStatus.Ok, new byte[32]);
+        LocalDataKeyShareOutcome outcome = await AskAsync(reply);
+
+        Assert.Equal(LocalDataKeyShareResult.MalformedReply, outcome.Result);
+        Assert.Empty(outcome.KeyShare);
+    }
+
+    [Fact]
     public async Task AFailedStatus_IsARefusal_EvenWithBytes()
     {
         using GetLocalDataKeyShareReply reply = Reply(OpStatus.Forbidden, new byte[32]);

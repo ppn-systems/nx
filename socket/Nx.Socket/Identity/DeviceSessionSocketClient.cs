@@ -219,7 +219,8 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
                 return new LocalDataKeyShareOutcome(LocalDataKeyShareResult.Refused, reply.Status, []);
             }
 
-            return received.Length == GetLocalDataKeyShareReply.KeyShareLength
+            // All zeros is what a buffer cleared too early looks like, and the caller keeps the first value it gets.
+            return received.Length == GetLocalDataKeyShareReply.KeyShareLength && received.AsSpan().ContainsAnyExcept((byte)0)
                 ? new LocalDataKeyShareOutcome(LocalDataKeyShareResult.Received, reply.Status, [.. received])
                 : new LocalDataKeyShareOutcome(LocalDataKeyShareResult.MalformedReply, reply.Status, []);
         }

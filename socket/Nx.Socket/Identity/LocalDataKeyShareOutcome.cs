@@ -17,7 +17,7 @@ public enum LocalDataKeyShareResult : byte
     /// <summary>No answer arrived.</summary>
     NoAnswer = 3,
 
-    /// <summary>The reply said the request succeeded and did not hold a value of the right length.</summary>
+    /// <summary>The reply said the request succeeded and did not hold a value of the right length, or held only zeros.</summary>
     MalformedReply = 4,
 }
 

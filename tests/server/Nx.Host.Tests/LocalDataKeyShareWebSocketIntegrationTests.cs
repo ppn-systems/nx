@@ -8,11 +8,13 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
@@ -24,6 +26,7 @@ using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Handlers.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
@@ -164,6 +167,15 @@ public sealed class LocalDataKeyShareWebSocketIntegrationTests : IAsyncLifetime
         Assert.NotEqual(member, other);
         Assert.NotEqual(member, elsewhere);
         Assert.NotEqual(other, elsewhere);
+    }
+
+    // No other test notices a missing attribute: a plaintext request would be answered like an encrypted one.
+    [Fact]
+    public void TheHandler_TakesOnlyEncryptedRequests()
+    {
+        MethodInfo method = typeof(LocalDataKeyShareHandlers).GetMethod(nameof(LocalDataKeyShareHandlers.HandleGetLocalDataKeyShareAsync))!;
+
+        Assert.True(method.GetCustomAttribute<PacketEncryptionAttribute>()!.IsEncrypted);
     }
 
     [Fact]

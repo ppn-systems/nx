@@ -4,6 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Codec.Security.Primitives;
 using Npgsql;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
@@ -57,7 +58,21 @@ public sealed class PostgresLocalDataKeyShareStore : ILocalDataKeyShareStore
                 share = await read.ExecuteScalarAsync(ct).ConfigureAwait(false) as byte[];
             }
 
-            await db.CommitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await db.CommitAsync(ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Nobody gets the array, so it is cleared here.
+                if (share is not null)
+                {
+                    MemorySecurity.ZeroMemory(share);
+                }
+
+                throw;
+            }
+
             return share;
         }
     }
