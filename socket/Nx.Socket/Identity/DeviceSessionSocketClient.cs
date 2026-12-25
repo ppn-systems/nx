@@ -3,9 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
+using Nalix.Codec.Security.Primitives;
+using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.C2S;
@@ -183,6 +186,49 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
             },
             static reply => new PasswordWriteSnapshot(reply.Status, reply.MinPasswordLength),
             ct);
+
+    /// <inheritdoc />
+    [SuppressMessage("Design", "CA1031", Justification = "Whatever stops the answer from arriving is reported as no answer.")]
+    public async Task<LocalDataKeyShareOutcome> GetLocalDataKeyShareAsync(CancellationToken ct = default)
+    {
+        _channel.ThrowIfDisposed();
+
+        using PacketScope<GetLocalDataKeyShare> lease = PacketFactory<GetLocalDataKeyShare>.Acquire();
+        GetLocalDataKeyShareReply answer;
+        try
+        {
+            answer = await _channel
+                .RequestAsync<GetLocalDataKeyShareReply>(lease.Value, RequestTimeouts.Default, ct)
+                .ConfigureAwait(false);
+        }
+        catch (RequestRejectedException ex)
+        {
+            return new LocalDataKeyShareOutcome(LocalDataKeyShareResult.Refused, RequestRejectionMapper.ToStatus(ex), []);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return new LocalDataKeyShareOutcome(LocalDataKeyShareResult.NoAnswer, OpStatus.Fault, []);
+        }
+
+        using GetLocalDataKeyShareReply reply = answer;
+        byte[] received = reply.KeyShare ?? [];
+        try
+        {
+            if (reply.Status != OpStatus.Ok)
+            {
+                return new LocalDataKeyShareOutcome(LocalDataKeyShareResult.Refused, reply.Status, []);
+            }
+
+            // All zeros is what a buffer cleared too early looks like, and the caller keeps the first value it gets.
+            return received.Length == GetLocalDataKeyShareReply.KeyShareLength && received.AsSpan().ContainsAnyExcept((byte)0)
+                ? new LocalDataKeyShareOutcome(LocalDataKeyShareResult.Received, reply.Status, [.. received])
+                : new LocalDataKeyShareOutcome(LocalDataKeyShareResult.MalformedReply, reply.Status, []);
+        }
+        finally
+        {
+            MemorySecurity.ZeroMemory(received);
+        }
+    }
 
     /// <summary>Subscribes to server pushes that revoke this device session.</summary>
     public IDisposable SubscribeSessionRevoked(Action<SessionRevokeReason> callback)

@@ -48,6 +48,12 @@ public interface IDeviceSessionSocketClient
         bool revokeOtherSessions = false,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Asks for the server's share of the key of the data on this device. A refusal, no answer and a malformed reply are told
+    /// apart; only the caller's own cancellation is thrown.
+    /// </summary>
+    Task<LocalDataKeyShareOutcome> GetLocalDataKeyShareAsync(CancellationToken ct = default);
+
     /// <summary>Subscribes to server pushes that revoke this device session.</summary>
     IDisposable SubscribeSessionRevoked(Action<SessionRevokeReason> callback);
 
