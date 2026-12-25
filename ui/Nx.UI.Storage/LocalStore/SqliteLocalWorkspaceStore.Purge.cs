@@ -58,8 +58,9 @@ public sealed partial class SqliteLocalWorkspaceStore
             await this.ScrubExpiredRoomsAsync(ct).ConfigureAwait(false);
             _nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
         }
-        catch (SqliteException)
+        catch (SqliteException ex)
         {
+            this.NoteDamage(ex);
             // A failed purge never fails the caller's committed write.
         }
     }

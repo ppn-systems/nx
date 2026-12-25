@@ -243,7 +243,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized new direct chat search placeholder.</summary>
     public string NewDirectChatSearchPlaceholder => this.Get(nameof(this.NewDirectChatSearchPlaceholder));
 
-
     /// <summary>Localized labels filter button text.</summary>
     public string LabelsFilterButton => this.Get(nameof(this.LabelsFilterButton));
 
@@ -466,12 +465,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized storage media description.</summary>
     public string SettingsStorageMediaDesc => this.Get(nameof(this.SettingsStorageMediaDesc));
 
-    /// <summary>Localized storage cache title.</summary>
-    public string SettingsStorageCacheTitle => this.Get(nameof(this.SettingsStorageCacheTitle));
-
-    /// <summary>Localized storage cache description.</summary>
-    public string SettingsStorageCacheDesc => this.Get(nameof(this.SettingsStorageCacheDesc));
-
     /// <summary>Localized clear-cache tooltip.</summary>
     public string SettingsStorageClearCacheTooltip => this.Get(nameof(this.SettingsStorageClearCacheTooltip));
 
@@ -480,15 +473,6 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized storage system data description.</summary>
     public string SettingsStorageSystemDesc => this.Get(nameof(this.SettingsStorageSystemDesc));
-
-    /// <summary>Localized storage other-data section header.</summary>
-    public string SettingsStorageOtherSection => this.Get(nameof(this.SettingsStorageOtherSection));
-
-    /// <summary>Localized storage other-accounts title.</summary>
-    public string SettingsStorageOtherAccountsTitle => this.Get(nameof(this.SettingsStorageOtherAccountsTitle));
-
-    /// <summary>Localized storage other-accounts description.</summary>
-    public string SettingsStorageOtherAccountsDesc => this.Get(nameof(this.SettingsStorageOtherAccountsDesc));
 
     /// <summary>Localized storage refresh link.</summary>
     public string SettingsStorageRefreshLink => this.Get(nameof(this.SettingsStorageRefreshLink));
@@ -1656,7 +1640,6 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>AttachmentVideoFailed</c>.</summary>
     public string AttachmentVideoFailed => this.Get(nameof(this.AttachmentVideoFailed));
-
 
     /// <summary>Localized omnichannel string <c>OmnichannelMergeCustomerButton</c>.</summary>
     public string OmnichannelMergeCustomerButton => this.Get(nameof(this.OmnichannelMergeCustomerButton));

@@ -44,7 +44,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         IUserPreferencesStore preferencesStore,
         IStorageUsageService storageService,
         TimeProvider time,
-        Func<int> getOtherAccountCount,
         Func<Task> onSyncNowRequested,
         IStartupRegistrationService startupService,
         Action? onLockNowRequested = null,
@@ -58,7 +57,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(storageService);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(startupService);
-        ArgumentNullException.ThrowIfNull(getOtherAccountCount);
         ArgumentNullException.ThrowIfNull(onSyncNowRequested);
 
         _loc = localization;
@@ -66,7 +64,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _startupService = startupService;
         _time = time;
         _onSyncNowRequested = onSyncNowRequested;
-        this.Storage = new SettingsStorageViewModel(localization, storageService, getOtherAccountCount);
+        this.Storage = new SettingsStorageViewModel(localization, storageService);
         this.Password = new PasswordChangeViewModel(localization, onChangePasswordRequested);
         _onLockNowRequested = onLockNowRequested;
         _onTestNotificationRequested = onTestNotificationRequested;

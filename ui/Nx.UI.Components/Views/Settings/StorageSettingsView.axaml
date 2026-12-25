@@ -17,15 +17,18 @@
 
         <StackPanel Spacing="6">
             <TextBlock Text="{Binding L.SettingsStorageLocationLabel}"
+                       IsVisible="{Binding Storage.HasDriveFigures}"
                        FontSize="12"
                        Foreground="{DynamicResource Nx.TextMuted}" />
             <TextBlock Text="{Binding Storage.DriveLabel}"
+                       IsVisible="{Binding Storage.HasDriveFigures}"
                        FontSize="13.5"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
 
             <!-- 3-Segment Horizontal Storage Bar -->
             <Border Height="10"
+                    IsVisible="{Binding Storage.HasDriveFigures}"
                     MaxWidth="460"
                     HorizontalAlignment="Stretch"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
@@ -38,7 +41,7 @@
                 </StackPanel>
             </Border>
 
-            <Grid ColumnDefinitions="Auto,16,Auto,*,Auto" MaxWidth="460" HorizontalAlignment="Stretch">
+            <Grid ColumnDefinitions="Auto,16,Auto,*,Auto" IsVisible="{Binding Storage.HasDriveFigures}" MaxWidth="460" HorizontalAlignment="Stretch">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
                     <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.PrimaryButtonBg}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding L.SettingsStorageLegendApp}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -57,32 +60,17 @@
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="14,12">
-            <Grid ColumnDefinitions="Auto,12,*,Auto">
+            <Grid ColumnDefinitions="Auto,12,*,Auto,10,Auto">
                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Image}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
                 <StackPanel Grid.Column="2" Spacing="2">
                     <TextBlock Text="{Binding L.SettingsStorageMediaTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Text="{Binding L.SettingsStorageMediaDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                 </StackPanel>
                 <TextBlock Grid.Column="3" Text="{Binding Storage.MediaSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-            </Grid>
-        </Border>
-
-        <!-- Clearable Cache -->
-        <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.Border}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource Nx.Radius}"
-                Padding="14,12">
-            <Grid ColumnDefinitions="Auto,12,*,Auto,10,Auto">
-                <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Database}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
-                <StackPanel Grid.Column="2" Spacing="2">
-                    <TextBlock Text="{Binding L.SettingsStorageCacheTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBlock Text="{Binding L.SettingsStorageCacheDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
-                </StackPanel>
-                <TextBlock Grid.Column="3" Text="{Binding Storage.CacheSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                 <Button Grid.Column="5"
+                        x:Name="ClearMediaButton"
                         Command="{Binding Storage.ClearCacheCommand}"
-                        IsEnabled="{Binding Storage.HasClearableCache}"
+                        IsEnabled="{Binding Storage.HasClearableMedia}"
                         ToolTip.Tip="{Binding L.SettingsStorageClearCacheTooltip}"
                         AutomationProperties.Name="{Binding L.SettingsStorageClearCacheTooltip}"
                         Width="32"
@@ -109,27 +97,6 @@
                     <TextBlock Text="{Binding L.SettingsStorageSystemDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                 </StackPanel>
                 <TextBlock Grid.Column="3" Text="{Binding Storage.SystemDataSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-            </Grid>
-        </Border>
-
-        <TextBlock Text="{Binding L.SettingsStorageOtherSection}"
-                   FontSize="12.5"
-                   FontWeight="SemiBold"
-                   Margin="0,4,0,0"
-                   Foreground="{DynamicResource Nx.TextSecondary}" />
-
-        <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                BorderBrush="{DynamicResource Nx.Border}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource Nx.Radius}"
-                Padding="14,12">
-            <Grid ColumnDefinitions="Auto,12,*,Auto">
-                <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.User}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
-                <StackPanel Grid.Column="2" Spacing="2">
-                    <TextBlock Text="{Binding L.SettingsStorageOtherAccountsTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBlock Text="{Binding L.SettingsStorageOtherAccountsDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
-                </StackPanel>
-                <TextBlock Grid.Column="3" Text="{Binding Storage.OtherAccountsSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
             </Grid>
         </Border>
 

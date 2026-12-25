@@ -37,6 +37,10 @@ public sealed class MediaDiskCache
     private static readonly EphemeralScopeKeyStore s_ephemeral = new();
     private static volatile IScopeKeyStore? s_ambient;
 
+    // Raised by every clear, so that each cache forgets what it remembers of the disk.
+    private static int s_clears;
+    private int _clearsSeen = Volatile.Read(ref s_clears);
+
     private readonly string _scopeKey;
     private readonly string _directory;
     private readonly IScopeKeyStore? _explicitStore;
@@ -87,6 +91,32 @@ public sealed class MediaDiskCache
         s_ambient = keyStore;
     }
 
+    /// <summary>
+    /// Deletes the cached copies of every scope under <paramref name="rootDirectory"/>; all of them can be downloaded
+    /// again. A file that is still being written is left, and a file that cannot be deleted now stays.
+    /// </summary>
+    public static void ClearAll(string? rootDirectory = null, TimeProvider? time = null, CancellationToken ct = default)
+    {
+        string root = rootDirectory ?? ClientStoragePaths.MediaDirectory;
+        if (!Directory.Exists(root))
+        {
+            return;
+        }
+
+        DateTime now = (time ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        EnumerationOptions everything = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        foreach (FileInfo file in new DirectoryInfo(root).EnumerateFiles("*", everything))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!file.Name.EndsWith(".tmp", StringComparison.Ordinal) || now - file.LastWriteTimeUtc > s_staleTempAge)
+            {
+                _ = TryDelete(file.FullName);
+            }
+        }
+
+        _ = Interlocked.Increment(ref s_clears);
+    }
+
     /// <summary>Returns the (encrypted) cache file path for <paramref name="objectId"/>.</summary>
     public string GetPath(Guid objectId)
     {
@@ -113,6 +143,12 @@ public sealed class MediaDiskCache
         if (!MediaFileCipher.IsAvailable)
         {
             return false;
+        }
+
+        int clears = Volatile.Read(ref s_clears);
+        if (Interlocked.Exchange(ref _clearsSeen, clears) != clears)
+        {
+            _present.Clear();
         }
 
         if (_present.TryGetValue(objectId, out bool present))
