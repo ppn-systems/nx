@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -634,6 +635,91 @@ public sealed class PushTargetShellTests
     }
 
     /// <summary>One signed-in account of one organization, over a substitute session.</summary>
+    [Theory]
+    [InlineData(WorkspaceSection.Contacts, false)]
+    [InlineData(WorkspaceSection.PersonalMe, false)]
+    [InlineData(WorkspaceSection.Omnichannel, false)]
+    [InlineData(WorkspaceSection.Contacts, true)]
+    public async Task ToastClicked_FromAnotherSection_ShowsItsRoom(WorkspaceSection section, bool compact)
+    {
+        ConversationRoomItem wanted = _first.AddRoom("kênh-cần");
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            workspace.Navigation.IsCompactLayout = compact;
+            await workspace.SwitchSectionCommand.ExecuteAsync(section).ConfigureAwait(true);
+            workspace.MessageTimeline.PhotoViewer.IsOpen = true;
+            shell.Toast.Show("scope-first", wanted.RoomId, "tiêu đề", "phụ đề", playSound: false);
+
+            await shell.Toast.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(WorkspaceSection.InternalChat, workspace.Navigation.ActiveSection);
+            Assert.True(workspace.Navigation.IsMobileConversationOpen);
+            Assert.Equal(wanted.RoomId, workspace.Room.ActiveRoomId);
+            Assert.False(workspace.MessageTimeline.PhotoViewer.IsOpen);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ToastClicked_ForTheRoomThatIsOpen_BringsItOnScreenAndKeepsTheComposerText(bool compact)
+    {
+        ConversationRoomItem wanted = _first.AddRoom("kênh-cần");
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            workspace.Navigation.IsCompactLayout = compact;
+            await workspace.SelectRoomAsync(wanted.RoomId).ConfigureAwait(true);
+            workspace.MessageComposer.ComposerText = "đang gõ dở";
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+            shell.Toast.Show("scope-first", wanted.RoomId, "tiêu đề", "phụ đề", playSound: false);
+
+            await shell.Toast.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(WorkspaceSection.InternalChat, workspace.Navigation.ActiveSection);
+            Assert.True(workspace.Navigation.IsMobileConversationOpen);
+            Assert.Equal(wanted.RoomId, workspace.Room.ActiveRoomId);
+            Assert.Equal("đang gõ dở", workspace.MessageComposer.ComposerText);
+        }
+    }
+
+    [Fact]
+    public async Task ReplyToMe_IsAnnouncedForARoomNotInFront_AndNotForTheOpenOne()
+    {
+        ConversationRoomItem open = _first.AddRoom("đang-mở");
+        ConversationRoomItem other = _first.AddRoom("khác") with { NotifyLevel = NotifyLevel.Mentions };
+        _first.Rooms[1] = other;
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            await shell.ActiveWorkspace!.SelectRoomAsync(open.RoomId).ConfigureAwait(true);
+
+            _first.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(ReplyToMe(open.RoomId));
+            Assert.False(shell.Toast.IsVisible);
+
+            _first.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(ReplyToMe(other.RoomId));
+            Assert.True(shell.Toast.IsVisible);
+        }
+    }
+
+    private static ChatMessageItem ReplyToMe(Guid roomId) => new()
+    {
+        MessageId = Guid.CreateVersion7(),
+        RoomId = roomId,
+        RoomSeq = 6,
+        ModSeq = 6,
+        SenderId = Guid.CreateVersion7(),
+        SenderName = "Lan",
+        Body = "vâng",
+        RepliesToMe = true,
+    };
+
     private sealed class Account
     {
         public Account(string scopeKey, Guid organizationId)

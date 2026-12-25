@@ -67,6 +67,12 @@ public sealed record MessageRecord
     /// <summary>True when the sender's personal data was erased (read paths only; always false on write-returning paths).</summary>
     public bool SenderErased { get; init; }
 
+    /// <summary>
+    /// Writer of the quoted message. Only the append of a send sets it, for the push that announces the message; every
+    /// read leaves it null. Null without a quote and when that writer's personal data was erased.
+    /// </summary>
+    public MemberId? QuotedSenderId { get; init; }
+
     /// <summary>Committed S3 attachment object identifier, or <see langword="null"/>.</summary>
     public StorageObjectId? AttachmentObjectId { get; init; }
 

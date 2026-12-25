@@ -66,6 +66,10 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
             packet.RoomSeq = message.RoomSeq;
             packet.Kind = item.Kind;
             packet.Message = ChatWireMapper.ToWireMessage(message);
+            // Assigned for every event, as the packet is pooled. Only the announcement of a new message says it.
+            packet.QuotedSenderMemberId = item.Kind == RoomTimelineEventKind.MessageCreated
+                ? message.QuotedSenderId?.Value ?? Guid.Empty
+                : Guid.Empty;
 
             string groupName = RealtimeGroupNames.Room(item.OrganizationId, message.RoomId);
             IConnection? excluded = item.ExcludeConnectionKey is { } excludeId
