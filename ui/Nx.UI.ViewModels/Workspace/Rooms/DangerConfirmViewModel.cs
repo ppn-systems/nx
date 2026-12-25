@@ -126,7 +126,10 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
             refusalText: null,
             everyone);
 
-    /// <summary>Asks before the member leaves <paramref name="room"/>.</summary>
+    /// <summary>
+    /// Asks before the member leaves <paramref name="room"/>. The server refuses a leave the client offered only for a
+    /// unit's room it did not know as one.
+    /// </summary>
     internal void AskLeave(ConversationRoomItem room, bool leavesNoLeader, Func<Task<OpStatus>> send, Func<Task> done)
         => this.Ask(
             room,
@@ -137,7 +140,6 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
             needsAcknowledgement: false,
             send,
             done,
-            // The server refuses a leave the client offered only for a unit's room it did not know as one.
             status => status == OpStatus.Forbidden ? _loc.DangerLeaveRefusedNotice : null);
 
     /// <summary>Asks before <paramref name="room"/> is dissolved for everybody.</summary>
