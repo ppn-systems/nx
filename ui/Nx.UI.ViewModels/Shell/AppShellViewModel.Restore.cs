@@ -232,6 +232,13 @@ public sealed partial class AppShellViewModel
 
         if (_scopes.Scopes.FirstOrDefault() is not { } scope)
         {
+            if (_closed.Values.FirstOrDefault() is { } closed)
+            {
+                this.ShowClosed(closed);
+                this.ChooseServer.CanCancel = true;
+                this.IsShowingChooseServer = true;
+            }
+
             return;
         }
 

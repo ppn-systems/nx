@@ -42,4 +42,18 @@ public sealed class SessionKeyShareTests
         Assert.Equal(KeyShareStatus.TryAgain, (await harness.Lifecycle.RequestKeyShareAsync().ConfigureAwait(true)).Status);
         Assert.Equal(3, harness.Transport.KeyShareCalls);
     }
+
+    [Fact]
+    public async Task ARefusalOfAConnectionThatDroppedMeanwhile_IsNoRefusal()
+    {
+        using Harness harness = new();
+        await harness.SignInAsync().ConfigureAwait(true);
+        harness.Transport.EnqueueKeyShare(new KeyShareReply(KeyShareStatus.Refused, []));
+        harness.Transport.OnKeyShare = () => harness.Transport.IsConnectedValue = false;
+
+        KeyShareReply reply = await harness.Lifecycle.RequestKeyShareAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, harness.Transport.KeyShareCalls);
+        Assert.Equal(KeyShareStatus.TryAgain, reply.Status);
+    }
 }

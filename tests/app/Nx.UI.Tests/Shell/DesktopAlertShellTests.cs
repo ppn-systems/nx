@@ -4,6 +4,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -312,10 +313,44 @@ public sealed class DesktopAlertShellTests
         }
     }
 
-    private AppShellViewModel CreateShell(IDesktopNotifier? notifier)
+    [Fact]
+    public async Task ClosingAnAccountsData_ClosesItsNotifications_AndTheToast()
+    {
+        DesktopAccount account = new("scope-closing", Guid.Parse("01930000-0000-7000-8000-000000000003"), holdsLocalData: true);
+        ConversationRoomItem room = account.AddRoom("Phòng Kín");
+        IServerConnectionGateway gateway = Substitute.For<IServerConnectionGateway, ISessionRestoreGateway>();
+        _ = ((ISessionRestoreGateway)gateway).RestoreAccountAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AccountRestore(AccountRestoreStatus.Fault)));
+        _ = ((ISessionRestoreGateway)gateway).PauseBeforeRetry(Arg.Any<int>()).Returns(TimeSpan.FromMinutes(1));
+        AppShellViewModel shell = this.CreateShell(_notifier, gateway);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+            for (int i = 0; i < 300 && shell.ActiveWorkspace is null; i++)
+            {
+                _time.Advance(TimeSpan.FromSeconds(1));
+                await Task.Delay(10).ConfigureAwait(true);
+            }
+
+            Assert.NotNull(shell.ActiveWorkspace);
+            shell.SetAppInFront(false);
+            account.Receive(room, _time.GetUtcNow());
+            FakeDesktopNotification notification = Assert.Single(_notifier.Created);
+            shell.Toast.Show("scope-closing", room.RoomId, "Phòng Kín", "xin chào", playSound: false);
+
+            account.IsAuthenticated = false;
+            _time.Advance(AppShellViewModel.OfflineCloseAfter + TimeSpan.FromSeconds(1));
+
+            Assert.Null(shell.ActiveWorkspace);
+            Assert.Equal(1, notification.Closed);
+            Assert.False(shell.Toast.IsVisible);
+        }
+    }
+
+    private AppShellViewModel CreateShell(IDesktopNotifier? notifier, IServerConnectionGateway? gateway = null)
         => new(
             new SynchronousUIDispatcher(),
-            Substitute.For<IServerConnectionGateway>(),
+            gateway ?? Substitute.For<IServerConnectionGateway>(),
             new LocalizationService(),
             new InMemoryUserPreferencesStore(),
             new SimulatedStorageUsageService(_time),

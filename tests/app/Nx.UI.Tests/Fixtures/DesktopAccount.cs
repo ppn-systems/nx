@@ -17,10 +17,25 @@ namespace Nx.UI.Tests.Fixtures;
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]
 internal sealed class DesktopAccount
 {
-    public DesktopAccount(string scopeKey, Guid organizationId)
+    public DesktopAccount(string scopeKey, Guid organizationId, bool holdsLocalData = false)
     {
         this.OrganizationId = organizationId;
-        this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        this.Session = holdsLocalData
+            ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, ILocalDataWorkspaceSession>()
+            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        if (this.Session is ILocalDataWorkspaceSession data)
+        {
+            // Closed until asked to open, as a session of the real gateway is.
+            bool isOpen = false;
+            _ = data.IsLocalDataOpen.Returns(_ => isOpen);
+            _ = data.HasAuthenticatedConnection.Returns(_ => this.IsAuthenticated);
+            _ = data.OpenLocalDataAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+            {
+                isOpen = true;
+                return Task.FromResult(true);
+            });
+        }
+
         _ = ((ISessionConnectionWorkspaceSession)this.Session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = this.Session.Account.Returns(new ServerAccountDescriptor
         {
@@ -58,6 +73,8 @@ internal sealed class DesktopAccount
     }
 
     public Guid OrganizationId { get; }
+
+    public bool IsAuthenticated { get; set; } = true;
 
     public IWorkspaceSession Session { get; }
 

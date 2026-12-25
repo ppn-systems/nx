@@ -111,6 +111,11 @@ internal sealed class ClosedDataHarness : IDisposable
 
     public bool IsOnline { get; set; } = true;
 
+    /// <summary>How many of the next sockets cannot be made.</summary>
+    public int FactoryFaults { get; set; }
+
+    public string VaultPath => Path.Combine(this.Root, "sessions.bin");
+
     /// <summary>Organizations whose account an administrator locked.</summary>
     public HashSet<string> Locked { get; } = new(StringComparer.Ordinal);
 
@@ -151,6 +156,12 @@ internal sealed class ClosedDataHarness : IDisposable
             new JsonFileKnownHostStore(Path.Combine(this.Root, "known_hosts.json")),
             (_, _) =>
             {
+                if (this.FactoryFaults > 0)
+                {
+                    this.FactoryFaults--;
+                    throw new InvalidOperationException("no socket");
+                }
+
                 this.SessionsMade++;
                 return this.Socket;
             },

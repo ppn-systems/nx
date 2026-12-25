@@ -213,6 +213,8 @@ internal sealed class FakeSessionTransport : ISessionTransport
 
     public int KeyShareCalls => Volatile.Read(ref _keyShareCalls);
 
+    public Action? OnKeyShare { get; set; }
+
     public void EnqueueKeyShare(KeyShareReply reply) => _keyShares.Enqueue(reply);
 
     public void EnqueueKeyShareFailure() => _keyShares.Enqueue(new IOException("share"));
@@ -221,6 +223,7 @@ internal sealed class FakeSessionTransport : ISessionTransport
     {
         this.Log.Enqueue("keyshare");
         _ = Interlocked.Increment(ref _keyShareCalls);
+        this.OnKeyShare?.Invoke();
         return _keyShares.TryDequeue(out object? next)
             ? next is KeyShareReply reply ? Task.FromResult(reply) : Task.FromException<KeyShareReply>((Exception)next)
             : Task.FromResult(KeyShareReply.TryAgain);
