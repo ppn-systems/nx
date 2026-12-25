@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
 using Nx.Shell.Services.Contacts;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
@@ -163,6 +164,17 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
         return erased && member.DisplayName != _loc.Get("ErasedMemberName")
             ? member with { DisplayName = _loc.Get("ErasedMemberName") }
             : member;
+    }
+
+    // A profile comes back only from an Ok answer, and names its member; the directory ignores the member's own.
+    private (OpStatus Status, MemberProfileModel? Profile) WithProfileNameLearnt((OpStatus Status, MemberProfileModel? Profile) read)
+    {
+        if (read.Profile is { } profile)
+        {
+            _memberDirectory.LearnProfile(profile.MemberId, profile.DisplayName);
+        }
+
+        return read;
     }
 
     private void RaiseMemberNamesChanged() => this.MemberNamesChanged?.Invoke();

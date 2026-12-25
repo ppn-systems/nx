@@ -18,15 +18,15 @@ namespace Nx.Shell.Services.Session;
 public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(Guid? targetMemberId = null, CancellationToken ct = default)
-        => _profile.GetMemberProfileAsync(targetMemberId, ct);
+    public async Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(Guid? targetMemberId = null, CancellationToken ct = default)
+        => this.WithProfileNameLearnt(await _profile.GetMemberProfileAsync(targetMemberId, ct).ConfigureAwait(false));
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
-        => _profile.ReadOwnProfileAsync(ct);
+    public async Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
+        => this.WithProfileNameLearnt(await _profile.ReadOwnProfileAsync(ct).ConfigureAwait(false));
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
+    public async Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
         string displayName,
         string bioDescription,
         MemberGender gender,
@@ -37,7 +37,7 @@ public sealed partial class SocketWorkspaceSession
         Guid avatarObjectId,
         Guid coverObjectId,
         CancellationToken ct = default)
-        => _profile.UpdateOwnProfileAsync(
+        => this.WithProfileNameLearnt(await _profile.UpdateOwnProfileAsync(
             displayName,
             bioDescription,
             gender,
@@ -47,7 +47,7 @@ public sealed partial class SocketWorkspaceSession
             phoneNumber,
             avatarObjectId,
             coverObjectId,
-            ct);
+            ct).ConfigureAwait(false));
 
     /// <inheritdoc />
     public Task<(OpStatus Status, Guid ObjectId)> UploadProfileImageAsync(

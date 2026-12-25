@@ -127,6 +127,62 @@ public sealed class DirectRoomNameTests
         Assert.Contains(nameof(scene.Vm.Room.ActiveRoomInitials), told);
     }
 
+    [Theory]
+    [InlineData("Lan")]
+    [InlineData("")]
+    public async Task AnOpenedProfile_NamesThePeerInTheListAndTheHeader(string answered)
+    {
+        ArgumentNullException.ThrowIfNull(answered);
+        Scene scene = new();
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await scene.OpenUnnamedAsync().ConfigureAwait(true);
+        _ = scene.Harness.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, Profile(answered)));
+
+        _ = await scene.Harness.Session.GetMemberProfileAsync(s_lan).ConfigureAwait(true);
+
+        // Only an erasure leaves a member without a name.
+        string shown = answered.Length == 0 ? new LocalizationService().Get("ErasedMemberName") : answered;
+        await scene.UntilAsync(() => scene.Title(s_room) == shown).ConfigureAwait(true);
+        scene.AssertOpen(shown);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.NotFound)]
+    [InlineData(OpStatus.Forbidden)]
+    [InlineData(OpStatus.Unavailable)]
+    public async Task ARefusedProfileRead_ChangesNothing(OpStatus status)
+    {
+        Scene scene = new();
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await scene.OpenUnnamedAsync().ConfigureAwait(true);
+
+        // Even a name that came with a refusal is not taken.
+        _ = scene.Harness.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
+            .Returns((status, Profile("Lan")));
+        _ = await scene.Harness.Session.GetMemberProfileAsync(s_lan).ConfigureAwait(true);
+        scene.Ui.RunAll();
+
+        scene.AssertOpen(s_standIn);
+        Assert.Equal(s_standIn, scene.Title(s_room));
+    }
+
+    [Fact]
+    public async Task AFailedProfileRead_ChangesNothing()
+    {
+        Scene scene = new();
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await scene.OpenUnnamedAsync().ConfigureAwait(true);
+        _ = scene.Harness.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("offline"));
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => scene.Harness.Session.GetMemberProfileAsync(s_lan)).ConfigureAwait(true);
+        scene.Ui.RunAll();
+
+        scene.AssertOpen(s_standIn);
+        Assert.Equal(s_standIn, scene.Title(s_room));
+    }
+
     [Fact]
     public async Task ARename_ReachesTheListTheHeaderTheComposerAndTheNotice()
     {
@@ -302,6 +358,9 @@ public sealed class DirectRoomNameTests
         scene.AssertOpen("Lan");
     }
 
+    private static MemberProfileSnapshot Profile(string name)
+        => new(s_lan, name, string.Empty, string.Empty, string.Empty, default, 0, 0, 0, Guid.Empty, Guid.Empty);
+
     private static ChatRoomSummarySnapshot Direct(Guid room, Guid peer)
         => new(room, RoomKind.Direct, string.Empty, string.Empty, peer, 1, 2, RoomMemberRole.Member, 1, 0, 0, 0);
 
@@ -362,6 +421,21 @@ public sealed class DirectRoomNameTests
             this.Harness.Session.RoomPreferencesChanged += rooms => _ = _changed.Release();
             await _vm.InitializeAsync().ConfigureAwait(true);
             this.Ui.RunAll();
+        }
+
+        // A chat on screen whose peer neither the listing nor the lookup could name.
+        public async Task OpenUnnamedAsync()
+        {
+            _ = this.Harness.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
+                .Returns((OpStatus.Unavailable, null));
+            this.Lists();
+            this.Serves(Direct(s_room, s_lan));
+            await this.StartAsync().ConfigureAwait(true);
+            await this.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+            _ = await this.Harness.Session.ResolveMemberNamesAsync([s_lan]).ConfigureAwait(true);
+            this.Ui.RunAll();
+            this.AssertOpen(s_standIn);
+            Assert.Equal(s_standIn, this.Title(s_room));
         }
 
         // The list row carries the title and the initials made from it.
