@@ -20,6 +20,7 @@ using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;
@@ -262,7 +263,7 @@ public sealed class ComposerRoomAttachmentTests
     {
         h.Vm.MessageComposer.ComposerText = "bản nháp";
 
-        await h.Vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await h.Vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(h.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
         h.PushRooms(h.InternalRoom, h.CustomerRoom);
         await h.OpenAsync(s_internal).ConfigureAwait(true);
 
@@ -295,7 +296,7 @@ public sealed class ComposerRoomAttachmentTests
     {
         await h.PickFileAsync("plan.pdf").ConfigureAwait(true);
 
-        await h.Vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await h.Vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(h.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
         Assert.NotEqual(s_internal, h.Vm.Room.ActiveRoomId);
         Assert.Empty(h.Tray);
@@ -488,7 +489,7 @@ public sealed class ComposerRoomAttachmentTests
         public Task LeaveFromContactsAsync()
         {
             JoinedGroupContactItemViewModel group = Assert.Single(this.Vm.Contacts.Groups.JoinedGroups);
-            return group.LeaveGroupCommand.ExecuteAsync(null);
+            return group.LeaveGroupCommand.ThenConfirmAsync(this.Vm.Room.RoomActions.Confirmation);
         }
 
         public void PushRooms(params ConversationRoomItem[] rooms)

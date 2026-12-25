@@ -82,6 +82,7 @@ public sealed class SaveFailureTests
             room.Find,
             static () => true,
             static () => false,
+            static () => false,
             applied.Add,
             static () => { },
             static _ => { },

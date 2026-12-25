@@ -15,13 +15,24 @@ ui/Nx.UI.Core/Resources/Strings.resx, Strings.en.resx
 ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs
 tests/app/Nx.UI.Tests/
 docs/execution/627-ask-before-a-room-is-cleared-left-or-dissolved.md
+
+ui/Nx.UI.ViewModels/Workspace/Refresh/WorkspaceRefresher.cs   (issue 807: what a clear takes away)
+ui/Nx.UI.ViewModels/Workspace/State/RoomTimelines.cs          (issue 807: the sequence a room is cleared up to)
+ui/Nx.UI.ViewModels/Workspace/State/RoomLoad.cs               (issue 807: pages asked for before the clear)
+ui/Nx.UI.ViewModels/Workspace/RoomStateCache.cs               (issue 807: the forwarder; DropKept goes)
 ```
+
+The last four were approved on issue 807, for that purpose only.
 
 ## Findings
 
 1. `RoomActionsViewModel.ClearHistoryAsync` runs on the first click of "Xóa lịch sử trò chuyện": nothing asks, and it cannot be taken back. `LeaveAsync` and `DeleteAsync` do the same, and so does `ContactConversations.LeaveGroupAsync` from the group list of the contacts.
 2. "Giải tán nhóm" is only in the manage pane (`ManageGroupPaneView.axaml:21`); the details pane, where history and leaving are, does not have it, so the owner did not find it.
 3. `DeleteAsync` is gated by `_canManage()`. The server's rule is `RoomAuthorizer.CanDeleteRoom`: the owner of the room or an organization administrator or owner, never a direct room, a unit's room or a closed one. A moderator can be shown a button that is always refused; check it.
+
+4. The server refuses to let anyone leave a unit's room (`RoomMembershipService.LeaveRoomAsync`, `ManagedSource`).
+5. The server lets the only owner leave, and the group then has no owner.
+6. A confirmed clear emptied the whole held timeline, also the messages that arrived after the dialog opened and the sends that never reached the server (issue 807).
 
 ## Decided
 
@@ -35,6 +46,9 @@ docs/execution/627-ask-before-a-room-is-cleared-left-or-dissolved.md
 - "Giải tán nhóm" is also in the details pane below "Rời nhóm", and both places show it only to those the server lets do it, by the facts the client holds. A closed room and a unit's room do not show it.
 - Shape the dialog so that a later prompt (628) can add a choice "Chỉ mình tôi" / "Tất cả mọi người" to the clear case. Do not add the choice, an empty option or an unused parameter now.
 - Vietnamese and English texts; plain words.
+- "Rời nhóm" is not shown in a unit's room when the client knows it is one; otherwise the refusal says why in plain words.
+- The leave dialog tells an owner, when no other owner is known, that the group will have no leader and that an administrator can appoint one in the web portal. It does not stop them. No server change.
+- A clear drops the held rows up to the sequence sent. Sends without a sequence stay, a page asked for before the clear brings nothing cleared back, and another room on screen is left alone (issue 807).
 
 ## Definition of done
 

@@ -93,6 +93,7 @@ public sealed class RefusedActionTests
         string refused = act switch
         {
             Act.DirectChat => loc.ActionFailedNotice,
+            Act.Leave => loc.DangerLeaveRefusedNotice,
             _ => loc.OmnichannelErrorNoPermission,
         };
         Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : refused, scene.Text());
@@ -148,14 +149,15 @@ public sealed class RefusedActionTests
             other).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.SelectRoomAsync(s_roomId).ConfigureAwait(true);
-        Task leave = vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null);
+        Task leave = vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation);
 
         await vm.SelectRoomAsync(other.RoomId).ConfigureAwait(true);
+        vm.Room.RoomActions.Confirmation.CloseCommand.Execute(null);
         answer.SetResult(OpStatus.Forbidden);
         await leave.ConfigureAwait(true);
 
-        Assert.Empty(vm.Room.RoomActions.Notice.Text);
-        Assert.Equal(new LocalizationService().OmnichannelErrorNoPermission, vm.ActionBanner.Text);
+        Assert.Empty(vm.Room.RoomActions.Confirmation.Notice.Text);
+        Assert.Equal(new LocalizationService().DangerLeaveRefusedNotice, vm.ActionBanner.Text);
         Assert.Equal(2, vm.ConversationList.Conversations.Count);
     }
 
@@ -182,17 +184,19 @@ public sealed class RefusedActionTests
             other).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.SelectRoomAsync(s_roomId).ConfigureAwait(true);
-        ActionNotice notice = relationship ? vm.Room.Relationship.Notice : vm.Room.RoomActions.Notice;
+        ActionNotice notice = relationship ? vm.Room.Relationship.Notice : vm.Room.RoomActions.Confirmation.Notice;
         Task action = relationship
             ? vm.Room.Relationship.SendStrangerFriendRequestCommand.ExecuteAsync(null)
-            : vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null);
+            : vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation);
 
         Task open = vm.SelectRoomAsync(other.RoomId);
+        vm.Room.RoomActions.Confirmation.CloseCommand.Execute(null);
         answer.SetResult(OpStatus.Forbidden);
         await action.ConfigureAwait(true);
 
         Assert.Empty(notice.Text);
-        Assert.Equal(new LocalizationService().OmnichannelErrorNoPermission, vm.ActionBanner.Text);
+        LocalizationService loc = new();
+        Assert.Equal(relationship ? loc.OmnichannelErrorNoPermission : loc.DangerLeaveRefusedNotice, vm.ActionBanner.Text);
         if (loadFails)
         {
             members.SetException(new TimeoutException());
@@ -257,10 +261,11 @@ public sealed class RefusedActionTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         int rooms = vm.ConversationList.Conversations.Count;
 
-        await vm.Contacts.Groups.JoinedGroups.Single().LeaveGroupCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await vm.Contacts.Groups.JoinedGroups.Single().LeaveGroupCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
         LocalizationService loc = new();
-        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, vm.ActionBanner.Text);
+        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.DangerLeaveRefusedNotice, vm.Room.RoomActions.Confirmation.Notice.Text);
+        Assert.True(vm.Room.RoomActions.Confirmation.IsOpen);
         Assert.Equal(rooms, vm.ConversationList.Conversations.Count);
     }
 
@@ -406,6 +411,8 @@ public sealed class RefusedActionTests
             _ = session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(_ => answer);
             _ = session.LeaveRoomAsync(default).ReturnsForAnyArgs(_ => answer);
             _ = session.DeleteRoomAsync(default).ReturnsForAnyArgs(_ => answer);
+            // Only an owner is offered "dissolve".
+            context.ActiveRoom = context.ActiveRoom! with { MyRole = RoomMemberRole.Owner };
             int changes = 0;
             RoomActionsViewModel vm = new(
                 session,
@@ -414,6 +421,7 @@ public sealed class RefusedActionTests
                 context,
                 context.Find,
                 static () => true,
+                static () => false,
                 static () => false,
                 static _ => { },
                 static () => { },
@@ -430,8 +438,8 @@ public sealed class RefusedActionTests
                     Act.ClearHistory => vm.ClearHistoryCommand,
                     Act.Leave => vm.LeaveCommand,
                     _ => vm.DeleteCommand,
-                }).ExecuteAsync(null),
-                Text = () => vm.Notice.Text,
+                }).ThenConfirmAsync(vm.Confirmation),
+                Text = () => vm.Confirmation.Notice.Text,
                 Unchanged = () => changes == 0,
             };
         }

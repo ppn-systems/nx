@@ -202,6 +202,31 @@ public sealed class RoomStatePrependedRowsTests
         Assert.Equal(before.LastActivityAtUtc, after.LastActivityAtUtc);
     }
 
+    // The paging of older history follows no load, so the cache itself turns the cleared rows away.
+    [Fact]
+    public void AnOlderPageAskedForBeforeAClear_BringsNothingClearedBack()
+    {
+        CacheHandle cache = CacheHandle.Create(Msg(4));
+        cache.ClearUpTo(2);
+
+        _ = cache.Prepend(Msg(1), Msg(2), Msg(3));
+
+        Assert.Equal([3L, 4L], cache.Seqs());
+    }
+
+    // What was known about the history that is gone says nothing about what is left.
+    [Fact]
+    public void AClear_ForgetsWhatWasKnownAboutTheHistory()
+    {
+        CacheHandle cache = CacheHandle.Create(Msg(4));
+        cache.ReachStart();
+        Assert.True(cache.KnowsHistory());
+
+        cache.ClearUpTo(4);
+
+        Assert.False(cache.KnowsHistory());
+    }
+
     private static StoredMessage Stored(long seq) => new(Msg(seq), 0, 0);
 
     private static ChatMessageItem Peer(long seq)
@@ -274,6 +299,12 @@ public sealed class RoomStatePrependedRowsTests
             _ = (bool)s_type.GetMethod("TryGetRoomMessages")!.Invoke(_cache, args)!;
             return (List<ChatMessageItem>)args[1]!;
         }
+
+        public void ClearUpTo(long seq) => _ = s_type.GetMethod("ClearUpTo")!.Invoke(_cache, [s_room, seq]);
+
+        public void ReachStart() => _ = s_type.GetMethod("ReachStart")!.Invoke(_cache, [s_room]);
+
+        public bool KnowsHistory() => s_type.GetMethod("FindCoverage")!.Invoke(_cache, [s_room]) is not null;
 
         public IReadOnlyList<long> Seqs() => [.. this.Messages().Select(static m => m.RoomSeq)];
     }

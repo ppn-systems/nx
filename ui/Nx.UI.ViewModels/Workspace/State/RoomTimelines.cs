@@ -34,6 +34,10 @@ internal sealed class RoomTimelines(KeptMessages kept)
     private readonly Dictionary<Guid, Guid> _files = [];
     private readonly HashSet<Guid> _recalled = [];
 
+    // The last sequence each room's history was cleared up to here: the server shows the member nothing at or below
+    // it again, so a page that was asked for before the clear must not bring it back.
+    private readonly Dictionary<Guid, long> _clearedUpTo = [];
+
     // Kept rows that a load or a retry found ended: they left the rows, and nothing was told yet.
     private readonly List<ChatMessageItem> _untold = [];
 
@@ -308,7 +312,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
     /// <summary>Follows what is removed from a room from now until the returned load is disposed.</summary>
     public RoomLoad BeginLoad(Guid roomId)
     {
-        RoomLoad load = new(roomId, _loads);
+        RoomLoad load = new(roomId, _loads, row => this.IsBelowClear(roomId, row));
         _loads.Add(load);
         return load;
     }
@@ -339,7 +343,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
         // A room not loaded yet holds only what was pushed or is kept here: all of it stays, and nothing is new.
         if (!_loadedRooms.Contains(roomId))
         {
-            this.Load(roomId, loaded);
+            this.SetRoomMessages(roomId, loaded);
             return 0;
         }
 
@@ -608,24 +612,25 @@ internal sealed class RoomTimelines(KeptMessages kept)
 
     public bool HasLoadedMessages(Guid roomId) => _loadedRooms.Contains(roomId);
 
-    public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages)
+    /// <summary>
+    /// Records that the history of a room is cleared up to <paramref name="upToSeq"/>. No row at or below it is
+    /// taken in from now on. A send that has no sequence yet was not cleared.
+    /// </summary>
+    /// <returns>The held rows that the clear takes away.</returns>
+    public IReadOnlyList<Guid> ClearUpTo(Guid roomId, long upToSeq)
     {
-        // Only a cleared history empties a room: what was pushed before it goes too, and a load still on its way
-        // must not bring its page back.
-        if (messages.Count == 0)
-        {
-            _ = _roomMessages.Remove(roomId);
-            _ = _coverage.Remove(roomId);
-            foreach (RoomLoad load in _loads)
-            {
-                load.IsCleared |= load.RoomId == roomId;
-            }
-        }
-
-        this.Load(roomId, messages);
+        _clearedUpTo[roomId] = Math.Max(upToSeq, _clearedUpTo.GetValueOrDefault(roomId));
+        _ = _coverage.Remove(roomId);
+        return _roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list)
+            ? [.. list.Where(m => this.IsBelowClear(roomId, m)).Select(static m => m.MessageId)]
+            : [];
     }
 
-    private void Load(Guid roomId, IReadOnlyList<ChatMessageItem> messages)
+    // Older provider history has negative sequences: it is below every clear.
+    private bool IsBelowClear(Guid roomId, ChatMessageItem row)
+        => row.RoomSeq != 0 && _clearedUpTo.TryGetValue(roomId, out long upTo) && row.RoomSeq <= upTo;
+
+    public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages)
     {
         List<ChatMessageItem> next = [.. this.Dated(roomId, messages)];
 
@@ -712,7 +717,11 @@ internal sealed class RoomTimelines(KeptMessages kept)
         {
             // A change of a message that is not held: shown here it would stand beside rows it does not follow, and
             // the next older page would start below it. Paging brings it in its place.
-            if (!this.IsOutsideHeld(roomId, message.RoomSeq))
+            if (this.IsBelowClear(roomId, message))
+            {
+                // A late copy of a message the history no longer has.
+            }
+            else if (!this.IsOutsideHeld(roomId, message.RoomSeq))
             {
                 InsertBySeq(list, message);
             }
@@ -879,6 +888,12 @@ internal sealed class RoomTimelines(KeptMessages kept)
         for (int i = 0; i < older.Count; i++)
         {
             ChatMessageItem item = older[i];
+            if (this.IsBelowClear(roomId, item))
+            {
+                // Asked for before the history was cleared.
+                continue;
+            }
+
             if (item.ClientMessageId != Guid.Empty && _kept.Contains(item.ClientMessageId))
             {
                 // The original of a kept message, further back than the newest page: it takes the row's place.

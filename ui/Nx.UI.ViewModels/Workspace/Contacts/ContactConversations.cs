@@ -22,7 +22,7 @@ internal sealed class ContactConversations
     private readonly ConversationListViewModel _list;
     private readonly RoomOpener _opener;
     private readonly RoomCloser _closer;
-    private readonly ActionNotice _banner;
+    private readonly RoomActionsViewModel _roomActions;
     private readonly Action _dialogDone;
 
     public ContactConversations(
@@ -33,7 +33,7 @@ internal sealed class ContactConversations
         ConversationListViewModel list,
         RoomOpener opener,
         RoomCloser closer,
-        ActionNotice banner,
+        RoomActionsViewModel roomActions,
         Action dialogDone)
     {
         _session = session;
@@ -43,7 +43,7 @@ internal sealed class ContactConversations
         _list = list;
         _opener = opener;
         _closer = closer;
-        _banner = banner;
+        _roomActions = roomActions;
         _dialogDone = dialogDone;
     }
 
@@ -83,12 +83,21 @@ internal sealed class ContactConversations
         await _opener.SelectAsync(roomId, false, CancellationToken.None).ConfigureAwait(true);
     }
 
-    public async Task LeaveGroupAsync(Guid roomId)
+    // The same question as in the details pane; nothing is sent from here.
+    public Task LeaveGroupAsync(Guid roomId)
     {
-        if (await _banner.RunAsync(() => _session.LeaveRoomAsync(roomId)).ConfigureAwait(true))
+        if (_cache.FindRoom(roomId) is { } room)
         {
-            _closer.Forget(roomId);
+            _roomActions.AskLeave(
+                room,
+                () =>
+                {
+                    _closer.Forget(roomId);
+                    return Task.CompletedTask;
+                });
         }
+
+        return Task.CompletedTask;
     }
 
     public async Task OpenCreatedGroupAsync(ConversationRoomItem created, CancellationToken ct)

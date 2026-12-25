@@ -1,0 +1,217 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.ViewModels.Workspace.Rooms;
+
+/// <summary>
+/// The one question asked before a history is cleared or a group is left or dissolved. It holds the conversation it was
+/// opened for, so the answer goes there whatever is on screen by then. Nothing is sent before <see cref="ConfirmCommand"/>.
+/// </summary>
+public sealed partial class DangerConfirmViewModel : ObservableObject
+{
+    private readonly LocalizationService _loc;
+    private Func<Task<OpStatus>>? _send;
+    private Func<Task>? _done;
+    private Func<OpStatus, string?>? _refusalText;
+    private Guid _roomId;
+
+    // Changes with every close: an answer to an earlier question leaves the one asked now alone.
+    private int _turn;
+
+    internal DangerConfirmViewModel(LocalizationService localization)
+    {
+        _loc = localization;
+        this.Notice = new ActionNotice(localization);
+    }
+
+    /// <summary>Why it was not done. A failure that arrives after the question was closed is raised as late.</summary>
+    public ActionNotice Notice { get; }
+
+    /// <summary>Localized resource accessor.</summary>
+    public LocalizationService L => _loc;
+
+    /// <summary>True while the question is on screen.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial bool IsOpen { get; set; }
+
+    /// <summary>What is about to be done.</summary>
+    [ObservableProperty]
+    public partial string Title { get; set; } = string.Empty;
+
+    /// <summary>The conversation by name and what happens to it.</summary>
+    [ObservableProperty]
+    public partial string Message { get; set; } = string.Empty;
+
+    /// <summary>What else the member should know, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarning))]
+    public partial string Warning { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="Warning"/> has something to show.</summary>
+    public bool HasWarning => !string.IsNullOrEmpty(this.Warning);
+
+    /// <summary>The label of the button that does it.</summary>
+    [ObservableProperty]
+    public partial string ConfirmText { get; set; } = string.Empty;
+
+    /// <summary>True when the member also has to tick that they understand.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial bool NeedsAcknowledgement { get; set; }
+
+    /// <summary>The tick.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial bool IsAcknowledged { get; set; }
+
+    /// <summary>True while the request is on its way.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial bool IsBusy { get; set; }
+
+    /// <summary>Asks before <paramref name="room"/>'s history is cleared for this member.</summary>
+    internal void AskClear(ConversationRoomItem room, Func<Task<OpStatus>> send, Func<Task> done)
+        => this.Ask(
+            room,
+            _loc.DangerClearTitle,
+            _loc.Format("DangerClearMessageFormat", room.Title),
+            string.Empty,
+            _loc.DangerClearConfirmButton,
+            needsAcknowledgement: false,
+            send,
+            done,
+            refusalText: null);
+
+    /// <summary>Asks before the member leaves <paramref name="room"/>.</summary>
+    internal void AskLeave(ConversationRoomItem room, bool leavesNoLeader, Func<Task<OpStatus>> send, Func<Task> done)
+        => this.Ask(
+            room,
+            _loc.DangerLeaveTitle,
+            _loc.Format("DangerLeaveMessageFormat", room.Title),
+            leavesNoLeader ? _loc.DangerLeaveNoLeaderWarning : string.Empty,
+            _loc.LeaveGroupButtonLabel,
+            needsAcknowledgement: false,
+            send,
+            done,
+            // The server refuses a leave the client offered only for a unit's room it did not know as one.
+            status => status == OpStatus.Forbidden ? _loc.DangerLeaveRefusedNotice : null);
+
+    /// <summary>Asks before <paramref name="room"/> is dissolved for everybody.</summary>
+    internal void AskDissolve(ConversationRoomItem room, Func<Task<OpStatus>> send, Func<Task> done)
+        => this.Ask(
+            room,
+            _loc.DangerDissolveTitle,
+            _loc.Format("DangerDissolveMessageFormat", room.Title),
+            string.Empty,
+            _loc.DeleteGroupButtonLabel,
+            needsAcknowledgement: true,
+            send,
+            done,
+            refusalText: null);
+
+    /// <summary>Closes the question when <paramref name="roomId"/> is the conversation it is about.</summary>
+    internal void CloseIfAbout(Guid roomId)
+    {
+        if (this.IsOpen && _roomId == roomId)
+        {
+            this.Close();
+        }
+    }
+
+    /// <summary>Closes the question, and tells nothing about a request on its way: the session is over.</summary>
+    internal void Abandon()
+    {
+        this.Notice.Forget();
+        this.Close();
+    }
+
+    private void Ask(
+        ConversationRoomItem room,
+        string title,
+        string message,
+        string warning,
+        string confirmText,
+        bool needsAcknowledgement,
+        Func<Task<OpStatus>> send,
+        Func<Task> done,
+        Func<OpStatus, string?>? refusalText)
+    {
+        // A second press of the button that asked changes nothing.
+        if (this.IsOpen)
+        {
+            return;
+        }
+
+        _roomId = room.RoomId;
+        _send = send;
+        _done = done;
+        _refusalText = refusalText;
+        this.Notice.Clear();
+        this.Title = title;
+        this.Message = message;
+        this.Warning = warning;
+        this.ConfirmText = confirmText;
+        this.NeedsAcknowledgement = needsAcknowledgement;
+        this.IsAcknowledged = false;
+        this.IsBusy = false;
+        this.IsOpen = true;
+    }
+
+    private bool CanConfirm() => this.IsOpen && !this.IsBusy && (!this.NeedsAcknowledgement || this.IsAcknowledged);
+
+    // Concurrent: a request whose question was closed does not hold up the next one. CanConfirm stops a second click.
+    [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanConfirm))]
+    private async Task ConfirmAsync()
+    {
+        if (!this.CanConfirm() || _send is not { } send || _done is not { } done)
+        {
+            return;
+        }
+
+        int asked = _turn;
+        this.IsBusy = true;
+        bool did = await this.Notice.RunAsync(send, _refusalText).ConfigureAwait(true);
+        if (asked == _turn)
+        {
+            this.IsBusy = false;
+        }
+
+        if (!did)
+        {
+            return;
+        }
+
+        if (asked == _turn)
+        {
+            this.Close();
+        }
+
+        await done().ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private void Close()
+    {
+        if (!this.IsOpen)
+        {
+            return;
+        }
+
+        _turn++;
+        _send = null;
+        _done = null;
+        _refusalText = null;
+        this.IsOpen = false;
+        this.IsBusy = false;
+        this.Notice.Clear();
+    }
+}

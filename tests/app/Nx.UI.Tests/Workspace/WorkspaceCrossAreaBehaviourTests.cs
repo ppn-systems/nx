@@ -136,7 +136,7 @@ public sealed class WorkspaceCrossAreaBehaviourTests
             Guid left = vm.ConversationList.Conversations.First(static c => c.Kind != ConversationKind.Direct).RoomId;
             await vm.SelectRoomAsync(left).ConfigureAwait(true);
 
-            await vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
             Assert.DoesNotContain(vm.ConversationList.Conversations, c => c.RoomId == left);
             Assert.NotEqual(left, vm.Room.ActiveRoomId);

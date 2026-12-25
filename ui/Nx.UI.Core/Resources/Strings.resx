@@ -2985,4 +2985,37 @@
   <data name="ConversationListNoChannelAccount" xml:space="preserve">
     <value>Chưa kết nối tài khoản kênh nào. Quản trị viên kết nối trên trang quản trị.</value>
   </data>
+  <data name="DangerClearTitle" xml:space="preserve">
+    <value>Xóa lịch sử trò chuyện?</value>
+  </data>
+  <data name="DangerClearMessageFormat" xml:space="preserve">
+    <value>Tin nhắn trong “{0}” sẽ bị xóa chỉ với bạn, trên mọi thiết bị của bạn. Những người khác vẫn còn. Không thể hoàn tác.</value>
+  </data>
+  <data name="DangerClearConfirmButton" xml:space="preserve">
+    <value>Xóa lịch sử</value>
+  </data>
+  <data name="DangerLeaveTitle" xml:space="preserve">
+    <value>Rời nhóm?</value>
+  </data>
+  <data name="DangerLeaveMessageFormat" xml:space="preserve">
+    <value>Bạn sẽ không còn thấy “{0}” và không nhận tin nhắn từ nhóm nữa. Muốn quay lại, cần có người thêm bạn.</value>
+  </data>
+  <data name="DangerLeaveNoLeaderWarning" xml:space="preserve">
+    <value>Nhóm sẽ không còn trưởng nhóm. Quản trị viên có thể chỉ định trưởng nhóm trong cổng quản trị web.</value>
+  </data>
+  <data name="DangerLeaveRefusedNotice" xml:space="preserve">
+    <value>Không thể rời nhóm này. Nhóm của lớp, cơ sở hoặc đội do đơn vị quản lý thành viên nên không tự rời được.</value>
+  </data>
+  <data name="DangerDissolveTitle" xml:space="preserve">
+    <value>Giải tán nhóm?</value>
+  </data>
+  <data name="DangerDissolveMessageFormat" xml:space="preserve">
+    <value>Mọi người sẽ mất nhóm “{0}” và toàn bộ tin nhắn ngay lập tức. Không thể hoàn tác.</value>
+  </data>
+  <data name="DangerDissolveAcknowledge" xml:space="preserve">
+    <value>Tôi hiểu, không thể khôi phục</value>
+  </data>
+  <data name="DangerBusyNotice" xml:space="preserve">
+    <value>Đang thực hiện…</value>
+  </data>
 </root>

@@ -5,6 +5,7 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -22,7 +23,8 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
-    private readonly Func<bool> _canManage;
+    private readonly Func<bool> _callerIsOrganizationAdmin;
+    private readonly Func<bool> _otherOwnerKnown;
     private readonly Action<ConversationRoomItem> _applyRoom;
     private readonly Action _refreshConversationList;
     private readonly Action<ConversationRoomItem> _historyCleared;
@@ -37,6 +39,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         Func<Guid, ConversationRoomItem?> findRoom,
         Func<bool> canManage,
         Func<bool> callerIsOrganizationAdmin,
+        Func<bool> otherOwnerKnown,
         Action<ConversationRoomItem> applyRoom,
         Action refreshConversationList,
         Action<ConversationRoomItem> historyCleared,
@@ -49,6 +52,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(canManage);
         ArgumentNullException.ThrowIfNull(callerIsOrganizationAdmin);
+        ArgumentNullException.ThrowIfNull(otherOwnerKnown);
         ArgumentNullException.ThrowIfNull(applyRoom);
         ArgumentNullException.ThrowIfNull(refreshConversationList);
         ArgumentNullException.ThrowIfNull(historyCleared);
@@ -58,19 +62,31 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         _time = time;
         _room = room;
         _findRoom = findRoom;
-        _canManage = canManage;
+        _callerIsOrganizationAdmin = callerIsOrganizationAdmin;
+        _otherOwnerKnown = otherOwnerKnown;
         _applyRoom = applyRoom;
         _refreshConversationList = refreshConversationList;
         _historyCleared = historyCleared;
         _removeFromList = removeFromList;
-        this.Notice = new ActionNotice(localization);
+        this.Confirmation = new DangerConfirmViewModel(localization);
         this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, findRoom, applyRoom, refreshConversationList);
         this.Disappearing = new RoomDisappearingViewModel(localization, room, findRoom, this.CommitDisappearingAsync);
         this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
     }
 
-    /// <summary>Why clear history, leave or delete was not done.</summary>
-    public ActionNotice Notice { get; }
+    /// <summary>The question asked before clear history, leave or dissolve.</summary>
+    public DangerConfirmViewModel Confirmation { get; }
+
+    /// <summary>
+    /// True when the open group can be left. The server refuses it for the room of a class, campus or team.
+    /// </summary>
+    public bool CanLeave => _room.ActiveRoom is { } room && CanLeaveRoom(room);
+
+    /// <summary>
+    /// True when the server lets the member dissolve the open group, by what the client holds: the owner of the room or
+    /// an organization administrator, never a direct room, a unit's room or a closed one.
+    /// </summary>
+    public bool CanDissolve => _room.ActiveRoom is { } room && this.CanDissolveRoom(room);
 
     /// <summary>Per-room notification level modal.</summary>
     public RoomNotifyLevelViewModel NotifyLevel { get; }
@@ -103,7 +119,6 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     /// <summary>Removes every "not saved" notice of the previously shown room.</summary>
     internal void ForgetSaveFailures()
     {
-        this.Notice.Clear();
         this.PinSaveFailed = false;
         this.HideSaveFailed = false;
         this.SharingBlocked.SaveFailed = false;
@@ -226,8 +241,24 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         return status == OpStatus.Ok;
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task ClearHistoryAsync()
+    /// <summary>Raises <see cref="CanLeave"/> and <see cref="CanDissolve"/>: the room or the caller's rights changed.</summary>
+    internal void RefreshDangerRights()
+    {
+        this.OnPropertyChanged(nameof(this.CanLeave));
+        this.OnPropertyChanged(nameof(this.CanDissolve));
+    }
+
+    private static bool CanLeaveRoom(ConversationRoomItem room)
+        => room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel
+            && room.ManagedUnitKind == OrganizationUnitKind.None;
+
+    private bool CanDissolveRoom(ConversationRoomItem room)
+        => CanLeaveRoom(room)
+            && room is { Section: WorkspaceSection.InternalChat, IsClosed: false, IsOverseeReadOnly: false }
+            && (room.MyRole == RoomMemberRole.Owner || _callerIsOrganizationAdmin());
+
+    [RelayCommand]
+    private void ClearHistory()
     {
         ConversationRoomItem? room = _room.ActiveRoom;
         if (room is null)
@@ -235,39 +266,49 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             return;
         }
 
-        if (await this.Notice.RunAsync(() => _session.ClearRoomHistoryAsync(room.RoomId, room.LastSeq)).ConfigureAwait(true))
+        // Up to the last message on screen now: what arrives while the question is open stays.
+        this.Confirmation.AskClear(
+            room,
+            () => _session.ClearRoomHistoryAsync(room.RoomId, room.LastSeq),
+            () =>
+            {
+                _historyCleared(room);
+                return Task.CompletedTask;
+            });
+    }
+
+    [RelayCommand]
+    private void Leave()
+    {
+        if (_room.ActiveRoom is { } room)
         {
-            _historyCleared(room);
+            this.AskLeave(room, () => _removeFromList(room.RoomId));
         }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task LeaveAsync()
+    /// <summary>Asks before the member leaves <paramref name="room"/>, from the details pane or the group list.</summary>
+    internal void AskLeave(ConversationRoomItem room, Func<Task> left)
     {
-        ConversationRoomItem? room = _room.ActiveRoom;
-        if (room is null || room.Kind == ConversationKind.Direct)
+        if (!CanLeaveRoom(room))
         {
             return;
         }
 
-        if (await this.Notice.RunAsync(() => _session.LeaveRoomAsync(room.RoomId)).ConfigureAwait(true))
-        {
-            await _removeFromList(room.RoomId).ConfigureAwait(true);
-        }
+        // The members are those of the open room only. Without them no other owner is known.
+        bool leavesNoLeader = room.MyRole == RoomMemberRole.Owner
+            && !(_room.ActiveRoom?.RoomId == room.RoomId && _otherOwnerKnown());
+        this.Confirmation.AskLeave(room, leavesNoLeader, () => _session.LeaveRoomAsync(room.RoomId), left);
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task DeleteAsync()
+    [RelayCommand]
+    private void Delete()
     {
         ConversationRoomItem? room = _room.ActiveRoom;
-        if (room is null || !_canManage())
+        if (room is null || !this.CanDissolveRoom(room))
         {
             return;
         }
 
-        if (await this.Notice.RunAsync(() => _session.DeleteRoomAsync(room.RoomId)).ConfigureAwait(true))
-        {
-            await _removeFromList(room.RoomId).ConfigureAwait(true);
-        }
+        this.Confirmation.AskDissolve(room, () => _session.DeleteRoomAsync(room.RoomId), () => _removeFromList(room.RoomId));
     }
 }

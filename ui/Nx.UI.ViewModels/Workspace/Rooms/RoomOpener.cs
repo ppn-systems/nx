@@ -127,9 +127,9 @@ internal sealed class RoomOpener : IDisposable
             try
             {
                 // Cache-first: render what is on disk before any network call.
-                IReadOnlyList<ChatMessageItem> cachedMessages = await _session.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(true);
+                IReadOnlyList<ChatMessageItem> cachedMessages = load.Filter(await _session.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(true));
                 IReadOnlyList<ConversationMemberItem> cachedMembers = await _session.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(true);
-                if (cachedMessages.Count > 0 && !load.IsCleared && _room.ActiveRoomId == roomId)
+                if (cachedMessages.Count > 0 && _room.ActiveRoomId == roomId)
                 {
                     // A row pushed before the disk read stays, also when the server's page does not have it.
                     if (!_cache.HasLoadedMessages(roomId))
