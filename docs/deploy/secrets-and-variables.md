@@ -83,7 +83,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_S3_BUCKET` | Variable | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | Tên bucket private | `nx-staging` |
 | `NX_S3_REGION` | Variable | Optional (compose có mặc định) | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
 | `NX_S3_FORCE_PATH_STYLE` | Variable | Optional (mặc định `true`) | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
-| `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
+| `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | **Để trống với Cloudflare R2** (R2 tự mã hóa). `AES256` (SSE-S3, khóa do kho lưu trữ quản lý) dành cho kho S3 hỗ trợ header này và cần được yêu cầu mã hóa khi ghi, ví dụ AWS S3. Giá trị khác được connector gửi nguyên trong header `x-amz-server-side-encryption`, không kiểm tra; để trống thì không gửi header | (để trống) |
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước ảnh, voice, file và avatar tải về (mặc định 25 MB = 26214400, tối đa 52428800); video luôn bị giới hạn 50 MB; PDF gửi đi tối đa 25 MB | `26214400` |
 | `NX_MESSENGER_MEDIA_MAX_BYTES` | Variable | Optional | connector-messenger | Giới hạn kích thước một attachment Messenger tải về (mặc định và tối đa 25 MB = 26214400) | `26214400` |
 | `NX_MESSENGER_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-messenger | Hậu tố host CDN của Meta được phép tải attachment, phân tách bằng dấu phẩy (mặc định `fbcdn.net,fbsbx.com`) | `fbcdn.net,fbsbx.com` |
@@ -197,7 +197,7 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 | `NX_S3_BUCKET` | Variable | Optional (tính năng File) | sidecar, connector-zalo, connector-messenger | Tên bucket private | `nx-staging` |
 | `NX_S3_REGION` | Variable | Optional (compose có mặc định) | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
 | `NX_S3_FORCE_PATH_STYLE` | Variable | Optional (mặc định `true`) | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
-| `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
+| `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | **Để trống với Cloudflare R2** (R2 tự mã hóa). `AES256` (SSE-S3, khóa do kho lưu trữ quản lý) dành cho kho S3 hỗ trợ header này và cần được yêu cầu mã hóa khi ghi, ví dụ AWS S3. Giá trị khác được connector gửi nguyên trong header `x-amz-server-side-encryption`, không kiểm tra; để trống thì không gửi header | (để trống) |
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước ảnh, voice, file và avatar tải về (mặc định 25 MB = 26214400, tối đa 52428800); video luôn bị giới hạn 50 MB; PDF gửi đi tối đa 25 MB | `26214400` |
 | `NX_MESSENGER_MEDIA_MAX_BYTES` | Variable | Optional | connector-messenger | Giới hạn kích thước một attachment Messenger tải về (mặc định và tối đa 25 MB = 26214400) | `26214400` |
 | `NX_MESSENGER_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-messenger | Hậu tố host CDN của Meta được phép tải attachment, phân tách bằng dấu phẩy (mặc định `fbcdn.net,fbsbx.com`) | `fbcdn.net,fbsbx.com` |

@@ -93,6 +93,8 @@ public sealed class OmnichannelEventRelayHistoryTests
             this._realtime,
             this.AccountEvents,
             Substitute.For<IConversationMarkerStore>(),
+            Substitute.For<IInboxQueryStore>(),
+            Substitute.For<IContactRealtimeNotifier>(),
             NullLogger.Instance);
 
         await relay.OnNotificationAsync(

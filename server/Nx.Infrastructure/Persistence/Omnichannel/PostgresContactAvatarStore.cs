@@ -90,22 +90,52 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
                 _ = update.Parameters.AddWithValue(sourceHash);
                 if (await update.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                 {
+                    // Refused, for example because the contact was erased meanwhile: the new picture must not stay behind.
+                    await this.QueueUnreferencedAsync(session, organizationId, objectId, ct).ConfigureAwait(false);
+                    await session.CommitAsync(ct).ConfigureAwait(false);
                     return false;
                 }
             }
 
             if (replaced is { } old && old != objectId)
             {
-                using NpgsqlCommand queue = new(DataSubjectSql.QueueUnreferencedOmniMedia, session.Connection, session.Transaction);
-                _ = queue.Parameters.AddWithValue(organizationId.Value);
-                _ = queue.Parameters.AddWithValue(new[] { old });
-                _ = queue.Parameters.AddWithValue(_timeProvider.GetUtcNow());
-                _ = await queue.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await this.QueueUnreferencedAsync(session, organizationId, old, ct).ConfigureAwait(false);
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
             return true;
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SetContactProfileNameAsync(
+        OrganizationId organizationId,
+        Guid contactId,
+        string displayName,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand update = new(ContactAvatarSql.SetContactProfileName, session.Connection, session.Transaction);
+            _ = update.Parameters.AddWithValue(organizationId.Value);
+            _ = update.Parameters.AddWithValue(contactId);
+            _ = update.Parameters.AddWithValue(displayName);
+            bool changed = await update.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return changed;
+        }
+    }
+
+    private async Task QueueUnreferencedAsync(OrganizationDbSession session, OrganizationId organizationId, Guid objectId, CancellationToken ct)
+    {
+        using NpgsqlCommand queue = new(DataSubjectSql.QueueUnreferencedOmniMedia, session.Connection, session.Transaction);
+        _ = queue.Parameters.AddWithValue(organizationId.Value);
+        _ = queue.Parameters.AddWithValue(new[] { objectId });
+        _ = queue.Parameters.AddWithValue(_timeProvider.GetUtcNow());
+        _ = await queue.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static void Add(NpgsqlBatchCommand cmd, object? value)

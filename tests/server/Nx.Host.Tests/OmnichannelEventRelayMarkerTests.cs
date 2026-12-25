@@ -72,6 +72,8 @@ public sealed class OmnichannelEventRelayMarkerTests
             this._realtime,
             this.AccountEvents,
             null!,
+            Substitute.For<IInboxQueryStore>(),
+            Substitute.For<IContactRealtimeNotifier>(),
             NullLogger.Instance));
 
     [Fact]
@@ -84,14 +86,14 @@ public sealed class OmnichannelEventRelayMarkerTests
         _ = listener
             .RunAsync(Arg.Do<IReadOnlyList<string>>(c => channels = [.. c]), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
-        OmnichannelEventRelay relay = new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), listener, _realtime, this.AccountEvents, _markers, NullLogger.Instance);
+        OmnichannelEventRelay relay = new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), listener, _realtime, this.AccountEvents, _markers, Substitute.For<IInboxQueryStore>(), Substitute.For<IContactRealtimeNotifier>(), NullLogger.Instance);
         await relay.RunAsync(CancellationToken.None);
         Assert.NotNull(channels);
         Assert.Contains(OmnichannelEventRelay.MarkerChangedChannel, channels);
     }
 
     private OmnichannelEventRelay Relay()
-        => new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), Substitute.For<IPostgresNotificationListener>(), _realtime, this.AccountEvents, _markers, NullLogger.Instance);
+        => new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), Substitute.For<IPostgresNotificationListener>(), _realtime, this.AccountEvents, _markers, Substitute.For<IInboxQueryStore>(), Substitute.For<IContactRealtimeNotifier>(), NullLogger.Instance);
 
     private string Payload() => string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{_conversation}");
 }

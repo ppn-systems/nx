@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
@@ -17,13 +18,14 @@ using Nx.Contracts.Omnichannel.Linking;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Host.Omnichannel;
 
 /// <summary>
 /// Relays connector-driven changes to agents: login progress (to the requesting administrator only),
-/// channel account status changes, and outbound delivery-state changes. Driven purely by notifications;
+/// channel account status changes, outbound delivery-state changes, and contacts whose picture or name the connector wrote. Driven purely by notifications;
 /// all state is re-read from the tables. The message sync returns only newer messages, so a delivery-state, recall or
 /// reaction change that is not relayed does not reach a client that already holds the message.
 /// </summary>
@@ -40,6 +42,9 @@ internal sealed class OmnichannelEventRelay
 
     /// <summary>Notification channel fired when the connector writes a conversation marker read from the provider (ids only).</summary>
     public const string MarkerChangedChannel = "nx_omni_marker_changed";
+
+    /// <summary>Notification channel fired when the connector writes a contact's picture or name (ids only).</summary>
+    public const string ContactChannel = "nx_omni_contact";
 
     /// <summary>How many organizations are relayed at once.</summary>
     public const int MaxParallelOrganizations = 4;
@@ -63,6 +68,8 @@ internal sealed class OmnichannelEventRelay
     private readonly IConversationRealtimeNotifier _realtime;
     private readonly IChannelAccountRealtimeNotifier _accountEvents;
     private readonly IConversationMarkerStore _markers;
+    private readonly IInboxQueryStore _inbox;
+    private readonly IContactRealtimeNotifier _contacts;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
 
@@ -75,6 +82,8 @@ internal sealed class OmnichannelEventRelay
         IConversationRealtimeNotifier realtime,
         IChannelAccountRealtimeNotifier accountEvents,
         IConversationMarkerStore markers,
+        IInboxQueryStore inbox,
+        IContactRealtimeNotifier contacts,
         ILogger logger,
         TimeProvider? timeProvider = null)
     {
@@ -85,6 +94,8 @@ internal sealed class OmnichannelEventRelay
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(accountEvents);
         ArgumentNullException.ThrowIfNull(markers);
+        ArgumentNullException.ThrowIfNull(inbox);
+        ArgumentNullException.ThrowIfNull(contacts);
         ArgumentNullException.ThrowIfNull(logger);
 
         _accounts = accounts;
@@ -94,6 +105,8 @@ internal sealed class OmnichannelEventRelay
         _realtime = realtime;
         _accountEvents = accountEvents;
         _markers = markers;
+        _inbox = inbox;
+        _contacts = contacts;
         _logger = logger;
         _time = timeProvider ?? TimeProvider.System;
     }
@@ -111,7 +124,7 @@ internal sealed class OmnichannelEventRelay
         {
             await _listener
                 .RunAsync(
-                    [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel],
+                    [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel, ContactChannel],
                     (channel, payload, token) => this.DispatchAsync(queue, channel, payload, token),
                     static _ => Task.CompletedTask,
                     ct)
@@ -181,6 +194,11 @@ internal sealed class OmnichannelEventRelay
                 && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid markerConversationId))
             {
                 await this.RelayMarkerAsync(organizationId, markerConversationId, ct).ConfigureAwait(false);
+            }
+            else if (string.Equals(channel, ContactChannel, StringComparison.Ordinal)
+                && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid contactId))
+            {
+                await this.RelayContactAsync(organizationId, contactId, ct).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
@@ -304,6 +322,21 @@ internal sealed class OmnichannelEventRelay
         {
             await _realtime.PublishConversationMarkerChangedAsync(organizationId, conversationId, state, ct).ConfigureAwait(false);
         }
+    }
+
+    // The contact and its conversations, to the audiences of a contact an agent edited.
+    private async Task RelayContactAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct)
+    {
+        ContactProfile? contact = await _inbox.GetContactAsync(organizationId, contactId, ct).ConfigureAwait(false);
+        if (contact is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<ConversationSummary> rows = await _inbox
+            .GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
+            .ConfigureAwait(false);
+        await _contacts.PublishChannelContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
     }
 
     private async Task RelayAccountAsync(OrganizationId organizationId, Guid accountId, CancellationToken ct)

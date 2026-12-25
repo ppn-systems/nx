@@ -13,7 +13,7 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="Seq">Per-conversation sequence of the message.</param>
 /// <param name="MessageId">Message identifier.</param>
 /// <param name="Placement">Whether the row was appended or prepended before everything stored (a prepended row has no derived effects).</param>
-/// <param name="ContactChanged">True when this call changed the contact's detected phone (publish a contact change after commit).</param>
+/// <param name="ContactChanged">True when this call changed the contact's detected phone, or its name in a conversation that already existed (publish a contact change after commit).</param>
 /// <param name="Kind">Kind of the conversation the message belongs to.</param>
 /// <param name="FromAccount">True when the connected account itself wrote the message; such a message is never distributed.</param>
 /// <param name="ClearedAssignees">The assignees this message took off a resolved conversation it reopened; <see langword="null"/> when it took none off.</param>

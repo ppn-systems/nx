@@ -16,13 +16,14 @@ using Nx.Domain.Identifiers;
 namespace Nx.Connector.Zalo.Inbound;
 
 /// <summary>
-/// Marks the message that a recall event names. The original can still be on its way through the inbound events, so a recall that
-/// finds nothing is tried again after each of <see cref="s_retryDelays"/>, without holding up the caller, and then dropped.
-/// Disposing ends every wait.
+/// Marks the messages that a recall event names. The original can still be on its way through the inbound events, so a recall that
+/// finds nothing is tried again after each of <see cref="s_retryDelays"/>, without holding up the caller, and then dropped. Live
+/// recalls and recalls out of a history load wait in places of their own, so that neither can push the other out. Disposing ends
+/// every wait.
 /// </summary>
 internal sealed class ZaloRecallMarker : IAsyncDisposable
 {
-    /// <summary>The most recalls that may wait at once; a further one that finds nothing is dropped.</summary>
+    /// <summary>The most live recalls, and the most history recalls, that may wait at once; a further one that finds nothing is dropped.</summary>
     internal const int MaxWaiting = 256;
 
     private static readonly TimeSpan[] s_retryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)];
@@ -32,7 +33,8 @@ internal sealed class ZaloRecallMarker : IAsyncDisposable
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stopping = new();
     private readonly Lock _gate = new();
-    private readonly Dictionary<Recall, Task> _waiting = [];
+    private readonly Dictionary<Recall, Task> _live = [];
+    private readonly Dictionary<Recall, Task> _history = [];
     private bool _disposed;
 
     public ZaloRecallMarker(IMessageStateStore states, TimeProvider time, ILogger logger)
@@ -45,43 +47,64 @@ internal sealed class ZaloRecallMarker : IAsyncDisposable
         _logger = logger;
     }
 
-    /// <summary>Makes the first try, and leaves the later ones to run on their own when it finds nothing.</summary>
-    public async Task MarkAsync(OrganizationId organizationId, Guid channelAccountId, string? threadId, string? messageId, CancellationToken ct)
+    /// <summary>How many live recalls wait for a later try (for tests).</summary>
+    internal int LiveWaiting => this.Count(_live);
+
+    /// <summary>How many recalls out of a history load wait for a later try (for tests).</summary>
+    internal int HistoryWaiting => this.Count(_history);
+
+    /// <summary>Makes the first try for each message, and leaves the later ones to run on their own when it finds nothing.</summary>
+    public async Task MarkAsync(OrganizationId organizationId, Guid channelAccountId, string? threadId, IReadOnlyList<string> messageIds, bool fromHistory, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(threadId) || string.IsNullOrEmpty(messageId))
+        ArgumentNullException.ThrowIfNull(messageIds);
+        if (string.IsNullOrEmpty(threadId) || messageIds.Count == 0)
         {
             _logger.RecallDropped(channelAccountId, "no_id");
             return;
         }
 
-        Recall recall = new(organizationId, channelAccountId, threadId, messageId);
-        if (await this.TryMarkAsync(recall, ct).ConfigureAwait(false))
+        foreach (string messageId in messageIds)
         {
-            return;
+            Recall recall = new(organizationId, channelAccountId, threadId, messageId);
+            if (!await this.TryMarkAsync(recall, ct).ConfigureAwait(false))
+            {
+                this.Wait(recall, fromHistory ? _history : _live);
+            }
         }
+    }
 
+    private int Count(Dictionary<Recall, Task> waiting)
+    {
+        lock (_gate)
+        {
+            return waiting.Count;
+        }
+    }
+
+    private void Wait(Recall recall, Dictionary<Recall, Task> waiting)
+    {
         lock (_gate)
         {
             // A replay of an event that already waits adds nothing.
-            if (_disposed || _waiting.ContainsKey(recall))
+            if (_disposed || waiting.ContainsKey(recall))
             {
                 return;
             }
 
-            if (_waiting.Count >= MaxWaiting)
+            if (waiting.Count >= MaxWaiting)
             {
-                _logger.RecallDropped(channelAccountId, "too_many_waiting");
+                _logger.RecallDropped(recall.ChannelAccountId, "too_many_waiting");
                 return;
             }
 
             // The retry reaches its first wait before this returns, and leaves the list only under this lock.
-            _waiting[recall] = this.RetryAsync(recall, _stopping.Token);
+            waiting[recall] = this.RetryAsync(recall, waiting, _stopping.Token);
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        Task[] waiting;
+        Task[] running;
         lock (_gate)
         {
             if (_disposed)
@@ -90,16 +113,16 @@ internal sealed class ZaloRecallMarker : IAsyncDisposable
             }
 
             _disposed = true;
-            waiting = [.. _waiting.Values];
+            running = [.. _live.Values, .. _history.Values];
         }
 
         await _stopping.CancelAsync().ConfigureAwait(false);
-        await Task.WhenAll(waiting).ConfigureAwait(false);
+        await Task.WhenAll(running).ConfigureAwait(false);
         _stopping.Dispose();
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier of a background task that nobody awaits before shutdown.")]
-    private async Task RetryAsync(Recall recall, CancellationToken ct)
+    private async Task RetryAsync(Recall recall, Dictionary<Recall, Task> waiting, CancellationToken ct)
     {
         try
         {
@@ -126,7 +149,7 @@ internal sealed class ZaloRecallMarker : IAsyncDisposable
         {
             lock (_gate)
             {
-                _ = _waiting.Remove(recall);
+                _ = waiting.Remove(recall);
             }
         }
     }

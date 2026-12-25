@@ -167,7 +167,8 @@ internal sealed class ZaloInboundMapper
         {
             if (classified.Kind == ZaloContentKind.Recall)
             {
-                await _recalls.MarkAsync(organizationId, channelAccountId, message.ThreadId, classified.RecalledMsgId, ct).ConfigureAwait(false);
+                bool fromHistory = message.Content is ZaloHistoryContent;
+                await _recalls.MarkAsync(organizationId, channelAccountId, message.ThreadId, classified.RecalledMsgIds, fromHistory, ct).ConfigureAwait(false);
             }
 
             return InboundOutcome.SkippedHistory;
@@ -207,7 +208,8 @@ internal sealed class ZaloInboundMapper
             .ConfigureAwait(false);
         if (created)
         {
-            if (!isGroup && _avatars is not null && session is not null && !message.IsSelf && !string.IsNullOrEmpty(message.ThreadId))
+            // The account's own message counts too: it can start a conversation whose contact has only the thread id for a name.
+            if (!isGroup && _avatars is not null && session is not null && !string.IsNullOrEmpty(message.ThreadId))
             {
                 _ = _avatars.Enqueue(organizationId, channelAccountId, message.ThreadId, session);
             }
