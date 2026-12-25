@@ -34,7 +34,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private readonly Action<ChatMessageItem> _share;
     private readonly Func<Guid, bool> _isRoomBlocked;
     private readonly Func<Guid, bool> _isRoomGone;
-    private readonly Func<Guid, bool> _hasEnded;
+    private readonly Func<Guid, bool> _isMessageOver;
     private readonly IUIDispatcher _dispatcher;
     private ITimer? _expiry;
 
@@ -56,7 +56,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         Func<Guid, bool> isRoomBlocked,
         Func<Guid, bool> isRoomGone,
         IUIDispatcher dispatcher,
-        Func<Guid, bool> hasEnded)
+        Func<Guid, bool> isMessageOver)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -70,8 +70,8 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ArgumentNullException.ThrowIfNull(isRoomBlocked);
         ArgumentNullException.ThrowIfNull(isRoomGone);
         ArgumentNullException.ThrowIfNull(dispatcher);
-        ArgumentNullException.ThrowIfNull(hasEnded);
-        _hasEnded = hasEnded;
+        ArgumentNullException.ThrowIfNull(isMessageOver);
+        _isMessageOver = isMessageOver;
         _isRoomBlocked = isRoomBlocked;
         _isRoomGone = isRoomGone;
         _dispatcher = dispatcher;
@@ -281,13 +281,15 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private bool IsGone(PhotoFilmstripItemViewModel photo, ChatMessageItem? row)
     {
         photo.ExpiresAtUtc = row?.ExpiresAtUtc ?? photo.ExpiresAtUtc;
+        // Recalls and ends are asked by message: the row may not be held, and another may carry the same file.
         return photo.IsWithdrawn
+            || _isMessageOver(photo.MessageId)
             || this.IsExpired(photo.ExpiresAtUtc)
             || row is { IsRecalled: true } or { Attachment: not { IsImage: true } };
     }
 
     private bool IsGone(PhotoFilmstripItemViewModel photo, Guid roomId)
-        => _isRoomGone(roomId) || _hasEnded(photo.ObjectId) || this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
+        => _isRoomGone(roomId) || this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
 
     // No push says that a disappearing message ended: the viewer looks again when the next one does.
     private void WatchExpiry()
@@ -468,13 +470,11 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
             return;
         }
 
-        // Read before the wait: the row of a recalled message names no file any more.
-        Guid objectId = _messagesOf(roomId)?.Find(m => m.MessageId == messageId)?.Attachment?.ObjectId ?? Guid.Empty;
         _notice.Show(string.Empty);
         (byte[]? bytes, string failure) = await AttachmentFetch
             .RunAsync(() => this.DownloadBytesAsync(roomId, messageId), -1, _session, _loc)
             .ConfigureAwait(true);
-        if (_hasEnded(objectId))
+        if (_isMessageOver(messageId))
         {
             return;
         }

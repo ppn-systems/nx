@@ -1,8 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
@@ -199,6 +202,27 @@ public sealed class SharedMediaFollowsRoomTests
     }
 
     [SingleThreadFact]
+    public async Task CopyOfAPictureWhoseMessageEndsWhileItLoads_WritesNothing()
+    {
+        FakeTimeProvider time = new(PictureScene.Now);
+        ChatMessageItem picture = PictureScene.Message(1, PictureScene.Picture()) with { ExpiresAtUtc = PictureScene.Now.AddMinutes(1) };
+        PictureScene scene = await PictureScene.OpenAsync(autoPreload: false, time, picture).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            TaskCompletionSource<byte[]?> download = new();
+            scene.Download = _ => download.Task;
+            Task running = Assert.Single(scene.Workspace.MessageTimeline.SharedMedia.PhotosVideos).CopyCommand.ExecuteAsync(null);
+
+            time.Advance(TimeSpan.FromMinutes(2));
+            await PictureScene.UntilAsync(() => scene.Workspace.MessageTimeline.SharedMedia.PhotosVideos.Count == 0).ConfigureAwait(true);
+            download.SetResult([1, 2]);
+            await running.ConfigureAwait(true);
+
+            Assert.Empty(scene.Copied);
+        }
+    }
+
+    [SingleThreadFact]
     public async Task ViewerSaveOfARecalledPictureTheTimelineNoLongerHolds_WritesNothing()
     {
         ChatMessageItem picture = PictureScene.Message(5, PictureScene.Picture());
@@ -221,6 +245,101 @@ public sealed class SharedMediaFollowsRoomTests
             await running.ConfigureAwait(true);
 
             Assert.Empty(scene.Picker.SavedFiles);
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecallOfAPictureNoLongerHeld_LeavesTheViewer_AndAnotherMessageWithTheSameFileStays(bool pushed)
+    {
+        ChatAttachmentPreview shared = PictureScene.Picture();
+        ChatMessageItem recalled = PictureScene.Message(5, shared);
+        ChatMessageItem other = PictureScene.Message(6, shared);
+        PictureScene scene = await PictureScene.OpenAsync(autoPreload: false, recalled, other).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Workspace.MessageTimeline.OpenPhotoViewer(recalled.MessageId);
+            Assert.Equal([recalled.MessageId, other.MessageId], scene.Viewed);
+
+            // The page after the reconnect no longer reaches back to either of them.
+            scene.Page.Clear();
+            scene.Page.Add(PictureScene.Message(200, body: "mới"));
+            scene.Changes = pushed ? [] : [scene.Recalled(recalled)];
+            scene.Reconnect();
+            await PictureScene.UntilAsync(() => scene.Workspace.MessageTimeline.SharedMedia.PhotosVideos.Count == 0).ConfigureAwait(true);
+            if (pushed)
+            {
+                scene.Push(scene.Recalled(recalled));
+            }
+
+            Assert.Equal([other.MessageId], scene.Viewed);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task RecallLearnedByTheFirstLoadOfARoom_LeavesTheViewer_BeforeAnythingElseHappens()
+    {
+        ChatMessageItem picture = PictureScene.Message(5, PictureScene.Picture());
+        PictureScene scene = await PictureScene.OpenAsync(autoPreload: false, picture).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Workspace.MessageTimeline.OpenPhotoViewer(picture.MessageId);
+            await scene.Workspace.SelectRoomAsync(PictureScene.OtherRoomId).ConfigureAwait(true);
+            // The reconnect drops the rows of the room that is not shown.
+            scene.Reconnect();
+            scene.Page.Clear();
+            scene.Page.Add(PictureScene.Message(200, body: "mới"));
+            scene.Changes = [scene.Recalled(picture)];
+            TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = new();
+            scene.Members = members.Task;
+            Assert.Equal([picture.MessageId], scene.Viewed);
+
+            Task opening = scene.Workspace.SelectRoomAsync(PictureScene.RoomId);
+
+            Assert.Empty(scene.Viewed);
+            members.SetResult([]);
+            await opening.ConfigureAwait(true);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task EndedPictureNoLongerHeld_LeavesTheViewer()
+    {
+        FakeTimeProvider time = new(PictureScene.Now);
+        ChatMessageItem picture = PictureScene.Message(5, PictureScene.Picture()) with { ExpiresAtUtc = PictureScene.Now.AddMinutes(1) };
+        ChatMessageItem other = PictureScene.Message(6, picture.Attachment);
+        PictureScene scene = await PictureScene.OpenAsync(autoPreload: false, time, picture, other).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Workspace.MessageTimeline.OpenPhotoViewer(picture.MessageId);
+            scene.Page.Clear();
+            scene.Page.Add(PictureScene.Message(200, body: "mới"));
+            scene.Reconnect();
+            await PictureScene.UntilAsync(() => scene.Workspace.MessageTimeline.SharedMedia.PhotosVideos.Count == 0).ConfigureAwait(true);
+
+            time.Advance(TimeSpan.FromMinutes(2));
+            await PictureScene.UntilAsync(() => scene.Viewed.Count == 1).ConfigureAwait(true);
+
+            Assert.Equal([other.MessageId], scene.Viewed);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task PictureWhoseRowEndedInTheTimeline_LeavesTheViewer()
+    {
+        FakeTimeProvider time = new(PictureScene.Now);
+        ChatMessageItem picture = PictureScene.Message(5, PictureScene.Picture()) with { ExpiresAtUtc = PictureScene.Now.AddMinutes(1) };
+        ChatMessageItem other = PictureScene.Message(6, picture.Attachment);
+        PictureScene scene = await PictureScene.OpenAsync(autoPreload: false, time, picture, other).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Workspace.MessageTimeline.OpenPhotoViewer(picture.MessageId);
+
+            time.Advance(TimeSpan.FromMinutes(2));
+            await PictureScene.UntilAsync(() => scene.Viewed.Count == 1).ConfigureAwait(true);
+
+            Assert.Equal([other.MessageId], scene.Viewed);
         }
     }
 }

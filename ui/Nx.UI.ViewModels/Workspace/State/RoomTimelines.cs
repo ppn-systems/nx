@@ -53,7 +53,11 @@ internal sealed class RoomTimelines(KeptMessages kept)
         => objectId != Guid.Empty
             && (_ended.Values.Any(files => files.ContainsValue(objectId))
                 || _files.Any(file => file.Value == objectId && _recalled.Contains(file.Key)))
-            && !_roomMessages.Values.Any(rows => rows.Exists(row => !row.IsRecalled && row.Attachment?.ObjectId == objectId && !this.IsExpired(row)));
+            && !_roomMessages.Values.Any(rows => rows.Exists(row => row.Attachment?.ObjectId == objectId && !this.IsExpired(row)));
+
+    /// <summary>Whether this message is known to have been recalled or to have ended, held or not.</summary>
+    public bool IsOver(Guid messageId)
+        => _recalled.Contains(messageId) || _ended.Values.Any(files => files.ContainsKey(messageId));
 
     /// <summary>Records the recalls among rows that were read, also of messages that are not held.</summary>
     public void NoteRecalled(IReadOnlyList<ChatMessageItem> rows)
@@ -139,7 +143,6 @@ internal sealed class RoomTimelines(KeptMessages kept)
                 _ = this.BlankQuotes(roomId, gone.Keys.ToHashSet(), 0);
             }
 
-            this.NoteRecalled(list);
             for (int i = 0; i < list.Count; i++)
             {
                 if (list[i] is { IsRecalled: false, Attachment: { } file })

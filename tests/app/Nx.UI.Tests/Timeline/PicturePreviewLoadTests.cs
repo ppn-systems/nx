@@ -1,7 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
+using NSubstitute;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
@@ -122,6 +126,52 @@ public sealed class PicturePreviewLoadTests
             scene.Page.Add(other);
             scene.Push(other);
             await PictureScene.UntilAsync(() => scene.Row(other).ShowRenderedImagePreview).ConfigureAwait(true);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task FailedPicture_IsTriedAgainAfterAReconnect_AlsoWhenTheResyncFails()
+    {
+        ChatMessageItem picture = PictureScene.Message(1, PictureScene.Picture());
+        PictureScene scene = await PictureScene.OpenAsync(page: []).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            scene.Download = static _ => Task.FromResult<byte[]?>(null);
+            scene.Push(picture);
+            await PictureScene.UntilAsync(() => scene.DownloadsOf(picture) == 1).ConfigureAwait(true);
+            ChatMessageItem other = scene.Next(PictureScene.Picture());
+            scene.Download = id => Task.FromResult<byte[]?>(id == other.Attachment!.ObjectId ? [4, 2] : null);
+            scene.Push(other);
+            await PictureScene.UntilAsync(() => scene.Row(other).ShowRenderedImagePreview).ConfigureAwait(true);
+
+            scene.Download = static _ => Task.FromResult<byte[]?>([4, 2]);
+            _ = scene.Session.LoadRoomsAsync(Arg.Any<CancellationToken>())
+                .Returns(Task.FromException<IReadOnlyList<ConversationRoomItem>>(new TimeoutException()));
+            scene.Reconnect();
+
+            await PictureScene.UntilAsync(() => scene.Row(picture).ShowRenderedImagePreview).ConfigureAwait(true);
+        }
+    }
+
+    [SingleThreadTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PictureRecalledWhileItLoads_IsNotShown_AndNothingIsSaid(bool fails)
+    {
+        ChatMessageItem picture = PictureScene.Message(1, PictureScene.Picture());
+        PictureScene scene = await PictureScene.OpenAsync(autoPreload: false, picture).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            TaskCompletionSource<byte[]?> download = new();
+            scene.Download = _ => download.Task;
+            Task loading = scene.Row(picture).PrimaryAttachmentCardActionCommand.ExecuteAsync(null);
+
+            scene.Push(scene.Recalled(picture));
+            download.SetResult(fails ? null : [4, 2]);
+            await loading.ConfigureAwait(true);
+
+            Assert.False(scene.Row(picture).ShowRenderedImagePreview);
+            Assert.Equal(string.Empty, scene.Workspace.ActionBanner.Text);
         }
     }
 }

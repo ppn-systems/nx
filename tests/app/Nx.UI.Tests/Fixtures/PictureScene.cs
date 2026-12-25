@@ -29,11 +29,12 @@ namespace Nx.UI.Tests.Fixtures;
 internal sealed class PictureScene : IAsyncDisposable
 {
     public static readonly Guid RoomId = Guid.Parse("01930000-0000-7000-8000-00000000f615");
-    private static readonly DateTimeOffset s_now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+    public static readonly Guid OtherRoomId = Guid.Parse("01930000-0000-7000-8000-00000000f616");
+    public static readonly DateTimeOffset Now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
 
     private long _seq;
 
-    private PictureScene()
+    private PictureScene(FakeTimeProvider time)
     {
         this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
         ConversationRoomItem room = new()
@@ -43,9 +44,9 @@ internal sealed class PictureScene : IAsyncDisposable
             Kind = ConversationKind.PublicChannel,
             Title = "kênh",
             LastSeq = 1,
-            LastActivityAtUtc = s_now,
+            LastActivityAtUtc = Now,
         };
-        IReadOnlyList<ConversationRoomItem> rooms = [room];
+        IReadOnlyList<ConversationRoomItem> rooms = [room, room with { RoomId = OtherRoomId, Title = "khác", LastActivityAtUtc = Now.AddMinutes(-5) }];
         IWorkspaceSession session = this.Session;
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
@@ -67,12 +68,11 @@ internal sealed class PictureScene : IAsyncDisposable
         _ = session.LoadCachedMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. this.Page]));
+            .Returns(call => Task.FromResult<IReadOnlyList<ChatMessageItem>>(call.Arg<Guid>() == RoomId ? [.. this.Page] : []));
         _ = session.SyncedChanges(Arg.Any<Guid>()).Returns(_ => this.Changes);
         _ = session.LoadCachedMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
+        _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => this.Members);
         _ = session.LoadCachedLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
@@ -97,7 +97,7 @@ internal sealed class PictureScene : IAsyncDisposable
             new SingleThreadUIDispatcher(),
             this.Loc,
             this.Picker,
-            new FakeTimeProvider(s_now),
+            time,
             clipboardImageWriter: bytes =>
             {
                 this.Copied.Add(bytes);
@@ -121,6 +121,9 @@ internal sealed class PictureScene : IAsyncDisposable
     /// <summary>What the last load reports as changed.</summary>
     public IReadOnlyList<ChatMessageItem> Changes { get; set; } = [];
 
+    /// <summary>What a load of the members of a room answers.</summary>
+    public Task<IReadOnlyList<ConversationMemberItem>> Members { get; set; } = Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]);
+
     /// <summary>The objects on the device.</summary>
     public Dictionary<Guid, byte[]> Cached { get; } = [];
 
@@ -133,9 +136,12 @@ internal sealed class PictureScene : IAsyncDisposable
 
     public int DownloadsOf(ChatMessageItem message) => _requested.Count(id => id == message.Attachment!.ObjectId);
 
-    public static async Task<PictureScene> OpenAsync(bool autoPreload = true, params ChatMessageItem[] page)
+    public static Task<PictureScene> OpenAsync(bool autoPreload = true, params ChatMessageItem[] page)
+        => OpenAsync(autoPreload, new FakeTimeProvider(Now), page);
+
+    public static async Task<PictureScene> OpenAsync(bool autoPreload, FakeTimeProvider time, params ChatMessageItem[] page)
     {
-        PictureScene scene = new();
+        PictureScene scene = new(time);
         scene.Page.AddRange(page);
         scene._seq = page.Length == 0 ? 0 : page.Max(static m => m.RoomSeq);
         scene.Workspace.ApplyPreferences(new UserPreferences { AutoPreloadMediaOnSync = autoPreload });
@@ -159,12 +165,15 @@ internal sealed class PictureScene : IAsyncDisposable
             SenderName = "Đồng nghiệp",
             Body = body,
             Attachment = attachment,
-            CreatedAtUtc = s_now.AddMinutes(-1),
+            CreatedAtUtc = Now.AddMinutes(-1),
         };
 
     public ChatMessageItem Next(ChatAttachmentPreview? attachment = null, string body = "") => Message(++_seq, attachment, body);
 
     /// <summary>The recalled version of a message, as the mappers build it: no text and no file.</summary>
+    /// <summary>The picture ids the open viewer holds.</summary>
+    public IReadOnlyList<Guid> Viewed => [.. this.Workspace.MessageTimeline.PhotoViewer.AllPhotos.Select(static p => p.MessageId)];
+
     public ChatMessageItem Recalled(ChatMessageItem message)
         => message with { IsRecalled = true, Body = string.Empty, Attachment = null, ModSeq = ++_seq };
 

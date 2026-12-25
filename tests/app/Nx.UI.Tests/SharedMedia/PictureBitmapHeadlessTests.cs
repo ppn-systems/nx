@@ -94,7 +94,39 @@ public sealed class PictureBitmapHeadlessTests
             }
         });
 
-    private static PhotoFilmstripItemViewModel Photo(PhotoViewerViewModel viewer, byte[] bytes)
+    [Fact]
+    public Task FilmstripTile_DrawsBytesThatArriveAfterItIsShown()
+        => OnUiAsync(async () =>
+        {
+            TaskCompletionSource<byte[]?> load = new();
+            PhotoViewerViewModel viewer = new(
+                new LocalizationService(),
+                _ => load.Task,
+                _ => Task.FromResult<(int Count, bool LikedByMe)?>(null),
+                _ => { },
+                _ => Task.CompletedTask,
+                _ => Task.CompletedTask);
+            PhotoViewerView view = new() { DataContext = viewer };
+            Window window = Show(view);
+            try
+            {
+                PhotoFilmstripItemViewModel photo = Photo(viewer, null);
+                viewer.Open("phòng", [photo], photo.MessageId);
+                ThumbnailImage? Tile()
+                    => view.GetVisualDescendants().OfType<ThumbnailImage>().SingleOrDefault(t => ReferenceEquals(t.DataContext, photo));
+                await WaitAsync(() => Tile() is not null).ConfigureAwait(true);
+                Assert.False(Tile()!.IsVisible);
+
+                photo.ImageBytes = Png(200, 200);
+                await WaitAsync(() => Tile() is { IsVisible: true, Source: not null }).ConfigureAwait(true);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+    private static PhotoFilmstripItemViewModel Photo(PhotoViewerViewModel viewer, byte[]? bytes)
         => new(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),

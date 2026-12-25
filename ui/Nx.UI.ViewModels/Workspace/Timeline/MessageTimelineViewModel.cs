@@ -152,7 +152,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _room.IsRoomSharingBlocked,
             roomId => _cache.FindRoom(roomId) is null,
             _dispatcher,
-            _cache.HasEnded);
+            _cache.IsOver);
         this.PhotoViewer = _photoViewer.Viewer;
         this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
             entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate, this.RemoveRecalledFromSearches);
@@ -593,8 +593,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // The first load of a room after it was opened. A recall the catch-up brought need not be among its newest rows.
     internal void RoomPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page)
     {
-        _photoViewer.PageLoaded(roomId, page);
         this.RemoveRecalledFromSearches(roomId, _session.SyncedChanges(roomId) ?? []);
+        _photoViewer.PageLoaded(roomId, page);
     }
 
     internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);

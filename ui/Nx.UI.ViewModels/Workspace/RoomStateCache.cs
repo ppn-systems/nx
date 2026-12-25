@@ -39,6 +39,9 @@ internal sealed class RoomStateCache
     /// <inheritdoc cref="RoomTimelines.HasEnded" />
     public bool HasEnded(Guid objectId) => _timelines.HasEnded(objectId);
 
+    /// <inheritdoc cref="RoomTimelines.IsOver" />
+    public bool IsOver(Guid messageId) => _timelines.IsOver(messageId);
+
     /// <inheritdoc cref="RoomTimelines.NoteRecalled" />
     public void NoteRecalled(IReadOnlyList<ChatMessageItem> rows) => _timelines.NoteRecalled(rows);
 
