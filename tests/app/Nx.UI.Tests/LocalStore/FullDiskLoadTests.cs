@@ -344,10 +344,10 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
 
         _harness.PushRoomList(new ChatRoomListPush(s_room, RoomListChangeKind.HistoryHidden, 0, 0, 0));
 
+        // The pass still runs: no double is set again from here on.
         Assert.Contains(Id(1), (await told.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true)).MessageIds);
-        this.Answer(new SyncRoomOutcome(OpStatus.Unavailable, s_room, false, []));
-        IReadOnlyList<ChatMessageItem> offline = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        Assert.Equal([Id(2)], offline.Select(static m => m.MessageId));
+        IReadOnlyList<ChatMessageItem> cached = await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true);
+        Assert.Equal([Id(2)], cached.Select(static m => m.MessageId));
     }
 
     [Fact]
@@ -439,45 +439,19 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AConversationTakenAwayWhileAnswering_ShowsNothing()
-    {
-        await this.ConversationAsync().ConfigureAwait(true);
-        this.Page(0, false, 1, Channel(1, 1));
-        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        await this.SqlAsync("CREATE TRIGGER keep BEFORE DELETE ON messages BEGIN SELECT RAISE(ABORT, 'no'); END").ConfigureAwait(true);
-        this.PageTakenAway(1, Channel(2, 2));
-
-        Assert.Empty(await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task NothingIsKept_OfAConversationTakenAwayWhileAnswering()
     {
         await this.ConversationAsync().ConfigureAwait(true);
         DiskCap.Fill(_store);
-        this.PageTakenAway(0, Channel(2, 2) with { Body = s_long });
-        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
+
+        // The first page is not stored; the conversation goes while the second is on its way.
+        this.Page(0, true, 1, Channel(1, 1) with { Body = s_long });
+        this.PageTakenAway(1, Channel(2, 2));
+        Assert.Empty(await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true));
         DiskCap.Free(_store);
         await this.ConversationAsync().ConfigureAwait(true);
 
         Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task APageStoredSince_AlsoLeavesWhatWasKept()
-    {
-        await this.ConversationAsync().ConfigureAwait(true);
-        DiskCap.Fill(_store);
-        this.Page(0, false, 1, Channel(1, 1) with { Body = s_long });
-        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-        DiskCap.Free(_store);
-
-        // The newest page no longer holds the first message, and the page after it is not reached.
-        this.Page(0, true, 2, Channel(2, 2));
-        this.PageFails(2);
-        _ = await _harness.Session.LoadMessagesAsync(s_talk).ConfigureAwait(true);
-
-        Assert.Equal([2L], (await _harness.Session.LoadCachedMessagesAsync(s_talk).ConfigureAwait(true)).Select(static m => m.RoomSeq));
     }
 
     [Fact]

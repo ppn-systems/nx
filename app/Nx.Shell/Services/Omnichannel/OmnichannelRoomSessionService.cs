@@ -295,12 +295,6 @@ internal sealed class OmnichannelRoomSessionService(
         DateTimeOffset now = default;
         bool answered = answer.Rows is not null;
 
-        // A conversation taken away while it was answering shows nothing.
-        if (answered && !channelRooms.TryGet(roomId, out _))
-        {
-            return [];
-        }
-
         if (_unstored.TryGetValue(roomId, out UnstoredMessages? unstored))
         {
             return await unstored.LoadOverAsync(store, roomId, answered, limit, now, ct).ConfigureAwait(false);
