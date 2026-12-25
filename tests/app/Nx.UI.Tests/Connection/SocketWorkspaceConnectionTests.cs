@@ -26,7 +26,8 @@ using Xunit;
 
 namespace Nx.UI.Tests.Connection;
 
-[Collection(ProcessStateCollectionDefinition.Name)]
+// Sets something the whole process shares: the "Headless" collection runs while no other test does.
+[Collection("Headless")]
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
