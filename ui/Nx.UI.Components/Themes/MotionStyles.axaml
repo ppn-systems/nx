@@ -1,0 +1,57 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors">
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Nx.UI.Components/Themes/Motion.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <!-- Hover and selection colour of buttons, rows and the marker of the shown section. -->
+    <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="{StaticResource Nx.Motion.Hover}" Easing="{StaticResource Nx.Motion.Easing}" />
+                <BrushTransition Property="Foreground" Duration="{StaticResource Nx.Motion.Hover}" Easing="{StaticResource Nx.Motion.Easing}" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="{StaticResource Nx.Motion.Hover}" Easing="{StaticResource Nx.Motion.Easing}" />
+            </Transitions>
+        </Setter>
+    </Style>
+
+    <!-- Our dialogs and flyouts fade in as they open. Input works from the first moment. -->
+    <Style Selector=":is(Control)[(behaviors|DialogBehavior.IsDialog)=True]">
+        <!-- Nested, so that the fade starts each time the dialog is shown, not once when it is made. -->
+        <Style Selector="^[IsVisible=True]">
+            <Style.Animations>
+                <Animation Duration="{StaticResource Nx.Motion.Dialog}" Easing="{StaticResource Nx.Motion.Easing}">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </Style>
+    <Style Selector="FlyoutPresenter">
+        <Style.Animations>
+            <Animation Duration="{StaticResource Nx.Motion.Dialog}" Easing="{StaticResource Nx.Motion.Easing}">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Opacity" Value="0" />
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Opacity" Value="1" />
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+</Styles>

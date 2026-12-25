@@ -246,7 +246,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.BrowseGroupsModal = new BrowseGroupsModalViewModel(_session, _loc, _ => _loader!.ReloadFromPushAsync(), this.OpenBrowsedGroupAsync, _time);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync(), _time);
         this.ForwardLateNotices();
-        _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice);
+        _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice, this.CustomerInfo);
         _opener = new RoomOpener(_session, _cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList);
         _roomList = new RoomListReloader(_session, _cache, this.Room, this.MessageTimeline);
         _loader = new WorkspaceLoader(
@@ -281,7 +281,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
         _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync);
-        _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener);
+        _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener, _cache, _closer);
         _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
         _loc.LocaleChanged += this.OnServerKeyLocaleChanged;
         _connection = new WorkspaceConnection(
@@ -693,6 +693,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private void BackToConversationList() => _sections.BackToList();
 
     /// <summary>Switches between Internal Chat, Omnichannel Inbox, Contacts, and Mobile Me sections.</summary>
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private Task SwitchSectionAsync(WorkspaceSection section) => _sections.SwitchAsync(section);
 }

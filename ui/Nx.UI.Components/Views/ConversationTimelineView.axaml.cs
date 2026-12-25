@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Nx.UI.Components.Services;
+using Nx.UI.Components.Views.Workspace;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Components.Views;
@@ -18,6 +19,8 @@ public sealed partial class ConversationTimelineView : UserControl
     public ConversationTimelineView()
     {
         this.InitializeComponent();
+        SectionEntrance entrance = new(this, showsConversation: true);
+        this.DataContextChanged += (_, _) => entrance.Follow(this.DataContext as WorkspaceViewModel);
 
         this.AddHandler(DragDrop.DragEnterEvent, this.OnDragOverConversation);
         this.AddHandler(DragDrop.DragOverEvent, this.OnDragOverConversation);

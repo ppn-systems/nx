@@ -3,11 +3,15 @@
 
 using System;
 using System.ComponentModel;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Views.Workspace;
+using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 
@@ -22,11 +26,14 @@ public sealed partial class ConversationListView : UserControl
     private ConversationLabelManagerViewModel? _labels;
     private BrowseGroupsModalViewModel? _browse;
     private SmoothWheelScrollBehavior? _smoothScroll;
+    private ScrollViewer? _scrollViewer;
+    private readonly SectionEntrance _entrance;
 
     /// <summary>Initializes a new <see cref="ConversationListView"/>.</summary>
     public ConversationListView()
     {
         this.InitializeComponent();
+        _entrance = new SectionEntrance(this, showsConversation: false);
         ConversationsListBox.TemplateApplied += this.OnListTemplateApplied;
         _smoothScroll = new SmoothWheelScrollBehavior(ConversationsListBox);
         this.AttachedToVisualTree += this.OnAttachedToVisualTree;
@@ -47,6 +54,7 @@ public sealed partial class ConversationListView : UserControl
     {
         ScrollViewer? scrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer")
             ?? ConversationsListBox.FindDescendantOfType<ScrollViewer>();
+        _scrollViewer = scrollViewer;
         _smoothScroll?.SetScrollViewer(scrollViewer);
     }
 
@@ -54,13 +62,62 @@ public sealed partial class ConversationListView : UserControl
     {
         _labels?.PropertyChanged -= this.OnLabelsPropertyChanged;
 
+        if (_workspace is not null)
+        {
+            _workspace.Navigation.PropertyChanging -= this.OnNavigationChanging;
+            _workspace.Navigation.ListPositionRequested -= this.OnListPositionRequested;
+            _workspace.Navigation.NextFrame = null;
+        }
+
         _workspace = this.DataContext as WorkspaceViewModel;
+        if (_workspace is not null)
+        {
+            _workspace.Navigation.PropertyChanging += this.OnNavigationChanging;
+            _workspace.Navigation.ListPositionRequested += this.OnListPositionRequested;
+            _workspace.Navigation.NextFrame = NextFrameAsync;
+        }
+
+        _entrance.Follow(_workspace);
         _labels = _workspace?.ConversationList.Labels;
         _labels?.PropertyChanged += this.OnLabelsPropertyChanged;
 
         _browse?.PropertyChanged -= this.OnBrowsePropertyChanged;
         _browse = _workspace?.BrowseGroupsModal;
         _browse?.PropertyChanged += this.OnBrowsePropertyChanged;
+    }
+
+    // Below layout and render: what waits for this runs when they are done.
+    private static Task NextFrameAsync()
+        => Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background).GetTask();
+
+    private void OnNavigationChanging(object? sender, System.ComponentModel.PropertyChangingEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(WorkspaceNavigationViewModel.ActiveSection), StringComparison.Ordinal)
+            && _workspace?.Navigation is { ActiveSection: WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel } navigation
+            && _scrollViewer is not null)
+        {
+            navigation.KeepListPosition(_scrollViewer.Offset.Y);
+        }
+    }
+
+    private void OnListPositionRequested(double position)
+    {
+        if (_scrollViewer is null)
+        {
+            return;
+        }
+
+        _smoothScroll?.Cancel();
+        // The rows of the section first: an offset is cut to what the list holds. The top is always there.
+        if (position > 0)
+        {
+            ConversationsListBox.UpdateLayout();
+        }
+
+        _scrollViewer.Offset = _scrollViewer.Offset.WithY(position);
+        // Selecting the row posted a scroll to it: the list goes where it was also after that.
+        ScrollViewer list = _scrollViewer;
+        Dispatcher.UIThread.Post(() => list.Offset = list.Offset.WithY(position), DispatcherPriority.Input);
     }
 
     private void OnBrowsePropertyChanged(object? sender, PropertyChangedEventArgs e)

@@ -70,6 +70,8 @@ internal sealed class RoomOpener : IDisposable
 
     public async Task SelectAsync(Guid roomId, bool cacheOnly, CancellationToken ct)
     {
+        bool opensFromNothing = _room.ActiveRoomId == Guid.Empty;
+
         // The composer of a room that is open already holds what the member is writing: nothing replaces it.
         bool isAlreadyOpen = _room.ActiveRoomId == roomId;
         if (_room.ActiveRoomId != Guid.Empty && _room.ActiveRoomId != roomId)
@@ -109,6 +111,20 @@ internal sealed class RoomOpener : IDisposable
         _navigation.IsMobileConversationOpen = true;
 
         _list.Select(roomId);
+        bool scrolled = false;
+
+        // A room held already is on screen at once, its members' part of the rows following. One still to be read shows
+        // nothing meanwhile, also not the rows a room left earlier may still hold.
+        if (!isAlreadyOpen && _cache.HasLoadedMessages(roomId))
+        {
+            _timeline.RebuildTimeline(room);
+            _timeline.RequestScrollToBottom();
+            scrolled = true;
+        }
+        else if (opensFromNothing)
+        {
+            _timeline.TimelineEntries.Clear();
+        }
 
         if (!isAlreadyOpen)
         {
@@ -144,6 +160,7 @@ internal sealed class RoomOpener : IDisposable
                     _cache.SetActiveMembers(cachedMembers);
                     _timeline.RebuildTimeline(room);
                     _timeline.RequestScrollToBottom();
+                    scrolled = true;
                 }
                 else if (_cache.HasKept(roomId) && _room.ActiveRoomId == roomId)
                 {
@@ -177,9 +194,24 @@ internal sealed class RoomOpener : IDisposable
                 _timeline.ReadMarker.EndLoading(roomId, brought ?? shown, failed: brought is null);
             }
         }
-        else if (cacheOnly)
+        else
         {
-            return;
+            if (!isAlreadyOpen)
+            {
+                IReadOnlyList<ConversationMemberItem> held = await _session.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(true);
+                if (_room.ActiveRoomId != roomId)
+                {
+                    return;
+                }
+
+                _cache.SetActiveMembers(held);
+                _timeline.RebuildTimeline(room);
+            }
+
+            if (cacheOnly)
+            {
+                return;
+            }
         }
 
         IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
@@ -192,8 +224,18 @@ internal sealed class RoomOpener : IDisposable
 
         _timeline.RebuildTimeline(room);
         _ = _timeline.RefreshShownPollsAsync();
-        _timeline.RequestScrollToBottom();
+        // Once for an opening: a member who has scrolled up since is not taken back down.
+        if (!scrolled)
+        {
+            _timeline.RequestScrollToBottom();
+        }
+
         await this.RefreshDetailsAsync(room, members, reload: false, ct).ConfigureAwait(true);
+        // Left meanwhile: it is not on screen, so it is neither marked read nor unmarked.
+        if (_room.ActiveRoomId != roomId)
+        {
+            return;
+        }
 
         await _timeline.ReadMarker.MarkRoomReadIfNeededAsync(room, ct).ConfigureAwait(true);
         await _list.ClearManualUnreadOnOpenAsync(room, ct).ConfigureAwait(true);
@@ -302,6 +344,11 @@ internal sealed class RoomOpener : IDisposable
         }
 
         await _customerInfo.LoadDetailsAsync(room, ct).ConfigureAwait(true);
+        if (_room.ActiveRoomId != room.RoomId)
+        {
+            return;
+        }
+
         _timeline.SharedMedia.Rebuild(room.RoomId);
         if (!reload)
         {

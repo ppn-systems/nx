@@ -1,6 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.UI.Core.Models;
 
@@ -9,6 +12,22 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>Where the user is: section, compact layout, open mobile screens, details pane and bottom bar.</summary>
 public sealed partial class WorkspaceNavigationViewModel : ObservableObject
 {
+    // Where the conversation list of each section was scrolled to when it was left.
+    private readonly Dictionary<WorkspaceSection, double> _listPositions = [];
+
+    /// <summary>
+    /// Ends once the view has drawn what it shows now. The view sets it; without one there is nothing to wait for.
+    /// </summary>
+    public Func<Task>? NextFrame { get; set; }
+
+    /// <summary>Asks the view to scroll the conversation list to where this section was left.</summary>
+    public event Action<double>? ListPositionRequested;
+
+    /// <summary>The view tells how far the list of the shown section is scrolled, before it leaves the section.</summary>
+    public void KeepListPosition(double position) => _listPositions[this.ActiveSection] = position;
+
+    internal void RequestListPosition() => this.ListPositionRequested?.Invoke(_listPositions.GetValueOrDefault(this.ActiveSection));
+
     /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.Contacts"/>.</summary>
     public bool IsContactsSection => this.ActiveSection == WorkspaceSection.Contacts;
 
