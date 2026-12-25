@@ -220,6 +220,79 @@ public sealed class MessageMediaHydrationTests
     }
 
     [Fact]
+    public async Task FailedDownload_IsReadFromDisk_OnceTheFileIsThere()
+    {
+        FakeStorage storage = new() { DownloadFails = true };
+        storage.ReleaseDownloads();
+        Guid objectId = Guid.CreateVersion7();
+        ChatMessageItem msg = Message(objectId);
+        TaskCompletionSource<(Guid, byte[], bool)> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
+
+        Hydrate();
+        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        storage.AddCached(objectId);
+
+        Assert.True(SpinWait.SpinUntil(
+            () =>
+            {
+                Hydrate();
+                return tcs.Task.IsCompleted;
+            },
+            TimeSpan.FromSeconds(30)));
+        (_, byte[] shown, _) = await WaitReadyAsync(tcs).ConfigureAwait(true);
+        Assert.Equal(new byte[] { 1, 2, 3 }, shown);
+        Assert.Equal(1, storage.DownloadCalls);
+    }
+
+    [Fact]
+    public void FailedDownload_IsNotRepeated_WhenTheFileOnTheDeviceCannotBeRead()
+    {
+        FakeStorage storage = new() { DownloadFails = true };
+        storage.ReleaseDownloads();
+        Guid objectId = Guid.CreateVersion7();
+        ChatMessageItem msg = Message(objectId);
+        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
+
+        Hydrate();
+        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        storage.AddVanished(objectId);
+
+        Assert.True(SpinWait.SpinUntil(
+            () =>
+            {
+                Hydrate();
+                return storage.CacheReadCalls >= 3;
+            },
+            TimeSpan.FromSeconds(30)));
+        Assert.Equal(1, storage.DownloadCalls);
+    }
+
+    [Fact]
+    public void FailureOfALoadStartedBeforeAReconnect_IsNotRemembered()
+    {
+        FakeStorage storage = new() { DownloadFails = true };
+        ChatMessageItem msg = Message(Guid.CreateVersion7());
+        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
+
+        Hydrate();
+        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        hydrator.ForgetFailures();
+        storage.ReleaseDownloads();
+
+        Assert.True(SpinWait.SpinUntil(
+            () =>
+            {
+                Hydrate();
+                return storage.DownloadCalls == 2;
+            },
+            TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
     public async Task AttachmentStatus_IsOnDevice_WhenCached()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 4, 0, 0, TimeSpan.Zero));

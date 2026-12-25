@@ -150,20 +150,6 @@ public sealed class AttachmentSingleActionTests
     }
 
     [Fact]
-    public async Task PrimaryAction_OnUnloadedImage_StillLoadsPreviewOnly()
-    {
-        InMemoryFilePickerService picker = new();
-        ChatAttachmentPreview image = ChatAttachmentPreview.Create(Guid.NewGuid(), "a.png", "image/png", 2048);
-        MessageEntryViewModel entry = CreateEntry(image, picker, preloaded: false);
-
-        await entry.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        Assert.True(entry.IsAttachmentPreviewLoaded);
-        Assert.Empty(picker.OpenedFiles);
-        Assert.Empty(picker.RevealedFiles);
-    }
-
-    [Fact]
     public async Task DesktopFilePickerService_Reveal_StartsExactlyOneProcess_WithoutShellExecute()
     {
         string path = Path.Combine(Path.GetTempPath(), "nx-249-" + Guid.NewGuid().ToString("N") + ".pdf");

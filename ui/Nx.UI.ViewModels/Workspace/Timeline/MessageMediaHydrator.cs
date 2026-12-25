@@ -28,6 +28,9 @@ public sealed class MessageMediaHydrator
     private readonly ConcurrentDictionary<Guid, byte> _pending = new();
     private readonly ConcurrentDictionary<Guid, byte> _failedObjects = new();
 
+    // Counts the reconnects: a load that started before one says nothing about the connection there is now.
+    private int _connection;
+
     /// <summary>Initializes a new <see cref="MessageMediaHydrator"/>.</summary>
     public MessageMediaHydrator(IObjectStorageWorkspaceSession storage, IUIDispatcher dispatcher)
     {
@@ -35,6 +38,13 @@ public sealed class MessageMediaHydrator
         ArgumentNullException.ThrowIfNull(dispatcher);
         _storage = storage;
         _dispatcher = dispatcher;
+    }
+
+    /// <summary>Lets the downloads that failed be tried once more: the connection came back.</summary>
+    public void ForgetFailures()
+    {
+        _ = Interlocked.Increment(ref _connection);
+        _failedObjects.Clear();
     }
 
     /// <summary>
@@ -59,13 +69,10 @@ public sealed class MessageMediaHydrator
             }
 
             Guid objectId = att.ObjectId;
-            if (_failedObjects.ContainsKey(objectId))
-            {
-                continue;
-            }
-
+            // A failed download is not repeated, but the file can be on the device by now.
+            bool mayDownload = allowNetworkDownload && !_failedObjects.ContainsKey(objectId);
             bool cached = _storage.IsObjectCachedLocally(objectId);
-            if (!cached && !allowNetworkDownload)
+            if (!cached && !mayDownload)
             {
                 continue;
             }
@@ -76,7 +83,8 @@ public sealed class MessageMediaHydrator
             }
 
             Guid messageId = msg.MessageId;
-            _ = Task.Run(() => this.LoadAsync(roomId, messageId, objectId, cached, allowNetworkDownload, onBytesReady));
+            int connection = Volatile.Read(ref _connection);
+            _ = Task.Run(() => this.LoadAsync(roomId, messageId, objectId, cached, mayDownload, connection, onBytesReady));
         }
     }
 
@@ -87,6 +95,7 @@ public sealed class MessageMediaHydrator
         Guid objectId,
         bool fromDisk,
         bool allowNetworkDownload,
+        int connection,
         Action<Guid, Guid, byte[], bool> onBytesReady)
     {
         try
@@ -118,7 +127,7 @@ public sealed class MessageMediaHydrator
                 else if (!fromDisk)
                 {
                     // Only a failed download is remembered. A disk-only miss is not: a later download shows the image.
-                    _ = _failedObjects.TryAdd(objectId, 0);
+                    this.RememberFailure(objectId, connection);
                 }
             }
             finally
@@ -135,12 +144,20 @@ public sealed class MessageMediaHydrator
             // Best-effort and fire-and-forget: remember a failure that could repeat a download on every rebuild; never log payloads.
             if (!fromDisk || allowNetworkDownload)
             {
-                _ = _failedObjects.TryAdd(objectId, 0);
+                this.RememberFailure(objectId, connection);
             }
         }
         finally
         {
             _ = _pending.TryRemove(messageId, out _);
+        }
+    }
+
+    private void RememberFailure(Guid objectId, int connection)
+    {
+        if (connection == Volatile.Read(ref _connection))
+        {
+            _ = _failedObjects.TryAdd(objectId, 0);
         }
     }
 }

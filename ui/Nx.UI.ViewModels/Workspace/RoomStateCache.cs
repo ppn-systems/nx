@@ -39,6 +39,12 @@ internal sealed class RoomStateCache
     /// <inheritdoc cref="RoomTimelines.HasEnded" />
     public bool HasEnded(Guid objectId) => _timelines.HasEnded(objectId);
 
+    /// <inheritdoc cref="RoomTimelines.IsOver" />
+    public bool IsOver(Guid messageId) => _timelines.IsOver(messageId);
+
+    /// <inheritdoc cref="RoomTimelines.NoteRecalled" />
+    public void NoteRecalled(IReadOnlyList<ChatMessageItem> rows) => _timelines.NoteRecalled(rows);
+
     /// <summary>Puts the sender's current name on a message; set when the session looks names up.</summary>
     public Func<ChatMessageItem, ChatMessageItem>? Name { get; set; }
 

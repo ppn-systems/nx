@@ -274,10 +274,13 @@
                                                             </Style>
                                                         </Border.Styles>
                                                         <Grid>
-                                                            <Image IsVisible="{Binding HasImageBytes}"
-                                                                   Source="{Binding ImageBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
-                                                                   Stretch="UniformToFill" />
-                                                            <PathIcon IsVisible="{Binding !HasImageBytes}"
+                                                            <controls:ThumbnailImage IsVisible="{Binding HasThumbnail}"
+                                                                                     Bytes="{Binding ImageBytes}"
+                                                                                     ObjectId="{Binding ObjectId}"
+                                                                                     DecodeFailedCommand="{Binding ImageDecodeFailedCommand}"
+                                                                                     DecodeWidth="76"
+                                                                                     Stretch="UniformToFill" />
+                                                            <PathIcon IsVisible="{Binding !HasThumbnail}"
                                                                       Data="{DynamicResource Nx.Icon.Image}"
                                                                       Width="22"
                                                                       Height="22"
