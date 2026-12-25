@@ -646,8 +646,10 @@ public sealed partial class ShowcaseWorkspaceSession
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct = default)
-        => this.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+        => this.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
     public Task<ChatMessageItem> SendAttachmentMessageAsync(
@@ -656,6 +658,8 @@ public sealed partial class ShowcaseWorkspaceSession
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -693,7 +697,7 @@ public sealed partial class ShowcaseWorkspaceSession
             attachment,
             previewText: file.FileName);
 
-        return Task.FromResult(msg);
+        return Task.FromResult(msg with { MentionedMemberIds = [.. mentionIds], MentionAll = mentionAll });
     }
 
     /// <inheritdoc />

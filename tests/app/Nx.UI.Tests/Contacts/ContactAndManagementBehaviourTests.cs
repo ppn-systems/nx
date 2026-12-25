@@ -176,7 +176,7 @@ public sealed class ContactAndManagementBehaviourTests
                 .Returns(new ObjectUploadTicketOutcome(OpStatus.Fault, Guid.Empty, string.Empty, string.Empty, 0));
 
             ChatMessageItem sent = await h.Session.SendAttachmentMessageAsync(
-                SessionHarness.Room, Guid.CreateVersion7(), File("note.txt", "text/plain"), "cap", null).ConfigureAwait(true);
+                SessionHarness.Room, Guid.CreateVersion7(), File("note.txt", "text/plain"), "cap", null, [], false).ConfigureAwait(true);
 
             Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
             Assert.True(sent.IsRefusalTransient);
@@ -207,7 +207,7 @@ public sealed class ContactAndManagementBehaviourTests
                 .Returns(new SendMessageOutcome(OpStatus.Ok, SessionHarness.Room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
             ChatMessageItem sent = await h.Session
-                .SendAttachmentMessageAsync(SessionHarness.Room, clientId, File("note.txt", "text/plain"), "  cap  ", null)
+                .SendAttachmentMessageAsync(SessionHarness.Room, clientId, File("note.txt", "text/plain"), "  cap  ", null, [], false)
                 .ConfigureAwait(true);
 
             Assert.Equal("cap", sent.Body);

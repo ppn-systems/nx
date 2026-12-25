@@ -268,6 +268,10 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     [NotifyPropertyChangedFor(nameof(HasActiveQuoteReply))]
     [NotifyPropertyChangedFor(nameof(QuoteReplyAuthor))]
     [NotifyPropertyChangedFor(nameof(QuoteReplySnippet))]
+    [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
+    [NotifyPropertyChangedFor(nameof(SendUnavailableText))]
+    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
+    [NotifyPropertyChangedFor(nameof(CanSubmitComposer))]
     public partial QuoteReplyPreview? ActiveQuoteReply { get; set; }
 
     /// <summary>When <see langword="true"/>, Enter sends messages; when <see langword="false"/>, Ctrl+Enter sends.</summary>
@@ -301,7 +305,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public string QuoteReplySnippet => this.ActiveQuoteReply?.Snippet ?? string.Empty;
 
     /// <summary>True when a public reply cannot be sent; internal notes stay possible.</summary>
-    public bool IsSendBlocked => this.IsChannelSendRefused || this.IsReplyWindowBlocked;
+    public bool IsSendBlocked => this.IsChannelSendRefused || this.IsReplyWindowBlocked || this.IsQuoteWithFileBlocked;
 
     /// <summary>
     /// True when the composer text input accepts typing. A closed reply window leaves it enabled: the draft stays editable and
@@ -310,16 +314,24 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     public bool IsComposerInputEnabled => !this.IsChannelSendRefused;
 
     /// <summary>
-    /// One line shown above the composer while sending is blocked. It names the reason only for a closed reply window, which
-    /// the agent can act on; anything else about the channel account stays neutral.
+    /// One line shown above the composer while sending is blocked. It names the reason only where the agent can act on it (a
+    /// closed reply window, a quote together with a file); anything else about the channel account stays neutral.
     /// </summary>
     public string SendUnavailableText
-        => _loc.Get(!this.IsChannelSendRefused && this.IsReplyWindowBlocked ? "OmnichannelReplyWindowClosedText" : "OmnichannelSendUnavailableText");
+        => _loc.Get(this.IsChannelSendRefused
+            ? "OmnichannelSendUnavailableText"
+            : this.IsReplyWindowBlocked
+                ? "OmnichannelReplyWindowClosedText"
+                : this.IsQuoteWithFileBlocked ? "OmnichannelQuoteWithFileText" : "OmnichannelSendUnavailableText");
 
     private bool IsChannelSendRefused
         => (_room.IsOmnichannelRoom && _room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || _room.ActiveRoomRefusesSend;
 
     private bool IsReplyWindowBlocked => _room.IsOmnichannelRoom && !this.IsInternalNoteMode && _room.ReplyWindow.IsClosed;
+
+    // No platform takes both in one message.
+    private bool IsQuoteWithFileBlocked
+        => _room.IsOmnichannelRoom && !this.IsInternalNoteMode && this.HasActiveQuoteReply && this.Attachments.HasPendingAttachment;
 
     /// <summary>
     /// One line naming the limit while the text of a customer conversation is longer than it; empty otherwise.
@@ -621,8 +633,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     private void OnAttachmentsChanged()
     {
-        this.OnPropertyChanged(nameof(this.CanSendMessage));
-        this.OnPropertyChanged(nameof(this.CanSubmitComposer));
+        this.NotifySendBlockedChanged();
         this.OnPropertyChanged(nameof(this.HasComposerContent));
         this.CloseToolPanelWhenComposing();
     }

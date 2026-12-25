@@ -211,7 +211,10 @@ public sealed class MediaDiskCache
         return data;
     }
 
-    /// <summary>Atomically writes <paramref name="data"/> encrypted (temp file then move). Best effort when no key is available.</summary>
+    /// <summary>
+    /// Atomically writes <paramref name="data"/> encrypted (temp file then move). Best effort: without a key, or when the
+    /// disk does not take the file, nothing is cached and the call succeeds. A cancellation still throws.
+    /// </summary>
     public async Task WriteAsync(Guid objectId, byte[] data, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -228,64 +231,74 @@ public sealed class MediaDiskCache
             return;
         }
 
-        long written;
-        long replaced = 0;
         try
         {
-            DirectoryInfo dir = Directory.CreateDirectory(_directory);
-            if (!OperatingSystem.IsWindows())
-            {
-                dir.UnixFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
-            }
-
-            string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                FileStreamOptions options = new()
-                {
-                    Mode = FileMode.CreateNew,
-                    Access = FileAccess.Write,
-                    Share = FileShare.None,
-                    Options = FileOptions.Asynchronous,
-                    BufferSize = 1,
-                };
-                if (!OperatingSystem.IsWindows())
-                {
-                    options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                }
-
-                FileStream fs = new(tmp, options);
-                await using (fs.ConfigureAwait(false))
-                {
-                    await MediaFileCipher.EncryptAsync(fs, data, key, objectId, ct).ConfigureAwait(false);
-                    written = fs.Length;
-                }
-
-                if (!OperatingSystem.IsWindows())
-                {
-                    File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-                }
-
-                File.SetLastWriteTimeUtc(tmp, _time.GetUtcNow().UtcDateTime);
-                FileInfo existing = new(path);
-                if (existing.Exists)
-                {
-                    replaced = existing.Length;
-                }
-
-                File.Move(tmp, path, overwrite: true);
-                this.RecordIfOnDisk(objectId);
-            }
-            catch
-            {
-                _ = TryDelete(tmp);
-                _ = _present.TryRemove(objectId, out _);
-                throw;
-            }
+            await this.StoreAsync(objectId, path, data, key, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A full or read-only disk costs the cached copy, never the transfer that carried the bytes.
+            ct.ThrowIfCancellationRequested();
         }
         finally
         {
             CryptographicOperations.ZeroMemory(key);
+        }
+    }
+
+    private async Task StoreAsync(Guid objectId, string path, byte[] data, byte[] key, CancellationToken ct)
+    {
+        long written;
+        long replaced = 0;
+        DirectoryInfo dir = Directory.CreateDirectory(_directory);
+        if (!OperatingSystem.IsWindows())
+        {
+            dir.UnixFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        }
+
+        string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            FileStreamOptions options = new()
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+                Options = FileOptions.Asynchronous,
+                BufferSize = 1,
+            };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            FileStream fs = new(tmp, options);
+            await using (fs.ConfigureAwait(false))
+            {
+                await MediaFileCipher.EncryptAsync(fs, data, key, objectId, ct).ConfigureAwait(false);
+                written = fs.Length;
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+
+            File.SetLastWriteTimeUtc(tmp, _time.GetUtcNow().UtcDateTime);
+            FileInfo existing = new(path);
+            if (existing.Exists)
+            {
+                replaced = existing.Length;
+            }
+
+            File.Move(tmp, path, overwrite: true);
+            this.RecordIfOnDisk(objectId);
+        }
+        catch
+        {
+            _ = TryDelete(tmp);
+            _ = _present.TryRemove(objectId, out _);
+            throw;
         }
 
         long approx = Interlocked.Add(ref _approxBytes, written - replaced);

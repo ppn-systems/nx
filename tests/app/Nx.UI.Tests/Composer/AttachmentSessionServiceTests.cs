@@ -50,7 +50,7 @@ public sealed class AttachmentSessionServiceTests
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendMessageOutcome(OpStatus.Ok, s_room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.txt", "text/plain"), " cap ", new QuoteReplyPreview(Guid.CreateVersion7(), "Lan", "noi dung"), default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.txt", "text/plain"), " cap ", new QuoteReplyPreview(Guid.CreateVersion7(), "Lan", "noi dung"), [], false, default).ConfigureAwait(true);
 
         Assert.Equal(objectId, sent.Attachment!.ObjectId);
         Assert.Equal("cap", sent.Body);
@@ -74,7 +74,7 @@ public sealed class AttachmentSessionServiceTests
         f.ArrangeChannelSend(clientId, OpStatus.Ok);
         PickedMediaFile file = Png(1024);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, file, "  ", null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, file, "  ", null, [], false, default).ConfigureAwait(true);
 
         _ = await f.Socket.Storage.Received(1).RequestObjectUploadAsync(StorageObjectPurpose.ChatAttachment, Guid.Empty, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -92,7 +92,7 @@ public sealed class AttachmentSessionServiceTests
         f.Channel(ChannelKind.ZaloPersonal);
         QuoteReplyPreview quote = new(Guid.CreateVersion7(), "A", "x");
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, quote, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, quote, [], false, default).ConfigureAwait(true);
 
         f.AssertRefused(sent);
     }
@@ -103,7 +103,7 @@ public sealed class AttachmentSessionServiceTests
         using Fixture f = new();
         f.Channel(ChannelKind.FacebookPage);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), ContactAndManagementBehaviourTests.File("a.webp", "image/webp"), string.Empty, null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), ContactAndManagementBehaviourTests.File("a.webp", "image/webp"), string.Empty, null, [], false, default).ConfigureAwait(true);
 
         f.AssertRefused(sent);
     }
@@ -114,7 +114,7 @@ public sealed class AttachmentSessionServiceTests
         using Fixture f = new();
         f.Channel(ChannelKind.FacebookPage);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png((20 * 1024 * 1024) + 1), string.Empty, null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png((20 * 1024 * 1024) + 1), string.Empty, null, [], false, default).ConfigureAwait(true);
 
         f.AssertRefused(sent);
     }
@@ -129,7 +129,7 @@ public sealed class AttachmentSessionServiceTests
         f.ArrangeUpload(objectId);
         f.ArrangeChannelSend(clientId, OpStatus.Ok);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), "  chú thích ", null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), "  chú thích ", null, [], false, default).ConfigureAwait(true);
 
         // One packet carries file and caption: the server splits it into ordered jobs, the client shows one bubble.
         _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -143,7 +143,7 @@ public sealed class AttachmentSessionServiceTests
         using Fixture f = new();
         f.Channel(ChannelKind.FacebookPage);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value + 1), null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value + 1), null, [], false, default).ConfigureAwait(true);
 
         f.AssertRefused(sent);
     }
@@ -155,7 +155,7 @@ public sealed class AttachmentSessionServiceTests
         f.Channel(ChannelKind.ZaloPersonal);
         _ = f.Rooms.Restore(f.Rooms[s_conversation] with { IsExternalSendUnavailable = true });
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
 
         f.AssertRefused(sent);
     }
@@ -172,7 +172,7 @@ public sealed class AttachmentSessionServiceTests
         ConversationRoomItem? raised = null;
         f.Rooms.RoomChanged += room => raised = room;
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
         Assert.True(f.Rooms[s_conversation].IsExternalSendUnavailable);
@@ -197,7 +197,7 @@ public sealed class AttachmentSessionServiceTests
 
         foreach (Guid room in new[] { s_conversation, s_room })
         {
-            ChatMessageItem sent = await f.Service.SendAsync(room, Guid.CreateVersion7(), Png(10), string.Empty, null, default).ConfigureAwait(true);
+            ChatMessageItem sent = await f.Service.SendAsync(room, Guid.CreateVersion7(), Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
 
             Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
             Assert.Equal(transient, sent.IsRefusalTransient);
@@ -225,8 +225,8 @@ public sealed class AttachmentSessionServiceTests
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendMessageOutcome(status, Guid.Empty, Guid.Empty, Guid.Empty, 0, 0));
 
-        ChatMessageItem customer = await f.Service.SendAsync(s_conversation, customerId, Png(10), string.Empty, null, default).ConfigureAwait(true);
-        ChatMessageItem internalFile = await f.Service.SendAsync(s_room, Guid.CreateVersion7(), Png(10), string.Empty, null, default).ConfigureAwait(true);
+        ChatMessageItem customer = await f.Service.SendAsync(s_conversation, customerId, Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
+        ChatMessageItem internalFile = await f.Service.SendAsync(s_room, Guid.CreateVersion7(), Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
         ChatMessageItem forwarded = await f.Service.ForwardAsync(s_room, Guid.CreateVersion7(), ChatAttachmentPreview.Create(objectId, "a.png", "image/png", 10), string.Empty, default).ConfigureAwait(true);
 
         Assert.All([customer, internalFile, forwarded], sent =>
@@ -246,7 +246,7 @@ public sealed class AttachmentSessionServiceTests
         f.ArrangeUpload(Guid.CreateVersion7());
         f.ArrangeChannelSend(clientId, OpStatus.Ok);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, default, repeat: true).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, [], false, default, repeat: true).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
     }
@@ -261,7 +261,7 @@ public sealed class AttachmentSessionServiceTests
         f.ArrangeUpload(objectId);
         f.ArrangeChannelSend(clientId, OpStatus.Ok);
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
 
         ChatMessageItem stored = Assert.Single(await f.Store.LoadMessagesAsync(s_conversation, 10).ConfigureAwait(true));
         Assert.Equal(sent.MessageId, stored.MessageId);

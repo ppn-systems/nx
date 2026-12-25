@@ -905,8 +905,10 @@ public sealed class SettingsViewModelTests
             PickedMediaFile file,
             string captionBody,
             QuoteReplyPreview? quoteReply,
+            System.Collections.Generic.IReadOnlyList<Guid> mentionIds,
+            bool mentionAll,
             CancellationToken ct = default)
-            => _inner.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+            => _inner.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
         public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
             Guid roomId,
@@ -914,8 +916,10 @@ public sealed class SettingsViewModelTests
             PickedMediaFile file,
             string captionBody,
             QuoteReplyPreview? quoteReply,
+            System.Collections.Generic.IReadOnlyList<Guid> mentionIds,
+            bool mentionAll,
             CancellationToken ct = default)
-            => _inner.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+            => _inner.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
         public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
             Guid roomId,

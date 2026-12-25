@@ -150,25 +150,45 @@ public sealed class ReplyWindowTests
     }
 
     [Fact]
-    public async Task LateRefusal_InTheOpenRoom_PutsTextQuoteAndFileBack()
+    public async Task LateRefusal_InTheOpenRoom_PutsTextAndFileBack()
     {
         ConversationRoomItem room = Room(s_now.AddHours(5));
         IWorkspaceSession session = CreateSession(room);
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default).ReturnsForAnyArgs(call =>
-            Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), "gửi anh") with { QuoteReply = call.ArgAt<QuoteReplyPreview?>(4) }));
-        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Lan", "báo giá?");
+        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
+            Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), "gửi anh")));
         WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now), picker: PickerWithImage()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             await vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
             vm.MessageComposer.ComposerText = "gửi anh";
+
+            await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.ReceivedWithAnyArgs(1).SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ConfigureAwait(true);
+            Assert.Equal("gửi anh", vm.MessageComposer.ComposerText);
+            Assert.Equal("báo giá.png", Assert.Single(vm.MessageComposer.Attachments.PendingAttachments).FileName);
+        }
+    }
+
+    [Fact]
+    public async Task LateRefusal_InTheOpenRoom_PutsTextAndQuoteBack()
+    {
+        ConversationRoomItem room = Room(s_now.AddHours(5));
+        IWorkspaceSession session = CreateSession(room);
+        _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!).ReturnsForAnyArgs(call =>
+            Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), "chào anh")));
+        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Lan", "báo giá?");
+        WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now)).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.MessageComposer.ComposerText = "chào anh";
             vm.MessageComposer.ActiveQuoteReply = quote;
 
             await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.Equal("gửi anh", vm.MessageComposer.ComposerText);
+            Assert.Equal("chào anh", vm.MessageComposer.ComposerText);
             Assert.Equal(quote, vm.MessageComposer.ActiveQuoteReply);
-            Assert.Equal("báo giá.png", Assert.Single(vm.MessageComposer.Attachments.PendingAttachments).FileName);
+            Assert.DoesNotContain(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), static m => m.Message.Body == "chào anh");
         }
     }
 
@@ -177,7 +197,7 @@ public sealed class ReplyWindowTests
     {
         ConversationRoomItem room = Room(s_now.AddHours(5));
         IWorkspaceSession session = CreateSession(room);
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default).ReturnsForAnyArgs(call =>
+        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
             Task.FromResult(Refused(room.RoomId, call.ArgAt<Guid>(1), string.Empty)));
         InMemoryFilePickerService picker = new();
         string[] names = [.. Enumerable.Range(1, AttachmentBatch.MaxFiles).Select(static i => $"{i}.png")];
@@ -234,24 +254,20 @@ public sealed class ReplyWindowTests
         IWorkspaceSession session = CreateSession(room, other);
         TaskCompletionSource<ChatMessageItem> reply = new();
         Guid clientMessageId = Guid.Empty;
-        QuoteReplyPreview? sentQuote = null;
-        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default).ReturnsForAnyArgs(call =>
+        _ = session.SendAttachmentMessageAsync(default, default, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
         {
             clientMessageId = call.ArgAt<Guid>(1);
-            sentQuote = call.ArgAt<QuoteReplyPreview?>(4);
             return reply.Task;
         });
-        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Lan", "báo giá?");
         WorkspaceViewModel vm = await OpenAsync(session, new FakeTimeProvider(s_now), picker: PickerWithImage()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             await vm.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
             vm.MessageComposer.ComposerText = "gửi anh";
-            vm.MessageComposer.ActiveQuoteReply = quote;
             Task send = vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
             await vm.SelectRoomAsync(other.RoomId).ConfigureAwait(true);
 
-            reply.SetResult(Refused(room.RoomId, clientMessageId, "gửi anh") with { QuoteReply = sentQuote });
+            reply.SetResult(Refused(room.RoomId, clientMessageId, "gửi anh"));
             await send.ConfigureAwait(true);
 
             Assert.Equal(string.Empty, vm.MessageComposer.ComposerText);
@@ -260,7 +276,6 @@ public sealed class ReplyWindowTests
             await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
             ChatMessageItem failed = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>(), static m => m.Message.Body == "gửi anh").Message;
             Assert.Equal(MessageDeliveryState.Failed, failed.DeliveryState);
-            Assert.Equal(quote, failed.QuoteReply);
             Assert.Equal("báo giá.png", failed.Attachment?.FileName);
         }
     }

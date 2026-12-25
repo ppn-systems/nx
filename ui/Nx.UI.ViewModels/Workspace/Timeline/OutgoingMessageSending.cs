@@ -66,8 +66,8 @@ internal static class OutgoingMessageSending
         if (message.File is not null)
         {
             return repeat
-                ? session.RepeatAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.File, message.Body, message.Quote, ct)
-                : session.SendAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.File, message.Body, message.Quote, ct);
+                ? session.RepeatAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.File, message.Body, message.Quote, message.MentionIds, message.MentionAll, ct)
+                : session.SendAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.File, message.Body, message.Quote, message.MentionIds, message.MentionAll, ct);
         }
 
         return session.SendMessageAsync(message.RoomId, message.ClientMessageId, message.Body, message.Quote, message.IsInternalNote, message.MentionIds, message.MentionAll, message.ChannelMentions, ct);

@@ -282,8 +282,10 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct = default)
-        => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+        => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
     public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
         Guid roomId,
@@ -291,8 +293,10 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct = default)
-        => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct, repeat: true);
+        => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct, repeat: true);
 
     public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
         Guid roomId,

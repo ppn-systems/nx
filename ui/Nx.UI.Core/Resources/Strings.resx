@@ -417,6 +417,9 @@
   <data name="OmnichannelReplyWindowClosedText" xml:space="preserve">
     <value>Đã quá thời hạn trả lời khách hàng; bạn vẫn ghi chú nội bộ được và có thể trả lời khi khách nhắn lại.</value>
   </data>
+  <data name="OmnichannelQuoteWithFileText" xml:space="preserve">
+    <value>Không gửi được trích dẫn kèm tệp cho khách hàng. Hãy bỏ trích dẫn hoặc bỏ tệp.</value>
+  </data>
   <data name="ReplyWindowTimeLeftHoursFormat" xml:space="preserve">
     <value>Còn {0} giờ {1} phút để trả lời khách hàng</value>
   </data>

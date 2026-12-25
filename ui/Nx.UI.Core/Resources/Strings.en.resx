@@ -417,6 +417,9 @@
   <data name="OmnichannelReplyWindowClosedText" xml:space="preserve">
     <value>The time to reply has passed; you can still add an internal note, and reply once the customer writes again.</value>
   </data>
+  <data name="OmnichannelQuoteWithFileText" xml:space="preserve">
+    <value>A quote can't be sent with a file to a customer. Remove the quote or the file.</value>
+  </data>
   <data name="ReplyWindowTimeLeftHoursFormat" xml:space="preserve">
     <value>{0} h {1} min left to reply to the customer</value>
   </data>

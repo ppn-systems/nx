@@ -223,10 +223,10 @@ public sealed class RoomManagementSessionServiceTests
             ArrangeSend(socket, clientId);
 
             ChatMessageItem document = await service
-                .SendAttachmentMessageAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.pdf", "application/pdf"), string.Empty, null)
+                .SendAttachmentMessageAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.pdf", "application/pdf"), string.Empty, null, [], false)
                 .ConfigureAwait(true);
             ChatMessageItem image = await service
-                .SendAttachmentMessageAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.png", "image/png"), string.Empty, null)
+                .SendAttachmentMessageAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.png", "image/png"), string.Empty, null, [], false)
                 .ConfigureAwait(true);
 
             Assert.Null(document.Attachment!.ImageBytes);

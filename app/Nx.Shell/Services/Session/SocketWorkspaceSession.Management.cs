@@ -209,8 +209,10 @@ public sealed partial class SocketWorkspaceSession
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct = default)
-        => _roomManagement.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+        => _roomManagement.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
     public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
@@ -219,8 +221,10 @@ public sealed partial class SocketWorkspaceSession
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct = default)
-        => _roomManagement.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+        => _roomManagement.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
     public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
