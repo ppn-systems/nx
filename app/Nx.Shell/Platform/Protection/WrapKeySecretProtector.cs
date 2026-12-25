@@ -95,7 +95,7 @@ internal sealed class WrapKeySecretProtector : ISecretProtector
 
         if (!_store.TryGetKey(out byte[]? key) || key is null)
         {
-            throw new CryptographicException("The wrap key is absent; it is never regenerated over existing data.");
+            throw new SecretKeyLostException("The wrap key is absent; it is never regenerated over existing data.");
         }
 
         byte[] plain = new byte[payload.Length - 1 - NonceLength - TagLength];
@@ -137,7 +137,7 @@ internal sealed class WrapKeySecretProtector : ISecretProtector
         // Creation is allowed only when no wrap-key-protected blob exists; otherwise a lost key would orphan that data.
         if (_protectedDataExists())
         {
-            throw new CryptographicException("The wrap key is absent while protected data exists; no key was created.");
+            throw new SecretKeyLostException("The wrap key is absent while protected data exists; no key was created.");
         }
 
         return _store.CreateKey();

@@ -15,11 +15,17 @@ internal sealed class FakeWrapKeyStore : IWrapKeyStore
     /// <summary>Gets or sets a value indicating whether every call throws <see cref="SecretStoreUnavailableException"/>.</summary>
     public bool Unavailable { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the store answers reads but cannot make a key.</summary>
+    public bool CannotCreate { get; set; }
+
     /// <summary>Gets how many keys were created.</summary>
     public int CreateCount { get; private set; }
 
     /// <summary>Gets a value indicating whether a key is held.</summary>
     public bool HasKey => _key is not null;
+
+    /// <summary>Loses the key, as a store does that was reset.</summary>
+    public void Forget() => _key = null;
 
     /// <summary>Holds <paramref name="key"/> as if it had been created earlier.</summary>
     /// <param name="key">The 32-byte key.</param>
@@ -40,7 +46,7 @@ internal sealed class FakeWrapKeyStore : IWrapKeyStore
     /// <inheritdoc />
     public byte[] CreateKey()
     {
-        if (this.Unavailable)
+        if (this.Unavailable || this.CannotCreate)
         {
             throw new SecretStoreUnavailableException("fake store unavailable");
         }

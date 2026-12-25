@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using System.Security.Cryptography;
 
 namespace Nx.Socket.Sessions.Protection;
 
@@ -42,6 +43,21 @@ public sealed class SecretStoreUnavailableException : IOException
     /// <param name="message">Description with at most an API name and a status code.</param>
     /// <param name="inner">Underlying failure, if any.</param>
     public SecretStoreUnavailableException(string message, Exception? inner = null)
+        : base(message, inner)
+    {
+    }
+}
+
+/// <summary>
+/// The key that protected a secret is gone for good: the store answers that it holds none, or the platform says that the key
+/// is invalidated. Never thrown for a store that is locked or unreachable. The message never contains secrets.
+/// </summary>
+public sealed class SecretKeyLostException : CryptographicException
+{
+    /// <summary>Initializes a new <see cref="SecretKeyLostException"/>.</summary>
+    /// <param name="message">Description with at most an exception type name.</param>
+    /// <param name="inner">Underlying failure, if any.</param>
+    public SecretKeyLostException(string message, Exception? inner = null)
         : base(message, inner)
     {
     }

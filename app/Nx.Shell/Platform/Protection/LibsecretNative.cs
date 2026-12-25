@@ -10,6 +10,19 @@ using System.Text;
 
 namespace Nx.Shell.Platform.Protection;
 
+/// <summary>What a search that unlocks nothing and loads no secret answered.</summary>
+internal enum SecretItemSearch
+{
+    /// <summary>The search ran and no collection, locked or not, holds the item.</summary>
+    Nothing,
+
+    /// <summary>A collection holds the item.</summary>
+    Found,
+
+    /// <summary>The Secret Service reported an error.</summary>
+    Failed,
+}
+
 /// <summary>One attribute slot of a <c>SecretSchema</c>.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct SecretSchemaAttribute
@@ -81,12 +94,19 @@ internal static unsafe partial class LibsecretNative
     internal const string AttributeName = "purpose";
     private const string SecretLibrary = "libsecret-1.so.0";
     private const string GlibLibrary = "libglib-2.0.so.0";
+    private const string GobjectLibrary = "libgobject-2.0.so.0";
 
     [LibraryImport(SecretLibrary, EntryPoint = "secret_password_storev_sync")]
     private static partial int StoreSync(SecretSchema* schema, nint attributes, byte* collection, byte* label, byte* password, nint cancellable, nint* error);
 
     [LibraryImport(SecretLibrary, EntryPoint = "secret_password_lookupv_sync")]
     private static partial nint LookupSync(SecretSchema* schema, nint attributes, nint cancellable, nint* error);
+
+    [LibraryImport(SecretLibrary, EntryPoint = "secret_password_searchv_sync")]
+    private static partial nint SearchSync(SecretSchema* schema, nint attributes, int flags, nint cancellable, nint* error);
+
+    [LibraryImport(GlibLibrary, EntryPoint = "g_list_free_full")]
+    private static partial void ListFreeFull(nint list, nint freeElement);
 
     [LibraryImport(SecretLibrary, EntryPoint = "secret_password_free")]
     private static partial void PasswordFree(nint password);
@@ -180,6 +200,50 @@ internal static unsafe partial class LibsecretNative
         }
         finally
         {
+            if (error != 0)
+            {
+                ErrorFree(error);
+            }
+
+            if (table != 0)
+            {
+                HashTableUnref(table);
+            }
+
+            Free(schemaName);
+            Free(attributeName);
+            Free(attributeValue);
+        }
+    }
+
+    /// <summary>
+    /// Searches for the item of <paramref name="purpose"/> with no flags (<c>SECRET_SEARCH_NONE</c>): nothing is unlocked, no secret is loaded and
+    /// no prompt is shown. A locked collection still reports its items.
+    /// </summary>
+    /// <param name="purpose">The <c>purpose</c> attribute value.</param>
+    /// <returns>Whether the item is there.</returns>
+    internal static SecretItemSearch Search(string purpose)
+    {
+        nint schemaName = Utf8(SchemaName);
+        nint attributeName = Utf8(AttributeName);
+        nint attributeValue = Utf8(purpose);
+        nint table = 0;
+        nint items = 0;
+        nint error = 0;
+        try
+        {
+            SecretSchema schema = NewSchema(schemaName, attributeName);
+            table = NewAttributeTable(attributeName, attributeValue);
+            items = SearchSync(&schema, table, 0, 0, &error);
+            return error != 0 ? SecretItemSearch.Failed : items == 0 ? SecretItemSearch.Nothing : SecretItemSearch.Found;
+        }
+        finally
+        {
+            if (items != 0)
+            {
+                ListFreeFull(items, NativeLibrary.GetExport(NativeLibrary.Load(GobjectLibrary), "g_object_unref"));
+            }
+
             if (error != 0)
             {
                 ErrorFree(error);

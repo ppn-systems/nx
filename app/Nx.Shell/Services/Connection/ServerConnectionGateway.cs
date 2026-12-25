@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,17 +13,20 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Shell.Platform;
+using Nx.Shell.Platform.Protection;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
+using Nx.Socket.Sessions.Protection;
 using Nx.Socket.Trust;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.Trust;
 
 namespace Nx.Shell.Services.Connection;
 
@@ -69,6 +73,10 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         _time = time ?? TimeProvider.System;
         _scopeKeyStore = scopeKeyStore;
         _vault = sessionVault ?? new InMemorySessionTokenVault();
+        if (knownHosts is JsonFileKnownHostStore file)
+        {
+            file.ReadConfirmedPins = this.ReadConfirmedPinsAsync;
+        }
     }
 
     /// <inheritdoc />
@@ -179,11 +187,16 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
 
         try
         {
+            // Only here, in a sign-in by hand, is what a lost key protected set aside.
+            Func<CancellationToken, Task>? prepareVault = _vault is FileSessionTokenVault fileVault
+                ? token => LostKeyRecovery.RunAsync(fileVault, _scopeKeyStore as FileScopeKeyStore, databaseOpen: !_privacyClients.IsEmpty, token)
+                : null;
             lifecycle = new SessionLifecycle(
                 new SocketSessionTransport(session),
                 _vault,
                 new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
-                _time);
+                _time,
+                prepareVault: prepareVault);
 
             SessionSignInResult result = await lifecycle
                 .SignInAsync(organizationSlug, email, password, PhoneDeviceNameHost.Name ?? Environment.MachineName, ct)
@@ -226,7 +239,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 IsOrganizationAdmin = principal.IsOrganizationAdmin,
             };
 
-            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
+            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, byHand: true, ct).ConfigureAwait(false);
             IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
                 descriptor,
                 session,
@@ -241,7 +254,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             lifecycle = null;
             return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, result.MustChangePassword);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException
+            && (lifecycle?.Principal is not null || ex is not (IOException or UnauthorizedAccessException)))
         {
             return new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null);
         }
@@ -321,7 +335,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             };
 
             session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
-            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
+            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, byHand: false, ct).ConfigureAwait(false);
             lifecycle = new SessionLifecycle(
                 new SocketSessionTransport(session),
                 _vault,
@@ -430,17 +444,47 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         }
     }
 
-    private async Task<ILocalWorkspaceStore> OpenLocalStoreAsync(string scopeKey, CancellationToken ct)
+    // The pins of the stored accounts: the address and the key the member confirmed when signing in.
+    private async Task<IReadOnlyList<KnownHostRecord>> ReadConfirmedPinsAsync(CancellationToken ct)
+    {
+        IReadOnlyList<SessionVaultEntry> entries;
+        try
+        {
+            entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+        }
+        catch (SessionVaultUnavailableException ex) when (ex.InnerException is SecretKeyLostException)
+        {
+            // Those entries can never be read again: each server is confirmed again.
+            return [];
+        }
+
+        return
+        [
+            .. entries
+                .DistinctBy(static entry => entry.HostKey, StringComparer.OrdinalIgnoreCase)
+                .Select(entry => new KnownHostRecord(entry.HostKey, entry.WebSocketUrl, entry.Key.ServerPublicKeyHex, _time.GetUtcNow())),
+        ];
+    }
+
+    private async Task<ILocalWorkspaceStore> OpenLocalStoreAsync(string scopeKey, bool byHand, CancellationToken ct)
     {
         byte[]? key = null;
         try
         {
+            FileScopeKeyStore? files = _scopeKeyStore as FileScopeKeyStore;
+            if (byHand && files is not null)
+            {
+                await files.SetAsideUnreadableAsync(scopeKey, ct).ConfigureAwait(false);
+            }
+
             if (_scopeKeyStore is not null)
             {
                 key = await _scopeKeyStore.GetOrCreateDatabaseKeyAsync(scopeKey, ct).ConfigureAwait(false);
             }
 
-            return await SqliteLocalWorkspaceStore.OpenAsync(scopeKey, databaseKey: key, ct: ct).ConfigureAwait(false);
+            return await SqliteLocalWorkspaceStore
+                .OpenAsync(scopeKey, files?.GetWorkspaceDatabasePath(scopeKey), databaseKey: key, ct: ct)
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

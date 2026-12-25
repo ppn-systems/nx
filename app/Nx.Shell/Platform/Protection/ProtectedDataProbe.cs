@@ -16,23 +16,26 @@ internal static class ProtectedDataProbe
 {
     /// <summary>Returns <see langword="true"/> when any stored secret is an envelope accepted by <paramref name="match"/>; <see langword="true"/> as well when this cannot be determined.</summary>
     /// <param name="match">Receives the envelope header and the first payload byte (the key source for wrap-key envelopes).</param>
+    /// <param name="vaultPath">The vault file; the installation's by default.</param>
+    /// <param name="scopesDirectory">The scopes folder; the installation's by default.</param>
     /// <returns>Whether matching protected data exists.</returns>
-    internal static bool Exists(Func<SecretEnvelopeHeader, byte, bool> match)
+    internal static bool Exists(Func<SecretEnvelopeHeader, byte, bool> match, string? vaultPath = null, string? scopesDirectory = null)
     {
         try
         {
-            string vault = ClientStoragePaths.SessionVaultFilePath;
+            string vault = vaultPath ?? ClientStoragePaths.SessionVaultFilePath;
+            string scopes = scopesDirectory ?? ClientStoragePaths.ScopesDirectory;
             if (Matches(vault, match) || Matches(vault + ".bak", match))
             {
                 return true;
             }
 
-            if (!Directory.Exists(ClientStoragePaths.ScopesDirectory))
+            if (!Directory.Exists(scopes))
             {
                 return false;
             }
 
-            foreach (string scope in Directory.EnumerateDirectories(ClientStoragePaths.ScopesDirectory))
+            foreach (string scope in Directory.EnumerateDirectories(scopes))
             {
                 if (Matches(Path.Combine(scope, "db.key"), match))
                 {
