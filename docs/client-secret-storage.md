@@ -4,10 +4,52 @@ The client keeps two long-lived local secrets:
 
 - the **device-session vault** (`sessions.bin`): the device id and one resume token per account, never a password;
 - the **per-scope database key** (`scopes/<scopeKey>/db.key`): 32 random bytes that encrypt the local SQLite store and the media disk cache.
+  It is sealed with a value only the server keeps, so it is of no use without the server (see below).
 
 The file stays the container (atomic write, `.bak` previous generation, exclusive create under `db.key.lock`). The OS secure store holds only a **wrapping secret**
 (or, on Windows and Android, performs the wrapping itself). Every protected file starts with the envelope header `89 4E 58 53 | version | scheme | purpose`
 (`Nx.Socket.Sessions.Protection.SecretEnvelope`); the header is authenticated, so a vault blob can never be replayed as a database key.
+
+## The data opens only with the server's value
+
+The server keeps a 32-byte value per member and gives it to a member who is signed in (`IDeviceSessionSocketClient.GetLocalDataKeyShareAsync`).
+`db.key` holds the data key sealed twice: AES-256-GCM under a key derived from that value (HKDF-SHA256, the scope in `info` and in the authenticated data:
+`"NXK2" | nonce | ciphertext | tag`), then wrapped by the OS as described below. The data key never changes, so nothing is re-encrypted.
+
+- The value and the data key are held in memory only (`FileScopeKeyStore.Unlock` returns a lease; the value is zeroed with the last lease). Neither is written
+  to disk, to a log or into an exception. SQLite takes its key as text, so a copy of the data key lives in a managed string until the runtime collects it.
+- A key file in the older form is rewritten at the first sign-in or resume that got the value: written beside, read back, opened with the value, swapped in
+  atomically, and every other copy (`db.key.bak`, `db.key.*.tmp`) removed. A crash before the swap leaves the old file, a crash after it leaves the new one;
+  what is left beside is removed at the next open. Until that rewrite the old file opens nothing: the app opens no store without the value.
+- A value that does not open the file (the server was set up anew, or restored from an older backup) is handled like a lost key: a sign-in by hand sets the files
+  aside and the data is loaded again. A restore sets nothing aside. No answer and a refusal never move or delete anything.
+
+### When an account is open
+
+| State | What exists | Leaves it |
+|:--|:--|:--|
+| Closed | the vault entry only | a restore makes a session |
+| Waiting for the server | a session, no store | the server gives the value; a refused resume, `Forbidden` or `Unauthorized` ends the account; anything else is asked again with the reconnect's pauses |
+| Open | store, key, views | the connection is lost |
+| Open without a connection | the same, and a 15-minute limit (`AppShellViewModel.OfflineCloseAfter`) | the connection returns, or the limit passes |
+| Closing | drafts and kept messages are written first, then views, view models, store, media, viewer windows and both secrets go | to "waiting for the server" |
+
+The 15 minutes are measured by three clocks and the longest counts: the process clock, the date, and the time since the device started (sleep included,
+`SuspendAwareClock`), so a date set back does not lengthen it. It is checked every second and before anything is shown when the app comes back to the front.
+The screen of a closed account says that it connects, or that a connection is needed; the account rail shows names of accounts and organizations only.
+
+### What stays outside the sealed store
+
+| File | Personal data it holds | Protection |
+|:--|:--|:--|
+| `preferences.json` | the last server address, organization name in the address form and e-mail; settings | file permissions |
+| `known_hosts.json` | server addresses and public keys; no personal data | file permissions |
+| `sessions.bin` | per account: server, organization, member id, name, e-mail, resume token; the device id | OS wrap, not the server's value |
+| `captures/` | screenshots the member made with the app; they can show names and messages | file permissions; kept until the member removes them |
+| temporary copy of an opened video or, on a phone, file | the file's content | removed when the account closes, signs out, or at the next start |
+| `faults.log` | types and stack traces of faults | file permissions |
+
+Files the member saved elsewhere (downloads, exports) are theirs and stay.
 
 ## Per platform
 
@@ -67,6 +109,6 @@ Reads accept the previous formats: plaintext JSON (vault) or 32 raw bytes (key) 
 1. **Vault:** after a successful read of the primary file, the vault is rewritten once per process in the current format. The new bytes are written to a temp file, read back through
    the protector and compared (device id, entries, tokens) **before** the swap; any failure leaves the existing file byte-identical and the upgrade is retried at the next start.
    The previous generation is kept as `.bak`; a `.bak` that is still plaintext/legacy is deleted after the verified swap, one already in an envelope is kept.
-2. **Database key:** on the first `GetOrCreateDatabaseKeyAsync` per scope (or explicitly with `FileScopeKeyStore.RewrapAsync`) the file is rewrapped under the creation lock; the same 32 bytes are
+2. **Database key:** (an older form is sealed with the server's value on the same occasion, see above) on the first `GetOrCreateDatabaseKeyAsync` per scope (or explicitly with `FileScopeKeyStore.RewrapAsync`) the file is rewrapped under the creation lock; the same 32 bytes are
    written, verified by reading back, and swapped in atomically. The key value never changes, so `workspace.db` and the media cache stay readable.
 3. Order does not matter between the two; neither path runs on a file that could not be decoded.
