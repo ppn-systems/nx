@@ -83,6 +83,7 @@
                 <Button x:Name="ClosedSignOut"
                         Command="{Binding SignOutCommand}"
                         Content="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).L.RailSignOutTooltip}"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).L.RailSignOutTooltip}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
