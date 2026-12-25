@@ -31,6 +31,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private readonly SessionServer _server;
     private readonly TimeProvider _time;
     private readonly Func<double> _jitter;
+    private readonly Func<CancellationToken, Task>? _prepareVault;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Lock _stateLock = new();
     private readonly Lock _loopLock = new();
@@ -66,13 +67,19 @@ public sealed class SessionLifecycle : IAsyncDisposable
     /// <param name="server">The pinned server this session belongs to.</param>
     /// <param name="time">Time source for delays and timestamps.</param>
     /// <param name="jitterSample">Returns a value in [0, 1]; defaults to <see cref="Random.NextDouble"/>.</param>
+    /// <param name="prepareVault">
+    /// Makes the vault able to take the token of a sign-in by hand. It runs after the server accepted the password and
+    /// never for a restore. When it throws, the sign-in fails and the server session is ended.
+    /// </param>
     public SessionLifecycle(
         ISessionTransport transport,
         ISessionTokenVault vault,
         SessionServer server,
         TimeProvider time,
-        Func<double>? jitterSample = null)
+        Func<double>? jitterSample = null,
+        Func<CancellationToken, Task>? prepareVault = null)
     {
+        _prepareVault = prepareVault;
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(server);
@@ -178,6 +185,19 @@ public sealed class SessionLifecycle : IAsyncDisposable
             if (reply.Status != OpStatus.Ok)
             {
                 return Refused(reply.Status, reply.Failure, reply.MustChangePassword);
+            }
+
+            if (_prepareVault is not null && !string.IsNullOrEmpty(reply.SessionToken))
+            {
+                try
+                {
+                    await _prepareVault(ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (IsTransportFailure(ex))
+                {
+                    await this.SendSignOutAsync(ct).ConfigureAwait(false);
+                    throw;
+                }
             }
 
             SessionVaultKey key = SessionVaultKey.Create(_server.ServerPublicKeyHex, organizationSlug, reply.MemberId);

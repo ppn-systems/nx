@@ -34,6 +34,71 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task SetAsideUnreadable_MovesAKeyThatNeverReads_AndNothingElse()
+    {
+        byte[] original = await this.WriteKeyAsync().ConfigureAwait(true);
+        int failures = 0;
+        FileScopeKeyStore store = new(
+            this._root,
+            protect: static key => key,
+            unprotect: _ =>
+            {
+                failures++;
+                throw new CryptographicException("bad");
+            },
+            retryDelay: static (_, _) => Task.CompletedTask);
+
+        await store.SetAsideUnreadableAsync(ScopeKey).ConfigureAwait(true);
+
+        Assert.Equal(3, failures);
+        Assert.False(File.Exists(this.KeyFile));
+        Assert.Equal(original, await File.ReadAllBytesAsync(this.KeyFile + ".lost-key").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetAsideUnreadable_LeavesAKeyThatFailedOnce()
+    {
+        byte[] original = await this.WriteKeyAsync().ConfigureAwait(true);
+        int calls = 0;
+        FileScopeKeyStore store = new(
+            this._root,
+            protect: static key => key,
+            unprotect: stored => calls++ == 0 ? throw new CryptographicException("momentary") : stored,
+            retryDelay: static (_, _) => Task.CompletedTask);
+
+        await store.SetAsideUnreadableAsync(ScopeKey).ConfigureAwait(true);
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetAsideUnreadable_LeavesTheKeyOfANewerApp_AndEveryKeyWhileProtectingFails()
+    {
+        byte[] original = await this.WriteKeyAsync().ConfigureAwait(true);
+        FileScopeKeyStore newer = new(
+            this._root,
+            protect: static key => key,
+            unprotect: static _ => throw new ScopeKeyUnavailableException("newer", null, isPermanent: true));
+        FileScopeKeyStore broken = new(
+            this._root,
+            protect: static _ => throw new SecretStoreUnavailableException("locked"),
+            unprotect: static _ => throw new CryptographicException("bad"));
+
+        await newer.SetAsideUnreadableAsync(ScopeKey).ConfigureAwait(true);
+        await broken.SetAsideUnreadableAsync(ScopeKey).ConfigureAwait(true);
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true));
+    }
+
+    private async Task<byte[]> WriteKeyAsync()
+    {
+        byte[] key = RandomNumberGenerator.GetBytes(32);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(this.KeyFile)!);
+        await File.WriteAllBytesAsync(this.KeyFile, key).ConfigureAwait(true);
+        return key;
+    }
+
+    [Fact]
     public async Task Characterize_FirstCallCreates32ByteKey_SecondCallReturnsSame()
     {
         byte[] first = await new FileScopeKeyStore(this._root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);

@@ -34,15 +34,20 @@ of each database key) rewrites the data under the OS key; the old file key stays
 
 ## If the OS secret is lost
 
-Losing the wrap key (Keychain item deleted, keyring reset, Keystore key invalidated) makes the protected data **unreadable by design**. The client then:
+Losing the wrap key (Keychain item deleted, keyring reset, backup restored on another device, Keystore key invalidated) makes the protected data **unreadable**.
+"Lost" means that the store answers that it holds no key, or that the platform says the key is invalidated. The client then:
 
-- reports the vault or key file as permanently unusable ("cannot read protected data, sign in again");
-- never deletes the file and never regenerates a wrap key over existing protected data (a key is created only when no protected blob exists on disk);
-- lets the user sign in again; the local cache of that scope stays unreadable.
+- at start, in a restore and in the background changes no file, and never regenerates a wrap key over existing protected data;
+- at a sign-in the member makes by hand with a password, once the server has accepted it, **sets aside** what the lost key protected (`sessions.bin`, its `.bak`, each
+  `db.key` with its database and media) by renaming it to `<name>.lost-key`, then makes a new key. Nothing is deleted except an older set-aside copy of the same
+  file: one generation is kept. Files that another key still opens stay. An interrupted run is finished by the next sign-in; a failed one is renamed back.
 
-A locked or unreachable store (locked keyring, no session bus, Keychain interaction not allowed) is **transient**: "retry later", never "signed out", and nothing is written.
+A single `db.key` that alone can never be read is set aside the same way at a sign-in by hand for its account. A key written by a newer app is left alone.
 
-Signing out, removing an account and every other code path never remove `sessions.bin`, `db.key`, `secret-wrap.key`, the Keychain/libsecret item or the Keystore alias.
+A locked or unreachable store (locked keyring, no session bus, Keychain interaction not allowed) is **transient**: "try again later", never "signed out", and nothing is written.
+
+Signing out, removing an account and every other code path never remove or rename `sessions.bin`, `db.key`, `secret-wrap.key`, the Keychain/libsecret item or the
+Keystore alias. The one exception for the alias: an invalidated Keystore key with nothing left under it is replaced.
 
 ## Migration without a re-login
 

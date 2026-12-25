@@ -55,7 +55,7 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 ## Local data
 
 - **Signing out, switching server or removing a server never deletes local data** (owner rule). Only the session token goes. Database, keys and media cache stay. Deleting local data needs an owner decision; do not add a "clean up for privacy" step.
-- **A lost OS wrap key is permanent and is not repaired**: never delete the protected file and never create a new wrap key over existing protected data. A locked or unreachable secret store is temporary: report "try again later", write nothing, and do not treat the user as signed out. `docs/client-secret-storage.md` is the reference.
+- **A lost OS wrap key is permanent**: never delete what it protected, never make a key over it. Only a sign-in by hand renames it aside first. A locked or unreachable store is temporary: "try again later", write nothing, stay signed in. `docs/client-secret-storage.md` is the reference.
 - Folder names come from `ServerScopeKey`; a path never contains an e-mail or a name.
 - The local database schema changes by appending a step in `LocalStoreSchema`. Never edit an existing step. A database newer than the app is refused.
 - No cache outlives its scope: no static cache, no view model shared between servers.
