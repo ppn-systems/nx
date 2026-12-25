@@ -2,8 +2,21 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Nx.Contracts.Common;
+using Nx.UI.Components.Views;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Components.Windows;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
@@ -203,6 +216,195 @@ public sealed class ClosedDataShellTests : IDisposable
             Assert.Equal(shown, shell.ClosedAccount!.ScopeKey);
             _ = Assert.Single(shell.Servers);
         }
+    }
+
+    [SingleThreadFact]
+    public async Task WhatWasTypedAndNotSent_SurvivesAClose_AndTheAppGoesBackToItsConversation()
+    {
+        _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+        AppShellViewModel shell = await this.OpenShellAsync().ConfigureAwait(true);
+        await using (shell.ConfigureAwait(true))
+        {
+            WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+            await workspace.SelectRoomAsync(ClosedDataHarness.OtherRoom).ConfigureAwait(true);
+            workspace.MessageComposer.ComposerText = "gõ dở";
+            KeptMessage kept = Kept(ClosedDataHarness.OtherRoom);
+            await workspace.Session.SaveKeptMessageAsync(kept).ConfigureAwait(true);
+
+            await this.CloseAsync(shell).ConfigureAwait(true);
+            _app.IsOnline = true;
+            await _app.UntilAsync(() => shell.ActiveWorkspace?.Room.ActiveRoomId == ClosedDataHarness.OtherRoom, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+
+            IWorkspaceSession session = shell.ActiveWorkspace!.Session;
+            Assert.Equal("gõ dở", (await session.LoadDraftsAsync().ConfigureAwait(true))[ClosedDataHarness.OtherRoom].Text);
+            Assert.Equal("gõ dở", shell.ActiveWorkspace.MessageComposer.ComposerText);
+            Assert.Equal(kept.Message.ClientMessageId, Assert.Single(await session.LoadKeptMessagesAsync().ConfigureAwait(true)).Message.ClientMessageId);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task ATappedNotification_WaitsForTheData()
+    {
+        _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+        _app.IsOnline = false;
+        AppShellViewModel shell = _app.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+
+            await shell.OpenPushTargetAsync(new RoomPushTarget(ClosedDataHarness.Organization("acme"), ClosedDataHarness.OtherRoom)).ConfigureAwait(true);
+            Assert.Null(shell.ActiveWorkspace);
+            Assert.True(shell.IsShowingClosedData);
+
+            _app.IsOnline = true;
+            await _app.UntilAsync(() => shell.ActiveWorkspace?.Room.ActiveRoomId == ClosedDataHarness.OtherRoom, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AValueRefusedForTheMembersOwnState_EndsTheAccount_AndMovesNoFile()
+    {
+        string scopeKey = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+        _app.ShareRefusal = OpStatus.Forbidden;
+        Dictionary<string, byte[]> before = _app.DataFiles(scopeKey);
+        AppShellViewModel shell = _app.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await _app.UntilAsync(() => shell.IsShowingChooseServer, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+
+            Assert.Null(shell.ActiveWorkspace);
+            Assert.Equal(before, _app.DataFiles(scopeKey));
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task ARefusalThatPasses_IsAskedAgain()
+    {
+        _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+        _app.ShareRefusal = OpStatus.RateLimited;
+        AppShellViewModel shell = _app.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            int asked = _app.ShareRequests;
+            await _app.UntilAsync(() => _app.ShareRequests > asked, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            Assert.True(shell.IsShowingClosedData);
+
+            _app.ShareRefusal = null;
+            await _app.UntilAsync(() => shell.ActiveWorkspace is not null, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        }
+    }
+
+    // Through a sign-in, an open, a close and a second open.
+    [SingleThreadFact]
+    public async Task NoFileUnderTheDataDirectory_HoldsTheValueOrTheDataKey()
+    {
+        string scopeKey = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+        byte[] dataKey = await _app.DataKeyAsync(scopeKey).ConfigureAwait(true);
+        AppShellViewModel shell = await this.OpenShellAsync().ConfigureAwait(true);
+        await using (shell.ConfigureAwait(true))
+        {
+            await this.CloseAsync(shell).ConfigureAwait(true);
+            _app.IsOnline = true;
+            await _app.UntilAsync(() => shell.ActiveWorkspace is not null, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+        }
+
+        string[] files = Directory.GetFiles(_app.Root, "*", SearchOption.AllDirectories);
+        Assert.Contains(files, static f => f.EndsWith("workspace.db", StringComparison.Ordinal));
+        foreach (byte[] secret in new[] { dataKey, LocalDataKey.Share })
+        {
+            foreach (byte[] form in new[] { secret, Encoding.ASCII.GetBytes(Convert.ToHexString(secret)), Encoding.ASCII.GetBytes(Convert.ToHexStringLower(secret)), Encoding.ASCII.GetBytes(Convert.ToBase64String(secret)) })
+            {
+                Assert.All(files, file => Assert.Equal(-1, ReadShared(file).AsSpan().IndexOf(form)));
+            }
+        }
+    }
+
+    // The screen itself: the workspace and its viewer window go, and the closed screen says which organization it is.
+    [Fact]
+    public async Task TheClosedScreen_TakesTheWindowFromTheWorkspaceAndItsViewer()
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+                AppShellViewModel shell = _app.Shell(new SynchronousUIDispatcher());
+                await using (shell.ConfigureAwait(true))
+                {
+                    AppShellView view = new() { DataContext = shell };
+                    Window window = HeadlessWindows.Track(new Window { Width = 1280, Height = 800, Content = view });
+                    window.Show();
+                    try
+                    {
+                        await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+                        await _app.UntilAsync(() => shell.ActiveWorkspace is not null, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+                        Dispatcher.UIThread.RunJobs();
+                        Assert.True(view.GetVisualDescendants().OfType<WorkspaceView>().Single().IsVisible);
+                        Assert.False(view.GetVisualDescendants().OfType<ClosedAccountView>().Single().IsVisible);
+                        PhotoViewerViewModel viewer = shell.ActiveWorkspace!.MessageTimeline.PhotoViewer;
+                        viewer.UseExternalWindow = true;
+                        Guid messageId = Guid.CreateVersion7();
+                        viewer.Open("phòng", [new PhotoFilmstripItemViewModel(messageId, Guid.Empty, "a.png", "Anna", "A", 0, default, "d", "d", "t", null, 0, false, static _ => { })], messageId);
+                        Dispatcher.UIThread.RunJobs();
+                        _ = Assert.Single(window.OwnedWindows.OfType<PhotoViewerWindow>());
+
+                        await this.CloseAsync(shell).ConfigureAwait(true);
+                        Dispatcher.UIThread.RunJobs();
+
+                        Assert.Empty(window.OwnedWindows.OfType<PhotoViewerWindow>());
+                        ClosedAccountView closed = view.GetVisualDescendants().OfType<ClosedAccountView>().Single();
+                        Assert.True(closed.IsVisible);
+                        Assert.False(view.GetVisualDescendants().OfType<WorkspaceView>().Single().IsVisible);
+                        List<string?> texts = [.. closed.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text)];
+                        Assert.Contains("acme", texts);
+                        Assert.Contains(shell.ClosedAccount!.Title, texts);
+                        Assert.Contains(shell.ClosedAccount.Message, texts);
+                        Assert.DoesNotContain(texts, static t => t is "bản nháp" or "Tôi");
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+    private async Task CloseAsync(AppShellViewModel shell)
+    {
+        _app.Time.Advance(TimeSpan.FromSeconds(1));
+        _app.IsOnline = false;
+        _app.Time.Advance(AppShellViewModel.OfflineCloseAfter);
+        await _app.UntilAsync(() => shell.ActiveWorkspace is null && shell.IsShowingClosedData).ConfigureAwait(true);
+    }
+
+    // A database that is still open can be read, on Windows too.
+    private static byte[] ReadShared(string path)
+    {
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using MemoryStream copy = new();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+
+    private static KeptMessage Kept(Guid room)
+    {
+        Guid clientMessageId = Guid.CreateVersion7();
+        ChatMessageItem row = new()
+        {
+            MessageId = clientMessageId,
+            ClientMessageId = clientMessageId,
+            RoomId = room,
+            RoomSeq = 0,
+            SenderId = Guid.CreateVersion7(),
+            SenderName = "Tôi",
+            CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            Body = "chưa gửi được",
+            DeliveryState = MessageDeliveryState.NotConfirmed,
+            IsKept = true,
+        };
+        return new KeptMessage(new OutgoingMessage(room, clientMessageId, "chưa gửi được"), row, 1);
     }
 
     private async Task<AppShellViewModel> OpenShellAsync()

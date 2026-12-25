@@ -958,6 +958,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void CancelAddServer()
     {
+        // The account behind this screen may have opened meanwhile.
+        if (this.ClosedAccount is { } closed && !_closed.ContainsKey(closed.ScopeKey))
+        {
+            _ = this.SwitchToScope(closed.ScopeKey);
+        }
+
         if (this.ActiveWorkspace is not null || this.ClosedAccount is not null)
         {
             this.IsShowingChooseServer = false;

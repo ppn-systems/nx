@@ -144,8 +144,10 @@ public sealed partial class AppShellViewModel
                 return;
             }
 
+            // Whoever looks at its closed screen gets its workspace, however it came to be there.
+            bool isLookedAt = !this.IsShowingChooseServer && string.Equals(this.ClosedAccount?.ScopeKey, scopeKey, StringComparison.Ordinal);
             this.Forget(account);
-            _restored[session] = account.AllowedAt;
+            _restored[session] = isLookedAt ? _memberActions : account.AllowedAt;
             int? allowedAt = this.ScreenAllowance(session);
             await this.AttachAsync(session, allowedAt).ConfigureAwait(true);
             await this.GoBackAsync(scopeKey).ConfigureAwait(true);

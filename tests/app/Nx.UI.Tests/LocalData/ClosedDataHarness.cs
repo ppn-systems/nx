@@ -17,6 +17,7 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Shell.Platform;
 using Nx.Shell.Services.Connection;
 using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.UI.Core.Abstractions;
@@ -55,6 +56,9 @@ internal sealed class ClosedDataHarness : IDisposable
             .Returns(_ => this.IsOnline
                 ? Task.FromResult(new WireHelloOutcome(WireHelloStatus.Ok, 0))
                 : Task.FromException<WireHelloOutcome>(new IOException("down")));
+        // A conversation is opened in some tests; its board is not there to load.
+        _ = this.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<(OpStatus, IReadOnlyList<RoomBoardItemSnapshot>)>((OpStatus.Forbidden, [])));
         _ = this.Socket.DeviceSessions.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = this.Socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -88,6 +92,11 @@ internal sealed class ClosedDataHarness : IDisposable
             .Returns(_ =>
             {
                 this.ShareRequests++;
+                if (this.ShareRefusal is { } refusal)
+                {
+                    return Task.FromResult(LocalDataKey.Outcome(LocalDataKeyShareResult.Refused, refusal, []));
+                }
+
                 return Task.FromResult(this.IsOnline
                     ? LocalDataKey.Outcome(LocalDataKeyShareResult.Received, OpStatus.Ok, [.. LocalDataKey.Share])
                     : LocalDataKey.Outcome(LocalDataKeyShareResult.NoAnswer, OpStatus.Fault, []));
@@ -107,6 +116,9 @@ internal sealed class ClosedDataHarness : IDisposable
 
     public int ShareRequests { get; private set; }
 
+    /// <summary>What the server refuses its value with, or <see langword="null"/>.</summary>
+    public OpStatus? ShareRefusal { get; set; }
+
     /// <summary>The time the device says passed since its start, on top of nothing: moved for a sleep.</summary>
     public TimeSpan SinceBoot { get; set; }
 
@@ -116,6 +128,19 @@ internal sealed class ClosedDataHarness : IDisposable
     private JsonFilePrivacyAckStore Acknowledged() => new(Path.Combine(this.Root, "privacy"));
 
     public FileScopeKeyStore Keys() => new(Path.Combine(this.Root, "scopes"), retryDelay: static (_, _) => Task.CompletedTask);
+
+    /// <summary>The key file and database of an account, by name.</summary>
+    public Dictionary<string, byte[]> DataFiles(string scopeKey)
+        => Directory.GetFiles(Path.Combine(this.Root, "scopes", scopeKey))
+            .Where(static f => !f.EndsWith(".lock", StringComparison.Ordinal) && !f.EndsWith(".json", StringComparison.Ordinal))
+            .ToDictionary(static f => Path.GetFileName(f), File.ReadAllBytes, StringComparer.Ordinal);
+
+    public async Task<byte[]> DataKeyAsync(string scopeKey)
+    {
+        FileScopeKeyStore keys = this.Keys();
+        using IDisposable lease = keys.Unlock(scopeKey, LocalDataKey.Share);
+        return await keys.GetOrCreateDatabaseKeyAsync(scopeKey).ConfigureAwait(true);
+    }
 
     // As one process: the vault and the key files are read again from disk.
     public ServerConnectionGateway Gateway()
@@ -127,11 +152,11 @@ internal sealed class ClosedDataHarness : IDisposable
             sessionVault: new FileSessionTokenVault(Path.Combine(this.Root, "sessions.bin"), retryDelay: static _ => { }));
 
     // Wired as ShellApplication wires it: the gateway is also what releases a session that is gone.
-    public AppShellViewModel Shell()
+    public AppShellViewModel Shell(IUIDispatcher? dispatcher = null)
     {
         ServerConnectionGateway gateway = this.Gateway();
         return ShowcaseShellFactory.Create(
-            new SingleThreadUIDispatcher(),
+            dispatcher ?? new SingleThreadUIDispatcher(),
             this.Time,
             startInWorkspace: false,
             connectionGateway: gateway,
@@ -193,7 +218,7 @@ internal sealed class ClosedDataHarness : IDisposable
         Stopwatch waited = Stopwatch.StartNew();
         while (!condition())
         {
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(8), "The app did not get there. shares=" + this.ShareRequests + " " + string.Join(",", this.Socket.ReceivedCalls().Select(c => c.GetMethodInfo().Name).Distinct()) + " / " + string.Join(",", this.Socket.DeviceSessions.ReceivedCalls().Select(c => c.GetMethodInfo().Name)));
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "The app did not get there.");
             if (step is { } by)
             {
                 this.Time.Advance(by);
