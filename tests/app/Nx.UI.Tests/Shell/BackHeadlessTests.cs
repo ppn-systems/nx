@@ -456,6 +456,7 @@ public sealed class BackHeadlessTests
         {
             scene.OpenConversation();
 
+            RowPointer.OverEveryRow(scene.Window, scene.View);
             MessageActionsBar actions = scene.View.GetVisualDescendants().OfType<MessageActionsBar>()
                 .First(bar => bar.IsEffectivelyVisible || bar.GetVisualParent() is not null);
             Assert.True(actions.ShowBubbleMenu(actions, byFinger: true));

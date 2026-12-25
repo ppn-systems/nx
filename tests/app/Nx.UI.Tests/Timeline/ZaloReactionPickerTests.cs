@@ -162,6 +162,8 @@ public sealed class ZaloReactionPickerTests
                     });
                     window.Show();
                     Dispatcher.UIThread.RunJobs();
+                    Assert.Empty(view.GetVisualDescendants().OfType<ReactionPickerControl>());
+                    RowPointer.OverEveryRow(window, view);
                     return view.GetVisualDescendants().OfType<ReactionPickerControl>().Count(c => c.IsVisible);
                 }
             },

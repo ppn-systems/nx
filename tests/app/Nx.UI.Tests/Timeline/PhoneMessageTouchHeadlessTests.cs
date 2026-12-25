@@ -38,15 +38,15 @@ public sealed class PhoneMessageTouchHeadlessTests
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
             Control message = Rows(host)[row];
-            MessageActionsBar bar = message.GetVisualDescendants().OfType<MessageActionsBar>().Single();
-            Flyout menu = (Flyout)bar.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "MoreButton").Flyout!;
-            Assert.False(bar.IsEffectivelyVisible);
+            Assert.Empty(message.GetVisualDescendants().OfType<MessageActionsBar>());
 
             Point at = Centre(host, message.GetVisualDescendants().OfType<RichMessageTextControl>().Single());
-            await HoldAsync(host, at, () => menu.IsOpen)
+            await HoldAsync(host, at, () => MenuIsOpen(message))
                 .ConfigureAwait(true);
 
-            Assert.True(menu.IsOpen);
+            Assert.True(MenuIsOpen(message));
+            Assert.False(message.GetVisualDescendants().OfType<MessageActionsBar>().Single().IsEffectivelyVisible);
+            Flyout menu = Menu(message);
             Control content = (Control)menu.Content!;
             Button[] shown = [.. content.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
             Assert.Contains(shown, static b => b.Name == "TouchReplyButton");
@@ -88,17 +88,16 @@ public sealed class PhoneMessageTouchHeadlessTests
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
             Control message = Rows(host)[0];
-            MessageActionsBar bar = message.GetVisualDescendants().OfType<MessageActionsBar>().Single();
-            Flyout menu = (Flyout)bar.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "MoreButton").Flyout!;
+            Assert.Empty(message.GetVisualDescendants().OfType<MessageActionsBar>());
             Button openRow = message.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "AttachmentOpenRow");
             int opened = 0;
             openRow.Click += (_, _) => opened++;
 
-            await HoldAsync(host, Centre(host, openRow), () => menu.IsOpen).ConfigureAwait(true);
+            await HoldAsync(host, Centre(host, openRow), () => MenuIsOpen(message)).ConfigureAwait(true);
 
-            Assert.True(menu.IsOpen);
+            Assert.True(MenuIsOpen(message));
             Assert.Equal(0, opened);
-            menu.Hide();
+            Menu(message).Hide();
         }, width: 360).ConfigureAwait(true);
     }
 
@@ -115,14 +114,20 @@ public sealed class PhoneMessageTouchHeadlessTests
             foreach (Control message in Rows(host))
             {
                 Control bubble = message.GetVisualDescendants().OfType<Border>().Single(static b => b.Name == "Bubble");
-                Assert.True(message.GetVisualDescendants().OfType<MessageActionsBar>().Single().IsEffectivelyVisible);
+                PointerPart slot = message.GetVisualDescendants().OfType<PointerPart>().Single(static p => p.Name == "ActionsSlot");
+                Assert.Empty(message.GetVisualDescendants().OfType<MessageActionsBar>());
                 Rect before = new(bubble.TranslatePoint(default, host.Window)!.Value, bubble.Bounds.Size);
+                Rect room = new(slot.TranslatePoint(default, host.Window)!.Value, slot.Bounds.Size);
+                double height = message.Bounds.Height;
 
                 host.Window.MouseMove(Centre(host, bubble));
                 host.Pump();
 
                 Assert.True(message.IsPointerOver);
+                Assert.True(message.GetVisualDescendants().OfType<MessageActionsBar>().Single().IsEffectivelyVisible);
                 Assert.Equal(before, new Rect(bubble.TranslatePoint(default, host.Window)!.Value, bubble.Bounds.Size));
+                Assert.Equal(room, new Rect(slot.TranslatePoint(default, host.Window)!.Value, slot.Bounds.Size));
+                Assert.Equal(height, message.Bounds.Height);
             }
 
             return Task.CompletedTask;
@@ -142,12 +147,13 @@ public sealed class PhoneMessageTouchHeadlessTests
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
             Control message = Rows(host)[row];
-            Flyout menu = Menu(message);
+            Assert.Empty(message.GetVisualDescendants().OfType<MessageActionsBar>());
             SelectableTextBlock text = message.GetVisualDescendants().OfType<SelectableTextBlock>().First(static t => t.IsEffectivelyVisible && t.Name == "TextHost");
             text.SelectAll();
 
             RightClick(host, Centre(host, text));
 
+            Flyout menu = Menu(message);
             Assert.True(menu.IsOpen);
             Assert.False(text.ContextFlyout?.IsOpen ?? false);
             Button[] shown = Items(menu);
@@ -175,6 +181,7 @@ public sealed class PhoneMessageTouchHeadlessTests
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
             Control message = Rows(host)[row];
+            RowPointer.Over(host.Window, message);
             Flyout menu = Menu(message);
             RichMessageTextControl body = message.GetVisualDescendants().OfType<RichMessageTextControl>().Single();
             void Open()
@@ -211,6 +218,9 @@ public sealed class PhoneMessageTouchHeadlessTests
             return Task.CompletedTask;
         }, width: fromBubble ? 360 : 1280).ConfigureAwait(true);
     }
+
+    private static bool MenuIsOpen(Control message)
+        => message.GetVisualDescendants().OfType<MessageActionsBar>().Any() && Menu(message).IsOpen;
 
     private static Flyout Menu(Control message)
         => (Flyout)message.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "MoreButton").Flyout!;

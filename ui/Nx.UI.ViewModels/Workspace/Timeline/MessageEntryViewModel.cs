@@ -306,6 +306,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>True when the reply, forward and menu buttons apply: the message exists on the server and is not recalled.</summary>
     public bool HasMessageActions => !this.IsRecalled && !this.IsKept;
 
+    /// <summary>How many buttons stand beside the bubble: the menu, and reply and forward when offered.</summary>
+    public int ActionButtonCount => 1 + (this.CanReply ? 1 : 0) + (this.CanShare ? 1 : 0);
+
     /// <summary>True when a reply to this message is offered: the member may post in the room.</summary>
     public bool CanReply => this.Model.Rights.CanReply;
 

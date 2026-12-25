@@ -35,6 +35,7 @@ public sealed class MessageActionsMenuPlacementHeadlessTests
             .ConfigureAwait(true);
         await ConversationViewHost.RunAsync(harness.Vm, host =>
         {
+            RowPointer.OverEveryRow(host.Window, host.View);
             MessageActionsBar bar = host.View.GetVisualDescendants().OfType<MessageActionsBar>()
                 .Single(static b => b.IsEffectivelyVisible && b.DataContext is MessageEntryViewModel);
             Button more = bar.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "MoreButton");

@@ -210,6 +210,9 @@ public sealed class HeadlessSharingBlockedViewTests
                         window.Show();
                         Dispatcher.UIThread.RunJobs();
 
+                        // The actions of a message exist once the pointer has been over it.
+                        RowPointer.OverEveryRow(window, view);
+
                         // The Copy action sits in each message's "more" flyout: open every one so its buttons are really in the tree.
                         List<Control> flyoutRoots = [];
                         foreach (Button more in view.GetVisualDescendants().OfType<Button>().Where(static b => b.Flyout is Flyout { Content: Control }).ToList())

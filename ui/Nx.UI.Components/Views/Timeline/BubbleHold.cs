@@ -4,6 +4,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Nx.UI.Components.Controls;
 
 namespace Nx.UI.Components.Views.Timeline;
 
@@ -12,7 +13,7 @@ namespace Nx.UI.Components.Views.Timeline;
 /// </summary>
 internal static class BubbleHold
 {
-    public static void Attach(Control bubble, MessageActionsBar actions)
+    public static void Attach(Control bubble, PointerPart actions)
     {
         IPointer? pressed = null;
         bubble.AddHandler(InputElement.PointerPressedEvent, (_, e) => pressed = e.Pointer, RoutingStrategies.Tunnel);
@@ -22,7 +23,7 @@ internal static class BubbleHold
             InputElement.HoldingEvent,
             (_, e) =>
             {
-                if (e.HoldingState == HoldingState.Started && actions.ShowBubbleMenu(bubble, byFinger: true))
+                if (e.HoldingState == HoldingState.Started && ShowMenu(actions, bubble, byFinger: true))
                 {
                     // Whatever lay under the finger, a file or a picture, is not opened when it lifts.
                     pressed?.Capture(bubble);
@@ -37,7 +38,11 @@ internal static class BubbleHold
         bubble.AddHandler(
             Control.ContextRequestedEvent,
             (_, e) => e.Handled = !actions.IsEffectivelyVisible
-                && actions.ShowBubbleMenu(bubble, byFinger: pressed?.Type == PointerType.Touch),
+                && ShowMenu(actions, bubble, byFinger: pressed?.Type == PointerType.Touch),
             RoutingStrategies.Tunnel);
     }
+
+    // The buttons may not exist yet: nobody hovered this row.
+    private static bool ShowMenu(PointerPart actions, Control bubble, bool byFinger)
+        => actions.Reach() is MessageActionsBar bar && bar.ShowBubbleMenu(bubble, byFinger);
 }
