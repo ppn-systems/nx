@@ -36,11 +36,11 @@ internal sealed class RoomList : IRoomMuteStore
 
     public IReadOnlyList<ConversationRoomItem> Rooms => _rooms;
 
-    /// <summary>Puts the current name of the sender before a room's preview; applied to every row that comes in.</summary>
+    /// <summary>Puts the current names into a room's preview and title; applied to every row that comes in.</summary>
     public Func<ConversationRoomItem, ConversationRoomItem>? Name { get; set; }
 
     /// <summary>
-    /// Names changed: renames the previews, and returns the rooms that changed. A name is not news of the room, so a
+    /// Names changed: renames the previews and titles, and returns the rooms that changed. A name is not news of the room, so a
     /// running load is not told: what it brings is named when it replaces these rows.
     /// </summary>
     public IReadOnlyList<Guid> RenameSenders()
@@ -318,7 +318,8 @@ internal sealed class RoomList : IRoomMuteStore
             }
 
             ConversationRoomItem current = _rooms[idx];
-            ConversationRoomItem updated = WithRoomFacts(current, next);
+            // Named before the comparison: the pushed row carries the stand-in title again.
+            ConversationRoomItem updated = this.Named(WithRoomFacts(current, next));
             if (updated != current)
             {
                 this.Write(idx, updated);

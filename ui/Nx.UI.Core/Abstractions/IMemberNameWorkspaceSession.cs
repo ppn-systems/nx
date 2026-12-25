@@ -6,7 +6,10 @@ using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Abstractions;
 
-/// <summary>Optional capability: the sender of an internal message is an id, and the session looks its name up.</summary>
+/// <summary>
+/// Optional capability: the sender of an internal message and the peer of a direct chat are ids, and the session looks
+/// their names up.
+/// </summary>
 public interface IMemberNameWorkspaceSession
 {
     /// <summary>Raised, on any thread, when names were learnt or changed after messages may already be on screen.</summary>
@@ -19,8 +22,8 @@ public interface IMemberNameWorkspaceSession
     ChatMessageItem WithMemberName(ChatMessageItem message);
 
     /// <summary>
-    /// <paramref name="room"/>, with the current name of the sender before its preview. A row without a preview is
-    /// returned as it is.
+    /// <paramref name="room"/>, with the current name of the sender before its preview and, for a direct chat, the
+    /// current name of the other person as its title. An unknown name is asked for.
     /// </summary>
     /// <param name="room">The room.</param>
     ConversationRoomItem WithMemberName(ConversationRoomItem room);

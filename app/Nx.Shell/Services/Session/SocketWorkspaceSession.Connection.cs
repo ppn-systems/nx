@@ -31,7 +31,11 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
 
     /// <inheritdoc />
     public Task SignOutAsync(CancellationToken ct = default)
-        => _lifecycle?.SignOutAsync(ct) ?? Task.CompletedTask;
+    {
+        _roomSync.ForgetUnstored();
+        _omnichannelRooms.ForgetUnstored();
+        return _lifecycle?.SignOutAsync(ct) ?? Task.CompletedTask;
+    }
 
     private static WorkspaceConnectionState Map(SessionState state)
         => state switch

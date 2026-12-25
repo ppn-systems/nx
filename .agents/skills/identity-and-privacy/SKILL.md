@@ -22,6 +22,7 @@ Owner decisions that apply: D9, D10, D17, and D6 for cryptography.
 - Server crypto is Nalix only (D6): random bytes from `Csprng`, token hashes with `Keccak256`, comparisons with `BitwiseOperations.FixedTimeEquals`, passwords with `Pbkdf2`, secrets zeroed with `MemorySecurity.ZeroMemory`. The BCL types fail an architecture test under `server/`.
 - Session tokens rotate on every authenticate, with a short overlap for the previous token; presenting an older retired token revokes the session. Within the overlap the previous token is answered with its replacement, and each such answer is audited (`SessionTokenReissued`), by owner decision (2026-12-23). The constants are in `DeviceSessionRecord`; do not loosen them without the owner.
 - Revoking a session disconnects its live connections and invalidates its push devices after the transaction commits, not inside it.
+- `local_data_key_share` is a secret half of the key of the data on a device: one value per member, never changed, deleted by erasure, never logged or exported. Only `GetLocalDataKeyShare` gives it out, to its own member while the database says the organization, member and session are live and no password change is pending. Locking or revoking leaves the row.
 
 ## Permissions
 

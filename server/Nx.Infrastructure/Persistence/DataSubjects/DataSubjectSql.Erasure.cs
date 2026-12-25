@@ -67,6 +67,10 @@ internal static partial class DataSubjectSql
           AND status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}, {DataSubjectRequestStatusCompleted});
         """;
 
+    internal const string DeleteMemberLocalDataKeyShare = """
+        DELETE FROM local_data_key_share WHERE organization_id = $1 AND member_id = $2;
+        """;
+
     internal const string DeleteMemberRoles = """
         DELETE FROM member_role WHERE organization_id = $1 AND member_id = $2;
         """;

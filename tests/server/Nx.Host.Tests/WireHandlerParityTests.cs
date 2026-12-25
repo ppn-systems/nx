@@ -141,6 +141,7 @@ public sealed class WireHandlerParityTests
         ["MemberAdminHandlers.HandleListMembersForAdminAsync"] = "Typed Forbidden reply; MemberAdminService requires the member administration nodes.",
         ["MemberAdminHandlers.HandleListMemberDeviceSessionsAsync"] = "Typed Forbidden reply; MemberAdminService requires the session nodes.",
         ["OrganizationSettingsHandlers.HandleGetOrganizationChatSettingsAsync"] = "Typed Forbidden reply; the service requires organization.settings.manage.",
+        ["LocalDataKeyShareHandlers.HandleGetLocalDataKeyShareAsync"] = "Every signed-in member reads their own value; the database is asked whether they may.",
         ["PrivacyNoticeHandlers.HandleGetPrivacyNoticeStatusAsync"] = "Every signed-in member reads their own acknowledgement.",
         ["PrivacyNoticeHandlers.HandleAcknowledgePrivacyNoticeAsync"] = "Every signed-in member records their own acknowledgement.",
         ["DataSubjectHandlers.HandleListDataSubjectRequestsAsync"] = "TENANT_ADMINISTRATOR level; DataSubjectService requires a compliance export or erase node.",

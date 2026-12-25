@@ -2,17 +2,22 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Shell.Services.Contacts;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
 namespace Nx.Shell.Services.Session;
 
-/// <summary>Sender names of internal messages: the id is the fact, the name is looked up in the member directory.</summary>
+/// <summary>
+/// Names of internal messages and direct rooms: the id is the fact, the name is looked up in the member directory.
+/// </summary>
 public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
 {
     /// <inheritdoc />
@@ -57,14 +62,7 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
     public ConversationRoomItem WithMemberName(ConversationRoomItem room)
     {
         ArgumentNullException.ThrowIfNull(room);
-        if (room.Kind == ConversationKind.Direct
-            && room.PeerMemberId != Guid.Empty
-            && _memberDirectory.Find(room.PeerMemberId).IsErased
-            && room.Title != _loc.Get("ErasedMemberName"))
-        {
-            room = room with { Title = _loc.Get("ErasedMemberName") };
-        }
-
+        room = this.WithPeerName(room);
         Guid sender = room.LastMessageSenderId;
 
         // No sender or no prefix is a withdrawn preview: a name must not bring it back.
@@ -97,6 +95,65 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
         return prefix == room.LastMessageSenderPrefix ? room : room with { LastMessageSenderPrefix = prefix };
     }
 
+    // Every title this session gave a direct room: a row that still carries an earlier one follows a rename.
+    private readonly ConcurrentDictionary<(Guid RoomId, string Title), bool> _peerTitles = new();
+
+    // A direct room has no name of its own: it is titled with the other person's.
+    private ConversationRoomItem WithPeerName(ConversationRoomItem room)
+    {
+        Guid peer = room.PeerMemberId;
+        if (room.Kind != ConversationKind.Direct || peer == Guid.Empty)
+        {
+            return room;
+        }
+
+        (string? name, bool erased) = _memberDirectory.Find(peer);
+        if (erased)
+        {
+            string label = _loc.Get("ErasedMemberName");
+            return room.Title == label ? room : room with { Title = label };
+        }
+
+        // The stand-in ends with the start of the peer's id in every language. Any other title that was not put
+        // here is a name the server gave, and it stays.
+        if (room.Section != WorkspaceSection.InternalChat
+            || (!room.Title.EndsWith(" " + peer.ToString("N")[..6], StringComparison.Ordinal)
+                && !_peerTitles.ContainsKey((room.RoomId, room.Title))))
+        {
+            return room;
+        }
+
+        if (name is null)
+        {
+            this.WantPeer(peer);
+            return room;
+        }
+
+        _ = _peerTitles.TryAdd((room.RoomId, name), true);
+        return room.Title == name ? room : room with { Title = name };
+    }
+
+    // A room list read from disk is often the first to need a name: the remembered ones are read first, so that a
+    // restart without a connection has them, and a name among them costs no request.
+    private void WantPeer(Guid peer)
+    {
+        Task remembered = _memberDirectory.HydrateAsync();
+        if (remembered.IsCompleted)
+        {
+            _memberDirectory.Want(peer);
+        }
+        else
+        {
+            _ = WantAfterAsync(_memberDirectory, remembered, peer);
+        }
+
+        static async Task WantAfterAsync(MemberDirectoryService directory, Task remembered, Guid peer)
+        {
+            await remembered.ConfigureAwait(false);
+            directory.Want(peer);
+        }
+    }
+
     /// <inheritdoc />
     public ConversationMemberItem WithMemberName(ConversationMemberItem member)
     {
@@ -107,6 +164,17 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
         return erased && member.DisplayName != _loc.Get("ErasedMemberName")
             ? member with { DisplayName = _loc.Get("ErasedMemberName") }
             : member;
+    }
+
+    // A profile comes back only from an Ok answer, and names its member; the directory ignores the member's own.
+    private (OpStatus Status, MemberProfileModel? Profile) WithProfileNameLearnt((OpStatus Status, MemberProfileModel? Profile) read)
+    {
+        if (read.Profile is { } profile)
+        {
+            _memberDirectory.LearnProfile(profile.MemberId, profile.DisplayName);
+        }
+
+        return read;
     }
 
     private void RaiseMemberNamesChanged() => this.MemberNamesChanged?.Invoke();

@@ -86,7 +86,7 @@ public sealed class DataSubjectExportBuilderTests
 
         using JsonDocument manifest = JsonDocument.Parse(entries["manifest.json"]);
         Assert.Equal(
-            "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file. Names and topics of rooms, and which conversations carry which private label, are not included either.",
+            "Internal notes and replies to customers are not included, because they can hold data of customers and an administrator downloads this file. Names and topics of rooms, and which conversations carry which private label, are not included either. The server keeps a secret part of the key of the data on the member's devices once a device has asked for it; the value is not included.",
             manifest.RootElement.GetProperty("note").GetString());
         AssertSection(entries, manifest, "boardItems", "board-items.json", 1);
         AssertSection(entries, manifest, "friendRequests", "friend-requests.json", 2);

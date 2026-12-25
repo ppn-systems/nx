@@ -32,13 +32,16 @@ public sealed partial class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     /// <remarks>Read and written only on the worker thread.</remarks>
     private long _nextPurgeAtUnixMs;
 
-    private SqliteLocalWorkspaceStore(string scopeKey, SqliteConnection connection, TimeProvider time, long nextPurgeAtUnixMs)
+    private readonly string _path;
+
+    private SqliteLocalWorkspaceStore(string scopeKey, string path, SqliteConnection connection, TimeProvider time, long nextPurgeAtUnixMs)
     {
+        _path = path;
         _nextPurgeAtUnixMs = nextPurgeAtUnixMs; // the open path just purged one batch
         this.ScopeKey = scopeKey;
         _connection = connection;
         _time = time;
-        _queue = new LocalStoreWorkQueue(scopeKey);
+        _queue = new LocalStoreWorkQueue(scopeKey, this.NoteDamage);
     }
 
     /// <inheritdoc />
@@ -49,6 +52,10 @@ public sealed partial class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     /// <param name="databasePath">Optional explicit database path (tests); defaults to the scope's standard path.</param>
     /// <param name="time">Optional clock used for message expiry.</param>
     /// <param name="databaseKey">Optional raw 32-byte key; when given the file is encrypted (plaintext files are encrypted in place, unreadable ones moved aside).</param>
+    /// <remarks>
+    /// A damaged file, found here or by a store that ran before, is moved aside and a new one takes its place with the
+    /// drafts and unsent messages that could still be read.
+    /// </remarks>
     /// <param name="ct">Cancellation token.</param>
     /// <exception cref="LocalStoreSchemaTooNewException">The file was written by a newer app version; it is left untouched.</exception>
     /// <exception cref="SqliteException">The database could not be opened or migrated.</exception>
@@ -62,8 +69,29 @@ public sealed partial class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     {
         string standardPath = ClientStoragePaths.GetWorkspaceDatabasePath(scopeKey); // validates the key in both cases
         string path = databasePath ?? standardPath;
-        SqliteConnection connection = await LocalStoreDatabaseOpener.OpenAsync(path, databaseKey, ct).ConfigureAwait(false);
+        await LocalStoreRecovery.PrepareAsync(path, databaseKey, ct).ConfigureAwait(false);
+        SqliteConnection connection;
+        try
+        {
+            connection = await OpenPreparedAsync(path, databaseKey, time, ct).ConfigureAwait(false);
+        }
+        catch (SqliteException ex) when (LocalStoreRecovery.IsDamaged(ex))
+        {
+            if (!await LocalStoreRecovery.TryReplaceAsync(path, databaseKey, ct).ConfigureAwait(false))
+            {
+                throw;
+            }
 
+            connection = await OpenPreparedAsync(path, databaseKey, time, ct).ConfigureAwait(false);
+        }
+
+        TimeProvider clock = time ?? TimeProvider.System;
+        return new SqliteLocalWorkspaceStore(scopeKey, path, connection, clock, clock.GetUtcNow().ToUnixTimeMilliseconds() + (long)s_purgeInterval.TotalMilliseconds);
+    }
+
+    private static async Task<SqliteConnection> OpenPreparedAsync(string path, byte[]? databaseKey, TimeProvider? time, CancellationToken ct)
+    {
+        SqliteConnection connection = await LocalStoreDatabaseOpener.OpenAsync(path, databaseKey, ct).ConfigureAwait(false);
         try
         {
             await ExecuteAsync(connection, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;", ct).ConfigureAwait(false);
@@ -72,19 +100,27 @@ public sealed partial class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             {
                 _ = await PurgeExpiredAsync(connection, (time ?? TimeProvider.System).GetUtcNow().ToUnixTimeMilliseconds(), ct).ConfigureAwait(false);
             }
-            catch (SqliteException)
+            catch (SqliteException ex) when (!LocalStoreRecovery.IsDamaged(ex))
             {
                 // A failed purge must not block opening; the next write or call retries.
             }
+
+            return connection;
         }
         catch
         {
             await connection.DisposeAsync().ConfigureAwait(false);
             throw;
         }
+    }
 
-        TimeProvider clock = time ?? TimeProvider.System;
-        return new SqliteLocalWorkspaceStore(scopeKey, connection, clock, clock.GetUtcNow().ToUnixTimeMilliseconds() + (long)s_purgeInterval.TotalMilliseconds);
+    // Called on the worker thread with whatever a work item failed with.
+    private void NoteDamage(Exception error)
+    {
+        if (LocalStoreRecovery.IsDamaged(error))
+        {
+            LocalStoreRecovery.Mark(_path);
+        }
     }
 
     /// <inheritdoc />

@@ -314,6 +314,23 @@ internal sealed class MemberDirectoryService
         this.Merge(found, onlyMissing, persist: true);
     }
 
+    /// <summary>Takes the name of an answered profile.</summary>
+    /// <param name="memberId">The member.</param>
+    /// <param name="displayName">
+    /// The name in the answer. A blank one is an erasure: every other write of a member's name rejects a blank one.
+    /// </param>
+    internal void LearnProfile(Guid memberId, string displayName)
+    {
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            this.Erase(memberId);
+        }
+        else
+        {
+            this.Merge([new MemberNameEntry(memberId, displayName, IsErased: false)], onlyMissing: false, persist: true);
+        }
+    }
+
     /// <summary>The server said this member was erased: the remembered name is dropped here and on disk.</summary>
     internal void Erase(Guid memberId)
         => this.Merge([new MemberNameEntry(memberId, string.Empty, IsErased: true)], onlyMissing: false, persist: true);
@@ -498,13 +515,13 @@ internal sealed class MemberDirectoryService
                 _ = _unlisted.Add(memberId);
             }
 
-            if (status == OpStatus.NotFound || string.IsNullOrWhiteSpace(profile!.DisplayName))
+            if (status == OpStatus.NotFound)
             {
                 this.Erase(memberId);
             }
             else
             {
-                this.Merge([new MemberNameEntry(memberId, profile.DisplayName, IsErased: false)], onlyMissing: false, persist: true);
+                this.LearnProfile(memberId, profile!.DisplayName);
             }
         }
     }

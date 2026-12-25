@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Shell.Services.Composer;
-using Nx.Shell.Services.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
@@ -89,7 +88,10 @@ public sealed partial class SocketWorkspaceSession : ILocalCacheWorkspaceSession
 
     private async Task<IReadOnlyList<ChatMessageItem>> LoadNamedCachedMessagesAsync(Guid roomId, CancellationToken ct)
     {
-        IReadOnlyList<ChatMessageItem> messages = await _store.LoadMessagesAsync(roomId, RoomSyncSessionService.CachedMessageLimit, ct).ConfigureAwait(false);
+        // Through the services, which leave out what the server took away and the store still holds.
+        IReadOnlyList<ChatMessageItem> messages = await (_channelRoomStore.Contains(roomId)
+            ? _omnichannelRooms.LoadCachedAsync(roomId, ct)
+            : _roomSync.LoadCachedAsync(roomId, ct)).ConfigureAwait(false);
         return await this.WithMemberNamesAsync(messages, waitBriefly: false, ct).ConfigureAwait(false);
     }
 
