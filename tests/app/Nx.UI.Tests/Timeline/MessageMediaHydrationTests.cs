@@ -2,8 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -57,7 +59,16 @@ public sealed class MessageMediaHydrationTests
             return this.DownloadFails ? null : [7, 7, 7];
         }
 
-        public bool IsObjectCachedLocally(Guid objectId) => _cached.Contains(objectId) || _vanished.Contains(objectId);
+        /// <summary>Run once, inside the next question whether a file is on the device.</summary>
+        public Action? OnNextCachedCheck { get; set; }
+
+        public bool IsObjectCachedLocally(Guid objectId)
+        {
+            Action? during = this.OnNextCachedCheck;
+            this.OnNextCachedCheck = null;
+            during?.Invoke();
+            return _cached.Contains(objectId) || _vanished.Contains(objectId);
+        }
 
         public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         {
@@ -196,7 +207,7 @@ public sealed class MessageMediaHydrationTests
     }
 
     [Fact]
-    public void FailedDownload_IsNotRepeated()
+    public async Task FailedDownload_IsNotRepeated()
     {
         FakeStorage storage = new() { DownloadFails = true };
         storage.ReleaseDownloads();
@@ -210,24 +221,56 @@ public sealed class MessageMediaHydrationTests
         Hydrate(msg);
         Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
 
-        // The first load has ended once its message is taken again, here for a read of the device.
+        // The failure is remembered once the message is taken for a read of the device alone. Each further call can take
+        // it again, so the reads are counted no further than "one has happened".
         storage.AddVanished(objectId);
         Assert.True(SpinWait.SpinUntil(
             () =>
             {
                 Hydrate(msg);
-                return storage.CacheReadCalls == 1;
+                return storage.CacheReadCalls >= 1;
             },
             TimeSpan.FromSeconds(30)));
 
-        // Not on the device: nothing is started. A download started here would stay out and hold the message, so the
-        // read of the device that is asked for next would never come.
+        // Not on the device: nothing is started for the other message. A download started here would stay out and hold
+        // it, so the read of the device asked for next would never reach it.
         storage.Restore(objectId);
         storage.HoldDownloads();
         Hydrate(again);
-        storage.AddVanished(objectId);
-        Hydrate(again);
-        Assert.True(SpinWait.SpinUntil(() => storage.CacheReadCalls == 2, TimeSpan.FromSeconds(30)));
+        storage.AddCached(objectId);
+        TaskCompletionSource<(Guid, byte[], bool)> read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        hydrator.Hydrate(s_roomId, [again], allowNetworkDownload: true, (_, id, bytes, disk) => read.TrySetResult((id, bytes, disk)));
+        (_, _, bool fromDisk) = await WaitReadyAsync(read).ConfigureAwait(true);
+        Assert.True(fromDisk);
+        Assert.Equal(1, storage.DownloadCalls);
+    }
+
+    [Fact]
+    public void ALoadThatFailsWhileItsMessageIsAskedForAgain_IsNotRepeated()
+    {
+        FakeStorage storage = new() { DownloadFails = true };
+        ChatMessageItem msg = Message(Guid.CreateVersion7());
+        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
+        // The messages being loaded. Nothing outside the class says that a failed load has let go of its message.
+        ConcurrentDictionary<Guid, byte> loading = (ConcurrentDictionary<Guid, byte>)typeof(MessageMediaHydrator)
+            .GetField("_pending", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(hydrator)!;
+
+        Hydrate();
+        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+
+        // The first load ends between what the second call asks the storage and what it decides.
+        storage.OnNextCachedCheck = () =>
+        {
+            storage.ReleaseDownloads();
+            Assert.True(SpinWait.SpinUntil(() => loading.IsEmpty, TimeSpan.FromSeconds(30)));
+            // A download started from here on stays out, and so does its message.
+            storage.HoldDownloads();
+        };
+        Hydrate();
+
+        Assert.True(loading.IsEmpty);
         Assert.Equal(1, storage.DownloadCalls);
     }
 
@@ -299,7 +342,7 @@ public sealed class MessageMediaHydrationTests
             () =>
             {
                 Hydrate();
-                return storage.DownloadCalls == 2;
+                return storage.DownloadCalls >= 2;
             },
             TimeSpan.FromSeconds(30)));
     }

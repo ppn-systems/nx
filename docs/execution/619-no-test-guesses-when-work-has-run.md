@@ -1,11 +1,12 @@
 # 619 — tests: no test guesses when background work has run, and the gaps the last reviews named are closed
 
 - **Type:** test
-- **Scope:** tests only
+- **Scope:** tests, and one repair in the picture hydrator (finding 8, added by the coordinator)
 - **Depends on:** pull requests 787 and 798, both merged
 - **Declared paths:**
   - `tests/app/Nx.UI.Tests/**`
   - `tests/satellites/Nx.Connector.Zalo.Tests/**`
+  - `ui/Nx.UI.ViewModels/Workspace/Timeline/MessageMediaHydrator.cs` (finding 8 only)
 
 ## Findings
 
@@ -23,11 +24,19 @@ The first two were measured by the executor of 606 on Linux, with the thread poo
    - 797: `GroupParticipantsViewModel.ReadAgain`, the `!IsVisible` check: with `SetConversation(id, false)`, `ReadAgain` and `NoteSender` ask for nothing.
 5. **`Fixtures/PictureScene.cs`** (798) has the doc comment of `Recalled` above `Viewed`, which so carries two.
 
+Added by the coordinator while the work ran, from CI runs of other pull requests and of this one:
+
+6. **Tests that set `XDG_DATA_HOME` for the whole process and delete the folder run beside other tests**; `SidecarStorageHttpClientTransferTests.Upload_SlowButMoving_Succeeds` failed in CI for it.
+7. **`Timeline/PhoneRoom.OpenAsync` puts UI work on the pool thread that posts it**, so a picture load can change the shared-media lists while another thread walks them ("Collection was modified").
+8. **`MessageMediaHydrationTests.FailedDownload_IsNotRepeated` waits for an exact count that its own repeated calls can pass.** Behind it, `MessageMediaHydrator.Hydrate` reads the remembered failures before it takes the message, so a load that fails in between is repeated once.
+
 ## Decided
 
 - A test waits for the thing itself: a signal the double gives, a task it can await, a condition polled with a limit of 30 s. It does not sleep a fixed time and then judge. A longer limit alone is right only where the work really runs off the thread and is already awaited (the two decode tests).
 - "Nothing more happened" is asserted after something later in the same order has been seen to happen, not after a time window.
-- No production change. If a repair needs one, open a `blocked` issue that names the member and why.
+- No production change but the one of finding 8: the decision to download is taken after the message was taken, and the message is given back when nothing is started. Any other need is a `blocked` issue that names the member and why.
+- Finding 6: no test changes process-wide state while another runs. Finding 7: a phone room is opened and lives on one thread.
+- Finding 8: no test waits for an exact value of a counter that a repeated call can still raise.
 - Take the repair of `34c40c84` for finding 2 where it is sound and keep the test that `7dc22499` repaired as it is.
 - `RunAsync` passes a cancelled body on as cancelled.
 - A test that turns out to prove nothing is deleted or made to prove it, and the pull request names it.
@@ -38,6 +47,9 @@ The first two were measured by the executor of 606 on Linux, with the thread poo
 - [ ] With a temporary 200 ms thread hop before the read in `RoomMembersRefresh`, that class passes, and it still fails for: a changed gap, a changed quiet window, no trailing read, a read for a room that is not open.
 - [ ] A body that ends cancelled ends the test at once (a test of the fixture).
 - [ ] Each test of finding 4 fails when its production line is taken out.
+- [ ] With a temporary delay in the classes of finding 6, the transfer tests fail before and pass after.
+- [ ] With the window of finding 7 widened, the phone-room tests fail before and pass after.
+- [ ] A test fails with the old order of finding 8.
 - [ ] No test is skipped, disabled or weakened; the number of tests before and after is given and any difference explained.
 
 ## Constraints
