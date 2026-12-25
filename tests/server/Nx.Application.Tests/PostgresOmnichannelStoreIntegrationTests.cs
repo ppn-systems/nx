@@ -1111,6 +1111,222 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             SenderDisplayName = senderName,
         };
 
+    [Fact]
+    public async Task ContactPicture_IsAnnouncedAtCommit_WithItsOrganization_AndAnotherOrganizationTouchesNothing()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("announce-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("announce-b").ConfigureAwait(true);
+        Guid contact = await this.SeedContactAsync(organization, account, "user-1", "m1").ConfigureAwait(true);
+        Guid picture = await this.SeedPictureAsync(organization).ConfigureAwait(true);
+        Guid otherPicture = await this.SeedPictureAsync(otherOrganization).ConfigureAwait(true);
+        using ContactNotifications notifications = await ContactNotifications.ListenAsync(_adminDataSource!).ConfigureAwait(true);
+
+        Assert.False(await _stores!.ContactAvatars.SetContactAvatarAsync(otherOrganization, contact, otherPicture, "x").ConfigureAwait(true));
+        Assert.False(await _stores.ContactAvatars.SetContactProfileNameAsync(otherOrganization, contact, "Khác").ConfigureAwait(true));
+        Assert.True(await _stores.ContactAvatars.SetContactAvatarAsync(organization, contact, picture, "h1").ConfigureAwait(true));
+
+        Assert.Equal([$"{organization.Value}:{contact}"], await notifications.DrainAsync().ConfigureAwait(true));
+    }
+
+    // The queueing of the replaced picture runs after the update; its failure rolls the whole write back.
+    [Fact]
+    public async Task ContactPicture_OfARolledBackWrite_IsNotAnnounced()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("rollback-a").ConfigureAwait(true);
+        Guid contact = await this.SeedContactAsync(organization, account, "user-1", "m1").ConfigureAwait(true);
+        Guid first = await this.SeedPictureAsync(organization).ConfigureAwait(true);
+        Guid second = await this.SeedPictureAsync(organization).ConfigureAwait(true);
+        Assert.True(await _stores!.ContactAvatars.SetContactAvatarAsync(organization, contact, first, "h1").ConfigureAwait(true));
+        await this.ExecAsync(
+            """
+            CREATE FUNCTION test_refuse_purge() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
+            CREATE TRIGGER test_refuse_purge BEFORE UPDATE ON storage_object FOR EACH ROW EXECUTE FUNCTION test_refuse_purge();
+            """).ConfigureAwait(true);
+        using ContactNotifications notifications = await ContactNotifications.ListenAsync(_adminDataSource!).ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<PostgresException>(() => _stores.ContactAvatars.SetContactAvatarAsync(organization, contact, second, "h2")).ConfigureAwait(true);
+
+        Assert.Empty(await notifications.DrainAsync().ConfigureAwait(true));
+        Assert.Equal(first, await this.ScalarAsync<Guid>($"SELECT avatar_object_id FROM omni_contact WHERE organization_id = '{organization.Value}' AND id = '{contact}';").ConfigureAwait(true));
+    }
+
+    // A check queued before the erasure writes afterwards.
+    [Fact]
+    public async Task ErasedContact_GetsNeitherPictureNorNameBack_AndTheDownloadedPictureIsQueuedForDeletion()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("erased-a").ConfigureAwait(true);
+        Guid contact = await this.SeedContactAsync(organization, account, "user-1", "m1", isSelf: true).ConfigureAwait(true);
+        Guid picture = await this.SeedPictureAsync(organization).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_contact SET display_name = '', provider_display_name = '', erased_at = now() WHERE organization_id = '{organization.Value}' AND id = '{contact}';").ConfigureAwait(true);
+        using ContactNotifications notifications = await ContactNotifications.ListenAsync(_adminDataSource!).ConfigureAwait(true);
+
+        Assert.False(await _stores!.ContactAvatars.SetContactAvatarAsync(organization, contact, picture, "h1").ConfigureAwait(true));
+        Assert.False(await _stores.ContactAvatars.SetContactProfileNameAsync(organization, contact, "Tên Cũ").ConfigureAwait(true));
+
+        Assert.Empty(await notifications.DrainAsync().ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_contact WHERE organization_id = '{organization.Value}' AND id = '{contact}' AND avatar_object_id IS NULL AND display_name = '';").ConfigureAwait(true));
+        Assert.Equal((short)StorageObjectStatus.PendingDelete, await this.ScalarAsync<short>($"SELECT status FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{picture}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ProfileName_ReplacesAThreadId_AndIsAnnouncedOnce()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("name-a").ConfigureAwait(true);
+        Guid contact = await this.SeedContactAsync(organization, account, "user-1", "m1", isSelf: true).ConfigureAwait(true);
+        Assert.Equal("user-1", await this.ContactNameAsync(organization, contact).ConfigureAwait(true));
+        using ContactNotifications notifications = await ContactNotifications.ListenAsync(_adminDataSource!).ConfigureAwait(true);
+
+        Assert.True(await _stores!.ContactAvatars.SetContactProfileNameAsync(organization, contact, "Trần Thị B").ConfigureAwait(true));
+        // The name is no thread id any more, so a later profile answer leaves it.
+        Assert.False(await _stores.ContactAvatars.SetContactProfileNameAsync(organization, contact, "Tên Khác").ConfigureAwait(true));
+
+        Assert.Equal("Trần Thị B", await this.ContactNameAsync(organization, contact).ConfigureAwait(true));
+        Assert.Equal([$"{organization.Value}:{contact}"], await notifications.DrainAsync().ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ProfileName_NeverTouchesACustomersOrAnAgentsName_ButFillsAnEmptyOne()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("name-b").ConfigureAwait(true);
+        Guid customer = await this.SeedContactAsync(organization, account, "user-1", "m1").ConfigureAwait(true);
+        Guid overridden = await this.SeedContactAsync(organization, account, "user-2", "m2", isSelf: true).ConfigureAwait(true);
+        Guid empty = await this.SeedContactAsync(organization, account, "user-3", "m3", isSelf: true).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_contact SET display_name_override = 'Anh Ba', display_name = 'Anh Ba' WHERE organization_id = '{organization.Value}' AND id = '{overridden}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_contact SET display_name = '', provider_display_name = '' WHERE organization_id = '{organization.Value}' AND id = '{empty}';").ConfigureAwait(true);
+
+        Assert.False(await _stores!.ContactAvatars.SetContactProfileNameAsync(organization, customer, "Hồ Sơ").ConfigureAwait(true));
+        Assert.False(await _stores.ContactAvatars.SetContactProfileNameAsync(organization, overridden, "Hồ Sơ").ConfigureAwait(true));
+        Assert.True(await _stores.ContactAvatars.SetContactProfileNameAsync(organization, empty, "Hồ Sơ").ConfigureAwait(true));
+
+        Assert.Equal("Nguyễn Văn A", await this.ContactNameAsync(organization, customer).ConfigureAwait(true));
+        Assert.Equal("Anh Ba", await this.ContactNameAsync(organization, overridden).ConfigureAwait(true));
+        Assert.Equal("user-2", await this.ScalarAsync<string>($"SELECT provider_display_name FROM omni_contact WHERE organization_id = '{organization.Value}' AND id = '{overridden}';").ConfigureAwait(true));
+        Assert.Equal("Hồ Sơ", await this.ContactNameAsync(organization, empty).ConfigureAwait(true));
+    }
+
+    // The survivor of a merge can still be named after the thread id of an identity that moved to it.
+    [Fact]
+    public async Task ProfileName_OfAMergedContact_ReplacesTheThreadIdOfAnyIdentity_AndSkipsTheMergedAwayRow()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("name-c").ConfigureAwait(true);
+        Guid survivor = await this.SeedContactAsync(organization, account, "user-1", "m1", isSelf: true).ConfigureAwait(true);
+        Guid source = await this.SeedContactAsync(organization, account, "user-2", "m2", isSelf: true).ConfigureAwait(true);
+        await this.ExecAsync(
+            $"""
+            UPDATE omni_channel_identity SET contact_id = '{survivor}' WHERE organization_id = '{organization.Value}' AND contact_id = '{source}';
+            UPDATE omni_contact SET merged_into_id = '{survivor}' WHERE organization_id = '{organization.Value}' AND id = '{source}';
+            UPDATE omni_contact SET display_name = 'user-2', provider_display_name = 'user-2' WHERE organization_id = '{organization.Value}' AND id = '{survivor}';
+            """).ConfigureAwait(true);
+
+        await this.ExecAsync($"UPDATE omni_contact SET display_name = '', provider_display_name = '' WHERE organization_id = '{organization.Value}' AND id = '{source}';").ConfigureAwait(true);
+
+        Assert.False(await _stores!.ContactAvatars.SetContactProfileNameAsync(organization, source, "Hồ Sơ").ConfigureAwait(true));
+        Assert.True(await _stores.ContactAvatars.SetContactProfileNameAsync(organization, survivor, "Hồ Sơ").ConfigureAwait(true));
+
+        Assert.Equal("Hồ Sơ", await this.ContactNameAsync(organization, survivor).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ApplyInboundMessage_ReportsAChangedName_OnlyInAConversationThatExisted()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("changed-a").ConfigureAwait(true);
+        InboundMessageInput input = NewInbound(account, "thread-1", "user-1", "m1", "chào");
+
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, input).ConfigureAwait(true);
+        ApplyInboundResult same = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, input with { ProviderMessageId = "m2" }).ConfigureAwait(true);
+        ApplyInboundResult renamed = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, input with { ProviderMessageId = "m3", DisplayName = "Tên Mới" }).ConfigureAwait(true);
+        ApplyInboundResult group = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewGroupInbound(account, "g-1", "g1", "u1", "An", "a", 3)).ConfigureAwait(true);
+        ApplyInboundResult retitled = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewGroupInbound(account, "g-1", "g2", "u1", "An", "b", 3) with { DisplayName = "Nhóm kho" }).ConfigureAwait(true);
+
+        // A message that carries a phone already known must not take back the report of the new name.
+        InboundMessageInput withPhone = input with { Body = "gọi 0900 000 000" };
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, withPhone with { ProviderMessageId = "m4", DisplayName = "Tên Mới" }).ConfigureAwait(true);
+        ApplyInboundResult both = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, withPhone with { ProviderMessageId = "m5", DisplayName = "Tên Ba" }).ConfigureAwait(true);
+
+        Assert.Equal(
+            [false, false, true, false, true, true],
+            [first.ContactChanged, same.ContactChanged, renamed.ContactChanged, group.ContactChanged, retitled.ContactChanged, both.ContactChanged]);
+    }
+
+    // A contact can exist before its conversation does; the conversation's first message publishes the contact with it.
+    [Fact]
+    public async Task ApplyInboundMessage_FirstMessageOfAConversation_ReportsNoNameChange()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("changed-b").ConfigureAwait(true);
+        Guid contact = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_contact (organization_id, id, display_name, provider_display_name) VALUES ('{organization.Value}', '{contact}', 'Cũ', 'Cũ');
+            INSERT INTO omni_channel_identity (organization_id, id, contact_id, channel_account_id, provider_user_id, display_name)
+            VALUES ('{organization.Value}', '{Guid.CreateVersion7()}', '{contact}', '{account}', 'user-1', 'Cũ');
+            """).ConfigureAwait(true);
+
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "user-1", "user-1", "m1", "chào")).ConfigureAwait(true);
+
+        Assert.Equal("Nguyễn Văn A", await this.ContactNameAsync(organization, contact).ConfigureAwait(true));
+        Assert.False(first.ContactChanged);
+    }
+
+    private async Task<Guid> SeedContactAsync(OrganizationId organization, Guid account, string user, string messageId, bool isSelf = false)
+    {
+        InboundMessageInput input = NewInbound(account, user, user, messageId, "hi");
+        ApplyInboundResult applied = await _stores!.InboundMessages
+            .ApplyInboundMessageAsync(organization, isSelf ? input with { IsSelf = true, DisplayName = string.Empty } : input)
+            .ConfigureAwait(false);
+        return (await _stores.Conversations.GetConversationAsync(organization, applied.ConversationId).ConfigureAwait(false))!.ContactId;
+    }
+
+    private async Task<Guid> SeedPictureAsync(OrganizationId organization)
+    {
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        await _stores!.Media.InsertOmniMediaObjectAsync(organization, NewMedia(organization, id, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(false);
+        return id.Value;
+    }
+
+    private Task<string> ContactNameAsync(OrganizationId organization, Guid contact)
+        => this.ScalarAsync<string>($"SELECT display_name FROM omni_contact WHERE organization_id = '{organization.Value}' AND id = '{contact}';");
+
+    /// <summary>A second connection that hears <c>nx_omni_contact</c>.</summary>
+    private sealed class ContactNotifications : IDisposable
+    {
+        private readonly NpgsqlConnection _connection;
+        private readonly List<string> _payloads = [];
+
+        private ContactNotifications(NpgsqlConnection connection)
+        {
+            _connection = connection;
+            _connection.Notification += (_, e) => _payloads.Add(e.Payload);
+        }
+
+        public static async Task<ContactNotifications> ListenAsync(NpgsqlDataSource dataSource)
+        {
+            ContactNotifications notifications = new(await dataSource.OpenConnectionAsync().ConfigureAwait(false));
+            await notifications.ExecAsync("LISTEN nx_omni_contact;").ConfigureAwait(false);
+            return notifications;
+        }
+
+        // Everything committed before this call, in commit order: a marker sent now arrives last.
+        public async Task<IReadOnlyList<string>> DrainAsync()
+        {
+            await this.ExecAsync("SELECT pg_notify('nx_omni_contact', 'end');").ConfigureAwait(false);
+            using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
+            while (!_payloads.Contains("end"))
+            {
+                await _connection.WaitAsync(limit.Token).ConfigureAwait(false);
+            }
+
+            return [.. _payloads.TakeWhile(static p => p != "end")];
+        }
+
+        public void Dispose() => _connection.Dispose();
+
+        private async Task ExecAsync(string sql)
+        {
+            using NpgsqlCommand cmd = new(sql, _connection);
+            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+    }
+
     private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();

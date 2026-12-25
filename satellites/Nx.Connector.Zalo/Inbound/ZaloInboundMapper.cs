@@ -208,7 +208,8 @@ internal sealed class ZaloInboundMapper
             .ConfigureAwait(false);
         if (created)
         {
-            if (!isGroup && _avatars is not null && session is not null && !message.IsSelf && !string.IsNullOrEmpty(message.ThreadId))
+            // The account's own message counts too: it can start a conversation whose contact has only the thread id for a name.
+            if (!isGroup && _avatars is not null && session is not null && !string.IsNullOrEmpty(message.ThreadId))
             {
                 _ = _avatars.Enqueue(organizationId, channelAccountId, message.ThreadId, session);
             }

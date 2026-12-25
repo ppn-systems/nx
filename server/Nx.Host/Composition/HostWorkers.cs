@@ -127,6 +127,8 @@ internal sealed class HostWorkers : IDisposable
             notifiers.Conversations,
             notifiers.ChannelAccounts,
             omnichannelStores.Markers,
+            stores.InboxQuery,
+            notifiers.Contacts,
             loggerFactory.CreateLogger<OmnichannelEventRelay>());
         Task inboundTask = inboundWorker.RunAsync(ct);
         Task relayTask = eventRelay.RunAsync(ct);
