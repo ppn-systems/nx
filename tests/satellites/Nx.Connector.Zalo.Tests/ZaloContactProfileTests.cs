@@ -4,6 +4,8 @@
 #pragma warning disable CA2000 // Test doubles hand ownership of handlers and responses to the code under test.
 
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -213,6 +215,208 @@ public sealed class ZaloContactProfileTests
         {
             Assert.DoesNotContain(_logger.Lines, line => line.Contains(secret, StringComparison.Ordinal));
         }
+    }
+
+    [Theory]
+    [InlineData("host")]
+    [InlineData("large")]
+    [InlineData("type")]
+    public async Task ARefusedPicture_WaitsAWeek(string fault)
+    {
+        string url = fault == "host" ? "https://evil.example/c.jpg" : AvatarUrl;
+        this.ProfileIs(ProfileName, url);
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler().Route(
+            url,
+            () => MediaBytes.Ok(fault == "large" ? [.. MediaBytes.Png, .. new byte[2048]] : "<html></html>"u8.ToArray())));
+        Assert.StartsWith("failed", await refresher.ProcessAsync(this.Job(), default).ConfigureAwait(true), StringComparison.Ordinal);
+
+        _time.Advance(TimeSpan.FromDays(7) - TimeSpan.FromSeconds(1));
+        Assert.False(this.Enqueue(refresher));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(this.Enqueue(refresher));
+    }
+
+    [Theory]
+    [InlineData("download")]
+    [InlineData("bucket")]
+    public async Task APassingFailureOfThePicture_WaitsTenMinutes(string fault)
+    {
+        _blobs.Fail = fault == "bucket";
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler().Route(
+            AvatarUrl,
+            () => fault == "download" ? new HttpResponseMessage(HttpStatusCode.BadGateway) : MediaBytes.Ok(MediaBytes.Png)));
+        Assert.StartsWith("failed", await refresher.ProcessAsync(this.Job(), default).ConfigureAwait(true), StringComparison.Ordinal);
+
+        _time.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(1));
+        Assert.False(this.Enqueue(refresher));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(this.Enqueue(refresher));
+    }
+
+    [Fact]
+    public async Task ARefusedGroupPicture_ThatChanged_IsDueAtOnce()
+    {
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler());
+        _ = _avatars.GetContactAvatarStateAsync(_organization, _account, "group:g", Arg.Any<CancellationToken>())
+            .Returns(new ContactAvatarState(_contact, null));
+        ZaloAvatarRefresher.AvatarJob job = ZaloAvatarRefresher.AvatarJob.ForGroup(_organization, _account, "g", "https://evil.example/1.jpg");
+        Assert.Equal("failed (host refused)", await refresher.ProcessAsync(job, default).ConfigureAwait(true));
+
+        Assert.False(refresher.EnqueueGroup(_organization, _account, "g", "https://evil.example/1.jpg"));
+        Assert.True(refresher.EnqueueGroup(_organization, _account, "g", "https://evil.example/2.jpg"));
+    }
+
+    [Fact]
+    public async Task ProfileCallsOfOneAccount_AreTwoSecondsApart_AndAnotherAccountDoesNotWait()
+    {
+        Guid other = Guid.CreateVersion7();
+        List<string> called = this.RecordProfileCalls(out Func<string, Task> seen);
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler());
+        ZaloSession session = TestData.Session(TestData.Material());
+        using CancellationTokenSource stop = new();
+        Task worker = refresher.RunAsync(stop.Token);
+
+        Assert.True(refresher.Enqueue(_organization, _account, "first", session));
+        await seen("first").ConfigureAwait(true);
+        Assert.True(refresher.Enqueue(_organization, _account, "second", session));
+        // Queued after the paced one, and served while that one still waits.
+        Assert.True(refresher.Enqueue(_organization, other, "other", session));
+        await seen("other").ConfigureAwait(true);
+        Assert.Equal(["first", "other"], Snapshot(called));
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(2, Snapshot(called).Length);
+        Task second = seen("second");
+
+        // The waiting lane may register its delay after this thread gets here, so the clock moves until the call arrives.
+        for (int i = 0; i < 3000 && !second.IsCompleted; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(10, stop.Token).ConfigureAwait(true);
+        }
+
+        await second.ConfigureAwait(true);
+        await stop.CancelAsync().ConfigureAwait(true);
+        await worker.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ShutdownEndsAWaitForTheNextProfileCall()
+    {
+        List<string> called = this.RecordProfileCalls(out Func<string, Task> seen);
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler());
+        ZaloSession session = TestData.Session(TestData.Material());
+        using CancellationTokenSource stop = new();
+        Task worker = refresher.RunAsync(stop.Token);
+        Assert.True(refresher.Enqueue(_organization, _account, "first", session));
+        await seen("first").ConfigureAwait(true);
+        Assert.True(refresher.Enqueue(_organization, _account, "second", session));
+
+        await stop.CancelAsync().ConfigureAwait(true);
+        await worker.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(["first"], Snapshot(called));
+    }
+
+    [Fact]
+    public async Task ThreeProviderFailuresInARow_PauseTheAccountsProfileCallsForHalfAnHour()
+    {
+        _ = _avatars.GetContactAvatarStateAsync(default, default, default!, default).ReturnsForAnyArgs(new ContactAvatarState(_contact, null));
+        _ = _api.GetUserProfileAsync(default!, default!, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("refused"));
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler());
+        ZaloSession session = TestData.Session(TestData.Material());
+        async Task<string> CheckAsync(string user, Guid account)
+        {
+            _time.Advance(TimeSpan.FromSeconds(2));
+            return await refresher.ProcessAsync(ZaloAvatarRefresher.AvatarJob.ForContact(_organization, account, user, session), default).ConfigureAwait(true);
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.Equal("failed (provider)", await CheckAsync("u" + i, _account).ConfigureAwait(true));
+        }
+
+        Assert.Equal("paused", await CheckAsync("u3", _account).ConfigureAwait(true));
+        Assert.Equal("failed (provider)", await CheckAsync("u3", Guid.CreateVersion7()).ConfigureAwait(true));
+        _ = _api.ReceivedWithAnyArgs(4).GetUserProfileAsync(default!, default!, default);
+
+        // Nothing was stamped for the dropped check, so it runs as soon as the pause ends.
+        _time.Advance(TimeSpan.FromMinutes(30));
+        Assert.True(refresher.Enqueue(_organization, _account, "u3", session));
+        Assert.Equal("failed (provider)", await CheckAsync("u3", _account).ConfigureAwait(true));
+        Assert.Equal("failed (provider)", await CheckAsync("u4", _account).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ASuccessfulProfileCall_StartsTheCountOfFailuresAgain()
+    {
+        _ = _avatars.GetContactAvatarStateAsync(default, default, default!, default).ReturnsForAnyArgs(new ContactAvatarState(_contact, null));
+        _ = _api.GetUserProfileAsync(default!, default!, default).ReturnsForAnyArgs(
+            call => call.ArgAt<string>(1).StartsWith("ok", StringComparison.Ordinal)
+                ? Task.FromResult(new ZaloUserProfile("x", string.Empty, string.Empty))
+                : throw new InvalidOperationException("refused"));
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler());
+        ZaloSession session = TestData.Session(TestData.Material());
+
+        List<string> outcomes = [];
+        foreach (string user in (string[])["a", "b", "ok", "c", "d", "e", "f"])
+        {
+            _time.Advance(TimeSpan.FromSeconds(2));
+            outcomes.Add(await refresher.ProcessAsync(ZaloAvatarRefresher.AvatarJob.ForContact(_organization, _account, user, session), default).ConfigureAwait(true));
+        }
+
+        const string Failed = "failed (provider)";
+        Assert.Equal([Failed, Failed, "no_avatar", Failed, Failed, Failed, "paused"], outcomes);
+    }
+
+    [Fact]
+    public async Task ANulCharacter_IsRemovedFromTheProfileName()
+    {
+        this.ProfileIs("Tên\0 Bí Mật\0", string.Empty);
+
+        _ = await this.Refresher(new ScriptedHandler()).ProcessAsync(this.Job(), default).ConfigureAwait(true);
+
+        _ = await _avatars.Received(1).SetContactProfileNameAsync(_organization, _contact, ProfileName, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ANameWriteThatFails_DoesNotStopThePicture()
+    {
+        _ = _avatars.SetContactProfileNameAsync(default, default, default!, default).ThrowsAsyncForAnyArgs(new TimeoutException());
+        _ = _avatars.SetContactAvatarAsync(default, default, default, default!, default).ReturnsForAnyArgs(true);
+        ZaloAvatarRefresher refresher = this.Refresher(new ScriptedHandler().Route(AvatarUrl, () => MediaBytes.Ok(MediaBytes.Png)));
+
+        Assert.Equal("updated", await refresher.ProcessAsync(this.Job(), default).ConfigureAwait(true));
+    }
+
+    private static string[] Snapshot(List<string> calls)
+    {
+        lock (calls)
+        {
+            return [.. calls];
+        }
+    }
+
+    // The users asked for, in order, and a task for the call of one of them.
+    private List<string> RecordProfileCalls(out Func<string, Task> seen)
+    {
+        List<string> calls = [];
+        ConcurrentDictionary<string, TaskCompletionSource> signals = new(StringComparer.Ordinal);
+        TaskCompletionSource Signal(string user) => signals.GetOrAdd(user, static _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        seen = user => Signal(user).Task.WaitAsync(TimeSpan.FromSeconds(30));
+        _ = _avatars.GetContactAvatarStateAsync(default, default, default!, default).ReturnsForAnyArgs(new ContactAvatarState(_contact, null));
+        _ = _api.GetUserProfileAsync(default!, default!, default).ReturnsForAnyArgs(call =>
+        {
+            string user = call.ArgAt<string>(1);
+            lock (calls)
+            {
+                calls.Add(user);
+            }
+
+            _ = Signal(user).TrySetResult();
+            return Task.FromResult(new ZaloUserProfile(user, string.Empty, string.Empty));
+        });
+        return calls;
     }
 
     private void ContactExists(string? sourceHash)
