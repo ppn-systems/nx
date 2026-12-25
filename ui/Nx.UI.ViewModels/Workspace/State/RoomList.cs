@@ -738,6 +738,10 @@ internal sealed class RoomList : IRoomMuteStore
             : null;
     }
 
+    // Sent from the phone or another app: a preview names no sender for it.
+    private static bool IsFromNoMember(ChatMessageItem message)
+        => !message.IsMine && !message.IsFromCustomer && message.SenderId == Guid.Empty;
+
     // An internal room previews a pushed message as a loaded list does; a customer conversation keeps its own rules.
     private static ConversationRoomItem WithLastMessage(ConversationRoomItem room, ChatMessageItem last, LocalizationService loc)
     {
@@ -747,7 +751,7 @@ internal sealed class RoomList : IRoomMuteStore
             {
                 LastMessageSenderPrefix = last.IsInternalNote
                     ? loc.Get("PreviewInternalNotePrefix")
-                    : RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
+                    : IsFromNoMember(last) ? string.Empty : RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
                 LastMessagePreview = last.IsRecalled ? loc.Get("MessageRecalledShort") : MessageBodyDisplay.Resolve(last.Body, room.ExternalChannel, loc),
                 LastActivityAtUtc = last.CreatedAtUtc,
             };

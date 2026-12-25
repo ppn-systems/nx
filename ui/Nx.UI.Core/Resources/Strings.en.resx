@@ -2991,6 +2991,21 @@
   <data name="ClosedDataOfflineMessage" xml:space="preserve">
     <value>The server cannot be reached yet. The app keeps trying.</value>
   </data>
+  <data name="SenderPhoneOrOtherApp" xml:space="preserve">
+    <value>Sent from the phone or another app</value>
+  </data>
+  <data name="ChannelBodyImageNotFetched" xml:space="preserve">
+    <value>Image could not be loaded — see it on the phone</value>
+  </data>
+  <data name="ChannelBodyVideoNotFetched" xml:space="preserve">
+    <value>Video could not be loaded — see it on the phone</value>
+  </data>
+  <data name="ChannelBodyFileNotFetched" xml:space="preserve">
+    <value>File could not be loaded — see it on the phone</value>
+  </data>
+  <data name="ChannelBodyVoiceNotFetched" xml:space="preserve">
+    <value>Voice message could not be loaded — hear it on the phone</value>
+  </data>
   <data name="DangerClearTitle" xml:space="preserve">
     <value>Clear chat history?</value>
   </data>

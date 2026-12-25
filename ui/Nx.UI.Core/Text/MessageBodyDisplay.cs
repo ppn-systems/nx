@@ -30,6 +30,21 @@ public static class MessageBodyDisplay
     /// <summary>Mirror of the connector constant in <c>satellites/Nx.Connector.Zalo/Inbound/ZaloContentClassifier.cs</c>.</summary>
     public const string UnsupportedToken = "[unsupported]";
 
+    /// <summary>A picture the connector could not fetch: it stores the provider's message type in brackets.</summary>
+    public const string PhotoNotFetchedToken = "[chat.photo]";
+
+    /// <summary>As <see cref="PhotoNotFetchedToken"/>, for an animated picture.</summary>
+    public const string GifNotFetchedToken = "[chat.gif]";
+
+    /// <summary>As <see cref="PhotoNotFetchedToken"/>, for a video.</summary>
+    public const string VideoNotFetchedToken = "[chat.video.msg]";
+
+    /// <summary>As <see cref="PhotoNotFetchedToken"/>, for a file.</summary>
+    public const string FileNotFetchedToken = "[share.file]";
+
+    /// <summary>As <see cref="PhotoNotFetchedToken"/>, for a voice message.</summary>
+    public const string VoiceNotFetchedToken = "[chat.voice]";
+
     /// <summary>True only for an exact, whole-body token match inside an external-channel room.</summary>
     public static bool IsPlaceholder(string? body, ChannelKind? externalChannel)
         => externalChannel is not null && KeyOf(body) is not null;
@@ -58,6 +73,14 @@ public static class MessageBodyDisplay
             return "ChannelBodyCallAnswered";
         }
 
-        return string.Equals(body, UnsupportedToken, StringComparison.Ordinal) ? "ChannelBodyUnsupported" : null;
+        return body switch
+        {
+            UnsupportedToken => "ChannelBodyUnsupported",
+            PhotoNotFetchedToken or GifNotFetchedToken => "ChannelBodyImageNotFetched",
+            VideoNotFetchedToken => "ChannelBodyVideoNotFetched",
+            FileNotFetchedToken => "ChannelBodyFileNotFetched",
+            VoiceNotFetchedToken => "ChannelBodyVoiceNotFetched",
+            _ => null,
+        };
     }
 }

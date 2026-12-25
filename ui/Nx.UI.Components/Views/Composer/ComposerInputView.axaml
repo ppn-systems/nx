@@ -24,11 +24,18 @@
             <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
         </Style>
     </UserControl.Styles>
-    <Border Padding="12,6,12,8"
+    <Border x:Name="ComposerBar"
+            Padding="12,5,12,8"
+            BorderThickness="0,1,0,0"
             Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
         <Border.Styles>
             <Style Selector="Border">
                 <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+            </Style>
+            <!-- The bar shows where the keyboard is: the text box in it draws no frame. -->
+            <Style Selector="Border:focus-within">
+                <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
             </Style>
             <Style Selector="Border.note">
                 <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBackground}" />
@@ -85,6 +92,7 @@
             </StackPanel>
 
             <TextBox x:Name="ComposerInput"
+                     Classes="bare"
                      Grid.Column="1"
                      ClearSelectionOnLostFocus="False"
                      Text="{Binding MessageComposer.ComposerText, Mode=TwoWay}"
