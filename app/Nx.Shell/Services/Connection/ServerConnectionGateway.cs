@@ -183,7 +183,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
 
         ISocketSession? session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
         SessionLifecycle? lifecycle = null;
-        ILocalWorkspaceStore? localStore = null;
 
         try
         {
@@ -239,18 +238,17 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 IsOrganizationAdmin = principal.IsOrganizationAdmin,
             };
 
-            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, byHand: true, ct).ConfigureAwait(false);
+            string scopeKey = descriptor.ScopeKey;
             IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
                 descriptor,
                 session,
                 _loc,
                 _time,
-                localStore: localStore,
                 lifecycle: lifecycle,
-                mustChangePassword: result.MustChangePassword);
+                mustChangePassword: result.MustChangePassword,
+                openLocalData: (share, token) => this.OpenLocalStoreAsync(scopeKey, byHand: true, share, token));
             _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
             session = null;
-            localStore = null;
             lifecycle = null;
             return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, result.MustChangePassword);
         }
@@ -263,7 +261,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         {
             // Still ours here: no workspace opened, so a sign-in the server accepted must not be left behind.
             await this.DiscardSignInAsync(lifecycle).ConfigureAwait(false);
-            await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
+            await DisposeAllAsync(lifecycle, session).ConfigureAwait(false);
         }
     }
 
@@ -299,7 +297,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
 
         ISocketSession? session = null;
         SessionLifecycle? lifecycle = null;
-        ILocalWorkspaceStore? localStore = null;
         try
         {
             KnownHostRecord? pinned = await _knownHosts.GetAsync(entry.HostKey, ct).ConfigureAwait(false);
@@ -335,7 +332,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             };
 
             session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
-            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, byHand: false, ct).ConfigureAwait(false);
+            string scope = descriptor.ScopeKey;
             lifecycle = new SessionLifecycle(
                 new SocketSessionTransport(session),
                 _vault,
@@ -347,13 +344,12 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 session,
                 _loc,
                 _time,
-                localStore: localStore,
                 lifecycle: lifecycle,
-                mustChangePassword: entry.MustChangePassword);
+                mustChangePassword: entry.MustChangePassword,
+                openLocalData: (share, token) => this.OpenLocalStoreAsync(scope, byHand: false, share, token));
             bool isOnlySession = _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
             SessionLifecycle started = lifecycle;
             session = null;
-            localStore = null;
             lifecycle = null;
 
             // An account that already has a live session keeps it: a second one would resume with the same stored token.
@@ -374,7 +370,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         }
         finally
         {
-            await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
+            await DisposeAllAsync(lifecycle, session).ConfigureAwait(false);
         }
     }
 
@@ -426,7 +422,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             Build = ClientBuildInfo.Version,
         });
 
-    private static async ValueTask DisposeAllAsync(SessionLifecycle? lifecycle, ISocketSession? session, ILocalWorkspaceStore? localStore)
+    private static async ValueTask DisposeAllAsync(SessionLifecycle? lifecycle, ISocketSession? session)
     {
         if (lifecycle is not null)
         {
@@ -436,11 +432,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         if (session is not null)
         {
             await session.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (localStore is not null)
-        {
-            await localStore.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -466,12 +457,16 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         ];
     }
 
-    private async Task<ILocalWorkspaceStore> OpenLocalStoreAsync(string scopeKey, bool byHand, CancellationToken ct)
+    // Only ever with the server's value: without it the key file gives nothing and no new key is made.
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The store transfers to the session that opened it.")]
+    private async Task<OpenedLocalData> OpenLocalStoreAsync(string scopeKey, bool byHand, byte[] share, CancellationToken ct)
     {
         byte[]? key = null;
+        IDisposable? lease = null;
         try
         {
             FileScopeKeyStore? files = _scopeKeyStore as FileScopeKeyStore;
+            lease = files?.Unlock(scopeKey, share);
             if (byHand && files is not null)
             {
                 await files.SetAsideUnreadableAsync(scopeKey, ct).ConfigureAwait(false);
@@ -482,14 +477,20 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 key = await _scopeKeyStore.GetOrCreateDatabaseKeyAsync(scopeKey, ct).ConfigureAwait(false);
             }
 
-            return await SqliteLocalWorkspaceStore
+            SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore
                 .OpenAsync(scopeKey, files?.GetWorkspaceDatabasePath(scopeKey), databaseKey: key, ct: ct)
                 .ConfigureAwait(false);
+            return new OpenedLocalData(store, lease);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A corrupt or locked cache file must never block sign-in.
-            return new InMemoryLocalWorkspaceStore(scopeKey);
+            return new OpenedLocalData(new InMemoryLocalWorkspaceStore(scopeKey), lease);
+        }
+        catch
+        {
+            lease?.Dispose();
+            throw;
         }
         finally
         {

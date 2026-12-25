@@ -2976,4 +2976,16 @@
   <data name="ConversationListNoChannelAccount" xml:space="preserve">
     <value>Chưa kết nối tài khoản kênh nào. Quản trị viên kết nối trên trang quản trị.</value>
   </data>
+  <data name="ClosedDataConnectingTitle" xml:space="preserve">
+    <value>Đang kết nối…</value>
+  </data>
+  <data name="ClosedDataConnectingMessage" xml:space="preserve">
+    <value>Dữ liệu trên máy sẽ mở khi máy chủ trả lời.</value>
+  </data>
+  <data name="ClosedDataOfflineTitle" xml:space="preserve">
+    <value>Cần kết nối để mở dữ liệu</value>
+  </data>
+  <data name="ClosedDataOfflineMessage" xml:space="preserve">
+    <value>Chưa kết nối được với máy chủ. Ứng dụng sẽ tự thử lại.</value>
+  </data>
 </root>

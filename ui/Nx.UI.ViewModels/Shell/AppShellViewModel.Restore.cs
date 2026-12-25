@@ -172,7 +172,8 @@ public sealed partial class AppShellViewModel
     private bool IsAccountTaken(string scopeKey)
         => _disposed
             || _decidedByMember.Contains(scopeKey)
-            || _scopes.Contains(scopeKey);
+            || _scopes.Contains(scopeKey)
+            || _closed.ContainsKey(scopeKey);
 
     // Null for a session the member signed in, which takes the screen. A restored one takes it only while the member's action
     // count is still the returned one.
@@ -218,7 +219,8 @@ public sealed partial class AppShellViewModel
     // and the screen stays.
     private void PutAccountBehindSignIn()
     {
-        if (_disposed || !this.IsScreenSettled || this.ActiveWorkspace is not null || !this.IsShowingChooseServer || _privacyGate.IsHolding)
+        if (_disposed || !this.IsScreenSettled || this.ActiveWorkspace is not null || this.ClosedAccount is not null
+            || !this.IsShowingChooseServer || _privacyGate.IsHolding)
         {
             return;
         }
@@ -272,7 +274,7 @@ public sealed partial class AppShellViewModel
     private async Task ServeInPlaceOfSignedOutAsync()
     {
         while (!_disposed
-            && _scopes.Count == 0
+            && this.HasNoAccount
             && !_privacyGate.IsHolding
             && !this.PrivacyNotice.IsBlocking
             && _waitingForGate.Count > 0)
@@ -362,6 +364,14 @@ public sealed partial class AppShellViewModel
     // The member chose this account, on the rail or by following a notification.
     private bool SwitchToScope(string scopeKey)
     {
+        if (!_scopes.Contains(scopeKey) && _closed.TryGetValue(scopeKey, out HeldAccount? closed))
+        {
+            closed.AllowedAt = ++_memberActions;
+            this.Settings.RememberShownAccount(scopeKey);
+            this.ShowClosed(closed);
+            return true;
+        }
+
         if (!this.ActivateScopeIfKnown(scopeKey))
         {
             return false;

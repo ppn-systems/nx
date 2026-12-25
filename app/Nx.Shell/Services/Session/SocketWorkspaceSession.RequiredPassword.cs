@@ -51,6 +51,7 @@ public sealed partial class SocketWorkspaceSession
             this.StartAccountServices();
         }
 
+        this.PulseLocalData();
         this.PasswordChangeRequirementEnded?.Invoke();
     }
 }

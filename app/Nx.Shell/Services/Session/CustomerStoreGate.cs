@@ -17,9 +17,10 @@ namespace Nx.Shell.Services.Session;
 /// The local store as the session's collaborators see it. While customer conversations are withheld it gives none back
 /// and takes none in, so that an answer that was under way cannot put one back.
 /// </summary>
-internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scopeKey, TimeProvider time) : ILocalWorkspaceStore
+internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scopeKey, TimeProvider time, bool isClosedAtStart = false) : ILocalWorkspaceStore
 {
-    private readonly ILocalWorkspaceStore _inner = local ?? new InMemoryLocalWorkspaceStore(scopeKey, time);
+    private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private volatile ILocalWorkspaceStore _inner = local ?? new InMemoryLocalWorkspaceStore(scopeKey, time);
     private readonly ConcurrentDictionary<Guid, bool> _rooms = new();
     private volatile bool _withheld;
 
@@ -29,6 +30,19 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
     public Func<Guid, bool> IsTaken { get; set; } = static _ => false;
 
     public string ScopeKey => _inner.ScopeKey;
+
+    /// <summary>
+    /// Puts the store of the account in place of the empty one a session starts with while its data is closed. What that
+    /// one was given is dropped: no cursor of the real store moved for it.
+    /// </summary>
+    public void Open(ILocalWorkspaceStore store)
+    {
+        _inner = store;
+        _ = _opened.TrySetResult();
+    }
+
+    /// <summary>Ends the waiting for a store that will not come.</summary>
+    public void GiveUp() => _ = _opened.TrySetResult();
 
     public void Withhold(IEnumerable<Guid> roomIds)
     {
@@ -122,7 +136,16 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
 
     public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default) => _inner.LoadLabelsAsync(ct);
 
-    public Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default) => _inner.LoadMemberNamesAsync(ct);
+    // Asked once per session and kept: an empty answer from before the store is open would lose the stored names.
+    public async Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default)
+    {
+        if (isClosedAtStart)
+        {
+            await _opened.Task.WaitAsync(ct).ConfigureAwait(false);
+        }
+
+        return await _inner.LoadMemberNamesAsync(ct).ConfigureAwait(false);
+    }
 
     public Task SaveMemberNamesAsync(IReadOnlyList<MemberNameEntry> names, CancellationToken ct = default) => _inner.SaveMemberNamesAsync(names, ct);
 

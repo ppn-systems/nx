@@ -2976,4 +2976,16 @@
   <data name="ConversationListNoChannelAccount" xml:space="preserve">
     <value>No channel account is connected. An administrator connects one in the admin portal.</value>
   </data>
+  <data name="ClosedDataConnectingTitle" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
+  <data name="ClosedDataConnectingMessage" xml:space="preserve">
+    <value>The data on this device opens when the server answers.</value>
+  </data>
+  <data name="ClosedDataOfflineTitle" xml:space="preserve">
+    <value>A connection is needed to open your data</value>
+  </data>
+  <data name="ClosedDataOfflineMessage" xml:space="preserve">
+    <value>The server cannot be reached yet. The app keeps trying.</value>
+  </data>
 </root>

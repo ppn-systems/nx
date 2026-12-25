@@ -208,6 +208,24 @@ internal sealed class FakeSessionTransport : ISessionTransport
             : Task.FromResult(OpStatus.Ok);
     }
 
+    private readonly ConcurrentQueue<object> _keyShares = new();
+    private int _keyShareCalls;
+
+    public int KeyShareCalls => Volatile.Read(ref _keyShareCalls);
+
+    public void EnqueueKeyShare(KeyShareReply reply) => _keyShares.Enqueue(reply);
+
+    public void EnqueueKeyShareFailure() => _keyShares.Enqueue(new IOException("share"));
+
+    public Task<KeyShareReply> GetKeyShareAsync(CancellationToken ct = default)
+    {
+        this.Log.Enqueue("keyshare");
+        _ = Interlocked.Increment(ref _keyShareCalls);
+        return _keyShares.TryDequeue(out object? next)
+            ? next is KeyShareReply reply ? Task.FromResult(reply) : Task.FromException<KeyShareReply>((Exception)next)
+            : Task.FromResult(KeyShareReply.TryAgain);
+    }
+
     public IDisposable SubscribeRevoked(Action<SessionRevokeReason> callback)
     {
         lock (_revoked)

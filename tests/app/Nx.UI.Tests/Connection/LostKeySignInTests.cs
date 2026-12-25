@@ -29,6 +29,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.Trust;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Protection;
 using Xunit;
 
@@ -68,7 +69,8 @@ public sealed class LostKeySignInTests : IDisposable
         _ = _socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
         _ = _socket.DeviceSessions.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = _socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new IOException("down"));
+            .Returns(new SessionAuthOutcome(OpStatus.Ok, IdentityAuthFailure.None, "rotated", s_acme, s_member, Guid.CreateVersion7(), "Tôi", ["member"], [], false));
+        LocalDataKey.Answers(_socket.DeviceSessions);
         this.Answer(OpStatus.Ok);
     }
 
@@ -127,6 +129,7 @@ public sealed class LostKeySignInTests : IDisposable
         Assert.NotNull(restored);
         await using (restored.ConfigureAwait(true))
         {
+            await LocalDataKey.OpenAsync(restored).ConfigureAwait(true);
             Assert.Equal("bản nháp mới", (await restored.LoadDraftsAsync().ConfigureAwait(true))[s_room].Text);
         }
 
@@ -219,6 +222,7 @@ public sealed class LostKeySignInTests : IDisposable
             PasswordSignInOutcome first = await this.Gateway().SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw").ConfigureAwait(true);
             if (first.Succeeded)
             {
+                await LocalDataKey.OpenAsync(first.Session!).ConfigureAwait(true);
                 await first.Session!.DisposeAsync().ConfigureAwait(true);
                 break;
             }
@@ -253,6 +257,7 @@ public sealed class LostKeySignInTests : IDisposable
 
         IWorkspaceSession? restored = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
         Assert.NotNull(restored);
+        await LocalDataKey.OpenAsync(restored).ConfigureAwait(true);
         await restored.DisposeAsync().ConfigureAwait(true);
         Assert.Equal(damaged, await File.ReadAllBytesAsync(keyFile).ConfigureAwait(true));
 
@@ -267,6 +272,7 @@ public sealed class LostKeySignInTests : IDisposable
         Assert.NotNull(again);
         await using (again.ConfigureAwait(true))
         {
+            await LocalDataKey.OpenAsync(again).ConfigureAwait(true);
             Assert.Equal("còn đây", (await again.LoadDraftsAsync().ConfigureAwait(true))[s_room].Text);
         }
     }
@@ -355,6 +361,7 @@ public sealed class LostKeySignInTests : IDisposable
         PasswordSignInOutcome outcome = await this.Gateway().SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw").ConfigureAwait(true);
 
         Assert.True(outcome.Succeeded);
+        await LocalDataKey.OpenAsync(outcome.Session!).ConfigureAwait(true);
         await outcome.Session!.DisposeAsync().ConfigureAwait(true);
     }
 
@@ -440,6 +447,7 @@ public sealed class LostKeySignInTests : IDisposable
         Assert.Equal(bytes, await File.ReadAllBytesAsync(damaged + ".lost-key").ConfigureAwait(true));
         IWorkspaceSession? restored = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
         Assert.NotNull(restored);
+        await LocalDataKey.OpenAsync(restored).ConfigureAwait(true);
         await restored.DisposeAsync().ConfigureAwait(true);
     }
 
@@ -534,6 +542,7 @@ public sealed class LostKeySignInTests : IDisposable
         Assert.True(File.Exists(database + ".lost-key"));
         IWorkspaceSession? restored = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
         Assert.NotNull(restored);
+        await LocalDataKey.OpenAsync(restored).ConfigureAwait(true);
         await restored.DisposeAsync().ConfigureAwait(true);
     }
 
@@ -667,6 +676,7 @@ public sealed class LostKeySignInTests : IDisposable
         _ = await gateway.TrustAndPinHostAsync(Server()).ConfigureAwait(true);
         PasswordSignInOutcome outcome = await gateway.SignInWithPasswordAsync(Server(), organizationSlug, "me@example.test", "pw").ConfigureAwait(true);
         Assert.True(outcome.Succeeded);
+        await LocalDataKey.OpenAsync(outcome.Session!).ConfigureAwait(true);
         return outcome.Session!;
     }
 

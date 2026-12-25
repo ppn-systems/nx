@@ -18,6 +18,8 @@ namespace Nx.UI.ViewModels.Shell;
 internal sealed class WorkspaceScopeRegistry
 {
     private readonly Dictionary<string, WorkspaceScope> _scopes = new(StringComparer.Ordinal);
+    // Accounts whose data is closed: on the rail by the name of their organization, with no workspace and no count.
+    private readonly Dictionary<string, ServerAccountDescriptor> _closed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, object> _claims = new(StringComparer.Ordinal);
     private readonly IVideoPlaybackFactory? _videoPlayback;
     private readonly IPrivacyNoticeClientSource? _privacyClients;
@@ -126,6 +128,14 @@ internal sealed class WorkspaceScopeRegistry
         _scopes.Clear();
     }
 
+    /// <summary>Puts an account with closed data on the rail; it goes with the next rebuild after it is attached.</summary>
+    /// <param name="account">The account.</param>
+    public void SetClosed(ServerAccountDescriptor account) => _closed[account.ScopeKey] = account;
+
+    /// <summary>Takes a closed account off the rail at the next rebuild.</summary>
+    /// <param name="scopeKey">The scope key.</param>
+    public void RemoveClosed(string scopeKey) => _ = _closed.Remove(scopeKey);
+
     /// <summary>Marks the rail item of <paramref name="scopeKey"/> as the only selected one.</summary>
     /// <param name="scopeKey">The scope key.</param>
     public void Activate(string scopeKey)
@@ -140,7 +150,7 @@ internal sealed class WorkspaceScopeRegistry
     /// <param name="activeScopeKey">The scope key to mark selected.</param>
     public void RebuildServerRail(string activeScopeKey)
     {
-        List<ServerRailItemViewModel> items = new(_scopes.Count);
+        List<ServerRailItemViewModel> items = new(_scopes.Count + _closed.Count);
         foreach (KeyValuePair<string, WorkspaceScope> kvp in _scopes)
         {
             ServerAccountDescriptor account = kvp.Value.Workspace.Account;
@@ -154,6 +164,18 @@ internal sealed class WorkspaceScopeRegistry
                 Workspace = kvp.Value.Workspace,
                 IsSelected = string.Equals(kvp.Key, activeScopeKey, StringComparison.Ordinal),
                 BadgeCount = kvp.Value.Workspace.ConversationList.ScopePriorityBadgeCount,
+            });
+        }
+
+        foreach (ServerAccountDescriptor account in _closed.Values.Where(account => !_scopes.ContainsKey(account.ScopeKey)))
+        {
+            items.Add(new ServerRailItemViewModel(
+                account.ScopeKey,
+                VietnameseTextFolder.ExtractInitials(account.OrganizationName),
+                account.OrganizationName,
+                _onSelect)
+            {
+                IsSelected = string.Equals(account.ScopeKey, activeScopeKey, StringComparison.Ordinal),
             });
         }
 

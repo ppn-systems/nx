@@ -101,6 +101,12 @@ public sealed partial class AppShellViewModel
             }
 
             WorkspaceScope[] attached = [.. _scopes.Scopes.Where(scope => scope.Workspace.Account.OrganizationId == pending.Target.OrganizationId)];
+            // A closed account of the organization is waited for; restoring it again would not open it sooner.
+            if (attached.Length == 0 && _closed.Values.Any(account => account.Account.OrganizationId == pending.Target.OrganizationId))
+            {
+                return;
+            }
+
             if (attached.Length == 0)
             {
                 await this.RestoreForPushTargetAsync(pending).ConfigureAwait(true);

@@ -19,6 +19,8 @@ namespace Nx.UI.Storage.LocalStore;
 /// A key is created only when the file does not exist; an existing file that cannot be read or decoded throws
 /// <see cref="ScopeKeyUnavailableException"/> and is never replaced. Concurrent creators are serialized by an OS-level
 /// exclusive lock on <c>db.key.lock</c> (held only while creating), so two creators can never both publish a key.
+/// The key is sealed with the value the server keeps for the member (<see cref="LocalDataKeySeal"/>) before it is wrapped:
+/// without that value, held in memory between <see cref="Unlock"/> and the end of its lease, no key is given out.
 /// </summary>
 public sealed partial class FileScopeKeyStore : IScopeKeyStore
 {
@@ -36,6 +38,8 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
     private readonly Func<CancellationToken, Task> _afterLockAcquired;
     private readonly Func<byte[], bool>? _isCurrentFormat;
     private readonly ConcurrentDictionary<string, byte> _rewrapChecked = new();
+    private readonly Dictionary<string, HeldShare> _shares = new(StringComparer.Ordinal);
+    private readonly Lock _sharesLock = new();
 
     /// <summary>Initializes a new <see cref="FileScopeKeyStore"/>.</summary>
     /// <param name="root">Scopes root directory; defaults to <see cref="ClientStoragePaths.ScopesDirectory"/>.</param>
@@ -58,6 +62,34 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         _root = root ?? ClientStoragePaths.ScopesDirectory;
         _protect = protect;
         _unprotect = unprotect;
+    }
+
+    /// <summary>
+    /// Takes the server's value for <paramref name="scopeKey"/> into memory, so that its key can be read or made until the
+    /// returned lease is disposed. The value is copied, and the copy is zeroed with the last lease of the scope.
+    /// </summary>
+    /// <param name="scopeKey">The scope.</param>
+    /// <param name="share">The server's value; the caller still owns and zeroes its own copy.</param>
+    /// <returns>The lease.</returns>
+    public IDisposable Unlock(string scopeKey, ReadOnlySpan<byte> share)
+    {
+        _ = this.KeyPath(scopeKey);
+        if (share.Length != LocalDataKeySeal.ShareLength)
+        {
+            throw new ArgumentException("The server's value has an unexpected length.", nameof(share));
+        }
+
+        lock (_sharesLock)
+        {
+            if (!_shares.TryGetValue(scopeKey, out HeldShare? held))
+            {
+                _shares[scopeKey] = held = new HeldShare();
+            }
+
+            share.CopyTo(held.Value);
+            held.Leases++;
+            return new ShareLease(this, scopeKey);
+        }
     }
 
     /// <summary>The database file of <paramref name="scopeKey"/>, beside its key.</summary>
@@ -105,7 +137,8 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         if (!File.Exists(path))
         {
             // An undo that could not put the key back: what it opened follows it.
-            if (File.Exists(path + SetAsideMoves.Suffix) && File.Exists(database))
+            if (File.Exists(path + SetAsideMoves.Suffix)
+                && (File.Exists(database) || File.Exists(database + LocalStoreRecovery.ReplacementSuffix)))
             {
                 this.MoveData(scopeKey, moves);
             }
@@ -119,10 +152,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
             Exception failure;
             try
             {
-                byte[] key = _unprotect is null ? (byte[])stored.Clone() : _unprotect(stored);
-                int length = key.Length;
-                CryptographicOperations.ZeroMemory(key);
-                if (length == KeyLength)
+                if (this.CanStillOpen(scopeKey, stored))
                 {
                     return;
                 }
@@ -160,7 +190,77 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         moves.Move(Path.Combine(root, "media", scopeKey));
         moves.Move(database + "-wal");
         moves.Move(database + "-shm");
+
+        // Before the database: a replacement left alone beside no database would take its place at the next open.
+        moves.Move(database + LocalStoreRecovery.ReplacementSuffix);
+        moves.Move(database + LocalStoreRecovery.MarkerSuffix);
         moves.Move(database);
+    }
+
+    // Whether the stored bytes are still a key. A sealed key cannot be judged without the server's value, and stays.
+    private bool CanStillOpen(string scopeKey, byte[] stored)
+    {
+        byte[] payload = this.Unwrap(stored);
+        byte[]? share = null;
+        byte[]? key = null;
+        try
+        {
+            if (payload.Length == KeyLength)
+            {
+                return true;
+            }
+
+            if (!LocalDataKeySeal.IsSealed(payload))
+            {
+                return false;
+            }
+
+            share = this.CopyShare(scopeKey);
+            if (share is null)
+            {
+                return true;
+            }
+
+            key = LocalDataKeySeal.Open(payload, share, scopeKey);
+            return true;
+        }
+        finally
+        {
+            Zero(payload, share, key);
+        }
+    }
+
+    private byte[] Unwrap(byte[] stored) => _unprotect is null ? (byte[])stored.Clone() : _unprotect(stored);
+
+    private byte[]? CopyShare(string scopeKey)
+    {
+        lock (_sharesLock)
+        {
+            return _shares.TryGetValue(scopeKey, out HeldShare? held) ? (byte[])held.Value.Clone() : null;
+        }
+    }
+
+    private void Release(string scopeKey)
+    {
+        lock (_sharesLock)
+        {
+            if (_shares.TryGetValue(scopeKey, out HeldShare? held) && --held.Leases == 0)
+            {
+                CryptographicOperations.ZeroMemory(held.Value);
+                _ = _shares.Remove(scopeKey);
+            }
+        }
+    }
+
+    private static void Zero(params byte[]?[] buffers)
+    {
+        foreach (byte[]? buffer in buffers)
+        {
+            if (buffer is not null)
+            {
+                CryptographicOperations.ZeroMemory(buffer);
+            }
+        }
     }
 
     /// <summary>
@@ -204,41 +304,51 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
     public async Task<byte[]> GetOrCreateDatabaseKeyAsync(string scopeKey, CancellationToken ct = default)
     {
         string path = this.KeyPath(scopeKey);
-
-        // A lost creation race re-reads the winner's key; a handful of rounds is far more than ever needed.
-        for (int round = 0; round < 4; round++)
+        byte[] share = this.CopyShare(scopeKey)
+            ?? throw new ScopeKeyUnavailableException("The server's value for this account is not here; no key was read or made.", null, isPermanent: false);
+        try
         {
-            byte[]? existing = await this.ReadExistingAsync(path, ct).ConfigureAwait(false);
-            if (existing is not null)
+            // A lost creation race re-reads the winner's key; a handful of rounds is far more than ever needed.
+            for (int round = 0; round < 4; round++)
             {
-                await this.RewrapOnFirstUseAsync(scopeKey, ct).ConfigureAwait(false);
-                return existing;
+                byte[]? existing = await this.ReadExistingAsync(path, scopeKey, share, ct).ConfigureAwait(false);
+                if (existing is not null)
+                {
+                    await this.RewrapOnFirstUseAsync(scopeKey, ct).ConfigureAwait(false);
+                    return existing;
+                }
+
+                await _afterAbsentCheck(ct).ConfigureAwait(false);
+                byte[]? created = await this.TryCreateAsync(path, scopeKey, share, ct).ConfigureAwait(false);
+                if (created is not null)
+                {
+                    return created;
+                }
             }
 
-            await _afterAbsentCheck(ct).ConfigureAwait(false);
-            byte[]? created = await this.TryCreateAsync(path, ct).ConfigureAwait(false);
-            if (created is not null)
-            {
-                return created;
-            }
+            throw new ScopeKeyUnavailableException("The database key file changed repeatedly while it was being created.", null, isPermanent: false);
         }
-
-        throw new ScopeKeyUnavailableException("The database key file changed repeatedly while it was being created.", null, isPermanent: false);
+        finally
+        {
+            CryptographicOperations.ZeroMemory(share);
+        }
     }
 
     /// <summary>
-    /// Rewrites the key file of <paramref name="scopeKey"/> in the current format when it is in an older or weaker one. The key value never
-    /// changes, so an existing database and media cache stay readable. A file that cannot be decoded is never touched (permanent failure),
-    /// and the rewritten bytes are read back and compared before they replace the file, which is the only overwrite in this class.
+    /// Rewrites the key file of <paramref name="scopeKey"/> in the current form when it is in an older or weaker one, and
+    /// removes every other copy of it: a key that is not sealed yet only while the server's value is here. The key value
+    /// never changes, so an existing database and media cache stay readable. A file that cannot be decoded is never touched
+    /// (permanent failure), and the rewritten bytes are read back and compared before they replace the file, which is the
+    /// only overwrite in this class.
     /// </summary>
     /// <param name="scopeKey">The scope whose key file to upgrade.</param>
     /// <param name="ct">Cancellation.</param>
-    /// <returns><see langword="true"/> when the file was rewritten; <see langword="false"/> when it is absent, already current, or no format check was configured.</returns>
+    /// <returns><see langword="true"/> when the file was rewritten.</returns>
     /// <exception cref="ScopeKeyUnavailableException">The key file cannot be decoded or read; nothing was changed.</exception>
     public async Task<bool> RewrapAsync(string scopeKey, CancellationToken ct = default)
     {
         string path = this.KeyPath(scopeKey);
-        if (_isCurrentFormat is null || !File.Exists(path))
+        if (!File.Exists(path))
         {
             return false;
         }
@@ -248,16 +358,19 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         {
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             byte[]? stored = null;
-            byte[]? key = null;
+            byte[]? payload = null;
+            byte[]? share = null;
+            byte[]? sealedKey = null;
             byte[]? wrapped = null;
             byte[]? readBack = null;
             byte[]? verified = null;
+            byte[]? opened = null;
             try
             {
                 try
                 {
                     stored = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
-                    key = _unprotect is null ? (byte[])stored.Clone() : _unprotect(stored);
+                    payload = this.Unwrap(stored);
                 }
                 catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
                 {
@@ -272,61 +385,70 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                     throw new ScopeKeyUnavailableException("The database key file could not be read (" + ex.GetType().Name + "); it was left untouched.", ex, isPermanent: false);
                 }
 
-                if (key.Length != KeyLength)
+                bool isSealed = LocalDataKeySeal.IsSealed(payload);
+                if (!isSealed && payload.Length != KeyLength)
                 {
                     throw new ScopeKeyUnavailableException("The database key file has an unexpected length; it was left untouched.", null, isPermanent: true);
                 }
 
-                if (_isCurrentFormat(stored))
+                share = this.CopyShare(scopeKey);
+                bool isCurrentWrap = _isCurrentFormat is null || _isCurrentFormat(stored);
+                if (isCurrentWrap && (isSealed || share is null))
                 {
+                    this.DeleteOtherCopies(path, isSealed);
                     return false;
                 }
 
-                wrapped = _protect is null ? (byte[])key.Clone() : _protect((byte[])key.Clone());
-                FileStreamOptions options = new() { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-                if (!OperatingSystem.IsWindows())
-                {
-                    options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                }
-
-                FileStream stream = new(temp, options);
-                await using (stream.ConfigureAwait(false))
-                {
-                    await stream.WriteAsync(wrapped, ct).ConfigureAwait(false);
-#pragma warning disable CA1849 // FileStream.FlushAsync cannot request an fsync; only Flush(bool) can.
-                    stream.Flush(flushToDisk: true);
-#pragma warning restore CA1849
-                }
+                // Without the server's value the data key can only move to the current wrap as it is.
+                sealedKey = isSealed || share is null ? (byte[])payload.Clone() : LocalDataKeySeal.Seal(payload, share, scopeKey);
+                wrapped = _protect is null ? (byte[])sealedKey.Clone() : _protect((byte[])sealedKey.Clone());
+                await WriteNewFileAsync(temp, wrapped, ct).ConfigureAwait(false);
 
                 readBack = await File.ReadAllBytesAsync(temp, ct).ConfigureAwait(false);
-                verified = _unprotect is null ? (byte[])readBack.Clone() : _unprotect(readBack);
-                if (!CryptographicOperations.FixedTimeEquals(verified, key))
+                verified = this.Unwrap(readBack);
+                bool isSame = CryptographicOperations.FixedTimeEquals(verified, sealedKey);
+                if (isSame && !isSealed && share is not null)
+                {
+                    opened = LocalDataKeySeal.Open(verified, share, scopeKey);
+                    isSame = CryptographicOperations.FixedTimeEquals(opened, payload);
+                }
+
+                if (!isSame)
                 {
                     throw new ScopeKeyUnavailableException("The rewrapped database key did not read back identically; the existing file was left untouched.", null, isPermanent: false);
                 }
 
                 File.Move(temp, path, overwrite: true);
+                this.DeleteOtherCopies(path, LocalDataKeySeal.IsSealed(sealedKey));
                 return true;
             }
             finally
             {
-                foreach (byte[]? buffer in new[] { stored, key, wrapped, readBack, verified })
-                {
-                    if (buffer is not null)
-                    {
-                        CryptographicOperations.ZeroMemory(buffer);
-                    }
-                }
-
+                Zero(stored, payload, share, sealedKey, wrapped, readBack, verified, opened);
                 TryDelete(temp);
             }
         }
     }
 
-    /// <summary>Upgrades the format of an existing key once per scope and process. A failure is left for the next start; the key itself was already read.</summary>
+    // What a rewrite cut short, or an earlier build, left beside a sealed key: it could open the data without the server.
+    private void DeleteOtherCopies(string path, bool isSealed)
+    {
+        if (!isSealed)
+        {
+            return;
+        }
+
+        TryDelete(path + ".bak");
+        foreach (string leftover in Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".*.tmp"))
+        {
+            TryDelete(leftover);
+        }
+    }
+
+    /// <summary>Upgrades the form of an existing key once per scope and process. A failure is left for the next open; the key itself was already read.</summary>
     private async Task RewrapOnFirstUseAsync(string scopeKey, CancellationToken ct)
     {
-        if (_isCurrentFormat is null || !_rewrapChecked.TryAdd(scopeKey, 0))
+        if (_rewrapChecked.ContainsKey(scopeKey))
         {
             return;
         }
@@ -334,30 +456,28 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         try
         {
             _ = await this.RewrapAsync(scopeKey, ct).ConfigureAwait(false);
+            _ = _rewrapChecked.TryAdd(scopeKey, 0);
         }
-        catch (ScopeKeyUnavailableException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            // The caller already holds a usable key; the upgrade is retried at the next process start.
+            // The caller already holds a usable key; the upgrade is retried.
         }
     }
 
     /// <summary>Returns the key, <see langword="null"/> when the file does not exist, or throws <see cref="ScopeKeyUnavailableException"/>. Never creates or modifies a file.</summary>
-    private async Task<byte[]?> ReadExistingAsync(string path, CancellationToken ct)
+    private async Task<byte[]?> ReadExistingAsync(string path, string scopeKey, byte[] share, CancellationToken ct)
     {
         for (int attempt = 1; ; attempt++)
         {
             byte[]? stored = null;
+            byte[]? payload = null;
             try
             {
                 stored = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
-                byte[] key = _unprotect is null ? (byte[])stored.Clone() : _unprotect(stored);
-                if (key.Length == KeyLength)
-                {
-                    return key;
-                }
+                payload = this.Unwrap(stored);
 
-                CryptographicOperations.ZeroMemory(key);
-                throw new ScopeKeyUnavailableException("The database key file has an unexpected length; it was left untouched.", null, isPermanent: true);
+                // A key from an earlier build is not sealed yet; it is rewritten once it has been read.
+                return payload.Length == KeyLength ? (byte[])payload.Clone() : LocalDataKeySeal.Open(payload, share, scopeKey);
             }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
@@ -379,18 +499,33 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
             }
             finally
             {
-                if (stored is not null)
-                {
-                    CryptographicOperations.ZeroMemory(stored);
-                }
+                Zero(stored, payload);
             }
 
             await _retryDelay(attempt == 1 ? s_firstRetryDelay : s_secondRetryDelay, ct).ConfigureAwait(false);
         }
     }
 
+    private static async Task WriteNewFileAsync(string path, byte[] bytes, CancellationToken ct)
+    {
+        FileStreamOptions options = new() { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        FileStream stream = new(path, options);
+        await using (stream.ConfigureAwait(false))
+        {
+            await stream.WriteAsync(bytes, ct).ConfigureAwait(false);
+#pragma warning disable CA1849 // FileStream.FlushAsync cannot request an fsync; only Flush(bool) can.
+            stream.Flush(flushToDisk: true);
+#pragma warning restore CA1849
+        }
+    }
+
     /// <summary>Creates the key file if it still does not exist. Returns <see langword="null"/> when another writer created it first.</summary>
-    private async Task<byte[]?> TryCreateAsync(string path, CancellationToken ct)
+    private async Task<byte[]?> TryCreateAsync(string path, string scopeKey, byte[] share, CancellationToken ct)
     {
         string? directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
@@ -403,12 +538,14 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         }
 
         byte[] fresh = RandomNumberGenerator.GetBytes(KeyLength);
+        byte[]? sealedKey = null;
         byte[]? toWrite = null;
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             // Protect first: a throwing protect hook must create neither the lock nor a temp file.
-            toWrite = _protect is null ? (byte[])fresh.Clone() : _protect((byte[])fresh.Clone());
+            sealedKey = LocalDataKeySeal.Seal(fresh, share, scopeKey);
+            toWrite = _protect is null ? (byte[])sealedKey.Clone() : _protect((byte[])sealedKey.Clone());
 
             FileStream creationLock = await this.AcquireCreationLockAsync(path + ".lock", ct).ConfigureAwait(false);
             await using (creationLock.ConfigureAwait(false))
@@ -416,32 +553,14 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
                 await _afterLockAcquired(ct).ConfigureAwait(false);
 
                 // A peer that held the lock before us may have published the key already.
-                byte[]? winner = await this.ReadExistingAsync(path, ct).ConfigureAwait(false);
+                byte[]? winner = await this.ReadExistingAsync(path, scopeKey, share, ct).ConfigureAwait(false);
                 if (winner is not null)
                 {
                     CryptographicOperations.ZeroMemory(fresh);
                     return winner;
                 }
 
-                FileStreamOptions options = new()
-                {
-                    Mode = FileMode.CreateNew,
-                    Access = FileAccess.Write,
-                };
-                if (!OperatingSystem.IsWindows())
-                {
-                    options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                }
-
-                FileStream stream = new(temp, options);
-                await using (stream.ConfigureAwait(false))
-                {
-                    await stream.WriteAsync(toWrite, ct).ConfigureAwait(false);
-#pragma warning disable CA1849 // FileStream.FlushAsync cannot request an fsync; only Flush(bool) can.
-                    stream.Flush(flushToDisk: true);
-#pragma warning restore CA1849
-                }
-
+                await WriteNewFileAsync(temp, toWrite, ct).ConfigureAwait(false);
                 try
                 {
                     File.Move(temp, path, overwrite: false);
@@ -463,11 +582,7 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         }
         finally
         {
-            if (toWrite is not null)
-            {
-                CryptographicOperations.ZeroMemory(toWrite);
-            }
-
+            Zero(sealedKey, toWrite);
             TryDelete(temp);
         }
     }
@@ -517,6 +632,26 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Best effort; the file name is unique so a leftover is never reused.
+        }
+    }
+
+    private sealed class HeldShare
+    {
+        public byte[] Value { get; } = new byte[LocalDataKeySeal.ShareLength];
+
+        public int Leases { get; set; }
+    }
+
+    private sealed class ShareLease(FileScopeKeyStore store, string scopeKey) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                store.Release(scopeKey);
+            }
         }
     }
 

@@ -2,6 +2,8 @@
 
     <PropertyGroup>
         <NeutralResourcesLanguage>vi-VN</NeutralResourcesLanguage>
+        <!-- For the source-generated P/Invoke of SuspendAwareClock. -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <ItemGroup>

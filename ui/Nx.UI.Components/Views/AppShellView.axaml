@@ -16,7 +16,8 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid>
-        <views:WorkspaceView IsVisible="{Binding !IsShowingChooseServer}" />
+        <views:WorkspaceView IsVisible="{Binding IsShowingWorkspace}" />
+        <views:ClosedAccountView IsVisible="{Binding IsShowingClosedData}" />
         <views:ChooseServerView DataContext="{Binding ChooseServer}"
                                 IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsShowingChooseServer}" />
         <views:SettingsModalView DataContext="{Binding Settings}"

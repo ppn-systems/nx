@@ -67,7 +67,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IPrivacyAckStore? privacyAckStore = null,
         IPrivacyNoticeClientSource? privacyNoticeClients = null,
         int privacyNoticeVersion = PrivacyNoticeContent.CurrentVersion,
-        IDesktopNotifier? desktopNotifier = null)
+        IDesktopNotifier? desktopNotifier = null,
+        Func<TimeSpan>? sinceBoot = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
@@ -84,6 +85,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _gateway = connectionGateway;
         _loc = localization;
         _time = time ?? TimeProvider.System;
+        _sinceBoot = sinceBoot ?? SuspendAwareClock.SinceBoot;
         _screenshotFactory = new ScreenshotAttachmentFactory(_loc);
         _filePickerService = filePickerService;
         _screenCaptureService = screenCaptureService;
@@ -241,6 +243,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>True when showing the Choose-Server onboarding screen.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsShowingClosedData))]
+    [NotifyPropertyChangedFor(nameof(IsShowingWorkspace))]
     public partial bool IsShowingChooseServer { get; set; } = true;
 
     /// <summary>True when the workspace is locked manually or due to idle timeout.</summary>
@@ -336,6 +340,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         Justification = "The registry owns the scope and disposes it on replacement, removal and shell disposal.")]
     private async Task AttachAsync(IWorkspaceSession session, int? allowedAt)
     {
+        if (session is ILocalDataWorkspaceSession { IsLocalDataOpen: false })
+        {
+            await this.HoldClosedAsync(session, allowedAt).ConfigureAwait(true);
+            return;
+        }
+
         string scopeKey = session.Account.ScopeKey;
         bool isRestoredForPushTarget = ReferenceEquals(session, _restoredForPushTarget);
         if (isRestoredForPushTarget)
@@ -374,6 +384,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         workspace.Navigation.IsInView = false;
         workspace.OrganizationProfileApplied += this.OnOrganizationProfileApplied;
         WorkspaceScope scope = new(workspace, _dispatcher, this.OnSessionEnded, this.OnSessionReconnected);
+        if (session is ILocalDataWorkspaceSession)
+        {
+            scope.LastAlive = this.MarkNow();
+            this.StartWatch();
+        }
+
         _scopes.Set(scope);
         scope.Watch();
 
@@ -409,20 +425,29 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _scopes.RebuildServerRail(scopeKey);
 
         // Told once, after the lock is decided.
+        bool isByItself;
         using (this.HoldInView())
         {
             this.ActiveWorkspace = workspace;
             this.UpdateSettingsAccountSummary(workspace);
+            this.ClosedAccount = null;
             this.IsShowingChooseServer = false;
-            this.IsWorkspaceLocked = this.IsWorkspaceLocked && isRestoredForPushTarget;
-            if (isRestoredForPushTarget)
+
+            // An account that came back by itself is no sign of a member: the lock stays and the idle time counts.
+            isByItself = isRestoredForPushTarget || (allowedAt is not null && session is ILocalDataWorkspaceSession);
+            this.IsWorkspaceLocked = this.IsWorkspaceLocked && isByItself;
+            if (isByItself)
             {
-                // No member signed in here, so the idle time still counts: evaluated before the activity is recorded.
+                // Evaluated before the activity is recorded.
                 _ = this.EvaluateIdleLock();
             }
         }
 
-        _idleLockMonitor.RecordActivity();
+        if (!isByItself || session is not ILocalDataWorkspaceSession)
+        {
+            _idleLockMonitor.RecordActivity();
+        }
+
         this.ChooseServer.CanCancel = _scopes.Count > 0;
         _endedSessions.Forget(scopeKey);
         this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, SignInSlug(session.Account), session.Account.Email);
@@ -523,6 +548,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Tells every workspace whether the app is in front; until a head says otherwise it is.</summary>
     public void SetAppInFront(bool isInFront)
     {
+        // First: a sleep or a long time in the background must close the data before anything of it is shown.
+        if (isInFront)
+        {
+            this.CheckLocalData();
+        }
+
         // Before any workspace is told it is in view: a return after the idle time shows the lock, not the room.
         if (isInFront)
         {
@@ -580,7 +611,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [RelayCommand]
     private void ShowAddServer()
     {
-        this.ChooseServer.CanCancel = _scopes.Count > 0;
+        this.ChooseServer.CanCancel = !this.HasNoAccount;
         this.IsShowingChooseServer = true;
     }
 
@@ -678,27 +709,38 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _scopes.RebuildServerRail(nextScopeKey);
             _ = this.ActivateScopeIfKnown(nextScopeKey);
         }
+        else if (_closed.Count > 0)
+        {
+            this.ShowClosed(_closed.Values.First());
+            this.RebuildRail();
+        }
         else
         {
-            _scopes.ClearServerRail();
-            this.ChooseServer.CanCancel = false;
-            UserPreferences prefs = this.Settings.ToPreferences();
-
-            // Cleared first, remembered or not: a pinned server or a typed password on the screen is another account's.
-            this.ChooseServer.ClearRememberedAccount();
-            if (prefs.RememberLastSignIn)
-            {
-                this.ChooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
-            }
-
-            this.IsShowingChooseServer = true;
-            if (endedByServer)
-            {
-                this.ChooseServer.ShowSessionEndedNotice();
-            }
+            this.ShowSignInScreen(endedByServer);
         }
 
         _scopes.RefreshRailBadges();
+    }
+
+    // No account is left: the sign-in screen, with what was remembered of the last sign-in.
+    private void ShowSignInScreen(bool endedByServer)
+    {
+        _scopes.ClearServerRail();
+        this.ChooseServer.CanCancel = false;
+        UserPreferences prefs = this.Settings.ToPreferences();
+
+        // Cleared first, remembered or not: a pinned server or a typed password on the screen is another account's.
+        this.ChooseServer.ClearRememberedAccount();
+        if (prefs.RememberLastSignIn)
+        {
+            this.ChooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
+        }
+
+        this.IsShowingChooseServer = true;
+        if (endedByServer)
+        {
+            this.ChooseServer.ShowSessionEndedNotice();
+        }
     }
 
     private void LockWorkspaceNow()
@@ -787,6 +829,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.ChooseServer.Detach();
 
         await _scopes.DisposeAllAsync().ConfigureAwait(true);
+        await this.DisposeClosedAsync().ConfigureAwait(true);
         await this.ReleaseWaitingAsync(static _ => true).ConfigureAwait(true);
 
         await _privacyGate.DisposeAsync().ConfigureAwait(true);
@@ -868,6 +911,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.DropPushTarget();
         }
 
+        if (value is not null)
+        {
+            this.ClosedAccount = null;
+        }
+
         this.Profile.LeaveAccount();
         this.ActiveAccountAvatarBytes = null;
         this.Settings.Announcements = value?.Announcements;
@@ -910,7 +958,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void CancelAddServer()
     {
-        if (_scopes.Count > 0 && this.ActiveWorkspace is not null)
+        if (this.ActiveWorkspace is not null || this.ClosedAccount is not null)
         {
             this.IsShowingChooseServer = false;
         }
@@ -923,6 +971,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     {
         this.OnPropertyChanged(nameof(this.LocaleDisplayName));
         _endedSessions.Relocalize();
+        this.ClosedAccount?.Relocalize();
     }
 
     private void OnOwnProfileUpdated(MemberProfileModel profile)

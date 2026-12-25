@@ -110,6 +110,21 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
         };
     }
 
+    public async Task<KeyShareReply> GetKeyShareAsync(CancellationToken ct = default)
+    {
+        LocalDataKeyShareOutcome outcome = await socket.DeviceSessions.GetLocalDataKeyShareAsync(ct).ConfigureAwait(false);
+        return outcome.Result switch
+        {
+            LocalDataKeyShareResult.Received => new KeyShareReply(KeyShareStatus.Received, outcome.KeyShare),
+
+            // A limit or a fault is "refused" on the wire too, and passes.
+            LocalDataKeyShareResult.Refused when outcome.Status is OpStatus.Forbidden or OpStatus.Unauthorized
+                => new KeyShareReply(KeyShareStatus.Refused, []),
+            LocalDataKeyShareResult.Refused or LocalDataKeyShareResult.NoAnswer or LocalDataKeyShareResult.MalformedReply or _
+                => KeyShareReply.TryAgain,
+        };
+    }
+
     public Task<OpStatus> SignOutAsync(CancellationToken ct = default) => socket.DeviceSessions.SignOutSessionAsync(false, ct);
 
     public IDisposable SubscribeRevoked(Action<SessionRevokeReason> callback) => socket.DeviceSessions.SubscribeSessionRevoked(callback);

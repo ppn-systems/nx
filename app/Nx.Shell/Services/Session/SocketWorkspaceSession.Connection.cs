@@ -68,6 +68,7 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
             _memberDirectory.ConnectionLost();
         }
 
+        this.PulseLocalData();
         this.ConnectionStateChanged?.Invoke(mapped);
     }
 
@@ -105,6 +106,8 @@ public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspace
         }
 
         this.OnMemberPermissionsPush([.. principal.EffectivePermissions]);
+
+        this.PulseLocalData();
 
         // The password was changed elsewhere, or the reply to this device's own change was lost.
         if (_lifecycle is { MustChangePassword: false })
