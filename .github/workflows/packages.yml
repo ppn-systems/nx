@@ -132,16 +132,21 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-  # The Android app as a file on the release. A run by hand puts it on the release of its version and makes a
-  # prerelease where there is none.
+  # The Android app, signed. Restored packages run code in this job, so it holds no right to write to the repository.
   android:
     name: Android APK
     needs: plan
     if: needs.plan.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Holds the signing key, for runs of master and of release tags only (docs/deploy/packages.md).
+    environment:
+      name: release
+      deployment: false
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      built: ${{ steps.key.outputs.present }}
     steps:
       # A phone takes an update only when it is signed with the key of the installed app, so there is no file with a
       # key made up for one run: people would have to uninstall and lose what is on the phone.
@@ -156,7 +161,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::No APK: the repository secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD are not both set (docs/deploy/packages.md)"
+            echo "::warning::No APK: the secrets ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASSWORD are not both set (docs/deploy/packages.md)"
           fi
 
       - uses: actions/checkout@v7
@@ -164,8 +169,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-dotnet
+      # Without the shared package cache: other runs cannot change what goes into the signed file.
+      - uses: actions/setup-dotnet@v6
         if: steps.key.outputs.present == 'true'
+        with:
+          dotnet-version: "10.0.x"
 
       - name: Install Android workload
         if: steps.key.outputs.present == 'true'
@@ -192,6 +200,7 @@ jobs:
           else
             echo "::warning::GOOGLE_SERVICES_JSON_B64 is not set: this APK gets no push notifications"
           fi
+          unset ANDROID_KEYSTORE_B64 GOOGLE_SERVICES_JSON_B64
           # Trimming and AOT are off for the reason given at the Android build in ci.yml.
           dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-arm64 -o "$RUNNER_TEMP/apk" \
             -p:PublishTrimmed=false -p:RunAOTCompilation=false -p:AndroidPackageFormat=apk \
@@ -200,8 +209,30 @@ jobs:
             -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD -p:AndroidSigningKeyPass=env:ANDROID_KEYSTORE_PASSWORD
           cp "$RUNNER_TEMP/apk/com.nx.chat-Signed.apk" "$RUNNER_TEMP/Nx-$VERSION-android.apk"
 
-      - name: Put it on the release
+      - uses: actions/upload-artifact@v7
         if: steps.key.outputs.present == 'true'
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/Nx-${{ needs.plan.outputs.version }}-android.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # A run by hand puts the file on the release of its version and makes a prerelease where there is none.
+  android-release:
+    name: Android APK on the release
+    needs: [plan, android]
+    if: needs.android.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}
+
+      - name: Put it on the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -209,10 +240,15 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
-          if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" --title "$TAG" --prerelease --target "$GITHUB_SHA" --generate-notes
+          apk="$RUNNER_TEMP/Nx-$VERSION-android.apk"
+          if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)"; then
+            gh release upload "$TAG" "$apk" --clobber
+            if [ "$draft" = true ]; then
+              echo "::warning::Release $TAG is a draft: nobody without write access sees the APK until it is published"
+            fi
+          else
+            gh release create "$TAG" "$apk" --title "$TAG" --prerelease --target "$GITHUB_SHA" --generate-notes
           fi
-          gh release upload "$TAG" "$RUNNER_TEMP/Nx-$VERSION-android.apk" --clobber
 
   deploy-staging:
     name: Deploy staging

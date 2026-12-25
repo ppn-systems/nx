@@ -77,3 +77,8 @@ BenchmarkDotNet.Artifacts/
 
 # Admin portal local development server key (never commit)
 wasm/**/appsettings.Development.json
+
+# Android signing keys and the Firebase configuration
+*.keystore
+*.jks
+google-services.json

@@ -12,9 +12,16 @@ Actions → **Packages** → Run workflow: `version` (không có `v`), `services
 
 ## File APK cho Android
 
-Mỗi lần **Packages** chạy với `all` hoặc `android`, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`. Build tay mà chưa có Release đó thì workflow tự tạo một bản prerelease. Chạy lại cùng version thì file cũ được thay.
+Mỗi lần **Packages** chạy với `all` hoặc `android`, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
 
-Cần đặt một lần, ở **Settings → Secrets and variables → Actions → Repository secrets** (không phải secret của environment):
+- Build tay mà chưa có Release đó: workflow tự tạo một bản prerelease.
+- Đã có Release đó: file cũ được thay bằng bản dựng từ commit đang chạy. Nếu Release còn là draft thì người ngoài chưa thấy file cho đến khi publish.
+- Muốn dựng lại thì **bắt đầu một lần chạy mới**, không bấm *Re-run* một lần chạy cũ: bản dựng lại mang số thứ tự cũ, điện thoại đã cập nhật sẽ từ chối.
+
+Cần làm một lần:
+
+1. **Settings → Environments → New environment**, tên `release`. Ở *Deployment branches and tags* chọn *Selected branches and tags*, thêm nhánh `master` và tag `v*`. Nhờ vậy một nhánh khác không đọc được khóa ký.
+2. Trong environment đó, thêm các secret:
 
 | Secret | Bắt buộc | Nội dung |
 |:--|:--|:--|
@@ -22,14 +29,22 @@ Cần đặt một lần, ở **Settings → Secrets and variables → Actions �
 | `ANDROID_KEYSTORE_PASSWORD` | Có | Mật khẩu của file khóa |
 | `GOOGLE_SERVICES_JSON_B64` | Không; thiếu thì APK không nhận được thông báo đẩy | `google-services.json` từ Firebase, dạng base64 (xem `push-providers.md`) |
 
-Tạo khóa ký (tên khóa phải là `nx`), chạy trên máy có Java:
+Tạo khóa ký ở **một thư mục ngoài bản clone của repo** (tên khóa phải là `nx`). `keytool` có trong thư mục `bin` của JDK:
 
 ```bash
 keytool -genkeypair -keystore nx-release.keystore -alias nx -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Nx"
 ```
 
+Đổi file thành base64, trên Linux hoặc macOS:
+
 ```bash
 base64 < nx-release.keystore | tr -d '\n'
+```
+
+Trên Windows (PowerShell):
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/nx-release.keystore"))
 ```
 
 **Cất file khóa và mật khẩu ở nơi an toàn, ngoài GitHub.** Mất khóa hoặc đổi khóa thì điện thoại từ chối bản cập nhật: mọi người phải gỡ app cũ, và mất dữ liệu trên máy.

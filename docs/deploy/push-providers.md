@@ -92,7 +92,7 @@ Client đăng ký token qua gói Nalix `RegisterPushDevice` (`0x1020`) **sau khi
 ### Android (FCM)
 
 - File `google-services.json` **không bao giờ được commit**. `app/Nx.Android/Nx.Android.csproj` chỉ đưa file vào build khi nó tồn tại cạnh csproj (`Condition="Exists('google-services.json')"`). Không có file: app vẫn build và chạy, nhưng nguồn token trả về `null` và ghi log một lần (không có push).
-- Bản APK trên trang Release lấy file từ repository secret `GOOGLE_SERVICES_JSON_B64` (nội dung file dạng base64, xem `packages.md`).
+- Bản APK trên trang Release lấy file từ secret `GOOGLE_SERVICES_JSON_B64` của environment `release` (nội dung file dạng base64, xem `packages.md`).
   `ApplicationId` (`com.nx.chat`) phải khớp tên package đã đăng ký trong Firebase.
 - Android 13+ hỏi quyền `POST_NOTIFICATIONS` lúc chạy; kênh thông báo là `nx_messages`.
 
