@@ -49,7 +49,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
             _protector,
             factory,
             _api,
-            new ZaloInboundMapper(_inboundEvents, NullLogger.Instance),
+            new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()),
             _time,
             _logger);
 

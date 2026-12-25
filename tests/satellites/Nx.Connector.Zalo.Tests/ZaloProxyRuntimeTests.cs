@@ -691,7 +691,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     }
 
     private ZaloRuntimeServices Services()
-        => new(_accounts, _sessions, _factory, _api, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger), _time, _logger)
+        => new(_accounts, _sessions, _factory, _api, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger, TestData.Recalls()), _time, _logger)
         {
             Proxies = _proxyFactory,
         };
@@ -736,7 +736,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
-        ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
+        ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
         ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
         if (outbound is null)
         {

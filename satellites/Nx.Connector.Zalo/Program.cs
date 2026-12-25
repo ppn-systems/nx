@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -103,7 +104,10 @@ public static class Program
                     ? new ZaloAvatarRefresher(contactAvatars, sessionApi, rehoster, TimeProvider.System, logger, options.CallTimeout)
                     : null;
                 using ZaloGroupDirectory groups = new(sessionApi, TimeProvider.System, logger, options.CallTimeout);
-                ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars, new ZaloContentShapeLog(logger, options.LogContentShapes), groups);
+                // Declared before the registry, so it is disposed after it: the accounts stop first, then the waiting recalls end.
+                ZaloRecallMarker recalls = new(messageStates, TimeProvider.System, logger);
+                await using ConfiguredAsyncDisposable recallsScope = recalls.ConfigureAwait(false);
+                ZaloInboundMapper inbound = new(inboundEvents, logger, recalls, rehoster, avatars, new ZaloContentShapeLog(logger, options.LogContentShapes), groups);
                 PostgresEgressProxyStore egressProxies = new(dataSource);
                 using ChaChaProxyCredentialProtector? proxyCredentials = CreateProxyCredentialProtector(options.ChannelProxyKey, logger);
                 ZaloProxyFactory proxies = new(egressProxies, proxyCredentials, TimeProvider.System);

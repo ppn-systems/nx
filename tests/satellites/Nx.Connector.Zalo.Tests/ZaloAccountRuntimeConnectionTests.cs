@@ -63,7 +63,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
             _protector,
             factory,
             _api,
-            new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance),
+            new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()),
             _time,
             _log)
         {

@@ -189,11 +189,11 @@ public sealed class ZaloLogExceptionTests : IDisposable
         => new($"{Phone} {UserId} {Text}", new FormatException($"{Text} {UserId} {Phone}"));
 
     private ZaloRuntimeServices NewServices()
-        => new(_accounts, _protector, _factory, _api, new ZaloInboundMapper(_inboundEvents, NullLogger.Instance), _time, _logger);
+        => new(_accounts, _protector, _factory, _api, new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()), _time, _logger);
 
     private ZaloCommandProcessor NewProcessor(IZaloRuntimeController runtimes, IZaloSessionProvider sessions)
     {
-        ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(_inboundEvents, NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
+        ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
         return new ZaloCommandProcessor(_accounts, _commands, Substitute.For<IMessageStateStore>(), _factory, _api, _protector, runtimes, _time, _logger, history, sessions);
     }
 
