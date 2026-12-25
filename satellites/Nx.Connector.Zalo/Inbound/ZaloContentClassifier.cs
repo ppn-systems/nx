@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Nx.Contracts.Omnichannel.Messages;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Inbound;
@@ -53,12 +54,6 @@ internal sealed record ZaloHistoryContent(string Raw);
 /// </summary>
 internal static class ZaloContentClassifier
 {
-    public const string CallMissed = "[call.missed]";
-    public const string CallAnswered = "[call.answered]";
-    public const string Sticker = "[sticker]";
-    public const string Link = "[link]";
-    public const string Unsupported = "[unsupported]";
-
     private const string UndoType = "chat.undo";
     private const string DeleteType = "chat.delete";
     private const string RecalledIdName = "globalMsgId";
@@ -244,7 +239,7 @@ internal static class ZaloContentClassifier
     }
 
     private static ZaloClassifiedContent MakeUnsupported(string msgType, string action)
-        => new(ZaloContentKind.Unsupported, Unsupported, s_noAttachments, msgType, action);
+        => new(ZaloContentKind.Unsupported, MessagePlaceholders.Unsupported, s_noAttachments, msgType, action);
 
     private static bool IsTextType(string msgType)
         => msgType is "" or "webchat" or "chat.text" or "text";
@@ -253,7 +248,7 @@ internal static class ZaloContentClassifier
     {
         string? url = ReadHttpsUrl(ReadProperty(content, "thumb")) ?? ReadHttpsUrl(ReadProperty(content, "href"));
         return url is null
-            ? new ZaloClassifiedContent(ZaloContentKind.Sticker, Sticker, s_noAttachments, msgType, string.Empty)
+            ? new ZaloClassifiedContent(ZaloContentKind.Sticker, MessagePlaceholders.Sticker, s_noAttachments, msgType, string.Empty)
             : new ZaloClassifiedContent(ZaloContentKind.Sticker, null, [new ZaloAttachment(url, "sticker", "chat.sticker")], msgType, string.Empty);
     }
 
@@ -268,12 +263,12 @@ internal static class ZaloContentClassifier
 
         if (action is "recommened.misscall" or "recommended.misscall")
         {
-            return new ZaloClassifiedContent(ZaloContentKind.Call, CallMissed, s_noAttachments, msgType, safeAction);
+            return new ZaloClassifiedContent(ZaloContentKind.Call, MessagePlaceholders.MissedCall, s_noAttachments, msgType, safeAction);
         }
 
         if (action is "recommened.calltime" or "recommended.calltime")
         {
-            return new ZaloClassifiedContent(ZaloContentKind.Call, CallAnswered, s_noAttachments, msgType, safeAction);
+            return new ZaloClassifiedContent(ZaloContentKind.Call, MessagePlaceholders.AnsweredCall, s_noAttachments, msgType, safeAction);
         }
 
         return MakeUnsupported(msgType, safeAction);
@@ -293,7 +288,7 @@ internal static class ZaloContentClassifier
             return title;
         }
 
-        return href ?? Link;
+        return href ?? MessagePlaceholders.Link;
     }
 
     private static string CleanTitle(string? title)

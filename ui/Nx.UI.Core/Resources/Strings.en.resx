@@ -2412,6 +2412,12 @@
   <data name="ChannelBodyUnsupported" xml:space="preserve">
     <value>Unsupported message — view it on your phone</value>
   </data>
+  <data name="ChannelBodySticker" xml:space="preserve">
+    <value>Sticker — view it on your phone</value>
+  </data>
+  <data name="ChannelBodyLink" xml:space="preserve">
+    <value>Link — view it on your phone</value>
+  </data>
   <data name="GroupConversationFallbackTitle" xml:space="preserve">
     <value>Group</value>
   </data>

@@ -8,6 +8,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Connector.Zalo.Media;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
@@ -72,15 +73,15 @@ public sealed class ZaloInboundMapperTests
     }
 
     [Fact]
-    public void ObjectContent_OfTextType_GivesUnsupportedPlaceholder_AndTheMsgTypePlaceholder()
+    public void ObjectContent_OfTextType_GivesUnsupportedTextAndPlaceholder()
     {
         using JsonDocument node = JsonDocument.Parse("{\"href\":\"x\"}");
 
         InboundEventPayload? payload = ZaloInboundMapper.ToPayload(TestData.Message(content: node.RootElement.Clone()));
 
         Assert.NotNull(payload);
-        Assert.Equal(ZaloContentClassifier.Unsupported, payload.Text);
-        Assert.Equal("[webchat]", payload.Placeholder);
+        Assert.Equal(MessagePlaceholders.Unsupported, payload.Text);
+        Assert.Equal(MessagePlaceholders.Unsupported, payload.Placeholder);
     }
 
     [Fact]
@@ -90,6 +91,34 @@ public sealed class ZaloInboundMapperTests
 
         Assert.NotNull(payload);
         Assert.Equal("xin chào", payload.Text);
+    }
+
+    // Without a re-hoster no file is stored, so the placeholder is the body; the provider's own type is in neither field.
+    [Theory]
+    [InlineData("chat.photo", "{}", null, "[chat.photo]")]
+    [InlineData("chat.gif", "{}", null, "[chat.photo]")]
+    [InlineData("chat.video.msg", "{}", null, "[chat.video.msg]")]
+    [InlineData("chat.voice", "{}", null, "[chat.voice]")]
+    [InlineData("share.file", "{}", null, "[share.file]")]
+    [InlineData("chat.sticker", "{\"thumb\":\"https://cdn.example.invalid/s.png\"}", null, "[sticker]")]
+    [InlineData("chat.sticker", "{}", "[sticker]", "[sticker]")]
+    [InlineData("chat.recommended", "{}", "[link]", "[unsupported]")]
+    [InlineData("chat.recommended", "{\"action\":\"recommened.misscall\"}", "[call.missed]", "[unsupported]")]
+    [InlineData("chat.recommended", "{\"action\":\"recommened.calltime\"}", "[call.answered]", "[unsupported]")]
+    [InlineData("chat.location", "{}", "[unsupported]", "[unsupported]")]
+    [InlineData("chat.added.later", "{}", "[unsupported]", "[unsupported]")]
+    public async Task AProviderMessage_IsStoredWithWordsOfTheClosedSet(string msgType, string content, string? text, string placeholder)
+    {
+        (IInboundEventStore store, Func<string?> captured) = CapturingStore();
+        ZaloInboundMapper mapper = new(store, NullLogger.Instance, TestData.Recalls());
+
+        _ = await mapper
+            .HandleAsync(OrganizationId.NewVersion7(), Guid.CreateVersion7(), ZaloContentClassifierTests.Event(msgType, JsonNode.Parse(content)), default)
+            .ConfigureAwait(true);
+
+        InboundEventPayload payload = JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!;
+        Assert.Equal(text, payload.Text);
+        Assert.Equal(placeholder, payload.Placeholder);
     }
 
     private static ZaloHistoryMessage History(string msgType, string content)
@@ -198,7 +227,7 @@ public sealed class ZaloInboundMapperTests
         Assert.NotEqual(Guid.Empty, attachment.ObjectId);
         Assert.Null(attachment.SourceUrl);
         Assert.Null(payload.Text);
-        Assert.Equal("[chat.sticker]", payload.Placeholder);
+        Assert.Equal(MessagePlaceholders.Sticker, payload.Placeholder);
         Assert.DoesNotContain("sourceUrl", captured(), StringComparison.Ordinal);
     }
 
@@ -231,7 +260,7 @@ public sealed class ZaloInboundMapperTests
         Assert.Equal(InboundOutcome.Enqueued, outcome);
         Assert.DoesNotContain("SENTINEL-CONTENT", captured(), StringComparison.Ordinal);
         Assert.DoesNotContain("RAW-JSON-SENTINEL", captured(), StringComparison.Ordinal);
-        Assert.Equal(ZaloContentClassifier.Unsupported, JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!.Text);
+        Assert.Equal(MessagePlaceholders.Unsupported, JsonSerializer.Deserialize(captured()!, OmnichannelPayloadJsonContext.Default.InboundEventPayload)!.Text);
     }
 
     [Fact]

@@ -6,12 +6,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Timeline;
@@ -332,13 +334,102 @@ public sealed class CustomerRowsHeadlessTests
     }
 
     [Theory]
-    [InlineData("[chat.photo]", false)]
-    [InlineData("ảnh đẹp", true)]
-    public async Task APlaceholderRow_ShowsNoForwardButton(string body, bool offered)
+    [InlineData(AppLocale.Vietnamese, "Không tải được ảnh — xem trên điện thoại")]
+    [InlineData(AppLocale.English, "Image could not be loaded — see it on the phone")]
+    public async Task AMessengerPictureWithoutAFile_ShowsItsSentenceInTheRowAndInTheList(AppLocale locale, string sentence)
+    {
+        LocalizationService loc = new() { Locale = locale };
+        ConversationRoomItem room = Nx.Shell.Services.Omnichannel.OmnichannelModelMapper.MapConversation(
+            CustomerRowsScene.Conversation("Khách Lan", preview: MessagePlaceholders.Picture) with { Channel = ChannelKind.FacebookPage },
+            new Dictionary<Guid, string>(),
+            loc,
+            sendUnavailable: false);
+        CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
+            room, [CustomerRowsScene.Map(room, 1, MessagePlaceholders.Picture, MessageDirection.Inbound, loc: loc)], localization: loc).ConfigureAwait(true);
+
+        await scene.RunAsync(host =>
+        {
+            Assert.Equal(sentence, scene.Workspace.ConversationList.Conversations.Single().PreviewText);
+            Assert.Contains(RowViews(host).Single().GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == sentence);
+
+            // A message that arrives goes through the list's own path.
+            scene.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(
+                CustomerRowsScene.Map(room, 10, MessagePlaceholders.Video, MessageDirection.Inbound, loc: loc));
+            host.Pump();
+            Assert.Equal(loc.Get("ChannelBodyVideoNotFetched"), scene.Workspace.ConversationList.Conversations.Single().PreviewText);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task TheAvatar_LiesInTheSamePlace_WithAndWithoutAnAction(bool pictured, bool keyed)
+    {
+        // The same internal row, first with a profile to open and then, as a customer group's sender, without one.
+        ConversationRoomItem room = InternalRoom(ConversationKind.PublicChannel) with { HighlightAdminMessages = true };
+        ConversationMemberItem[] members =
+        [
+            new ConversationMemberItem
+            {
+                MemberId = CustomerRowsScene.Colleague,
+                DisplayName = "Bình Trần",
+                AvatarObjectId = pictured ? CustomerRowsScene.Picture : Guid.Empty,
+                Role = keyed ? RoomMemberRole.Owner : RoomMemberRole.Member,
+            },
+        ];
+        CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
+            room, [FromColleague(room)], members, static () => Task.FromResult<byte[]?>(s_png)).ConfigureAwait(true);
+
+        await scene.RunAsync(async host =>
+        {
+            await PictureScene.UntilAsync(() =>
+            {
+                host.Pump();
+                return Pictures(host).Length == (pictured ? 1 : 0);
+            }).ConfigureAwait(true);
+
+            Control row = RowViews(host).Single();
+            SenderAvatarView Shown() => row.GetVisualDescendants().OfType<SenderAvatarView>().Single(static a => a.IsEffectivelyVisible);
+            Rect[] Drawn()
+            {
+                SenderAvatarView avatar = Shown();
+                return [.. avatar.GetVisualDescendants().OfType<Control>()
+                    .Where(static c => c is AvatarBadgeControl || c.Name is "SenderPicture" or "SenderPictureAdminKey" or "AdminKeyBadge")
+                    .Where(static c => c.IsEffectivelyVisible)
+                    .Select(c => new Rect(c.TranslatePoint(default, row)!.Value, c.Bounds.Size))];
+            }
+
+            Rect[] inTheButton = Drawn();
+            Button button = Shown().FindAncestorOfType<Button>()!;
+            SenderAvatarView plain = row.GetVisualDescendants().OfType<SenderAvatarView>().Single(a => a.FindAncestorOfType<Button>() is null);
+            button.IsVisible = false;
+            plain.IsVisible = true;
+            host.Pump();
+
+            Assert.Same(plain, Shown());
+            Assert.Equal(inTheButton, Drawn());
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData("[chat.photo]", false, false)]
+    [InlineData("[chat.photo]", true, false)]
+    [InlineData("ảnh đẹp", false, true)]
+    [InlineData("ảnh đẹp", true, true)]
+    public async Task APlaceholderRow_ShowsNoForwardButton(string body, bool withAFile, bool offered)
     {
         ConversationRoomItem room = CustomerRowsScene.Customer("Khách Lan");
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
-            room, [CustomerRowsScene.Map(room, 1, body, MessageDirection.Inbound)]).ConfigureAwait(true);
+            room,
+            [
+                CustomerRowsScene.Map(room, 1, body, MessageDirection.Inbound) with
+                {
+                    Attachment = withAFile ? ShareRowFile() : null,
+                },
+            ]).ConfigureAwait(true);
 
         await scene.RunAsync(host =>
         {
@@ -431,6 +522,16 @@ public sealed class CustomerRowsHeadlessTests
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
+
+    private static ChatAttachmentPreview ShareRowFile()
+        => new()
+        {
+            ObjectId = CustomerRowsScene.Picture,
+            FileName = "a.pdf",
+            FileSizeLabel = "1 KB",
+            PreviewTitle = "a.pdf",
+            PreviewSummary = "1 KB",
+        };
 
     private static ConversationRoomItem InternalRoom(ConversationKind kind, Guid avatar = default)
         => new()

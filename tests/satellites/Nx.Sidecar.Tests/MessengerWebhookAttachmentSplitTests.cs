@@ -38,7 +38,7 @@ public sealed class MessengerWebhookAttachmentSplitTests
         Assert.Equal(["xin chào", null, null], payloads.Select(static p => p.Text));
         Assert.Equal(["mid.quoted", "", ""], payloads.Select(static p => p.QuotedMessageId));
         Assert.All(payloads, static p => Assert.Equal(1700000000000L, p.TimestampMs));
-        Assert.All(payloads, static p => Assert.Equal("[image]", p.Placeholder));
+        Assert.All(payloads, static p => Assert.Equal("[chat.photo]", p.Placeholder));
         Assert.Equal(["https://cdn.test/a", "https://cdn.test/b", "https://cdn.test/c"], payloads.Select(static p => Assert.Single(p.Attachments!).SourceUrl));
     }
 
@@ -68,6 +68,35 @@ public sealed class MessengerWebhookAttachmentSplitTests
         Assert.Equal(["mid.1", "mid.1 #2", "mid.1 #3"], _store.Rows.Select(static r => r.Key));
     }
 
+    // A type Meta adds later is unsupported: its own word is never stored as what is missing.
+    [Theory]
+    [InlineData("image", "[chat.photo]")]
+    [InlineData("video", "[chat.video.msg]")]
+    [InlineData("audio", "[chat.voice]")]
+    [InlineData("file", "[share.file]")]
+    [InlineData("sticker", "[sticker]")]
+    [InlineData("fallback", "[link]")]
+    [InlineData("template", "[unsupported]")]
+    [InlineData("ig_reel", "[unsupported]")]
+    [InlineData("added_later", "[unsupported]")]
+    [InlineData("", "[unsupported]")]
+    public async Task AnAttachmentType_IsStagedAsAWordOfTheClosedSet(string type, string placeholder)
+    {
+        _ = await this.ProcessAsync(Body("hi", null, "{\"type\":\"" + type + "\",\"payload\":{\"url\":\"https://cdn.test/a\"}}")).ConfigureAwait(true);
+
+        Assert.Equal(placeholder, Parse(Assert.Single(_store.Rows).Json).Placeholder);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{\"type\":\"template\",\"payload\":{}}")]
+    public async Task AMessageWithNothingToFetch_IsStagedAsUnsupported(string attachment)
+    {
+        _ = await this.ProcessAsync(Body("", null, attachment)).ConfigureAwait(true);
+
+        Assert.Equal("[unsupported]", Parse(Assert.Single(_store.Rows).Json).Placeholder);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(0)]
@@ -93,7 +122,7 @@ public sealed class MessengerWebhookAttachmentSplitTests
         Assert.Equal("mid.1", key);
         Assert.Equal(
             "{\"v\":4,\"threadId\":\"PSID-1\",\"messageId\":\"mid.1\",\"clientMessageId\":\"\",\"quotedMessageId\":\"mid.q\",\"contactName\":\"\","
-            + "\"timestampMs\":1700000000000,\"text\":\"hi\",\"placeholder\":\"[image]\",\"attachments\":[{\"type\":\"image\",\"fileName\":\"\","
+            + "\"timestampMs\":1700000000000,\"text\":\"hi\",\"placeholder\":\"[chat.photo]\",\"attachments\":[{\"type\":\"image\",\"fileName\":\"\","
             + "\"contentType\":\"\",\"sourceUrl\":\"https://cdn.test/a\"}],\"senderId\":\"\",\"senderName\":\"\"}",
             json);
     }

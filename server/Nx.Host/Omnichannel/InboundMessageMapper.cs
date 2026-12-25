@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
@@ -12,9 +13,6 @@ namespace Nx.Host.Omnichannel;
 /// <summary>Maps a validated inbound payload to the input applied to the inbox.</summary>
 internal static class InboundMessageMapper
 {
-    /// <summary>Body used when the producer supplied no placeholder.</summary>
-    public const string DefaultPlaceholder = "[message]";
-
     /// <summary>Gets the first stored object the payload wants attached, or <see cref="Guid.Empty"/> when there is none.</summary>
     public static Guid MediaObjectId(InboundEventPayload payload)
     {
@@ -66,7 +64,7 @@ internal static class InboundMessageMapper
         }
         else
         {
-            body = string.IsNullOrWhiteSpace(payload.Placeholder) ? DefaultPlaceholder : payload.Placeholder;
+            body = string.IsNullOrWhiteSpace(payload.Placeholder) ? MessagePlaceholders.Unsupported : payload.Placeholder;
         }
 
         return new InboundMessageInput
