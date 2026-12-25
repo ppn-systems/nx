@@ -6,32 +6,43 @@ using Avalonia;
 
 namespace Nx.Desktop;
 
-/// <summary>The Windows platform options, with the way of drawing that support can ask for at start.</summary>
+/// <summary>The Windows platform options: how the window is drawn, by Windows version and start argument.</summary>
 internal static class DrawingOptions
 {
     private const string ArgumentPrefix = "--drawing=";
 
+    private const int FirstWindows11Build = 22000;
+
     /// <summary>
-    /// Builds the options from the start arguments. Anything but exactly one known <c>--drawing=</c> value on
-    /// Windows keeps Avalonia's defaults, so that an argument never stops a start.
+    /// Windows 10 shows the window through the redirection surface: with Avalonia's composition, the mouse lands
+    /// below the pointer in a maximized window that is excluded from screen capture. Exactly one known
+    /// <c>--drawing=</c> value replaces that choice; anything else is ignored, so that an argument never stops a start.
     /// </summary>
-    public static Win32PlatformOptions Create(string[] args, bool isWindows)
+    /// <param name="args">The start arguments.</param>
+    /// <param name="windowsBuild">The Windows build number, or null on another operating system.</param>
+    public static Win32PlatformOptions Create(string[] args, int? windowsBuild)
     {
         Win32PlatformOptions options = new() { OverlayPopups = true };
-        string[] drawing = Array.FindAll(args, static a => a.StartsWith(ArgumentPrefix, StringComparison.OrdinalIgnoreCase));
-        if (!isWindows || drawing.Length != 1)
+        if (windowsBuild is null)
         {
             return options;
         }
 
-        string value = drawing[0][ArgumentPrefix.Length..];
-        if (value.Equals("redirection", StringComparison.OrdinalIgnoreCase))
+        string[] drawing = Array.FindAll(args, static a => a.StartsWith(ArgumentPrefix, StringComparison.OrdinalIgnoreCase));
+        string value = drawing.Length == 1 ? drawing[0][ArgumentPrefix.Length..] : string.Empty;
+        if (value.Equals("composition", StringComparison.OrdinalIgnoreCase))
         {
-            options.CompositionMode = [Win32CompositionMode.RedirectionSurface];
+            return options;
         }
-        else if (value.Equals("software", StringComparison.OrdinalIgnoreCase))
+
+        bool isSoftware = value.Equals("software", StringComparison.OrdinalIgnoreCase);
+        if (isSoftware)
         {
             options.RenderingMode = [Win32RenderingMode.Software];
+        }
+
+        if (isSoftware || value.Equals("redirection", StringComparison.OrdinalIgnoreCase) || windowsBuild < FirstWindows11Build)
+        {
             options.CompositionMode = [Win32CompositionMode.RedirectionSurface];
         }
 
