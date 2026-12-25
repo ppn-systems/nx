@@ -30,6 +30,7 @@ using Xunit;
 namespace Nx.UI.Tests.Connection;
 
 /// <summary>From the transport to the text the sign-in screen shows, one test per reason a sign-in can fail.</summary>
+[Collection(ProcessStateCollectionDefinition.Name)]
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",

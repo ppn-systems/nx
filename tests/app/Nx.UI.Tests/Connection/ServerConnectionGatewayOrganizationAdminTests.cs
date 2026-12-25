@@ -28,6 +28,7 @@ using Xunit;
 namespace Nx.UI.Tests.Connection;
 
 /// <summary>The gateway maps the server-computed organization Admin/Owner flag on sign-in and on resume.</summary>
+[Collection(ProcessStateCollectionDefinition.Name)]
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",

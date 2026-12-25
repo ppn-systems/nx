@@ -18,11 +18,13 @@ using Nx.Socket.Sessions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Connection;
 
 /// <summary>The device name a password sign-in carries to the server.</summary>
+[Collection(ProcessStateCollectionDefinition.Name)]
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",

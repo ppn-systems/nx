@@ -26,6 +26,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Connection;
 
+[Collection(ProcessStateCollectionDefinition.Name)]
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
