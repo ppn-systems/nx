@@ -39,6 +39,8 @@ public sealed class RoomActionsViewModelTests
 
         public bool CanManage { get; set; } = true;
 
+        public bool OtherOwnerKnown { get; set; }
+
         public List<string> Log { get; } = [];
 
         public List<ConversationRoomItem> Applied { get; } = [];
@@ -65,6 +67,7 @@ public sealed class RoomActionsViewModelTests
                 this.Context.Find,
                 () => this.CanManage,
                 () => false,
+                () => this.OtherOwnerKnown,
                 room =>
                 {
                     this.Applied.Add(room);
@@ -87,6 +90,7 @@ public sealed class RoomActionsViewModelTests
         Kind = kind,
         Title = "Team",
         LastSeq = 42,
+        MyRole = RoomMemberRole.Owner,
         IsPinned = false,
         IsHidden = false,
     };
@@ -149,7 +153,7 @@ public sealed class RoomActionsViewModelTests
     {
         Harness h = new();
 
-        await h.Vm.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await h.Vm.ClearHistoryCommand.ThenConfirmAsync(h.Vm.Confirmation).ConfigureAwait(true);
 
         _ = await h.Session.Received(1).ClearRoomHistoryAsync(s_roomId, 42, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal([$"cleared:{s_roomId}"], h.Log);
@@ -160,7 +164,7 @@ public sealed class RoomActionsViewModelTests
     {
         Harness h = new(OpStatus.Forbidden);
 
-        await h.Vm.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await h.Vm.ClearHistoryCommand.ThenConfirmAsync(h.Vm.Confirmation).ConfigureAwait(true);
 
         Assert.Empty(h.Log);
     }
@@ -170,8 +174,9 @@ public sealed class RoomActionsViewModelTests
     {
         Harness h = new(kind: ConversationKind.Direct);
 
-        await h.Vm.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+        h.Vm.LeaveCommand.Execute(null);
 
+        Assert.False(h.Vm.Confirmation.IsOpen);
         _ = await h.Session.DidNotReceiveWithAnyArgs().LeaveRoomAsync(default, default).ConfigureAwait(true);
     }
 
@@ -180,7 +185,7 @@ public sealed class RoomActionsViewModelTests
     {
         Harness h = new();
 
-        await h.Vm.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await h.Vm.LeaveCommand.ThenConfirmAsync(h.Vm.Confirmation).ConfigureAwait(true);
 
         Assert.Equal([$"remove:{s_roomId}"], h.Log);
     }
@@ -188,9 +193,12 @@ public sealed class RoomActionsViewModelTests
     [Fact]
     public async Task Delete_WithoutManagePermission_DoesNothing()
     {
-        Harness h = new() { CanManage = false };
+        Harness h = new();
+        h.Context.ActiveRoom = NewRoom(ConversationKind.PublicChannel) with { MyRole = RoomMemberRole.Member };
 
-        await h.Vm.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        h.Vm.DeleteCommand.Execute(null);
+
+        Assert.False(h.Vm.Confirmation.IsOpen);
 
         _ = await h.Session.DidNotReceiveWithAnyArgs().DeleteRoomAsync(default, default).ConfigureAwait(true);
         Assert.Empty(h.Log);
@@ -201,7 +209,7 @@ public sealed class RoomActionsViewModelTests
     {
         Harness h = new();
 
-        await h.Vm.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await h.Vm.DeleteCommand.ThenConfirmAsync(h.Vm.Confirmation).ConfigureAwait(true);
 
         _ = await h.Session.Received(1).DeleteRoomAsync(s_roomId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal([$"remove:{s_roomId}"], h.Log);

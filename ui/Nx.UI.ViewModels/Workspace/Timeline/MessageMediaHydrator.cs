@@ -69,20 +69,22 @@ public sealed class MessageMediaHydrator
             }
 
             Guid objectId = att.ObjectId;
-            // A failed download is not repeated, but the file can be on the device by now.
-            bool mayDownload = allowNetworkDownload && !_failedObjects.ContainsKey(objectId);
             bool cached = _storage.IsObjectCachedLocally(objectId);
-            if (!cached && !mayDownload)
-            {
-                continue;
-            }
-
             if (!_pending.TryAdd(msg.MessageId, 0))
             {
                 continue;
             }
 
             Guid messageId = msg.MessageId;
+            // A failed download is not repeated, but the file can be on the device by now. Asked after the message was
+            // taken: a load that ended just before has remembered its failure.
+            bool mayDownload = allowNetworkDownload && !_failedObjects.ContainsKey(objectId);
+            if (!cached && !mayDownload)
+            {
+                _ = _pending.TryRemove(messageId, out _);
+                continue;
+            }
+
             int connection = Volatile.Read(ref _connection);
             _ = Task.Run(() => this.LoadAsync(roomId, messageId, objectId, cached, mayDownload, connection, onBytesReady));
         }

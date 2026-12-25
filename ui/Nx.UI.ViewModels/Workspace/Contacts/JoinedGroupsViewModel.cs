@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -168,6 +169,7 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
                 hasLabel,
                 labelColor,
                 labelName,
+                g.ManagedUnitKind == OrganizationUnitKind.None,
                 _loc,
                 _onOpenGroupRoom,
                 _onLeaveGroupRoom);

@@ -175,6 +175,18 @@ public sealed class GroupParticipantsRereadTests
     }
 
     [SingleThreadFact]
+    public void AConversationThatIsNoGroup_ReadsNothing_ForAChangeOrANewSender()
+    {
+        using Panel p = new();
+        p.Vm.SetConversation(s_groupA, false);
+
+        p.Vm.ReadAgain();
+        p.Vm.NoteSender(s_groupA, s_stranger);
+
+        Assert.Empty(p.Calls);
+    }
+
+    [SingleThreadFact]
     public async Task Dispose_EndsAWaitingRead()
     {
         using Panel p = await Panel.LoadedAsync().ConfigureAwait(true);

@@ -28,6 +28,7 @@ public sealed partial class JoinedGroupContactItemViewModel : ObservableObject
         bool hasLabel,
         int primaryLabelColorIndex,
         string primaryLabelName,
+        bool canLeave,
         LocalizationService localization,
         Func<Guid, Task> onOpenGroup,
         Func<Guid, Task> onLeaveGroup)
@@ -45,6 +46,7 @@ public sealed partial class JoinedGroupContactItemViewModel : ObservableObject
         this.HasLabel = hasLabel;
         this.PrimaryLabelColorIndex = primaryLabelColorIndex;
         this.PrimaryLabelName = primaryLabelName;
+        this.CanLeave = canLeave;
         this.L = localization;
         _onOpenGroup = onOpenGroup;
         _onLeaveGroup = onLeaveGroup;
@@ -81,11 +83,14 @@ public sealed partial class JoinedGroupContactItemViewModel : ObservableObject
     /// <summary>Name of the primary assigned label.</summary>
     public string PrimaryLabelName { get; }
 
+    /// <summary>False for the room of a class, campus or team, which the server lets nobody leave.</summary>
+    public bool CanLeave { get; }
+
     /// <summary>Opens this group conversation.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task OpenGroupAsync() => _onOpenGroup(this.RoomId);
 
-    /// <summary>Leaves this group conversation.</summary>
+    /// <summary>Asks whether to leave this group conversation.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task LeaveGroupAsync() => _onLeaveGroup(this.RoomId);
 }

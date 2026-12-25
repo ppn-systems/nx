@@ -567,7 +567,7 @@ public sealed class CustomerAccessTests
             h.Vm.MessageComposer.ComposerText = "hai";
             Task waiting = h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
 
-            await h.Vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(h.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             first.SetResult(true);
             await Task.WhenAll(sending, waiting).WaitAsync(s_wait).ConfigureAwait(true);
 
@@ -815,7 +815,7 @@ public sealed class CustomerAccessTests
             h.Vm.MessageComposer.ComposerText = "hai";
             Task waiting = h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
 
-            await h.Vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(h.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
             Assert.Empty(h.Vm.ConversationList.Conversations);
             answer.SetResult(true);
             await Task.WhenAll(sending, waiting).WaitAsync(s_wait).ConfigureAwait(true);

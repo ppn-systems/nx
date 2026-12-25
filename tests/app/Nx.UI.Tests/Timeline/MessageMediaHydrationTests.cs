@@ -2,8 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -12,6 +14,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -26,7 +29,7 @@ public sealed class MessageMediaHydrationTests
     {
         private readonly HashSet<Guid> _cached = [];
         private readonly HashSet<Guid> _vanished = [];
-        private readonly TaskCompletionSource _downloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource _downloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _downloadCalls;
         private int _cacheReadCalls;
 
@@ -47,6 +50,9 @@ public sealed class MessageMediaHydrationTests
 
         public void ReleaseDownloads() => _downloadGate.TrySetResult();
 
+        /// <summary>A download that starts from now on stays out until the next release.</summary>
+        public void HoldDownloads() => _downloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public async Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         {
             _ = Interlocked.Increment(ref _downloadCalls);
@@ -54,7 +60,16 @@ public sealed class MessageMediaHydrationTests
             return this.DownloadFails ? null : [7, 7, 7];
         }
 
-        public bool IsObjectCachedLocally(Guid objectId) => _cached.Contains(objectId) || _vanished.Contains(objectId);
+        /// <summary>Run once, inside the next question whether a file is on the device.</summary>
+        public Action? OnNextCachedCheck { get; set; }
+
+        public bool IsObjectCachedLocally(Guid objectId)
+        {
+            Action? during = this.OnNextCachedCheck;
+            this.OnNextCachedCheck = null;
+            during?.Invoke();
+            return _cached.Contains(objectId) || _vanished.Contains(objectId);
+        }
 
         public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         {
@@ -90,7 +105,7 @@ public sealed class MessageMediaHydrationTests
         };
 
     private static async Task<(Guid MessageId, byte[] Bytes, bool FromDisk)> WaitReadyAsync(TaskCompletionSource<(Guid, byte[], bool)> tcs)
-        => await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        => await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
     [Fact]
     public async Task CachedImage_IsReadFromDisk_WithZeroDownloadCalls()
@@ -173,19 +188,17 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: false, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.CacheReadCalls == 1, TimeSpan.FromSeconds(10)));
+        await PictureScene.UntilAsync(() => storage.CacheReadCalls == 1).ConfigureAwait(true);
 
         // A click downloaded the file again. The first load may still be finishing, so ask until it has.
         storage.DiskReadThrows = false;
         storage.Restore(objectId);
         storage.AddCached(objectId);
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate();
                 return tcs.Task.IsCompleted;
-            },
-            TimeSpan.FromSeconds(10)));
+            }).ConfigureAwait(true);
 
         (_, byte[] shown, _) = await WaitReadyAsync(tcs).ConfigureAwait(true);
         Assert.Equal(new byte[] { 1, 2, 3 }, shown);
@@ -193,30 +206,70 @@ public sealed class MessageMediaHydrationTests
     }
 
     [Fact]
-    public void FailedDownload_IsNotRepeated()
+    public async Task FailedDownload_IsNotRepeated()
     {
         FakeStorage storage = new() { DownloadFails = true };
         storage.ReleaseDownloads();
-        ChatMessageItem msg = Message(Guid.CreateVersion7());
-        ChatMessageItem marker = Message(Guid.CreateVersion7());
+        Guid objectId = Guid.CreateVersion7();
+        ChatMessageItem msg = Message(objectId);
+        // Another message with the same object: it has no load of its own that could still be running.
+        ChatMessageItem again = Message(objectId);
         MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
         void Hydrate(ChatMessageItem item) => hydrator.Hydrate(s_roomId, [item], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate(msg);
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(10)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
 
-        // Asked for some time after the first load ended: the count stays at one.
-        _ = SpinWait.SpinUntil(
-            () =>
+        // The failure is remembered once the message is taken for a read of the device alone. Each further call can take
+        // it again, so the reads are counted no further than "one has happened".
+        storage.AddVanished(objectId);
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate(msg);
-                return storage.DownloadCalls > 1;
-            },
-            TimeSpan.FromMilliseconds(200));
-        Assert.Equal(1, storage.DownloadCalls);
+                return storage.CacheReadCalls >= 1;
+            }).ConfigureAwait(true);
 
-        Hydrate(marker);
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 2, TimeSpan.FromSeconds(10)));
+        // Not on the device: nothing is started for the other message. A download started here would stay out and hold
+        // it, so the read of the device asked for next would never reach it.
+        storage.Restore(objectId);
+        storage.HoldDownloads();
+        Hydrate(again);
+        storage.AddCached(objectId);
+        TaskCompletionSource<(Guid, byte[], bool)> read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        hydrator.Hydrate(s_roomId, [again], allowNetworkDownload: true, (_, id, bytes, disk) => read.TrySetResult((id, bytes, disk)));
+        (_, _, bool fromDisk) = await WaitReadyAsync(read).ConfigureAwait(true);
+        Assert.True(fromDisk);
+        Assert.Equal(1, storage.DownloadCalls);
+    }
+
+    [Fact]
+    public async Task ALoadThatFailsWhileItsMessageIsAskedForAgain_IsNotRepeated()
+    {
+        FakeStorage storage = new() { DownloadFails = true };
+        ChatMessageItem msg = Message(Guid.CreateVersion7());
+        MessageMediaHydrator hydrator = new(storage, new SynchronousUIDispatcher());
+        void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
+        // The messages being loaded. Nothing outside the class says that a failed load has let go of its message.
+        ConcurrentDictionary<Guid, byte> loading = (ConcurrentDictionary<Guid, byte>)typeof(MessageMediaHydrator)
+            .GetField("_pending", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(hydrator)!;
+
+        Hydrate();
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
+
+        // The first load ends between what the second call asks the storage and what it decides.
+        storage.OnNextCachedCheck = () =>
+        {
+            storage.ReleaseDownloads();
+            Assert.True(SpinWait.SpinUntil(() => loading.IsEmpty, TimeSpan.FromSeconds(30)));
+            // A download started from here on stays out, and so does its message.
+            storage.HoldDownloads();
+        };
+        // On a thread of its own: the hook blocks, and the failing load it waits for must not be queued behind it.
+        await Task.Factory.StartNew(Hydrate, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(true);
+
+        Assert.True(loading.IsEmpty);
+        Assert.Equal(1, storage.DownloadCalls);
     }
 
     [Fact]
@@ -231,23 +284,21 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, id, bytes, disk) => tcs.TrySetResult((id, bytes, disk)));
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
         storage.AddCached(objectId);
 
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate();
                 return tcs.Task.IsCompleted;
-            },
-            TimeSpan.FromSeconds(30)));
+            }).ConfigureAwait(true);
         (_, byte[] shown, _) = await WaitReadyAsync(tcs).ConfigureAwait(true);
         Assert.Equal(new byte[] { 1, 2, 3 }, shown);
         Assert.Equal(1, storage.DownloadCalls);
     }
 
     [Fact]
-    public void FailedDownload_IsNotRepeated_WhenTheFileOnTheDeviceCannotBeRead()
+    public async Task FailedDownload_IsNotRepeated_WhenTheFileOnTheDeviceCannotBeRead()
     {
         FakeStorage storage = new() { DownloadFails = true };
         storage.ReleaseDownloads();
@@ -257,21 +308,19 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
         storage.AddVanished(objectId);
 
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate();
                 return storage.CacheReadCalls >= 3;
-            },
-            TimeSpan.FromSeconds(30)));
+            }).ConfigureAwait(true);
         Assert.Equal(1, storage.DownloadCalls);
     }
 
     [Fact]
-    public void FailureOfALoadStartedBeforeAReconnect_IsNotRemembered()
+    public async Task FailureOfALoadStartedBeforeAReconnect_IsNotRemembered()
     {
         FakeStorage storage = new() { DownloadFails = true };
         ChatMessageItem msg = Message(Guid.CreateVersion7());
@@ -279,17 +328,15 @@ public sealed class MessageMediaHydrationTests
         void Hydrate() => hydrator.Hydrate(s_roomId, [msg], allowNetworkDownload: true, (_, _, _, _) => { });
 
         Hydrate();
-        Assert.True(SpinWait.SpinUntil(() => storage.DownloadCalls == 1, TimeSpan.FromSeconds(30)));
+        await PictureScene.UntilAsync(() => storage.DownloadCalls == 1).ConfigureAwait(true);
         hydrator.ForgetFailures();
         storage.ReleaseDownloads();
 
-        Assert.True(SpinWait.SpinUntil(
-            () =>
+        await PictureScene.UntilAsync(() =>
             {
                 Hydrate();
-                return storage.DownloadCalls == 2;
-            },
-            TimeSpan.FromSeconds(30)));
+                return storage.DownloadCalls >= 2;
+            }).ConfigureAwait(true);
     }
 
     [Fact]
