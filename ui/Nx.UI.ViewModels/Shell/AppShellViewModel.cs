@@ -431,7 +431,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ActiveWorkspace = workspace;
             this.UpdateSettingsAccountSummary(workspace);
             this.ClosedAccount = null;
-            this.IsShowingChooseServer = false;
+
+            // Behind the screen the member opened, when the account came back by itself.
+            this.IsShowingChooseServer = _isAddingServer && this.IsShowingChooseServer && !isRestoredForPushTarget
+                && allowedAt is not null && session is ILocalDataWorkspaceSession;
 
             // An account that came back by itself is no sign of a member: the lock stays and the idle time counts.
             isByItself = isRestoredForPushTarget || (allowedAt is not null && session is ILocalDataWorkspaceSession);
@@ -612,6 +615,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private void ShowAddServer()
     {
         this.ChooseServer.CanCancel = !this.HasNoAccount;
+        _isAddingServer = !this.HasNoAccount;
         this.IsShowingChooseServer = true;
     }
 
@@ -725,6 +729,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     // No account is left: the sign-in screen, with what was remembered of the last sign-in.
     private void ShowSignInScreen(bool endedByServer)
     {
+        _isAddingServer = false;
         _scopes.ClearServerRail();
         this.ChooseServer.CanCancel = false;
         UserPreferences prefs = this.Settings.ToPreferences();
@@ -876,6 +881,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     // A session held for a new password covered the screen, so it counts as the one the user was looking at.
     private void OnHeldSessionEnded(ServerAccountDescriptor account)
     {
+        this.ForgetWaiting(account.ScopeKey);
         if (this.ActiveWorkspace is null)
         {
             this.ChooseServer.ShowSessionEndedNotice();
@@ -958,6 +964,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void CancelAddServer()
     {
+        _isAddingServer = false;
+
         // The account behind this screen may have opened meanwhile.
         if (this.ClosedAccount is { } closed && !_closed.ContainsKey(closed.ScopeKey))
         {

@@ -20,14 +20,20 @@ internal static class StoredAccounts
     public static void HasOneStoredAccount(this ISessionRestoreGateway gateway, Func<Task<IWorkspaceSession?>> restore)
     {
         _ = gateway.ListStoredAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<string>>([OnlyAccount]));
-        _ = gateway.RestoreAccountAsync(OnlyAccount, Arg.Any<CancellationToken>()).Returns(_ => restore());
+        _ = gateway.RestoreAccountAsync(OnlyAccount, Arg.Any<CancellationToken>()).Returns(_ => AsRestore(restore()));
     }
+
+    // As the real gateway answers: a session, or nothing stored.
+    public static async Task<AccountRestore> AsRestore(Task<IWorkspaceSession?> restore)
+        => await restore.ConfigureAwait(false) is { } session
+            ? new AccountRestore(AccountRestoreStatus.Restored, session)
+            : new AccountRestore(AccountRestoreStatus.NoStoredSignIn);
 
     // What the start restores first when no account is remembered as shown.
     public static async Task<IWorkspaceSession?> RestoreLastSessionAsync(this ISessionRestoreGateway gateway)
     {
         IReadOnlyList<string> accounts = await gateway.ListStoredAccountsAsync().ConfigureAwait(false);
-        return accounts.Count > 0 ? await gateway.RestoreAccountAsync(accounts[0]).ConfigureAwait(false) : null;
+        return accounts.Count > 0 ? (await gateway.RestoreAccountAsync(accounts[0]).ConfigureAwait(false)).Session : null;
     }
 
     public static async ValueTask<SessionVaultEntry?> ReadMostRecentAsync(this ISessionTokenVault vault)

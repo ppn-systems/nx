@@ -31,13 +31,21 @@ public sealed partial class AppShellViewModel
     private static readonly TimeSpan s_answerWait = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_watchInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_storeWait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_leastPause = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan s_authenticationLook = TimeSpan.FromMilliseconds(200);
 
     private readonly Dictionary<string, HeldAccount> _closed = new(StringComparer.Ordinal);
 
     // Where an account that closed goes back to, until it is open again.
     private readonly Dictionary<string, LeftAt> _leftAt = new(StringComparer.Ordinal);
     private readonly Func<TimeSpan> _sinceBoot;
+
+    // Sign-outs that could not reach the stored sign-in yet.
+    private readonly Dictionary<string, CancellationTokenSource> _signingOut = new(StringComparer.Ordinal);
     private ITimer? _watch;
+
+    // The member opened the choose-server screen over an account: one that closes or opens meanwhile stays behind it.
+    private bool _isAddingServer;
 
     /// <summary>The account whose closed data the screen stands for, or <see langword="null"/>.</summary>
     [ObservableProperty]
@@ -188,8 +196,12 @@ public sealed partial class AppShellViewModel
             }
 
             IReadOnlyList<KeptMessage> kept = await session.LoadKeptMessagesAsync().ConfigureAwait(true);
-            HashSet<Guid> held = [.. kept.Select(static k => k.Message.ClientMessageId)];
-            foreach (KeptMessage message in left.Messages.Where(m => !held.Contains(m.Message.ClientMessageId)))
+            Dictionary<Guid, KeptMessage> held = kept.ToDictionary(static k => k.Message.ClientMessageId);
+
+            // The whole file, past the limits of the store: losing an unsent file because the network was away is worse
+            // than a larger encrypted store. The row goes when the message is sent or discarded.
+            foreach (KeptMessage message in left.Messages.Where(m => !held.TryGetValue(m.Message.ClientMessageId, out KeptMessage? stored)
+                || (stored.Message.File is null && m.Message.File is not null)))
             {
                 await session.SaveKeptMessageAsync(message).ConfigureAwait(true);
             }
@@ -261,33 +273,157 @@ public sealed partial class AppShellViewModel
             return;
         }
 
-        this.OnMemberSignedOut(scopeKey);
+        account.IsSignedOut = true;
         this.Forget(account);
         _ = _leftAt.Remove(scopeKey);
+        this.OnMemberSignedOut(scopeKey);
         this.LeaveClosedScreen(wasShown: true, endedByServer: false);
         await account.Cancel.CancelAsync().ConfigureAwait(true);
+        IWorkspaceSession[] waiting = [.. _waitingForGate.Where(s => string.Equals(s.Account.ScopeKey, scopeKey, StringComparison.Ordinal))];
+        _ = _waitingForGate.RemoveAll(waiting.Contains);
         if (account.Session is { } session)
         {
-            // As for an attached account: the stored token goes first.
-            if (session is ISessionConnectionWorkspaceSession stored)
-            {
-                await BoundedSignOut.TryAsync(stored.ForgetTokenAsync, _time).ConfigureAwait(true);
-            }
+            await this.SignOutUnattachedAsync(session).ConfigureAwait(true);
+        }
+        else
+        {
+            await this.SignOutStoredAsync(scopeKey).ConfigureAwait(true);
+        }
 
-            if (session is IPushRegistrationWorkspaceSession push)
-            {
-                await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
-            }
-
-            if (session is ISessionConnectionWorkspaceSession connection)
-            {
-                await BoundedSignOut.TryAsync(connection.SignOutAsync, _time).ConfigureAwait(true);
-            }
-
-            await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+        foreach (IWorkspaceSession other in waiting)
+        {
+            await this.SignOutUnattachedAsync(other).ConfigureAwait(true);
         }
 
         _ = this.ServeInPlaceOfSignedOutAsync();
+    }
+
+    // No session to sign out: the stored sign-in is taken from the device, and a session made of it tells the server.
+    private async Task SignOutStoredAsync(string scopeKey)
+    {
+        if (_gateway is not ISessionRestoreGateway restore)
+        {
+            return;
+        }
+
+        using CancellationTokenSource cancel = new();
+        _signingOut[scopeKey] = cancel;
+        try
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                AccountRestore taken = await Task.Run(() => restore.TakeStoredAccountAsync(scopeKey, cancel.Token), cancel.Token).ConfigureAwait(true);
+                if (taken.Status != AccountRestoreStatus.Fault)
+                {
+                    if (taken.Session is { } session)
+                    {
+                        if (session is ILocalDataWorkspaceSession data)
+                        {
+                            await BoundedSignOut.TryAsync(token => this.AuthenticatedAsync(data, token), _time).ConfigureAwait(true);
+                        }
+
+                        await this.SignOutUnattachedAsync(session).ConfigureAwait(true);
+                    }
+
+                    return;
+                }
+
+                await Task.Delay(this.PauseBefore(restore, attempt), _time, cancel.Token).ConfigureAwait(true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Signed in again, or the app ends.
+        }
+        finally
+        {
+            if (_signingOut.GetValueOrDefault(scopeKey) == cancel)
+            {
+                _ = _signingOut.Remove(scopeKey);
+            }
+        }
+    }
+
+    private async Task AuthenticatedAsync(ILocalDataWorkspaceSession data, CancellationToken ct)
+    {
+        while (!data.HasAuthenticatedConnection)
+        {
+            await Task.Delay(s_authenticationLook, _time, ct).ConfigureAwait(true);
+        }
+    }
+
+    // As for an attached account: the stored token goes first.
+    private async Task SignOutUnattachedAsync(IWorkspaceSession session)
+    {
+        if (session is ISessionConnectionWorkspaceSession stored)
+        {
+            await BoundedSignOut.TryAsync(stored.ForgetTokenAsync, _time).ConfigureAwait(true);
+        }
+
+        if (session is IPushRegistrationWorkspaceSession push)
+        {
+            await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
+        }
+
+        if (session is ISessionConnectionWorkspaceSession connection)
+        {
+            await BoundedSignOut.TryAsync(connection.SignOutAsync, _time).ConfigureAwait(true);
+        }
+
+        await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+    }
+
+    private void StopSigningOut(string scopeKey)
+    {
+        if (_signingOut.TryGetValue(scopeKey, out CancellationTokenSource? cancel))
+        {
+            cancel.Cancel();
+        }
+    }
+
+    // A gate took the resumed session and it ended there, or its member signed out there: nothing is left to wait for.
+    private void ForgetWaiting(string scopeKey)
+    {
+        if (!_closed.TryGetValue(scopeKey, out HeldAccount? account) || account.Session is not null)
+        {
+            return;
+        }
+
+        bool wasShown = string.Equals(this.ClosedAccount?.ScopeKey, scopeKey, StringComparison.Ordinal);
+        this.Forget(account);
+        _ = _leftAt.Remove(scopeKey);
+        account.Cancel.Cancel();
+        this.LeaveClosedScreen(wasShown, endedByServer: false);
+    }
+
+    private TimeSpan PauseBefore(ISessionRestoreGateway restore, int attempt)
+    {
+        TimeSpan pause = restore.PauseBeforeRetry(attempt);
+        return pause > s_leastPause ? pause : s_leastPause;
+    }
+
+    // An account of the start whose restore failed for now: it stands on the rail, closed, until a restore gets through.
+    private void HoldUnrestored(ISessionRestoreGateway restore, ServerAccountDescriptor descriptor, bool takesScreen)
+    {
+        string scopeKey = descriptor.ScopeKey;
+        HeldAccount account = new(descriptor)
+        {
+            AllowedAt = takesScreen ? _memberActions : Quiet,
+            AskedAt = this.MarkNow(),
+            NeedsConnection = true,
+        };
+        _ = _scopes.Claim(scopeKey);
+        _closed[scopeKey] = account;
+        _scopes.SetClosed(descriptor);
+        this.StartWatch();
+        if (takesScreen)
+        {
+            this.ShowClosed(account);
+            _hasShownRestored = true;
+        }
+
+        this.RebuildRail();
+        _ = this.ResumeClosedAsync(restore, account, faults: 1);
     }
 
     // What stands in place of a closed account that is gone.
@@ -332,7 +468,7 @@ public sealed partial class AppShellViewModel
         {
             NeedsConnection = account.NeedsConnection,
         };
-        this.IsShowingChooseServer = false;
+        this.IsShowingChooseServer = _isAddingServer && this.IsShowingChooseServer;
         _scopes.Activate(scopeKey);
         this.ChooseServer.CanCancel = true;
     }
@@ -450,43 +586,67 @@ public sealed partial class AppShellViewModel
         }
 
         this.RebuildRail();
-        await this.ResumeClosedAsync(restore, account).ConfigureAwait(true);
+        await this.ResumeClosedAsync(restore, account, faults: 0).ConfigureAwait(true);
     }
 
+    // Only a stored sign-in that was read and is not there ends the account; anything else is tried again.
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The session is owned by the closed account or by the gate.")]
-    private async Task ResumeClosedAsync(ISessionRestoreGateway restore, HeldAccount account)
+    private async Task ResumeClosedAsync(ISessionRestoreGateway restore, HeldAccount account, int faults)
     {
         string scopeKey = account.Account.ScopeKey;
-        IWorkspaceSession? session = null;
-        try
+        while (true)
         {
-            session = await Task.Run(() => restore.RestoreAccountAsync(scopeKey)).ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            // As when the stored sign-in is gone.
-        }
-
-        if (!this.IsCurrent(account))
-        {
-            if (session is not null)
+            if (faults > 0)
             {
-                await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
+                try
+                {
+                    await Task.Delay(this.PauseBefore(restore, faults - 1), _time, account.Cancel.Token).ConfigureAwait(true);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
             }
 
-            return;
-        }
+            AccountRestore restored;
+            try
+            {
+                restored = await Task.Run(() => restore.RestoreAccountAsync(scopeKey)).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                restored = new AccountRestore(AccountRestoreStatus.Fault);
+            }
 
-        if (session is null)
-        {
-            // No stored sign-in to resume, so nothing can open the data before the member signs in again.
-            await this.EndClosedAsync(account).ConfigureAwait(true);
-            return;
-        }
+            if (!this.IsCurrent(account))
+            {
+                if (restored.Session is { } late)
+                {
+                    await (account.IsSignedOut ? this.SignOutUnattachedAsync(late) : _privacyGate.ReleaseAsync(late)).ConfigureAwait(true);
+                }
 
-        // The way a restored account comes in: a new password or the privacy notice stands before it.
-        _restored[session] = account.AllowedAt;
-        await _privacyGate.AttachOrHoldRestoredAsync(session, CancellationToken.None).ConfigureAwait(true);
+                return;
+            }
+
+            if (restored.Status == AccountRestoreStatus.NoStoredSignIn)
+            {
+                // Nothing can open the data before the member signs in again.
+                await this.EndClosedAsync(account).ConfigureAwait(true);
+                return;
+            }
+
+            if (restored.Session is { } session)
+            {
+                // The way a restored account comes in: a new password or the privacy notice stands before it.
+                _restored[session] = account.AllowedAt;
+                await _privacyGate.AttachOrHoldRestoredAsync(session, CancellationToken.None).ConfigureAwait(true);
+                return;
+            }
+
+            faults++;
+            account.NeedsConnection = true;
+            this.RefreshClosedScreen(account);
+        }
     }
 
     private async Task DisposeClosedAsync()
@@ -494,6 +654,11 @@ public sealed partial class AppShellViewModel
         if (_watch is not null)
         {
             await _watch.DisposeAsync().ConfigureAwait(true);
+        }
+
+        foreach (string scopeKey in _signingOut.Keys.ToArray())
+        {
+            this.StopSigningOut(scopeKey);
         }
 
         foreach (HeldAccount account in _closed.Values.ToArray())
@@ -515,6 +680,8 @@ public sealed partial class AppShellViewModel
         public AliveMark AskedAt { get; set; }
 
         public bool NeedsConnection { get; set; }
+
+        public bool IsSignedOut { get; set; }
 
         public CancellationTokenSource Cancel { get; } = new();
 

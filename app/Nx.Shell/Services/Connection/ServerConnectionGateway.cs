@@ -42,6 +42,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     private readonly TimeProvider _time;
     private readonly IScopeKeyStore? _scopeKeyStore;
     private readonly ISessionTokenVault _vault;
+    private readonly ConcurrentDictionary<string, ServerAccountDescriptor> _listed = new(StringComparer.Ordinal);
 
     private readonly Func<string, string, ISocketSession> _socketFactory;
 
@@ -269,32 +270,111 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     public async Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
     {
         IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+
+        // Kept so that an account whose restore fails can still be named.
+        foreach (SessionVaultEntry entry in entries)
+        {
+            _listed[ScopeKeyOf(entry)] = DescriptorOf(entry, new PinnedServerEndpoint
+            {
+                HostKey = entry.HostKey,
+                WebSocketUrl = entry.WebSocketUrl,
+                ServerPublicKeyHex = entry.Key.ServerPublicKeyHex,
+            });
+        }
+
         return [.. entries.Select(ScopeKeyOf).Distinct(StringComparer.Ordinal)];
     }
 
     /// <inheritdoc />
-    public async Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
+    public async Task<AccountRestore> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
     {
-        IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
-        SessionVaultEntry? entry = entries.FirstOrDefault(entry => string.Equals(ScopeKeyOf(entry), scopeKey, StringComparison.Ordinal));
-        return await this.RestoreAsync(entry, ct).ConfigureAwait(false);
+        SessionVaultEntry? entry;
+        try
+        {
+            IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+            entry = entries.FirstOrDefault(entry => string.Equals(ScopeKeyOf(entry), scopeKey, StringComparison.Ordinal));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new AccountRestore(AccountRestoreStatus.Fault, Account: _listed.GetValueOrDefault(scopeKey));
+        }
+
+        return await this.RestoreAsync(entry, _vault, isForSignOut: false, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
+    public async Task<AccountRestore> TakeStoredAccountAsync(string scopeKey, CancellationToken ct = default)
+    {
+        SessionVaultEntry? entry;
+        try
+        {
+            IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+            SessionVaultEntry[] taken = [.. entries.Where(entry => string.Equals(ScopeKeyOf(entry), scopeKey, StringComparison.Ordinal))];
+            foreach (SessionVaultEntry stored in taken)
+            {
+                await _vault.DeleteAsync(stored.Key, ct).ConfigureAwait(false);
+            }
+
+            entry = taken.FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new AccountRestore(AccountRestoreStatus.Fault);
+        }
+
+        if (entry is null)
+        {
+            return new AccountRestore(AccountRestoreStatus.NoStoredSignIn);
+        }
+
+        // Held in memory only, so that no rotated token comes back to the device.
+        InMemorySessionTokenVault memory = new();
+        await memory.WriteAsync(entry, ct).ConfigureAwait(false);
+        AccountRestore restored = await this.RestoreAsync(entry, memory, isForSignOut: true, ct).ConfigureAwait(false);
+
+        // The token is gone from the device whatever came of the session.
+        return restored.Session is null ? new AccountRestore(AccountRestoreStatus.NoStoredSignIn) : restored;
+    }
+
+    /// <inheritdoc />
+    public TimeSpan PauseBeforeRetry(int attempt) => ReconnectBackoff.DelayFor(attempt, Random.Shared.NextDouble());
+
+    /// <inheritdoc />
     public async Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
-        => await this.RestoreAsync(await _vault.ReadMostRecentOfOrganizationAsync(organizationId, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+    {
+        SessionVaultEntry? entry = await _vault.ReadMostRecentOfOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+        return (await this.RestoreAsync(entry, _vault, isForSignOut: false, ct).ConfigureAwait(false)).Session;
+    }
+
+    private static ServerAccountDescriptor DescriptorOf(SessionVaultEntry entry, PinnedServerEndpoint server)
+        => new()
+        {
+            ScopeKey = ScopeKeyOf(entry),
+            Server = server,
+            OrganizationId = entry.OrganizationId,
+            OrganizationName = entry.OrganizationName is { Length: > 0 } stored ? stored : entry.Key.OrganizationSlug,
+            OrganizationLogoObjectId = entry.OrganizationLogoObjectId,
+            OrganizationSlug = entry.Key.OrganizationSlug,
+            MemberId = entry.Key.MemberId,
+            DisplayName = entry.DisplayName,
+            Email = entry.Email,
+
+            // Empty permissions and IsOrganizationAdmin = false (default) = fail closed until the first successful authentication.
+            EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        };
 
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "Ownership of SocketSession, SessionLifecycle and the local store transfers to the returned SocketWorkspaceSession; disposed in finally on failure.")]
-    private async Task<IWorkspaceSession?> RestoreAsync(SessionVaultEntry? entry, CancellationToken ct)
+    private async Task<AccountRestore> RestoreAsync(SessionVaultEntry? entry, ISessionTokenVault vault, bool isForSignOut, CancellationToken ct)
     {
         if (entry is null)
         {
-            return null;
+            return new AccountRestore(AccountRestoreStatus.NoStoredSignIn);
         }
 
+        ServerAccountDescriptor? known = _listed.GetValueOrDefault(ScopeKeyOf(entry));
         ISocketSession? session = null;
         SessionLifecycle? lifecycle = null;
         try
@@ -304,8 +384,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 || !string.Equals(pinned.PublicKeyHex, entry.Key.ServerPublicKeyHex, StringComparison.OrdinalIgnoreCase))
             {
                 // Never connect to a host that is not pinned with the same key.
-                await _vault.DeleteAsync(entry.Key, ct).ConfigureAwait(false);
-                return null;
+                await vault.DeleteAsync(entry.Key, ct).ConfigureAwait(false);
+                return new AccountRestore(AccountRestoreStatus.NoStoredSignIn);
             }
 
             PinnedServerEndpoint server = new()
@@ -315,27 +395,14 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 ServerPublicKeyHex = pinned.PublicKeyHex,
             };
 
-            ServerAccountDescriptor descriptor = new()
-            {
-                ScopeKey = ScopeKeyOf(entry),
-                Server = server,
-                OrganizationId = entry.OrganizationId,
-                OrganizationName = entry.OrganizationName is { Length: > 0 } stored ? stored : entry.Key.OrganizationSlug,
-                OrganizationLogoObjectId = entry.OrganizationLogoObjectId,
-                OrganizationSlug = entry.Key.OrganizationSlug,
-                MemberId = entry.Key.MemberId,
-                DisplayName = entry.DisplayName,
-                Email = entry.Email,
-
-                // Empty permissions and IsOrganizationAdmin = false (default) = fail closed until the first successful authentication.
-                EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            };
+            ServerAccountDescriptor descriptor = DescriptorOf(entry, server);
+            known = descriptor;
 
             session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
             string scope = descriptor.ScopeKey;
             lifecycle = new SessionLifecycle(
                 new SocketSessionTransport(session),
-                _vault,
+                vault,
                 new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
                 _time);
 
@@ -347,7 +414,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 lifecycle: lifecycle,
                 mustChangePassword: entry.MustChangePassword,
                 openLocalData: (share, token) => this.OpenLocalStoreAsync(scope, byHand: false, share, token));
-            bool isOnlySession = _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
+            bool isOnlySession = isForSignOut || _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
             SessionLifecycle started = lifecycle;
             session = null;
             lifecycle = null;
@@ -356,17 +423,17 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             if (!isOnlySession)
             {
                 await workspaceSession.DisposeAsync().ConfigureAwait(false);
-                return null;
+                return new AccountRestore(AccountRestoreStatus.Fault, Account: descriptor);
             }
 
             // Resume only after the workspace session is subscribed to the lifecycle events; no network call is awaited here.
             started.Resume(entry);
-            return workspaceSession;
+            return new AccountRestore(AccountRestoreStatus.Restored, workspaceSession);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // The vault entry is kept: a failure here must not sign the user out.
-            return null;
+            return new AccountRestore(AccountRestoreStatus.Fault, Account: known);
         }
         finally
         {

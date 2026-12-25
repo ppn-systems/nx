@@ -125,7 +125,7 @@ public sealed class LostKeySignInTests : IDisposable
         }
 
         ServerConnectionGateway restarted = this.Gateway();
-        IWorkspaceSession? restored = await restarted.RestoreAccountAsync(scope).ConfigureAwait(true);
+        IWorkspaceSession? restored = (await restarted.RestoreAccountAsync(scope).ConfigureAwait(true)).Session;
         Assert.NotNull(restored);
         await using (restored.ConfigureAwait(true))
         {
@@ -255,7 +255,7 @@ public sealed class LostKeySignInTests : IDisposable
         damaged[^1] ^= 0x01;
         await File.WriteAllBytesAsync(keyFile, damaged).ConfigureAwait(true);
 
-        IWorkspaceSession? restored = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
+        IWorkspaceSession? restored = (await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true)).Session;
         Assert.NotNull(restored);
         await LocalDataKey.OpenAsync(restored).ConfigureAwait(true);
         await restored.DisposeAsync().ConfigureAwait(true);
@@ -268,7 +268,7 @@ public sealed class LostKeySignInTests : IDisposable
         }
 
         Assert.Equal(damaged, await File.ReadAllBytesAsync(keyFile + ".lost-key").ConfigureAwait(true));
-        IWorkspaceSession? again = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
+        IWorkspaceSession? again = (await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true)).Session;
         Assert.NotNull(again);
         await using (again.ConfigureAwait(true))
         {
@@ -445,7 +445,7 @@ public sealed class LostKeySignInTests : IDisposable
         await session.DisposeAsync().ConfigureAwait(true);
 
         Assert.Equal(bytes, await File.ReadAllBytesAsync(damaged + ".lost-key").ConfigureAwait(true));
-        IWorkspaceSession? restored = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
+        IWorkspaceSession? restored = (await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true)).Session;
         Assert.NotNull(restored);
         await LocalDataKey.OpenAsync(restored).ConfigureAwait(true);
         await restored.DisposeAsync().ConfigureAwait(true);
@@ -540,7 +540,7 @@ public sealed class LostKeySignInTests : IDisposable
 
         // The database that was left without its key has followed it.
         Assert.True(File.Exists(database + ".lost-key"));
-        IWorkspaceSession? restored = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
+        IWorkspaceSession? restored = (await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true)).Session;
         Assert.NotNull(restored);
         await LocalDataKey.OpenAsync(restored).ConfigureAwait(true);
         await restored.DisposeAsync().ConfigureAwait(true);

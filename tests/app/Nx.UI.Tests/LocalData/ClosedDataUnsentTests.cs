@@ -125,8 +125,13 @@ public sealed class ClosedDataUnsentTests
         public Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<string>>(["0123456789abcdef"]);
 
-        public Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
-            => Task.FromResult<IWorkspaceSession?>(restored.Count > 0 ? restored.Dequeue() : null);
+        public Task<AccountRestore> TakeStoredAccountAsync(string scopeKey, CancellationToken ct = default)
+            => Task.FromResult(new AccountRestore(AccountRestoreStatus.NoStoredSignIn));
+
+        public TimeSpan PauseBeforeRetry(int attempt) => TimeSpan.FromSeconds(1);
+
+        public Task<AccountRestore> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
+            => StoredAccounts.AsRestore(Task.FromResult<IWorkspaceSession?>(restored.Count > 0 ? restored.Dequeue() : null));
 
         public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
             => Task.FromResult<IWorkspaceSession?>(null);
