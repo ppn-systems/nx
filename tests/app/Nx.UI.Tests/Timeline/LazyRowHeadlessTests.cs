@@ -189,7 +189,9 @@ public sealed class LazyRowHeadlessTests
 
         await ConversationViewHost.RunAsync(vm, host =>
         {
-            static int Pills(Control row) => row.GetVisualDescendants().OfType<DeliveryTickIconControl>().Count(static t => t.TickSize == 14 && t.IsEffectivelyVisible);
+            // The pill itself: its tick hides on its own when there is none, which would leave an empty pill unseen.
+            static int Pills(Control row) => row.GetVisualDescendants().OfType<Border>().Count(static b => b.IsEffectivelyVisible
+                && b.Child is StackPanel line && line.Children.OfType<DeliveryTickIconControl>().Any(static t => t.TickSize == 14));
             Assert.Equal(1, Pills(Rows(host)[0]));
 
             Raise(session, Message(mine: true) with { RoomSeq = 2, CreatedAtUtc = first.CreatedAtUtc.AddSeconds(30) });
@@ -395,6 +397,69 @@ public sealed class LazyRowHeadlessTests
             host.Pump();
 
             Assert.Same(((ReactionPickerControl)slot.Child!).Content, host.Window.FocusManager!.GetFocusedElement());
+            return Task.CompletedTask;
+        }, width: 1280).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task FocusThatMovesBetweenBuiltButtons_StaysWhereItWasPut()
+    {
+        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine: true)]).ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(vm, host =>
+        {
+            PointerPart slot = Row(host).GetVisualDescendants().OfType<PointerPart>().Single(static p => p.Name == "ActionsSlot");
+            _ = slot.Focus(NavigationMethod.Tab);
+            host.Pump();
+            Button second = slot.GetVisualDescendants().OfType<Button>().ElementAt(1);
+
+            _ = second.Focus(NavigationMethod.Tab);
+            host.Pump();
+
+            Assert.Same(second, host.Window.FocusManager!.GetFocusedElement());
+            return Task.CompletedTask;
+        }, width: 1280).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData("reactions", false)]
+    [InlineData("reactions", true)]
+    [InlineData("pinned", false)]
+    [InlineData("pinned", true)]
+    [InlineData("quote", false)]
+    [InlineData("attachment", true)]
+    public async Task APartThatArrivesAboveWhatIsRead_LeavesItWhereItIs(string part, bool mine)
+    {
+        ChatMessageItem[] messages = [.. Enumerable.Range(1, 60).Select(seq => Message(mine) with { RoomSeq = seq })];
+        (WorkspaceViewModel vm, IWorkspaceSession session) = await OpenAsync(messages).ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(vm, host =>
+        {
+            PhoneRoom.AddTheme(host.Window);
+            host.Pump();
+            ListBox list = host.Find<ListBox>("TimelineListBox");
+            ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            // Into the middle of the room, step by step as a reader gets there.
+            for (int step = 1; step <= 5; step++)
+            {
+                scroll.Offset = scroll.Offset.WithY(step * 400);
+                host.Pump();
+            }
+
+            double Top(Control row) => row.TranslatePoint(default, scroll)!.Value.Y;
+            Border[] rows = Rows(host);
+            Border read = rows.First(r => Top(r) >= 0);
+            long seq = ((MessageEntryViewModel)read.DataContext!).Message.RoomSeq;
+            double top = Top(read);
+            double offset = scroll.Offset.Y;
+
+            Raise(session, With(messages[(int)seq - 3], part));
+            host.Pump();
+
+            // The row above did grow, and the list took it up in the offset.
+            Assert.True(scroll.Offset.Y > offset);
+            Border after = Rows(host).Single(r => ((MessageEntryViewModel)r.DataContext!).Message.RoomSeq == seq);
+            Assert.Equal(top, Top(after), 1.0);
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
     }

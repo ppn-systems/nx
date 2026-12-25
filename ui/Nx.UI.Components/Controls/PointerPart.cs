@@ -42,7 +42,6 @@ public sealed class PointerPart : LazyPart
         {
             this.Build();
             this.Focusable = false;
-            this.InvalidateMeasure();
         }
 
         return this.Child;
