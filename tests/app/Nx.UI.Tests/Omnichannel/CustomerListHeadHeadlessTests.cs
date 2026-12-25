@@ -165,6 +165,24 @@ public sealed class CustomerListHeadHeadlessTests
             Assert.Equal(compact ? null : s_second, stage.Dialog.SelectedAccount?.AccountId);
         }, Customer(s_first), Customer(s_second, 101));
 
+    [Fact]
+    public Task TwoAccountsNonePickedAndOneLeaving_NamesTheOneLeftInTheView()
+        => RunAsync(true, async stage =>
+        {
+            await stage.InboxAsync().ConfigureAwait(true);
+            stage.Press(stage.Button("AddCustomerFriendButton"));
+            stage.Dialog.PhoneInput = "0901234567";
+
+            stage.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(Customer(s_second, 101).RoomId, false);
+            Dispatcher.UIThread.RunJobs();
+
+            TextBlock name = stage.Named<TextBlock>("FriendRequestAccountName");
+            Assert.True(name.IsEffectivelyVisible);
+            Assert.False(string.IsNullOrEmpty(name.Text));
+            Assert.False(stage.Named<ComboBox>("FriendRequestAccountChoice").IsEffectivelyVisible);
+            Assert.True(stage.Dialog.FindCommand.CanExecute(null));
+        }, Customer(s_first), Customer(s_second, 101));
+
     // The customer conversation on screen goes with the right to read it, and its own rule closes the dialog first.
     [Fact]
     public Task CustomerAccessGoing_ClosesTheListDialogAndForgetsTheNumber()

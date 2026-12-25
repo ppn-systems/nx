@@ -199,6 +199,48 @@ public sealed class ChannelFriendRequestModalViewModelTests
         Assert.True(f.Vm.IsAccountNameVisible);
     }
 
+    [Fact]
+    public async Task FromList_NonePickedAndAllButOneGone_UsesAndNamesTheOneLeft()
+    {
+        using Fixture f = new() { ConversationShown = false };
+        f.ScriptFound();
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.OpenFromList();
+        f.Vm.PhoneInput = "0901234567";
+        Assert.Null(f.Vm.SelectedAccount);
+
+        _ = f.Held.RemoveAll(room => room.ChannelAccountId == s_second);
+        f.Vm.NotifyAvailabilityChanged();
+
+        Assert.Equal(s_account, f.Vm.SelectedAccount?.AccountId);
+        Assert.NotEqual(string.Empty, f.Vm.AccountName);
+        Assert.Equal("0901234567", f.Vm.PhoneInput);
+        Assert.True(f.Vm.FindCommand.CanExecute(null));
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        _ = await f.Client.Received(1).FindByPhoneAsync(s_account, "0901234567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task FromList_SwitchedOffThenAnotherAccount_KeepsSayingSo()
+    {
+        using Fixture f = new();
+        _ = f.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Refused(OpStatus.Unavailable, ChannelFriendRequestRefusal.KillSwitchOff));
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.OpenFromList(s_account);
+        f.Vm.PhoneInput = "0901234567";
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        string said = f.Vm.StatusText;
+        Assert.NotEqual(string.Empty, said);
+
+        f.Vm.SelectedAccount = f.Vm.Accounts.Single(option => option.AccountId == s_second);
+
+        Assert.True(f.Vm.IsUnavailable);
+        Assert.Equal(said, f.Vm.StatusText);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

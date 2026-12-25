@@ -263,9 +263,12 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         _openedFor = Guid.Empty;
         this.ShowAccounts(reachable);
 
-        // One account needs no choice. With several, only the conversation on screen says which one is meant.
-        Guid meant = reachable.Count == 1 ? reachable[0] : _isConversationShown() ? _room.ActiveRoom?.ChannelAccountId ?? Guid.Empty : Guid.Empty;
-        this.SelectedAccount = this.Accounts.FirstOrDefault(option => option.AccountId == meant);
+        // With several accounts, only the conversation on screen says which one is meant.
+        if (this.SelectedAccount is null && _isConversationShown())
+        {
+            this.SelectedAccount = this.Accounts.FirstOrDefault(option => option.AccountId == _room.ActiveRoom?.ChannelAccountId);
+        }
+
         this.IsOpen = true;
     }
 
@@ -494,6 +497,12 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
 
         this.OnPropertyChanged(nameof(this.IsAccountChoiceVisible));
         this.OnPropertyChanged(nameof(this.IsAccountNameVisible));
+
+        // One account needs no choice, also when it is what is left of several.
+        if (this.Accounts.Count == 1)
+        {
+            this.SelectedAccount = this.Accounts[0];
+        }
     }
 
     // True when the conversation or the account the dialog was opened for no longer offers a request: nothing is sent.
@@ -528,7 +537,13 @@ public sealed partial class ChannelFriendRequestModalViewModel : ObservableObjec
         _account = picked;
         this.ClearFound();
         this.GreetingInput = string.Empty;
-        this.StatusText = string.Empty;
+
+        // The switch is off for every account: the text that says so stays with the disabled button.
+        if (!this.IsUnavailable)
+        {
+            this.StatusText = string.Empty;
+        }
+
         this.Phase = FriendRequestPhase.Input;
         this.FindCommand.NotifyCanExecuteChanged();
     }
