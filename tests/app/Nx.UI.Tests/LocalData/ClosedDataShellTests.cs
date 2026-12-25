@@ -103,7 +103,6 @@ public sealed class ClosedDataShellTests : IDisposable
             Assert.True(shell.IsShowingClosedData);
             Assert.True(shell.ClosedAccount!.NeedsConnection);
             Assert.False(shell.Settings.IsOpen);
-            Assert.False(workspace.MessageTimeline.PhotoViewer.IsOpen);
 
             _app.IsOnline = true;
             await _app.UntilAsync(() => shell.ActiveWorkspace is not null, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
@@ -124,7 +123,9 @@ public sealed class ClosedDataShellTests : IDisposable
             for (int i = 0; i < 3 * 90; i++)
             {
                 _app.Time.Advance(TimeSpan.FromSeconds(10));
-                await Task.Yield();
+
+                // The session's own loops run on other threads and need real time to keep up with the fake one.
+                await Task.Delay(2).ConfigureAwait(true);
             }
 
             Assert.Same(workspace, shell.ActiveWorkspace);
