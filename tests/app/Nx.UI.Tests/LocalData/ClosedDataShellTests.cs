@@ -16,6 +16,7 @@ using Nx.UI.Components.Views;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Components.Windows;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
@@ -352,11 +353,18 @@ public sealed class ClosedDataShellTests : IDisposable
                         viewer.Open("phòng", [new PhotoFilmstripItemViewModel(messageId, Guid.Empty, "a.png", "Anna", "A", 0, default, "d", "d", "t", null, 0, false, static _ => { })], messageId);
                         Dispatcher.UIThread.RunJobs();
                         _ = Assert.Single(window.OwnedWindows.OfType<PhotoViewerWindow>());
+                        DangerConfirmViewModel confirmation = shell.ActiveWorkspace.Room.RoomActions.Confirmation;
+                        confirmation.IsOpen = true;
+                        Dispatcher.UIThread.RunJobs();
+                        DangerConfirmModalView asked = view.GetVisualDescendants().OfType<DangerConfirmModalView>().Single();
+                        Assert.True(asked.IsEffectivelyVisible);
 
                         await this.CloseAsync(shell).ConfigureAwait(true);
                         Dispatcher.UIThread.RunJobs();
 
                         Assert.Empty(window.OwnedWindows.OfType<PhotoViewerWindow>());
+                        Assert.False(confirmation.IsOpen);
+                        Assert.False(asked.IsEffectivelyVisible);
                         ClosedAccountView closed = view.GetVisualDescendants().OfType<ClosedAccountView>().Single();
                         Assert.True(closed.IsVisible);
                         Assert.False(view.GetVisualDescendants().OfType<WorkspaceView>().Single().IsVisible);
