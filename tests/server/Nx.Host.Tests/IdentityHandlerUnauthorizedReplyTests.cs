@@ -104,6 +104,21 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
     }
 
     [Fact]
+    public async Task HandleGetLocalDataKeyShare_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
+    {
+        ILocalDataKeyShareService svc = Substitute.For<ILocalDataKeyShareService>();
+        LocalDataKeyShareHandlers handlers = new(svc, NewRegistry());
+
+        (OpStatus status, int length) = await RunAsync<GetLocalDataKeyShare, GetLocalDataKeyShareReply, (OpStatus, int)>(
+            static _ => { }, handlers.HandleGetLocalDataKeyShareAsync,
+            x => (x.Status, x.KeyShare.Length));
+
+        Assert.Equal(OpStatus.Unauthorized, status);
+        Assert.Equal(0, length);
+        AssertNoServiceCalls(svc);
+    }
+
+    [Fact]
     public async Task HandleListAuditLog_NoPrincipal_RepliesUnauthorizedWithoutCallingService()
     {
         IAuditLogService svc = Substitute.For<IAuditLogService>();

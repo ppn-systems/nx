@@ -59,6 +59,8 @@
 0x105A Nx.Contracts.Identity.Settings.C2S.GetOrganizationSignInRules | 
 0x105B Nx.Contracts.Identity.Settings.S2C.GetOrganizationSignInRulesReply | 0:Status:OpStatus | 1:MinPasswordLength:Int32 | 2:SessionIdleDays:Int32 | 3:SessionMaxDays:Int32 | 4:MaxDevices:Int32 | 5:Version:Int32
 0x105C Nx.Contracts.Identity.Settings.C2S.SetOrganizationSignInRules | 0:MinPasswordLength:Int32 | 1:SessionIdleDays:Int32 | 2:SessionMaxDays:Int32 | 3:MaxDevices:Int32 | 4:ExpectedVersion:Int32
+0x105E Nx.Contracts.Identity.Sessions.C2S.GetLocalDataKeyShare | 
+0x105F Nx.Contracts.Identity.Sessions.S2C.GetLocalDataKeyShareReply | 0:Status:OpStatus | 1:KeyShare:Byte[]
 0x1060 Nx.Contracts.Identity.Announcements.C2S.ListMyAnnouncements | 
 0x1061 Nx.Contracts.Identity.Announcements.S2C.ListMyAnnouncementsReply | 0:Status:OpStatus | 1:Announcements:AnnouncementWire[]
 0x1062 Nx.Contracts.Identity.Announcements.C2S.DismissAnnouncement | 0:AnnouncementId:Guid

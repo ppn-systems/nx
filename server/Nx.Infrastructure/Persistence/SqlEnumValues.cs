@@ -12,6 +12,8 @@ namespace Nx.Infrastructure.Persistence;
 /// </summary>
 internal static class SqlEnumValues
 {
+    public const string OrganizationStatusActive = "1";
+
     public const string MemberStatusInvited = "1";
     public const string MemberStatusActive = "2";
     public const string MemberStatusDisabled = "3";
