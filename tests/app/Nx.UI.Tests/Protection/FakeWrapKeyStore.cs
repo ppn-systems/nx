@@ -24,6 +24,9 @@ internal sealed class FakeWrapKeyStore : IWrapKeyStore
     /// <summary>Gets a value indicating whether a key is held.</summary>
     public bool HasKey => _key is not null;
 
+    /// <summary>Loses the key, as a store does that was reset.</summary>
+    public void Forget() => _key = null;
+
     /// <summary>Holds <paramref name="key"/> as if it had been created earlier.</summary>
     /// <param name="key">The 32-byte key.</param>
     public void Seed(byte[] key) => _key = (byte[])key.Clone();

@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Shell.Platform.Protection;
 using Nx.Shell.Serialization;
 using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
@@ -229,7 +230,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         }
     }
 
-    /// <summary>Renames the vault and its previous generation, each only when its key is gone.</summary>
+    /// <summary>Renames the vault and its previous generation, each when its key is gone or it is a damaged file of a key.</summary>
     internal void SetAsideLost(SetAsideMoves moves)
     {
         lock (_gate)
@@ -237,7 +238,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             foreach (string path in new[] { _path, this.BackupPath })
             {
                 ReadKind kind = this.TryLoadFile(path, retryDecrypt: false, out _, out _);
-                if (kind == ReadKind.KeyLost)
+                if (kind == ReadKind.KeyLost || (kind == ReadKind.Permanent && LostKeyRecovery.IsUnderAKey(File.ReadAllBytes(path))))
                 {
                     moves.Move(path);
                 }

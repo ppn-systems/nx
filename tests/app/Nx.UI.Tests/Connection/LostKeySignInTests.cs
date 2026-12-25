@@ -17,6 +17,7 @@ using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Protection;
+using Nx.Shell.Platform.Protection.Abstractions;
 using Nx.Shell.Services.Connection;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
@@ -59,6 +60,7 @@ public sealed class LostKeySignInTests : IDisposable
     private readonly ISocketSession _socket = Substitute.For<ISocketSession>();
     private FakeWrapKeyStore _keys = new();
     private Action<string>? _beforeSetAside;
+    private IWrapKeyStore? _osKeys;
 
     public LostKeySignInTests()
     {
@@ -280,7 +282,7 @@ public sealed class LostKeySignInTests : IDisposable
         byte[] kept = fileKey.Protect(RandomNumberGenerator.GetBytes(32), SecretPurpose.DatabaseKey);
         await File.WriteAllBytesAsync(Path.Combine(keptFolder, "db.key"), kept).ConfigureAwait(true);
 
-        // Damaged under a key that is still there: not what the lost key protected.
+        // Damaged, so that no key opens it: it goes with what the lost key protected.
         string damagedFolder = Path.Combine(this.ScopesPath, "fedcba9876543210");
         _ = Directory.CreateDirectory(damagedFolder);
         byte[] damaged = (byte[])kept.Clone();
@@ -292,8 +294,8 @@ public sealed class LostKeySignInTests : IDisposable
         await session.DisposeAsync().ConfigureAwait(true);
 
         Assert.Equal(kept, await File.ReadAllBytesAsync(Path.Combine(keptFolder, "db.key")).ConfigureAwait(true));
-        Assert.Equal(damaged, await File.ReadAllBytesAsync(Path.Combine(damagedFolder, "db.key")).ConfigureAwait(true));
-        Assert.Equal(2, Directory.GetFiles(this.ScopesPath, "db.key.lost-key", SearchOption.AllDirectories).Length);
+        Assert.Equal(damaged, await File.ReadAllBytesAsync(Path.Combine(damagedFolder, "db.key.lost-key")).ConfigureAwait(true));
+        Assert.Equal(3, Directory.GetFiles(this.ScopesPath, "db.key.lost-key", SearchOption.AllDirectories).Length);
     }
 
     [Fact]
@@ -311,7 +313,7 @@ public sealed class LostKeySignInTests : IDisposable
 
         await LostKeyRecovery.RunAsync(this.Vault(other), new FileScopeKeyStore(
             this.ScopesPath,
-            unprotect: stored => this.Protector(other).Unprotect(stored, SecretPurpose.DatabaseKey, out _)), CancellationToken.None).ConfigureAwait(true);
+            unprotect: stored => this.Protector(other).Unprotect(stored, SecretPurpose.DatabaseKey, out _)), databaseOpen: false, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(underTheFileKey, await File.ReadAllBytesAsync(this.VaultPath).ConfigureAwait(true));
         Assert.False(File.Exists(this.VaultPath + ".lost-key"));
@@ -356,6 +358,224 @@ public sealed class LostKeySignInTests : IDisposable
         await outcome.Session!.DisposeAsync().ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task ADismissedUnlockPrompt_LeavesADamagedListOfServersAsItIs()
+    {
+        await this.SeedTwoAccountsAsync().ConfigureAwait(true);
+        string list = Path.Combine(_root, "known_hosts.json");
+        await File.WriteAllTextAsync(list, "[{").ConfigureAwait(true);
+        _osKeys = this.DismissedPrompt(static () => true);
+        JsonFileKnownHostStore hosts = new(list);
+        _ = this.Gateway(hosts: hosts);
+
+        _ = await Assert.ThrowsAnyAsync<IOException>(() => hosts.GetAsync(HostKey)).ConfigureAwait(true);
+
+        Assert.Equal("[{", await File.ReadAllTextAsync(list).ConfigureAwait(true));
+        Assert.False(File.Exists(list + ".damaged"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADismissedUnlockPrompt_RenamesNothing(bool dismissedOnlyAfterTheServerAccepted)
+    {
+        await this.SeedTwoAccountsAsync().ConfigureAwait(true);
+        Dictionary<string, byte[]> before = this.Snapshot();
+        bool dismissed = !dismissedOnlyAfterTheServerAccepted;
+        FakeWrapKeyStore held = _keys;
+        _osKeys = this.DismissedPrompt(() => dismissed, held);
+        _ = _socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                dismissed = true;
+                return new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "next-token", s_acme, s_member, Guid.CreateVersion7(), "Tôi", ["member"], [], false, string.Empty);
+            });
+        ServerConnectionGateway gateway = this.Gateway();
+
+        if (dismissedOnlyAfterTheServerAccepted)
+        {
+            PasswordSignInOutcome outcome = await gateway.SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw").ConfigureAwait(true);
+            Assert.True(outcome.Succeeded);
+            await outcome.Session!.DisposeAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            _ = await Assert.ThrowsAnyAsync<IOException>(() => gateway.SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw")).ConfigureAwait(true);
+        }
+
+        this.AssertUnchanged(before);
+    }
+
+    [Theory]
+    [InlineData("database key", false)]
+    [InlineData("database key", true)]
+    [InlineData("vault", false)]
+    [InlineData("previous vault", false)]
+    public async Task ADamagedFileBesideALostKey_IsSetAsideWithTheRest_AndTheSignInWorksAfterARestart(string which, bool flipped)
+    {
+        await this.SeedTwoAccountsAsync().ConfigureAwait(true);
+        string damaged = which switch
+        {
+            "vault" => this.VaultPath,
+            "previous vault" => this.VaultPath + ".bak",
+            _ => this.DatabaseKeys()[^1],
+        };
+        byte[] bytes = await File.ReadAllBytesAsync(damaged).ConfigureAwait(true);
+        if (flipped)
+        {
+            bytes[^1] ^= 0x01;
+        }
+        else
+        {
+            bytes = bytes[..10];
+        }
+
+        await File.WriteAllBytesAsync(damaged, bytes).ConfigureAwait(true);
+        _keys = new FakeWrapKeyStore();
+
+        IWorkspaceSession session = await this.SignInAsync("acme").ConfigureAwait(true);
+        string scope = session.Account.ScopeKey;
+        await session.DisposeAsync().ConfigureAwait(true);
+
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(damaged + ".lost-key").ConfigureAwait(true));
+        IWorkspaceSession? restored = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
+        Assert.NotNull(restored);
+        await restored.DisposeAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ADatabaseKeyOfANewerApp_IsNeverSetAside_AndEverythingGoesBack()
+    {
+        await this.SeedTwoAccountsAsync().ConfigureAwait(true);
+        string key = this.DatabaseKeys()[^1];
+        byte[] bytes = await File.ReadAllBytesAsync(key).ConfigureAwait(true);
+        bytes[4] = SecretEnvelope.CurrentVersion + 1;
+        await File.WriteAllBytesAsync(key, bytes).ConfigureAwait(true);
+        Dictionary<string, byte[]> before = this.Snapshot();
+        _keys = new FakeWrapKeyStore();
+
+        _ = await Assert.ThrowsAnyAsync<IOException>(() => this.Gateway().SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw")).ConfigureAwait(true);
+
+        this.AssertUnchanged(before);
+    }
+
+    [Fact]
+    public async Task AKeyFileThatCannotBeReadNow_PutsEverythingBack()
+    {
+        await this.SeedTwoAccountsAsync().ConfigureAwait(true);
+        Dictionary<string, byte[]> before = this.Snapshot();
+        _keys = new FakeWrapKeyStore();
+
+        FileStream held = new(this.DatabaseKeys()[^1], FileMode.Open, FileAccess.Read, FileShare.None);
+        await using (held.ConfigureAwait(true))
+        {
+            _ = await Assert.ThrowsAnyAsync<IOException>(() => this.Gateway().SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw")).ConfigureAwait(true);
+        }
+
+        this.AssertUnchanged(before);
+    }
+
+    [Fact]
+    public async Task ACancelledRecovery_PutsEveryFileBack_AndSignsTheNewSessionOut()
+    {
+        await this.SeedTwoAccountsAsync().ConfigureAwait(true);
+        Dictionary<string, byte[]> before = this.Snapshot();
+        _keys = new FakeWrapKeyStore();
+        using CancellationTokenSource member = new();
+        _beforeSetAside = _ => member.Cancel();
+        List<bool> signedOutOnACancelledToken = [];
+        _ = _socket.DeviceSessions.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                signedOutOnACancelledToken.Add(call.ArgAt<CancellationToken>(1).IsCancellationRequested);
+                return OpStatus.Ok;
+            });
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Gateway().SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw", member.Token)).ConfigureAwait(true);
+
+        this.AssertUnchanged(before);
+        Assert.Equal([false], signedOutOnACancelledToken);
+    }
+
+    [Fact]
+    public async Task AnUndoThatFailsForOneFile_PutsBackTheRest_AndTheNextSignInFinishes()
+    {
+        await this.SeedTwoAccountsAsync().ConfigureAwait(true);
+        _keys = new FakeWrapKeyStore();
+        string? stuck = null;
+        _beforeSetAside = path =>
+        {
+            if (stuck is null && path.EndsWith("db.key", StringComparison.Ordinal))
+            {
+                stuck = path;
+            }
+            else if (string.Equals(path, this.VaultPath, StringComparison.Ordinal))
+            {
+                // Something now stands where the first database key has to go back to.
+                _ = Directory.CreateDirectory(stuck!);
+                throw new IOException("in use");
+            }
+        };
+
+        _ = await Assert.ThrowsAnyAsync<IOException>(() => this.Gateway().SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw")).ConfigureAwait(true);
+
+        string database = Path.Combine(Path.GetDirectoryName(stuck)!, "workspace.db");
+        Assert.True(File.Exists(stuck + ".lost-key"));
+        Assert.True(File.Exists(database));
+        _ = Assert.Single(Directory.GetFiles(this.ScopesPath, "db.key.lost-key", SearchOption.AllDirectories));
+
+        Directory.Delete(stuck!);
+        _beforeSetAside = null;
+        IWorkspaceSession session = await this.SignInAsync("acme").ConfigureAwait(true);
+        string scope = session.Account.ScopeKey;
+        await session.DisposeAsync().ConfigureAwait(true);
+
+        // The database that was left without its key has followed it.
+        Assert.True(File.Exists(database + ".lost-key"));
+        IWorkspaceSession? restored = await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true);
+        Assert.NotNull(restored);
+        await restored.DisposeAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task WhileAnotherAccountIsSignedIn_NothingIsSetAside()
+    {
+        await this.SeedTwoAccountsAsync().ConfigureAwait(true);
+        ServerConnectionGateway gateway = this.Gateway();
+        PasswordSignInOutcome first = await gateway.SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw").ConfigureAwait(true);
+        Assert.True(first.Succeeded);
+        await using (first.Session!.ConfigureAwait(true))
+        {
+            _keys.Forget();
+
+            _ = await Assert.ThrowsAnyAsync<IOException>(() => gateway.SignInWithPasswordAsync(Server(), "beta", "me@example.test", "pw")).ConfigureAwait(true);
+
+            Assert.Empty(Directory.GetFileSystemEntries(_root, "*.lost-key", SearchOption.AllDirectories));
+        }
+
+        IWorkspaceSession after = await this.SignInAsync("beta").ConfigureAwait(true);
+        await after.DisposeAsync().ConfigureAwait(true);
+    }
+
+    private List<string> DatabaseKeys()
+        => [.. Directory.GetFiles(this.ScopesPath, "db.key", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+
+    // The real Secret Service key store, answering as gnome-keyring does while the member keeps closing the unlock prompt.
+    private LibsecretWrapKeyStore DismissedPrompt(Func<bool> dismissed, FakeWrapKeyStore? held = null)
+        => new(
+            () =>
+            {
+                if (dismissed() || held is null || !held.TryGetKey(out byte[]? key))
+                {
+                    return (null, false);
+                }
+
+                return (System.Text.Encoding.UTF8.GetBytes(Convert.ToBase64String(key!)), false);
+            },
+            static () => SecretItemSearch.Found,
+            static _ => throw new InvalidOperationException("An existing key must never be replaced."),
+            Path.Combine(_root, "wrap.lock"));
+
     private static PinnedServerEndpoint Server() => new() { HostKey = HostKey, WebSocketUrl = Url, ServerPublicKeyHex = ServerKey };
 
     private void Answer(OpStatus status)
@@ -380,7 +600,7 @@ public sealed class LostKeySignInTests : IDisposable
     // As SecretProtectorFactory composes them: the OS key writes, and another key source may still be read.
     private EnvelopeSecretProtector Protector(FakeWrapKeyStore? fileKeys = null)
     {
-        FakeWrapKeyStore keys = _keys;
+        IWrapKeyStore keys = _osKeys ?? _keys;
         WrapKeySecretProtector writer = new(
             keys,
             WrapKeySecretProtector.OsStoreSource,
@@ -412,20 +632,33 @@ public sealed class LostKeySignInTests : IDisposable
     }
 
     // A new process: everything is built again over the same files and the same secure store.
-    private ServerConnectionGateway Gateway(FakeWrapKeyStore? fileKeys = null)
+    private ServerConnectionGateway Gateway(FakeWrapKeyStore? fileKeys = null, JsonFileKnownHostStore? hosts = null)
     {
         EnvelopeSecretProtector protector = this.Protector(fileKeys);
         FileScopeKeyStore scopeKeys = new(
             this.ScopesPath,
             key => protector.Protect(key, SecretPurpose.DatabaseKey),
-            stored => protector.Unprotect(stored, SecretPurpose.DatabaseKey, out _),
+            stored => UnprotectKey(protector, stored),
             retryDelay: static (_, _) => Task.CompletedTask);
         return new ServerConnectionGateway(
-            new JsonFileKnownHostStore(Path.Combine(_root, "known_hosts.json")),
+            hosts ?? new JsonFileKnownHostStore(Path.Combine(_root, "known_hosts.json")),
             (_, _) => _socket,
             new FakeTimeProvider(),
             scopeKeyStore: scopeKeys,
             sessionVault: this.Vault(fileKeys));
+    }
+
+    // As DesktopScopeKeyStore reads a key file.
+    private static byte[] UnprotectKey(EnvelopeSecretProtector protector, byte[] stored)
+    {
+        try
+        {
+            return protector.Unprotect(stored, SecretPurpose.DatabaseKey, out _);
+        }
+        catch (SecretEnvelopeVersionException ex)
+        {
+            throw new ScopeKeyUnavailableException("newer", ex, isPermanent: true);
+        }
     }
 
     private async Task<IWorkspaceSession> SignInAsync(string organizationSlug, FakeWrapKeyStore? fileKeys = null)

@@ -92,16 +92,24 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
     /// </summary>
     /// <param name="scopeKey">The scope.</param>
     /// <param name="moves">Records the renames.</param>
-    /// <param name="isGone">Whether this failure of the decryption means that the key cannot be had again.</param>
+    /// <param name="isGone">Whether this failure to decrypt these stored bytes means that the key cannot be had again.</param>
     /// <param name="ct">Cancellation.</param>
     /// <returns>A task.</returns>
-    public async Task SetAsideAsync(string scopeKey, SetAsideMoves moves, Func<Exception, bool> isGone, CancellationToken ct = default)
+    /// <exception cref="IOException">The key could not be read now: the store does not answer, or a newer app wrote the file.</exception>
+    public async Task SetAsideAsync(string scopeKey, SetAsideMoves moves, Func<Exception, byte[], bool> isGone, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(moves);
         ArgumentNullException.ThrowIfNull(isGone);
         string path = this.KeyPath(scopeKey);
+        string database = this.GetWorkspaceDatabasePath(scopeKey);
         if (!File.Exists(path))
         {
+            // An undo that could not put the key back: what it opened follows it.
+            if (File.Exists(path + SetAsideMoves.Suffix) && File.Exists(database))
+            {
+                this.MoveData(scopeKey, moves);
+            }
+
             return;
         }
 
@@ -125,13 +133,8 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
             {
                 failure = ex;
             }
-            catch (IOException)
-            {
-                // Another store that does not answer, or a newer app wrote the file: it stays.
-                return;
-            }
 
-            if (!isGone(failure))
+            if (!isGone(failure, stored))
             {
                 return;
             }
@@ -146,13 +149,18 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         }
 
         // The key file goes last: as long as it is there, the next attempt finishes what was left.
+        this.MoveData(scopeKey, moves);
+        moves.Move(path);
+    }
+
+    private void MoveData(string scopeKey, SetAsideMoves moves)
+    {
         string database = this.GetWorkspaceDatabasePath(scopeKey);
         string root = Path.GetDirectoryName(Path.GetFullPath(_root))!;
         moves.Move(Path.Combine(root, "media", scopeKey));
         moves.Move(database + "-wal");
         moves.Move(database + "-shm");
         moves.Move(database);
-        moves.Move(path);
     }
 
     /// <summary>
@@ -179,9 +187,13 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         SetAsideMoves moves = new();
         try
         {
-            await this.SetAsideAsync(scopeKey, moves, static _ => true, ct).ConfigureAwait(false);
+            await this.SetAsideAsync(scopeKey, moves, static (_, _) => true, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (IOException) when (moves.IsEmpty)
+        {
+            // The store does not answer, or a newer app wrote the file: it stays.
+        }
+        catch
         {
             moves.Undo();
             throw;
@@ -528,13 +540,16 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
 /// </summary>
 public sealed class SetAsideMoves
 {
-    private const string Suffix = ".lost-key";
+    internal const string Suffix = ".lost-key";
     private readonly List<string> _moved = [];
     private readonly Action<string>? _beforeMove;
 
     /// <summary>Initializes a new <see cref="SetAsideMoves"/>.</summary>
     /// <param name="beforeMove">Runs before each rename.</param>
     public SetAsideMoves(Action<string>? beforeMove = null) => _beforeMove = beforeMove;
+
+    /// <summary>Whether nothing was renamed.</summary>
+    internal bool IsEmpty => _moved.Count == 0;
 
     /// <summary>Renames the file or folder at <paramref name="path"/>; does nothing when there is none.</summary>
     /// <param name="path">What to set aside.</param>

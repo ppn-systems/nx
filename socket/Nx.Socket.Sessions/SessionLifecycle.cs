@@ -29,6 +29,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private readonly ISessionTransport _transport;
     private readonly ISessionTokenVault _vault;
     private readonly SessionServer _server;
+    private static readonly TimeSpan s_abandonLimit = TimeSpan.FromSeconds(5);
+
     private readonly TimeProvider _time;
     private readonly Func<double> _jitter;
     private readonly Func<CancellationToken, Task>? _prepareVault;
@@ -193,9 +195,10 @@ public sealed class SessionLifecycle : IAsyncDisposable
                 {
                     await _prepareVault(ct).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (IsTransportFailure(ex))
+                catch
                 {
-                    await this.SendSignOutAsync(ct).ConfigureAwait(false);
+                    // Whatever stopped it, cancellation too: the session the server just made must not stay.
+                    await this.AbandonSignInAsync().ConfigureAwait(false);
                     throw;
                 }
             }
@@ -493,6 +496,12 @@ public sealed class SessionLifecycle : IAsyncDisposable
         => string.IsNullOrEmpty(name)
             ? entry
             : entry with { OrganizationName = name, OrganizationLogoObjectId = logoObjectId };
+
+    private async Task AbandonSignInAsync()
+    {
+        using CancellationTokenSource limit = new(s_abandonLimit, _time);
+        await this.SendSignOutAsync(limit.Token).ConfigureAwait(false);
+    }
 
     private async Task SendSignOutAsync(CancellationToken ct)
     {

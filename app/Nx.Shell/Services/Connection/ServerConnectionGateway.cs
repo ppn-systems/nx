@@ -189,7 +189,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         {
             // Only here, in a sign-in by hand, is what a lost key protected set aside.
             Func<CancellationToken, Task>? prepareVault = _vault is FileSessionTokenVault fileVault
-                ? token => LostKeyRecovery.RunAsync(fileVault, _scopeKeyStore as FileScopeKeyStore, token)
+                ? token => LostKeyRecovery.RunAsync(fileVault, _scopeKeyStore as FileScopeKeyStore, databaseOpen: !_privacyClients.IsEmpty, token)
                 : null;
             lifecycle = new SessionLifecycle(
                 new SocketSessionTransport(session),

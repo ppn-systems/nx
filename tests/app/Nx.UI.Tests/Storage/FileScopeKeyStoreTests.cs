@@ -55,6 +55,31 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         Assert.Equal(original, await File.ReadAllBytesAsync(this.KeyFile + ".lost-key").ConfigureAwait(true));
     }
 
+    // A killed app leaves a write-ahead log with the newest drafts and unsent messages.
+    [Fact]
+    public async Task SetAsideUnreadable_TakesTheWriteAheadLogWithItsDatabase()
+    {
+        _ = await this.WriteKeyAsync().ConfigureAwait(true);
+        FileScopeKeyStore store = new(
+            this._root,
+            protect: static key => key,
+            unprotect: static _ => throw new CryptographicException("bad"),
+            retryDelay: static (_, _) => Task.CompletedTask);
+        string database = store.GetWorkspaceDatabasePath(ScopeKey);
+        foreach (string suffix in new[] { string.Empty, "-wal", "-shm" })
+        {
+            await File.WriteAllTextAsync(database + suffix, "data" + suffix).ConfigureAwait(true);
+        }
+
+        await store.SetAsideUnreadableAsync(ScopeKey).ConfigureAwait(true);
+
+        foreach (string suffix in new[] { string.Empty, "-wal", "-shm" })
+        {
+            Assert.False(File.Exists(database + suffix));
+            Assert.Equal("data" + suffix, await File.ReadAllTextAsync(database + suffix + ".lost-key").ConfigureAwait(true));
+        }
+    }
+
     [Fact]
     public async Task SetAsideUnreadable_LeavesAKeyThatFailedOnce()
     {
