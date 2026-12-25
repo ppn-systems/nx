@@ -19,6 +19,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\..\app\Nx.Desktop\Nx.Desktop.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\..\socket\Nx.Socket.Sessions\Nx.Socket.Sessions.csproj" />
