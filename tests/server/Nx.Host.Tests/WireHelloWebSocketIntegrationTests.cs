@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Exceptions;
@@ -373,6 +374,122 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task SocketSession_DisposedWhileTheHelloIsUnanswered_EndsTheConnect_AndClosesTheConnection()
+    {
+        ConnectionHub hub = _runtime!.ConnectionHub;
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+
+        // The control: a connect sends two handshake messages and then the hello.
+        using HelloRelay control = new(_wsUri, passed: int.MaxValue);
+        SocketSession whole = new(new SocketSessionOptions { WebSocketUri = control.Uri, ServerPublicKeyHex = _serverPublicKeyHex });
+        await using (whole.ConfigureAwait(true))
+        {
+            Assert.True((await whole.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Assert.Equal(3, control.Sent);
+        }
+
+        using HelloRelay relay = new(_wsUri, passed: 2);
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = relay.Uri, ServerPublicKeyHex = _serverPublicKeyHex })
+        {
+            HelloTimeoutMs = 120_000,
+        };
+        Task connect = session.ConnectAndNegotiateAsync();
+        await relay.Held.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        await session.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => connect.WaitAsync(TimeSpan.FromSeconds(30))).ConfigureAwait(true);
+        await relay.Closed.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task SocketSession_DisposedAsTheHelloIsAnswered_ReportsNoSuccess()
+    {
+        ConnectionHub hub = _runtime!.ConnectionHub;
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = _wsUri, ServerPublicKeyHex = _serverPublicKeyHex });
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.StageReached = stage =>
+        {
+            if (stage != SocketSession.ConnectStage.Answered)
+            {
+                return Task.CompletedTask;
+            }
+
+            answered.SetResult();
+            return release.Task;
+        };
+        Task<WireHelloOutcome> connect = session.ConnectAndNegotiateAsync();
+        await answered.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Task dispose = session.DisposeAsync().AsTask();
+        release.SetResult();
+
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => connect.WaitAsync(TimeSpan.FromSeconds(30))).ConfigureAwait(true);
+        await dispose.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        Assert.False(session.IsNegotiated);
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task SocketSession_Disposed_IsNeitherNegotiatedNorAuthenticated_AndTheServerSeesItGo()
+    {
+        ConnectionHub hub = _runtime!.ConnectionHub;
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = _wsUri, ServerPublicKeyHex = _serverPublicKeyHex });
+        using CancellationTokenSource stop = new();
+        Assert.True((await session.ConnectAndNegotiateAsync(stop.Token).ConfigureAwait(true)).IsOk);
+
+        // The token was for the connect only: cancelling it afterwards leaves the connection alone.
+        await stop.CancelAsync().ConfigureAwait(true);
+        using (PacketScope<TestPingRequest> lease = PacketFactory<TestPingRequest>.Acquire())
+        {
+            using TestPingReply reply = await session.RequestAsync<TestPingReply>(lease.Value).ConfigureAwait(true);
+        }
+
+        ((ISocketRequestChannel)session).MarkAuthenticated();
+        Assert.True(session.IsAuthenticated);
+
+        await session.DisposeAsync().ConfigureAwait(true);
+
+        Assert.False(session.IsNegotiated);
+        Assert.False(session.IsAuthenticated);
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task SocketSession_ANewConnectDoesNotWaitForTheDialItsCallerGaveUp()
+    {
+        ConnectionHub hub = _runtime!.ConnectionHub;
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+        using HelloRelay relay = new(_wsUri, passed: int.MaxValue, holdFirst: true);
+        SocketSession session = new(new SocketSessionOptions { WebSocketUri = relay.Uri, ServerPublicKeyHex = _serverPublicKeyHex });
+        await using (session.ConfigureAwait(true))
+        {
+            int heard = 0;
+            using IDisposable subscription = session.Subscribe<TestPingReply>(_ => Interlocked.Increment(ref heard));
+            using CancellationTokenSource stop = new();
+            Task first = session.ConnectAndNegotiateAsync(stop.Token);
+            await relay.Asked.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            await stop.CancelAsync().ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(TimeSpan.FromSeconds(15))).ConfigureAwait(true);
+
+            // The first upgrade is still unanswered.
+            await PingAsync(session).WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
+            await UntilAsync(() => Volatile.Read(ref heard) == 1).ConfigureAwait(true);
+
+            relay.Release();
+            await relay.FirstClosed.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+            Assert.Equal(0, relay.FirstSent);
+            Assert.True(session.IsNegotiated);
+        }
+
+        await UntilAsync(() => hub.Count == 0).ConfigureAwait(true);
+    }
+
     private static async Task PingAsync(SocketSession session)
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
@@ -396,6 +513,141 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
+    }
+
+    /// <summary>Relays one connection, passing on only the first messages the client sends.</summary>
+    private sealed class HelloRelay : IDisposable
+    {
+        private readonly HttpListener _listener = new();
+        private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly Uri _upstream;
+        private readonly int _passed;
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _firstClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly bool _holdFirst;
+        private int _sent;
+        private int _firstSent;
+
+        public HelloRelay(Uri upstream, int passed, bool holdFirst = false)
+        {
+            _holdFirst = holdFirst;
+            _upstream = upstream;
+            _passed = passed;
+            ushort port = AllocateFreeTcpPort();
+            this.Uri = new Uri($"ws://127.0.0.1:{port}/ws/");
+            _listener.Prefixes.Add($"http://127.0.0.1:{port}/ws/");
+            _listener.Start();
+            _ = this.ServeAsync();
+        }
+
+        public Uri Uri { get; }
+
+        public int Sent => Volatile.Read(ref _sent);
+
+        public Task Held => _held.Task;
+
+        /// <summary>Gets a task that completes when the upgrade that is held has arrived.</summary>
+        public Task Asked => _asked.Task;
+
+        /// <summary>Gets a task that completes when the held connection, once answered, has ended.</summary>
+        public Task FirstClosed => _firstClosed.Task;
+
+        public int FirstSent => Volatile.Read(ref _firstSent);
+
+        public void Release() => _ = _release.TrySetResult();
+
+        public Task Closed => _closed.Task;
+
+        public void Dispose() => _listener.Close();
+
+        private async Task ServeAsync()
+        {
+            try
+            {
+                HttpListenerContext context = await _listener.GetContextAsync().ConfigureAwait(false);
+                if (_holdFirst)
+                {
+                    _ = this.ServeHeldAsync(context);
+                    context = await _listener.GetContextAsync().ConfigureAwait(false);
+                }
+
+                HttpListenerWebSocketContext accepted = await context.AcceptWebSocketAsync(subProtocol: null).ConfigureAwait(false);
+                using WebSocket client = accepted.WebSocket;
+                using ClientWebSocket server = new();
+                await server.ConnectAsync(_upstream, CancellationToken.None).ConfigureAwait(false);
+                _ = PumpAsync(server, client, () => true);
+                await PumpAsync(client, server, this.Pass).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException or WebSocketException)
+            {
+                // One side went away.
+            }
+
+            _ = _closed.TrySetResult();
+        }
+
+        // Answers only on Release, and passes nothing on: it counts what the client sends and waits for the close.
+        private async Task ServeHeldAsync(HttpListenerContext context)
+        {
+            _ = _asked.TrySetResult();
+            await _release.Task.ConfigureAwait(false);
+            HttpListenerWebSocketContext accepted = await context.AcceptWebSocketAsync(subProtocol: null).ConfigureAwait(false);
+            using WebSocket client = accepted.WebSocket;
+            byte[] buffer = new byte[64 * 1024];
+            try
+            {
+                while ((await client.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None).ConfigureAwait(false)).MessageType != WebSocketMessageType.Close)
+                {
+                    _ = Interlocked.Increment(ref _firstSent);
+                }
+            }
+            catch (WebSocketException)
+            {
+                // Dropped without a close frame: ended all the same.
+            }
+
+            _ = _firstClosed.TrySetResult();
+        }
+
+        private bool Pass()
+        {
+            if (Interlocked.Increment(ref _sent) <= _passed)
+            {
+                return true;
+            }
+
+            _ = _held.TrySetResult();
+            return false;
+        }
+
+        private static async Task PumpAsync(WebSocket from, WebSocket to, Func<bool> pass)
+        {
+            byte[] buffer = new byte[64 * 1024];
+            using MemoryStream message = new();
+            while (true)
+            {
+                WebSocketReceiveResult part = await from.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None).ConfigureAwait(false);
+                if (part.MessageType == WebSocketMessageType.Close)
+                {
+                    return;
+                }
+
+                await message.WriteAsync(buffer.AsMemory(0, part.Count)).ConfigureAwait(false);
+                if (!part.EndOfMessage)
+                {
+                    continue;
+                }
+
+                if (pass())
+                {
+                    await to.SendAsync(message.ToArray(), part.MessageType, endOfMessage: true, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                message.SetLength(0);
+            }
+        }
     }
 
     [Packet]

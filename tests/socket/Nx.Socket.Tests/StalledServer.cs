@@ -17,9 +17,19 @@ internal sealed class StalledServer : IDisposable
 {
     private readonly HttpListener _listener = new();
     private readonly ConcurrentQueue<byte[]> _messages = new();
+    private int _accepted;
+    private int _closed;
+    private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<int> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public StalledServer()
+    /// <param name="holdUpgrade">True to leave every upgrade unanswered until <see cref="Accept"/> or <see cref="Refuse"/>.</param>
+    public StalledServer(bool holdUpgrade = false)
     {
+        if (!holdUpgrade)
+        {
+            this.Accept();
+        }
+
         using (TcpListener probe = new(IPAddress.Loopback, 0))
         {
             probe.Start();
@@ -37,6 +47,19 @@ internal sealed class StalledServer : IDisposable
     /// <summary>Gets the number of messages received on every connection together.</summary>
     public int Received => _messages.Count;
 
+    /// <summary>Gets the number of connections the server has accepted.</summary>
+    public int Accepted => Volatile.Read(ref _accepted);
+
+    /// <summary>Gets the number of accepted connections that have since ended.</summary>
+    public int Closed => Volatile.Read(ref _closed);
+
+    /// <summary>Gets a task that completes when the first upgrade request has arrived.</summary>
+    public Task Asked => _asked.Task;
+
+    public void Accept() => _ = _answer.TrySetResult(101);
+
+    public void Refuse(int status) => _ = _answer.TrySetResult(status);
+
     public void Dispose() => _listener.Close();
 
     private async Task AcceptAsync()
@@ -46,7 +69,17 @@ internal sealed class StalledServer : IDisposable
             while (true)
             {
                 HttpListenerContext context = await _listener.GetContextAsync().ConfigureAwait(false);
+                _ = _asked.TrySetResult();
+                int status = await _answer.Task.ConfigureAwait(false);
+                if (status != 101)
+                {
+                    context.Response.StatusCode = status;
+                    context.Response.Close();
+                    continue;
+                }
+
                 HttpListenerWebSocketContext socket = await context.AcceptWebSocketAsync(subProtocol: null).ConfigureAwait(false);
+                _ = Interlocked.Increment(ref _accepted);
                 _ = this.RecordAsync(socket.WebSocket);
             }
         }
@@ -85,6 +118,7 @@ internal sealed class StalledServer : IDisposable
         finally
         {
             socket.Dispose();
+            _ = Interlocked.Increment(ref _closed);
         }
     }
 }
