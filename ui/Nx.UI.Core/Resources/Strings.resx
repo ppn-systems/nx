@@ -234,6 +234,12 @@
   <data name="ErrorNetworkDefaultMessage" xml:space="preserve">
     <value>Không thể kết nối đến máy chủ đã nhập. Vui lòng kiểm tra lại tên máy chủ hoặc kết nối mạng của bạn.</value>
   </data>
+  <data name="ErrorDeviceStorageTitle" xml:space="preserve">
+    <value>Chưa đọc được dữ liệu trên thiết bị</value>
+  </data>
+  <data name="ErrorDeviceStorageMessage" xml:space="preserve">
+    <value>Thiết bị chưa cho ứng dụng đọc dữ liệu đã lưu. Hãy mở khóa thiết bị rồi thử lại. Dữ liệu của bạn vẫn còn nguyên.</value>
+  </data>
   <data name="ErrorSignInTitle" xml:space="preserve">
     <value>Đăng nhập thất bại</value>
   </data>

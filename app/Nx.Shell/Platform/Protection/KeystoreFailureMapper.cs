@@ -15,6 +15,9 @@ public enum KeystoreFailureKind
 
     /// <summary>The keystore cannot be used right now (provider or keystore error, other key problem); retry later.</summary>
     Transient = 1,
+
+    /// <summary>The key itself is gone for good (the platform says that it is invalidated).</summary>
+    KeyLost = 2,
 }
 
 /// <summary>
@@ -28,9 +31,12 @@ public static class KeystoreFailureMapper
     /// <param name="kind">The classification.</param>
     /// <param name="failureTypeName">The platform exception type name (diagnostics only).</param>
     /// <param name="inner">The underlying exception.</param>
-    /// <returns>A <see cref="CryptographicException"/> for permanent failures, a <see cref="SecretStoreUnavailableException"/> for transient ones.</returns>
+    /// <returns>A <see cref="SecretKeyLostException"/> for a lost key, a <see cref="CryptographicException"/> for other permanent failures, a <see cref="SecretStoreUnavailableException"/> for transient ones.</returns>
     public static Exception Map(KeystoreFailureKind kind, string failureTypeName, Exception? inner)
-        => kind == KeystoreFailureKind.Permanent
-            ? new CryptographicException("The Keystore key or the stored secret is unusable (" + failureTypeName + ").", inner)
-            : new SecretStoreUnavailableException("The Android Keystore could not be used (" + failureTypeName + ").", inner);
+        => kind switch
+        {
+            KeystoreFailureKind.KeyLost => new SecretKeyLostException("The Keystore key is gone for good (" + failureTypeName + ").", inner),
+            KeystoreFailureKind.Permanent => new CryptographicException("The Keystore key or the stored secret is unusable (" + failureTypeName + ").", inner),
+            KeystoreFailureKind.Transient or _ => new SecretStoreUnavailableException("The Android Keystore could not be used (" + failureTypeName + ").", inner),
+        };
 }

@@ -17,8 +17,8 @@ namespace Nx.Android.Security;
 
 /// <summary>
 /// <see cref="SecretScheme.AndroidKeystore"/>: AES-256-GCM under a non-exportable Android Keystore key (alias <c>nx.secret.wrap.v1</c>,
-/// StrongBox first, no user-authentication requirement). Payload: <c>iv(12) | ciphertext+tag</c>. The key never leaves the Keystore and is
-/// never deleted by this code; it is created only when no Keystore-protected data exists. A permanently invalidated or unrecoverable key makes
+/// StrongBox first, no user-authentication requirement). Payload: <c>iv(12) | ciphertext+tag</c>. The key never leaves the Keystore; it is
+/// created only when no Keystore-protected data exists, and only an invalidated key without such data is replaced. A permanently invalidated or unrecoverable key makes
 /// the data unreadable (<see cref="CryptographicException"/>); a provider or keystore failure while reading is transient
 /// (<see cref="SecretStoreUnavailableException"/>). Legacy plaintext (JSON or 32 raw key bytes) is read and reported for upgrade.
 /// Uses the Android bindings only (no reflection); nothing is logged.
@@ -42,9 +42,7 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
         ArgumentNullException.ThrowIfNull(plain);
         try
         {
-            ISecretKey key = this.GetOrCreateKey();
-            Cipher cipher = Cipher.GetInstance(Transformation)!;
-            cipher.Init(JavaCipherMode.EncryptMode, key);
+            Cipher cipher = this.InitForEncryption();
             cipher.UpdateAAD(Header(purpose));
             byte[] iv = cipher.GetIV()!;
             byte[] sealedBytes = cipher.DoFinal(plain)!;
@@ -94,7 +92,7 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
         try
         {
             ISecretKey key = this.FindKey()
-                ?? throw new CryptographicException("The Keystore key is absent; it is never regenerated over existing data.");
+                ?? throw new SecretKeyLostException("The Keystore key is absent; it is never regenerated over existing data.");
 
             Cipher cipher = Cipher.GetInstance(Transformation)!;
             using GCMParameterSpec spec = new(TagBits, payload[..IvLength].ToArray());
@@ -116,7 +114,8 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
     private static KeystoreFailureKind? Classify(Exception ex)
         => ex switch
         {
-            KeyPermanentlyInvalidatedException or UnrecoverableKeyException or AEADBadTagException or BadPaddingException or IllegalBlockSizeException => KeystoreFailureKind.Permanent,
+            KeyPermanentlyInvalidatedException => KeystoreFailureKind.KeyLost,
+            UnrecoverableKeyException or AEADBadTagException or BadPaddingException or IllegalBlockSizeException => KeystoreFailureKind.Permanent,
             InvalidKeyException or ProviderException or KeyStoreException or GeneralSecurityException or Java.IO.IOException => KeystoreFailureKind.Transient,
             _ => null,
         };
@@ -140,6 +139,28 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
         }
     }
 
+    // An invalidated key can encrypt nothing again. It is replaced only when nothing it protected is left under its own name.
+    private Cipher InitForEncryption()
+    {
+        Cipher cipher = Cipher.GetInstance(Transformation)!;
+        try
+        {
+            cipher.Init(JavaCipherMode.EncryptMode, this.GetOrCreateKey());
+        }
+        catch (KeyPermanentlyInvalidatedException) when (!SecretProtectorHost.HasProtectedData(SecretScheme.AndroidKeystore))
+        {
+            lock (_gate)
+            {
+                using KeyStore store = OpenKeyStore();
+                store.DeleteEntry(KeyAlias);
+            }
+
+            cipher.Init(JavaCipherMode.EncryptMode, this.GetOrCreateKey());
+        }
+
+        return cipher;
+    }
+
     private ISecretKey GetOrCreateKey()
     {
         lock (_gate)
@@ -153,7 +174,7 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
             // A lost key must never be replaced while Keystore-protected data exists: that would orphan it.
             if (SecretProtectorHost.HasProtectedData(SecretScheme.AndroidKeystore))
             {
-                throw new CryptographicException("The Keystore key is absent while protected data exists; no key was created.");
+                throw new SecretKeyLostException("The Keystore key is absent while protected data exists; no key was created.");
             }
 
             if (OperatingSystem.IsAndroidVersionAtLeast(28))
