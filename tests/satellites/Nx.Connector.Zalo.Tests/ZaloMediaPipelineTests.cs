@@ -66,7 +66,7 @@ public sealed class ZaloMediaPipelineTests
             .Returns(true);
         StorageObjectRecord? stored = null;
         await _media.InsertOmniMediaObjectAsync(_organization, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls(), this.Rehoster(handler));
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
@@ -101,7 +101,7 @@ public sealed class ZaloMediaPipelineTests
         string? enqueued = null;
         _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
             .Returns(true);
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls(), this.Rehoster(handler));
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
@@ -123,7 +123,7 @@ public sealed class ZaloMediaPipelineTests
         _ = _inboundEvents.InboundEventExistsAsync(_organization, _account, ZaloInboundMapper.ProviderEventKey(message), Arg.Any<CancellationToken>())
             .Returns(true);
         IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler), groups: new ZaloGroupDirectory(api, _time, NullLogger.Instance));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls(), this.Rehoster(handler), groups: new ZaloGroupDirectory(api, _time, NullLogger.Instance));
 
         InboundOutcome outcome = await mapper
             .HandleAsync(_organization, _account, message, default, TestData.Session(TestData.Material()))
@@ -144,7 +144,7 @@ public sealed class ZaloMediaPipelineTests
         ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
         _ = _inboundEvents.InboundEventExistsAsync(default, default, default!, default).ReturnsForAnyArgs(false);
         _ = _inboundEvents.TryEnqueueInboundEventAsync(default, default, default!, default!, default).ReturnsForAnyArgs(false);
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls(), this.Rehoster(handler));
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
@@ -162,7 +162,7 @@ public sealed class ZaloMediaPipelineTests
         string? enqueued = null;
         _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
             .Returns(true);
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls(), this.Rehoster(handler));
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
@@ -181,7 +181,7 @@ public sealed class ZaloMediaPipelineTests
         await stop.CancelAsync().ConfigureAwait(true);
         _ = _inboundEvents.InboundEventExistsAsync(default, default, default!, default)
             .ReturnsForAnyArgs(Task.FromCanceled<bool>(stop.Token));
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls(), this.Rehoster(handler));
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => mapper.HandleAsync(_organization, _account, message, stop.Token)).ConfigureAwait(true);
@@ -195,7 +195,7 @@ public sealed class ZaloMediaPipelineTests
     public async Task TextMessage_DoesNotAskWhetherItIsStored()
     {
         _ = _inboundEvents.TryEnqueueInboundEventAsync(default, default, default!, default!, default).ReturnsForAnyArgs(true);
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(new ScriptedHandler()));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls(), this.Rehoster(new ScriptedHandler()));
 
         InboundOutcome outcome = await mapper
             .HandleAsync(_organization, _account, TestData.Message(content: System.Text.Json.Nodes.JsonNode.Parse("\"xin chào\"")) with { Attachments = [] }, default)
@@ -215,7 +215,7 @@ public sealed class ZaloMediaPipelineTests
         string? enqueued = null;
         _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
             .Returns(true);
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls(), this.Rehoster(handler));
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         InboundOutcome outcome = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);
@@ -232,7 +232,7 @@ public sealed class ZaloMediaPipelineTests
         string? enqueued = null;
         _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
             .Returns(true);
-        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, TestData.Recalls());
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         _ = await mapper.HandleAsync(_organization, _account, message, default).ConfigureAwait(true);

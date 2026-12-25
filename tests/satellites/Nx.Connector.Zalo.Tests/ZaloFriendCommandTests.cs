@@ -244,7 +244,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
@@ -272,7 +272,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions,
             null,
             _friends);
@@ -485,7 +485,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions);
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None);
@@ -511,7 +511,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions,
             null,
             _friends);
@@ -786,7 +786,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions,
             null,
             _friends);

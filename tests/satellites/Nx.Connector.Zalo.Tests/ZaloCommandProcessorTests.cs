@@ -51,7 +51,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
     }
 
     private static ZaloHistoryCommandHandler NoHistory(IConnectorCommandStore commands)
-        => new(commands, Substitute.For<IZaloSessionApi>(), null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), new FakeTimeProvider(), NullLogger.Instance);
+        => new(commands, Substitute.For<IZaloSessionApi>(), null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), new FakeTimeProvider(), NullLogger.Instance);
 
     public void Dispose()
     {

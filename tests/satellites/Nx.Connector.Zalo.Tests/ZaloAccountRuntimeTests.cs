@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,7 +44,7 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
             _protector,
             factory,
             _api,
-            new ZaloInboundMapper(_inboundEvents, NullLogger.Instance),
+            new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()),
             _time,
             NullLogger.Instance);
 
@@ -119,6 +121,33 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
 
         _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "session_unreadable", Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().LoginWithSessionAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task RecallEvent_ThroughTheQueue_MarksTheMessage_AndTheNextMessageIsEnqueued()
+    {
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(TestData.Session(TestData.Material()));
+        using JsonDocument body = JsonDocument.Parse("{\"globalMsgId\":42}");
+        ZaloMessageEvent recall = TestData.Message("m-6") with { MsgType = "chat.undo", Content = body.RootElement.Clone() };
+        _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                _client.MessageReceived += Raise.Event<EventHandler<ZaloMessageEvent>>(_client, recall);
+                _client.MessageReceived += Raise.Event<EventHandler<ZaloMessageEvent>>(_client, TestData.Message("m-7"));
+                return Task.CompletedTask;
+            });
+        IMessageStateStore states = Substitute.For<IMessageStateStore>();
+        ZaloRecallMarker marker = new(states, _time, NullLogger.Instance);
+        await using ConfiguredAsyncDisposable scope = marker.ConfigureAwait(true);
+        ZaloRuntimeServices services = _services with { Inbound = new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, marker) };
+        ZaloAccountRuntime runtime = new(services, _organization, _account, false);
+
+        await RunToCompletionAsync(runtime).ConfigureAwait(true);
+
+        _ = states.Received(1).RecallByProviderIdAsync(_organization, _account, "thread-1", "42", _time.GetUtcNow(), Arg.Any<CancellationToken>());
+        _ = _inboundEvents.DidNotReceive().TryEnqueueInboundEventAsync(_organization, _account, "msg:m-6", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _inboundEvents.Received(1).TryEnqueueInboundEventAsync(_organization, _account, "msg:m-7", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
