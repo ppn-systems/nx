@@ -97,7 +97,10 @@ public sealed class ReminderClientTests
     {
         LocalizationService loc = new();
 
-        Assert.Equal(loc.SystemEventHistoryCleared, Mapped(RoomSystemEventCodes.HistoryCleared, loc).Body);
+        ChatMessageItem line = Mapped(RoomSystemEventCodes.HistoryCleared, loc);
+
+        Assert.True(line.IsHistoryCleared);
+        Assert.Equal(loc.Format("SystemEventHistoryCleared", line.SenderName), line.Body);
     }
 
     [Fact]

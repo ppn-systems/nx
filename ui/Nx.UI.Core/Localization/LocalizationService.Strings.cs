@@ -2221,7 +2221,7 @@ public sealed partial class LocalizationService
     /// <summary>Room event line of a reminder whose time came.</summary>
     public string SystemEventReminderDue => this.Get(nameof(this.SystemEventReminderDue));
 
-    /// <summary>Room event line of a history cleared for everybody.</summary>
+    /// <summary>Room event line of a history cleared for everybody; {0} is who cleared it.</summary>
     public string SystemEventHistoryCleared => this.Get(nameof(this.SystemEventHistoryCleared));
 
     /// <summary>Title of the notification of a due reminder.</summary>

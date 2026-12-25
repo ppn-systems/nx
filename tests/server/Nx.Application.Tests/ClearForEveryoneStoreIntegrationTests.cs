@@ -102,7 +102,8 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
     [InlineData("closed", OpStatus.Forbidden)]
     [InlineData("deleted", OpStatus.NotFound)]
     [InlineData("outsider", OpStatus.NotFound)]
-    [InlineData("direct", OpStatus.Invalid)]
+    [InlineData("direct-third", OpStatus.NotFound)]
+    [InlineData("direct-administrator", OpStatus.NotFound)]
     [InlineData("above", OpStatus.Invalid)]
     public async Task Refused_ChangesNothing(string why, OpStatus expected)
     {
@@ -125,7 +126,8 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
             case "outsider":
                 actor = await _db.AddMemberAsync(s.Organization, Contracts.Identity.Members.MemberStatus.Active).ConfigureAwait(true);
                 break;
-            case "direct":
+            case "direct-third" or "direct-administrator":
+                actor = s.Other;
                 room = await _db.OpenDirectAsync(s.Organization, s.Owner, s.Member).ConfigureAwait(true);
                 _ = await this.SendAsync(s with { Room = room }, s.Owner).ConfigureAwait(true);
                 break;
@@ -136,10 +138,59 @@ public sealed class ClearForEveryoneStoreIntegrationTests : IAsyncLifetime
                 break;
         }
 
-        ClearedForEveryone cleared = await this.ClearAsync(s with { Room = room }, actor, OrganizationRole.Member, upTo).ConfigureAwait(true);
+        OrganizationRole actorRole = why == "direct-administrator" ? OrganizationRole.Owner : OrganizationRole.Member;
+        ClearedForEveryone cleared = await this.ClearAsync(s with { Room = room }, actor, actorRole, upTo).ConfigureAwait(true);
 
         Assert.Equal((expected, null), (cleared.Status, cleared.Event));
         await this.AssertUntouchedAsync(s, room).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false, "plain")]
+    [InlineData(true, "plain")]
+    [InlineData(false, "peer-takes-no-strangers")]
+    [InlineData(false, "peer-disabled")]
+    public async Task DirectChat_IsClearedForBoth_ByEitherOfTheTwo(bool byTheSecond, string peer)
+    {
+        Scene s = await this.SeedAsync().ConfigureAwait(true);
+        RoomId room = await _db.OpenDirectAsync(s.Organization, s.Owner, s.Member).ConfigureAwait(true);
+        Scene direct = s with { Room = room };
+        _ = await this.SendAsync(direct, s.Owner).ConfigureAwait(true);
+        _ = await this.SendAsync(direct, s.Member).ConfigureAwait(true);
+        (MemberId actor, MemberId other) = byTheSecond ? (s.Member, s.Owner) : (s.Owner, s.Member);
+        if (peer == "peer-takes-no-strangers")
+        {
+            await _db.ExecAdminAsync($"UPDATE member SET allow_stranger_messages = false WHERE id = '{other.Value}'").ConfigureAwait(true);
+        }
+        else if (peer == "peer-disabled")
+        {
+            await _db.ExecAdminAsync($"UPDATE member SET status = {(short)Contracts.Identity.Members.MemberStatus.Disabled} WHERE id = '{other.Value}'").ConfigureAwait(true);
+        }
+
+        ClearedForEveryone cleared = await this.ClearAsync(direct, actor, OrganizationRole.Member, upTo: 2).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, actor), (cleared.Status, cleared.Event!.SenderId));
+        Assert.Equal(2, cleared.Members.Count);
+        Assert.Equal(3L, Assert.Single(await this.SeenAsync(direct, s.Owner).ConfigureAwait(true)));
+        Assert.Equal(3L, Assert.Single(await this.SeenAsync(direct, s.Member).ConfigureAwait(true)));
+        Assert.Equal(1L, await this.AuditRowsAsync(s, AuditAction.RoomHistoryClearedForEveryone).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task DirectChat_OpenedAgainAfterTheClear_BringsNothingBack()
+    {
+        Scene s = await this.SeedAsync().ConfigureAwait(true);
+        RoomId room = await _db.OpenDirectAsync(s.Organization, s.Owner, s.Member).ConfigureAwait(true);
+        Scene direct = s with { Room = room };
+        _ = await this.SendAsync(direct, s.Owner).ConfigureAwait(true);
+        _ = await this.ClearAsync(direct, s.Owner, OrganizationRole.Member, upTo: 1).ConfigureAwait(true);
+
+        Assert.Equal(room, await _db.OpenDirectAsync(s.Organization, s.Member, s.Owner).ConfigureAwait(true));
+        Assert.Equal(room, await _db.OpenDirectAsync(s.Organization, s.Owner, s.Member).ConfigureAwait(true));
+
+        Assert.Equal(1L, await this.FloorAsync(room).ConfigureAwait(true));
+        Assert.Equal(2L, Assert.Single(await this.SeenAsync(direct, s.Owner).ConfigureAwait(true)));
+        Assert.Equal(2L, Assert.Single(await this.SeenAsync(direct, s.Member).ConfigureAwait(true)));
     }
 
     [Fact]

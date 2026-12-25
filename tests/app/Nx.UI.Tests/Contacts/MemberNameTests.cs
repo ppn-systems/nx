@@ -61,6 +61,22 @@ public sealed class MemberNameTests
     }
 
     [Fact]
+    public async Task HistoryClearedLine_NamesWhoDidIt()
+    {
+        SessionHarness h = new([]);
+        await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
+        Directory(h);
+        ChatMessageSnapshot line = Snapshot(1, s_lan) with { Kind = MessageKind.System, Body = RoomSystemEventCodes.HistoryCleared };
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [line]));
+        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+
+        ChatMessageItem shown = Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true));
+
+        Assert.Equal(new LocalizationService().Format("SystemEventHistoryCleared", "Lan"), shown.Body);
+    }
+
+    [Fact]
     public async Task OfflineStart_StoredPlaceholder_ShowsTheRememberedName_AlsoOfAMemberWhoLeft()
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");

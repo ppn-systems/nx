@@ -2860,7 +2860,7 @@
     <value>Đã đến giờ một lời nhắc, xem trong Bảng tin</value>
   </data>
   <data name="SystemEventHistoryCleared" xml:space="preserve">
-    <value>Lịch sử nhóm đã được xóa cho mọi người</value>
+    <value>{0} đã xóa lịch sử trò chuyện cho tất cả</value>
   </data>
   <data name="ToastReminderDueTitle" xml:space="preserve">
     <value>Đã đến giờ một lời nhắc</value>

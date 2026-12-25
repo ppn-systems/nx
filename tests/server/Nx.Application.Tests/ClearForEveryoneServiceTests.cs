@@ -22,7 +22,7 @@ using Xunit;
 
 namespace Nx.Application.Tests;
 
-/// <summary>Who may clear a group's history for everybody, and who hears of it.</summary>
+/// <summary>Who may clear a room's history for everybody, and who hears of it.</summary>
 public sealed class ClearForEveryoneServiceTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.Zero));
@@ -49,9 +49,12 @@ public sealed class ClearForEveryoneServiceTests
     [InlineData(RoomKind.PrivateChannel, RoomMemberRole.Moderator, OrganizationRole.Member, false, OpStatus.Forbidden)]
     [InlineData(RoomKind.PrivateChannel, null, OrganizationRole.Member, false, OpStatus.NotFound)]
     [InlineData(RoomKind.PublicChannel, null, OrganizationRole.Member, false, OpStatus.Forbidden)]
-    [InlineData(RoomKind.Direct, RoomMemberRole.Owner, OrganizationRole.Owner, false, OpStatus.Invalid)]
-    [InlineData(RoomKind.Direct, RoomMemberRole.Member, OrganizationRole.Member, false, OpStatus.Invalid)]
+    [InlineData(RoomKind.Direct, RoomMemberRole.Member, OrganizationRole.Member, false, OpStatus.Ok)]
+    [InlineData(RoomKind.Direct, RoomMemberRole.Member, OrganizationRole.Owner, false, OpStatus.Ok)]
     [InlineData(RoomKind.Direct, null, OrganizationRole.Owner, false, OpStatus.NotFound)]
+    [InlineData(RoomKind.Direct, null, OrganizationRole.Admin, false, OpStatus.NotFound)]
+    [InlineData(RoomKind.Direct, null, OrganizationRole.Member, false, OpStatus.NotFound)]
+    [InlineData(RoomKind.Direct, RoomMemberRole.Member, OrganizationRole.Member, true, OpStatus.Forbidden)]
     [InlineData(RoomKind.PublicChannel, RoomMemberRole.Owner, OrganizationRole.Owner, true, OpStatus.Forbidden)]
     public void Rule_ByRoomKindAndRole(RoomKind kind, RoomMemberRole? roomRole, OrganizationRole organizationRole, bool closed, OpStatus expected)
     {

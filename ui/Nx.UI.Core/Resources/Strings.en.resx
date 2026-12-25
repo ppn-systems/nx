@@ -2860,7 +2860,7 @@
     <value>A reminder is due, see the board</value>
   </data>
   <data name="SystemEventHistoryCleared" xml:space="preserve">
-    <value>The history was cleared for everybody</value>
+    <value>{0} cleared the conversation history for everyone</value>
   </data>
   <data name="ToastReminderDueTitle" xml:space="preserve">
     <value>A reminder is due</value>

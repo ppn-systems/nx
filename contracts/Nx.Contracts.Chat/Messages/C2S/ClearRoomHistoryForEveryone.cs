@@ -9,7 +9,7 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Chat.Messages.C2S;
 
 /// <summary>
-/// Clears a group's history for every member up to <see cref="UpToRoomSeq"/>, the position the caller saw. It cannot be undone.
+/// Clears a room's history, a direct chat's too, for every member up to <see cref="UpToRoomSeq"/>, the position the caller saw. It cannot be undone.
 /// </summary>
 [Packet]
 [GenerateFormatter]

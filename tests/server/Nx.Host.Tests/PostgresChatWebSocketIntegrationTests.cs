@@ -251,6 +251,37 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ClearForBoth_InADirectChat_ByEitherPerson_ReachesThePeerWhoWasOffline()
+    {
+        SocketSession alice = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        try
+        {
+            await SignInAsync(alice, "sub-pg-alice", "alice@pgchat.vn", "Alice").ConfigureAwait(true);
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            Assert.True(dm.IsOk);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "một").ConfigureAwait(true);
+            Assert.True(sent.IsOk);
+
+            Assert.Equal(OpStatus.Ok, await alice.Rooms.ClearRoomHistoryForEveryoneAsync(dm.RoomId, sent.RoomSeq).ConfigureAwait(true));
+
+            // Bob was not connected: the next sync hides what was cleared.
+            await SignInAsync(bob, "sub-pg-bob", "bob@pgchat.vn", "Bob").ConfigureAwait(true);
+            SyncRoomOutcome later = await bob.Messages.SyncRoomAsync(dm.RoomId, sinceModSeq: 0, lowestHeldSeq: 1).ConfigureAwait(true);
+            Assert.Equal(sent.RoomSeq, later.ClearedUpToSeq);
+            Assert.Equal([sent.RoomSeq + 1], [.. later.Messages.Select(static m => m.RoomSeq)]);
+
+            // The other person of the chat may clear too.
+            Assert.Equal(OpStatus.Ok, await bob.Rooms.ClearRoomHistoryForEveryoneAsync(dm.RoomId, sent.RoomSeq + 1).ConfigureAwait(true));
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+            await bob.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task DirectChatAndHistory_WithRealPostgres_WorksEndToEndOverWebSocket()
     {
         SocketSession alice = this.CreateClient();
