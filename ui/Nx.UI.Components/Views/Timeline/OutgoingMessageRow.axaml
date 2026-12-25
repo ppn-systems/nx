@@ -36,7 +36,7 @@
                         <TextBlock x:Name="SenderNameLine"
                                    Text="{Binding SenderName}"
                                    IsVisible="{Binding ShowSenderHeader}"
-                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="Wrap"
                                    FontSize="12.5"
                                    FontWeight="Bold"
                                    Foreground="{DynamicResource Nx.BubbleMineMuted}" />

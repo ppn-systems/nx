@@ -196,6 +196,23 @@ public sealed class CustomerRowsStyleHeadlessTests
         }, width).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task TheLineNamingAPhoneMessage_IsWholeAtPhoneWidth()
+    {
+        ConversationRoomItem room = CustomerRowsScene.Customer("Khách Lan");
+        CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
+            room, [CustomerRowsScene.Map(room, 1, "Lịch học.", MessageDirection.Outbound)]).ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(scene.Workspace, host =>
+        {
+            Style(host.Window);
+            host.Pump();
+            TextBlock name = host.Find<TextBlock>("SenderNameLine");
+            Assert.DoesNotContain(name.TextLayout.TextLines, static line => line.HasCollapsed);
+            return Task.CompletedTask;
+        }, width: 320).ConfigureAwait(true);
+    }
+
     private static ConversationRoomItem OmnichannelRoom(string preview, LocalizationService loc)
         => Nx.Shell.Services.Omnichannel.OmnichannelModelMapper.MapConversation(
             CustomerRowsScene.Conversation("Khách Lan", preview: preview),
