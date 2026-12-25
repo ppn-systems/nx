@@ -47,6 +47,7 @@ public sealed class RoomMembersLiveUpdateTests
             scene.Members = [scene.Me(RoomMemberRole.Member), Owner, Minh];
             scene.Push(s_room);
             await scene.ElapseAsync().ConfigureAwait(true);
+            await scene.WaitForAsync(() => vm.Room.RoomMembers.Entries.Any(e => e.MemberId == s_minh)).ConfigureAwait(true);
 
             Assert.Equal([SessionHarness.Me, s_owner, s_minh], vm.Room.RoomMembers.Entries.Select(e => e.MemberId));
             Assert.Equal(new LocalizationService().FormatMemberCount(3), vm.Room.RoomMembers.CountText);
@@ -58,6 +59,7 @@ public sealed class RoomMembersLiveUpdateTests
             scene.Members = [scene.Me(RoomMemberRole.Member), Owner];
             scene.Push(s_room);
             await scene.ElapseAsync().ConfigureAwait(true);
+            await scene.WaitForAsync(() => vm.Room.RoomMembers.Entries.Count == 2).ConfigureAwait(true);
 
             Assert.Equal(2, vm.Room.RoomMembers.Entries.Count);
             Assert.Equal(new LocalizationService().FormatMemberCount(2), vm.Room.RoomMembers.CountText);
@@ -80,11 +82,14 @@ public sealed class RoomMembersLiveUpdateTests
 
             Assert.Equal(before, scene.Loads);
             await scene.ElapseAsync().ConfigureAwait(true);
+            await scene.WaitForAsync(() => scene.Loads > before).ConfigureAwait(true);
             Assert.Equal(before + 1, scene.Loads);
 
             TaskCompletionSource held = scene.HoldNextLoad();
             scene.Push(s_room);
             await scene.ElapseAsync().ConfigureAwait(true);
+            // The held read must be running before the next events, or they join it instead of following it.
+            await scene.WaitForAsync(() => scene.Loads > before + 1).ConfigureAwait(true);
             for (int i = 0; i < 10; i++)
             {
                 scene.Push(s_room);
@@ -107,8 +112,11 @@ public sealed class RoomMembersLiveUpdateTests
         await using (scene.ConfigureAwait(true))
         {
             int before = scene.Loads;
+            int waits = scene.Waits;
 
             scene.Push(s_other);
+            // Not even the quiet window starts for it.
+            Assert.Equal(waits, scene.Waits);
             await scene.ElapseAsync().ConfigureAwait(true);
 
             Assert.Equal(before, scene.Loads);
@@ -117,6 +125,7 @@ public sealed class RoomMembersLiveUpdateTests
             scene.Push(s_room);
             scene.Push(s_other);
             await scene.ElapseAsync().ConfigureAwait(true);
+            await scene.WaitForAsync(() => scene.Loads > before).ConfigureAwait(true);
 
             Assert.Equal(before + 1, scene.Loads);
         }
@@ -134,6 +143,7 @@ public sealed class RoomMembersLiveUpdateTests
             scene.Push(s_room);
             await scene.ElapseAsync().ConfigureAwait(true);
             // The held read is the reload's: without it the open below would wait for it.
+            await scene.WaitForAsync(() => scene.Loads > opened).ConfigureAwait(true);
             Assert.Equal(opened + 1, scene.Loads);
 
             scene.Members = [scene.Me(RoomMemberRole.Member), Owner];
@@ -231,8 +241,12 @@ public sealed class RoomMembersLiveUpdateTests
                 int loads = scene.Loads;
                 scene.Push(s_room);
                 await scene.ElapseAsync().ConfigureAwait(true);
+                await scene.WaitForAsync(() => scene.Loads > loads).ConfigureAwait(true);
+                // A second read starts only when the first is done with: now what the first left can be judged.
+                scene.Push(s_room);
+                await scene.ElapseUntilAsync(() => scene.Loads > loads + 1).ConfigureAwait(true);
 
-                Assert.Equal(loads + 1, scene.Loads);
+                Assert.Equal(loads + 2, scene.Loads);
                 Assert.Equal(new LocalizationService().FormatMemberCount(10), vm.Room.RoomMembers.CountText);
                 Assert.Contains(new LocalizationService().FormatMemberCount(10), vm.Room.ActiveRoomSubtitle, StringComparison.Ordinal);
                 Assert.Equal(3, vm.Room.RoomMembers.Entries.Count);
@@ -247,8 +261,13 @@ public sealed class RoomMembersLiveUpdateTests
         Scene scene = await Scene.OpenAsync(refused: true).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
+            int loads = scene.Loads;
             scene.Push(s_room);
             await scene.ElapseAsync().ConfigureAwait(true);
+            await scene.WaitForAsync(() => scene.Loads > loads).ConfigureAwait(true);
+            // A second read starts only when the first is done with: now what the first left can be judged.
+            scene.Push(s_room);
+            await scene.ElapseUntilAsync(() => scene.Loads > loads + 1).ConfigureAwait(true);
 
             Assert.Equal(new LocalizationService().FormatMemberCount(3), scene.Vm.Room.RoomMembers.CountText);
             Assert.Contains(new LocalizationService().FormatMemberCount(3), scene.Vm.Room.ActiveRoomSubtitle, StringComparison.Ordinal);
@@ -267,10 +286,17 @@ public sealed class RoomMembersLiveUpdateTests
             scene.Vm.Room.ReloadJitter = () => jitter;
             int before = scene.Loads;
 
+            int waits = scene.Waits;
             scene.Push(s_room);
+            Assert.Equal(waits + 1, scene.Waits);
+            ClockWait quiet = scene.LatestWait;
+            // The wait itself is judged: a read that started early may not have reached the server yet.
             await scene.ElapseAsync(TimeSpan.FromMilliseconds(milliseconds - 1)).ConfigureAwait(true);
+            Assert.False(quiet.IsOver);
             Assert.Equal(before, scene.Loads);
             await scene.ElapseAsync(TimeSpan.FromMilliseconds(1)).ConfigureAwait(true);
+            Assert.True(quiet.IsOver);
+            await scene.WaitForAsync(() => scene.Loads > before).ConfigureAwait(true);
 
             Assert.Equal(before + 1, scene.Loads);
         }
@@ -298,10 +324,13 @@ public sealed class RoomMembersLiveUpdateTests
             // where the gap counts from.
             await scene.WaitForAsync(() => scene.Waits > waits).ConfigureAwait(true);
             Assert.Equal(4, scene.Vm.Room.RoomMembers.Entries.Count);
+            ClockWait gap = scene.LatestWait;
             await scene.ElapseAsync(TimeSpan.FromMilliseconds(4999)).ConfigureAwait(true);
+            Assert.False(gap.IsOver);
             Assert.Equal(before + 1, scene.Loads);
 
             await scene.ElapseAsync(TimeSpan.FromMilliseconds(1)).ConfigureAwait(true);
+            Assert.True(gap.IsOver);
             await scene.WaitForAsync(() => scene.Loads > before + 1).ConfigureAwait(true);
             Assert.Equal(before + 2, scene.Loads);
 
@@ -336,6 +365,7 @@ public sealed class RoomMembersLiveUpdateTests
             scene.Receive(s_owner, MessageKind.System);
             scene.Push(s_room);
             await scene.ElapseAsync().ConfigureAwait(true);
+            await scene.WaitForAsync(() => scene.Loads > before + 1).ConfigureAwait(true);
             await scene.ElapseAsync().ConfigureAwait(true);
 
             Assert.Equal(before + 2, scene.Loads);
@@ -407,6 +437,8 @@ public sealed class RoomMembersLiveUpdateTests
         // The waits set on the fake clock so far.
         public int Waits => _time.Timers;
 
+        public ClockWait LatestWait => _time.Latest!;
+
         public RoomMemberSnapshot Me(RoomMemberRole role) => new(SessionHarness.Me, "Tôi", role, Guid.Empty);
 
         // The next reads are refused, or end in an error: the session then has only the stored copy.
@@ -450,7 +482,8 @@ public sealed class RoomMembersLiveUpdateTests
 
         public TaskCompletionSource HoldNextLoad() => _hold = new TaskCompletionSource();
 
-        // By default past the quiet window and the gap; then whatever the reload posted to this thread has run.
+        // By default past the quiet window and the gap. The turns it gives this thread are no proof that what became
+        // due has run: wait for that with WaitForAsync.
         public async Task ElapseAsync(TimeSpan? by = null)
         {
             _time.Advance(by ?? TimeSpan.FromSeconds(5));
@@ -514,15 +547,33 @@ public sealed class RoomMembersLiveUpdateTests
                 ]);
     }
 
+    /// <summary>One wait set on the fake clock.</summary>
+    private sealed class ClockWait
+    {
+        public bool IsOver { get; set; }
+    }
+
     private sealed class CountingTimeProvider(DateTimeOffset start) : FakeTimeProvider(start)
     {
         private int _timers;
 
         public int Timers => Volatile.Read(ref _timers);
 
+        public ClockWait? Latest { get; private set; }
+
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            ITimer timer = base.CreateTimer(callback, state, dueTime, period);
+            ClockWait wait = new();
+            ITimer timer = base.CreateTimer(
+                value =>
+                {
+                    wait.IsOver = true;
+                    callback(value);
+                },
+                state,
+                dueTime,
+                period);
+            this.Latest = wait;
             _ = Interlocked.Increment(ref _timers);
             return timer;
         }

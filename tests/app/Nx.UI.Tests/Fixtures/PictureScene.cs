@@ -170,10 +170,10 @@ internal sealed class PictureScene : IAsyncDisposable
 
     public ChatMessageItem Next(ChatAttachmentPreview? attachment = null, string body = "") => Message(++_seq, attachment, body);
 
-    /// <summary>The recalled version of a message, as the mappers build it: no text and no file.</summary>
     /// <summary>The picture ids the open viewer holds.</summary>
     public IReadOnlyList<Guid> Viewed => [.. this.Workspace.MessageTimeline.PhotoViewer.AllPhotos.Select(static p => p.MessageId)];
 
+    /// <summary>The recalled version of a message, as the mappers build it: no text and no file.</summary>
     public ChatMessageItem Recalled(ChatMessageItem message)
         => message with { IsRecalled = true, Body = string.Empty, Attachment = null, ModSeq = ++_seq };
 

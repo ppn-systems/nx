@@ -759,6 +759,30 @@ public sealed class ZaloFriendCommandTests : IDisposable
         _ = Assert.Single(_api.ReceivedCalls());
     }
 
+    [Fact]
+    public async Task Block_ThatCouldNotBeRecorded_AfterARecordedOne_PausesForTheSecondStep()
+    {
+        _ = _api.SendFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("HTTP 429 Too Many Requests", null));
+        await _handler.SendAsync(this.SendCommand(), CancellationToken.None);
+        _time.Advance(ChannelFriendRequestPolicy.PauseFor(1));
+
+        _friends.FailWrites = true;
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => _handler.SendAsync(this.SendCommand(), CancellationToken.None));
+        _friends.FailWrites = false;
+        _api.ClearReceivedCalls();
+
+        _time.Advance(ChannelFriendRequestPolicy.PauseFor(2) - TimeSpan.FromSeconds(1));
+        ConnectorCommandRecord during = this.SendCommand();
+        await _handler.SendAsync(during, CancellationToken.None);
+        Assert.Equal("account_paused", _friends.Row(during.Id).ErrorCode);
+        Assert.Empty(_api.ReceivedCalls());
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await _handler.SendAsync(this.SendCommand(), CancellationToken.None);
+        _ = Assert.Single(_api.ReceivedCalls());
+    }
+
     // The first send stays at Zalo until the returned source is completed.
     private TaskCompletionSource HoldSends()
     {

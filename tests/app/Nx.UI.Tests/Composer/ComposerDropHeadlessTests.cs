@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -41,6 +42,7 @@ public sealed class ComposerDropHeadlessTests : IDisposable
     private const long Megabyte = 1024L * 1024L;
 
     private static readonly bool[] s_dialogs = [true, false];
+    private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(30);
 
     private readonly string _directory = Directory.CreateTempSubdirectory("nx-drop-").FullName;
 
@@ -90,9 +92,9 @@ public sealed class ComposerDropHeadlessTests : IDisposable
             Assert.Equal(answered == DragDropEffects.Copy, h.Hint.IsVisible);
 
             h.Drag(RawDragEventType.Drop, data, null, offered);
-            await h.SettleAsync().ConfigureAwait(true);
 
-            Assert.Equal(answered == DragDropEffects.Copy ? 1 : 0, h.Attached.Count);
+            string[] taken = answered == DragDropEffects.Copy ? ["a.pdf"] : [];
+            await h.AssertAttachedAfterALaterDropAsync(this.File("sau.pdf"), taken).ConfigureAwait(true);
         });
 
     [Fact]
@@ -110,10 +112,9 @@ public sealed class ComposerDropHeadlessTests : IDisposable
             Assert.False(h.Hint.IsVisible);
 
             h.Drag(RawDragEventType.Drop, data, null, DragDropEffects.Move);
-            await h.SettleAsync().ConfigureAwait(true);
 
             Assert.False(h.Handled);
-            Assert.Empty(h.Attached);
+            await h.AssertAttachedAfterALaterDropAsync(this.File("sau.pdf")).ConfigureAwait(true);
         });
 
     [Fact]
@@ -274,7 +275,6 @@ public sealed class ComposerDropHeadlessTests : IDisposable
 
             await h.GiveAsync(data, paste: true).ConfigureAwait(true);
             await h.UntilAsync(() => h.Error.Length > 0).ConfigureAwait(true);
-            await h.SettleAsync().ConfigureAwait(true);
 
             Assert.Empty(h.Attached);
         });
@@ -352,12 +352,15 @@ public sealed class ComposerDropHeadlessTests : IDisposable
                 h.Host.Pump();
 
                 h.Drop(data);
-                await h.SettleAsync().ConfigureAwait(true);
 
                 Assert.Equal(DragDropEffects.None, h.Effects);
                 Assert.False(h.Hint.IsVisible);
-                Assert.Empty(h.Attached);
             }
+
+            actions.IsEditOpen = false;
+            actions.IsRecallOpen = false;
+            h.Host.Pump();
+            await h.AssertAttachedAfterALaterDropAsync(this.File("sau.pdf")).ConfigureAwait(true);
         });
 
     [Theory]
@@ -367,6 +370,7 @@ public sealed class ComposerDropHeadlessTests : IDisposable
     public async Task ADropOnWhatCoversTheConversation_AttachesNothing(string cover)
     {
         string path = this.File("a.pdf");
+        string later = this.File("sau.pdf");
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
@@ -390,8 +394,11 @@ public sealed class ComposerDropHeadlessTests : IDisposable
                             using IStorageFile file = (await window.StorageProvider.TryGetFileFromPathAsync(path).ConfigureAwait(true))!;
                             using DataTransfer data = new();
                             data.Add(DataTransferItem.CreateFile(file));
+                            using IStorageFile second = (await window.StorageProvider.TryGetFileFromPathAsync(later).ConfigureAwait(true))!;
+                            using DataTransfer uncovered = new();
+                            uncovered.Add(DataTransferItem.CreateFile(second));
 
-                            void DropHere()
+                            void DropHere(DataTransfer data)
                             {
                                 window.DragDrop(centre, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
                                 window.DragDrop(centre, RawDragEventType.DragOver, data, DragDropEffects.Copy);
@@ -413,24 +420,24 @@ public sealed class ComposerDropHeadlessTests : IDisposable
                             }
 
                             Harness.PumpJobs();
-                            DropHere();
-                            await Task.Delay(100).ConfigureAwait(true);
-                            Harness.PumpJobs();
-                            Assert.Empty(workspace.MessageComposer.Attachments.PendingAttachments);
+                            DropHere(data);
 
-                            // The same drop attaches once nothing covers the conversation: the point is on it.
+                            // A drop at the same point attaches once nothing covers the conversation: the point is on it.
+                            // Files are added in the order they came, so the covered one would be there before it.
                             shell.IsWorkspaceLocked = false;
                             shell.Settings.IsOpen = false;
                             workspace.Room.MuteModal.IsOpen = false;
                             Harness.PumpJobs();
-                            DropHere();
-                            for (int i = 0; i < 500 && workspace.MessageComposer.Attachments.PendingAttachments.Count == 0; i++)
+                            DropHere(uncovered);
+                            ObservableRangeList<PendingAttachmentItemViewModel> pending = workspace.MessageComposer.Attachments.PendingAttachments;
+                            Stopwatch waited = Stopwatch.StartNew();
+                            while (!pending.Any(static a => a.FileName == "sau.pdf") && waited.Elapsed < s_wait)
                             {
                                 await Task.Delay(10).ConfigureAwait(true);
                                 Harness.PumpJobs();
                             }
 
-                            _ = Assert.Single(workspace.MessageComposer.Attachments.PendingAttachments);
+                            Assert.Equal(["sau.pdf"], pending.Select(static a => a.FileName));
                         }
                         finally
                         {
@@ -452,8 +459,8 @@ public sealed class ComposerDropHeadlessTests : IDisposable
             Harness h = new(host);
             using DataTransfer data = await h.DragDataAsync(path).ConfigureAwait(true);
 
+            // Nothing to wait for: a conversation that takes no file starts no read.
             h.Drop(data);
-            await h.SettleAsync().ConfigureAwait(true);
 
             Assert.True(h.Handled);
             Assert.Equal(DragDropEffects.None, h.Effects);
@@ -601,17 +608,22 @@ public sealed class ComposerDropHeadlessTests : IDisposable
             this.Host.Pump();
         }
 
-        // Long enough for a read that was wrongly started to land.
-        public async Task SettleAsync()
+        // Files are added in the order they came: once the later drop is in, whatever an earlier one wrongly started
+        // is in too.
+        public async Task AssertAttachedAfterALaterDropAsync(string path, params string[] before)
         {
-            await Task.Delay(100).ConfigureAwait(true);
-            this.Host.Pump();
+            string name = Path.GetFileName(path);
+            using DataTransfer data = await this.DragDataAsync(path).ConfigureAwait(true);
+            this.Drop(data);
+            await this.UntilAsync(() => this.Attached.Contains(name)).ConfigureAwait(true);
+            Assert.Equal([.. before, name], this.Attached);
         }
 
         // Files are read off the event: what they bring arrives later.
         public async Task UntilAsync(Func<bool> done)
         {
-            for (int i = 0; i < 500 && !done(); i++)
+            Stopwatch waited = Stopwatch.StartNew();
+            while (!done() && waited.Elapsed < s_wait)
             {
                 await Task.Delay(10).ConfigureAwait(true);
                 this.Host.Pump();

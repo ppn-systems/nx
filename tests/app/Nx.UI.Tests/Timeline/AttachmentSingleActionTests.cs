@@ -199,7 +199,7 @@ public sealed class AttachmentSingleActionTests
             });
 
             Task<bool> first = Task.Run(() => service.RevealInFileManagerAsync(path));
-            entered.Wait();
+            await PictureScene.UntilAsync(() => entered.IsSet).ConfigureAwait(true);
             bool second = await service.RevealInFileManagerAsync(path).ConfigureAwait(true);
             release.Set();
             _ = await first.ConfigureAwait(true);
