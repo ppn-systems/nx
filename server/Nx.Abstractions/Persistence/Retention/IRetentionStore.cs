@@ -13,7 +13,7 @@ namespace Nx.Abstractions.Persistence.Retention;
 public readonly record struct OrganizationRetentionState(OrganizationId OrganizationId, bool LegalHold);
 
 /// <summary>A room whose members have all cleared history beyond the purge watermark.</summary>
-public readonly record struct ClearedHistoryRoom(RoomId RoomId, long MinClearedBeforeSeq, long PurgedBelowSeq);
+public readonly record struct ClearedHistoryRoom(RoomId RoomId, long ErasableUpToSeq, long PurgedBelowSeq);
 
 /// <summary>Counts returned by one tombstone batch.</summary>
 public readonly record struct TombstoneBatchResult(int MessagesTombstoned, int ObjectsQueued);

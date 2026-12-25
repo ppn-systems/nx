@@ -362,6 +362,9 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public bool ThrowOnUpsertRoom { get; set; }
 
+    /// <summary>A write that removes messages fails, as on a full disk.</summary>
+    public bool ThrowOnRemovals { get; set; }
+
     public bool CancelOnUpsertRoom { get; set; }
 
     public bool ThrowOnRemoveRoom { get; set; }
@@ -404,7 +407,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task DeleteMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => _inner.DeleteMessageAsync(roomId, messageId, ct);
 
-    public Task ClearRoomMessagesAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default) => _inner.ClearRoomMessagesAsync(roomId, upToRoomSeq, ct);
+    public Task ClearRoomMessagesAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+        => this.ThrowOnRemovals ? throw new InvalidOperationException("store failed") : _inner.ClearRoomMessagesAsync(roomId, upToRoomSeq, ct);
 
     public int LoadMessagesCalls { get; private set; }
 
@@ -426,7 +430,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default) => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
 
-    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default) => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, removals, ct);
+    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)
+        => this.ThrowOnRemovals ? throw new InvalidOperationException("store failed") : _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, removals, ct);
 
     public Task<IReadOnlyDictionary<Guid, long>> GetRoomSeqsAsync(Guid roomId, CancellationToken ct = default) => _inner.GetRoomSeqsAsync(roomId, ct);
 
@@ -551,6 +556,7 @@ internal static class RoomManagementPassThroughCases
         "SetRoomNotifyLevelAsync",
         "SetRoomSharingBlockedAsync",
         "ClearRoomHistoryAsync",
+        "ClearRoomHistoryForEveryoneAsync",
         "SetMessagePinnedAsync",
         "DeleteRoomBoardItemAsync",
     ];
@@ -620,6 +626,11 @@ internal static class RoomManagementPassThroughCases
                 _ = socket.Rooms.ClearRoomHistoryAsync(room, 42L, ct).Returns(expected);
                 actual = target.ClearRoomHistoryAsync(room, 42L, ct);
                 _ = socket.Rooms.Received(1).ClearRoomHistoryAsync(room, 42L, ct);
+                break;
+            case "ClearRoomHistoryForEveryoneAsync":
+                _ = socket.Rooms.ClearRoomHistoryForEveryoneAsync(room, 42L, ct).Returns(expected);
+                actual = target.ClearRoomHistoryForEveryoneAsync(room, 42L, ct);
+                _ = socket.Rooms.Received(1).ClearRoomHistoryForEveryoneAsync(room, 42L, ct);
                 break;
             case "SetMessagePinnedAsync":
                 _ = socket.Messages.SetMessagePinnedAsync(room, other, true, ct).Returns(expected);

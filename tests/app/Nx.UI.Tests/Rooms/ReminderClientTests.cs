@@ -93,6 +93,17 @@ public sealed class ReminderClientTests
     }
 
     [Fact]
+    public void TheMapper_PutsAClearForEveryoneIntoItsOwnWords()
+    {
+        LocalizationService loc = new();
+
+        ChatMessageItem line = Mapped(RoomSystemEventCodes.HistoryCleared, loc);
+
+        Assert.True(line.IsHistoryCleared);
+        Assert.Equal(loc.Format("SystemEventHistoryCleared", line.SenderName), line.Body);
+    }
+
+    [Fact]
     public async Task LiveDueLine_InAWorkspaceOfTheShell_RaisesTheReminderToast()
     {
         NotifyLevelWorkspaceHarness h = new(

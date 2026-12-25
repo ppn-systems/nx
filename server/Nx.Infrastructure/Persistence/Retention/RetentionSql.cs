@@ -75,11 +75,12 @@ internal static class RetentionSql
               AND m.seq > $3::bigint
               AND m.seq <= $4::bigint
               AND r.legal_hold = false
-              AND r.allow_new_member_history = false
-              AND $4::bigint <= (
-                  SELECT MIN(rm.cleared_before_seq)
-                  FROM room_member rm
-                  WHERE rm.organization_id = $1::uuid AND rm.room_id = $2::uuid)
+              AND ($4::bigint <= r.cleared_for_all_seq
+                   OR (r.allow_new_member_history = false
+                       AND $4::bigint <= (
+                           SELECT MIN(rm.cleared_before_seq)
+                           FROM room_member rm
+                           WHERE rm.organization_id = $1::uuid AND rm.room_id = $2::uuid)))
               AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL)
               AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = m.organization_id AND o.legal_hold)
             ORDER BY m.seq
@@ -318,17 +319,25 @@ internal static class RetentionSql
           AND {UnheldCustomerMedia};
         """;
 
+    // What may be erased: what somebody cleared for everybody, and, in a room that does not show its history to new members,
+    // what every member has cleared. The history floor is no such mark: adding a member raises it.
     internal const string ListClearedHistoryRooms = """
-        SELECT r.id, MIN(rm.cleared_before_seq) AS min_cleared, r.purged_below_seq
-        FROM room r
-        JOIN room_member rm ON rm.organization_id = r.organization_id AND rm.room_id = r.id
-        WHERE r.organization_id = $1::uuid
-          AND r.legal_hold = false
-          AND r.allow_new_member_history = false
-          AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = r.organization_id AND o.legal_hold)
-        GROUP BY r.organization_id, r.id, r.purged_below_seq
-        HAVING MIN(rm.cleared_before_seq) > r.purged_below_seq
-        ORDER BY r.id
+        SELECT c.id, c.erasable, c.purged_below_seq
+        FROM (
+            SELECT r.id,
+                   r.purged_below_seq,
+                   GREATEST(
+                       r.cleared_for_all_seq,
+                       CASE WHEN r.allow_new_member_history THEN NULL ELSE MIN(rm.cleared_before_seq) END) AS erasable
+            FROM room r
+            LEFT JOIN room_member rm ON rm.organization_id = r.organization_id AND rm.room_id = r.id
+            WHERE r.organization_id = $1::uuid
+              AND r.legal_hold = false
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = r.organization_id AND o.legal_hold)
+            GROUP BY r.organization_id, r.id, r.purged_below_seq, r.allow_new_member_history, r.cleared_for_all_seq
+        ) c
+        WHERE c.erasable > c.purged_below_seq
+        ORDER BY c.id
         LIMIT $2::integer;
         """;
 

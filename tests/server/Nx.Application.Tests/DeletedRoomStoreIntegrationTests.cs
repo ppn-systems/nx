@@ -351,7 +351,7 @@ public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
     }
 
     private async Task DeleteAsync(Seeded seeded)
-        => Assert.NotEmpty(await _db.Moderation.DeleteRoomAsync(seeded.Organization, seeded.Deleted, _db.Now).ConfigureAwait(true));
+        => Assert.NotEmpty(await _db.Moderation.DeleteRoomAsync(seeded.Organization, seeded.Deleted, default, _db.Now).ConfigureAwait(true));
 
     private async Task<StorageObjectId> CommitFileAsync(Seeded seeded, RoomId room, StorageObjectPurpose purpose)
     {

@@ -844,6 +844,9 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
             => _inner.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
 
+        public Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+            => _inner.ClearRoomHistoryForEveryoneAsync(roomId, upToRoomSeq, ct);
+
         public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
             => _inner.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 

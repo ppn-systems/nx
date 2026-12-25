@@ -61,6 +61,52 @@ public sealed class MemberNameTests
     }
 
     [Fact]
+    public async Task HistoryClearedLine_NamesWhoDidIt()
+    {
+        SessionHarness h = new([]);
+        await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
+        Directory(h);
+        ChatMessageSnapshot line = Snapshot(1, s_lan) with { Kind = MessageKind.System, Body = RoomSystemEventCodes.HistoryCleared };
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [line]));
+        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+
+        ChatMessageItem shown = Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true));
+
+        Assert.Equal(new LocalizationService().Format("SystemEventHistoryCleared", "Lan"), shown.Body);
+    }
+
+    /// <summary>Nothing else need have asked for the name: the line may be the only message of that member left.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HistoryClearedLine_AsksForTheNameItself(bool pushed)
+    {
+        SessionHarness h = new([]);
+        await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
+        Directory(h);
+        ChatMessageSnapshot line = Snapshot(1, s_lan) with { Kind = MessageKind.System, Body = RoomSystemEventCodes.HistoryCleared };
+        _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [line]));
+        List<ChatMessageItem> shown = [];
+        h.Session.MessageReceived += shown.Add;
+        Task named = NamesChanged(h.Session);
+
+        if (pushed)
+        {
+            h.PushTimeline(Push(line));
+        }
+        else
+        {
+            shown.AddRange(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true));
+        }
+
+        await named.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(new LocalizationService().Format("SystemEventHistoryCleared", "Lan"), h.Session.WithMemberName(Assert.Single(shown)).Body);
+    }
+
+    [Fact]
     public async Task OfflineStart_StoredPlaceholder_ShowsTheRememberedName_AlsoOfAMemberWhoLeft()
     {
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");

@@ -532,6 +532,7 @@ column | push_device.updated_at timestamp with time zone notnull=true gen= ident
 column | room.allow_new_member_history boolean notnull=true gen= ident= default=true collation=-
 column | room.archived_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | room.avatar_object_id uuid notnull=false gen= ident= default= collation=-
+column | room.cleared_for_all_seq bigint notnull=true gen= ident= default=0 collation=-
 column | room.closed_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | room.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | room.created_by uuid notnull=true gen= ident= default= collation=-

@@ -93,10 +93,19 @@ internal sealed class CustomerStoreGate(ILocalWorkspaceStore? local, string scop
 
     public IRoomListReplacement BeginRoomListReplacement() => new Replacement(_inner.BeginRoomListReplacement(), this);
 
-    public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
-        => this.IsTaken(room.RoomId) || (_withheld && room.Section == WorkspaceSection.Omnichannel)
-            ? Task.CompletedTask
-            : _inner.UpsertRoomAsync(room, ct);
+    /// <summary>Told when the row of a room was written, so that nothing older stands in for it.</summary>
+    public Action<Guid> RoomRowWritten { get; set; } = static _ => { };
+
+    public async Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
+    {
+        if (this.IsTaken(room.RoomId) || (_withheld && room.Section == WorkspaceSection.Omnichannel))
+        {
+            return;
+        }
+
+        await _inner.UpsertRoomAsync(room, ct).ConfigureAwait(false);
+        this.RoomRowWritten(room.RoomId);
+    }
 
     public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default) => _inner.RemoveRoomAsync(roomId, ct);
 

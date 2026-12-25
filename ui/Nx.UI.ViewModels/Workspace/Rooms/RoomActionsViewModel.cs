@@ -274,7 +274,28 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             {
                 _historyCleared(room);
                 return Task.CompletedTask;
-            });
+            },
+            this.EveryoneClearOf(room));
+    }
+
+    // Null when the server would not let the member clear for the others. A direct chat with oneself has no others.
+    private EveryoneClear? EveryoneClearOf(ConversationRoomItem room)
+    {
+        bool direct = room.Kind == ConversationKind.Direct;
+        bool allowed = room is { Section: WorkspaceSection.InternalChat, IsClosed: false, IsOverseeReadOnly: false }
+            && room.Kind switch
+            {
+                ConversationKind.Direct => room.PeerMemberId != _session.Account.MemberId,
+                ConversationKind.PublicChannel or ConversationKind.PrivateChannel
+                    => room.MyRole == RoomMemberRole.Owner || _callerIsOrganizationAdmin(),
+                ConversationKind.ExternalCustomer or _ => false,
+            };
+        return allowed
+            ? new EveryoneClear(
+                direct ? _loc.DangerClearBothChoice : _loc.DangerClearEveryoneChoice,
+                _loc.Format(direct ? "DangerClearBothMessageFormat" : "DangerClearEveryoneMessageFormat", room.Title),
+                () => _session.ClearRoomHistoryForEveryoneAsync(room.RoomId, room.LastSeq))
+            : null;
     }
 
     [RelayCommand]

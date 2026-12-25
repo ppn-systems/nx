@@ -44,4 +44,10 @@ public interface IRoomPreferenceWorkspaceSession
 
     /// <summary>Clears the caller's visible conversation history up to <paramref name="upToRoomSeq"/>.</summary>
     Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
+
+    /// <summary>
+    /// Clears the history of the room for every member up to <paramref name="upToRoomSeq"/>. It cannot be undone; the server
+    /// decides who may.
+    /// </summary>
+    Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 }

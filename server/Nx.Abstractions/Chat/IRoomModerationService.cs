@@ -64,6 +64,16 @@ public interface IRoomModerationService
         bool isBlocked,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Clears a room's history for every member up to <paramref name="upToRoomSeq"/> (in a group its owner or an organization
+    /// admin, in a direct chat either of its two members; never a closed room). It cannot be undone.
+    /// </summary>
+    Task<OpStatus> ClearHistoryForEveryoneAsync(
+        RequestContext context,
+        RoomId roomId,
+        long upToRoomSeq,
+        CancellationToken ct = default);
+
     /// <summary>Deletes/archives a room (owner or organization admin only).</summary>
     Task<OpStatus> DeleteRoomAsync(
         RequestContext context,

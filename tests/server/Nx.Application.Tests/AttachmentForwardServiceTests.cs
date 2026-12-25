@@ -153,6 +153,41 @@ public sealed class AttachmentForwardServiceTests
         this.AssertNothingWritten(destination);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Forward_AFileTheCallerCleared_ReturnsNotFoundAndWritesNothing(bool forEveryone)
+    {
+        (RoomId source, RoomId destination, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await _chat.AddRoomMembersAsync(this.Ctx(_alice), source, [_bob]).ConfigureAwait(true));
+        SendMessageResult original = await this.SendOriginalAsync(source, sourceObject).ConfigureAwait(true);
+        long seq = _store.GetStoredMessage(_organization, source, original.MessageId)!.RoomSeq;
+        OpStatus cleared = forEveryone
+            ? await _chat.ClearHistoryForEveryoneAsync(this.Ctx(_alice), source, seq).ConfigureAwait(true)
+            : await _chat.ClearRoomHistoryAsync(this.Ctx(_alice), source, seq).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, cleared);
+        _destinationSeqBefore = _store.GetRoomLastSeq(_organization, destination);
+
+        SendMessageResult result = await this.ForwardAsync(_alice, destination, sourceObject.Id, Guid.CreateVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        this.AssertNothingWritten(destination);
+        // No new link either, while somebody who did not clear it still gets one.
+        Assert.Equal(OpStatus.NotFound, (await this.DownloadAsync(sourceObject.Id).ConfigureAwait(true)).Status);
+        OpStatus others = (await this.DownloadAsync(sourceObject.Id, _bob).ConfigureAwait(true)).Status;
+        Assert.Equal(forEveryone ? OpStatus.NotFound : OpStatus.Ok, others);
+    }
+
+    [Fact]
+    public async Task Download_InAClearedRoom_StillGivesAFileNoMessageHolds()
+    {
+        (RoomId source, _, StorageObjectRecord sourceObject) = await this.ArrangeAsync().ConfigureAwait(true);
+        _ = await this.ForwardAsync(_alice, source, StorageObjectId.Empty, Guid.CreateVersion7()).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await _chat.ClearRoomHistoryAsync(this.Ctx(_alice), source, _store.GetRoomLastSeq(_organization, source)).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, (await this.DownloadAsync(sourceObject.Id).ConfigureAwait(true)).Status);
+    }
+
     [Fact]
     public async Task Forward_AfterSourceRecall_ForwardedCopyStaysCommitted()
     {
@@ -287,9 +322,9 @@ public sealed class AttachmentForwardServiceTests
         return sent;
     }
 
-    private Task<RequestObjectDownloadOutcome> DownloadAsync(StorageObjectId id)
+    private Task<RequestObjectDownloadOutcome> DownloadAsync(StorageObjectId id, MemberId? caller = null)
         => new StorageService(_objects, _store, _store, _identity, new HmacKeccakStorageTicketSigner("forward-test-storage-secret-key-2026"), _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), null, TestDependencies.Quota())
-            .RequestDownloadAsync(this.Ctx(_alice), id);
+            .RequestDownloadAsync(this.Ctx(caller ?? _alice), id);
 
     private void AssertNothingWritten(RoomId destination)
     {

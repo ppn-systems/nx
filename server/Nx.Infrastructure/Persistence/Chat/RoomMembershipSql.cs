@@ -22,6 +22,15 @@ internal static class RoomMembershipSql
           AND (SELECT archived_at FROM room WHERE organization_id = $1 AND id = $2) IS NULL;
         """;
 
+    // GetLiveRoomMember with the file-cleared column last: one read for the link to a file of the room.
+    internal const string GetLiveRoomMemberForFile = $"""
+        SELECT {RoomMemberColumns},
+               {FileClearedSqlColumns.FileCleared}
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+          AND (SELECT archived_at FROM room WHERE organization_id = $1 AND id = $2) IS NULL;
+        """;
+
     internal const string ListRoomMembers = $"""
         SELECT {RoomMemberColumns}
         FROM room_member

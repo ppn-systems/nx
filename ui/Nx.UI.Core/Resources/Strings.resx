@@ -2850,6 +2850,9 @@
   <data name="SystemEventReminderDue" xml:space="preserve">
     <value>Đã đến giờ một lời nhắc, xem trong Bảng tin</value>
   </data>
+  <data name="SystemEventHistoryCleared" xml:space="preserve">
+    <value>{0} đã xóa lịch sử trò chuyện cho tất cả</value>
+  </data>
   <data name="ToastReminderDueTitle" xml:space="preserve">
     <value>Đã đến giờ một lời nhắc</value>
   </data>
@@ -2996,6 +2999,21 @@
   </data>
   <data name="DangerClearConfirmButton" xml:space="preserve">
     <value>Xóa lịch sử</value>
+  </data>
+  <data name="DangerClearOnlyMe" xml:space="preserve">
+    <value>Chỉ mình tôi</value>
+  </data>
+  <data name="DangerClearEveryoneChoice" xml:space="preserve">
+    <value>Tất cả mọi người trong nhóm</value>
+  </data>
+  <data name="DangerClearBothChoice" xml:space="preserve">
+    <value>Cả hai bên</value>
+  </data>
+  <data name="DangerClearEveryoneMessageFormat" xml:space="preserve">
+    <value>Mọi người trong “{0}” đều mất tin nhắn và tệp đến thời điểm này. Không thể hoàn tác.</value>
+  </data>
+  <data name="DangerClearBothMessageFormat" xml:space="preserve">
+    <value>{0} cũng mất tin nhắn và tệp đến thời điểm này, không chỉ bạn. Không thể hoàn tác.</value>
   </data>
   <data name="DangerLeaveTitle" xml:space="preserve">
     <value>Rời nhóm?</value>
