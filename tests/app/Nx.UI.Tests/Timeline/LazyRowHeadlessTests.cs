@@ -431,6 +431,40 @@ public sealed class LazyRowHeadlessTests
         }, width: 1280).ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ARowWithAFlyoutOpen_GoesAwayCleanly_WhenTheSectionIsSwitched(bool mine, bool picker)
+    {
+        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine)]).ConfigureAwait(true);
+
+        await ConversationViewHost.RunAsync(vm, async host =>
+        {
+            PhoneRoom.AddTheme(host.Window);
+            host.Pump();
+            Border row = Row(host);
+            RowPointer.Over(host.Window, row);
+            host.Pump();
+            Control owner = picker
+                ? Assert.Single(row.GetVisualDescendants().OfType<ReactionPickerControl>())
+                : Assert.Single(row.GetVisualDescendants().OfType<MessageActionsBar>());
+            Button trigger = owner.GetVisualDescendants().OfType<Button>().Single(b => picker ? b.Flyout is not null : b.Name == "MoreButton");
+            Avalonia.Controls.Flyout menu = (Avalonia.Controls.Flyout)trigger.Flyout!;
+            menu.ShowAt(trigger);
+            host.Pump();
+            Assert.True(menu.IsOpen);
+
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            host.Pump();
+
+            Assert.False(menu.IsOpen);
+            Assert.Empty(Rows(host, andNotes: true));
+            Assert.Empty(host.View.GetVisualDescendants().OfType<PointerPart>());
+        }, width: 1280).ConfigureAwait(true);
+    }
+
     [Fact]
     public async Task APartOfThePointer_DropsItsButtons_WhenTheRowNoLongerHasThem()
     {
