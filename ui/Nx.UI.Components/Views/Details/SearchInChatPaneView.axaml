@@ -9,6 +9,7 @@
     <StackPanel Spacing="10" Margin="14,12">
         <Grid ColumnDefinitions="*,6,Auto">
             <TextBox x:Name="InChatSearchBox"
+                     Classes="search"
                      Grid.Column="0"
                      Text="{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.SearchQuery}"
                      PlaceholderText="{Binding L.SearchInChatPlaceholder}">

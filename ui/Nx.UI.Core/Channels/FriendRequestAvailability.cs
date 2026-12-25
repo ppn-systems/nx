@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Collections.Generic;
+using System.Linq;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
@@ -30,5 +32,22 @@ public static class FriendRequestAvailability
         }
 
         return room.ExternalChannel is ChannelKind kind && ChannelCapabilitiesTable.For(kind).FriendRequests;
+    }
+
+    /// <summary>
+    /// Returns the channel accounts a request can be started from without a conversation: those of the customer
+    /// conversations in <paramref name="rooms"/> that offer the entry, each once, the oldest account first.
+    /// </summary>
+    public static IReadOnlyList<System.Guid> Accounts(IReadOnlyList<ConversationRoomItem> rooms, OmnichannelPermissionSet permissions, bool hasClient)
+    {
+        System.ArgumentNullException.ThrowIfNull(rooms);
+        System.ArgumentNullException.ThrowIfNull(permissions);
+        return
+        [
+            .. rooms.Where(room => room.Section == WorkspaceSection.Omnichannel && CanOffer(room, permissions, hasClient))
+                .Select(static room => room.ChannelAccountId)
+                .Distinct()
+                .Order(),
+        ];
     }
 }

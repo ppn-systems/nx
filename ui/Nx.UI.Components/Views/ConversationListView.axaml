@@ -9,7 +9,7 @@
              Background="{DynamicResource Nx.SidebarBg}">
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <!-- Search Box + Desktop New Chat/Group OR Mobile Unified + Menu -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,6,Auto,4,Auto,Auto,Auto" Margin="12,12,12,8">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="12,12,12,8">
             <Border Grid.Column="0"
                     Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
@@ -23,20 +23,41 @@
                               Margin="0,0,8,0"
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBox x:Name="SearchInput"
+                    <TextBox Classes="search inline" x:Name="SearchInput"
                              Grid.Column="1"
                              Text="{Binding ConversationList.SearchQuery, Mode=TwoWay}"
                              PlaceholderText="{Binding L.SearchPlaceholder}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             FontSize="12.5"
-                             Padding="0,5"
-                             Foreground="{DynamicResource Nx.TextPrimary}" />
+                             FontSize="12.5" />
                 </Grid>
             </Border>
 
-            <Button Grid.Column="2"
-                    IsVisible="{Binding !Navigation.IsCompactLayout}"
+            <!-- The customer inbox has one action of its own; the colleague actions belong to the internal chats. -->
+            <Button x:Name="AddCustomerFriendButton"
+                    Grid.Column="1"
+                    Command="{Binding CustomerInfo.ChannelFriendRequestModal.OpenFromListCommand}"
+                    AutomationProperties.Name="{Binding L.FriendRequestByPhoneLabel}"
+                    ToolTip.Tip="{Binding L.FriendRequestByPhoneLabel}"
+                    Margin="6,0,0,0"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.TextSecondary}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Navigation.IsOmnichannelSection" />
+                        <Binding Path="CustomerInfo.ChannelFriendRequestModal.CanOpenFromList" />
+                    </MultiBinding>
+                </Button.IsVisible>
+                <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="NewDirectChatButton"
+                    Grid.Column="2"
+                    Margin="6,0,0,0"
                     Command="{Binding NewDirectChatModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
                     ToolTip.Tip="{Binding L.NewDirectChatTooltip}"
@@ -48,11 +69,18 @@
                     VerticalContentAlignment="Center"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.TextSecondary}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!Navigation.IsOmnichannelSection" />
+                        <Binding Path="!Navigation.IsCompactLayout" />
+                    </MultiBinding>
+                </Button.IsVisible>
                 <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" />
             </Button>
 
-            <Button Grid.Column="4"
-                    IsVisible="{Binding !Navigation.IsCompactLayout}"
+            <Button x:Name="CreateGroupButton"
+                    Grid.Column="3"
+                    Margin="4,0,0,0"
                     Command="{Binding CreateGroupModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                     ToolTip.Tip="{Binding L.CreateChannelTooltip}"
@@ -64,11 +92,17 @@
                     VerticalContentAlignment="Center"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.TextSecondary}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!Navigation.IsOmnichannelSection" />
+                        <Binding Path="!Navigation.IsCompactLayout" />
+                    </MultiBinding>
+                </Button.IsVisible>
                 <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="17" Height="17" />
             </Button>
 
             <Button x:Name="BrowseGroupsButton"
-                    Grid.Column="5"
+                    Grid.Column="4"
                     Command="{Binding BrowseGroupsModal.OpenCommand}"
                     AutomationProperties.Name="{Binding L.BrowseGroupsTooltip}"
                     ToolTip.Tip="{Binding L.BrowseGroupsTooltip}"
@@ -84,6 +118,7 @@
                 <Button.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="CanBrowseGroups" />
+                        <Binding Path="!Navigation.IsOmnichannelSection" />
                         <Binding Path="!Navigation.IsCompactLayout" />
                     </MultiBinding>
                 </Button.IsVisible>
@@ -91,8 +126,8 @@
             </Button>
 
             <Button x:Name="MobileListPlusButton"
-                    Grid.Column="6"
-                    IsVisible="{Binding Navigation.IsCompactLayout}"
+                    Grid.Column="5"
+                    Margin="10,0,0,0"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                     Width="32"
                     Height="32"
@@ -102,6 +137,12 @@
                     VerticalContentAlignment="Center"
                     Background="Transparent"
                     Foreground="{DynamicResource Nx.TextPrimary}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Navigation.IsCompactLayout" />
+                        <Binding Path="!Navigation.IsOmnichannelSection" />
+                    </MultiBinding>
+                </Button.IsVisible>
                 <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="18" Height="18" />
                 <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight"

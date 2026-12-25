@@ -42,14 +42,10 @@
                     Padding="10,4">
                 <Grid ColumnDefinitions="Auto,8,*">
                     <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="13" Height="13" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBox Grid.Column="2"
+                    <TextBox Classes="search inline" Grid.Column="2"
                              Text="{Binding SearchQuery, Mode=TwoWay}"
                              PlaceholderText="{Binding L.ComposerStickerSearchPlaceholder}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             FontSize="12.5"
-                             Padding="0,4"
-                             Foreground="{DynamicResource Nx.TextPrimary}" />
+                             FontSize="12.5" />
                 </Grid>
             </Border>
 

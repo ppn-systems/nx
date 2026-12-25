@@ -102,7 +102,7 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
         {
             _timeline.MessageDetails.CloseCommand.Execute(null);
             _customerInfo.OmnichannelMerge.CancelMergeCustomersCommand.Execute(null);
-            _customerInfo.ChannelFriendRequestModal.IsOpen = false;
+            _customerInfo.ChannelFriendRequestModal.CloseCommand.Execute(null);
             // Refreshes the list too.
             _closer.CloseGone(_room.ActiveRoomId);
         }

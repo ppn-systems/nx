@@ -28,6 +28,25 @@
                     </Grid>
                 </Border>
                 <StackPanel Margin="16" Spacing="10">
+                    <StackPanel x:Name="FriendRequestAccount" Spacing="4" IsVisible="{Binding IsFromList}">
+                        <TextBlock Text="{Binding L.FriendRequestAccountLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <ComboBox x:Name="FriendRequestAccountChoice"
+                                  ItemsSource="{Binding Accounts}"
+                                  SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
+                                  PlaceholderText="{Binding L.FriendRequestAccountPlaceholder}"
+                                  AutomationProperties.Name="{Binding L.FriendRequestAccountLabel}"
+                                  HorizontalAlignment="Stretch"
+                                  IsVisible="{Binding IsAccountChoiceVisible}"
+                                  IsEnabled="{Binding !IsBusy}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="omnichannel:FriendRequestAccountOption">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock x:Name="FriendRequestAccountName" Text="{Binding AccountName}" IsVisible="{Binding IsAccountNameVisible}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </StackPanel>
+
                     <StackPanel Spacing="8" IsVisible="{Binding IsPhoneEntryVisible}" behaviors:DialogBehavior.Confirm="{Binding FindCommand}">
                         <TextBlock Text="{Binding L.FriendRequestPhoneLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <TextBox Text="{Binding PhoneInput, Mode=TwoWay}"

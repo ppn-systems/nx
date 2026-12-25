@@ -60,14 +60,10 @@
                                   Margin="0,0,8,0"
                                   VerticalAlignment="Center"
                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox Grid.Column="1"
+                        <TextBox Classes="search inline" Grid.Column="1"
                                  Text="{Binding SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                                  PlaceholderText="{Binding L.NewDirectChatSearchPlaceholder}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 FontSize="13"
-                                 Padding="0,5"
-                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                                 FontSize="13" />
                     </Grid>
                 </Border>
 
