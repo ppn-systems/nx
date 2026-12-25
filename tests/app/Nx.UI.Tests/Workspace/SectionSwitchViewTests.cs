@@ -2,10 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -14,6 +16,9 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.Contracts.Common;
+using NSubstitute;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Models;
@@ -155,6 +160,179 @@ public sealed class SectionSwitchViewTests
             return Task.CompletedTask;
         });
 
+    // The header and the details pane follow the open room: with none, they name nobody and offer nothing.
+    [Theory]
+    [InlineData(3)]
+    [InlineData(0)]
+    public Task TheCustomerConversationLeft_IsNowhereUnderTheOtherSection(int internalRooms)
+        => RunAsync(
+            async (window, view, vm) =>
+            {
+                await SwitchAsync(vm, WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await ShowCustomerCardAsync(view, vm).ConfigureAwait(true);
+                TaskCompletionSource frame = new();
+                vm.Navigation.NextFrame = () => frame.Task;
+
+                Task switching = vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat);
+                Pump();
+
+                AssertNothingOfACustomer(view);
+                Assert.True(vm.Navigation.IsDetailsPaneOpen);
+
+                frame.SetResult();
+                await switching.ConfigureAwait(true);
+                Pump();
+                if (internalRooms == 0)
+                {
+                    AssertNothingOfACustomer(view);
+                }
+                else
+                {
+                    Assert.NotEmpty(Offered(view));
+                }
+            },
+            internalRooms: internalRooms,
+            arrange: CustomerWithACard);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task ACustomerConversationTakenAwayWhileOpen_IsNowhereOnScreen(bool byThisDevice)
+        => RunAsync(
+            async (window, view, vm) =>
+            {
+                await SwitchAsync(vm, WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                SectionScene scene = s_scene!;
+                await ShowCustomerCardAsync(view, vm).ConfigureAwait(true);
+                vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+                Pump();
+
+                _ = scene.Rooms.RemoveAll(static r => r.RoomId == SectionScene.CustomerId(0));
+                scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(SectionScene.CustomerId(0), byThisDevice);
+                // Removed by another device closes the pane; opened again, it has nothing to show either.
+                vm.Navigation.IsDetailsPaneOpen = true;
+                Pump();
+
+                AssertNothingOfACustomer(view);
+            },
+            arrange: CustomerWithACard);
+
+    // A list that is mostly new is replaced as a whole, and the row of the open conversation stays marked.
+    [Fact]
+    public Task TheOpenConversation_StaysMarkedWhenTheListIsReplaced()
+        => RunAsync(async (window, view, vm) =>
+        {
+            await vm.SelectRoomAsync(SectionScene.InternalId(30)).ConfigureAwait(true);
+            Pump();
+            ListBox rows = view.GetVisualDescendants().OfType<ConversationListView>().First()
+                .GetVisualDescendants().OfType<ListBox>().First();
+            int picked = 0;
+            vm.ConversationList.ConversationPicked += _ => picked++;
+
+            foreach (string query in (string[])["nội bộ 3", string.Empty])
+            {
+                vm.ConversationList.SearchQuery = query;
+                Pump();
+
+                Assert.Equal(SectionScene.InternalId(30), Assert.IsType<ConversationListItemViewModel>(rows.SelectedItem).RoomId);
+            }
+
+            Assert.Equal(0, picked);
+        });
+
+    // A pane taken off the screen in the middle of the move comes back as it should look, not half faded.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public Task APaneAwayInTheMiddleOfItsMove_ComesBackFullyShown(bool started, bool hidden)
+        => RunAsync(async (window, view, vm) =>
+        {
+            ConversationListView list = view.GetVisualDescendants().OfType<ConversationListView>().First();
+            ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();
+            Task switching = vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel);
+            Assert.Equal(0.4, list.Opacity);
+            if (started)
+            {
+                Pump();
+            }
+
+            if (hidden)
+            {
+                view.IsVisible = false;
+            }
+            else
+            {
+                window.Content = null;
+            }
+
+            Pump(TimeSpan.FromMilliseconds(400));
+            view.IsVisible = true;
+            window.Content = view;
+            Pump();
+
+            await SettleAsync(list, timeline).ConfigureAwait(true);
+            await switching.ConfigureAwait(true);
+        });
+
+    private const string Handle = "khach-handle-rieng";
+
+    private static void CustomerWithACard(SectionScene scene)
+    {
+        int at = scene.Rooms.FindIndex(static r => r.RoomId == SectionScene.CustomerId(0));
+        scene.Rooms[at] = scene.Rooms[at] with
+        {
+            CustomerHandle = Handle,
+            ContactName = "Khách quen",
+            ChannelContactId = Guid.CreateVersion7(),
+            AssigneeMemberIds = [Guid.CreateVersion7()],
+            AssigneeName = "Người phụ trách",
+        };
+        _ = scene.Session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, Handle)));
+    }
+
+    private static async Task ShowCustomerCardAsync(AppShellView view, WorkspaceViewModel vm)
+    {
+        await vm.SelectRoomAsync(SectionScene.CustomerId(0)).ConfigureAwait(true);
+        vm.Navigation.IsDetailsPaneOpen = true;
+        Pump();
+        Assert.NotEmpty(Offered(view));
+        Assert.Contains(Written(view), static text => text.Contains(Handle, StringComparison.Ordinal));
+    }
+
+    private static void AssertNothingOfACustomer(AppShellView view)
+    {
+        Assert.Empty(Offered(view));
+        Assert.DoesNotContain(Written(view), static text => text.Contains(Handle, StringComparison.Ordinal));
+    }
+
+    // What the header of the conversation and the details pane put on screen: their buttons and their words.
+    private static List<string> Offered(AppShellView view)
+        => [.. view.GetVisualDescendants()
+            .Where(static v => v is TimelineHeaderView or ConversationDetailsView)
+            .SelectMany(static v => v.GetVisualDescendants())
+            .OfType<Control>()
+            .Where(static c => c.IsEffectivelyVisible)
+            .Select(static c => c switch
+            {
+                Button button => AutomationProperties.GetName(button) ?? button.Name ?? button.GetType().Name,
+                TextBlock block => block.Text ?? block.Inlines?.Text ?? string.Empty,
+                _ => string.Empty,
+            })
+            .Where(static text => text.Length > 0)];
+
+    private static IEnumerable<string> Written(AppShellView view)
+        => view.GetVisualDescendants().OfType<Control>()
+            .Where(static c => c.IsEffectivelyVisible)
+            .Select(static c => c switch
+            {
+                TextBlock block => block.Text ?? string.Empty,
+                TextBox box => box.Text ?? string.Empty,
+                _ => string.Empty,
+            });
+
     // Layout and the work posted for it, with no tick of the clock: a fade that has started is still at its start.
     private static void Frame(Window window)
     {
@@ -207,11 +385,20 @@ public sealed class SectionSwitchViewTests
         }
     }
 
-    private static async Task RunAsync(Func<Window, AppShellView, WorkspaceViewModel, Task> test, int customerRooms = 40)
+    // The scene of the running test; the headless tests run one at a time.
+    private static SectionScene? s_scene;
+
+    private static async Task RunAsync(
+        Func<Window, AppShellView, WorkspaceViewModel, Task> test,
+        int customerRooms = 40,
+        int internalRooms = 40,
+        Action<SectionScene>? arrange = null)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
-                SectionScene scene = new(40, customerRooms, 30, new SynchronousUIDispatcher());
+                SectionScene scene = new(internalRooms, customerRooms, 30, new SynchronousUIDispatcher());
+                arrange?.Invoke(scene);
+                s_scene = scene;
                 AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
                 await using (scene.ConfigureAwait(true))
                 await using (shell.ConfigureAwait(true))

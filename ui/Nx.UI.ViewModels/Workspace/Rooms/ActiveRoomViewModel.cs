@@ -314,6 +314,14 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomInitials = string.Empty;
         this.ActiveRoomColorIndex = 0;
         this.ActiveRoomAvatarBytes = null;
+        this.IsOmnichannelRoom = false;
+        this.ActiveRoomChannelBadge = string.Empty;
+        this.ShowsUnofficialChannelBadge = false;
+        this.IsExternalSendUnavailable = false;
+        this.ActiveRoomRefusesSend = false;
+        this.ReplyWindow.Clear();
+        this.QuickLabels.Items.Clear();
+        this.Board.Items.Clear();
         this.IsGroupOrChannel = false;
         this.IsOverseeReadOnly = false;
         this.IsRoomClosed = false;

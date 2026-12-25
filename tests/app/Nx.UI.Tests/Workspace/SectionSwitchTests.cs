@@ -9,6 +9,8 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
@@ -43,6 +45,221 @@ public sealed class SectionSwitchTests
     private static Task ToCustomersAsync(SectionScene scene) => SwitchAsync(scene, WorkspaceSection.Omnichannel);
 
     private static Task ToInternalAsync(SectionScene scene) => SwitchAsync(scene, WorkspaceSection.InternalChat);
+
+    private const string Handle = "khach-handle-rieng";
+
+    private static void FillCustomerCard(SectionScene scene)
+    {
+        Guid contact = Guid.CreateVersion7();
+        Hold(scene, Customer(0), r => r with
+        {
+            CustomerHandle = Handle,
+            ContactName = "Khách quen",
+            ChannelContactId = contact,
+            AssigneeMemberIds = [Guid.CreateVersion7()],
+            AssigneeName = "Người phụ trách",
+            ReplyDeadlineUtc = SectionScene.Now.AddHours(2),
+            IsExternalSendUnavailable = true,
+        });
+        Hold(scene, Customer(1), r => r with { ChannelContactId = contact });
+        Hold(scene, Customer(2), r => r with { IsGroup = true, ExternalChannel = ChannelKind.FacebookPage });
+        _ = scene.Session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<(OpStatus, string)>((OpStatus.Ok, Handle)));
+        _ = scene.Session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+            [new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = "thẻ", RoomIds = [] }]));
+    }
+
+    private static void TakeAway(SectionScene scene, Guid roomId)
+    {
+        _ = scene.Rooms.RemoveAll(r => r.RoomId == roomId);
+        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, true);
+    }
+
+    [Fact]
+    public async Task ACustomerConversationTakenAway_LeavesNothingOfItBehind()
+    {
+        SectionScene scene = await StartAsync(arrange: FillCustomerCard).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            await ToCustomersAsync(scene).ConfigureAwait(true);
+            WorkspaceViewModel vm = scene.Workspace;
+            CustomerInfoViewModel customer = vm.CustomerInfo;
+            customer.BeginEditCustomerInfoCommand.Execute(null);
+            customer.EditCustomerNameInput = "tên đang gõ";
+            customer.EditCustomerHandleInput = "số đang gõ";
+            customer.IsCustomerHandleCopied = true;
+            Assert.Equal(Handle, customer.DetailsCustomerHandle);
+            Assert.NotEmpty(customer.CustomerChannels.Rows);
+            Assert.NotEmpty(customer.OmnichannelAssignment.AssignedAgents);
+            Assert.NotEmpty(vm.Room.QuickLabels.Items);
+            Assert.True(vm.Room.ReplyWindow.HasTimeLeft);
+            Assert.True(vm.Room.IsExternalSendUnavailable);
+            Assert.True(vm.Room.ShowsUnofficialChannelBadge);
+            Assert.NotEmpty(vm.Room.ActiveRoomChannelBadge);
+
+            TakeAway(scene, Customer(0));
+
+            AssertShowsNoRoom(scene);
+            Assert.False(vm.Room.IsOmnichannelRoom);
+            Assert.Empty(vm.Room.ActiveRoomChannelBadge);
+            Assert.False(vm.Room.ShowsUnofficialChannelBadge);
+            Assert.False(vm.Room.IsExternalSendUnavailable);
+            Assert.False(vm.Room.ReplyWindow.HasTimeLeft);
+            Assert.Empty(vm.Room.QuickLabels.Items);
+            Assert.Empty(customer.DetailsCustomerHandle);
+            Assert.False(customer.IsEditingCustomerInfo);
+            Assert.False(customer.IsCustomerHandleCopied);
+            Assert.Empty(customer.EditCustomerNameInput);
+            Assert.Empty(customer.EditCustomerHandleInput);
+            Assert.Empty(customer.OmnichannelAssignment.Summary);
+            Assert.Empty(customer.OmnichannelAssignment.AssignedAgents);
+            Assert.Empty(customer.CustomerChannels.Rows);
+        }
+    }
+
+    [Fact]
+    public async Task AConversationThatRefusesSending_LeavesNoRefusalBehind()
+    {
+        SectionScene scene = await StartAsync(arrange: FillCustomerCard).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            await ToCustomersAsync(scene).ConfigureAwait(true);
+            await scene.Workspace.SelectRoomAsync(Customer(2)).ConfigureAwait(true);
+            Assert.True(scene.Workspace.Room.ActiveRoomRefusesSend);
+
+            TakeAway(scene, Customer(2));
+
+            Assert.False(scene.Workspace.Room.ActiveRoomRefusesSend);
+        }
+    }
+
+    [Fact]
+    public async Task AGroupTakenAway_LeavesNoBoardBehind()
+    {
+        SectionScene scene = await StartAsync(arrange: static s =>
+            _ = s.Session.LoadRoomBoardItemsAsync(Internal(0), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
+                [new RoomBoardEntryItem { ItemId = Guid.CreateVersion7(), RoomId = Internal(0), AuthorId = Guid.CreateVersion7(), AuthorName = "Đồng nghiệp", Title = "ghi chú", Content = "nội dung", UpdatedAtUtc = SectionScene.Now }]))).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            Assert.NotEmpty(scene.Workspace.Room.Board.Items);
+
+            TakeAway(scene, Internal(0));
+
+            Assert.Empty(scene.Workspace.Room.Board.Items);
+        }
+    }
+
+    [Fact]
+    public async Task MembersReadLate_ForAConversationLeft_DoNotEnterTheNextOne()
+    {
+        SectionScene scene = await StartAsync().ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = scene.Workspace;
+            await vm.SelectRoomAsync(Internal(1)).ConfigureAwait(true);
+            TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> late = new();
+            _ = scene.Session.LoadCachedMembersAsync(Internal(0), Arg.Any<CancellationToken>()).Returns(late.Task);
+            Task opening = vm.SelectRoomAsync(Internal(0));
+            await vm.SelectRoomAsync(Internal(1)).ConfigureAwait(true);
+
+            late.SetResult([new ConversationMemberItem { MemberId = Guid.CreateVersion7(), DisplayName = "Người của phòng trước" }]);
+            await opening.ConfigureAwait(true);
+
+            AssertShows(scene, Internal(1));
+            // Who may be mentioned is read from the members held for the open conversation.
+            vm.MessageComposer.ComposerText = "@";
+            Assert.NotEmpty(vm.MessageComposer.Autocomplete.Suggestions);
+            Assert.DoesNotContain(vm.MessageComposer.Autocomplete.Suggestions, static s => s.Title.Contains("phòng trước", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task AContactAnsweredLate_DoesNotFillSharedMediaWithTheConversationLeft()
+    {
+        TaskCompletionSource<(OpStatus, string)> late = new();
+        SectionScene scene = await StartAsync(arrange: s =>
+        {
+            List<ChatMessageItem> page = [.. s.PageOf(Customer(2))];
+            page[^1] = page[^1] with { Body = "https://example.test/cua-khach" };
+            _ = s.Session.LoadCachedMessagesAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
+            _ = s.Session.LoadMessagesAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
+            _ = s.Session.LoadOmnichannelContactAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(late.Task);
+        }).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            await ToCustomersAsync(scene).ConfigureAwait(true);
+            await scene.Workspace.SelectRoomAsync(Customer(1)).ConfigureAwait(true);
+            Task opening = scene.Workspace.SelectRoomAsync(Customer(2));
+            await scene.Workspace.SelectRoomAsync(Customer(1)).ConfigureAwait(true);
+
+            late.SetResult((OpStatus.Ok, Handle));
+            await opening.ConfigureAwait(true);
+
+            Assert.Empty(scene.Workspace.MessageTimeline.SharedMedia.Links);
+        }
+    }
+
+    // The picture of a row that did not load is asked for again when the row comes back on screen.
+    [Fact]
+    public async Task APictureThatDidNotLoad_IsAskedForAgainWhenItsRowReturns()
+    {
+        bool readable = false;
+        byte[] picture = [1, 2, 3];
+        TaskCompletionSource failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        SectionScene scene = new(3, 3, 3, new SynchronousUIDispatcher(), picture);
+        await using (scene.ConfigureAwait(true))
+        {
+            Guid unread = scene.Rooms[0].AvatarObjectId;
+            _ = scene.Session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(_ => Task.FromResult(Volatile.Read(ref readable) ? picture : null));
+            _ = scene.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
+            {
+                if (call.Arg<Guid>() == unread)
+                {
+                    _ = failed.TrySetResult();
+                }
+
+                return Task.FromResult<byte[]?>(null);
+            });
+            await scene.Workspace.InitializeAsync().ConfigureAwait(true);
+            ConversationListItemViewModel row = scene.Workspace.ConversationList.Conversations[0];
+            using CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
+            await failed.Task.WaitAsync(limit.Token).ConfigureAwait(true);
+            Assert.Null(row.AvatarBytes);
+            Volatile.Write(ref readable, true);
+
+            // Pictures are read off this thread, and the first read may not have been put away yet: the row returns
+            // until the picture is there.
+            while (row.AvatarBytes is null)
+            {
+                await ToCustomersAsync(scene).ConfigureAwait(true);
+                await ToInternalAsync(scene).ConfigureAwait(true);
+                await Task.Delay(20, limit.Token).ConfigureAwait(true);
+            }
+
+            Assert.Same(row, scene.Workspace.ConversationList.Conversations[0]);
+            Assert.Equal(picture, row.AvatarBytes);
+        }
+    }
+
+    // A control drops its selection when its rows are replaced: it is told which row is chosen again.
+    [Fact]
+    public async Task AReplacedList_SaysAgainWhichRowIsChosen()
+    {
+        SectionScene scene = await StartAsync(internalRooms: 40).ConfigureAwait(true);
+        await using (scene.ConfigureAwait(true))
+        {
+            ConversationListViewModel list = scene.Workspace.ConversationList;
+            await scene.Workspace.SelectRoomAsync(Internal(30)).ConfigureAwait(true);
+            int said = 0;
+            list.PropertyChanged += (_, e) => said += e.PropertyName == nameof(list.SelectedConversation) ? 1 : 0;
+
+            list.SearchQuery = "nội bộ 3";
+
+            Assert.NotEqual(0, said);
+            Assert.Equal(Internal(30), list.SelectedConversation?.RoomId);
+        }
+    }
 
     // Set before the workspace reads its list.
     private static void Hold(SectionScene scene, Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> change)

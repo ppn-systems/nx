@@ -5,6 +5,7 @@ using System;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;
@@ -19,6 +20,7 @@ internal sealed class RoomCloser
     private readonly MessageComposerViewModel _composer;
     private readonly ConversationListViewModel _list;
     private readonly RemovedRoomNoticeViewModel _removedNotice;
+    private readonly CustomerInfoViewModel _customerInfo;
 
     public RoomCloser(
         RoomStateCache cache,
@@ -27,7 +29,8 @@ internal sealed class RoomCloser
         MessageTimelineViewModel timeline,
         MessageComposerViewModel composer,
         ConversationListViewModel list,
-        RemovedRoomNoticeViewModel removedNotice)
+        RemovedRoomNoticeViewModel removedNotice,
+        CustomerInfoViewModel customerInfo)
     {
         _cache = cache;
         _navigation = navigation;
@@ -36,6 +39,7 @@ internal sealed class RoomCloser
         _composer = composer;
         _list = list;
         _removedNotice = removedNotice;
+        _customerInfo = customerInfo;
     }
 
     // As a pushed removal, but the draft is kept: a room that is only missing from a list may come back.
@@ -120,6 +124,7 @@ internal sealed class RoomCloser
         _navigation.IsMobileConversationOpen = false;
         _cache.SetActiveMembers([]);
         _room.Clear();
+        _customerInfo.Clear();
         _timeline.History.SetRoom(null);
         _timeline.SharedMedia.Rebuild(Guid.Empty);
         _timeline.InChatSearch.Reset();
