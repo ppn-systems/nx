@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation.Peers;
@@ -428,6 +429,34 @@ public sealed class LazyRowHeadlessTests
             Assert.Contains(entry.ReactionPickerAccessibleName, names);
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task APartOfThePointer_DropsItsButtons_WhenTheRowNoLongerHasThem()
+    {
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            () =>
+            {
+                PointerPart part = new()
+                {
+                    ButtonSize = 24,
+                    Template = new Avalonia.Controls.Templates.FuncDataTemplate<object>(static (_, _) => new Button()),
+                };
+                Window window = HeadlessWindows.Track(new Window { Content = part });
+                window.Show();
+                part.IsShown = true;
+                Assert.Null(part.Child);
+                Assert.True(part.Focusable);
+                _ = Assert.IsType<Button>(part.Reach());
+
+                part.IsShown = false;
+                Assert.Null(part.Child);
+                Assert.False(part.Focusable);
+                Assert.Null(part.Reach());
+                window.Close();
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
     }
 
     [Fact]
