@@ -16,11 +16,14 @@ internal sealed class LocalStoreWorkQueue
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false, AllowSynchronousContinuations = false });
     private readonly TaskCompletionSource _workerDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread _worker;
+    private readonly Action<Exception> _faulted;
 
     /// <summary>Starts the worker thread and blocks until it is running.</summary>
     /// <param name="scopeKey">Account scope, used in the thread name.</param>
-    public LocalStoreWorkQueue(string scopeKey)
+    /// <param name="faulted">Told of every exception a work item ends with, before its caller is.</param>
+    public LocalStoreWorkQueue(string scopeKey, Action<Exception> faulted)
     {
+        _faulted = faulted;
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _worker = new Thread(() => this.WorkerLoop(started))
         {
@@ -67,6 +70,7 @@ internal sealed class LocalStoreWorkQueue
             catch (Exception ex)
 #pragma warning restore CA1031
             {
+                _faulted(ex);
                 _ = tcs.TrySetException(ex);
             }
             finally

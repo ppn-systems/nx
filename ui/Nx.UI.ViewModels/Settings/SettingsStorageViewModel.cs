@@ -21,51 +21,43 @@ public sealed partial class SettingsStorageViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
     private readonly IStorageUsageService _storageService;
-    private readonly Func<int> _getOtherAccountCount;
     private StorageUsageSnapshot? _lastStorageSnapshot;
 
     /// <summary>Initializes a new <see cref="SettingsStorageViewModel"/>.</summary>
     public SettingsStorageViewModel(
         LocalizationService localization,
-        IStorageUsageService storageService,
-        Func<int> getOtherAccountCount)
+        IStorageUsageService storageService)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(storageService);
-        ArgumentNullException.ThrowIfNull(getOtherAccountCount);
 
         _loc = localization;
         _storageService = storageService;
-        _getOtherAccountCount = getOtherAccountCount;
     }
 
     /// <summary>Formatted total local app storage.</summary>
     [ObservableProperty]
-    public partial string AppTotalFormatted { get; set; } = "0 B";
+    public partial string AppTotalFormatted { get; set; } = string.Empty;
 
     /// <summary>Drive display label.</summary>
     [ObservableProperty]
-    public partial string DriveLabel { get; set; } = "Local Disk";
+    public partial string DriveLabel { get; set; } = string.Empty;
 
     /// <summary>Formatted media and files storage size.</summary>
     [ObservableProperty]
-    public partial string MediaSizeFormatted { get; set; } = "0 B";
+    public partial string MediaSizeFormatted { get; set; } = string.Empty;
 
-    /// <summary>Formatted temporary cache size.</summary>
+    /// <summary>True when there is downloaded media to clear.</summary>
     [ObservableProperty]
-    public partial string CacheSizeFormatted { get; set; } = "0 B";
+    public partial bool HasClearableMedia { get; set; }
 
-    /// <summary>True when cache has bytes that can be cleared.</summary>
+    /// <summary>True when the drive could be measured; its figures are shown only then.</summary>
     [ObservableProperty]
-    public partial bool HasClearableCache { get; set; }
+    public partial bool HasDriveFigures { get; set; }
 
     /// <summary>Formatted system data storage size.</summary>
     [ObservableProperty]
-    public partial string SystemDataSizeFormatted { get; set; } = "0 B";
-
-    /// <summary>Formatted other accounts storage size.</summary>
-    [ObservableProperty]
-    public partial string OtherAccountsSizeFormatted { get; set; } = "0 B";
+    public partial string SystemDataSizeFormatted { get; set; } = string.Empty;
 
     /// <summary>Formatted free space text on host drive.</summary>
     [ObservableProperty]
@@ -77,15 +69,15 @@ public sealed partial class SettingsStorageViewModel : ObservableObject
 
     /// <summary>Proportional width for the app storage bar segment.</summary>
     [ObservableProperty]
-    public partial double AppBarWidth { get; set; } = 12.0;
+    public partial double AppBarWidth { get; set; }
 
     /// <summary>Proportional width for the other-apps storage bar segment.</summary>
     [ObservableProperty]
-    public partial double OtherAppsBarWidth { get; set; } = 320.0;
+    public partial double OtherAppsBarWidth { get; set; }
 
     /// <summary>Proportional width for the free-space bar segment.</summary>
     [ObservableProperty]
-    public partial double FreeBarWidth { get; set; } = 128.0;
+    public partial double FreeBarWidth { get; set; }
 
     /// <summary>Re-measures local storage usage.</summary>
     public Task RefreshAsync() => this.RefreshStorageAsync();
@@ -104,17 +96,17 @@ public sealed partial class SettingsStorageViewModel : ObservableObject
     private async Task RefreshStorageAsync()
     {
         StorageUsageSnapshot snapshot = await _storageService
-            .MeasureAsync(_getOtherAccountCount())
+            .MeasureAsync()
             .ConfigureAwait(true);
         this.ApplyStorageSnapshot(snapshot);
     }
 
-    /// <summary>Clears temporary cache and updates storage metrics.</summary>
+    /// <summary>Clears the downloaded media and measures again.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ClearCacheAsync()
     {
         StorageUsageSnapshot snapshot = await _storageService
-            .ClearCacheAsync(_getOtherAccountCount())
+            .ClearCacheAsync()
             .ConfigureAwait(true);
         this.ApplyStorageSnapshot(snapshot);
     }
@@ -125,10 +117,9 @@ public sealed partial class SettingsStorageViewModel : ObservableObject
         this.DriveLabel = snapshot.DriveLabel;
         this.AppTotalFormatted = StorageSizeFormatter.FormatBytes(snapshot.AppTotalBytes);
         this.MediaSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.MediaBytes);
-        this.CacheSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.CacheBytes);
-        this.HasClearableCache = snapshot.CacheBytes > 0;
+        this.HasClearableMedia = snapshot.MediaBytes > 0;
+        this.HasDriveFigures = snapshot.DriveCapacityBytes > 0;
         this.SystemDataSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.SystemDataBytes);
-        this.OtherAccountsSizeFormatted = StorageSizeFormatter.FormatBytes(snapshot.OtherAccountsBytes);
         this.DriveFreeFormatted = _loc.Format("SettingsStorageFreeFormat", StorageSizeFormatter.FormatBytes(snapshot.DriveFreeBytes));
 
         string formattedTime = snapshot.MeasuredAtUtc.ToLocalTime().ToString("HH:mm - dd/MM/yyyy", CultureInfo.InvariantCulture);
