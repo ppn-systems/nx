@@ -152,6 +152,12 @@ public static class IdentityOpCode
     /// <summary>Organization-admin request setting, replacing or removing the organization logo (replies with <c>MutationResult</c>).</summary>
     public const ushort SetOrganizationLogo = 0x1058;
 
+    /// <summary>Member request reading the server's share of the key of the data on the caller's devices.</summary>
+    public const ushort GetLocalDataKeyShare = 0x105E;
+
+    /// <summary>Server reply to <see cref="GetLocalDataKeyShare"/>.</summary>
+    public const ushort GetLocalDataKeyShareReply = 0x105F;
+
     /// <summary>Member request listing active announcements.</summary>
     public const ushort ListMyAnnouncements = 0x1060;
 

@@ -131,6 +131,7 @@ internal static class PostgresHost
                 pushDeviceService: new PushDeviceService(stores.Push),
                 auditLogService: new AuditLogService(stores.Identity.Audit),
                 privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices, TimeProvider.System),
+                localDataKeyShareService: new LocalDataKeyShareService(stores.Identity.LocalDataKeyShares, TimeProvider.System),
                 memberAdminFactory: realtime => IdentityComposition.CreateMemberAdminService(stores, realtime),
                 dataSubjectFactory: realtime => IdentityComposition.CreateDataSubjectService(stores, storage, realtime, dataSubjectSettings),
                 organizationUnitFactory: realtime => IdentityComposition.CreateOrganizationUnitService(
