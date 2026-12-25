@@ -244,7 +244,7 @@ public sealed class ZaloHistoryCommandHandlerTests
     }
 
     private ZaloHistoryCommandHandler Handler(bool enabled = true)
-        => new(_commands, _api, _sessions, new ZaloInboundMapper(_events, NullLogger.Instance), _throttle, enabled, TimeSpan.FromSeconds(30), _time, _logger);
+        => new(_commands, _api, _sessions, new ZaloInboundMapper(_events, NullLogger.Instance, TestData.Recalls()), _throttle, enabled, TimeSpan.FromSeconds(30), _time, _logger);
 
     private void Provider(params ZaloHistoryMessage[] entries)
         => _ = _api.GetOlderGroupMessagesAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())

@@ -59,4 +59,29 @@ public sealed class PostgresMessageStateStore : IMessageStateStore
             providerThreadId,
             providerMessageId,
             at.ToUniversalTime());
+
+    /// <inheritdoc />
+    public async Task<RecallByProviderIdResult> RecallByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        DateTimeOffset at,
+        CancellationToken ct = default)
+    {
+        if (await this.MarkRecalledByProviderIdAsync(organizationId, channelAccountId, providerThreadId, providerMessageId, at, ct).ConfigureAwait(false))
+        {
+            return RecallByProviderIdResult.Marked;
+        }
+
+        bool recalled = await OmnichannelSessionQueries.ExecuteFlagAsync(
+            _dataSource,
+            MessageStateSql.FindRecalledByProviderId,
+            organizationId,
+            ct,
+            channelAccountId,
+            providerThreadId,
+            providerMessageId).ConfigureAwait(false);
+        return recalled ? RecallByProviderIdResult.AlreadyRecalled : RecallByProviderIdResult.NotFound;
+    }
 }

@@ -27,4 +27,12 @@ internal static class MessageStateSql
           AND m.provider_message_id = $4 AND m.direction <> {MessageDirectionInternalNote} AND m.recalled_at IS NULL
         RETURNING m.id;
         """;
+
+    internal const string FindRecalledByProviderId = $"""
+        SELECT m.id
+        FROM omni_message AS m
+        JOIN omni_conversation AS c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+        WHERE m.organization_id = $1 AND c.channel_account_id = $2 AND c.provider_thread_id = $3
+          AND m.provider_message_id = $4 AND m.direction <> {MessageDirectionInternalNote} AND m.recalled_at IS NOT NULL;
+        """;
 }

@@ -58,7 +58,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
             _protector,
             factory,
             _api,
-            new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance),
+            new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()),
             _time,
             NullLogger.Instance)
         {

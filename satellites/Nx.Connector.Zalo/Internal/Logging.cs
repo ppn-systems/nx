@@ -169,6 +169,9 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5269, Level = LogLevel.Information, Message = "Account {ChannelAccountId} lost its connection after {ConnectedSeconds} s (loss {LossCount} of this run).")]
     public static partial void ConnectionLost(this ILogger logger, Guid channelAccountId, long connectedSeconds, int lossCount);
 
+    [LoggerMessage(EventId = 5280, Level = LogLevel.Information, Message = "A recall on account {ChannelAccountId} was dropped: {Outcome}.")]
+    public static partial void RecallDropped(this ILogger logger, Guid channelAccountId, string outcome);
+
     [LoggerMessage(EventId = 5261, Level = LogLevel.Warning, Message = "Releasing a Zalo uid lease failed ({ErrorType}); the lock ends with its connection.")]
     public static partial void LeaseReleaseFailed(this ILogger logger, string errorType);
 }
