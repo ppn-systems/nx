@@ -249,12 +249,14 @@ public sealed class LazyRowHeadlessTests
     public async Task ThePointer_BringsTheButtons_IntoTheRoomHeldForThem(bool mine, bool sharingBlocked, bool messengerRoom)
     {
         (WorkspaceViewModel vm, _) = await OpenAsync(
-            [Message(mine)],
+            // In a customer room only what the customer wrote stands on the other side.
+            [Message(mine) with { IsFromCustomer = messengerRoom && !mine }],
             room => room with { IsSharingBlocked = sharingBlocked, ExternalChannel = messengerRoom ? ChannelKind.FacebookPage : null, Section = messengerRoom ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat }).ConfigureAwait(true);
 
         await ConversationViewHost.RunAsync(vm, host =>
         {
             Border row = Row(host);
+            Assert.Equal(mine ? typeof(OutgoingMessageRow) : typeof(IncomingMessageRow), row.GetType());
             PointerPart[] slots = [.. row.GetVisualDescendants().OfType<PointerPart>().Where(static p => p.IsVisible)];
             string reaction = messengerRoom ? "QuickReactSlot" : "PickerSlot";
             Assert.Equal(["ActionsSlot", reaction], slots.Select(static s => s.Name!).Order(StringComparer.Ordinal));
