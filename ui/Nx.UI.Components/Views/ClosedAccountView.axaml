@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.ClosedAccountView"
+             x:DataType="shell:AppShellViewModel"
+             Background="{DynamicResource Nx.Surface}">
+    <!-- The data of the account is closed: the name of the organization and nothing of what is stored. -->
+    <Border MaxWidth="420"
+            Margin="16"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Center"
+            Background="{DynamicResource Nx.SurfaceRaised}"
+            BorderBrush="{DynamicResource Nx.BorderStrong}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Nx.RadiusDialog}"
+            Padding="28"
+            BoxShadow="{DynamicResource Nx.ShadowFloat}">
+        <StackPanel Spacing="16">
+            <Border Width="48"
+                    Height="48"
+                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                    HorizontalAlignment="Center"
+                    Background="{DynamicResource Nx.AccentSoft}">
+                <PathIcon Data="{DynamicResource Nx.Icon.Lock}"
+                          Width="22"
+                          Height="22"
+                          Foreground="{DynamicResource Nx.Accent}" />
+            </Border>
+
+            <!-- Its own data context: with no closed account nothing here is bound -->
+            <StackPanel Spacing="16" DataContext="{Binding ClosedAccount}" x:DataType="shell:ClosedAccountViewModel">
+                <TextBlock Text="{Binding OrganizationName}"
+                           FontSize="12"
+                           TextAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+
+                <TextBlock x:Name="ClosedTitle"
+                           Text="{Binding Title}"
+                           FontSize="18"
+                           FontWeight="Bold"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                <TextBlock x:Name="ClosedMessage"
+                           Text="{Binding Message}"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+            </StackPanel>
+
+            <!-- The other accounts, by the name of their organization -->
+            <ItemsControl ItemsSource="{Binding Servers}"
+                          IsVisible="{Binding HasMultipleServers}"
+                          HorizontalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="shell:ServerRailItemViewModel">
+                        <Button Command="{Binding SelectCommand}"
+                                Margin="4"
+                                Padding="12,6"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                Classes.accent="{Binding IsSelected}">
+                            <TextBlock Text="{Binding OrganizationName}" FontSize="12.5" FontWeight="SemiBold" />
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button Command="{Binding ShowAddServerCommand}"
+                    Content="{Binding L.RailAddServerTooltip}"
+                    HorizontalAlignment="Center"
+                    Padding="12,6"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}" />
+
+            <Panel DataContext="{Binding ClosedAccount}" x:DataType="shell:ClosedAccountViewModel">
+                <Button x:Name="ClosedSignOut"
+                        Command="{Binding SignOutCommand}"
+                        Content="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).L.RailSignOutTooltip}"
+                        AutomationProperties.Name="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).L.RailSignOutTooltip}"
+                        HorizontalAlignment="Center"
+                        Padding="12,6"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.Danger}" />
+            </Panel>
+        </StackPanel>
+    </Border>
+</UserControl>

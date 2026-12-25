@@ -68,7 +68,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         SidecarStorageHttpClient? storageClient = null,
         ILocalWorkspaceStore? localStore = null,
         SessionLifecycle? lifecycle = null,
-        bool mustChangePassword = false)
+        bool mustChangePassword = false,
+        Func<byte[], CancellationToken, Task<OpenedLocalData>>? openLocalData = null)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(socket);
@@ -77,7 +78,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _socket = socket;
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
-        _store = new CustomerStoreGate(localStore, account.ScopeKey, _time);
+        _openLocalData = openLocalData;
+        _store = new CustomerStoreGate(localStore, account.ScopeKey, _time, openLocalData is not null);
         _objectTransfer = new WorkspaceObjectTransferService(socket.Storage, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey, time: _time));
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
         _contacts = new ContactSessionService(socket.Contacts);
@@ -472,6 +474,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             _disposed = true;
         }
 
+        await this.StopOpeningLocalDataAsync().ConfigureAwait(false);
+
         for (int i = _subscriptions.Count - 1; i >= 0; i--)
         {
             _subscriptions[i].Dispose();
@@ -502,6 +506,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
         // Closes the connection only; the workspace.db file is kept across sign-out.
         await _store.DisposeAsync().ConfigureAwait(false);
+
+        // After the last write: the server's value leaves memory, and with it the way to the key.
+        this.ReleaseKeyShare();
     }
 
     private void OnLabelsPush(IReadOnlyList<ConversationLabelSnapshot> labels)

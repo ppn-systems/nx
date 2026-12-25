@@ -32,7 +32,10 @@ internal static class ShowcaseShellFactory
         IClipboardService? clipboardService = null,
         TimeSpan? idleLockTimeout = null,
         IFilePickerService? filePickerService = null,
-        IVideoPlaybackFactory? videoPlayback = null)
+        IVideoPlaybackFactory? videoPlayback = null,
+        Func<TimeSpan>? sinceBoot = null,
+        IPrivacyNoticeClientSource? privacyNoticeClients = null,
+        IPrivacyAckStore? privacyAckStore = null)
     {
         AppShellViewModel shell = new(
             dispatcher,
@@ -48,7 +51,10 @@ internal static class ShowcaseShellFactory
             time,
             idleLockTimeout,
             () => new ShowcaseWorkspaceSession(time),
-            videoPlayback: videoPlayback);
+            videoPlayback: videoPlayback,
+            sinceBoot: sinceBoot,
+            privacyNoticeClients: privacyNoticeClients,
+            privacyAckStore: privacyAckStore);
 
         if (startInWorkspace)
         {

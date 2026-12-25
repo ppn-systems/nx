@@ -284,15 +284,15 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         List<IWorkspaceSession> restored = [];
         foreach (string scopeKey in accounts)
         {
-            IWorkspaceSession? session = await gateway.RestoreAccountAsync(scopeKey).ConfigureAwait(true);
+            IWorkspaceSession? session = (await gateway.RestoreAccountAsync(scopeKey).ConfigureAwait(true)).Session;
             Assert.NotNull(session);
             Assert.Equal(scopeKey, session.Account.ScopeKey);
             restored.Add(session);
         }
 
         Assert.Equal(["newest", "middle", "oldest"], restored.Select(static session => session.Account.OrganizationSlug));
-        Assert.Null(await gateway.RestoreAccountAsync(accounts[0]).ConfigureAwait(true));
-        Assert.Null(await gateway.RestoreAccountAsync("no-such-account").ConfigureAwait(true));
+        Assert.Equal(AccountRestoreStatus.Fault, (await gateway.RestoreAccountAsync(accounts[0]).ConfigureAwait(true)).Status);
+        Assert.Equal(AccountRestoreStatus.NoStoredSignIn, (await gateway.RestoreAccountAsync("no-such-account").ConfigureAwait(true)).Status);
         Assert.Equal(4, sockets);
         Assert.Equal(4, (await new FileSessionTokenVault(path).ReadAllAsync().ConfigureAwait(true)).Count);
 

@@ -24,8 +24,8 @@ internal static class LocalStoreRecovery
     private const int SqliteNotADb = 26; // SQLITE_NOTADB
     private const int SqliteError = 1; // SQLITE_ERROR, "no such table" among others
 
-    private const string MarkerSuffix = ".damaged";
-    private const string ReplacementSuffix = ".new";
+    internal const string MarkerSuffix = ".damaged";
+    internal const string ReplacementSuffix = ".new";
     private const string SetAsideSuffix = ".unreadable-";
 
     private static readonly string[] s_files = [string.Empty, "-wal", "-shm"];

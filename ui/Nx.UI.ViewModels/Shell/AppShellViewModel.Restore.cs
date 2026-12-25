@@ -110,9 +110,14 @@ public sealed partial class AppShellViewModel
                 return;
             }
 
-            IWorkspaceSession? session = await Task.Run(() => restore.RestoreAccountAsync(scopeKey, ct), ct).ConfigureAwait(true);
-            if (session is null)
+            AccountRestore restored = await Task.Run(() => restore.RestoreAccountAsync(scopeKey, ct), ct).ConfigureAwait(true);
+            if (restored.Session is not { } session)
             {
+                if (restored is { Status: AccountRestoreStatus.Fault, Account: { } account } && !this.IsAccountTaken(scopeKey))
+                {
+                    this.HoldUnrestored(restore, account, isFirst && this.CanTakeScreen());
+                }
+
                 return;
             }
 
@@ -172,7 +177,8 @@ public sealed partial class AppShellViewModel
     private bool IsAccountTaken(string scopeKey)
         => _disposed
             || _decidedByMember.Contains(scopeKey)
-            || _scopes.Contains(scopeKey);
+            || _scopes.Contains(scopeKey)
+            || (_closed.TryGetValue(scopeKey, out HeldAccount? held) && held.Session is not null);
 
     // Null for a session the member signed in, which takes the screen. A restored one takes it only while the member's action
     // count is still the returned one.
@@ -218,13 +224,21 @@ public sealed partial class AppShellViewModel
     // and the screen stays.
     private void PutAccountBehindSignIn()
     {
-        if (_disposed || !this.IsScreenSettled || this.ActiveWorkspace is not null || !this.IsShowingChooseServer || _privacyGate.IsHolding)
+        if (_disposed || !this.IsScreenSettled || this.ActiveWorkspace is not null || this.ClosedAccount is not null
+            || !this.IsShowingChooseServer || _privacyGate.IsHolding)
         {
             return;
         }
 
         if (_scopes.Scopes.FirstOrDefault() is not { } scope)
         {
+            if (_closed.Values.FirstOrDefault() is { } closed)
+            {
+                this.ShowClosed(closed);
+                this.ChooseServer.CanCancel = true;
+                this.IsShowingChooseServer = true;
+            }
+
             return;
         }
 
@@ -272,7 +286,7 @@ public sealed partial class AppShellViewModel
     private async Task ServeInPlaceOfSignedOutAsync()
     {
         while (!_disposed
-            && _scopes.Count == 0
+            && this.HasNoAccount
             && !_privacyGate.IsHolding
             && !this.PrivacyNotice.IsBlocking
             && _waitingForGate.Count > 0)
@@ -324,6 +338,8 @@ public sealed partial class AppShellViewModel
         string scopeKey = session.Account.ScopeKey;
         _memberActions++;
         _ = _decidedByMember.Add(scopeKey);
+        _isAddingServer = false;
+        this.StopSigningOut(scopeKey);
         this.Settings.RememberShownAccount(scopeKey);
 
         // A restored account of another scope gives up the hold without being signed out, and waits for it again.
@@ -344,6 +360,7 @@ public sealed partial class AppShellViewModel
         _ = _decidedByMember.Add(scopeKey);
         this.Settings.ForgetShownAccount(scopeKey);
         this.DropPushTargetOnSignOut();
+        this.ForgetWaiting(scopeKey);
     }
 
     // Sign-out on the notice or password screen: of the held account, or of the shown one, which signs out as usual.
@@ -362,12 +379,22 @@ public sealed partial class AppShellViewModel
     // The member chose this account, on the rail or by following a notification.
     private bool SwitchToScope(string scopeKey)
     {
+        if (!_scopes.Contains(scopeKey) && _closed.TryGetValue(scopeKey, out HeldAccount? closed))
+        {
+            closed.AllowedAt = ++_memberActions;
+            _isAddingServer = false;
+            this.Settings.RememberShownAccount(scopeKey);
+            this.ShowClosed(closed);
+            return true;
+        }
+
         if (!this.ActivateScopeIfKnown(scopeKey))
         {
             return false;
         }
 
         _memberActions++;
+        _isAddingServer = false;
         this.Settings.RememberShownAccount(scopeKey);
         return true;
     }

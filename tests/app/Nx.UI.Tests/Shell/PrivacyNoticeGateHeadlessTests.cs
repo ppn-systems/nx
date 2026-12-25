@@ -329,8 +329,13 @@ public sealed class PrivacyNoticeGateHeadlessTests
         public Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<string>>([session.Account.ScopeKey]);
 
-        public Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
-            => Task.FromResult<IWorkspaceSession?>(session);
+        public Task<AccountRestore> TakeStoredAccountAsync(string scopeKey, CancellationToken ct = default)
+            => Task.FromResult(new AccountRestore(AccountRestoreStatus.NoStoredSignIn));
+
+        public TimeSpan PauseBeforeRetry(int attempt) => TimeSpan.FromSeconds(1);
+
+        public Task<AccountRestore> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
+            => StoredAccounts.AsRestore(Task.FromResult<IWorkspaceSession?>(session));
 
         public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
             => Task.FromResult<IWorkspaceSession?>(null);

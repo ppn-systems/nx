@@ -116,6 +116,33 @@ public sealed class SessionLifecycle : IAsyncDisposable
     /// <summary>Raised at most once, when the server ended the session; never for an explicit sign-out.</summary>
     public event Action<SessionEndReason>? Ended;
 
+    /// <summary>Whether the session is authenticated on a connection that is up now.</summary>
+    public bool HasAuthenticatedConnection => _state == SessionState.Connected && _transport.IsConnected;
+
+    /// <summary>
+    /// Asks the server for its half of the key of the data on this device, only while the session is authenticated and
+    /// no password change is pending. Never throws for a failure of the connection; nothing of the value is kept here.
+    /// </summary>
+    public async Task<KeyShareReply> RequestKeyShareAsync(CancellationToken ct = default)
+    {
+        if (!this.HasAuthenticatedConnection || _mustChangePassword)
+        {
+            return KeyShareReply.TryAgain;
+        }
+
+        try
+        {
+            KeyShareReply reply = await _transport.GetKeyShareAsync(ct).ConfigureAwait(false);
+
+            // A connection that dropped meanwhile answers as a stranger would be answered: that says nothing of the member.
+            return reply.Status == KeyShareStatus.Refused && !this.HasAuthenticatedConnection ? KeyShareReply.TryAgain : reply;
+        }
+        catch (Exception ex) when (IsUnanswered(ex, ct))
+        {
+            return KeyShareReply.TryAgain;
+        }
+    }
+
     /// <summary>Signs in with a password and, on success, stores the token and starts monitoring the connection.</summary>
     public async Task<SessionSignInResult> SignInAsync(
         string organizationSlug,

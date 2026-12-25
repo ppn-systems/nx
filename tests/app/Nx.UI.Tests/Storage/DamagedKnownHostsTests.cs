@@ -120,7 +120,7 @@ public sealed class DamagedKnownHostsTests : IDisposable
             sessionVault: vault);
 
         string scope = (await gateway.ListStoredAccountsAsync().ConfigureAwait(true))[0];
-        Assert.Null(await gateway.RestoreAccountAsync(scope).ConfigureAwait(true));
+        Assert.Null((await gateway.RestoreAccountAsync(scope).ConfigureAwait(true)).Session);
         _ = Assert.Single(await vault.ReadAllAsync().ConfigureAwait(true));
         Assert.Equal(0, sockets);
 

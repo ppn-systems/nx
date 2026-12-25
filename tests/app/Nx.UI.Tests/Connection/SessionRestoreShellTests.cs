@@ -213,10 +213,15 @@ public sealed class SessionRestoreShellTests
         public Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<string>>(["stored-account"]);
 
-        public Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
+        public Task<AccountRestore> TakeStoredAccountAsync(string scopeKey, CancellationToken ct = default)
+            => Task.FromResult(new AccountRestore(AccountRestoreStatus.NoStoredSignIn));
+
+        public TimeSpan PauseBeforeRetry(int attempt) => TimeSpan.FromSeconds(1);
+
+        public Task<AccountRestore> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
         {
             _ = release.Wait(TimeSpan.FromSeconds(10), ct);
-            return Task.FromResult<IWorkspaceSession?>(null);
+            return StoredAccounts.AsRestore(Task.FromResult<IWorkspaceSession?>(null));
         }
 
         public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
@@ -230,10 +235,15 @@ public sealed class SessionRestoreShellTests
         public Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<string>>(["stored-account"]);
 
-        public Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
+        public Task<AccountRestore> TakeStoredAccountAsync(string scopeKey, CancellationToken ct = default)
+            => Task.FromResult(new AccountRestore(AccountRestoreStatus.NoStoredSignIn));
+
+        public TimeSpan PauseBeforeRetry(int attempt) => TimeSpan.FromSeconds(1);
+
+        public Task<AccountRestore> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
         {
             this.RestoreCalls++;
-            return Task.FromResult(session);
+            return StoredAccounts.AsRestore(Task.FromResult(session));
         }
 
         public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)

@@ -24,6 +24,12 @@ public interface ISessionTransport
     /// <summary>Authenticates (and rotates) an existing device session token.</summary>
     Task<SessionAuthReply> AuthenticateAsync(string sessionToken, Guid deviceId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Asks the server for its half of the key of the data on this device. The answer is
+    /// <see cref="KeyShareStatus.Refused"/> only for a refusal of the member's own state.
+    /// </summary>
+    Task<KeyShareReply> GetKeyShareAsync(CancellationToken ct = default);
+
     /// <summary>Signs out the current device session on the server.</summary>
     Task<OpStatus> SignOutAsync(CancellationToken ct = default);
 

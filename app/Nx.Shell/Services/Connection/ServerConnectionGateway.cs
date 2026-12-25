@@ -42,6 +42,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     private readonly TimeProvider _time;
     private readonly IScopeKeyStore? _scopeKeyStore;
     private readonly ISessionTokenVault _vault;
+    private readonly ConcurrentDictionary<string, ServerAccountDescriptor> _listed = new(StringComparer.Ordinal);
 
     private readonly Func<string, string, ISocketSession> _socketFactory;
 
@@ -183,7 +184,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
 
         ISocketSession? session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
         SessionLifecycle? lifecycle = null;
-        ILocalWorkspaceStore? localStore = null;
 
         try
         {
@@ -239,18 +239,17 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 IsOrganizationAdmin = principal.IsOrganizationAdmin,
             };
 
-            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, byHand: true, ct).ConfigureAwait(false);
+            string scopeKey = descriptor.ScopeKey;
             IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
                 descriptor,
                 session,
                 _loc,
                 _time,
-                localStore: localStore,
                 lifecycle: lifecycle,
-                mustChangePassword: result.MustChangePassword);
+                mustChangePassword: result.MustChangePassword,
+                openLocalData: (share, token) => this.OpenLocalStoreAsync(scopeKey, byHand: true, share, token));
             _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
             session = null;
-            localStore = null;
             lifecycle = null;
             return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, result.MustChangePassword);
         }
@@ -263,7 +262,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         {
             // Still ours here: no workspace opened, so a sign-in the server accepted must not be left behind.
             await this.DiscardSignInAsync(lifecycle).ConfigureAwait(false);
-            await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
+            await DisposeAllAsync(lifecycle, session).ConfigureAwait(false);
         }
     }
 
@@ -271,35 +270,113 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     public async Task<IReadOnlyList<string>> ListStoredAccountsAsync(CancellationToken ct = default)
     {
         IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+
+        // Kept so that an account whose restore fails can still be named.
+        foreach (SessionVaultEntry entry in entries)
+        {
+            _listed[ScopeKeyOf(entry)] = DescriptorOf(entry, new PinnedServerEndpoint
+            {
+                HostKey = entry.HostKey,
+                WebSocketUrl = entry.WebSocketUrl,
+                ServerPublicKeyHex = entry.Key.ServerPublicKeyHex,
+            });
+        }
+
         return [.. entries.Select(ScopeKeyOf).Distinct(StringComparer.Ordinal)];
     }
 
     /// <inheritdoc />
-    public async Task<IWorkspaceSession?> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
+    public async Task<AccountRestore> RestoreAccountAsync(string scopeKey, CancellationToken ct = default)
     {
-        IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
-        SessionVaultEntry? entry = entries.FirstOrDefault(entry => string.Equals(ScopeKeyOf(entry), scopeKey, StringComparison.Ordinal));
-        return await this.RestoreAsync(entry, ct).ConfigureAwait(false);
+        SessionVaultEntry? entry;
+        try
+        {
+            IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+            entry = entries.FirstOrDefault(entry => string.Equals(ScopeKeyOf(entry), scopeKey, StringComparison.Ordinal));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new AccountRestore(AccountRestoreStatus.Fault, Account: _listed.GetValueOrDefault(scopeKey));
+        }
+
+        return await this.RestoreAsync(entry, _vault, isForSignOut: false, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
+    public async Task<AccountRestore> TakeStoredAccountAsync(string scopeKey, CancellationToken ct = default)
+    {
+        SessionVaultEntry? entry;
+        try
+        {
+            IReadOnlyList<SessionVaultEntry> entries = await _vault.ReadAllAsync(ct).ConfigureAwait(false);
+            SessionVaultEntry[] taken = [.. entries.Where(entry => string.Equals(ScopeKeyOf(entry), scopeKey, StringComparison.Ordinal))];
+            foreach (SessionVaultEntry stored in taken)
+            {
+                await _vault.DeleteAsync(stored.Key, ct).ConfigureAwait(false);
+            }
+
+            entry = taken.FirstOrDefault();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new AccountRestore(AccountRestoreStatus.Fault);
+        }
+
+        if (entry is null)
+        {
+            return new AccountRestore(AccountRestoreStatus.NoStoredSignIn);
+        }
+
+        // Held in memory only, so that no rotated token comes back to the device.
+        InMemorySessionTokenVault memory = new();
+        await memory.WriteAsync(entry, ct).ConfigureAwait(false);
+        AccountRestore restored = await this.RestoreAsync(entry, memory, isForSignOut: true, ct).ConfigureAwait(false);
+
+        // The token is gone from the device whatever came of the session.
+        return restored.Session is null ? new AccountRestore(AccountRestoreStatus.NoStoredSignIn) : restored;
+    }
+
+    /// <inheritdoc />
+    public TimeSpan PauseBeforeRetry(int attempt) => ReconnectBackoff.DelayFor(attempt, Random.Shared.NextDouble());
+
+    /// <inheritdoc />
     public async Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
-        => await this.RestoreAsync(await _vault.ReadMostRecentOfOrganizationAsync(organizationId, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+    {
+        SessionVaultEntry? entry = await _vault.ReadMostRecentOfOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+        return (await this.RestoreAsync(entry, _vault, isForSignOut: false, ct).ConfigureAwait(false)).Session;
+    }
+
+    private static ServerAccountDescriptor DescriptorOf(SessionVaultEntry entry, PinnedServerEndpoint server)
+        => new()
+        {
+            ScopeKey = ScopeKeyOf(entry),
+            Server = server,
+            OrganizationId = entry.OrganizationId,
+            OrganizationName = entry.OrganizationName is { Length: > 0 } stored ? stored : entry.Key.OrganizationSlug,
+            OrganizationLogoObjectId = entry.OrganizationLogoObjectId,
+            OrganizationSlug = entry.Key.OrganizationSlug,
+            MemberId = entry.Key.MemberId,
+            DisplayName = entry.DisplayName,
+            Email = entry.Email,
+
+            // Empty permissions and IsOrganizationAdmin = false (default) = fail closed until the first successful authentication.
+            EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        };
 
     [SuppressMessage(
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "Ownership of SocketSession, SessionLifecycle and the local store transfers to the returned SocketWorkspaceSession; disposed in finally on failure.")]
-    private async Task<IWorkspaceSession?> RestoreAsync(SessionVaultEntry? entry, CancellationToken ct)
+    private async Task<AccountRestore> RestoreAsync(SessionVaultEntry? entry, ISessionTokenVault vault, bool isForSignOut, CancellationToken ct)
     {
         if (entry is null)
         {
-            return null;
+            return new AccountRestore(AccountRestoreStatus.NoStoredSignIn);
         }
 
+        ServerAccountDescriptor? known = _listed.GetValueOrDefault(ScopeKeyOf(entry));
         ISocketSession? session = null;
         SessionLifecycle? lifecycle = null;
-        ILocalWorkspaceStore? localStore = null;
         try
         {
             KnownHostRecord? pinned = await _knownHosts.GetAsync(entry.HostKey, ct).ConfigureAwait(false);
@@ -307,8 +384,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 || !string.Equals(pinned.PublicKeyHex, entry.Key.ServerPublicKeyHex, StringComparison.OrdinalIgnoreCase))
             {
                 // Never connect to a host that is not pinned with the same key.
-                await _vault.DeleteAsync(entry.Key, ct).ConfigureAwait(false);
-                return null;
+                await vault.DeleteAsync(entry.Key, ct).ConfigureAwait(false);
+                return new AccountRestore(AccountRestoreStatus.NoStoredSignIn);
             }
 
             PinnedServerEndpoint server = new()
@@ -318,27 +395,14 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 ServerPublicKeyHex = pinned.PublicKeyHex,
             };
 
-            ServerAccountDescriptor descriptor = new()
-            {
-                ScopeKey = ScopeKeyOf(entry),
-                Server = server,
-                OrganizationId = entry.OrganizationId,
-                OrganizationName = entry.OrganizationName is { Length: > 0 } stored ? stored : entry.Key.OrganizationSlug,
-                OrganizationLogoObjectId = entry.OrganizationLogoObjectId,
-                OrganizationSlug = entry.Key.OrganizationSlug,
-                MemberId = entry.Key.MemberId,
-                DisplayName = entry.DisplayName,
-                Email = entry.Email,
-
-                // Empty permissions and IsOrganizationAdmin = false (default) = fail closed until the first successful authentication.
-                EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            };
+            ServerAccountDescriptor descriptor = DescriptorOf(entry, server);
+            known = descriptor;
 
             session = _socketFactory(server.WebSocketUrl, server.ServerPublicKeyHex);
-            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, byHand: false, ct).ConfigureAwait(false);
+            string scope = descriptor.ScopeKey;
             lifecycle = new SessionLifecycle(
                 new SocketSessionTransport(session),
-                _vault,
+                vault,
                 new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
                 _time);
 
@@ -347,34 +411,33 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 session,
                 _loc,
                 _time,
-                localStore: localStore,
                 lifecycle: lifecycle,
-                mustChangePassword: entry.MustChangePassword);
-            bool isOnlySession = _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
+                mustChangePassword: entry.MustChangePassword,
+                openLocalData: (share, token) => this.OpenLocalStoreAsync(scope, byHand: false, share, token));
+            bool isOnlySession = isForSignOut || _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
             SessionLifecycle started = lifecycle;
             session = null;
-            localStore = null;
             lifecycle = null;
 
             // An account that already has a live session keeps it: a second one would resume with the same stored token.
             if (!isOnlySession)
             {
                 await workspaceSession.DisposeAsync().ConfigureAwait(false);
-                return null;
+                return new AccountRestore(AccountRestoreStatus.Fault, Account: descriptor);
             }
 
             // Resume only after the workspace session is subscribed to the lifecycle events; no network call is awaited here.
             started.Resume(entry);
-            return workspaceSession;
+            return new AccountRestore(AccountRestoreStatus.Restored, workspaceSession);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // The vault entry is kept: a failure here must not sign the user out.
-            return null;
+            return new AccountRestore(AccountRestoreStatus.Fault, Account: known);
         }
         finally
         {
-            await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
+            await DisposeAllAsync(lifecycle, session).ConfigureAwait(false);
         }
     }
 
@@ -426,7 +489,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             Build = ClientBuildInfo.Version,
         });
 
-    private static async ValueTask DisposeAllAsync(SessionLifecycle? lifecycle, ISocketSession? session, ILocalWorkspaceStore? localStore)
+    private static async ValueTask DisposeAllAsync(SessionLifecycle? lifecycle, ISocketSession? session)
     {
         if (lifecycle is not null)
         {
@@ -436,11 +499,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         if (session is not null)
         {
             await session.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (localStore is not null)
-        {
-            await localStore.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -466,12 +524,16 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         ];
     }
 
-    private async Task<ILocalWorkspaceStore> OpenLocalStoreAsync(string scopeKey, bool byHand, CancellationToken ct)
+    // Only ever with the server's value: without it the key file gives nothing and no new key is made.
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The store transfers to the session that opened it.")]
+    private async Task<OpenedLocalData> OpenLocalStoreAsync(string scopeKey, bool byHand, byte[] share, CancellationToken ct)
     {
         byte[]? key = null;
+        IDisposable? lease = null;
         try
         {
             FileScopeKeyStore? files = _scopeKeyStore as FileScopeKeyStore;
+            lease = files?.Unlock(scopeKey, share);
             if (byHand && files is not null)
             {
                 await files.SetAsideUnreadableAsync(scopeKey, ct).ConfigureAwait(false);
@@ -482,14 +544,20 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 key = await _scopeKeyStore.GetOrCreateDatabaseKeyAsync(scopeKey, ct).ConfigureAwait(false);
             }
 
-            return await SqliteLocalWorkspaceStore
+            SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore
                 .OpenAsync(scopeKey, files?.GetWorkspaceDatabasePath(scopeKey), databaseKey: key, ct: ct)
                 .ConfigureAwait(false);
+            return new OpenedLocalData(store, lease);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A corrupt or locked cache file must never block sign-in.
-            return new InMemoryLocalWorkspaceStore(scopeKey);
+            return new OpenedLocalData(new InMemoryLocalWorkspaceStore(scopeKey), lease);
+        }
+        catch
+        {
+            lease?.Dispose();
+            throw;
         }
         finally
         {

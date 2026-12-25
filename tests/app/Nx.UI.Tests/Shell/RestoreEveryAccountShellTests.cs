@@ -1248,7 +1248,7 @@ public sealed class RestoreEveryAccountShellTests
         _ = restore.ListStoredAccountsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<IReadOnlyList<string>>([.. _stored.Select(static account => account.ScopeKey)]));
         _ = restore.RestoreAccountAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => _stored.Single(account => account.ScopeKey == call.Arg<string>()).RestoreAsync());
+            .Returns(call => StoredAccounts.AsRestore(_stored.Single(account => account.ScopeKey == call.Arg<string>()).RestoreAsync()));
         created?.Invoke(restore);
 
         IPrivacyNoticeClient client = Substitute.For<IPrivacyNoticeClient>();

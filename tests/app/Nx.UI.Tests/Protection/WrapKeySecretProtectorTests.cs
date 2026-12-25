@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions.Protection;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Protection;
@@ -101,6 +102,7 @@ public sealed class WrapKeySecretProtectorTests : IDisposable
         _ = Assert.ThrowsAny<CryptographicException>(() => protector.Protect([1, 2, 3], SecretPurpose.SessionVault));
         _ = Assert.ThrowsAny<CryptographicException>(() => protector.Unprotect(blob, SecretPurpose.DatabaseKey, out _));
         FileScopeKeyStore keys = new(_root, protect: k => protector.Protect(k, SecretPurpose.DatabaseKey), unprotect: b => protector.Unprotect(b, SecretPurpose.DatabaseKey, out _));
+        _ = keys.Unlock(ScopeKey, LocalDataKey.Share);
         _ = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await keys.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.Equal(0, lost.CreateCount);
@@ -115,6 +117,7 @@ public sealed class WrapKeySecretProtectorTests : IDisposable
         WrapKeySecretProtector protector = new(lost, WrapKeySecretProtector.OsStoreSource, static () => true);
         FileScopeKeyStore keys = new(_root, protect: k => protector.Protect(k, SecretPurpose.DatabaseKey), unprotect: b => protector.Unprotect(b, SecretPurpose.DatabaseKey, out _));
 
+        _ = keys.Unlock(ScopeKey, LocalDataKey.Share);
         _ = await Assert.ThrowsAnyAsync<CryptographicException>(async () => await keys.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.Equal(0, lost.CreateCount);

@@ -73,6 +73,9 @@ internal sealed class RoomStateCache
         remove => _kept.Released -= value;
     }
 
+    /// <inheritdoc cref="KeptMessages.Entries" />
+    public IReadOnlyList<KeptMessage> KeptEntries => _kept.Entries;
+
     public IReadOnlyList<ConversationRoomItem> Rooms => this.RoomList.Rooms;
 
     public IReadOnlyList<ConversationMemberItem> ActiveMembers => this.SideSets.ActiveMembers;

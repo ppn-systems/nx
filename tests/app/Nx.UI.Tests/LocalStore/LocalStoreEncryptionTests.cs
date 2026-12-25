@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -99,8 +100,8 @@ public sealed class LocalStoreEncryptionTests : IDisposable
     public async Task FileScopeKeyStore_ReturnsSameKeyAcrossInstances_AndFileIsOwnerOnly()
     {
         string root = Path.Combine(this._dir, "scopes");
-        byte[] first = await new FileScopeKeyStore(root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
-        byte[] second = await new FileScopeKeyStore(root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] first = await Unlocked(new FileScopeKeyStore(root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
+        byte[] second = await Unlocked(new FileScopeKeyStore(root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
 
         Assert.Equal(32, first.Length);
         Assert.Equal(first, second);
@@ -115,14 +116,15 @@ public sealed class LocalStoreEncryptionTests : IDisposable
     {
         string root = Path.Combine(this._dir, "scopes");
         static byte[] Xor(byte[] data) => [.. data.Select(static b => (byte)(b ^ 0xFF))];
-        FileScopeKeyStore store = new(root, Xor, Xor);
+        FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(root, Xor, Xor));
 
         byte[] key = await store.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
         byte[] raw = await File.ReadAllBytesAsync(Path.Combine(root, ScopeKey, "db.key")).ConfigureAwait(true);
 
-        Assert.NotEqual(key, raw);
-        Assert.Equal(key, Xor(raw));
-        Assert.Equal(key, await new FileScopeKeyStore(root, Xor, Xor).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
+        // What the OS wraps is the sealed form, not the key.
+        Assert.Equal("NXK2"u8.ToArray(), Xor(raw)[..4]);
+        Assert.Equal(-1, Xor(raw).AsSpan().IndexOf(key));
+        Assert.Equal(key, await Unlocked(new FileScopeKeyStore(root, Xor, Xor)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true));
     }
 
     [Fact]
@@ -136,7 +138,7 @@ public sealed class LocalStoreEncryptionTests : IDisposable
         _ = Directory.CreateDirectory(this._dir);
         await File.WriteAllBytesAsync(this.DbPath, dbBytes).ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await new FileScopeKeyStore(root).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await Unlocked(new FileScopeKeyStore(root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.Equal(dbBytes, await File.ReadAllBytesAsync(this.DbPath).ConfigureAwait(true));
         Assert.Empty(Directory.GetFiles(this._dir, "workspace.db.unreadable-*"));
@@ -176,5 +178,11 @@ public sealed class LocalStoreEncryptionTests : IDisposable
         {
             return [.. (await store.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.Title)];
         }
+    }
+
+    private static FileScopeKeyStore Unlocked(FileScopeKeyStore store)
+    {
+        _ = store.Unlock(ScopeKey, LocalDataKey.Share);
+        return store;
     }
 }
