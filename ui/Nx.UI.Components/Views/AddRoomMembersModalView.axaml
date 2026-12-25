@@ -29,7 +29,7 @@
                     </Grid>
                 </Border>
                 <Border Grid.Row="1" Padding="16,10">
-                    <TextBox Text="{Binding SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}" PlaceholderText="{Binding L.AddMembersSearchPlaceholder}" />
+                    <TextBox Classes="search" Text="{Binding SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}" PlaceholderText="{Binding L.AddMembersSearchPlaceholder}" />
                 </Border>
                 <ScrollViewer Grid.Row="2" Padding="12,0,12,8" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
                     <StackPanel>

@@ -63,14 +63,10 @@
                                                 Padding="8,4">
                                             <Grid ColumnDefinitions="Auto,6,*">
                                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
-                                                <TextBox Grid.Column="2"
+                                                <TextBox Classes="search inline" Grid.Column="2"
                                                          Text="{Binding CustomerInfo.OmnichannelAssignment.SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                                                          PlaceholderText="{Binding L.OmnichannelAssigneeSearchPlaceholder}"
-                                                         Background="Transparent"
-                                                         BorderThickness="0"
-                                                         FontSize="12"
-                                                         Padding="0,3"
-                                                         Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                         FontSize="12" />
                                             </Grid>
                                         </Border>
 

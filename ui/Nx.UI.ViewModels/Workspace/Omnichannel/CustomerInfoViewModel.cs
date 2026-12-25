@@ -702,9 +702,12 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, _room, () => _channelPermissions.CanHandle, () => _cache.Rooms);
 
     /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions);
+    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown);
 
     private ChannelFriendRequestModalViewModel? _friendRequestModal;
+
+    // A phone that shows the list has no conversation on screen.
+    private bool IsConversationShown() => !_navigation.IsCompactLayout || _navigation.IsMobileConversationOpen;
 
     private IReadOnlyList<ChannelAccountNoticeItem> _channelAccountNotices = [];
 

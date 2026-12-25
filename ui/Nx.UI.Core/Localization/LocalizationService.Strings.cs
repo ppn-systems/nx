@@ -1925,6 +1925,15 @@ public sealed partial class LocalizationService
     /// <summary>Localized text for <c>FriendRequestModalTitle</c>.</summary>
     public string FriendRequestModalTitle => this.Get(nameof(this.FriendRequestModalTitle));
 
+    /// <summary>Localized text for <c>FriendRequestAccountLabel</c>.</summary>
+    public string FriendRequestAccountLabel => this.Get(nameof(this.FriendRequestAccountLabel));
+
+    /// <summary>Localized text for <c>FriendRequestAccountPlaceholder</c>.</summary>
+    public string FriendRequestAccountPlaceholder => this.Get(nameof(this.FriendRequestAccountPlaceholder));
+
+    /// <summary>Localized text for <c>FriendRequestByPhoneLabel</c>.</summary>
+    public string FriendRequestByPhoneLabel => this.Get(nameof(this.FriendRequestByPhoneLabel));
+
     /// <summary>Localized text for <c>FriendRequestPhoneLabel</c>.</summary>
     public string FriendRequestPhoneLabel => this.Get(nameof(this.FriendRequestPhoneLabel));
 

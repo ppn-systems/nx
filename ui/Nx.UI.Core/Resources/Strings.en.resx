@@ -2454,6 +2454,18 @@
   <data name="FriendRequestPhoneWatermark" xml:space="preserve">
     <value>0901 234 567</value>
   </data>
+  <data name="FriendRequestAccountLabel" xml:space="preserve">
+    <value>Send from account</value>
+  </data>
+  <data name="FriendRequestAccountPlaceholder" xml:space="preserve">
+    <value>Choose an account</value>
+  </data>
+  <data name="FriendRequestAccountNumbered" xml:space="preserve">
+    <value>Account {0}</value>
+  </data>
+  <data name="FriendRequestByPhoneLabel" xml:space="preserve">
+    <value>Add friend by phone number</value>
+  </data>
   <data name="FriendRequestFindButton" xml:space="preserve">
     <value>Find</value>
   </data>

@@ -22,7 +22,7 @@ internal sealed class EmptyListSession
 
     public EmptyListSession(params string[] permissions)
     {
-        this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, ICustomerAccessWorkspaceSession>();
         _ = this.Session.Account.Returns(new ServerAccountDescriptor
         {
             ScopeKey = "0123456789abcdef",

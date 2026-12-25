@@ -46,6 +46,243 @@ public sealed class ChannelFriendRequestModalViewModelTests
 
     private static ChannelFriendRequestPoll Poll(ChannelFriendRequestStatus status, string name = "", string code = "") => new(OpStatus.Ok, status, name, code);
 
+    private static readonly Guid s_second = Guid.Parse("01930000-0000-7000-8000-00000000f405");
+
+    [Fact]
+    public async Task FromList_TwoAccounts_NothingIsGuessedAndTheRequestGoesFromThePickedOne()
+    {
+        using Fixture f = new();
+        f.Room.ActiveRoom = f.Room.ActiveRoom! with { ChannelAccountId = Guid.Empty };
+        _ = f.Hold(s_account);
+        ConversationRoomItem second = f.Held[0] with { RoomId = Guid.CreateVersion7(), ChannelAccountId = s_second };
+        f.Held.Add(second);
+        _ = f.Client.FindByPhoneAsync(s_second, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_lookup));
+        _ = f.Client.GetAsync(s_lookup, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Found, "Nguyễn An"));
+        _ = f.Client.SendAsync(s_second, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Ok(s_send));
+        _ = f.Client.GetAsync(s_send, Arg.Any<CancellationToken>()).Returns(Poll(ChannelFriendRequestStatus.Sent));
+
+        f.OpenFromList();
+        f.Vm.PhoneInput = "0901234567";
+        Assert.Null(f.Vm.SelectedAccount);
+        Assert.True(f.Vm.IsAccountChoiceVisible);
+        Assert.False(f.Vm.FindCommand.CanExecute(null));
+
+        f.Vm.SelectedAccount = f.Vm.Accounts.Single(option => option.AccountId == s_second);
+        Assert.True(f.Vm.FindCommand.CanExecute(null));
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await f.Client.Received(1).SendAsync(s_second, s_lookup, Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Client.DidNotReceive().FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal(s_second, Assert.Single(f.Vm.SentRequests).ChannelAccountId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FromList_OnlyTheConversationOnScreenPreselectsItsAccount(bool shown)
+    {
+        using Fixture f = new() { ConversationShown = shown };
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.Room.ActiveRoom = f.Held[1];
+
+        f.OpenFromList();
+
+        Assert.Equal(shown ? s_second : null, f.Vm.SelectedAccount?.AccountId);
+    }
+
+    [Theory]
+    [InlineData(null, "Tài khoản 1")]
+    [InlineData("", "Tài khoản 1")]
+    [InlineData("Lớp học Zalo", "Lớp học Zalo")]
+    public void FromList_OneAccount_IsUsedAndNamed_NeverByItsId(string? known, string expected)
+    {
+        using Fixture f = new() { ConversationShown = false };
+        _ = f.Session.FindChannelAccountName(s_account).Returns(known);
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_account);
+
+        f.OpenFromList();
+
+        Assert.Equal(new FriendRequestAccountOption(s_account, expected), f.Vm.SelectedAccount);
+        Assert.True(f.Vm.IsAccountNameVisible);
+        Assert.False(f.Vm.IsAccountChoiceVisible);
+    }
+
+    [Fact]
+    public void FromList_OnlyCustomerConversationsThatOfferRequestsCount()
+    {
+        using Fixture f = new();
+        ConversationRoomItem customer = f.Hold(s_account);
+        f.Held.Clear();
+        f.Held.Add(customer with { Section = WorkspaceSection.InternalChat });
+        f.Held.Add(customer with { ExternalChannel = ChannelKind.FacebookPage });
+        f.Held.Add(customer with { ChannelAccountId = Guid.Empty });
+        Assert.False(f.Vm.CanOpenFromList);
+
+        f.Held.Add(customer);
+        Assert.True(f.Vm.CanOpenFromList);
+
+        f.Permissions = OmnichannelPermissionSet.Empty;
+        Assert.False(f.Vm.CanOpenFromList);
+        f.Vm.OpenFromListCommand.Execute(null);
+        Assert.False(f.Vm.IsOpen);
+    }
+
+    [Fact]
+    public async Task FromList_AnotherAccountAfterALookup_NeedsANewLookup()
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.OpenFromList(s_account);
+        f.Vm.PhoneInput = "0901234567";
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        f.Vm.GreetingInput = "Chào An";
+        Assert.True(f.Vm.SendCommand.CanExecute(null));
+
+        f.Vm.SelectedAccount = f.Vm.Accounts.Single(option => option.AccountId == s_second);
+
+        Assert.Equal(FriendRequestPhase.Input, f.Vm.Phase);
+        Assert.Equal(string.Empty, f.Vm.FoundName);
+        Assert.Equal(string.Empty, f.Vm.GreetingInput);
+        Assert.False(f.Vm.SendCommand.CanExecute(null));
+        await f.Vm.SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+        _ = await f.Client.DidNotReceiveWithAnyArgs().SendAsync(default, default, default!, default).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FromList_Closes_WhenTheRightGoesOrTheAccountCannotBeReached(bool rightLost)
+    {
+        using Fixture f = new();
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.OpenFromList(s_account);
+        f.Vm.PhoneInput = "0901234567";
+
+        if (rightLost)
+        {
+            f.Permissions = OmnichannelPermissionSet.Empty;
+        }
+        else
+        {
+            _ = f.Held.RemoveAll(room => room.ChannelAccountId == s_account);
+        }
+
+        f.Vm.NotifyAvailabilityChanged();
+
+        Assert.False(f.Vm.IsOpen);
+        Assert.Equal(string.Empty, f.Vm.PhoneInput);
+    }
+
+    [Fact]
+    public void FromList_AnotherConversationOrAnotherAccountGone_KeepsItOpenWithThePick()
+    {
+        using Fixture f = new();
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.OpenFromList(s_account);
+        f.Vm.PhoneInput = "0901234567";
+
+        f.Room.ActiveRoom = f.Held[1];
+        f.Room.ActiveRoomId = f.Held[1].RoomId;
+        _ = f.Held.RemoveAll(room => room.ChannelAccountId == s_second);
+        f.Vm.NotifyAvailabilityChanged();
+
+        Assert.True(f.Vm.IsOpen);
+        Assert.Equal(s_account, f.Vm.SelectedAccount?.AccountId);
+        Assert.Equal("0901234567", f.Vm.PhoneInput);
+        Assert.True(f.Vm.IsAccountNameVisible);
+    }
+
+    [Fact]
+    public async Task FromList_NonePickedAndAllButOneGone_UsesAndNamesTheOneLeft()
+    {
+        using Fixture f = new() { ConversationShown = false };
+        f.ScriptFound();
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.OpenFromList();
+        f.Vm.PhoneInput = "0901234567";
+        Assert.Null(f.Vm.SelectedAccount);
+
+        _ = f.Held.RemoveAll(room => room.ChannelAccountId == s_second);
+        f.Vm.NotifyAvailabilityChanged();
+
+        Assert.Equal(s_account, f.Vm.SelectedAccount?.AccountId);
+        Assert.NotEqual(string.Empty, f.Vm.AccountName);
+        Assert.Equal("0901234567", f.Vm.PhoneInput);
+        Assert.True(f.Vm.FindCommand.CanExecute(null));
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        _ = await f.Client.Received(1).FindByPhoneAsync(s_account, "0901234567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task FromList_SwitchedOffThenAnotherAccount_KeepsSayingSo()
+    {
+        using Fixture f = new();
+        _ = f.Client.FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Refused(OpStatus.Unavailable, ChannelFriendRequestRefusal.KillSwitchOff));
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.OpenFromList(s_account);
+        f.Vm.PhoneInput = "0901234567";
+        await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        string said = f.Vm.StatusText;
+        Assert.NotEqual(string.Empty, said);
+
+        f.Vm.SelectedAccount = f.Vm.Accounts.Single(option => option.AccountId == s_second);
+
+        Assert.True(f.Vm.IsUnavailable);
+        Assert.Equal(said, f.Vm.StatusText);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FromList_AccountGoneBeforeTheListSaidSo_SendsNothing(bool beforeSend)
+    {
+        using Fixture f = new();
+        f.ScriptFound();
+        _ = f.Hold(s_account);
+        f.OpenFromList();
+        f.Vm.PhoneInput = "0901234567";
+        if (beforeSend)
+        {
+            await f.Vm.FindCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
+
+        f.Held.Clear();
+        await (beforeSend ? f.Vm.SendCommand : f.Vm.FindCommand).ExecuteAsync(null).ConfigureAwait(true);
+
+        _ = await f.Client.DidNotReceiveWithAnyArgs().SendAsync(default, default, default!, default).ConfigureAwait(true);
+        _ = await f.Client.Received(beforeSend ? 1 : 0).FindByPhoneAsync(s_account, Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal(FriendRequestPhase.Failed, f.Vm.Phase);
+    }
+
+    [Fact]
+    public void FromAConversation_AfterTheListDialog_HasNoChoiceAndStaysWhenTheListChanges()
+    {
+        using Fixture f = new();
+        _ = f.Hold(s_account);
+        _ = f.Hold(s_second);
+        f.OpenFromList(s_second);
+        f.Vm.CloseCommand.Execute(null);
+
+        f.Open();
+        f.Held.Clear();
+        f.Vm.NotifyAvailabilityChanged();
+
+        Assert.True(f.Vm.IsOpen);
+        Assert.False(f.Vm.IsFromList);
+        Assert.False(f.Vm.IsAccountChoiceVisible);
+        Assert.False(f.Vm.IsAccountNameVisible);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -723,7 +960,7 @@ public sealed class ChannelFriendRequestModalViewModelTests
                     Title = "Khách",
                 },
             };
-            this.Vm = new ChannelFriendRequestModalViewModel(this.Session, this.Loc, this.Time, this.Room, this.FindRoom, () => this.Permissions);
+            this.Vm = new ChannelFriendRequestModalViewModel(this.Session, this.Loc, this.Time, this.Room, this.FindRoom, () => this.Permissions, () => this.Held, () => this.ConversationShown);
             this.Opened = this.Room.ActiveRoom;
         }
 
@@ -745,6 +982,29 @@ public sealed class ChannelFriendRequestModalViewModelTests
         public ConversationRoomItem Opened { get; }
 
         public bool OpenedLeftTheList { get; set; }
+
+        /// <summary>The conversations the client holds.</summary>
+        public List<ConversationRoomItem> Held { get; } = [];
+
+        public bool ConversationShown { get; set; } = true;
+
+        /// <summary>Holds a customer conversation of <paramref name="accountId"/>.</summary>
+        public ConversationRoomItem Hold(Guid accountId)
+        {
+            ConversationRoomItem room = this.Room.ActiveRoom! with { RoomId = Guid.CreateVersion7(), ChannelAccountId = accountId };
+            this.Held.Add(room);
+            return room;
+        }
+
+        public void OpenFromList(Guid? pick = null)
+        {
+            this.Vm.OpenFromListCommand.Execute(null);
+            Assert.True(this.Vm.IsOpen);
+            if (pick is { } accountId)
+            {
+                this.Vm.SelectedAccount = this.Vm.Accounts.Single(option => option.AccountId == accountId);
+            }
+        }
 
         private ConversationRoomItem? FindRoom(Guid roomId)
             => roomId == this.Opened.RoomId

@@ -56,16 +56,12 @@
                                   Margin="0,0,8,0"
                                   VerticalAlignment="Center"
                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox x:Name="BrowseGroupsSearchInput"
+                        <TextBox Classes="search inline" x:Name="BrowseGroupsSearchInput"
                                  Grid.Column="1"
                                  Text="{Binding SearchQuery, Mode=TwoWay}"
                                  MaxLength="{x:Static conversations:BrowseGroupsModalViewModel.MaxQueryLength}"
                                  PlaceholderText="{Binding L.BrowseGroupsSearchPlaceholder}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 FontSize="13"
-                                 Padding="0,5"
-                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                                 FontSize="13" />
                     </Grid>
                 </Border>
 

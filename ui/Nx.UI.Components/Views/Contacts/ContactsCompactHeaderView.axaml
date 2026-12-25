@@ -73,26 +73,18 @@
                               Margin="0,0,8,0"
                               VerticalAlignment="Center"
                               Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBox x:Name="MobileContactsFriendsSearch"
+                    <TextBox Classes="search inline" x:Name="MobileContactsFriendsSearch"
                              Grid.Column="1"
                              IsVisible="{Binding Contacts.IsFriendsTab}"
                              Text="{Binding Contacts.Friends.FriendsSearchQuery, Mode=TwoWay}"
                              PlaceholderText="{Binding L.SearchPlaceholder}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             FontSize="13.5"
-                             Padding="0,5"
-                             Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBox x:Name="MobileContactsGroupsSearch"
+                             FontSize="13.5" />
+                    <TextBox Classes="search inline" x:Name="MobileContactsGroupsSearch"
                              Grid.Column="1"
                              IsVisible="{Binding Contacts.IsGroupsTab}"
                              Text="{Binding Contacts.Groups.GroupsSearchQuery, Mode=TwoWay}"
                              PlaceholderText="{Binding L.SearchPlaceholder}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             FontSize="13.5"
-                             Padding="0,5"
-                             Foreground="{DynamicResource Nx.TextPrimary}" />
+                             FontSize="13.5" />
                 </Grid>
             </Border>
             <Button Grid.Column="2"
