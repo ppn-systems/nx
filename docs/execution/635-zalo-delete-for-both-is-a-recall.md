@@ -26,14 +26,14 @@ docs/execution/635-zalo-delete-for-both-is-a-recall.md
 - `chat.delete` whose content is an array (or one object) with `actionType` 1 and a usable `globalDelMsgId` is a recall of each named message, at most 50 per event; the ids go through the existing check. Anything else in `chat.delete`, an unknown shape or another `actionType` included, stays a removal: no row, no mark. `actionType` may be a number or a string.
 - A history entry of this type follows the same rule as a recall in the history.
 - `RecalledMsgId` becomes a list of ids; no second path beside it.
-- A recall out of a history load is tried once and never waits.
+- A recall out of a history load waits with the same three retries, in a budget of its own (256 waiting, separate from the live 256), so that neither can push the other out.
 - The documentation says that `NX_S3_SSE` stays empty for R2, and what `AES256` is for. Check the code for what other values do before writing about them.
 
 ## Definition of done
 
 - [ ] Tests through `ZaloInboundMapper.HandleAsync`, with the content as the client gives it (`JsonElement`): 1 marks every named message, 0 marks none, a mixed array only those with 1, malformed entries are left out, more than 50 stop at 50, never a stored row.
 - [ ] A text message whose text looks like such content stays a text.
-- [ ] A test for each point of finding 3, and one that a full history load leaves the live slots free. Fake clock; no wait of real seconds.
+- [ ] A test for each point of finding 3; one that a history load newest first, whose original is stored only after the first try, ends recalled; and one that a full history budget leaves the live slots free and the other way round. Fake clock; no wait of real seconds.
 - [ ] The PR body says that no real account was used.
 
 ## Constraints
