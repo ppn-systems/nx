@@ -1,0 +1,210 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.AgentStatusDialogView"
+             x:Name="Root"
+             x:DataType="vm:WorkspaceViewModel"
+             ClipToBounds="False">
+    <UserControl.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Margin" Value="16" />
+            <Setter Property="MaxWidth" Value="420" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusLarge}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <!-- A phone: the whole width. -->
+        <Style Selector="Border.card.compact">
+            <Setter Property="Margin" Value="0,16" />
+            <Setter Property="MaxWidth" Value="Infinity" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="BorderThickness" Value="0,1" />
+        </Style>
+    </UserControl.Styles>
+    <Border x:Name="Backdrop"
+            IsVisible="{Binding AgentStatus.IsDialogOpen, FallbackValue=False}"
+            Background="{DynamicResource Nx.BackdropScrim}"
+            behaviors:DialogBehavior.IsDialog="True"
+            behaviors:DialogBehavior.Close="{Binding AgentStatus.CloseDialogCommand}"
+            PointerPressed="OnBackdropPointerPressed">
+        <Border x:Name="Card"
+                Classes="card"
+                Classes.compact="{Binding Navigation.IsCompactLayout}"
+                MaxHeight="640"
+                Padding="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding L.AgentAvailabilityTitle}"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button x:Name="AgentStatusCloseButton"
+                            Grid.Column="1"
+                            Command="{Binding AgentStatus.CloseDialogCommand}"
+                            AutomationProperties.Name="{Binding L.CloseButton}"
+                            Width="30"
+                            Height="30"
+                            Padding="0"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                            Background="Transparent">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    </Button>
+                </Grid>
+
+                <StackPanel Grid.Row="1" Spacing="8">
+                    <Grid ColumnDefinitions="*,6,*">
+                        <RadioButton x:Name="AvailableChoice"
+                                     GroupName="AgentAvailabilityChoice"
+                                     Grid.Column="0"
+                                     HorizontalAlignment="Stretch"
+                                     Content="{Binding L.AgentAvailabilityAvailable}"
+                                     AutomationProperties.Name="{Binding L.AgentAvailabilityAvailable}"
+                                     IsChecked="{Binding AgentStatus.IsOwnAvailable, Mode=OneWay}"
+                                     Command="{Binding AgentStatus.SetAvailableCommand}"
+                                     IsEnabled="{Binding AgentStatus.CanChangeOwn}" />
+                        <RadioButton x:Name="AwayChoice"
+                                     GroupName="AgentAvailabilityChoice"
+                                     Grid.Column="2"
+                                     HorizontalAlignment="Stretch"
+                                     Content="{Binding L.AgentAvailabilityAway}"
+                                     AutomationProperties.Name="{Binding L.AgentAvailabilityAway}"
+                                     IsChecked="{Binding AgentStatus.IsOwnAway, Mode=OneWay}"
+                                     Command="{Binding AgentStatus.SetAwayCommand}"
+                                     IsEnabled="{Binding AgentStatus.CanChangeOwn}" />
+                    </Grid>
+
+                    <TextBlock x:Name="LockedByManagerText"
+                               IsVisible="{Binding AgentStatus.IsOwnLocked}"
+                               Text="{Binding L.AgentAvailabilityLockedByManager}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock x:Name="ForbiddenText"
+                               IsVisible="{Binding AgentStatus.LastFailure, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static omnichannel:AgentAvailabilityFailure.Forbidden}}"
+                               Text="{Binding L.AgentAvailabilityForbidden}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock x:Name="FailedText"
+                               IsVisible="{Binding AgentStatus.LastFailure, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static omnichannel:AgentAvailabilityFailure.Failed}}"
+                               Text="{Binding L.AgentAvailabilityFailed}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                </StackPanel>
+
+                <Grid x:Name="TeamBlock"
+                      Grid.Row="2"
+                      IsVisible="{Binding AgentStatus.CanViewTeam}"
+                      RowDefinitions="Auto,Auto,*"
+                      RowSpacing="6">
+                    <TextBlock Grid.Row="0"
+                               Text="{Binding L.AgentAvailabilityTeamTitle}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <WrapPanel Grid.Row="1" Orientation="Horizontal">
+                        <TextBlock Text="{Binding L.AgentAvailabilityAvailable}" FontSize="12" Margin="0,0,4,0" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock x:Name="AvailableCountText" Text="{Binding AgentStatus.AvailableCount}" FontSize="12" FontWeight="SemiBold" Margin="0,0,12,0" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock Text="{Binding L.AgentAvailabilityAway}" FontSize="12" Margin="0,0,4,0" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock x:Name="AwayCountText" Text="{Binding AgentStatus.AwayCount}" FontSize="12" FontWeight="SemiBold" Margin="0,0,12,0" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock Text="{Binding L.AgentAvailabilityLocked}" FontSize="12" Margin="0,0,4,0" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock x:Name="LockedCountText" Text="{Binding AgentStatus.LockedCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </WrapPanel>
+                    <ScrollViewer x:Name="TeamScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                        <!-- The scroll bar is drawn over the content: the margin keeps it off the counts. -->
+                        <ItemsControl x:Name="TeamList" ItemsSource="{Binding AgentStatus.Team}" Margin="0,0,14,0" Grid.IsSharedSizeScope="True">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="omnichannel:AgentAvailabilityRowViewModel">
+                                    <!-- One line: the name gives way, the words after it do not. The words and counts have the
+                                         same widths on every line, so that they stand in columns. -->
+                                    <Grid ColumnSpacing="6" Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="MemberStatus" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="MemberOffline" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="MemberUnrepliedLabel" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="MemberUnreplied" />
+                                        </Grid.ColumnDefinitions>
+                                        <Panel Grid.Column="0" Width="8" Height="8" VerticalAlignment="Center">
+                                            <Ellipse IsVisible="{Binding IsAvailable}" Fill="{DynamicResource Nx.Success}" />
+                                            <Ellipse IsVisible="{Binding IsAway}" Fill="{DynamicResource Nx.Warning}" />
+                                            <Ellipse IsVisible="{Binding IsLocked}" Fill="{DynamicResource Nx.Danger}" />
+                                        </Panel>
+                                        <DockPanel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Classes="self-mark"
+                                                       IsVisible="{Binding IsSelf}"
+                                                       Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.MediaStorageSenderYouOption}"
+                                                       Margin="6,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <Panel>
+                                                <TextBlock Classes="member-name"
+                                                           IsVisible="{Binding HasName}"
+                                                           Text="{Binding DisplayName}"
+                                                           FontSize="12.5"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <TextBlock IsVisible="{Binding !HasName}"
+                                                           Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.AgentAvailabilityUnknownMember}"
+                                                           FontSize="12.5"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Panel>
+                                        </DockPanel>
+                                        <Panel Grid.Column="2" VerticalAlignment="Center">
+                                            <TextBlock Classes="member-status" IsVisible="{Binding IsAvailable}"
+                                                       Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.AgentAvailabilityAvailable}"
+                                                       FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Classes="member-status" IsVisible="{Binding IsAway}"
+                                                       Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.AgentAvailabilityAway}"
+                                                       FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Classes="member-status" IsVisible="{Binding IsLocked}"
+                                                       Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.AgentAvailabilityLocked}"
+                                                       FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Panel>
+                                        <TextBlock Grid.Column="3"
+                                                   Classes="member-offline"
+                                                   IsVisible="{Binding !IsOnline}"
+                                                   Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.AgentAvailabilityOffline}"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <TextBlock Grid.Column="4"
+                                                   Classes="member-unreplied-label"
+                                                   IsVisible="{Binding Unreplied}"
+                                                   Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.AgentAvailabilityUnreplied}"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <TextBlock Grid.Column="5"
+                                                   Classes="member-unreplied"
+                                                   IsVisible="{Binding Unreplied}"
+                                                   Text="{Binding Unreplied}"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Border>
+    </Border>
+</UserControl>

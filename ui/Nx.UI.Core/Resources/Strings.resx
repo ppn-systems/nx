@@ -2271,9 +2271,6 @@
   <data name="AgentAvailabilityOffline" xml:space="preserve">
     <value>Ngoại tuyến</value>
   </data>
-  <data name="AgentAvailabilityOnline" xml:space="preserve">
-    <value>Trực tuyến</value>
-  </data>
   <data name="AgentAvailabilityLockedByManager" xml:space="preserve">
     <value>Quản lý đã khóa nhận khách. Liên hệ quản lý để mở lại.</value>
   </data>
@@ -2291,6 +2288,9 @@
   </data>
   <data name="AgentAvailabilityUnknownMember" xml:space="preserve">
     <value>Thành viên không rõ tên</value>
+  </data>
+  <data name="AgentAvailabilityTeamSummary" xml:space="preserve">
+    <value>{0}/{1} sẵn sàng</value>
   </data>
   <data name="SharingBlockedLabel" xml:space="preserve">
     <value>Chặn chia sẻ</value>
