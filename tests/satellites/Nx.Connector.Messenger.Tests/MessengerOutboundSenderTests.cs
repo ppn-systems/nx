@@ -45,6 +45,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         TestData.SeedToken(_accounts, _protector, _organization, _account);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        _ = _accounts.TryExpireChannelAccountAsync(_organization, _account, Arg.Any<DateTimeOffset?>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
     public void Dispose()
@@ -149,7 +150,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "auth_expired", null, Arg.Any<CancellationToken>());
-        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "auth_expired", Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).TryExpireChannelAccountAsync(_organization, _account, null, "auth_expired", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -165,7 +166,43 @@ public sealed class MessengerOutboundSenderTests : IDisposable
 
         _ = Assert.Single(_handler.Requests);
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "auth_expired", Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).TryExpireChannelAccountAsync(_organization, _account, null, "auth_expired", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TokenReplacedTwiceInOneBatch_ReadsOnce_AndLeavesTheRestForALaterPass()
+    {
+        OutboundJobRecord[] jobs = [TestData.Job(_organization, _account), TestData.Job(_organization, _account), TestData.Job(_organization, _account)];
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(jobs);
+        foreach (OutboundJobRecord job in jobs)
+        {
+            _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job));
+        }
+
+        _ = _accounts.TryExpireChannelAccountAsync(_organization, _account, Arg.Any<DateTimeOffset?>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _handler.EnqueueError(HttpStatusCode.BadRequest, 190);
+        _handler.EnqueueError(HttpStatusCode.BadRequest, 190);
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        Assert.Equal(2, _handler.Requests.Count);
+        // One read for the batch and one after the first rejected token.
+        _ = _accounts.Received(2).GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, jobs[2].Id, "account_not_active", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("{\"error\":{\"message\":\"x\",\"code\":100}}", "zalo_api_error")]
+    [InlineData("<html>Bad Request</html>", "graph_error_unknown")]
+    public async Task ClientError_IsARefusalOnlyWhenTheErrorCanBeRead(string body, string reason)
+    {
+        OutboundJobRecord job = this.Queue(1);
+        _handler.Enqueue(HttpStatusCode.BadRequest, body);
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = Assert.Single(_handler.Requests);
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, reason, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]

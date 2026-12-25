@@ -1035,6 +1035,54 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             CreatedAt = new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero),
         };
 
+    // The shop answered from the provider's own inbox while the customer's photo waited for its file.
+    [Fact]
+    public async Task ApplyInboundMessage_CustomerMessageOlderThanTheEcho_OpensTheReplyWindow_AndTouchesNothingElse()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("window-a").ConfigureAwait(true);
+        InboundMessageInput photo = NewInbound(account, "t", "u", "photo", "ảnh");
+        ApplyInboundResult echo = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, photo with { ProviderMessageId = "echo", IsSelf = true, SentAt = photo.SentAt.AddMinutes(5) }).ConfigureAwait(true);
+        ApplyInboundResult typed = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, photo with { ProviderMessageId = "own-first", IsSelf = true, SentAt = photo.SentAt.AddMinutes(2) }).ConfigureAwait(true);
+        ConversationRecord before = (await _stores.Conversations.GetConversationAsync(organization, echo.ConversationId).ConfigureAwait(true))!;
+        Assert.Equal(InboundPlacement.Prepended, typed.Placement);
+        Assert.Null(before.LastInboundAt);
+
+        ApplyInboundResult applied = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, photo).ConfigureAwait(true);
+
+        ConversationRecord after = (await _stores.Conversations.GetConversationAsync(organization, echo.ConversationId).ConfigureAwait(true))!;
+        Assert.Equal(InboundPlacement.Prepended, applied.Placement);
+        Assert.Equal(photo.SentAt, after.LastInboundAt);
+        ChannelCapabilities page = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage);
+        Assert.True(ReplyWindowPolicy.AllowsReply(page, after.LastInboundAt, photo.SentAt.AddHours(24).AddSeconds(-1)));
+        Assert.False(ReplyWindowPolicy.AllowsReply(page, after.LastInboundAt, photo.SentAt.AddHours(24)));
+        Assert.Equal(0, (await _stores.Conversations.GetConversationSummaryAsync(organization, MemberId.Empty, echo.ConversationId).ConfigureAwait(true))!.UnreadCount);
+        Assert.Null(after.WaitingSince);
+        Assert.Equal(before.LastSeq, after.LastSeq);
+        Assert.Equal(before.LastMessageAt, after.LastMessageAt);
+        Assert.Equal(before.State, after.State);
+        Assert.Empty(after.AssigneeMemberIds);
+
+        ApplyInboundResult own = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, photo with { ProviderMessageId = "own-older", IsSelf = true, SentAt = photo.SentAt.AddMinutes(-5) }).ConfigureAwait(true);
+        ConversationRecord unchanged = (await _stores.Conversations.GetConversationAsync(organization, echo.ConversationId).ConfigureAwait(true))!;
+        Assert.Equal(InboundPlacement.Prepended, own.Placement);
+        Assert.Equal(photo.SentAt, unchanged.LastInboundAt);
+        Assert.Equal(after.UpdatedAt, unchanged.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task ApplyInboundMessage_OlderCustomerMessage_NeverLowersTheLastInboundTime()
+    {
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("window-b").ConfigureAwait(true);
+        InboundMessageInput latest = NewInbound(account, "t", "u", "new", "mới");
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, latest).ConfigureAwait(true);
+
+        ApplyInboundResult older = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, latest with { ProviderMessageId = "old", SentAt = latest.SentAt.AddHours(-1) }).ConfigureAwait(true);
+
+        ConversationRecord after = (await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true))!;
+        Assert.Equal(InboundPlacement.Prepended, older.Placement);
+        Assert.Equal(latest.SentAt, after.LastInboundAt);
+    }
+
     private static InboundMessageInput NewInbound(Guid account, string thread, string user, string providerMessageId, string body)
         => new()
         {

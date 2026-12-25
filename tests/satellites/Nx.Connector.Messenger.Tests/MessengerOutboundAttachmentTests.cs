@@ -11,7 +11,6 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
-using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Security;
@@ -225,7 +224,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "auth_expired", null, Arg.Any<CancellationToken>());
-        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organizationId, _account, ChannelAccountState.NeedsRelogin, "auth_expired", Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).TryExpireChannelAccountAsync(_organizationId, _account, null, "auth_expired", Arg.Any<CancellationToken>());
     }
 
     [Fact]

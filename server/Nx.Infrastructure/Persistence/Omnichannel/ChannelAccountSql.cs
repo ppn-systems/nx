@@ -55,6 +55,17 @@ internal static class ChannelAccountSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    internal const string TryExpireChannelAccount = $"""
+        UPDATE omni_channel_account
+        SET state = $3::smallint,
+            state_reason = $4,
+            updated_at = now(),
+            down_since = CASE $3::smallint {ChannelAccountHealthFragments.DownSinceArms} END,
+            served_at = CASE $3::smallint {ChannelAccountHealthFragments.ServedAtArms} END
+        WHERE organization_id = $1 AND id = $2 AND state = {ChannelAccountStateActive}
+          AND last_connected_at IS NOT DISTINCT FROM $5::timestamptz;
+        """;
+
     internal const string MarkChannelAccountsServed = """
         UPDATE omni_channel_account
         SET served_at = now()

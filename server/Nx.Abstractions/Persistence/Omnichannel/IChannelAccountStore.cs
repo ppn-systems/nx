@@ -45,6 +45,18 @@ public interface IChannelAccountStore
         CancellationToken ct = default);
 
     /// <summary>
+    /// Sets the account to <c>NeedsRelogin</c> because the provider rejected its token, only while it is still <c>Active</c>
+    /// and was last connected at <paramref name="lastConnectedAt"/>. Returns <see langword="false"/>, and changes nothing,
+    /// when it was reconnected, disconnected or otherwise changed state since it was read.
+    /// </summary>
+    Task<bool> TryExpireChannelAccountAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        DateTimeOffset? lastConnectedAt,
+        string reason,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Records that the calling connector serves these accounts now. Ids of another organization are ignored, and no
     /// account notification is sent.
     /// </summary>

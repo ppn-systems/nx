@@ -162,7 +162,18 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
 
             if (prepended)
             {
-                // Older than everything stored: no unread, waiting state, routing, identity or phone effects.
+                // Older than everything stored: no unread, waiting state, routing, identity or phone effects. The customer
+                // did write at that time, so the reply window counts it.
+                if (!input.IsSelf)
+                {
+                    using NpgsqlCommand window = new(InboundMessageSql.RaiseLastInbound, session.Connection, session.Transaction);
+                    Add(window, organizationId.Value);
+                    Add(window, conversationId);
+                    Add(window, sentAt);
+                    Add(window, now);
+                    _ = await window.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
                 await session.CommitAsync(ct).ConfigureAwait(false);
                 return new ApplyInboundResult(true, conversationId, seq, messageId, InboundPlacement.Prepended, false, input.Kind, input.IsSelf);
             }
