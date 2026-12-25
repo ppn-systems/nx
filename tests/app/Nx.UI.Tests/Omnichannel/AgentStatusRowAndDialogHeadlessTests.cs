@@ -351,6 +351,11 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
             Assert.Equal(scene.Vm.L.AgentAvailabilityAway, scene.Named<TextBlock>("OwnStatus").Text);
             Assert.True(scene.Named<Ellipse>("AwayDot").IsVisible);
             Assert.True(scene.Dialog.IsEffectivelyVisible);
+
+            // And back again.
+            scene.Click(scene.Center(available));
+            Assert.Equal([AgentAvailability.Away, AgentAvailability.Available], scene.Client.SetCalls);
+            Assert.Equal(scene.Vm.L.AgentAvailabilityAvailable, scene.Named<TextBlock>("OwnStatus").Text);
         });
 
     [Theory]
@@ -463,7 +468,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
                 // The own mark follows the name, and not the far end of its column.
                 TextBlock mark = scene.Window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Classes.Contains("self-mark") && t.IsEffectivelyVisible);
                 TextBlock own = mark.GetVisualParent()!.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Classes.Contains("member-name") && t.IsVisible);
-                Assert.Equal(6, mark.TranslatePoint(default, scene.Window)!.Value.X - own.TranslatePoint(new Point(own.Bounds.Width, 0), scene.Window)!.Value.X, 1.0);
+                Assert.Equal(6, mark.TranslatePoint(default, scene.Window)!.Value.X - own.TranslatePoint(new Point(own.DesiredSize.Width, 0), scene.Window)!.Value.X, 1.0);
 
                 Assert.Equal(["Bạn|Tôi|Sẵn sàng", "Lan|Tạm vắng|Ngoại tuyến|Chưa trả lời|3", "Thành viên không rõ tên|Bị khóa"], lines);
                 Assert.Equal("1", scene.Named<TextBlock>("AvailableCountText").Text);
