@@ -20,6 +20,8 @@
 4. A click on a customer's avatar calls `OpenMemberProfileAsync` with the contact id. The server knows no such member, so the member dialog opens empty with "Chưa thực hiện được. Vui lòng thử lại." and a "Nhắn tin" button.
 5. The composer's text box draws its own black background and blue frame while focused, and the text touches the frame: `ComposerInputView.axaml` sets `Background="Transparent"` and `BorderThickness="0"`, but the theme's `:focus` and `:pointerover` styles of the template part win.
 6. The two choices of `AgentAvailabilityPanelView` have a wide gap between the circle and its text.
+7. The conversation list shows the raw text `[unsupported]`: `OmnichannelModelMapper.MapConversation` copies `LastMessagePreview` from the wire without `MessageBodyDisplay.Resolve`. The timeline translates it.
+8. Italic lines ("Tin nhắn đã được thu hồi", "Tin nhắn chưa hỗ trợ — xem trên điện thoại") lose the right part of their last letter in both row views: the slanted glyph reaches past the measured width and is clipped.
 
 ## Decided
 
@@ -31,6 +33,8 @@
 6. A message sent from the phone counts as no unread message and raises no notification. Check `RoomList` near 633 and `TimelineEntryProjector` near 131, which ask `!IsMine`, and the "new messages" divider.
 7. The composer's text box has no frame and no background of its own in any state (normal, hover, focus, disabled), light and dark. The bar around it shows the focus, so the keyboard user still sees it.
 8. The gap in the availability panel is the usual 8, and both choices stay whole at the narrowest list width in both languages.
+9. Every place that shows a customer conversation's last message translates the connector's tokens: list, notification, search. The raw text stays in the model where copy or search needs it.
+10. Italic lines are whole in both rows, at every text length up to the bubble's width.
 
 ## Definition of done
 
