@@ -180,6 +180,12 @@ jobs:
               *) echo "::error::NX_OMNICHANNEL_CONNECTORS is invalid"; bad=1 ;;
             esac
           done
+          if [ -n "${NX_OMNI_SECRET_KEY:-}" ]; then
+            key_re='^[A-Za-z0-9+/]{43}=$'
+            if [[ $NX_OMNI_SECRET_KEY == *$'\n'* || $NX_OMNI_SECRET_KEY == *$'\r'* || ! $NX_OMNI_SECRET_KEY =~ $key_re ]]; then
+              echo "::error::NX_OMNI_SECRET_KEY is invalid"; bad=1
+            fi
+          fi
           if [ -n "${NX_PAGE_TOKEN_KEY:-}" ]; then
             key_re='^[A-Za-z0-9+/]{43}=$'
             if [[ $NX_PAGE_TOKEN_KEY == *$'\n'* || $NX_PAGE_TOKEN_KEY == *$'\r'* || ! $NX_PAGE_TOKEN_KEY =~ $key_re ]]; then
