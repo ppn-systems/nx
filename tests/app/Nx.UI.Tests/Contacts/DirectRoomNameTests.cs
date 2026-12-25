@@ -184,6 +184,25 @@ public sealed class DirectRoomNameTests
     }
 
     [Fact]
+    public async Task ANameTheListTookFirst_StillReachesTheHeader()
+    {
+        Scene scene = new();
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await scene.OpenUnnamedAsync().ConfigureAwait(true);
+
+        // The name is learnt, and the news of it still waits when a contacts change replaces the list and names the rows.
+        scene.Lists(("Lan", s_lan));
+        _ = await scene.Harness.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = scene.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
+            .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
+        await scene.Vm.Contacts.RefreshAsync().ConfigureAwait(true);
+        scene.AssertOpen(s_standIn);
+        scene.Ui.RunAll();
+
+        scene.AssertOpen("Lan");
+    }
+
+    [Fact]
     public async Task ARename_ReachesTheListTheHeaderTheComposerAndTheNotice()
     {
         Scene scene = new();

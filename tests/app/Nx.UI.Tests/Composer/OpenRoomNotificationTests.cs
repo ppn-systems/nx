@@ -10,8 +10,10 @@ using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;
@@ -70,12 +72,47 @@ public sealed class OpenRoomNotificationTests
     public Task TheRelationshipWithThePeer_RaisesEveryValueThatChanged(int first)
         => WalkAsync(first, static vm => vm.Room.Relationship);
 
+    // Each room has its own draft; two that are alike change nothing in the text, though the rooms read it differently.
+    [Fact]
+    public async Task TheSameDraftInAnotherKindOfRoom_RaisesEveryValueThatChanged()
+    {
+        EmptyListSession session = new();
+        session.Served(s_customer with { IsExternalSendUnavailable = false }, s_group);
+        WorkspaceViewModel vm = session.Create();
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+            string draft = QuickReplyPlaceholders.ContactName + new string('a', 20_000);
+            await vm.SelectRoomAsync(s_group.RoomId).ConfigureAwait(true);
+            vm.MessageComposer.ComposerText = draft;
+            await vm.SelectRoomAsync(s_customer.RoomId).ConfigureAwait(true);
+            vm.MessageComposer.ComposerText = draft;
+
+            ConversationRoomItem[] inTurn = [s_group, s_customer];
+            foreach (ConversationRoomItem room in inTurn)
+            {
+                Task opened = Task.CompletedTask;
+                IReadOnlyList<string> changed = ChangeNotifications.AssertAllRaised(
+                    vm.MessageComposer,
+                    "opening " + room.Title,
+                    () => opened = vm.SelectRoomAsync(room.RoomId));
+                await opened.ConfigureAwait(true);
+
+                Assert.Equal(draft, vm.MessageComposer.ComposerText);
+                Assert.Contains(nameof(MessageComposerViewModel.TextLimitText), changed);
+                Assert.Contains(nameof(MessageComposerViewModel.HasPlaceholderNotice), changed);
+            }
+        }
+    }
+
     // Opens the room first with nothing open, then each of the others, then removes them until none is left.
     private static async Task WalkAsync<T>(int first, Func<WorkspaceViewModel, T> watched)
         where T : class, INotifyPropertyChanged
     {
         EmptyListSession session = new();
         session.Served(s_rooms);
+        // The customer room offers markers to an agent who may assign, so that right is one of the values that change.
+        session.Rights(OmnichannelPermissions.Assign);
         WorkspaceViewModel vm = session.Create();
         await using (vm.ConfigureAwait(true))
         {

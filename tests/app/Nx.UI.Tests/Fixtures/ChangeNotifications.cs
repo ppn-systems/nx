@@ -15,7 +15,8 @@ internal static class ChangeNotifications
 {
     /// <summary>
     /// Runs <paramref name="act"/> and requires a <see cref="INotifyPropertyChanged.PropertyChanged"/> for every
-    /// public readable property of <typeparamref name="T"/> whose value it changed. Returns the names that changed.
+    /// public readable property of <typeparamref name="T"/> whose value it changed, raised late enough that a view
+    /// reading it then got the new value. Returns the names that changed.
     /// </summary>
     public static IReadOnlyList<string> AssertAllRaised<T>(T source, string step, Action act)
         where T : class, INotifyPropertyChanged
@@ -26,9 +27,20 @@ internal static class ChangeNotifications
                 .Where(static p => p.GetMethod is { IsPublic: true } && p.GetIndexParameters().Length == 0),
         ];
         object?[] before = [.. properties.Select(p => p.GetValue(source))];
-        HashSet<string> raised = new(StringComparer.Ordinal);
 
-        void Note(object? sender, PropertyChangedEventArgs e) => _ = raised.Add(e.PropertyName ?? string.Empty);
+        // What a view would show: the value it read at the last notification.
+        Dictionary<string, object?> shown = new(StringComparer.Ordinal);
+
+        void Note(object? sender, PropertyChangedEventArgs e)
+        {
+            foreach (PropertyInfo property in properties)
+            {
+                if (string.IsNullOrEmpty(e.PropertyName) || property.Name == e.PropertyName)
+                {
+                    shown[property.Name] = property.GetValue(source);
+                }
+            }
+        }
 
         source.PropertyChanged += Note;
         try
@@ -40,9 +52,14 @@ internal static class ChangeNotifications
             source.PropertyChanged -= Note;
         }
 
-        string[] changed = [.. properties.Where((p, i) => !Equals(before[i], p.GetValue(source))).Select(static p => p.Name)];
-        string[] silent = raised.Contains(string.Empty) ? [] : [.. changed.Where(name => !raised.Contains(name))];
-        Assert.True(silent.Length == 0, $"{typeof(T).Name}, {step}: changed without PropertyChanged: {string.Join(", ", silent)}");
+        object?[] after = [.. properties.Select(p => p.GetValue(source))];
+        string[] changed = [.. properties.Where((_, i) => !Equals(before[i], after[i])).Select(static p => p.Name)];
+        string[] stale =
+        [
+            .. properties.Where((p, i) => !Equals(before[i], after[i]) && !(shown.TryGetValue(p.Name, out object? read) && Equals(read, after[i])))
+                .Select(static p => p.Name),
+        ];
+        Assert.True(stale.Length == 0, $"{typeof(T).Name}, {step}: a view still shows the old value of: {string.Join(", ", stale)}");
         return changed;
     }
 }
