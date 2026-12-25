@@ -40,6 +40,7 @@ internal static class TimelineEntryProjector
 
         LocalizationService loc = context.Loc;
         TimelineLabels labels = context.Labels;
+        messages = WithPresentSender(room, messages);
         Dictionary<Guid, ChatMessageItem> byId = new(messages.Count);
         DateTime[] localDates = new DateTime[messages.Count];
         for (int k = 0; k < messages.Count; k++)
@@ -128,7 +129,9 @@ internal static class TimelineEntryProjector
                     : new DateSeparatorEntryViewModel(header) { RowKey = separatorKey });
             }
 
-            if (!unreadInserted && room.UnreadCount > 0 && msg.RoomSeq > room.LastReadSeq && !msg.IsMine)
+            // Above the first message that can be unread: in a customer conversation only the customer's.
+            if (!unreadInserted && room.UnreadCount > 0 && msg.RoomSeq > room.LastReadSeq
+                && (room.Section == WorkspaceSection.Omnichannel ? msg.IsFromCustomer : !msg.IsMine))
             {
                 unreadInserted = true;
                 entries.Add(previousRows.GetValueOrDefault(UnreadKey) is UnreadDividerEntryViewModel unread && unread.Label == labels.UnreadDivider
@@ -170,10 +173,9 @@ internal static class TimelineEntryProjector
                     || (next.CreatedAtUtc - msg.CreatedAtUtc).TotalMinutes > 5.0;
             }
 
-            bool showSenderHeader = !msg.IsMine && !isContinuation && (isChannelOrOmni || msg.IsInternalNote);
-            bool showAvatar = !msg.IsMine && !msg.IsInternalNote && isLastInGroup;
-            bool showAvatarSpacer = !msg.IsMine && !msg.IsInternalNote && !isLastInGroup;
-
+            bool isOwnSide = msg.IsOnOwnSide(room.Section);
+            bool hasAvatarColumn = !isOwnSide && !msg.IsInternalNote;
+            bool showAvatar = hasAvatarColumn && isLastInGroup;
             bool isStarred = context.StarredMessageIds.Contains(msg.MessageId);
             MessageQuote? quoteCard = null;
             if (msg.QuoteReply is { } quote)
@@ -213,9 +215,12 @@ internal static class TimelineEntryProjector
                 new MessageHeader(
                     VietnameseTextFolder.ExtractInitials(msg.SenderName),
                     !msg.IsMine && !isContinuation && (isChannelOrOmni || msg.IsInternalNote),
-                    !msg.IsMine && !msg.IsInternalNote && isLastInGroup,
-                    !msg.IsMine && !msg.IsInternalNote && !isLastInGroup,
-                    room.HighlightAdminMessages && context.AdminSenderIds.Contains(msg.SenderId)),
+                    showAvatar,
+                    hasAvatarColumn && !isLastInGroup,
+                    room.HighlightAdminMessages && context.AdminSenderIds.Contains(msg.SenderId),
+                    showAvatar ? PictureOf(room, msg, context) : null,
+                    isOwnSide,
+                    TargetOf(room, msg)),
                 quoteCard,
                 new MessageDelivery(
                     MapDeliveryTick(msg),
@@ -252,6 +257,46 @@ internal static class TimelineEntryProjector
 
         return entries;
     }
+
+    // A direct customer is named and coloured as the conversation is now, not as it was when a row was mapped.
+    private static IReadOnlyList<ChatMessageItem> WithPresentSender(ConversationRoomItem room, IReadOnlyList<ChatMessageItem> messages)
+    {
+        if (room.Section != WorkspaceSection.Omnichannel || room.IsGroup)
+        {
+            return messages;
+        }
+
+        ChatMessageItem[] shown = new ChatMessageItem[messages.Count];
+        for (int i = 0; i < shown.Length; i++)
+        {
+            ChatMessageItem msg = messages[i];
+            shown[i] = msg.IsFromCustomer && (msg.SenderName != room.Title || msg.SenderColorIndex != room.AvatarColorIndex)
+                ? msg with { SenderName = room.Title, SenderColorIndex = room.AvatarColorIndex }
+                : msg;
+        }
+
+        return shown;
+    }
+
+    private static byte[]? PictureOf(ConversationRoomItem room, ChatMessageItem msg, TimelineProjectionContext context)
+    {
+        Guid objectId;
+        if (room.Section == WorkspaceSection.Omnichannel)
+        {
+            objectId = msg.IsFromCustomer && !room.IsGroup ? room.AvatarObjectId : Guid.Empty;
+        }
+        else if (!context.MemberPictureIds.TryGetValue(msg.SenderId, out objectId))
+        {
+            objectId = room.Kind == ConversationKind.Direct && msg.SenderId == room.PeerMemberId ? room.AvatarObjectId : Guid.Empty;
+        }
+
+        return objectId == Guid.Empty ? null : context.PictureOf(objectId);
+    }
+
+    private static SenderTarget TargetOf(ConversationRoomItem room, ChatMessageItem msg)
+        => room.Section == WorkspaceSection.Omnichannel && msg.IsFromCustomer
+            ? room.IsGroup ? SenderTarget.None : SenderTarget.CustomerDetails
+            : SenderTarget.Member;
 
     private static HistoryGapEntryViewModel Gap(
         State.SeqGap gap,

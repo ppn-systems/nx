@@ -10,8 +10,32 @@ using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
-/// <summary>Sender header and avatar column of a row, decided by its grouping.</summary>
-public sealed record MessageHeader(string AvatarInitials, bool ShowSenderHeader, bool ShowAvatar, bool ShowAvatarSpacer, bool ShowAdminKeyBadge);
+/// <summary>What a click on a row's avatar opens.</summary>
+public enum SenderTarget
+{
+    /// <summary>The profile of the member who sent the message.</summary>
+    Member,
+
+    /// <summary>The details of the customer of the conversation.</summary>
+    CustomerDetails,
+
+    /// <summary>Nothing: a sender in a provider's group is no member and no customer of ours.</summary>
+    None,
+}
+
+/// <summary>
+/// Sender header and avatar column of a row, decided by its grouping. <see cref="IsOwnSide"/> says that the row stands
+/// on the right; <see cref="AvatarBytes"/> is the sender's picture once it has arrived.
+/// </summary>
+public sealed record MessageHeader(
+    string AvatarInitials,
+    bool ShowSenderHeader,
+    bool ShowAvatar,
+    bool ShowAvatarSpacer,
+    bool ShowAdminKeyBadge,
+    byte[]? AvatarBytes = null,
+    bool IsOwnSide = false,
+    SenderTarget Target = SenderTarget.Member);
 
 /// <summary>Quote-reply card of a row.</summary>
 public sealed record MessageQuote(Guid TargetMessageId, string Author, string Snippet);

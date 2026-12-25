@@ -161,4 +161,12 @@ public sealed record ChatMessageItem
     /// </summary>
     public bool RaisesUnread(WorkspaceSection section)
         => !this.IsSystem && (section == WorkspaceSection.Omnichannel ? this.IsFromCustomer : !this.IsMine);
+
+    /// <summary>
+    /// Whether the row stands on the member's side of a room in <paramref name="section"/>: in a customer conversation
+    /// everything the organization sent, in an internal room the member's own. An internal note has its own form. It
+    /// gives no rights: those follow <see cref="IsMine"/>.
+    /// </summary>
+    public bool IsOnOwnSide(WorkspaceSection section)
+        => !this.IsInternalNote && (section == WorkspaceSection.Omnichannel ? !this.IsFromCustomer : this.IsMine);
 }
