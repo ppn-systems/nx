@@ -363,8 +363,10 @@ public sealed class ClosedDataShellTests : IDisposable
                         Dispatcher.UIThread.RunJobs();
 
                         Assert.Empty(window.OwnedWindows.OfType<PhotoViewerWindow>());
-                        Assert.False(confirmation.IsOpen);
                         Assert.False(asked.IsEffectivelyVisible);
+
+                        // The question is given up when the workspace is disposed, after the drafts are written.
+                        await _app.UntilAsync(() => !confirmation.IsOpen).ConfigureAwait(true);
                         ClosedAccountView closed = view.GetVisualDescendants().OfType<ClosedAccountView>().Single();
                         Assert.True(closed.IsVisible);
                         Assert.False(view.GetVisualDescendants().OfType<WorkspaceView>().Single().IsVisible);

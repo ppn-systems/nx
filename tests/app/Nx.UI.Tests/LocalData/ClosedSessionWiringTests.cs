@@ -2,6 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
+using Nx.Socket.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Chat.Rooms;
 using System.Collections.Generic;
 using Nx.Shell.Services.Connection;
 using System.Diagnostics.CodeAnalysis;
@@ -43,6 +47,72 @@ public sealed class ClosedSessionWiringTests : IDisposable
     {
         TaskCompletionSource<OpenedLocalData> opening = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        SocketWorkspaceSession session = await this.SessionAsync((_, _) =>
+        {
+            _ = asked.TrySetResult();
+            return opening.Task;
+        }).ConfigureAwait(true);
+        Task<bool> open = session.OpenLocalDataAsync();
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Task dispose = session.DisposeAsync().AsTask();
+        await Task.Delay(100).ConfigureAwait(true);
+        Assert.False(dispose.IsCompleted);
+
+        IDisposable lease = Substitute.For<IDisposable>();
+        opening.SetResult(new OpenedLocalData(new InMemoryLocalWorkspaceStore("0123456789abcdef"), lease));
+        _ = await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        await dispose.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        lease.Received(1).Dispose();
+    }
+
+    // Nothing is held while the data is closed, so the push finds nothing: the next sync of the room removes the rows.
+    [Fact]
+    public async Task AClearForEverybodyThatArrivesWhileClosed_IsAppliedAfterTheOpen()
+    {
+        Guid room = ClosedDataHarness.Room;
+        InMemoryLocalWorkspaceStore stored = new("0123456789abcdef");
+        await stored.UpsertMessagesAsync(room, [Stored(room, 1), Stored(room, 2), Stored(room, 3)]).ConfigureAwait(true);
+        Action<ChatRoomListPush>? push = null;
+        _ = _app.Socket.Rooms.SubscribeRoomListChanges(Arg.Do<Action<ChatRoomListPush>>(callback => push = callback)).Returns(Substitute.For<IDisposable>());
+        _ = _app.Socket.Messages.SyncRoomAsync(default, default, default, default, default)
+            .ReturnsForAnyArgs(new SyncRoomOutcome(OpStatus.Ok, room, false, []) { ClearedUpToSeq = 2 });
+        SocketWorkspaceSession session = await this.SessionAsync((_, _) => Task.FromResult(new OpenedLocalData(stored, null))).ConfigureAwait(true);
+        await using (session.ConfigureAwait(true))
+        {
+            push!(new ChatRoomListPush(room, RoomListChangeKind.HistoryHidden, 0, 0, 0));
+            Assert.Equal(3, (await stored.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Count);
+
+            Assert.True(await session.OpenLocalDataAsync().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
+            _ = await session.LoadMessagesAsync(room).ConfigureAwait(true);
+
+            Assert.Equal(3, Assert.Single(await stored.LoadMessagesAsync(room, 10).ConfigureAwait(true)).RoomSeq);
+        }
+    }
+
+    private static StoredMessage Stored(Guid room, long seq)
+    {
+        Guid id = Guid.CreateVersion7();
+        return new StoredMessage(
+            new ChatMessageItem
+            {
+                MessageId = id,
+                ClientMessageId = id,
+                RoomId = room,
+                RoomSeq = seq,
+                SenderId = Guid.CreateVersion7(),
+                SenderName = "Lan",
+                CreatedAtUtc = DateTimeOffset.UnixEpoch,
+                Body = "tin",
+            },
+            seq,
+            0);
+    }
+
+    // A session of a stored sign-in that has not opened its data.
+    private async Task<SocketWorkspaceSession> SessionAsync(Func<byte[], CancellationToken, Task<OpenedLocalData>> openLocalData)
+    {
         SessionServer server = new(ClosedDataHarness.ServerKey, "chat.example.test:443", "wss://chat.example.test/ws/");
         Guid organization = ClosedDataHarness.Organization("acme");
         SessionVaultEntry entry = new(
@@ -71,24 +141,8 @@ public sealed class ClosedSessionWiringTests : IDisposable
             },
             _app.Socket,
             lifecycle: lifecycle,
-            openLocalData: (_, _) =>
-            {
-                _ = asked.TrySetResult();
-                return opening.Task;
-            });
+            openLocalData: openLocalData);
         lifecycle.Resume(entry);
-        Task<bool> open = session.OpenLocalDataAsync();
-        await asked.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-
-        Task dispose = session.DisposeAsync().AsTask();
-        await Task.Delay(100).ConfigureAwait(true);
-        Assert.False(dispose.IsCompleted);
-
-        IDisposable lease = Substitute.For<IDisposable>();
-        opening.SetResult(new OpenedLocalData(new InMemoryLocalWorkspaceStore("0123456789abcdef"), lease));
-        _ = await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-        await dispose.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-
-        lease.Received(1).Dispose();
+        return session;
     }
 }
