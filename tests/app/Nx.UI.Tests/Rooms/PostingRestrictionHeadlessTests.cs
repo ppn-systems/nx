@@ -66,8 +66,12 @@ public sealed class PostingRestrictionHeadlessTests
 
         await ConversationViewHost.RunAsync(scene.Vm, host =>
         {
-            Button Reply() => host.View.GetVisualDescendants().OfType<Button>()
-                .Single(b => ReferenceEquals(b.Command, scene.Row().ReplyCommand));
+            Button Reply()
+            {
+                RowPointer.OverEveryRow(host.Window, host.View);
+                return host.View.GetVisualDescendants().OfType<Button>()
+                    .Single(b => ReferenceEquals(b.Command, scene.Row().ReplyCommand));
+            }
 
             Assert.True(Reply().IsVisible);
 

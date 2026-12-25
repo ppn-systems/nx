@@ -44,27 +44,30 @@
                                          IsInternalNote="True"
                                          IsVisible="{Binding !IsRecalled}" />
 
-        <StackPanel IsVisible="{Binding HasSendStatus}"
-                    Orientation="Horizontal"
-                    Spacing="8">
-            <TextBlock Text="{Binding SendStatusText}"
-                       FontSize="11"
-                       FontWeight="SemiBold"
-                       VerticalAlignment="Center"
-                       Classes="note-send-line"
-                       Classes.failed="{Binding Message, Converter={x:Static parts:FailedSend.Converter}}" />
-            <Button Content="{Binding SendAgainActionLabel}"
-                    Command="{Binding SendAgainCommand}"
-                    IsVisible="{Binding CanSendAgain}"
-                    FontSize="11"
-                    Padding="10,3"
-                    CornerRadius="{DynamicResource Nx.RadiusPill}" />
-            <Button Content="{Binding RemoveUnsentActionLabel}"
-                    Command="{Binding RemoveUnsentCommand}"
-                    IsVisible="{Binding HasUnsentActions}"
-                    FontSize="11"
-                    Padding="10,3"
-                    CornerRadius="{DynamicResource Nx.RadiusPill}" />
-        </StackPanel>
+        <controls:LazyPart IsShown="{Binding HasSendStatus}">
+            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="8">
+                    <TextBlock Text="{Binding SendStatusText}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Classes="note-send-line"
+                               Classes.failed="{Binding Message, Converter={x:Static parts:FailedSend.Converter}}" />
+                    <Button Content="{Binding SendAgainActionLabel}"
+                            Command="{Binding SendAgainCommand}"
+                            IsVisible="{Binding CanSendAgain}"
+                            FontSize="11"
+                            Padding="10,3"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}" />
+                    <Button Content="{Binding RemoveUnsentActionLabel}"
+                            Command="{Binding RemoveUnsentCommand}"
+                            IsVisible="{Binding HasUnsentActions}"
+                            FontSize="11"
+                            Padding="10,3"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}" />
+                </StackPanel>
+            </DataTemplate>
+        </controls:LazyPart>
     </StackPanel>
 </Border>

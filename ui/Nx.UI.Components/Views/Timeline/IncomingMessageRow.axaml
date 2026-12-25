@@ -18,30 +18,32 @@
     <Grid ColumnDefinitions="38,8,*"
           HorizontalAlignment="Left"
           MaxWidth="760">
-        <Panel Grid.Column="0"
-               IsVisible="{Binding ShowAvatar}"
-               VerticalAlignment="Bottom">
-            <Button Command="{Binding OpenSenderProfileCommand}"
-                    IsVisible="{Binding HasSenderProfileAction}"
-                    Padding="0"
-                    CornerRadius="{DynamicResource Nx.RadiusPill}"
-                    Background="Transparent">
-                <AutomationProperties.Name>
-                    <MultiBinding StringFormat="{}{0}: {1}">
-                        <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.QuickActionViewProfileLabel" />
-                        <Binding Path="SenderName" />
-                    </MultiBinding>
-                </AutomationProperties.Name>
-                <parts:SenderAvatarView />
-            </Button>
-            <!-- Nothing to open: the same picture, with no tab stop, no pointer and no button. The margin stands where the
-                 button has its border, so both lie in the same place. -->
-            <parts:SenderAvatarView IsVisible="{Binding !HasSenderProfileAction}"
-                                    HorizontalAlignment="Left"
-                                    Margin="1"
-                                    IsHitTestVisible="False"
-                                    AutomationProperties.Name="{Binding SenderName}" />
-        </Panel>
+        <controls:LazyPart Grid.Column="0" IsShown="{Binding ShowAvatar}">
+            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                <Panel VerticalAlignment="Bottom">
+                    <Button Command="{Binding OpenSenderProfileCommand}"
+                            IsVisible="{Binding HasSenderProfileAction}"
+                            Padding="0"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            Background="Transparent">
+                        <AutomationProperties.Name>
+                            <MultiBinding StringFormat="{}{0}: {1}">
+                                <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.QuickActionViewProfileLabel" />
+                                <Binding Path="SenderName" />
+                            </MultiBinding>
+                        </AutomationProperties.Name>
+                        <parts:SenderAvatarView />
+                    </Button>
+                    <!-- Nothing to open: the same picture, with no tab stop, no pointer and no button. The margin stands
+                         where the button has its border, so both lie in the same place. -->
+                    <parts:SenderAvatarView IsVisible="{Binding !HasSenderProfileAction}"
+                                            HorizontalAlignment="Left"
+                                            Margin="1"
+                                            IsHitTestVisible="False"
+                                            AutomationProperties.Name="{Binding SenderName}" />
+                </Panel>
+            </DataTemplate>
+        </controls:LazyPart>
 
         <Border Grid.Column="0"
                 Width="34"
@@ -76,7 +78,11 @@
                             </Grid>
 
                             <!-- Inline Quote-Reply Snippet -->
-                            <controls:QuoteReplyCardControl IsVisible="{Binding HasQuoteReply}" />
+                            <controls:LazyPart IsShown="{Binding HasQuoteReply}">
+                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                    <controls:QuoteReplyCardControl />
+                                </DataTemplate>
+                            </controls:LazyPart>
 
                             <controls:RichMessageTextControl Spans="{Binding BodySpans}"
                                                              IsCopyBlocked="{Binding IsSharingBlocked}"
@@ -84,30 +90,44 @@
                                                              IsVisible="{Binding HasVisibleBodyText}" />
 
                             <!-- The poll the message asks; the body above is its question. -->
-                            <ContentControl Content="{Binding Poll}" IsVisible="{Binding HasPoll}" HorizontalAlignment="Stretch">
-                                <ContentControl.ContentTemplate>
-                                    <DataTemplate DataType="timeline:PollCardViewModel">
-                                        <parts:PollCardView />
-                                    </DataTemplate>
-                                </ContentControl.ContentTemplate>
-                            </ContentControl>
+                            <controls:LazyPart IsShown="{Binding HasPoll}">
+                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                    <ContentControl Content="{Binding Poll}" HorizontalAlignment="Stretch">
+                                        <ContentControl.ContentTemplate>
+                                            <DataTemplate DataType="timeline:PollCardViewModel">
+                                                <parts:PollCardView />
+                                            </DataTemplate>
+                                        </ContentControl.ContentTemplate>
+                                    </ContentControl>
+                                </DataTemplate>
+                            </controls:LazyPart>
 
                             <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
-                            <controls:AttachmentPreviewControl IsVisible="{Binding HasAttachment}" />
+                            <controls:LazyPart IsShown="{Binding HasAttachment}">
+                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                    <controls:AttachmentPreviewControl />
+                                </DataTemplate>
+                            </controls:LazyPart>
 
-                            <TextBlock Text="{Binding RecalledText}"
-                                       IsVisible="{Binding IsRecalled}"
-                                       FontStyle="Italic"
-                                       Classes="italic-line"
-                                       FontSize="13.5"
-                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                            <controls:LazyPart IsShown="{Binding IsRecalled}">
+                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                    <TextBlock Text="{Binding RecalledText}"
+                                               FontStyle="Italic"
+                                               Classes="italic-line"
+                                               FontSize="13.5"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </DataTemplate>
+                            </controls:LazyPart>
 
-                            <TextBlock Text="{Binding PlaceholderText}"
-                                       IsVisible="{Binding IsPlaceholderBody}"
-                                       FontStyle="Italic"
-                                       Classes="italic-line"
-                                       FontSize="13.5"
-                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                            <controls:LazyPart IsShown="{Binding IsPlaceholderBody}">
+                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                    <TextBlock Text="{Binding PlaceholderText}"
+                                               FontStyle="Italic"
+                                               Classes="italic-line"
+                                               FontSize="13.5"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </DataTemplate>
+                            </controls:LazyPart>
 
                             <!-- Metadata Row -->
                             <StackPanel Classes="msg-meta"
@@ -115,20 +135,29 @@
                                         Orientation="Horizontal"
                                         Spacing="5"
                                         IsVisible="{Binding ShowTimestamp}">
-                                <PathIcon Data="{DynamicResource Nx.Icon.Pin}"
-                                          IsVisible="{Binding IsPinned}"
-                                          Width="10"
-                                          Height="10"
-                                          Foreground="{DynamicResource Nx.Link}" />
-                                <PathIcon Data="{DynamicResource Nx.Icon.Star}"
-                                          IsVisible="{Binding IsStarred}"
-                                          Width="10"
-                                          Height="10"
-                                          Foreground="{DynamicResource Nx.Warning}" />
-                                <TextBlock Text="{Binding EditedText}"
-                                           IsVisible="{Binding IsEdited}"
-                                           FontSize="10.5"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                <controls:LazyPart IsShown="{Binding IsPinned}">
+                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Pin}"
+                                                  Width="10"
+                                                  Height="10"
+                                                  Foreground="{DynamicResource Nx.Link}" />
+                                    </DataTemplate>
+                                </controls:LazyPart>
+                                <controls:LazyPart IsShown="{Binding IsStarred}">
+                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Star}"
+                                                  Width="10"
+                                                  Height="10"
+                                                  Foreground="{DynamicResource Nx.Warning}" />
+                                    </DataTemplate>
+                                </controls:LazyPart>
+                                <controls:LazyPart IsShown="{Binding IsEdited}">
+                                    <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                        <TextBlock Text="{Binding EditedText}"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </DataTemplate>
+                                </controls:LazyPart>
                                 <TextBlock Text="{Binding TimestampText}"
                                            FontSize="10.5"
                                            Foreground="{DynamicResource Nx.TextMuted}" />
@@ -137,23 +166,50 @@
                     </Border>
 
                     <!-- Hover Quick-Like Badge -->
-                    <parts:QuickReactButton />
+                    <controls:PointerPart x:Name="QuickReactSlot"
+                                          IsShown="{Binding ShowQuickReact}"
+                                          ButtonSize="24"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Bottom"
+                                          Margin="0,0,6,-9">
+                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <parts:QuickReactButton Margin="0" />
+                        </DataTemplate>
+                    </controls:PointerPart>
 
                     <!-- Zalo reaction picker (six reactions) -->
-                    <controls:ReactionPickerControl HorizontalAlignment="Right"
-                                                     VerticalAlignment="Bottom"
-                                                     Margin="0,0,6,-9" />
+                    <controls:PointerPart x:Name="PickerSlot"
+                                          IsShown="{Binding HasReactionPicker}"
+                                          ButtonSize="24"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Bottom"
+                                          Margin="0,0,6,-9">
+                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <controls:ReactionPickerControl />
+                        </DataTemplate>
+                    </controls:PointerPart>
                 </Grid>
 
                 <!-- Hover Floating Actions (Quote, Forward, More) -->
                 <Border Grid.Column="1" Classes="msg-actions-slot" VerticalAlignment="Bottom">
-                    <parts:MessageActionsBar x:Name="ActionsBar"
-                                             Margin="8,0,0,4" />
+                    <controls:PointerPart x:Name="ActionsSlot"
+                                          IsShown="{Binding HasMessageActions}"
+                                          Buttons="{Binding ActionButtonCount}"
+                                          ButtonSize="28"
+                                          Gap="4"
+                                          Margin="8,0,0,4">
+                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <parts:MessageActionsBar />
+                        </DataTemplate>
+                    </controls:PointerPart>
                 </Border>
             </Grid>
 
-            <controls:ReactionBarControl IsVisible="{Binding HasReactions}"
-                                         Margin="2,2,0,0" />
+            <controls:LazyPart IsShown="{Binding HasReactions}">
+                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                    <controls:ReactionBarControl Margin="2,2,0,0" />
+                </DataTemplate>
+            </controls:LazyPart>
         </StackPanel>
     </Grid>
 </Border>

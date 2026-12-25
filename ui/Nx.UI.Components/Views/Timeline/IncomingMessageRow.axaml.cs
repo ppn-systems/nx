@@ -2,7 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace Nx.UI.Components.Views.Timeline;
 
@@ -13,9 +16,37 @@ public sealed partial class IncomingMessageRow : Border
     public IncomingMessageRow()
     {
         this.InitializeComponent();
-        BubbleHold.Attach(Bubble, ActionsBar);
+        BubbleHold.Attach(Bubble, ActionsSlot);
     }
 
     /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(Border);
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        base.OnPropertyChanged(change);
+        if (change.Property == IsPointerOverProperty && this.IsPointerOver)
+        {
+            this.ReachPointerParts();
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        this.ReachPointerParts();
+    }
+
+    /// <inheritdoc />
+    protected override AutomationPeer OnCreateAutomationPeer() => new MessageRowAutomationPeer(this, this.ReachPointerParts);
+
+    private void ReachPointerParts()
+    {
+        _ = QuickReactSlot.Reach();
+        _ = PickerSlot.Reach();
+        _ = ActionsSlot.Reach();
+    }
 }

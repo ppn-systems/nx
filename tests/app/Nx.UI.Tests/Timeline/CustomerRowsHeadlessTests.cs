@@ -433,6 +433,7 @@ public sealed class CustomerRowsHeadlessTests
 
         await scene.RunAsync(host =>
         {
+            RowPointer.OverEveryRow(host.Window, host.View);
             Button forward = host.View.GetVisualDescendants().OfType<Button>().First(static b => b.Name == "ShareMessageButton");
             Assert.Equal(offered, forward.IsVisible);
             return Task.CompletedTask;
