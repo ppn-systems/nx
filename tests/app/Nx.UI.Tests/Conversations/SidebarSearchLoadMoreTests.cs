@@ -126,6 +126,67 @@ public sealed class SidebarSearchLoadMoreTests
     }
 
     [SingleThreadFact]
+    public async Task LoadMore_PressedAgainWhileThePageIsUnderWay_AsksOnce()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        TaskCompletionSource<MessageSearchPage> page = new();
+        scene.Answers(Task.FromResult(new MessageSearchPage(OpStatus.Ok, scene.Page(100, Size))), page.Task);
+        await scene.SearchAsync("older").ConfigureAwait(true);
+
+        scene.Search.LoadMoreCommand.Execute(null);
+        scene.Server.Time.Advance(TimeSpan.Zero);
+        scene.Search.LoadMoreCommand.Execute(null);
+        scene.Server.Time.Advance(TimeSpan.Zero);
+        page.SetResult(new MessageSearchPage(OpStatus.Ok, scene.Page(40, 2)));
+        await scene.Search.Settled.ConfigureAwait(true);
+
+        Assert.Equal(2, scene.Asked.Count);
+        Assert.Equal(Size + 2, scene.Search.Results.Count);
+    }
+
+    [SingleThreadFact]
+    public async Task FullPageOfWhichAllLeftBeforeItArrived_DoesNotSayNothingWasFound()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        TaskCompletionSource<MessageSearchPage> page = new();
+        scene.Answers(page.Task);
+        ChatMessageItem[] first = scene.Page(100, Size);
+        RoomInChatSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
+        inRoom.Query = "older";
+        Task searching = inRoom.ExecuteCommand.ExecuteAsync(null);
+
+        ((IRoomHistoryWorkspaceSession)scene.Server.Session).HistoryRemoved +=
+            Raise.Event<Action<RoomHistoryRemoval>>(new RoomHistoryRemoval(HistoryServerDouble.Room, first[0].RoomSeq, []));
+        page.SetResult(new MessageSearchPage(OpStatus.Ok, first));
+        await searching.ConfigureAwait(true);
+
+        Assert.Empty(inRoom.Results);
+        Assert.True(inRoom.CanLoadMore);
+        Assert.False(inRoom.HasNoResults);
+    }
+
+    // The view reads the hint when it is told to: the last telling must carry the last answer.
+    [SingleThreadFact]
+    public async Task InRoomSearch_AsksTooShort_AfterAFullPage_TellsTheViewTheHintIsBack()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        scene.Answers(new MessageSearchPage(OpStatus.Ok, scene.Page(100, Size)));
+        RoomInChatSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
+        inRoom.Query = "older";
+        await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+        inRoom.Query = "a";
+        bool told = false;
+        inRoom.PropertyChanged += (_, e) => told = e.PropertyName == nameof(RoomInChatSearchViewModel.ShowHint) ? inRoom.ShowHint : told;
+
+        await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.True(told);
+    }
+
+    [SingleThreadFact]
     public async Task EveryShownHitLeaves_WhileMoreCanBeAskedFor_NeitherSearchSaysNothingWasFound()
     {
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);

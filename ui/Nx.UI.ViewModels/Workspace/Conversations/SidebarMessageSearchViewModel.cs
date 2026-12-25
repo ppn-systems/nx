@@ -222,7 +222,6 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
                     this.Results.Clear();
                 }
 
-                this.HasNoResults = false;
                 this.HasFailed = true;
                 return;
             }
@@ -312,7 +311,6 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         this.HasNoResults = false;
         this.HasFailed = false;
         this.IsNotSearched = false;
-        this.CanLoadMore = false;
         this.Notice = string.Empty;
         this.Settled = Task.CompletedTask;
     }

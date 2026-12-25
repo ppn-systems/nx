@@ -84,6 +84,47 @@ public sealed class SearchRemovalWiringTests
         Assert.Equal([scene.Id(Old), scene.Id(Shown)], scene.SidebarHits);
     }
 
+    // The first load of the room is its newest page, which need not have the recalled message.
+    [SingleThreadFact]
+    public async Task Recall_AmongTheCatchUpChangesOfARoomOpenedLater_LeavesTheSidebarSearch()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await scene.SearchBothAsync().ConfigureAwait(true);
+        _ = scene.Server.Session.SyncedChanges(HistoryServerDouble.OtherRoom).Returns([Recall(scene.Elsewhere)]);
+        _ = scene.Server.Session.LoadMessagesAsync(HistoryServerDouble.OtherRoom, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([HistoryServerDouble.Message(HistoryServerDouble.OtherRoom, 9)]));
+
+        await scene.Vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
+
+        Assert.Equal([scene.Id(Old), scene.Id(Shown)], scene.SidebarHits);
+    }
+
+    [SingleThreadFact]
+    public async Task LastHitLeaving_WhileASearchIsUnderWay_DoesNotSayNothingWasFound()
+    {
+        Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await scene.SearchBothAsync().ConfigureAwait(true);
+        TaskCompletionSource<MessageSearchPage> page = new();
+        _ = scene.Server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(page.Task);
+        scene.Sidebar.SetQuery("newer");
+        scene.InRoom.Query = "newer";
+        Task searching = scene.InRoom.ExecuteCommand.ExecuteAsync(null);
+
+        scene.Push(Recall(scene.Server.All[Old]));
+        scene.Push(Recall(scene.Server.All[Shown]));
+        scene.Push(Recall(scene.Elsewhere));
+
+        Assert.Empty(scene.SidebarHits);
+        Assert.False(scene.Sidebar.HasNoResults);
+        Assert.Empty(scene.InRoomHits);
+        Assert.False(scene.InRoom.HasNoResults);
+        page.SetResult(new MessageSearchPage(OpStatus.Ok, []));
+        await searching.ConfigureAwait(true);
+    }
+
     [SingleThreadFact]
     public async Task HiddenForMe_Here_LeavesBothSearches()
     {

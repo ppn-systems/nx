@@ -63,7 +63,7 @@ public sealed class RoomInChatSearchViewModelTests
                     this.Jumped.Add((this.Context.ActiveRoomId, id, 0));
                     return this.HighlightResult;
                 },
-                (_, _) => Task.FromResult(OpStatus.Ok));
+                (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
             this.Vm = new RoomInChatSearchViewModel(this.Session, new LocalizationService(), new FakeTimeProvider(s_now), this.Context, jump, () => []);
         }
     }

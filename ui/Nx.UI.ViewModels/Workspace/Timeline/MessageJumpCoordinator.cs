@@ -19,18 +19,22 @@ public sealed class MessageJumpCoordinator
     private readonly IActiveRoomContext _room;
     private readonly Func<Guid, Task> _selectRoom;
     private readonly Func<Guid, bool> _tryHighlight;
-    private readonly Func<Guid, long, Task<OpStatus>> _loadWindow;
+    private readonly Func<Guid, long, Guid, Task<(OpStatus Status, bool Gone)>> _loadWindow;
+
+    // The room a jump asked for last, and the load it waits for.
+    private Guid _openingRoom;
+    private Task _opening = Task.CompletedTask;
 
     /// <summary>Creates the coordinator over host-supplied delegates.</summary>
     /// <param name="room">Active-room context used to decide whether a room switch is needed.</param>
     /// <param name="selectRoom">Makes a room the active one and loads its timeline.</param>
     /// <param name="tryHighlight">Highlights and scrolls to a message already present in the active timeline; false when absent.</param>
-    /// <param name="loadWindow">Loads the messages around a room sequence into the active timeline; returns the server's status.</param>
+    /// <param name="loadWindow">Loads the messages around a room sequence into the active timeline; returns the server's status, and whether the answer is without the message.</param>
     public MessageJumpCoordinator(
         IActiveRoomContext room,
         Func<Guid, Task> selectRoom,
         Func<Guid, bool> tryHighlight,
-        Func<Guid, long, Task<OpStatus>> loadWindow)
+        Func<Guid, long, Guid, Task<(OpStatus Status, bool Gone)>> loadWindow)
     {
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(selectRoom);
@@ -67,12 +71,24 @@ public sealed class MessageJumpCoordinator
                 {
                     try
                     {
-                        if (roomId != Guid.Empty && roomId != _room.ActiveRoomId)
+                        Guid before = _room.ActiveRoomId;
+                        bool opened = false;
+                        if (roomId != Guid.Empty && roomId != before)
                         {
-                            await _selectRoom(roomId).ConfigureAwait(true);
+                            _openingRoom = roomId;
+                            _opening = _selectRoom(roomId);
+                            // A room is shown at once and loads after; one that cannot be opened leaves the old one.
+                            opened = _room.ActiveRoomId == roomId;
+                            await _opening.ConfigureAwait(true);
+                        }
+                        else if (roomId == _openingRoom && !_opening.IsCompleted)
+                        {
+                            // A second click while the room still loads arrives when that load does.
+                            await _opening.ConfigureAwait(true);
                         }
 
-                        if (Overtaken())
+                        // Also when the member went to another room meanwhile.
+                        if (Overtaken() || (opened && _room.ActiveRoomId != roomId))
                         {
                             return OpStatus.Ok;
                         }
@@ -90,20 +106,25 @@ public sealed class MessageJumpCoordinator
                         }
 
                         stays = this.WatchJump?.Invoke();
-                        OpStatus status = await _loadWindow(targetRoom, roomSeq).ConfigureAwait(true);
+                        (OpStatus status, bool missing) = await _loadWindow(targetRoom, roomSeq, messageId).ConfigureAwait(true);
                         if (Overtaken())
                         {
                             return OpStatus.Ok;
                         }
 
+                        gone = missing;
+                        if (gone)
+                        {
+                            return OpStatus.NotFound;
+                        }
+
+                        // The answer has the message, but a room that still loads cannot show it: nothing to say.
                         if (status == OpStatus.Ok && _tryHighlight(messageId))
                         {
                             this.Shown?.Invoke();
-                            return OpStatus.Ok;
                         }
 
-                        gone = status is OpStatus.Ok or OpStatus.NotFound;
-                        return gone ? OpStatus.NotFound : status;
+                        return status;
                     }
                     catch (Exception ex) when (SaveCall.IsFailure(ex) && Overtaken())
                     {

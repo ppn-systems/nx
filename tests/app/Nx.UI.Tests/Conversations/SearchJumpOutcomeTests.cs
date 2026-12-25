@@ -2,12 +2,16 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
@@ -15,6 +19,7 @@ using Nx.UI.Tests.Timeline;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Conversations;
@@ -128,6 +133,120 @@ public sealed class SearchJumpOutcomeTests
         Assert.Equal(asked, server.Asked.Count);
         Assert.Equal(s_loc.OmnichannelErrorNoPermission, search.Notice);
     }
+
+    [SingleThreadTheory]
+    [InlineData(7, 7)]
+    [InlineData(7, 8)]
+    public async Task Jump_WhileTheRoomOfAnEarlierClickStillLoads_ArrivesAtTheLastOne(int first, int second)
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> opening = SlowOtherRoom(server);
+        SidebarMessageSearchViewModel search = await SearchElsewhereAsync(server, vm).ConfigureAwait(true);
+        List<Guid> scrolled = [];
+        TaskCompletionSource shown = new();
+        vm.MessageTimeline.ScrollToEntryRequested += entry =>
+        {
+            Guid id = ((MessageEntryViewModel)entry).MessageId;
+            scrolled.Add(id);
+            if (id == Elsewhere(second).MessageId)
+            {
+                _ = shown.TrySetResult();
+            }
+        };
+        int asked = server.Asked.Count;
+
+        Click(search, first);
+        Click(search, second);
+        opening.SetResult([Elsewhere(7), Elsewhere(8)]);
+
+        await shown.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal([Elsewhere(second).MessageId], scrolled);
+        Assert.Equal(asked, server.Asked.Count);
+        Assert.Equal(string.Empty, search.Notice);
+    }
+
+    [SingleThreadFact]
+    public async Task Jump_WhoseRoomWasLeftWhileItOpened_SaysNothing()
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> opening = SlowOtherRoom(server);
+        SidebarMessageSearchViewModel search = await SearchElsewhereAsync(server, vm).ConfigureAwait(true);
+        int asked = server.Asked.Count;
+
+        Click(search, 7);
+        await vm.SelectRoomAsync(HistoryServerDouble.Room).ConfigureAwait(true);
+        opening.SetResult([Elsewhere(7)]);
+
+        Assert.Equal(string.Empty, search.Notice);
+        Assert.Equal(asked, server.Asked.Count);
+    }
+
+    [SingleThreadTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Jump_WhoseRoomIsLeftBeforeTheAnswer_SaysNothing(bool sidebar)
+    {
+        HistoryServerDouble server = new();
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        Search search = await Search.RunAsync(server, vm, sidebar).ConfigureAwait(true);
+        TaskCompletionSource<RoomHistoryPage> page = new();
+        server.Next.Enqueue(page.Task);
+
+        search.Jump(Old);
+        await vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
+        page.SetResult(new RoomHistoryPage(OpStatus.Fault, false, []));
+
+        Assert.Equal(string.Empty, sidebar ? vm.ConversationList.MessageSearch.Notice : vm.MessageTimeline.InChatSearch.Notice);
+    }
+
+    [SingleThreadTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Jump_ToAMessageTakenAwayWhileItWasAskedFor_SaysItIsGone(bool sidebar)
+    {
+        HistoryServerDouble server = new(ConversationKind.PublicChannel);
+        WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        Search search = await Search.RunAsync(server, vm, sidebar).ConfigureAwait(true);
+        TaskCompletionSource<RoomHistoryPage> page = new();
+        server.Next.Enqueue(page.Task);
+
+        search.Jump(Old);
+        ((IRoomHistoryWorkspaceSession)server.Session).HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(
+            new RoomHistoryRemoval(HistoryServerDouble.Room, 0, [server.All[Old].MessageId]));
+        page.SetResult(new RoomHistoryPage(OpStatus.Ok, false, [server.All[Old]]));
+
+        Assert.Equal(s_loc.SearchMessageUnavailable, search.Notice);
+    }
+
+    private static ChatMessageItem Elsewhere(int index) => HistoryServerDouble.Message(HistoryServerDouble.OtherRoom, index);
+
+    private static TaskCompletionSource<IReadOnlyList<ChatMessageItem>> SlowOtherRoom(HistoryServerDouble server)
+    {
+        TaskCompletionSource<IReadOnlyList<ChatMessageItem>> opening = new();
+        _ = server.Session.LoadMessagesAsync(HistoryServerDouble.OtherRoom, Arg.Any<CancellationToken>()).Returns(opening.Task);
+        return opening;
+    }
+
+    private static async Task<SidebarMessageSearchViewModel> SearchElsewhereAsync(HistoryServerDouble server, WorkspaceViewModel vm)
+    {
+        _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [Elsewhere(7), Elsewhere(8)])));
+        SidebarMessageSearchViewModel search = vm.ConversationList.MessageSearch;
+        search.SetQuery("older");
+        server.Time.Advance(SidebarMessageSearchViewModel.Debounce);
+        await search.Settled.ConfigureAwait(true);
+        return search;
+    }
+
+    private static void Click(SidebarMessageSearchViewModel search, int index)
+        => search.Results.Single(h => h.MessageId == Elsewhere(index).MessageId).JumpCommand.Execute(null);
 
     private static Task<RoomHistoryPage> Answer(Failure failure) => failure switch
     {

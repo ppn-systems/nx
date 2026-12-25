@@ -46,27 +46,33 @@ internal sealed class TimelineRowIntake(
     private const int WindowSize = 40;
 
     /// <summary>
-    /// Takes in the messages around a room sequence and returns the server's status. An answer for a room that is no
-    /// longer open, or after a newer jump started, changes nothing.
+    /// Takes in the messages around a room sequence and returns the server's status, with <c>Gone</c> when the answer
+    /// does not have <paramref name="messageId"/> or it was taken away since. An answer for a room that is no longer
+    /// open, or after a newer jump started, changes nothing.
     /// </summary>
-    internal async Task<OpStatus> LoadMessageWindowAsync(Guid roomId, long roomSeq)
+    internal async Task<(OpStatus Status, bool Gone)> LoadMessageWindowAsync(Guid roomId, long roomSeq, Guid messageId)
     {
         // An overseen room keeps its own audited read and asks for nothing more.
         if (cache.FindRoom(roomId) is { IsOverseeReadOnly: true })
         {
-            return OpStatus.Forbidden;
+            return (OpStatus.Forbidden, false);
         }
 
         Func<bool> stays = watchJump();
         using RoomLoad load = cache.BeginLoad(roomId);
         long before = roomSeq + WindowLookahead;
         RoomHistoryPage page = await session.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
-        if (page.Status == OpStatus.Ok && stays())
+        if (page.Status != OpStatus.Ok)
+        {
+            return (page.Status, page.Status == OpStatus.NotFound);
+        }
+
+        if (stays())
         {
             _ = this.TakeWindow(load, page, before);
         }
 
-        return page.Status;
+        return (page.Status, !load.Filter(page.Messages).Any(m => m.MessageId == messageId));
     }
 
     /// <summary>

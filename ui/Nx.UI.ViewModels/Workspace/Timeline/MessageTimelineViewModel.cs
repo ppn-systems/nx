@@ -125,7 +125,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
             onBulkDownloadSaved: _attachments.TellSaved);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
-        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq))
+        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq, messageId) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq, messageId))
         {
             BeginJump = this.BeginJump,
             WatchJump = this.WatchJump,
@@ -517,7 +517,12 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _forwarder.Refresh();
     }
 
-    internal void PhotoViewerPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page) => _photoViewer.PageLoaded(roomId, page);
+    // The first load of a room after it was opened. A recall the catch-up brought need not be among its newest rows.
+    internal void RoomPageLoaded(Guid roomId, IReadOnlyList<ChatMessageItem> page)
+    {
+        _photoViewer.PageLoaded(roomId, page);
+        this.RemoveRecalledFromSearches(roomId, _session.SyncedChanges(roomId) ?? []);
+    }
 
     internal void WithdrawPhotos(Guid roomId) => _photoViewer.WithdrawAll(roomId);
 

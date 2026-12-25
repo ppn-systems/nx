@@ -367,7 +367,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
                     RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
                     this.OnJump)
                 {
-                    CreatedAtUtc = hit.CreatedAtUtc,
                     ExpiresAtUtc = hit.ExpiresAtUtc,
                 });
             }
