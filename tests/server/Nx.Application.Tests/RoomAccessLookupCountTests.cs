@@ -267,6 +267,9 @@ public sealed class RoomAccessLookupCountTests
         public Task<RoomWithMembership?> GetRoomWithMembershipAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
             => _inner.GetRoomWithMembershipAsync(organizationId, roomId, memberId, ct);
 
+        public Task<bool> IsFileClearedForMemberAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, StorageObjectId objectId, CancellationToken ct = default)
+            => _inner.IsFileClearedForMemberAsync(organizationId, roomId, memberId, objectId, ct);
+
         public Task<RoomActorRead> GetRoomActorAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
         {
             this.GetRoomActorCalls++;
@@ -276,6 +279,9 @@ public sealed class RoomAccessLookupCountTests
 
         public Task<RoomMemberRecord?> GetLiveRoomMemberAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
             => _inner.GetLiveRoomMemberAsync(organizationId, roomId, memberId, ct);
+
+        public Task<(RoomMemberRecord? Member, bool FileCleared)> GetLiveRoomMemberForFileAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, StorageObjectId objectId, CancellationToken ct = default)
+            => _inner.GetLiveRoomMemberForFileAsync(organizationId, roomId, memberId, objectId, ct);
 
         public Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct = default)
             => _inner.ListRoomMembersAsync(organizationId, roomId, ct);

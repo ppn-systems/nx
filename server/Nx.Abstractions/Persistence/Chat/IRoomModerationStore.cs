@@ -7,10 +7,17 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.Chat;
+
+/// <summary>What clearing a room's history for everyone did.</summary>
+/// <param name="Status">The result of the rule under the lock.</param>
+/// <param name="Members">Every member of the room, when something changed.</param>
+/// <param name="Event">The committed system message; <see langword="null"/> when nothing changed.</param>
+public sealed record ClearedForEveryone(OpStatus Status, IReadOnlyList<MemberId> Members, MessageRecord? Event);
 
 /// <summary>
 /// Segregated persistence port for room member roster, member roles, room profile, room management policies, and room deletion.
@@ -69,10 +76,29 @@ public interface IRoomModerationStore
         bool isBlocked,
         CancellationToken ct = default);
 
-    /// <summary>Archives/deletes a room and returns the former member IDs for fan-out notification.</summary>
+    /// <summary>
+    /// Archives/deletes a room, writes the audit row of <paramref name="actorId"/> in the same transaction, and returns the former
+    /// member IDs for fan-out notification.
+    /// </summary>
     Task<IReadOnlyList<MemberId>> DeleteRoomAsync(
         OrganizationId organizationId,
         RoomId roomId,
+        MemberId actorId,
         DateTimeOffset archivedAtUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Clears the history of a room for every member up to <paramref name="upToRoomSeq"/> in one transaction: the history floor and
+    /// every member's cleared position rise and never fall, mention counts are recomputed, and a system message and the audit row
+    /// are written. The rule of who may do it is evaluated again under the room's row lock. A call that changes nothing writes
+    /// nothing and has no <see cref="ClearedForEveryone.Event"/>.
+    /// </summary>
+    Task<ClearedForEveryone> ClearHistoryForEveryoneAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId actorId,
+        OrganizationRole actorRole,
+        long upToRoomSeq,
+        DateTimeOffset nowUtc,
         CancellationToken ct = default);
 }

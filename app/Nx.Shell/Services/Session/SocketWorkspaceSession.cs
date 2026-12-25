@@ -84,7 +84,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store);
         _store.IsTaken = _channelRoomStore.IsTaken;
-        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket.ChannelMessages, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket.Messages, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
@@ -110,6 +110,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
         _subscriptions.Add(_socket.Messages.SubscribeRoomTimeline(this.OnTimelinePush));
         _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
+        _store.RoomRowWritten = roomId => _roomSync.KeepRoomRow(roomId, null);
         _hiddenHistory = new HiddenHistoryPushService(socket.Rooms, _roomSync, _store, _loc, _time, () => this.Account.MemberId);
         _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanges(new RoomCacheEviction(_store, push =>
         {
@@ -523,7 +524,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         }
 
         this.MessageReceived?.Invoke(this.WithMemberName(message));
-        if (!message.IsSystem)
+        if (!message.IsSystem || message.IsHistoryCleared)
         {
             _memberDirectory.Want(message.SenderId);
         }

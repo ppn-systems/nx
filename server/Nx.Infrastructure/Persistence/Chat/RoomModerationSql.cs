@@ -72,6 +72,36 @@ internal static class RoomModerationSql
         RETURNING {RoomColumns};
         """;
 
+    // Clearing a history for everybody, after RoomAdministrationSql.LockRoom. $3 is the position; neither value ever falls.
+    internal const string LockEveryMember = """
+        SELECT member_id
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2
+        ORDER BY member_id
+        FOR UPDATE;
+        """;
+
+    // cleared_for_all_seq is what the purge may erase. The floor may already be higher, from a member added since.
+    internal const string RecordClearForEveryone = """
+        UPDATE room
+        SET history_floor_seq = GREATEST(history_floor_seq, $3),
+            cleared_for_all_seq = $3
+        WHERE organization_id = $1 AND id = $2 AND cleared_for_all_seq < $3;
+        """;
+
+    // A member who is already at or above the position is not touched: their count is right as it is.
+    internal const string ClearEveryMember = $"""
+        UPDATE room_member rm
+        SET cleared_before_seq = $3,
+            mention_count = (
+                SELECT count(*)::integer
+                {MentionCountSqlColumns.CountedMentions}
+                  AND mm.seq > $3
+            )
+        FROM (SELECT now() AS at) AS clock
+        WHERE rm.organization_id = $1 AND rm.room_id = $2 AND rm.cleared_before_seq < $3;
+        """;
+
     internal const string ArchiveRoom = """
         UPDATE room
         SET archived_at = $3, meta_ver = meta_ver + 1

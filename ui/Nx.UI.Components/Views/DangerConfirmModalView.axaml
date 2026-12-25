@@ -25,6 +25,14 @@
                 </Border>
                 <ScrollViewer x:Name="DangerBody" Grid.Row="1">
                     <StackPanel Margin="16" Spacing="12">
+                        <StackPanel x:Name="DangerScope" IsVisible="{Binding OffersEveryone}" IsEnabled="{Binding !IsBusy}" Spacing="4">
+                            <RadioButton x:Name="DangerOnlyMe" GroupName="DangerScope" IsChecked="{Binding OnlyForMe, Mode=TwoWay}">
+                                <TextBlock Text="{Binding L.DangerClearOnlyMe}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </RadioButton>
+                            <RadioButton x:Name="DangerEveryone" GroupName="DangerScope" IsChecked="{Binding ForEveryone, Mode=TwoWay}">
+                                <TextBlock Text="{Binding EveryoneChoiceText}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </RadioButton>
+                        </StackPanel>
                         <TextBlock x:Name="DangerMessage" Text="{Binding Message}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock x:Name="DangerWarning" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
                         <CheckBox x:Name="DangerAcknowledge"

@@ -136,7 +136,7 @@ public sealed class HideMessageForMeTests
         await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, ok, 1), 1, 0), new StoredMessage(Message(room, denied, 2), 2, 0)]).ConfigureAwait(true);
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        RoomManagementSessionService service = new(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store);
+        RoomManagementSessionService service = new(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store, static (_, _) => { });
 
         Assert.Equal(OpStatus.NotFound, await service.HideMessageForMeAsync(room, denied).ConfigureAwait(true));
         Assert.Equal(2, (await store.LoadMessagesAsync(room, 50).ConfigureAwait(true)).Count);
@@ -155,7 +155,7 @@ public sealed class HideMessageForMeTests
         _ = channels.Restore(new ConversationRoomItem { RoomId = room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "Zalo" });
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        RoomManagementSessionService service = new(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), channels, store);
+        RoomManagementSessionService service = new(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), channels, store, static (_, _) => { });
 
         Assert.Equal(OpStatus.Ok, await service.HideMessageForMeAsync(room, Guid.NewGuid()).ConfigureAwait(true));
 

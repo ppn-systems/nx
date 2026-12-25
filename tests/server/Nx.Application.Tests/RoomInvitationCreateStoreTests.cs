@@ -149,7 +149,7 @@ public sealed class PostgresRoomInvitationCreateStoreTests : RoomInvitationCreat
         MemberId owner = members[0];
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, owner, [owner]).ConfigureAwait(false);
         RoomId archived = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, owner, [owner]).ConfigureAwait(false);
-        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, _db.Now).ConfigureAwait(false);
+        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, default, _db.Now).ConfigureAwait(false);
         RoomId otherRoom = await _db.CreateChannelAsync(other, RoomKind.PrivateChannel, others[0], [others[0]]).ConfigureAwait(false);
         return new Scenario(new PostgresRoomInvitationStore(_db.Runtime), organization, room, archived, owner, members[1], other, otherRoom);
     }

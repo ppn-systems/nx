@@ -34,6 +34,17 @@ public interface IRoomStore
         MemberId memberId,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// <see cref="GetLiveRoomMemberAsync"/> for a read of a file of the room, in the same single read: <c>FileCleared</c> is true
+    /// when messages hold <paramref name="objectId"/> and the member cleared every one of them. A file no message holds is not.
+    /// </summary>
+    Task<(RoomMemberRecord? Member, bool FileCleared)> GetLiveRoomMemberForFileAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        StorageObjectId objectId,
+        CancellationToken ct = default);
+
     /// <summary>Lists all members of <paramref name="roomId"/> inside <paramref name="organizationId"/>.</summary>
     Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
         OrganizationId organizationId,

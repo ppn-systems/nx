@@ -14,6 +14,13 @@ internal static class RoomAccessSql
         LEFT JOIN (SELECT {RoomMemberColumns} FROM room_member WHERE organization_id = $1 AND room_id = $2 AND member_id = $3) m ON true;
         """;
 
+    // FileClearedSqlColumns.FileCleared alone, for a caller that has read the membership already; no row for a non-member.
+    internal const string IsFileClearedForMember = $"""
+        SELECT {FileClearedSqlColumns.FileCleared}
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3;
+        """;
+
     // Caller, room, membership and the receipts setting in one statement: no row means the caller does not exist.
     internal const string GetRoomActor = $"""
         SELECT a.status, a.display_name, o.chat_receipts_enabled, r.*, m.*

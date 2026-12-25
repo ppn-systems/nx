@@ -70,7 +70,7 @@ public sealed class RoomInvitationLockIntegrationTests : IAsyncLifetime
 
         OpStatus status = await this.SendBehindAsync(
             s,
-            () => _db.Moderation.DeleteRoomAsync(s.Organization, s.Room, _db.Now)).ConfigureAwait(true);
+            () => _db.Moderation.DeleteRoomAsync(s.Organization, s.Room, default, _db.Now)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.Equal(1L, await _db.AdminScalarAsync<long>(

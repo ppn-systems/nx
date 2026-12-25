@@ -253,6 +253,9 @@ public sealed class RoomMarkReadPriorLookupTests
 
         public int Calls { get; private set; }
 
+        public Task<bool> IsFileClearedForMemberAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, StorageObjectId objectId, CancellationToken ct = default)
+            => _inner.IsFileClearedForMemberAsync(organizationId, roomId, memberId, objectId, ct);
+
         public Task<RoomActorRead> GetRoomActorAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, CancellationToken ct = default)
         {
             this.Calls++;

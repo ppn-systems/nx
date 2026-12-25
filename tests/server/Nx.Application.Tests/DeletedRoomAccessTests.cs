@@ -121,6 +121,7 @@ public sealed class DeletedRoomAccessTests
             ["IRoomModerationService.UpdateRoomManagementAsync"] = s => _services.UpdateRoomManagementAsync(owner, s.Room, RoomMemberPermissions.None, false, false, 0),
             ["IRoomModerationService.SetRoomSharingBlockedAsync"] = s => _services.SetRoomSharingBlockedAsync(owner, s.Room, true),
             ["IRoomModerationService.DeleteRoomAsync"] = s => _services.DeleteRoomAsync(owner, s.Room),
+            ["IRoomModerationService.ClearHistoryForEveryoneAsync"] = s => _services.ClearHistoryForEveryoneAsync(owner, s.Room, 1),
             ["IRoomPollService.CreatePollAsync"] = async s => (await _polls.CreatePollAsync(owner, Poll(s.Room)).ConfigureAwait(false)).Status,
             ["IRoomPollService.VoteAsync"] = async s => (await _polls.VoteAsync(owner, s.Room, s.Poll, 1).ConfigureAwait(false)).Status,
             ["IRoomPollService.ClosePollAsync"] = s => _polls.ClosePollAsync(owner, s.Room, s.Poll),

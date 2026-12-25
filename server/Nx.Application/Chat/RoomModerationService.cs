@@ -352,6 +352,52 @@ public sealed class RoomModerationService : IRoomModerationService
     }
 
     /// <inheritdoc />
+    public async Task<OpStatus> ClearHistoryForEveryoneAsync(
+        RequestContext context,
+        RoomId roomId,
+        long upToRoomSeq,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || upToRoomSeq < 0)
+        {
+            return OpStatus.Invalid;
+        }
+
+        RoomAccessCheck access = await this.ResolveActorAsync(context, roomId, ct).ConfigureAwait(false);
+        if (!access.IsOk)
+        {
+            return access.Status;
+        }
+
+        OpStatus allowed = RoomAuthorizer.ResolveClearHistoryForEveryone(context.Role, access.Room!, access.Membership, upToRoomSeq);
+        if (allowed != OpStatus.Ok)
+        {
+            return allowed;
+        }
+
+        ClearedForEveryone cleared = await _moderationStore
+            .ClearHistoryForEveryoneAsync(context.OrganizationId, roomId, context.MemberId, context.Role, upToRoomSeq, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+        if (cleared.Event is not { } message)
+        {
+            return cleared.Status;
+        }
+
+        // The clear has committed: a cancelled request must not stop before every member's devices have heard.
+        await _chatNotifier
+            .PublishRoomMessageCreatedAsync(context.OrganizationId, message, excludeConnectionKey: null, CancellationToken.None)
+            .ConfigureAwait(false);
+        for (int i = 0; i < cleared.Members.Count; i++)
+        {
+            await _chatNotifier
+                .PublishRoomHistoryHiddenAsync(context.OrganizationId, cleared.Members[i], roomId, context.ConnectionKey, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
     public async Task<OpStatus> DeleteRoomAsync(
         RequestContext context,
         RoomId roomId,
@@ -377,7 +423,7 @@ public sealed class RoomModerationService : IRoomModerationService
         }
 
         IReadOnlyList<MemberId> formerMembers = await _moderationStore
-            .DeleteRoomAsync(context.OrganizationId, roomId, _time.GetUtcNow(), ct)
+            .DeleteRoomAsync(context.OrganizationId, roomId, context.MemberId, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
         if (formerMembers.Count == 0)

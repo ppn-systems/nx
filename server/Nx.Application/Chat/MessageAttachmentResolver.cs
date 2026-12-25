@@ -138,6 +138,15 @@ internal sealed class MessageAttachmentResolver
             return Refused(refusedStatus);
         }
 
+        // A file of a message the caller cleared is gone for them; forwarding it would hand them a new copy.
+        if (sourceMembership is { ClearedBeforeSeq: > 0 }
+            && await _roomAccessStore
+                .IsFileClearedForMemberAsync(context.OrganizationId, sourceRoomId, context.MemberId, referenced.Id, ct)
+                .ConfigureAwait(false))
+        {
+            return Refused(OpStatus.NotFound);
+        }
+
         // The clone id is the client message id, so an idempotent retry reuses the same clone row.
         StorageObjectId cloneId = new(command.ClientMessageId);
         _ = await storageStore

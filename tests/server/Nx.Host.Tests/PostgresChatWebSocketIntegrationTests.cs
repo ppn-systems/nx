@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -13,6 +13,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Application.Identity;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -188,6 +190,94 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             {
                 // Ignore temp cleanup races on Windows.
             }
+        }
+    }
+
+    [Fact]
+    public async Task ClearForEveryone_AMemberWithTheRoomOpenIsTold_AndOneWhoWasOfflineLosesItAtTheNextSync()
+    {
+        SocketSession alice = this.CreateClient();
+        SocketSession bobOnline = this.CreateClient();
+        SocketSession bobLater = this.CreateClient();
+        try
+        {
+            await SignInAsync(alice, "sub-pg-alice", "alice@pgchat.vn", "Alice").ConfigureAwait(true);
+            await SignInAsync(bobOnline, "sub-pg-bob", "bob@pgchat.vn", "Bob").ConfigureAwait(true);
+
+            OpenRoomOutcome room = await alice.Rooms
+                .CreateChannelAsync(RoomKind.PrivateChannel, "Lớp 10A", initialMemberIds: [_bobId.Value])
+                .ConfigureAwait(true);
+            Assert.True(room.IsOk);
+            Assert.True((await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "một").ConfigureAwait(true)).IsOk);
+            SendMessageOutcome second = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "hai").ConfigureAwait(true);
+
+            TaskCompletionSource<Guid> hidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable sub = bobOnline.Rooms.SubscribeRoomListChanges(p =>
+            {
+                if (p.ChangeKind == RoomListChangeKind.HistoryHidden)
+                {
+                    _ = hidden.TrySetResult(p.RoomId);
+                }
+            });
+            TaskCompletionSource<string> systemLine = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable timeline = bobOnline.Messages.SubscribeRoomTimeline(p =>
+            {
+                if (p.Message.Kind == MessageKind.System)
+                {
+                    _ = systemLine.TrySetResult(p.Message.Body);
+                }
+            });
+
+            // A plain member may not.
+            Assert.Equal(OpStatus.Forbidden, await bobOnline.Rooms.ClearRoomHistoryForEveryoneAsync(room.RoomId, second.RoomSeq).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await alice.Rooms.ClearRoomHistoryForEveryoneAsync(room.RoomId, second.RoomSeq).ConfigureAwait(true));
+
+            Assert.Equal(room.RoomId, await hidden.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
+            Assert.Equal(RoomSystemEventCodes.HistoryCleared, await systemLine.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
+            SyncRoomOutcome open = await bobOnline.Messages.SyncRoomAsync(room.RoomId, sinceModSeq: long.MaxValue, lowestHeldSeq: 1).ConfigureAwait(true);
+            Assert.Equal(second.RoomSeq, open.ClearedUpToSeq);
+
+            await SignInAsync(bobLater, "sub-pg-bob-2", "bob@pgchat.vn", "Bob").ConfigureAwait(true);
+            SyncRoomOutcome later = await bobLater.Messages.SyncRoomAsync(room.RoomId, sinceModSeq: 0, lowestHeldSeq: 1).ConfigureAwait(true);
+            Assert.Equal(second.RoomSeq, later.ClearedUpToSeq);
+            Assert.Equal([second.RoomSeq + 1], [.. later.Messages.Select(static m => m.RoomSeq)]);
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+            await bobOnline.DisposeAsync().ConfigureAwait(true);
+            await bobLater.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ClearForBoth_InADirectChat_ByEitherPerson_ReachesThePeerWhoWasOffline()
+    {
+        SocketSession alice = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        try
+        {
+            await SignInAsync(alice, "sub-pg-alice", "alice@pgchat.vn", "Alice").ConfigureAwait(true);
+            OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            Assert.True(dm.IsOk);
+            SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "một").ConfigureAwait(true);
+            Assert.True(sent.IsOk);
+
+            Assert.Equal(OpStatus.Ok, await alice.Rooms.ClearRoomHistoryForEveryoneAsync(dm.RoomId, sent.RoomSeq).ConfigureAwait(true));
+
+            // Bob was not connected: the next sync hides what was cleared.
+            await SignInAsync(bob, "sub-pg-bob", "bob@pgchat.vn", "Bob").ConfigureAwait(true);
+            SyncRoomOutcome later = await bob.Messages.SyncRoomAsync(dm.RoomId, sinceModSeq: 0, lowestHeldSeq: 1).ConfigureAwait(true);
+            Assert.Equal(sent.RoomSeq, later.ClearedUpToSeq);
+            Assert.Equal([sent.RoomSeq + 1], [.. later.Messages.Select(static m => m.RoomSeq)]);
+
+            // The other person of the chat may clear too.
+            Assert.Equal(OpStatus.Ok, await bob.Rooms.ClearRoomHistoryForEveryoneAsync(dm.RoomId, sent.RoomSeq + 1).ConfigureAwait(true));
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+            await bob.DisposeAsync().ConfigureAwait(true);
         }
     }
 

@@ -273,6 +273,14 @@ internal sealed class ChatTestServices :
         => _moderation.SetRoomSharingBlockedAsync(context, roomId, isBlocked, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> ClearHistoryForEveryoneAsync(
+        RequestContext context,
+        RoomId roomId,
+        long upToRoomSeq,
+        CancellationToken ct = default)
+        => _moderation.ClearHistoryForEveryoneAsync(context, roomId, upToRoomSeq, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> DeleteRoomAsync(
         RequestContext context,
         RoomId roomId,

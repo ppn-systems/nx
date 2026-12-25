@@ -39,6 +39,9 @@ internal static class WorkspaceModelMapper
         bool mentionsMeDirectly = mentionedIds.Contains(currentMemberId);
         bool mentionsMe = mentionsMeDirectly || mentionAll;
 
+        string senderName = isMine ? currentDisplayName : RoomPreviewText.SenderName(s.SenderId, s.SenderErased, loc);
+        bool isHistoryCleared = s.Kind == MessageKind.System && s.Body == RoomSystemEventCodes.HistoryCleared;
+
         return new ChatMessageItem
         {
             MessageId = s.MessageId,
@@ -46,15 +49,17 @@ internal static class WorkspaceModelMapper
             RoomSeq = s.RoomSeq,
             ClientMessageId = s.ClientMessageId,
             SenderId = s.SenderId,
-            SenderName = isMine
-                ? currentDisplayName
-                : RoomPreviewText.SenderName(s.SenderId, s.SenderErased, loc),
+            SenderName = senderName,
             SenderColorIndex = AvatarPalette.FromId(s.SenderId),
             IsSenderErased = !isMine && s.SenderErased,
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
             IsDueReminder = s.Kind == MessageKind.System && s.Body == RoomSystemEventCodes.ReminderDue,
-            Body = s.IsRecalled ? string.Empty : s.Kind == MessageKind.System ? SystemEventText(s.Body, loc) : s.Body,
+            IsHistoryCleared = isHistoryCleared,
+            Body = s.IsRecalled ? string.Empty
+                : isHistoryCleared ? loc.Format("SystemEventHistoryCleared", senderName)
+                : s.Kind == MessageKind.System ? SystemEventText(s.Body, loc)
+                : s.Body,
             QuoteReply = s.ReplyToMessageId == Guid.Empty
                 ? null
                 : new QuoteReplyPreview(

@@ -80,4 +80,27 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
             }
         }
     }
+
+    /// <inheritdoc />
+    public async Task<bool> IsFileClearedForMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomAccessSql.IsFileClearedForMember);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
+
+            return await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is true;
+        }
+    }
 }

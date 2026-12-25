@@ -148,6 +148,18 @@ public sealed partial class SocketWorkspaceSession
     }
 
     /// <inheritdoc />
+    public async Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+    {
+        OpStatus status = await _roomManagement.ClearRoomHistoryForEveryoneAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            _roomListStale?.Invoke();
+        }
+
+        return status;
+    }
+
+    /// <inheritdoc />
     public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
         => _roomManagement.HideMessageForMeAsync(roomId, messageId, ct);
 

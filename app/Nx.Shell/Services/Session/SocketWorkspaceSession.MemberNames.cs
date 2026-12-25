@@ -27,7 +27,8 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
     public ChatMessageItem WithMemberName(ChatMessageItem message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        if (message.IsSystem)
+        // Of the system lines only a clear for everybody names somebody.
+        if (message.IsSystem && !message.IsHistoryCleared)
         {
             return message;
         }
@@ -55,7 +56,12 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
 
         return name is null || (name == message.SenderName && erased == message.IsSenderErased)
             ? message
-            : message with { SenderName = name, IsSenderErased = erased };
+            : message with
+            {
+                SenderName = name,
+                IsSenderErased = erased,
+                Body = message.IsHistoryCleared ? _loc.Format("SystemEventHistoryCleared", name) : message.Body,
+            };
     }
 
     /// <inheritdoc />
@@ -195,7 +201,7 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
         List<Guid> senders = [];
         foreach (ChatMessageItem message in messages)
         {
-            if (message.IsMine || message.IsSystem || _channelRoomStore.Contains(message.RoomId))
+            if (message.IsMine || (message.IsSystem && !message.IsHistoryCleared) || _channelRoomStore.Contains(message.RoomId))
             {
                 continue;
             }

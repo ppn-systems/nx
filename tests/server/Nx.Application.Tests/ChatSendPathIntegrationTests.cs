@@ -472,7 +472,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         MemberId outsider = members[3];
         RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1], members[2]]).ConfigureAwait(true);
         RoomId archived = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
-        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, _db.Now).ConfigureAwait(true);
+        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, default, _db.Now).ConfigureAwait(true);
         RoomId modOnly = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
         _ = await _db.Moderation.UpdateRoomManagementAsync(organization, modOnly, RoomMemberPermissions.None, false, true, 0).ConfigureAwait(true);
         RoomId other = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
@@ -787,7 +787,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         RoomMessagingService service = _db.CreateMessaging();
 
         RoomId archived = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, alice, [alice, bob]).ConfigureAwait(true);
-        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, _db.Now).ConfigureAwait(true);
+        _ = await _db.Moderation.DeleteRoomAsync(organization, archived, default, _db.Now).ConfigureAwait(true);
         SendMessageResult archivedResult = await service.SendMessageAsync(
             _db.Context(organization, bob),
             new SendMessageCommand { RoomId = archived, ClientMessageId = Guid.CreateVersion7(), Body = "x" }).ConfigureAwait(true);

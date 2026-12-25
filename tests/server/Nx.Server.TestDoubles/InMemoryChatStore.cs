@@ -154,6 +154,18 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    public async Task<(RoomMemberRecord? Member, bool FileCleared)> GetLiveRoomMemberForFileAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        RoomMemberRecord? member = await this.GetLiveRoomMemberAsync(organizationId, roomId, memberId, ct).ConfigureAwait(false);
+        return (member, member is not null
+            && await this.IsFileClearedForMemberAsync(organizationId, roomId, memberId, objectId, ct).ConfigureAwait(false));
+    }
+
     // A deleted room does not exist for its former members: the same predicate as the PostgreSQL statements. Call under _gate.
     private bool IsDeletedRoomLocked(OrganizationId organizationId, RoomId roomId)
         => _rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) && room.ArchivedAt is not null;
@@ -174,6 +186,27 @@ public sealed partial class InMemoryChatStore :
 
             _ = _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member);
             return Task.FromResult<RoomWithMembership?>(new RoomWithMembership(room, member));
+        }
+    }
+
+    public Task<bool> IsFileClearedForMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member)
+                || !_messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? messages))
+            {
+                return Task.FromResult(false);
+            }
+
+            List<MessageRecord> holding = [.. messages.Where(m => m.AttachmentObjectId == objectId)];
+            return Task.FromResult(holding.Count > 0 && holding.TrueForAll(m => m.RoomSeq <= member.ClearedBeforeSeq));
         }
     }
 

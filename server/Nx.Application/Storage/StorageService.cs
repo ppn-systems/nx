@@ -353,11 +353,16 @@ public sealed class StorageService : IStorageService
             && record.RoomId is { } roomId)
         {
             // One read for the membership and the room: the files of a deleted room are gone for its former members too.
-            RoomMemberRecord? membership = await _roomStore
-                .GetLiveRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-                .ConfigureAwait(false);
+            // For an attachment the same read says whether the caller cleared every message that holds it.
+            (RoomMemberRecord? membership, bool cleared) = record.Purpose == StorageObjectPurpose.ChatAttachment
+                ? await _roomStore
+                    .GetLiveRoomMemberForFileAsync(context.OrganizationId, roomId, context.MemberId, record.Id, ct)
+                    .ConfigureAwait(false)
+                : (await _roomStore
+                    .GetLiveRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
+                    .ConfigureAwait(false), false);
 
-            if (membership is null)
+            if (membership is null || cleared)
             {
                 return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
             }
