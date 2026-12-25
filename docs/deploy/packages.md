@@ -8,11 +8,28 @@
 
 ## Build tay
 
-Actions → **Packages** → Run workflow: `version` (không có `v`), `services` (`all` hoặc danh sách `host,sidecar,connector-zalo,connector-messenger,fcm,db-backup,android`). Build tay không deploy.
+Actions → **Packages** → Run workflow: `version` (không có `v`), và chọn phần cần dựng trong danh sách `build`. Build tay không deploy.
+
+| Chọn | Dựng |
+|:--|:--|
+| `all` | Tất cả |
+| `server` | Mọi image của server; đủ để chạy **Deploy** |
+| `apps` | App Android và app Windows |
+| `android`, `windows` | Chỉ app đó |
+| Tên một image | Chỉ image đó |
+
+Server và mọi app phải cùng một phiên bản. Các image của một phiên bản phải có đủ thì mới deploy được phiên bản đó.
+
+## App Windows
+
+Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, file `Nx-<version>-windows-x64.zip` được đưa lên trang Release `v<version>`, theo cùng quy tắc với file APK bên dưới. Người dùng giải nén rồi chạy `Nx.exe`, không cần cài .NET.
+
+- Cập nhật: thoát app (cả ở khay hệ thống), rồi giải nén đè lên thư mục cũ. Dữ liệu nằm ở `%LocalAppData%\PPNSystems\Nx`, không nằm trong thư mục này.
+- File chưa có chữ ký số, nên lần đầu mở Windows có thể cảnh báo: chọn *More info → Run anyway*.
 
 ## File APK cho Android
 
-Mỗi lần **Packages** chạy với `all` hoặc `android`, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
+Mỗi lần **Packages** chạy với `all`, `apps` hoặc `android`, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
 
 - Build tay mà chưa có Release đó: workflow tự tạo một bản prerelease.
 - Đã có Release đó: file cũ được thay bằng bản dựng từ commit đang chạy. Nếu Release còn là draft thì người ngoài chưa thấy file cho đến khi publish.
