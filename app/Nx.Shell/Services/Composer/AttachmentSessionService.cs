@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -62,10 +63,13 @@ internal sealed class AttachmentSessionService
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct,
         bool repeat = false)
     {
         ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(mentionIds);
         if (_channelRooms.TryGet(roomId, out ConversationRoomItem? room))
         {
             return await this.SendToCustomerAsync(room, clientMessageId, file, captionBody?.Trim() ?? string.Empty, quoteReply, repeat, ct).ConfigureAwait(false);
@@ -76,7 +80,7 @@ internal sealed class AttachmentSessionService
         if (uploadStatus != OpStatus.Ok)
         {
             ChatMessageItem unstored = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, Guid.Empty, file, false, Guid.Empty, 0, 0, isChannel: false);
-            return Refused(unstored, uploadStatus);
+            return Refused(unstored, uploadStatus) with { MentionedMemberIds = mentionIds, MentionAll = mentionAll };
         }
 
         SendMessageOutcome ack;
@@ -87,19 +91,24 @@ internal sealed class AttachmentSessionService
                 clientMessageId,
                 effectiveBody,
                 quoteReply?.TargetMessageId,
-                mentionIds: null,
-                mentionAll: false,
+                mentionIds.Count == 0 ? null : [.. mentionIds],
+                mentionAll: mentionAll,
                 attachmentObjectId: objectId,
                 ct: ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
         {
             ChatMessageItem refusal = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, false, Guid.Empty, 0, 0, isChannel: false);
-            return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection) };
+            return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection), MentionedMemberIds = mentionIds, MentionAll = mentionAll };
         }
 
         ChatMessageItem built = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false);
-        return built with { IsRefusalTransient = !ack.IsOk && SendRefusal.IsTransient(ack.Status) };
+        return built with
+        {
+            IsRefusalTransient = !ack.IsOk && SendRefusal.IsTransient(ack.Status),
+            MentionedMemberIds = mentionIds,
+            MentionAll = mentionAll,
+        };
     }
 
     public async Task<ChatMessageItem> ForwardAsync(

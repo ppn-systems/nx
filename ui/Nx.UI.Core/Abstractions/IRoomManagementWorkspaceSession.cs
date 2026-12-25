@@ -112,6 +112,8 @@ public interface IRoomManagementWorkspaceSession :
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct = default);
 
     /// <summary>Uploads an image or file attachment to S3-compatible storage and sends a message referencing it.</summary>
@@ -121,6 +123,8 @@ public interface IRoomManagementWorkspaceSession :
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
         CancellationToken ct = default);
 
     /// <summary>

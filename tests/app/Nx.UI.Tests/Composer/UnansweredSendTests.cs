@@ -805,7 +805,7 @@ public sealed partial class UnansweredSendTests
                     });
                 });
             _ = this.Session.SendAttachmentMessageAsync(
-                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<CancellationToken>())
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {
                     Send send = new(call.ArgAt<Guid>(1), call.ArgAt<string>(3), call.ArgAt<QuoteReplyPreview?>(4));
@@ -815,7 +815,7 @@ public sealed partial class UnansweredSendTests
 
             _ = this.Session.IsRoomKindKnown(Arg.Any<Guid>()).Returns(true);
             _ = this.Session.RepeatAttachmentMessageAsync(
-                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<CancellationToken>())
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {
                     Send send = new(call.ArgAt<Guid>(1), call.ArgAt<string>(3), call.ArgAt<QuoteReplyPreview?>(4));

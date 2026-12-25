@@ -85,7 +85,7 @@ public sealed class ComposerRoomAttachmentTests
         await h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         _ = await h.Session.DidNotReceive().SendAttachmentMessageAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await h.Session.Received(1).SendMessageAsync(
             s_customer, Arg.Any<Guid>(), "Xin chào", Arg.Any<QuoteReplyPreview?>(), false,
             Arg.Any<IReadOnlyList<Guid>>(), false, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -361,7 +361,7 @@ public sealed class ComposerRoomAttachmentTests
             FailureReason = MessageFailureReason.StorageFull,
         };
         _ = h.Session.SendAttachmentMessageAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<CancellationToken>())
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(refused with { ClientMessageId = call.ArgAt<Guid>(1) }));
         await h.PickFileAsync("a.pdf").ConfigureAwait(true);
         await h.PickFileAsync("b.pdf").ConfigureAwait(true);

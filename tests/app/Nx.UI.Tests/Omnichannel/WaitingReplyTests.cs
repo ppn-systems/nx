@@ -238,7 +238,7 @@ public sealed class WaitingReplyTests
         TaskCompletionSource<SendChannelMessageOutcome> reply = file ? w.ServerHoldsFile() : w.ServerHoldsText(s_omni);
         Guid clientMessageId = Guid.CreateVersion7();
         Task<ChatMessageItem> send = file
-            ? w.Harness.Session.SendAttachmentMessageAsync(s_omni, clientMessageId, ContactAndManagementBehaviourTests.File("a.pdf", "application/pdf"), string.Empty, null)
+            ? w.Harness.Session.SendAttachmentMessageAsync(s_omni, clientMessageId, ContactAndManagementBehaviourTests.File("a.pdf", "application/pdf"), string.Empty, null, [], false)
             : w.Harness.Session.SendMessageAsync(s_omni, clientMessageId, "trả lời", null, false, [], false, []);
 
         await w.ReplyAsked.ConfigureAwait(true);
