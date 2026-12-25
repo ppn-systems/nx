@@ -38,11 +38,14 @@ public sealed partial class AgentStatusRowView : UserControl
             : string.Empty;
     });
 
-    /// <summary>How many of the team are available, from the format, that number and the size of the team.</summary>
+    /// <summary>
+    /// How many of the team are available, from the format, that number and the size of the team. Nothing without a team,
+    /// which a member who may not see it never has.
+    /// </summary>
     public static IMultiValueConverter TeamCount { get; } = new FuncMultiValueConverter<object?, string>(static values =>
     {
         List<object?> parts = [.. values];
-        return parts is [string format, int available, int all]
+        return parts is [string format, int available, int all and > 0]
             ? string.Format(CultureInfo.InvariantCulture, format, available, all)
             : string.Empty;
     });

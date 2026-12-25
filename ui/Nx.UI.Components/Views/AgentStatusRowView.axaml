@@ -20,6 +20,7 @@
     <!-- Shaped like a row of the list: the customers below lose one row and no more. -->
     <Button x:Name="AgentStatusRow"
             Command="{Binding AgentStatus.OpenDialogCommand}"
+            AutomationProperties.HelpText="{Binding #TeamSummary.Text}"
             HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Stretch"
             Padding="16,9"
@@ -100,7 +101,6 @@
                     <!-- Without the permission to see the team there is no team to count. -->
                     <TextBlock x:Name="TeamSummary"
                                Grid.Column="1"
-                               IsVisible="{Binding AgentStatus.Team.Count}"
                                VerticalAlignment="Center"
                                FontSize="11"
                                Foreground="{DynamicResource Nx.TextMuted}">

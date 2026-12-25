@@ -121,11 +121,20 @@
                     </WrapPanel>
                     <ScrollViewer x:Name="TeamScroll" Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
                         <!-- The scroll bar is drawn over the content: the margin keeps it off the counts. -->
-                        <ItemsControl x:Name="TeamList" ItemsSource="{Binding AgentStatus.Team}" Margin="0,0,14,0">
+                        <ItemsControl x:Name="TeamList" ItemsSource="{Binding AgentStatus.Team}" Margin="0,0,14,0" Grid.IsSharedSizeScope="True">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="omnichannel:AgentAvailabilityRowViewModel">
-                                    <!-- One line: the name gives way, the words after it do not. -->
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,4">
+                                    <!-- One line: the name gives way, the words after it do not. The words and counts have the
+                                         same widths on every line, so that they stand in columns. -->
+                                    <Grid ColumnSpacing="6" Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="MemberStatus" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="MemberOffline" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="MemberUnrepliedLabel" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="MemberUnreplied" />
+                                        </Grid.ColumnDefinitions>
                                         <Panel Grid.Column="0" Width="8" Height="8" VerticalAlignment="Center">
                                             <Ellipse IsVisible="{Binding IsAvailable}" Fill="{DynamicResource Nx.Success}" />
                                             <Ellipse IsVisible="{Binding IsAway}" Fill="{DynamicResource Nx.Warning}" />
@@ -173,13 +182,22 @@
                                                    VerticalAlignment="Center"
                                                    FontSize="11"
                                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                                        <StackPanel Grid.Column="4" Classes="member-unreplied" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
-                                                    IsVisible="{Binding Unreplied}">
-                                            <TextBlock Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.AgentAvailabilityUnreplied}"
-                                                       FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
-                                            <TextBlock Text="{Binding Unreplied}" FontSize="11" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
-                                        </StackPanel>
+                                        <TextBlock Grid.Column="4"
+                                                   Classes="member-unreplied-label"
+                                                   IsVisible="{Binding Unreplied}"
+                                                   Text="{Binding #Root.((vm:WorkspaceViewModel)DataContext).L.AgentAvailabilityUnreplied}"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <TextBlock Grid.Column="5"
+                                                   Classes="member-unreplied"
+                                                   IsVisible="{Binding Unreplied}"
+                                                   Text="{Binding Unreplied}"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
@@ -44,6 +45,8 @@ namespace Nx.UI.Tests.Omnichannel;
 public sealed class AgentStatusRowAndDialogHeadlessTests
 {
     private const int Phone = 360;
+    // Still the narrow layout, and wider than the dialog of a wide one.
+    private const int Narrow = 600;
     private const int Wide = 1320;
 
     // The member of EmptyListSession.
@@ -200,10 +203,12 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
                 TextBlock summary = scene.Named<TextBlock>("TeamSummary");
                 Assert.Equal("Sẵn sàng", status.Text);
                 Assert.Equal("2/3 sẵn sàng", summary.Text);
+                Assert.Equal("2/3 sẵn sàng", Description(scene.StatusRow));
                 TextBlock title = scene.Named<TextBlock>("RowTitle");
                 title.Measure(Size.Infinity);
                 Assert.True(title.DesiredSize.Width <= title.Bounds.Width + 0.5, "the title is cut");
                 Assert.True(summary.IsEffectivelyVisible);
+                Assert.True(summary.Bounds.Width > 0);
                 Assert.True(scene.Named<Ellipse>("AvailableDot").IsEffectivelyVisible);
                 Assert.Equal(scene.Brush("Nx.TextMuted"), ColorOf(status.Foreground));
 
@@ -212,6 +217,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
 
                 Assert.Equal("Tạm vắng", status.Text);
                 Assert.Equal("1/3 sẵn sàng", summary.Text);
+                Assert.Equal("1/3 sẵn sàng", Description(scene.StatusRow));
                 Assert.False(scene.Named<Ellipse>("AvailableDot").IsEffectivelyVisible);
                 Assert.True(scene.Named<Ellipse>("AwayDot").IsEffectivelyVisible);
                 Assert.Equal(scene.Brush("Nx.Warning"), ColorOf(status.Foreground));
@@ -228,6 +234,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
                 scene.Pump();
                 Assert.Equal("Locked", status.Text);
                 Assert.Equal("1/3 available", summary.Text);
+                Assert.Equal("1/3 available", Description(scene.StatusRow));
                 Assert.Equal("Receiving status: Locked", AutomationProperties.GetName(scene.StatusRow));
             });
 
@@ -240,7 +247,8 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
             scene =>
             {
                 scene.OpenByMouse();
-                Assert.False(scene.Named<TextBlock>("TeamSummary").IsEffectivelyVisible);
+                Assert.True(string.IsNullOrEmpty(scene.Named<TextBlock>("TeamSummary").Text));
+                Assert.True(string.IsNullOrEmpty(Description(scene.StatusRow)));
                 Assert.False(scene.Named<Grid>("TeamBlock").IsEffectivelyVisible);
                 Assert.Empty(scene.Vm.AgentStatus.Team);
             });
@@ -397,13 +405,16 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
 
     [Theory]
     [InlineData(Phone)]
+    [InlineData(Narrow)]
     [InlineData(Wide)]
     public Task ThirtyMembers_FitTheWindow_TheTeamScrolls_AndALongNameGivesWay(int width)
     {
         List<AgentAvailabilityItem> rows = [Row(s_me, AgentAvailability.Available)];
         for (int i = 0; i < 29; i++)
         {
-            rows.Add(Row(Member(i), AgentAvailability.Away, online: false, unreplied: 12));
+            // Every status word, with and without "offline" and a count, so that the columns have something to line up.
+            AgentAvailability status = (i % 3) switch { 0 => AgentAvailability.Available, 1 => AgentAvailability.Away, _ => AgentAvailability.Locked };
+            rows.Add(Row(Member(i), status, online: i % 2 == 0, unreplied: (i % 5) switch { 0 => 0, 1 => 3, _ => 12 }));
         }
 
         return RunAsync(width, s_supervise, [.. rows], scene =>
@@ -413,7 +424,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
             Point at = card.TranslatePoint(default, scene.Window)!.Value;
             Assert.True(at.Y >= 0 && at.Y + card.Bounds.Height <= scene.Window.ClientSize.Height);
             Assert.True(at.X >= 0 && at.X + card.Bounds.Width <= width);
-            if (width == Phone)
+            if (width != Wide)
             {
                 Assert.Equal(width, card.Bounds.Width, 0.5);
             }
@@ -428,7 +439,13 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
 
             ItemsControl team = scene.Named<ItemsControl>("TeamList");
             Assert.Equal(30, team.ItemCount);
-            foreach (Grid line in team.GetRealizedContainers().Select(static c => c.GetVisualDescendants().OfType<Grid>().First()))
+            Grid[] lines = [.. team.GetRealizedContainers().Select(static c => c.GetVisualDescendants().OfType<Grid>().First())];
+            AssertColumn(lines, "member-status", static text => 0);
+            AssertColumn(lines, "member-offline", static text => 0);
+            AssertColumn(lines, "member-unreplied-label", static text => 0);
+            // The numbers are set to the right: they end together, and so does a line without one.
+            AssertColumn(lines, "member-unreplied", static text => text.Bounds.Width);
+            foreach (Grid line in lines)
             {
                 TextBlock name = line.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Classes.Contains("member-name") && t.IsVisible);
                 TextBlock status = line.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Classes.Contains("member-status") && t.IsVisible);
@@ -492,9 +509,26 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
         }
     }
 
+    // The texts of one column start, or end, at the same place on every line that has one.
+    private static void AssertColumn(Grid[] lines, string column, Func<TextBlock, double> edge)
+    {
+        double[] places =
+        [
+            .. lines.SelectMany(line => line.GetVisualDescendants().OfType<TextBlock>()
+                .Where(text => text.Classes.Contains(column) && text.IsEffectivelyVisible)
+                .Select(text => text.TranslatePoint(new Point(edge(text), 0), line)!.Value.X)),
+        ];
+
+        Assert.True(places.Length > 5, $"{column}: {places.Length} texts");
+        Assert.True(places.Max() - places.Min() <= 1.0, $"{column}: from {places.Min()} to {places.Max()}");
+    }
+
     private static Guid Member(int i) => new($"01930000-0000-7000-8000-0000000d{i:x4}");
 
     private static AgentAvailabilityItem Row(Guid id, AgentAvailability a, bool online = true, int unreplied = 0) => new(id, a, online, unreplied);
+
+    // What a screen reader is told beside the name.
+    private static string? Description(Control control) => ControlAutomationPeer.CreatePeerForElement(control).GetHelpText();
 
     private static Color ColorOf(IBrush? brush) => Assert.IsType<ISolidColorBrush>(brush, exactMatch: false).Color;
 
