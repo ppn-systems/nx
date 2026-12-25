@@ -602,7 +602,15 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     [NotifyPropertyChangedFor(nameof(IsActiveRoomSharingBlocked))]
     public partial Guid ActiveRoomId { get; set; }
 
-    partial void OnActiveRoomIdChanged(Guid value) => this.Board.DropDraft();
+    partial void OnActiveRoomIdChanged(Guid value)
+    {
+        _ = value;
+        this.Board.DropDraft();
+
+        // Read from the cache by the id, so no other property says that they changed.
+        this.RaiseMuteState();
+        this.NotifyMarkerRightsChanged();
+    }
 
     /// <inheritdoc />
     ConversationRoomItem? IActiveRoomContext.ActiveRoom => _cache.FindRoom(this.ActiveRoomId);
