@@ -175,7 +175,7 @@ public sealed class SearchRemovalWiringTests
         await scene.SearchBothAsync().ConfigureAwait(true);
         _ = scene.Server.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
 
-        await scene.Vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await scene.Vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(scene.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
         Assert.Equal([scene.Elsewhere.MessageId], scene.SidebarHits);
         Assert.Empty(scene.InRoomHits);
@@ -205,7 +205,7 @@ public sealed class SearchRemovalWiringTests
         {
             case Gone.LeftHere:
                 _ = scene.Server.Session.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
-                await scene.Vm.Room.RoomActions.LeaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await scene.Vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(scene.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
                 break;
             case Gone.RemovedByOthers:
             case Gone.Deleted:

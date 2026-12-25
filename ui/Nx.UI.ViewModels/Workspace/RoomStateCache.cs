@@ -207,7 +207,7 @@ internal sealed class RoomStateCache
 
     public Guid KeptRoomOf(Guid clientMessageId) => _kept.RoomOf(clientMessageId);
 
-    public void DropKept(Guid roomId) => _kept.DropRoom(roomId);
+    public IReadOnlyList<Guid> ClearUpTo(Guid roomId, long upToSeq) => _timelines.ClearUpTo(roomId, upToSeq);
 
     /// <summary>
     /// After rows of a room ended: a list row that previews one of them shows what is left, and an ended pinned

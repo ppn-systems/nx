@@ -2988,4 +2988,37 @@
   <data name="ClosedDataOfflineMessage" xml:space="preserve">
     <value>The server cannot be reached yet. The app keeps trying.</value>
   </data>
+  <data name="DangerClearTitle" xml:space="preserve">
+    <value>Clear chat history?</value>
+  </data>
+  <data name="DangerClearMessageFormat" xml:space="preserve">
+    <value>The messages in “{0}” are removed for you only, on all of your devices. The others keep them. This cannot be undone.</value>
+  </data>
+  <data name="DangerClearConfirmButton" xml:space="preserve">
+    <value>Clear history</value>
+  </data>
+  <data name="DangerLeaveTitle" xml:space="preserve">
+    <value>Leave the group?</value>
+  </data>
+  <data name="DangerLeaveMessageFormat" xml:space="preserve">
+    <value>You will no longer see “{0}” and get no more messages from it. To come back, somebody has to add you.</value>
+  </data>
+  <data name="DangerLeaveNoLeaderWarning" xml:space="preserve">
+    <value>The group will have no leader. An administrator can appoint one in the web portal.</value>
+  </data>
+  <data name="DangerLeaveRefusedNotice" xml:space="preserve">
+    <value>You cannot leave this group. The unit of a class, campus or team decides who is in its group.</value>
+  </data>
+  <data name="DangerDissolveTitle" xml:space="preserve">
+    <value>Dissolve the group?</value>
+  </data>
+  <data name="DangerDissolveMessageFormat" xml:space="preserve">
+    <value>Everybody loses the group “{0}” and its messages at once. This cannot be undone.</value>
+  </data>
+  <data name="DangerDissolveAcknowledge" xml:space="preserve">
+    <value>I understand, it cannot be restored</value>
+  </data>
+  <data name="DangerBusyNotice" xml:space="preserve">
+    <value>Working…</value>
+  </data>
 </root>

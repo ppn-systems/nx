@@ -837,6 +837,30 @@ public sealed partial class LocalizationService
     /// <summary>Localized delete chat history button.</summary>
     public string DeleteChatHistoryButtonLabel => this.Get(nameof(this.DeleteChatHistoryButtonLabel));
 
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerClearTitle => this.Get(nameof(this.DangerClearTitle));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerClearConfirmButton => this.Get(nameof(this.DangerClearConfirmButton));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerLeaveTitle => this.Get(nameof(this.DangerLeaveTitle));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerLeaveNoLeaderWarning => this.Get(nameof(this.DangerLeaveNoLeaderWarning));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerLeaveRefusedNotice => this.Get(nameof(this.DangerLeaveRefusedNotice));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerDissolveTitle => this.Get(nameof(this.DangerDissolveTitle));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerDissolveAcknowledge => this.Get(nameof(this.DangerDissolveAcknowledge));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerBusyNotice => this.Get(nameof(this.DangerBusyNotice));
+
     /// <summary>Localized disappearing messages label.</summary>
     public string DisappearingMessagesLabel => this.Get(nameof(this.DisappearingMessagesLabel));
 

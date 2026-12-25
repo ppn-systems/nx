@@ -16,6 +16,7 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;
@@ -218,7 +219,7 @@ public sealed class RoomOpenAfterPushTests
             await vm.SelectRoomAsync(s_roomB).ConfigureAwait(true);
             Assert.Equal([push.MessageId], Ids(vm));
 
-            await vm.Room.RoomActions.ClearHistoryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
             Assert.Empty(Ids(vm));
         }
