@@ -3,16 +3,36 @@
 ## Cắt release
 
 1. Mở bản Release draft (Release Drafter), kiểm tra nội dung, **Publish release** (tag `vX.Y.Z`).
-2. `packages.yml` build 6 image song song, rồi deploy staging tự động.
+2. `packages.yml` build 6 image và hai app song song, rồi deploy staging tự động.
 3. Kiểm tra staging, sau đó chạy tay `deploy.yml` cho production.
 
 ## Build tay
 
-Actions → **Packages** → Run workflow: `version` (không có `v`), `services` (`all` hoặc danh sách `host,sidecar,connector-zalo,connector-messenger,fcm,db-backup,android`). Build tay không deploy.
+Actions → **Packages** → Run workflow: `version` (không có `v`), và chọn phần cần dựng trong danh sách `build`. Build tay không deploy.
+
+| Chọn | Dựng |
+|:--|:--|
+| `all` | Tất cả |
+| `server` | Mọi image của server; đủ để chạy **Deploy** |
+| `apps` | App Android và app Windows |
+| `android`, `windows` | Chỉ app đó |
+| Tên một image | Chỉ image đó |
+
+Server và mọi app phải cùng một phiên bản. Các image của một phiên bản phải có đủ thì mới deploy được phiên bản đó.
+
+## App Windows
+
+Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, file `Nx-<version>-windows-x64.zip` được đưa lên trang Release `v<version>`, theo cùng quy tắc với file APK bên dưới. Người dùng giải nén rồi chạy `Nx.exe`, không cần cài .NET.
+
+- Lần đầu: giải nén vào một thư mục cố định rồi giữ nguyên chỗ đó, vì lối tắt và mục tự khởi động trỏ tới nó.
+- Cập nhật: thoát app (cả ở khay hệ thống), chọn *Extract All*, đổi nơi giải nén thành **chính thư mục đang chứa `Nx.exe`**, rồi chọn thay thế các file cũ. Dữ liệu nằm ở `%LocalAppData%\PPNSystems\Nx`, không nằm trong thư mục này.
+- Phiên bản phải có dạng `1.2.3` hoặc `1.2.3-rc.1`.
+- File chỉ được đưa lên Release khi chạy từ nhánh `master` hoặc từ một tag. Chạy từ nhánh khác thì file chỉ nằm trong lần chạy đó.
+- File chưa có chữ ký số, nên lần đầu mở Windows có thể cảnh báo: chọn *More info → Run anyway*.
 
 ## File APK cho Android
 
-Mỗi lần **Packages** chạy với `all` hoặc `android`, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
+Mỗi lần **Packages** chạy với `all`, `apps` hoặc `android`, file `Nx-<version>-android.apk` được đưa lên trang Release `v<version>`:
 
 - Build tay mà chưa có Release đó: workflow tự tạo một bản prerelease.
 - Đã có Release đó: file cũ được thay bằng bản dựng từ commit đang chạy. Nếu Release còn là draft thì người ngoài chưa thấy file cho đến khi publish.
@@ -61,4 +81,4 @@ Actions → **Deploy** → `target: production`, `version:` bản cũ (cần ph�
 
 ## Thêm service mới
 
-Thêm tên vào `ALL_SERVICES` trong `packages.yml`, thêm `deploy/docker/<name>.Dockerfile`, bỏ comment khối service trong `deploy/docker-compose.yml`.
+Thêm tên vào `ALL_SERVICES` và danh sách chọn `build` trong `packages.yml`, thêm `deploy/docker/<name>.Dockerfile`, bỏ comment khối service trong `deploy/docker-compose.yml`.
