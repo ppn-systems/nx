@@ -36,6 +36,15 @@ public sealed class KeystoreAndRaceTests : IDisposable
     }
 
     [Fact]
+    public void Map_KeyLost_IsTheLostKeyThatASignInByHandReplaces()
+    {
+        Exception mapped = KeystoreFailureMapper.Map(KeystoreFailureKind.KeyLost, "KeyPermanentlyInvalidatedException", new InvalidOperationException("inner-secret-text"));
+
+        _ = Assert.IsType<SecretKeyLostException>(mapped);
+        Assert.DoesNotContain("inner-secret-text", mapped.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Map_Transient_IsSecretStoreUnavailable_AnIoException()
     {
         Exception mapped = KeystoreFailureMapper.Map(KeystoreFailureKind.Transient, "ProviderException", null);

@@ -234,6 +234,12 @@
   <data name="ErrorNetworkDefaultMessage" xml:space="preserve">
     <value>Could not reach the server. Please check the server name or your internet connection and try again.</value>
   </data>
+  <data name="ErrorDeviceStorageTitle" xml:space="preserve">
+    <value>Saved data cannot be read yet</value>
+  </data>
+  <data name="ErrorDeviceStorageMessage" xml:space="preserve">
+    <value>This device has not let the app read its saved data. Unlock the device and try again. Your data is unchanged.</value>
+  </data>
   <data name="ErrorSignInTitle" xml:space="preserve">
     <value>Sign-in failed</value>
   </data>

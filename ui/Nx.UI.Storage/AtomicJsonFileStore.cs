@@ -13,6 +13,8 @@ namespace Nx.UI.Storage;
 
 /// <summary>
 /// Serialized atomic JSON file reader/writer using <see cref="Lock"/> and Native AOT <see cref="JsonTypeInfo{T}"/>.
+/// A file that cannot be read or parsed gives the default value, unless the store was given what to do with a damaged one:
+/// then a read error reaches the caller, and a damaged file is kept aside and replaced by the rebuilt value.
 /// </summary>
 internal sealed class AtomicJsonFileStore<T>
     where T : class
@@ -20,11 +22,20 @@ internal sealed class AtomicJsonFileStore<T>
     private readonly string _filePath;
     private readonly JsonTypeInfo<T> _typeInfo;
     private readonly Func<T> _defaultFactory;
+    private readonly Func<CancellationToken, Task<T>>? _rebuild;
+    private readonly Func<T, bool>? _isValid;
     private readonly Lock _sync = new();
     private Task _tail = Task.CompletedTask;
 
-    public AtomicJsonFileStore(string filePath, JsonTypeInfo<T> typeInfo, Func<T> defaultFactory)
+    public AtomicJsonFileStore(
+        string filePath,
+        JsonTypeInfo<T> typeInfo,
+        Func<T> defaultFactory,
+        Func<CancellationToken, Task<T>>? rebuild = null,
+        Func<T, bool>? isValid = null)
     {
+        _rebuild = rebuild;
+        _isValid = isValid;
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         ArgumentNullException.ThrowIfNull(typeInfo);
         ArgumentNullException.ThrowIfNull(defaultFactory);
@@ -93,6 +104,11 @@ internal sealed class AtomicJsonFileStore<T>
 
     private async Task<T> LoadUnsafeAsync(CancellationToken ct)
     {
+        if (_rebuild is not null)
+        {
+            return await this.LoadStrictAsync(_rebuild, ct).ConfigureAwait(false);
+        }
+
         try
         {
             if (!File.Exists(_filePath))
@@ -110,6 +126,40 @@ internal sealed class AtomicJsonFileStore<T>
         }
     }
 
+    private async Task<T> LoadStrictAsync(Func<CancellationToken, Task<T>> rebuild, CancellationToken ct)
+    {
+        byte[] jsonBytes;
+        try
+        {
+            jsonBytes = await File.ReadAllBytesAsync(_filePath, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return _defaultFactory();
+        }
+
+        T? loaded = null;
+        try
+        {
+            loaded = JsonSerializer.Deserialize(jsonBytes, _typeInfo);
+        }
+        catch (JsonException)
+        {
+            // Damaged: rebuilt below.
+        }
+
+        if (loaded is not null && (_isValid is null || _isValid(loaded)))
+        {
+            return loaded;
+        }
+
+        // Rebuild first: when that fails, the file stays as it is. A copy, so that no interruption leaves the file absent.
+        T rebuilt = await rebuild(ct).ConfigureAwait(false);
+        File.Copy(_filePath, _filePath + ".damaged", overwrite: true);
+        await this.WriteUnsafeAsync(rebuilt, ct).ConfigureAwait(false);
+        return rebuilt;
+    }
+
     private async Task WriteUnsafeAsync(T value, CancellationToken ct)
     {
         try
@@ -122,7 +172,15 @@ internal sealed class AtomicJsonFileStore<T>
 
             byte[] jsonBytes = JsonSerializer.SerializeToUtf8Bytes(value, _typeInfo);
             string tempPath = _filePath + ".tmp";
-            await File.WriteAllBytesAsync(tempPath, jsonBytes, ct).ConfigureAwait(false);
+            FileStream stream = new(tempPath, FileMode.Create, FileAccess.Write);
+            await using (stream.ConfigureAwait(false))
+            {
+                await stream.WriteAsync(jsonBytes, ct).ConfigureAwait(false);
+#pragma warning disable CA1849 // FileStream.FlushAsync cannot request an fsync; only Flush(bool) can.
+                stream.Flush(flushToDisk: true);
+#pragma warning restore CA1849
+            }
+
             File.Move(tempPath, _filePath, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
