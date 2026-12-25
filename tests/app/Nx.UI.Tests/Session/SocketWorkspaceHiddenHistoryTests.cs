@@ -129,6 +129,82 @@ public sealed class SocketWorkspaceHiddenHistoryTests
         Assert.Equal(2, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HistoryHiddenPush_WhenTheStoreCannotWrite_ClearsTheScreen_AndTakesLaterPushes(bool diskRecovers)
+    {
+        SignalingTimeProvider time = new(s_now);
+        ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
+        LoggedWorkspaceStore store = new();
+        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(s_room, Snap(s_room, 1), Snap(s_room, 2)));
+        _ = socket.Messages.SyncRoomAsync(s_other, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(s_other, Snap(s_other, 1)));
+        _ = socket.Messages.SyncRoomAsync(s_room, long.MaxValue, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(Ok(s_room) with { ClearedUpToSeq = 2 });
+        _ = socket.Messages.SyncRoomAsync(s_other, long.MaxValue, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
+            .Returns(Ok(s_other) with { ClearedUpToSeq = 1 });
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(Rooms("truoc"));
+
+        await using SocketWorkspaceSession session = CreateSession(socket, store, time);
+        _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+        _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        _ = await session.LoadMessagesAsync(s_other).ConfigureAwait(true);
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(Rooms("sau"));
+        List<RoomHistoryRemoval> raised = [];
+        session.HistoryRemoved += raised.Add;
+        store.ThrowOnRemovals = true;
+        store.ThrowOnUpsertRoom = true;
+
+        await PushAndWaitAsync(session, push, time).ConfigureAwait(true);
+
+        Assert.Contains(raised, r => r.RoomId == s_room && r.UpToSeq == 2);
+        Assert.Contains(raised, r => r.Room is { RoomId: var id, Title: "sau" } && id == s_room);
+        store.ThrowOnRemovals = !diskRecovers;
+        store.ThrowOnUpsertRoom = !diskRecovers;
+        raised.Clear();
+
+        await PushAndWaitAsync(session, push, time).ConfigureAwait(true);
+        Assert.Contains(raised, r => r.Room?.RoomId == s_room);
+        await Push(session, push, time, s_other).Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        Assert.Contains(raised, r => r.RoomId == s_other && r.UpToSeq == 1);
+
+        // Without the server, what the store could not remove stays hidden in this session.
+        Assert.Empty(await session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));
+        _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns<SyncRoomsOutcome>(_ => throw new IOException("down"));
+        IReadOnlyList<ConversationRoomItem> offline = await session.LoadRoomsAsync().ConfigureAwait(true);
+        Assert.Equal("sau", offline.Single(r => r.RoomId == s_room).Title);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OwnClear_WhenTheStoreCannotWrite_Succeeds_AndStaysHidden(bool forEveryone)
+    {
+        ISocketSession socket = CreateSocket(out _);
+        LoggedWorkspaceStore store = new();
+        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(s_room, Snap(s_room, 1), Snap(s_room, 2)));
+        _ = socket.Rooms.ClearRoomHistoryAsync(s_room, 2, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = socket.Rooms.ClearRoomHistoryForEveryoneAsync(s_room, 2, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        await using SocketWorkspaceSession session = CreateSession(socket, store);
+        _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
+        store.ThrowOnRemovals = true;
+
+        OpStatus status = forEveryone
+            ? await session.ClearRoomHistoryForEveryoneAsync(s_room, 2).ConfigureAwait(true)
+            : await session.ClearRoomHistoryAsync(s_room, 2).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Empty(await session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));
+    }
+
+    private static SyncRoomsOutcome Rooms(string name)
+        => new(
+            OpStatus.Ok,
+            [
+                new ChatRoomSummarySnapshot(s_room, RoomKind.PublicChannel, name, string.Empty, Guid.Empty, 2, 2, RoomMemberRole.Member, 2, 0, 0, 0),
+                new ChatRoomSummarySnapshot(s_other, RoomKind.PublicChannel, name, string.Empty, Guid.Empty, 1, 1, RoomMemberRole.Member, 2, 0, 0, 0),
+            ]);
+
     [Fact]
     public async Task HistoryHiddenPush_ForARoomNotHeld_DoesNotSyncIt()
     {

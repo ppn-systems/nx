@@ -84,7 +84,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store);
         _store.IsTaken = _channelRoomStore.IsTaken;
-        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket.ChannelMessages, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket.Messages, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);

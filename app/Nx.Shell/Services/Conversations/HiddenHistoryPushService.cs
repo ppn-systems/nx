@@ -155,7 +155,18 @@ internal sealed class HiddenHistoryPushService(
             if (Array.IndexOf(roomIds, outcome.Rooms[i].RoomId) >= 0)
             {
                 ConversationRoomItem room = WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], currentMemberId(), loc, now);
-                await store.UpsertRoomAsync(room, ct).ConfigureAwait(false);
+                try
+                {
+                    await store.UpsertRoomAsync(room, ct).ConfigureAwait(false);
+                    roomSync.KeepRoomRow(room.RoomId, null);
+                }
+#pragma warning disable CA1031 // The store is a cache (a full disk, for one): the screen and later pushes go on.
+                catch (Exception) when (!ct.IsCancellationRequested)
+#pragma warning restore CA1031
+                {
+                    roomSync.KeepRoomRow(room.RoomId, room);
+                }
+
                 this.RoomChanged?.Invoke(new RoomHistoryRemoval(room.RoomId, 0, [], room));
             }
         }

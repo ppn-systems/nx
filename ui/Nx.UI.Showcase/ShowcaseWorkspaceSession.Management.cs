@@ -386,6 +386,10 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+        => this.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
     {
         _ = ct;

@@ -35,6 +35,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly AttachmentSessionService _attachments;
     private readonly ChannelRoomStore _channelRooms;
     private readonly ILocalWorkspaceStore _store;
+    private readonly Action<Guid, long> _keepCleared;
 
     public RoomManagementSessionService(
         IRoomSocketClient rooms,
@@ -45,7 +46,8 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         TimeProvider time,
         IWorkspaceSessionState state,
         ChannelRoomStore channelRooms,
-        ILocalWorkspaceStore store)
+        ILocalWorkspaceStore store,
+        Action<Guid, long> keepCleared)
     {
         ArgumentNullException.ThrowIfNull(rooms);
         ArgumentNullException.ThrowIfNull(messages);
@@ -54,6 +56,8 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(keepCleared);
+        _keepCleared = keepCleared;
         _rooms = rooms;
         _messages = messages;
         _objectTransfer = objectTransfer;
@@ -155,10 +159,34 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         OpStatus status = await Refusable(() => _rooms.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct)).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
-            await _store.ClearRoomMessagesAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+            await this.RemoveClearedAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
         }
 
         return status;
+    }
+
+    public async Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+    {
+        OpStatus status = await Refusable(() => _rooms.ClearRoomHistoryForEveryoneAsync(roomId, upToRoomSeq, ct)).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            await this.RemoveClearedAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+        }
+
+        return status;
+    }
+
+    // The server has cleared: a store that cannot write (a full disk) does not make that a failure.
+    private async Task RemoveClearedAsync(Guid roomId, long upToRoomSeq, CancellationToken ct)
+    {
+        try
+        {
+            await _store.ClearRoomMessagesAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _keepCleared(roomId, upToRoomSeq);
+        }
     }
 
     public async Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)

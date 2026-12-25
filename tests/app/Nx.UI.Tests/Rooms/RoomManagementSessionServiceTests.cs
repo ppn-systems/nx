@@ -46,7 +46,7 @@ public sealed class RoomManagementSessionServiceTests
     {
         transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
-        return new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store);
+        return new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store, static (_, _) => { });
     }
 
     private static void ArrangeUpload(ISocketSession socket, Guid objectId)

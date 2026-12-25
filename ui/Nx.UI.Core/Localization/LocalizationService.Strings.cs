@@ -844,6 +844,21 @@ public sealed partial class LocalizationService
     public string DangerClearConfirmButton => this.Get(nameof(this.DangerClearConfirmButton));
 
     /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerClearOnlyMe => this.Get(nameof(this.DangerClearOnlyMe));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerClearEveryoneChoice => this.Get(nameof(this.DangerClearEveryoneChoice));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerClearBothChoice => this.Get(nameof(this.DangerClearBothChoice));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerClearEveryoneMessageFormat => this.Get(nameof(this.DangerClearEveryoneMessageFormat));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
+    public string DangerClearBothMessageFormat => this.Get(nameof(this.DangerClearBothMessageFormat));
+
+    /// <summary>Localized text of the dangerous-action confirmation.</summary>
     public string DangerLeaveTitle => this.Get(nameof(this.DangerLeaveTitle));
 
     /// <summary>Localized text of the dangerous-action confirmation.</summary>

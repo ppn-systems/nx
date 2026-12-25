@@ -123,6 +123,7 @@ public sealed class DangerConfirmationTests
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>(members ?? []));
         _ = session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = session.ClearRoomHistoryForEveryoneAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.DeleteRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         arrange?.Invoke(session);
@@ -181,6 +182,100 @@ public sealed class DangerConfirmationTests
 
         Assert.False(scene.Question.IsOpen);
         scene.AssertNothingSent();
+    }
+
+    [Theory]
+    [InlineData(ConversationKind.PrivateChannel, RoomMemberRole.Owner, false, false, true)]
+    [InlineData(ConversationKind.PublicChannel, RoomMemberRole.Owner, false, false, true)]
+    [InlineData(ConversationKind.PrivateChannel, RoomMemberRole.Member, true, false, true)]
+    [InlineData(ConversationKind.PrivateChannel, RoomMemberRole.Member, false, false, false)]
+    [InlineData(ConversationKind.PrivateChannel, RoomMemberRole.Moderator, false, false, false)]
+    [InlineData(ConversationKind.PrivateChannel, RoomMemberRole.Owner, true, true, false)]
+    [InlineData(ConversationKind.Direct, RoomMemberRole.Member, false, false, true)]
+    public async Task TheSecondChoice_IsOfferedOnlyToThoseTheServerAllows(
+        ConversationKind kind, RoomMemberRole role, bool organizationAdmin, bool closed, bool offered)
+    {
+        ConversationRoomItem room = Room() with { Kind = kind, MyRole = role, IsClosed = closed, PeerMemberId = s_colleague };
+        Scene scene = await OpenAsync(room, organizationAdmin: organizationAdmin).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+
+        scene.Command(Ask.Clear).Execute(null);
+
+        Assert.Equal(offered, scene.Question.OffersEveryone);
+    }
+
+    [Fact]
+    public async Task AChatWithOneself_OffersOnlyMe()
+    {
+        Scene scene = await OpenAsync(Room() with { Kind = ConversationKind.Direct, PeerMemberId = ChannelSessionFixture.Me }).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        Assert.Equal(ChannelSessionFixture.Me, scene.Session.Account.MemberId);
+
+        scene.Command(Ask.Clear).Execute(null);
+
+        Assert.True(scene.Question.IsOpen);
+        Assert.False(scene.Question.OffersEveryone);
+    }
+
+    [Fact]
+    public async Task OnlyMe_IsChosenEachTime_AndSendsTheOldRequest()
+    {
+        Scene scene = await OpenAsync().ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        LocalizationService loc = new();
+        scene.Command(Ask.Clear).Execute(null);
+        scene.Question.ForEveryone = true;
+        scene.Question.IsAcknowledged = true;
+        scene.Question.CloseCommand.Execute(null);
+
+        scene.Command(Ask.Clear).Execute(null);
+
+        Assert.True(scene.Question.OnlyForMe);
+        Assert.False(scene.Question.NeedsAcknowledgement);
+        Assert.Equal(loc.Format("DangerClearMessageFormat", "Team"), scene.Question.Message);
+        await scene.Question.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+        _ = scene.Session.Received(1).ClearRoomHistoryAsync(s_room, 5);
+        _ = scene.Session.DidNotReceiveWithAnyArgs().ClearRoomHistoryForEveryoneAsync(default, default);
+    }
+
+    [Theory]
+    [InlineData(ConversationKind.PrivateChannel, "DangerClearEveryoneMessageFormat")]
+    [InlineData(ConversationKind.Direct, "DangerClearBothMessageFormat")]
+    public async Task Everyone_SaysWhatTheOthersLose_NeedsTheTick_AndSendsTheNewRequest(ConversationKind kind, string message)
+    {
+        Scene scene = await OpenAsync(Room() with { Kind = kind, PeerMemberId = s_colleague }).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        LocalizationService loc = new();
+        scene.Command(Ask.Clear).Execute(null);
+
+        scene.Question.ForEveryone = true;
+
+        Assert.Equal(loc.Format(message, "Team"), scene.Question.Message);
+        Assert.Equal(kind == ConversationKind.Direct ? loc.DangerClearBothChoice : loc.DangerClearEveryoneChoice, scene.Question.EveryoneChoiceText);
+        Assert.False(scene.Question.ConfirmCommand.CanExecute(null));
+        await scene.ConfirmAsync().ConfigureAwait(true);
+        _ = scene.Session.Received(1).ClearRoomHistoryForEveryoneAsync(s_room, 5);
+        _ = scene.Session.DidNotReceiveWithAnyArgs().ClearRoomHistoryAsync(default, default);
+        Assert.False(scene.Question.IsOpen);
+    }
+
+    [Fact]
+    public async Task ATickForOneChoice_DoesNotStandForTheNext_AndARefusalStaysInTheDialog()
+    {
+        Scene scene = await OpenAsync(
+            arrange: s => _ = s.ClearRoomHistoryForEveryoneAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Forbidden))).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        scene.Command(Ask.Clear).Execute(null);
+        scene.Question.ForEveryone = true;
+        scene.Question.IsAcknowledged = true;
+
+        scene.Question.OnlyForMe = true;
+        scene.Question.ForEveryone = true;
+
+        Assert.False(scene.Question.IsAcknowledged);
+        await scene.ConfirmAsync().ConfigureAwait(true);
+        Assert.True(scene.Question.IsOpen);
+        Assert.True(scene.Question.Notice.HasText);
     }
 
     [Fact]

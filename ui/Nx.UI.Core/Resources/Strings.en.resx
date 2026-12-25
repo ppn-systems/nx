@@ -2988,6 +2988,21 @@
   <data name="DangerClearConfirmButton" xml:space="preserve">
     <value>Clear history</value>
   </data>
+  <data name="DangerClearOnlyMe" xml:space="preserve">
+    <value>Only me</value>
+  </data>
+  <data name="DangerClearEveryoneChoice" xml:space="preserve">
+    <value>Everyone in the group</value>
+  </data>
+  <data name="DangerClearBothChoice" xml:space="preserve">
+    <value>For both of us</value>
+  </data>
+  <data name="DangerClearEveryoneMessageFormat" xml:space="preserve">
+    <value>Everybody in “{0}” loses the messages and files up to now. This cannot be undone.</value>
+  </data>
+  <data name="DangerClearBothMessageFormat" xml:space="preserve">
+    <value>{0} loses the messages and files up to now too, not only you. This cannot be undone.</value>
+  </data>
   <data name="DangerLeaveTitle" xml:space="preserve">
     <value>Leave the group?</value>
   </data>

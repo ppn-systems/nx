@@ -76,6 +76,33 @@ public sealed class DangerConfirmHeadlessTests
     [Theory]
     [InlineData(1320, 840)]
     [InlineData(390, 480)]
+    public Task TheClearDialog_ChoosesWhoLoses_WithItsOwnButtons(int width, int height)
+        => RunAsync(width, height, async scene =>
+        {
+            await scene.OpenDetailsOfAGroupAsync().ConfigureAwait(true);
+            scene.Click(scene.DetailsButton(scene.Command(Ask.Clear)));
+            RadioButton onlyMe = scene.Named<RadioButton>("DangerOnlyMe");
+            RadioButton everyone = scene.Named<RadioButton>("DangerEveryone");
+            Assert.True(onlyMe.IsChecked);
+
+            everyone.BringIntoView();
+            Pump();
+            scene.Click(everyone);
+
+            Assert.True(scene.Question.ForEveryone);
+            Assert.False(scene.Named<Button>("DangerConfirm").IsEffectivelyEnabled);
+            Assert.True(scene.Named<CheckBox>("DangerAcknowledge").IsEffectivelyVisible);
+            scene.AssertWholeOnScreen(Ask.Clear);
+            onlyMe.BringIntoView();
+            Pump();
+            scene.Click(onlyMe);
+            Assert.False(scene.Question.ForEveryone);
+            Assert.True(scene.Named<Button>("DangerConfirm").IsEffectivelyEnabled);
+        });
+
+    [Theory]
+    [InlineData(1320, 840)]
+    [InlineData(390, 480)]
     public Task TheLongestDialog_WithItsRefusal_StaysWholeOnScreen_AndItsButtonsCanBePressed(int width, int height)
         => RunAsync(width, height, async scene =>
         {

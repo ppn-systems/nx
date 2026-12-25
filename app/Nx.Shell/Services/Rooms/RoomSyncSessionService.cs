@@ -50,6 +50,9 @@ internal sealed class RoomSyncSessionService(
     // What the server answered and the store did not take; a later load without the server keeps to it.
     private readonly ConcurrentDictionary<Guid, UnstoredMessages> _unstored = new();
 
+    // Room rows the store did not take after a history was hidden: the stored row may still preview what is gone.
+    private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _unstoredRooms = new();
+
     /// <summary>Raised when a sync says that messages left the member's view of a room.</summary>
     public event Action<RoomHistoryRemoval>? HistoryRemoved;
 
@@ -62,6 +65,27 @@ internal sealed class RoomSyncSessionService(
             {
                 _shownHistory.GetOrAdd(roomId, static _ => new())[page[i].MessageId] = seq;
             }
+        }
+    }
+
+    /// <summary>Keeps a history the server cleared and the store did not, so that a later load does not show it.</summary>
+    public void KeepCleared(Guid roomId, long upToRoomSeq)
+    {
+        RoomRemovals removals = new(upToRoomSeq, []);
+        UnstoredMessages With(UnstoredMessages before) => before.WithRoomAnswer([], removals, [], newestPage: false);
+        _ = _unstored.AddOrUpdate(roomId, _ => With(UnstoredMessages.None), (_, before) => With(before));
+    }
+
+    /// <summary>Keeps the list row of a room that the store did not take; <see langword="null"/> once it did.</summary>
+    public void KeepRoomRow(Guid roomId, ConversationRoomItem? row)
+    {
+        if (row is null)
+        {
+            _ = _unstoredRooms.TryRemove(roomId, out _);
+        }
+        else
+        {
+            _unstoredRooms[roomId] = row;
         }
     }
 
@@ -186,11 +210,16 @@ internal sealed class RoomSyncSessionService(
         if (push.ChangeKind is RoomListChangeKind.Left or RoomListChangeKind.RoomDeleted)
         {
             _ = _unstored.TryRemove(push.RoomId, out _);
+            _ = _unstoredRooms.TryRemove(push.RoomId, out _);
         }
     }
 
     /// <summary>Forgets every kept answer, at sign-out.</summary>
-    public void ForgetUnstored() => _unstored.Clear();
+    public void ForgetUnstored()
+    {
+        _unstored.Clear();
+        _unstoredRooms.Clear();
+    }
 
     /// <summary>Whether the server has said that the room is an internal one.</summary>
     public bool IsInternalRoom(Guid roomId) => _internalRooms.ContainsKey(roomId);
@@ -235,6 +264,7 @@ internal sealed class RoomSyncSessionService(
             {
                 // One merged replace: it deletes every cached room missing from the list.
                 await replacement.ReplaceAsync(rooms, ct).ConfigureAwait(false);
+                _unstoredRooms.Clear();
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -436,7 +466,8 @@ internal sealed class RoomSyncSessionService(
     private async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsFallbackAsync(CancellationToken ct)
     {
         this.LastRoomListFailed = true;
-        IReadOnlyList<ConversationRoomItem> cached = await store.LoadRoomsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<ConversationRoomItem> stored = await store.LoadRoomsAsync(ct).ConfigureAwait(false);
+        List<ConversationRoomItem> cached = [.. stored.Select(r => _unstoredRooms.GetValueOrDefault(r.RoomId, r))];
         for (int i = 0; i < cached.Count; i++)
         {
             if (cached[i].Section == WorkspaceSection.Omnichannel)
