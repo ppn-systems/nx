@@ -32,7 +32,7 @@ internal static class Program
         using (instance)
         {
             DesktopHost.Instance = instance;
-            AppBuilder builder = BuildAvaloniaApp();
+            AppBuilder builder = BuildAvaloniaApp(args, OperatingSystem.IsWindows());
 
             // Not for the demo: it would share the running app's identity and remove its notifications on exit. Not on
             // Linux either, where the package registers a manager too and the app keeps its in-app toast.
@@ -50,7 +50,10 @@ internal static class Program
         }
     }
 
-    public static AppBuilder BuildAvaloniaApp()
+    // Without parameters for the Avalonia previewer, which looks for this signature.
+    public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp([], isWindows: false);
+
+    public static AppBuilder BuildAvaloniaApp(string[] args, bool isWindows)
         => AppBuilder.Configure<ShellApplication>().UsePlatformDetect()
-            .With(new Win32PlatformOptions { OverlayPopups = true }).WithInterFont().LogToTrace();
+            .With(DrawingOptions.Create(args, isWindows)).WithInterFont().LogToTrace();
 }
