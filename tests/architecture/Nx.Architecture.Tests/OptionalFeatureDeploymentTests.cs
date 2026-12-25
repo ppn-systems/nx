@@ -179,16 +179,26 @@ public sealed partial class OptionalFeatureDeploymentTests
         Assert.Equal((0, string.Empty, string.Empty), (exit, output, error));
     }
 
-    public static TheoryData<string> ValidOmniKeys => new()
+    // Unset, blank, or a key the connector decodes: none of these may stop a deployment.
+    public static TheoryData<string?> ValidOmniKeys => new()
     {
+        null,
+        "",
+        "  ",
         s_omniKey,
         s_pageKey,
         Convert.ToBase64String(new byte[32]),
+        " " + s_omniKey,
+        s_omniKey + " ",
+        "\t" + s_omniKey,
+        s_omniKey + "\n",
+        s_omniKey + "\r",
+        s_omniKey + "\r\n",
     };
 
     [Theory]
     [MemberData(nameof(ValidOmniKeys))]
-    public void WorkflowCheck_AcceptsAValidOmniKey(string key)
+    public void WorkflowCheck_AcceptsAValidOrAbsentOmniKey(string? key)
     {
         (int exit, string output, string error) = RunOmnichannelCheck(key);
 
@@ -203,9 +213,7 @@ public sealed partial class OptionalFeatureDeploymentTests
         Convert.ToBase64String(new byte[16]),
         Convert.ToBase64String(new byte[33]),
         "!" + s_omniKey[1..],
-        " " + s_omniKey,
-        s_omniKey + "\n",
-        s_omniKey + "\r",
+        s_omniKey + "\n" + s_omniKey,
     };
 
     [Theory]
@@ -220,7 +228,7 @@ public sealed partial class OptionalFeatureDeploymentTests
     }
 
     // The run block of the workflow step, executed as the runner would.
-    private static (int Exit, string Output, string Error) RunOmnichannelCheck(string omniKey)
+    private static (int Exit, string Output, string Error) RunOmnichannelCheck(string? omniKey)
     {
         const string Header = "- name: Validate omnichannel configuration\n        run: |\n";
         string workflow = Read(".github/workflows/deploy.yml");
@@ -230,7 +238,13 @@ public sealed partial class OptionalFeatureDeploymentTests
             .Split('\n')
             .TakeWhile(static line => line.Length == 0 || line.StartsWith("          ", StringComparison.Ordinal))
             .Select(static line => line.Length == 0 ? line : line[10..]));
-        return RunShell(script, "bash", new Dictionary<string, string>(StringComparer.Ordinal) { ["NX_OMNI_SECRET_KEY"] = omniKey });
+        Dictionary<string, string> environment = new(StringComparer.Ordinal);
+        if (omniKey is not null)
+        {
+            environment["NX_OMNI_SECRET_KEY"] = omniKey;
+        }
+
+        return RunShell(script, "bash", environment);
     }
 
     private static string[] Lines(string text) => text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
