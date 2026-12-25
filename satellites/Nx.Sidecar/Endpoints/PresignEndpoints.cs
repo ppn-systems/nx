@@ -38,15 +38,24 @@ internal static class PresignEndpoints
                 return Results.Unauthorized();
             }
 
+            // The link ends no later than the ticket. A link cannot end sooner than in a second, so a ticket with less
+            // left counts as expired.
+            TimeSpan lifetime = StorageDomainPolicy.LinkLifetime(ticket.ExpiresAtUnixMs, nowUtc);
+            if (lifetime < TimeSpan.FromSeconds(1))
+            {
+                logger.InvalidStorageTicket();
+                return Results.Unauthorized();
+            }
+
             if (presigner is not null)
             {
                 string presignedUrl = presigner.CreatePresignedUrl(
                     ticket,
                     nowUtc,
-                    StorageDomainPolicy.TicketLifetime);
+                    lifetime);
 
                 logger.PresignUrlIssued(ticket.OrganizationId.Value, ticket.ObjectId.Value, ticket.Method);
-                return Results.Ok(new PresignResponse(presignedUrl, ticket.Method, ticket.ExpiresAtUnixMs, SignedContentType(ticket)));
+                return Results.Ok(Response(presignedUrl, ticket));
             }
 
             if (!options.IsDevelopment)
@@ -59,10 +68,19 @@ internal static class PresignEndpoints
             string baseUrl = $"{httpRequest.Scheme}://{httpRequest.Host}";
             string devUrl = $"{baseUrl}/storage/objects/{ticket.OrganizationId.Value:N}/{ticket.ObjectId.Value:N}?ticket={encodedTicket}";
             logger.PresignUrlIssued(ticket.OrganizationId.Value, ticket.ObjectId.Value, ticket.Method);
-            return Results.Ok(new PresignResponse(devUrl, ticket.Method, ticket.ExpiresAtUnixMs, SignedContentType(ticket)));
+            return Results.Ok(Response(devUrl, ticket));
         });
     }
 
-    private static string? SignedContentType(StoragePresignTicket ticket)
-        => string.Equals(ticket.Method, StoragePresignMethod.Put, StringComparison.Ordinal) ? ticket.ContentType : null;
+    // An upload also tells the client what to send with its PUT.
+    private static PresignResponse Response(string url, StoragePresignTicket ticket)
+    {
+        bool upload = string.Equals(ticket.Method, StoragePresignMethod.Put, StringComparison.Ordinal);
+        return new PresignResponse(
+            url,
+            ticket.Method,
+            ticket.ExpiresAtUnixMs,
+            upload ? ticket.ContentType : null,
+            upload ? UploadPrecondition.Headers() : null);
+    }
 }

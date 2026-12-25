@@ -91,9 +91,11 @@ public sealed class AwsS3ObjectUrlPresigner : IObjectUrlPresigner, IDisposable
 
         if (verb == HttpVerb.PUT)
         {
-            // Both are part of the signature: a PUT with a different type (or length) is rejected by the object store.
+            // All three are part of the signature: a PUT with a different type or length, or without the condition, is
+            // rejected by the object store.
             request.ContentType = ticket.ContentType;
             request.Headers.ContentLength = ticket.SizeBytes;
+            request.Headers[UploadPrecondition.Header] = UploadPrecondition.Value;
         }
         else if (verb == HttpVerb.GET)
         {

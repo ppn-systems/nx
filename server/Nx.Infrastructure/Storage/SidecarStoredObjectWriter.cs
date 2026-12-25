@@ -19,12 +19,13 @@ namespace Nx.Infrastructure.Storage;
 /// Writes generated objects without holding any S3 credential: it signs a Host-side ticket, exchanges it at the sidecar's
 /// existing <c>/storage/presign</c> endpoint and then calls object storage with the returned presigned URL.
 /// Failures return <see langword="false"/> / <see langword="null"/>; response bodies and URLs are never surfaced.
+/// An upload link writes a key once, and a job that runs again writes the same key: <see cref="PutAsync"/> first deletes
+/// what an earlier attempt may have left there.
 /// </summary>
 public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
 {
     private static readonly TimeSpan s_putTimeout = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan s_presignTimeout = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan s_ticketLifetime = TimeSpan.FromSeconds(60);
 
     private readonly HttpClient _http;
     private readonly Uri _presignEndpoint;
@@ -64,8 +65,9 @@ public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
         timeout.CancelAfter(s_putTimeout);
         try
         {
-            string? url = await this.PresignAsync(StoragePresignMethod.Put, organizationId, objectId, objectKey, contentType, length, timeout.Token).ConfigureAwait(false);
-            if (url is null)
+            await this.DeleteEarlierAttemptAsync(organizationId, objectId, objectKey, timeout.Token).ConfigureAwait(false);
+            SidecarInspectorPresignResponse? link = await this.PresignAsync(StoragePresignMethod.Put, organizationId, objectId, objectKey, contentType, length, timeout.Token).ConfigureAwait(false);
+            if (link is null)
             {
                 return false;
             }
@@ -73,7 +75,15 @@ public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
             using StreamContent body = new(content);
             body.Headers.ContentType = new MediaTypeHeaderValue(contentType);
             body.Headers.ContentLength = length;
-            using HttpRequestMessage request = new(HttpMethod.Put, new Uri(url, UriKind.Absolute)) { Content = body };
+            using HttpRequestMessage request = new(HttpMethod.Put, new Uri(link.Url, UriKind.Absolute)) { Content = body };
+            if (link.Headers is not null)
+            {
+                foreach ((string name, string value) in link.Headers)
+                {
+                    _ = request.Headers.TryAddWithoutValidation(name, value);
+                }
+            }
+
             using HttpResponseMessage response = await _http.SendAsync(request, timeout.Token).ConfigureAwait(false);
             return response.IsSuccessStatusCode;
         }
@@ -97,7 +107,8 @@ public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
         timeout.CancelAfter(s_presignTimeout);
         try
         {
-            return await this.PresignAsync(StoragePresignMethod.Get, organizationId, objectId, objectKey, contentType, sizeBytes, timeout.Token).ConfigureAwait(false);
+            SidecarInspectorPresignResponse? link = await this.PresignAsync(StoragePresignMethod.Get, organizationId, objectId, objectKey, contentType, sizeBytes, timeout.Token).ConfigureAwait(false);
+            return link?.Url;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
@@ -105,7 +116,27 @@ public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
         }
     }
 
-    private async Task<string?> PresignAsync(
+    // Best effort: where the delete does not arrive, the write of an existing key is refused and the job runs again.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Any transport failure leaves the key as it was; the upload then tells.")]
+    private async Task DeleteEarlierAttemptAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+    {
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(s_presignTimeout);
+        try
+        {
+            SidecarInspectorPresignResponse? link = await this.PresignAsync(StoragePresignMethod.Delete, organizationId, objectId, objectKey, "application/octet-stream", 0, timeout.Token).ConfigureAwait(false);
+            if (link is not null)
+            {
+                using HttpRequestMessage request = new(HttpMethod.Delete, new Uri(link.Url, UriKind.Absolute));
+                using HttpResponseMessage response = await _http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+        }
+    }
+
+    private async Task<SidecarInspectorPresignResponse?> PresignAsync(
         string method,
         OrganizationId organizationId,
         StorageObjectId objectId,
@@ -122,7 +153,8 @@ public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
             ObjectKey = objectKey,
             ContentType = contentType,
             SizeBytes = sizeBytes,
-            ExpiresAtUnixMs = _time.GetUtcNow().Add(s_ticketLifetime).ToUnixTimeMilliseconds(),
+            // A link ends with its ticket, and the export download says it lasts this long.
+            ExpiresAtUnixMs = _time.GetUtcNow().Add(StorageDomainPolicy.TicketLifetime).ToUnixTimeMilliseconds(),
         });
 
         using HttpResponseMessage response = await _http.PostAsJsonAsync(
@@ -138,7 +170,7 @@ public sealed class SidecarStoredObjectWriter : IStoredObjectWriter
         SidecarInspectorPresignResponse? payload = await response.Content
             .ReadFromJsonAsync(SidecarInspectorJsonContext.Default.SidecarInspectorPresignResponse, ct)
             .ConfigureAwait(false);
-        return string.IsNullOrWhiteSpace(payload?.Url) ? null : payload.Url;
+        return string.IsNullOrWhiteSpace(payload?.Url) ? null : payload;
     }
 }
 

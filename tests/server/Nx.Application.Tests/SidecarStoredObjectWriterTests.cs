@@ -47,7 +47,7 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
         bool ok = await writer.PutAsync(s_organization, s_object, "organization/data-exports/obj", "application/zip", content, 5, CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(ok);
-        string ticketJson = _recorder!.PostBodies.Single();
+        string ticketJson = _recorder!.PostBodies.Last();
         string encoded = System.Text.Json.JsonElement.Parse(ticketJson).GetProperty("ticket").GetString()!;
         Assert.True(_signer.TryVerify(encoded, _time.GetUtcNow(), out StoragePresignTicket? ticket));
         Assert.Equal("PUT", ticket!.Method);
@@ -86,6 +86,70 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
         string encoded = System.Text.Json.JsonElement.Parse(_recorder!.PostBodies.Single()).GetProperty("ticket").GetString()!;
         Assert.True(_signer.TryVerify(encoded, _time.GetUtcNow(), out StoragePresignTicket? ticket));
         Assert.Equal("GET", ticket!.Method);
+    }
+
+    private StoragePresignTicket Verified(string postBody)
+    {
+        string encoded = System.Text.Json.JsonElement.Parse(postBody).GetProperty("ticket").GetString()!;
+        Assert.True(_signer.TryVerify(encoded, _time.GetUtcNow(), out StoragePresignTicket? ticket));
+        return ticket!;
+    }
+
+    private static HttpResponseMessage Json(string json)
+        => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    [Fact]
+    public async Task Put_SendsTheHeadersTheSidecarNames()
+    {
+        SidecarStoredObjectWriter writer = this.Create(r => r.Method == HttpMethod.Post
+            ? Json("{\"url\":\"http://object-storage:8333/obj\",\"method\":\"PUT\",\"expiresAtUnixMs\":1,\"headers\":{\"If-None-Match\":\"*\",\"x-test\":\"1\"}}")
+            : new HttpResponseMessage(HttpStatusCode.OK));
+        using MemoryStream content = new([1]);
+
+        Assert.True(await writer.PutAsync(s_organization, s_object, "k", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
+
+        HttpRequestMessage put = _recorder!.Requests.Single(r => r.Method == HttpMethod.Put);
+        Assert.Equal("*", put.Headers.IfNoneMatch.Single().Tag);
+        Assert.Equal("1", put.Headers.GetValues("x-test").Single());
+    }
+
+    [Fact]
+    public async Task Put_DeletesWhatAnEarlierAttemptLeft_BeforeItWrites()
+    {
+        SidecarStoredObjectWriter writer = this.Create(r => r.Method == HttpMethod.Post ? PresignOk() : new HttpResponseMessage(HttpStatusCode.OK));
+        using MemoryStream content = new([1]);
+
+        Assert.True(await writer.PutAsync(s_organization, s_object, "organization/export", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
+
+        Assert.Equal(["POST", "DELETE", "POST", "PUT"], _recorder!.Requests.Select(r => r.Method.Method));
+        Assert.Equal(["DELETE", "PUT"], _recorder.PostBodies.Select(b => this.Verified(b).Method));
+        Assert.All(_recorder.PostBodies, b => Assert.Equal("organization/export", this.Verified(b).ObjectKey));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Put_ADeleteThatFails_StillWrites_AndTheStoreDecides(bool keyIsFree)
+    {
+        SidecarStoredObjectWriter writer = this.Create(r => r.Method == HttpMethod.Post ? PresignOk()
+            : r.Method == HttpMethod.Delete ? throw new HttpRequestException("no answer")
+            : new HttpResponseMessage(keyIsFree ? HttpStatusCode.OK : HttpStatusCode.PreconditionFailed));
+        using MemoryStream content = new([1]);
+
+        Assert.Equal(keyIsFree, await writer.PutAsync(s_organization, s_object, "k", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
+    }
+
+    // A link ends with its ticket, and the export download is announced with the full ticket lifetime.
+    [Fact]
+    public async Task PresignDownload_TheTicketLastsAsLongAsTheDownloadIsAnnounced()
+    {
+        SidecarStoredObjectWriter writer = this.Create(_ => PresignOk());
+
+        _ = await writer.PresignDownloadAsync(s_organization, s_object, "k", "application/zip", 9, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(
+            (_time.GetUtcNow() + TimeSpan.FromMinutes(5)).ToUnixTimeMilliseconds(),
+            this.Verified(_recorder!.PostBodies.Single()).ExpiresAtUnixMs);
     }
 
     [Fact]

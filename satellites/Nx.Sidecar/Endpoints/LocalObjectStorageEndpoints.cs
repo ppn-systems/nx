@@ -4,11 +4,13 @@
 using System;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Nx.Abstractions.Storage;
 using Nx.Domain.Storage;
 using Nx.Sidecar.Configuration;
+using Nx.Sidecar.Storage;
 
 namespace Nx.Sidecar.Endpoints;
 
@@ -38,17 +40,16 @@ internal static class LocalObjectStorageEndpoints
                 return Results.Unauthorized();
             }
 
-            string filePath = ResolveDevObjectPath(options.LocalStorageDir, organizationId, objectId);
-            string? parentDir = Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrEmpty(parentDir))
+            // The same answers as an object store gives to an upload link: 403 without the signed condition, 412 for a
+            // key that exists.
+            if (!string.Equals(httpRequest.Headers[UploadPrecondition.Header], UploadPrecondition.Value, StringComparison.Ordinal))
             {
-                _ = Directory.CreateDirectory(parentDir);
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
             }
 
-            using FileStream fs = new(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            await httpRequest.Body.CopyToAsync(fs, ct).ConfigureAwait(false);
-            await fs.FlushAsync(ct).ConfigureAwait(false);
-            return Results.Ok();
+            string filePath = ResolveDevObjectPath(options.LocalStorageDir, organizationId, objectId);
+            bool stored = await TryWriteOnceAsync(filePath, httpRequest.Body, ct).ConfigureAwait(false);
+            return stored ? Results.Ok() : Results.StatusCode(StatusCodes.Status412PreconditionFailed);
         });
 
         _ = app.MapGet("/storage/objects/{organizationId:guid}/{objectId:guid}", (
@@ -76,6 +77,40 @@ internal static class LocalObjectStorageEndpoints
 
             return Results.File(filePath, verified.ContentType);
         });
+    }
+
+    // A body that breaks off leaves nothing under the key, and of two uploads at the same moment one wins.
+    private static async Task<bool> TryWriteOnceAsync(string filePath, Stream body, CancellationToken ct)
+    {
+        string? parentDir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(parentDir))
+        {
+            _ = Directory.CreateDirectory(parentDir);
+        }
+
+        string partPath = $"{filePath}.{Guid.NewGuid():N}.part";
+        try
+        {
+            FileStream part = new(partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+            await using (part.ConfigureAwait(false))
+            {
+                await body.CopyToAsync(part, ct).ConfigureAwait(false);
+            }
+
+            try
+            {
+                File.Move(partPath, filePath, overwrite: false);
+                return true;
+            }
+            catch (IOException) when (File.Exists(filePath))
+            {
+                return false;
+            }
+        }
+        finally
+        {
+            File.Delete(partPath);
+        }
     }
 
     private static string ResolveDevObjectPath(string rootDir, Guid organizationId, Guid objectId)
