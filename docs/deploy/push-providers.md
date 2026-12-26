@@ -93,13 +93,13 @@ Client đăng ký token qua gói Nalix `RegisterPushDevice` (`0x1020`) **sau khi
 
 - File `google-services.json` **không bao giờ được commit**. `app/Nx.Android/Nx.Android.csproj` chỉ đưa file vào build khi nó tồn tại cạnh csproj (`Condition="Exists('google-services.json')"`). Không có file: app vẫn build và chạy, nhưng nguồn token trả về `null` và ghi log một lần (không có push).
 - Bản APK trên trang Release lấy file từ secret `GOOGLE_SERVICES_JSON_B64` của environment `release` (nội dung file dạng base64, xem `packages.md`).
-  `ApplicationId` (`com.nx.chat`) phải khớp tên package đã đăng ký trong Firebase.
+  `ApplicationId` (`com.ppnsys.nx`) phải khớp tên package đã đăng ký trong Firebase.
 - Android 13+ hỏi quyền `POST_NOTIFICATIONS` lúc chạy; kênh thông báo là `nx_messages`.
 
 ### iOS (APNs trực tiếp, không dùng Firebase)
 
 - iOS đăng ký **token APNs gốc** (`provider = apns`, `platform = ios`), không nhúng Firebase iOS SDK. `Nx.FCM` gửi tới token này bằng `ApnsSender`.
-- Vì vậy `NX_APNS_BUNDLE_ID` (`APNS_BUNDLE_ID`) **phải bằng bundle id của app iOS** (đây là `apns-topic`), và `APNS_KEY_ID` / `APNS_TEAM_ID` / `.p8` phải thuộc cùng Apple Developer team. Dùng `APNS_USE_SANDBOX=true` với build `aps-environment = development`.
+- Vì vậy `NX_APNS_BUNDLE_ID` (`APNS_BUNDLE_ID`) **phải bằng bundle id của app iOS** (`com.ppnsys.nx`, đây là `apns-topic`), và `APNS_KEY_ID` / `APNS_TEAM_ID` / `.p8` phải thuộc cùng Apple Developer team. Dùng `APNS_USE_SANDBOX=true` với build `aps-environment = development`.
 - `app/Nx.iOS/Entitlements.plist` khai báo `aps-environment` (`development`); đổi thành `production` cho bản phát hành. File chỉ được tham chiếu cho build thiết bị (`ios-arm64`), simulator không dùng.
 - Cần App ID bật capability *Push Notifications* và provisioning profile tương ứng.
 
