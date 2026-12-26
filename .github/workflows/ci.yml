@@ -417,8 +417,9 @@ jobs:
       - name: Build iOS head (simulator, unsigned)
         if: matrix.name == 'ios'
         # SourceLink in SDK 10.0.405 rejects this repository's 64-character commit ids; it is irrelevant for a build-only check.
-        # MtouchLink=None is the iOS form of PublishTrimmed=false, off for the reason given at the Android build above.
-        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+        # MtouchLink=None and UseInterpreter are the iOS forms of the two switches at the Android build above, for the same
+        # reason. Without the interpreter every untrimmed assembly is AOT compiled, which does not end within the time limit.
+        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
 
   gate:
     name: CI gate
