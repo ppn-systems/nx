@@ -9,7 +9,11 @@
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
 
-    <!-- aps-environment only applies to signed device builds; simulator builds run without entitlements. -->
+    <!-- aps-environment only applies to signed device builds; simulator builds run without entitlements.
+         The SDK would otherwise pick up Entitlements.plist for every build and ask a simulator build for a signing key. -->
+    <PropertyGroup>
+        <EnableDefaultCodesignEntitlements>false</EnableDefaultCodesignEntitlements>
+    </PropertyGroup>
     <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">
         <CodesignEntitlements>Entitlements.plist</CodesignEntitlements>
     </PropertyGroup>
