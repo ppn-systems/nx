@@ -225,7 +225,7 @@ jobs:
             -p:ApplicationDisplayVersion="$VERSION" -p:ApplicationVersion="$VERSION_CODE" \
             -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$keystore" -p:AndroidSigningKeyAlias=nx \
             -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD -p:AndroidSigningKeyPass=env:ANDROID_KEYSTORE_PASSWORD
-          cp "$RUNNER_TEMP/apk/com.nx.chat-Signed.apk" "$RUNNER_TEMP/Nx-$VERSION-android.apk"
+          cp "$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk" "$RUNNER_TEMP/Nx-$VERSION-android.apk"
 
       - uses: actions/upload-artifact@v7
         if: steps.key.outputs.present == 'true'

@@ -22,7 +22,6 @@ public sealed class IosFileHandoff : IPhoneFileHandoff
     private readonly Func<UIViewController?> _rootProvider;
 
     // Held while the preview or menu is on screen: UIKit keeps neither the controller nor its delegate alive.
-    private UIDocumentInteractionController? _controller;
     private PreviewHost? _host;
 
     /// <summary>Creates the handoff over the root view controller of the app.</summary>
@@ -56,6 +55,9 @@ public sealed class IosFileHandoff : IPhoneFileHandoff
             return false;
         }
 
+        // A menu still open from the previous file would otherwise be the controller the next one is shown on.
+        _host?.DismissMenu();
+
         UIViewController? top = _rootProvider();
         while (top?.PresentedViewController is { } presented)
         {
@@ -68,17 +70,18 @@ public sealed class IosFileHandoff : IPhoneFileHandoff
         }
 
         UIDocumentInteractionController controller = UIDocumentInteractionController.FromUrl(NSUrl.FromFilename(copyPath));
-        PreviewHost host = new(top);
+        PreviewHost host = new(top, controller);
         controller.Delegate = host;
-        _controller = controller;
         _host = host;
         // An iPad hangs the menu on this rectangle: a small one at the centre, not the whole view.
         CGRect centre = new(view.Bounds.GetMidX(), view.Bounds.GetMidY(), 1, 1);
         return controller.PresentPreview(true) || controller.PresentOptionsMenu(centre, view, true);
     }
 
-    private sealed class PreviewHost(UIViewController presenter) : UIDocumentInteractionControllerDelegate
+    private sealed class PreviewHost(UIViewController presenter, UIDocumentInteractionController shown) : UIDocumentInteractionControllerDelegate
     {
+        public void DismissMenu() => shown.DismissMenu(false);
+
         public override UIViewController ViewControllerForPreview(UIDocumentInteractionController controller) => presenter;
     }
 }

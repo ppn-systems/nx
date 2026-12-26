@@ -376,7 +376,7 @@ jobs:
       matrix:
         # The iOS leg is off until macOS runners are available: it is only in the matrix on manual dispatch, so
         # push/PR runs never queue for a macOS runner.
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"name":"android","os":"ubuntu-latest"},{"name":"ios","os":"macos-latest"}]' || '[{"name":"android","os":"ubuntu-latest"}]') }}
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"name":"android","os":"ubuntu-latest"},{"name":"ios","os":"macos-26"}]' || '[{"name":"android","os":"ubuntu-latest"}]') }}
 
     steps:
       - uses: actions/checkout@v7
@@ -388,7 +388,7 @@ jobs:
       - name: Pin the .NET 10 SDK (iOS)
         if: matrix.name == 'ios'
         # Runner images also ship a newer SDK that would win SDK resolution and pull workloads that need a newer Xcode.
-        # The file is generated on the runner only and is not committed. Without it the iOS workload 27.x needs Xcode 27.
+        # The file is generated on the runner only and is not committed.
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -408,12 +408,18 @@ jobs:
 
       - name: Install iOS workload
         if: matrix.name == 'ios'
-        run: dotnet workload install ios
+        # A pair: each iOS workload builds only with one Xcode. Workload set 10.0.401 holds iOS 26.5.10318, which needs Xcode 26.6.
+        # Without the pin the newest workload is installed, which asks for an Xcode the runner does not have.
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          dotnet workload install ios --version 10.0.401
 
       - name: Build iOS head (simulator, unsigned)
         if: matrix.name == 'ios'
         # SourceLink in SDK 10.0.405 rejects this repository's 64-character commit ids; it is irrelevant for a build-only check.
-        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+        # MtouchLink=None and UseInterpreter are the iOS forms of the two switches at the Android build above, for the same
+        # reason. Without the interpreter every untrimmed assembly is AOT compiled, which does not end within the time limit.
+        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
 
   gate:
     name: CI gate
