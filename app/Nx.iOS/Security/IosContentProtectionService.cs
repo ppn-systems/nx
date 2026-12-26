@@ -1,8 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
-using CoreGraphics;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 using Foundation;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
@@ -19,7 +19,7 @@ public sealed class IosContentProtectionService : IContentProtectionService
 {
     private const nint CoverTag = 0x4E58;
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private bool _desired;
     private string _coverText = string.Empty;
     private bool _observing;
@@ -60,20 +60,21 @@ public sealed class IosContentProtectionService : IContentProtectionService
         }
 
         UIView? existing = window.ViewWithTag(CoverTag);
-        if (desired && window.Screen.Captured)
+        if (desired && IsCaptured(window))
         {
             if (existing is not null)
             {
                 return;
             }
 
-            UIView cover = new(window.Bounds)
+            // Disposing frees only the .NET side; the window keeps the views.
+            using UIView cover = new(window.Bounds)
             {
                 Tag = CoverTag,
                 BackgroundColor = UIColor.Black,
                 AutoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight,
             };
-            UILabel label = new(cover.Bounds)
+            using UILabel label = new(cover.Bounds)
             {
                 Text = text,
                 TextColor = UIColor.White,
@@ -101,6 +102,9 @@ public sealed class IosContentProtectionService : IContentProtectionService
             UIScreen.CapturedDidChangeNotification,
             _ => NSRunLoop.Main.BeginInvokeOnMainThread(this.Refresh));
     }
+
+    [SuppressMessage("Interoperability", "CA1422:Validate platform compatibility", Justification = "Deprecated since iOS 17.2 but still correct, and it is what CapturedDidChangeNotification reports; the trait that replaces it does not exist on iOS 15 and 16.")]
+    private static bool IsCaptured(UIWindow window) => window.Screen.Captured;
 
     private static UIWindow? FindKeyWindow()
     {
