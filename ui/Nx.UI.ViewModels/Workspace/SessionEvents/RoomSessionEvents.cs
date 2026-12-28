@@ -124,7 +124,7 @@ internal sealed class RoomSessionEvents : IDisposable
                 return;
             }
 
-            _timeline.Intake.AppendOrReplaceMessage(message.RoomId, message);
+            _timeline.TakePushed(message);
             // Also of a room that is not open or not loaded, and of the member's own recall: the server pushes it back.
             if (message.IsRecalled)
             {

@@ -253,9 +253,46 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     /// </summary>
     internal void Follow(Guid roomId)
     {
-        if (roomId == _lastRoomId && !Listed(_messagesOf(roomId)).SequenceEqual(_shown))
+        if (roomId != _lastRoomId)
         {
-            this.Rebuild(roomId);
+            return;
+        }
+
+        IReadOnlyList<ChatMessageItem>? messages = _messagesOf(roomId);
+        List<(Guid MessageId, Guid ObjectId, bool HasBytes, string Links)> listed = Listed(messages);
+        if (listed.SequenceEqual(_shown))
+        {
+            return;
+        }
+
+        // A picture that only got or lost its bytes changes its own tile: the rows stay.
+        if (listed.Select(static l => (l.MessageId, l.ObjectId, l.Links)).SequenceEqual(_shown.Select(static l => (l.MessageId, l.ObjectId, l.Links))))
+        {
+            _shown = listed;
+            this.ShowBytes(messages);
+            return;
+        }
+
+        this.Rebuild(roomId);
+    }
+
+    private void ShowBytes(IReadOnlyList<ChatMessageItem>? messages)
+    {
+        Dictionary<(Guid, Guid), byte[]?> bytes = [];
+        for (int i = 0; i < messages?.Count; i++)
+        {
+            if (messages[i].Attachment is { } attachment)
+            {
+                bytes[(messages[i].MessageId, attachment.ObjectId)] = attachment.ImageBytes;
+            }
+        }
+
+        foreach (SharedMediaEntryViewModel entry in this.PhotosVideos.Concat(this.Files))
+        {
+            if (bytes.TryGetValue((entry.MessageId, entry.ObjectId), out byte[]? now))
+            {
+                entry.ThumbnailBytes = now;
+            }
         }
     }
 
