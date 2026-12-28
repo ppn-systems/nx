@@ -245,6 +245,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsNotificationOff))]
     public partial bool EnableNotifications { get; set; } = true;
 
+    /// <summary>Whether a notification of the operating system shows the text of the message.</summary>
+    [ObservableProperty]
+    public partial bool ShowMessageInNotification { get; set; } = true;
+
     /// <summary>Whether notification sounds are enabled.</summary>
     [ObservableProperty]
     public partial bool EnableNotificationSound { get; set; } = true;
@@ -606,6 +610,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             Theme = this.Theme,
             UseConversationTintBackground = this.UseConversationTintBackground,
             EnableNotifications = this.EnableNotifications,
+            HideMessageInNotification = !this.ShowMessageInNotification,
             EnableNotificationSound = this.EnableNotificationSound,
             SendOnEnter = this.SendOnEnter,
             AutoRestoreDrafts = this.AutoRestoreDrafts,
@@ -657,6 +662,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             this.Theme = prefs.Theme;
             this.UseConversationTintBackground = prefs.UseConversationTintBackground;
             this.EnableNotifications = prefs.EnableNotifications;
+            this.ShowMessageInNotification = !prefs.HideMessageInNotification;
             this.EnableNotificationSound = prefs.EnableNotificationSound;
             this.SendOnEnter = prefs.SendOnEnter;
             this.AutoRestoreDrafts = prefs.AutoRestoreDrafts;
@@ -758,6 +764,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnThemeChanged(ThemePreference value) { _ = value; this.NotifyAndSave(); }
     partial void OnUseConversationTintBackgroundChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnEnableNotificationsChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnShowMessageInNotificationChanged(bool value) { _ = value; this.NotifyAndSave(); }
+
     partial void OnEnableNotificationSoundChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnSendOnEnterChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnAutoRestoreDraftsChanged(bool value) { _ = value; this.NotifyAndSave(); }

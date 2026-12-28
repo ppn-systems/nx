@@ -36,7 +36,7 @@ public sealed class WorkspaceFactoryTests
             new InMemoryClipboardService(),
             videoPlayback: null,
             static () => { },
-            static (_, _, _, _) => { },
+            static (_, _) => { },
             static _ => Task.CompletedTask,
             includeWindow =>
             {

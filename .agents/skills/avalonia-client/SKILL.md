@@ -65,7 +65,7 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 
 ## Push
 
-The client shows only the fixed title and body the server sent; a push never carries message text (D17). `google-services.json` is never committed; without it the Android head builds and simply has no token.
+The client shows only the fixed title and body the server sent; a push never carries message text (D17). `DesktopAlerts` makes the desktop's own notifications: they carry a name and a text, so whatever takes a message out of view must reach `MessagesRemoved`, and the lock and a closed account clear them. `google-services.json` is never committed; without it the Android head builds and simply has no token.
 
 ## Tests
 

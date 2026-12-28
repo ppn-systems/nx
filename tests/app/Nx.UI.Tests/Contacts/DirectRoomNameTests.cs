@@ -434,7 +434,7 @@ public sealed class DirectRoomNameTests
                 this.Ui,
                 new LocalizationService(),
                 new InMemoryFilePickerService(),
-                onIncomingNotificationCandidate: (_, title, _) => this.Notified.Add(title));
+                onIncomingNotificationCandidate: message => this.Notified.Add(message.RoomTitle));
             _vm.Navigation.IsCompactLayout = compact;
             this.Harness.Session.MemberNamesChanged += () => _ = _changed.Release();
             this.Harness.Session.RoomPreferencesChanged += rooms => _ = _changed.Release();

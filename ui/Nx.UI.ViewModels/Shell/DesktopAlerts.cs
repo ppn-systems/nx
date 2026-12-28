@@ -6,22 +6,25 @@ using System.Collections.Generic;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Shell;
 
 /// <summary>
-/// The operating system's notifications of incoming messages: a fixed title and text that name nothing. Which account
-/// and room a notification stands for is kept here, in memory only.
+/// The operating system's notifications of incoming messages: who wrote, and the text when the member wants it shown.
+/// They are made on this device from its own connection and are no push. Which account and room a notification stands
+/// for is kept here, in memory only.
 /// </summary>
 internal sealed class DesktopAlerts
 {
-    private static string Title => ClientBrand.DisplayName;
     private static readonly TimeSpan s_limit = TimeSpan.FromMinutes(1);
 
     private readonly IDesktopNotifier _notifier;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Func<string, Guid, AlertSubject?> _describe;
+    private IDesktopNotification? _sample;
     private readonly Dictionary<(string ScopeKey, Guid RoomId, bool IsReminder), Alert> _alerts = [];
 
     /// <summary>Initializes a new <see cref="DesktopAlerts"/>.</summary>
@@ -56,22 +59,50 @@ internal sealed class DesktopAlerts
         });
     }
 
-    /// <summary>Raises the notification of a conversation, at most once a minute for each.</summary>
+    /// <summary>
+    /// Raises the notification of a conversation, in place of the one it has. One that says nothing new, the same
+    /// sender again without a text, is raised at most once a minute.
+    /// </summary>
     /// <param name="scopeKey">The scope that received the message.</param>
-    /// <param name="roomId">The room.</param>
-    public void Notify(string scopeKey, Guid roomId)
+    /// <param name="message">The message.</param>
+    /// <param name="showsText">Whether the text may be shown.</param>
+    public void Notify(string scopeKey, ArrivedMessage message, bool showsText)
     {
-        if (this.AlertOf(scopeKey, roomId, isReminder: false) is not var (alert, subject))
+        if (this.AlertOf(scopeKey, message.RoomId, isReminder: false) is not var (alert, subject))
         {
             return;
         }
 
-        if (_time.GetUtcNow() - alert.ShownAt < s_limit)
+        string title = TitleOf(message);
+        bool hasText = showsText && !string.IsNullOrWhiteSpace(message.Preview);
+        if (!hasText && string.Equals(title, alert.Title, StringComparison.Ordinal) && _time.GetUtcNow() - alert.ShownAt < s_limit)
         {
             return;
         }
 
-        this.Show(alert, subject.IsCustomer ? "DesktopCustomerMessageText" : "DesktopNewMessageText");
+        alert.Message = message;
+        this.Show(alert, title, hasText ? message.Preview : _loc.Get(subject.IsCustomer ? "DesktopCustomerMessageText" : "DesktopNewMessageText"));
+    }
+
+    /// <summary>Closes the notification of a message that left the member's view: recalled, hidden, cleared or its room gone.</summary>
+    /// <param name="scopeKey">The scope it was removed from.</param>
+    /// <param name="removal">What was removed.</param>
+    public void Withdraw(string scopeKey, MessageRemoval removal)
+    {
+        if (_alerts.TryGetValue((scopeKey, removal.RoomId, false), out Alert? alert)
+            && alert.Message is { } message
+            && removal.Covers(message.RoomId, message.MessageId, message.RoomSeq))
+        {
+            Close(alert);
+        }
+    }
+
+    /// <summary>Raises a sample; a click on it opens nothing.</summary>
+    /// <param name="showsText">Whether it has the text of a message.</param>
+    public void ShowSample(bool showsText)
+    {
+        _sample ??= _notifier.Create();
+        _sample.Show(_loc.Get("ToastTestSenderName"), _loc.Get(showsText ? "DesktopSampleMessageText" : "DesktopNewMessageText"));
     }
 
     /// <summary>
@@ -80,11 +111,12 @@ internal sealed class DesktopAlerts
     /// </summary>
     /// <param name="scopeKey">The scope that received it.</param>
     /// <param name="roomId">The room.</param>
-    public void NotifyDueReminder(string scopeKey, Guid roomId)
+    /// <param name="roomTitle">The room title.</param>
+    public void NotifyDueReminder(string scopeKey, Guid roomId, string roomTitle)
     {
         if (this.AlertOf(scopeKey, roomId, isReminder: true) is var (alert, _))
         {
-            this.Show(alert, "ToastReminderDueTitle");
+            this.Show(alert, NameOrBrand(roomTitle), _loc.Get("ToastReminderDueTitle"));
         }
     }
 
@@ -104,10 +136,28 @@ internal sealed class DesktopAlerts
         return (alert, subject);
     }
 
-    private void Show(Alert alert, string textKey)
+    private static string TitleOf(ArrivedMessage message)
+        => message.IsDirect || string.IsNullOrWhiteSpace(message.SenderName) || string.Equals(message.SenderName, message.RoomTitle, StringComparison.Ordinal)
+            ? NameOrBrand(message.RoomTitle)
+            : string.IsNullOrWhiteSpace(message.RoomTitle) ? message.SenderName : message.SenderName + " · " + message.RoomTitle;
+
+    private static string NameOrBrand(string name) => string.IsNullOrWhiteSpace(name) ? ClientBrand.DisplayName : name;
+
+    private static void Close(Alert alert)
+    {
+        if (alert.ShownAt is not null)
+        {
+            alert.ShownAt = null;
+            alert.Message = null;
+            alert.Notification.Close();
+        }
+    }
+
+    private void Show(Alert alert, string title, string text)
     {
         alert.ShownAt = _time.GetUtcNow();
-        alert.Notification.Show(Title, _loc.Get(textKey));
+        alert.Title = title;
+        alert.Notification.Show(title, text);
     }
 
     /// <summary>
@@ -118,11 +168,7 @@ internal sealed class DesktopAlerts
     {
         foreach (Alert alert in _alerts.Values)
         {
-            if (alert.ShownAt is not null)
-            {
-                alert.ShownAt = null;
-                alert.Notification.Close();
-            }
+            Close(alert);
         }
     }
 
@@ -133,6 +179,10 @@ internal sealed class DesktopAlerts
         public PushTarget Target { get; } = target;
 
         public DateTimeOffset? ShownAt { get; set; }
+
+        public string? Title { get; set; }
+
+        public ArrivedMessage? Message { get; set; }
     }
 }
 

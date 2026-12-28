@@ -41,6 +41,12 @@ public sealed partial class AppShellViewModel
 
     partial void OnIsWorkspaceLockedChanged(bool value)
     {
+        // What a notification still shows is as private as what the lock covers.
+        if (value)
+        {
+            _alerts?.Clear();
+        }
+
         this.TellWhoIsInView();
         this.GoOnRestoring();
     }

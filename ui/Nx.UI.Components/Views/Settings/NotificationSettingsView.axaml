@@ -120,6 +120,31 @@
             </StackPanel>
         </Border>
 
+        <Border IsVisible="{Binding HasTray}"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource Nx.Radius}"
+                Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding L.SettingsNotifTextLabel}"
+                               FontSize="13.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding L.SettingsNotifTextHint}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                </StackPanel>
+                <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsNotifTextLabel}" Grid.Column="1"
+                              IsChecked="{Binding ShowMessageInNotification, Mode=TwoWay}"
+                              IsEnabled="{Binding EnableNotifications}"
+                              OnContent=""
+                              OffContent="" />
+            </Grid>
+        </Border>
+
         <TextBlock Text="{Binding L.SettingsNotifSoundHeader}"
                    FontSize="14"
                    FontWeight="Bold"

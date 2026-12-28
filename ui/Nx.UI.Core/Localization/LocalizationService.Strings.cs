@@ -501,6 +501,10 @@ public sealed partial class LocalizationService
     /// <summary>Localized notification sound header.</summary>
     public string SettingsNotifSoundHeader => this.Get(nameof(this.SettingsNotifSoundHeader));
 
+    /// <summary>Localized notification text toggle label.</summary>
+    public string SettingsNotifTextLabel => this.Get(nameof(this.SettingsNotifTextLabel));
+    /// <summary>Localized notification text hint.</summary>
+    public string SettingsNotifTextHint => this.Get(nameof(this.SettingsNotifTextHint));
     /// <summary>Localized notification sound toggle label.</summary>
     public string SettingsNotifSoundLabel => this.Get(nameof(this.SettingsNotifSoundLabel));
 

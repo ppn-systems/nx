@@ -21,7 +21,7 @@ public sealed class WorkspaceFactory
     private readonly IClipboardService _clipboard;
     private readonly IVideoPlaybackFactory? _videoPlayback;
     private readonly Action _badgeCountsChanged;
-    private readonly Action<string, Guid, string, string> _incomingMessage;
+    private readonly Action<string, ArrivedMessage> _incomingMessage;
     private readonly Func<Guid, Task> _openMemberProfile;
     private readonly Func<bool, Task> _captureScreen;
     private readonly Action<string, Guid, string> _dueReminder;
@@ -34,7 +34,7 @@ public sealed class WorkspaceFactory
     /// <param name="clipboard">Reads and writes the clipboard.</param>
     /// <param name="videoPlayback">Per-scope video playback, or <see langword="null"/>.</param>
     /// <param name="badgeCountsChanged">Invoked when the badges of a workspace changed.</param>
-    /// <param name="incomingMessage">Invoked with scope key, room id, room title and sender name.</param>
+    /// <param name="incomingMessage">Invoked with scope key and message when one may be announced.</param>
     /// <param name="openMemberProfile">Opens the profile of a member.</param>
     /// <param name="captureScreen">Captures the screen, with or without the app window.</param>
     /// <param name="dueReminder">Invoked with scope key, room id and room title when a reminder's time came.</param>
@@ -46,7 +46,7 @@ public sealed class WorkspaceFactory
         IClipboardService clipboard,
         IVideoPlaybackFactory? videoPlayback,
         Action badgeCountsChanged,
-        Action<string, Guid, string, string> incomingMessage,
+        Action<string, ArrivedMessage> incomingMessage,
         Func<Guid, Task> openMemberProfile,
         Func<bool, Task> captureScreen,
         Action<string, Guid, string> dueReminder)
@@ -94,7 +94,7 @@ public sealed class WorkspaceFactory
             _time,
             _badgeCountsChanged,
             () => _clipboard.GetTextAsync(),
-            (roomId, roomTitle, senderName) => _incomingMessage(scopeKey, roomId, roomTitle, senderName),
+            message => _incomingMessage(scopeKey, message),
             _openMemberProfile,
             text => _clipboard.SetTextAsync(text),
             () => _clipboard.GetMediaFilesAsync(),

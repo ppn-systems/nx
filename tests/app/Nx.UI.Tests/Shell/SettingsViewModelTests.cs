@@ -47,6 +47,7 @@ public sealed class SettingsViewModelTests
             (nameof(SettingsViewModel.Theme), s => s.Theme = ThemePreference.Light),
             (nameof(SettingsViewModel.UseConversationTintBackground), s => s.UseConversationTintBackground = true),
             (nameof(SettingsViewModel.EnableNotifications), s => s.EnableNotifications = false),
+            (nameof(SettingsViewModel.ShowMessageInNotification), s => s.ShowMessageInNotification = false),
             (nameof(SettingsViewModel.EnableNotificationSound), s => s.EnableNotificationSound = false),
             (nameof(SettingsViewModel.SendOnEnter), s => s.SendOnEnter = false),
             (nameof(SettingsViewModel.AutoRestoreDrafts), s => s.AutoRestoreDrafts = false),

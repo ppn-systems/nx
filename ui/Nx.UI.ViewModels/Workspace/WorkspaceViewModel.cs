@@ -72,7 +72,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         TimeProvider? time = null,
         Action? onBadgeCountsChanged = null,
         Func<Task<string?>>? clipboardTextProvider = null,
-        Action<Guid, string, string>? onIncomingNotificationCandidate = null,
+        Action<ArrivedMessage>? onIncomingNotificationCandidate = null,
         Func<Guid, Task>? onOpenMemberProfile = null,
         Func<string, Task>? clipboardTextWriter = null,
         Func<Task<IReadOnlyList<PickedMediaFile>>>? clipboardMediaProvider = null,

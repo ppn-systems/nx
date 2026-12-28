@@ -5,10 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.State;
@@ -34,7 +36,7 @@ internal sealed class TimelineRowIntake(
     Action<TimelineEntryViewModel> scrollToEntry,
     Action scrollToBottom,
     Action listInvalidated,
-    Action<Guid, string, string>? onIncomingNotificationCandidate,
+    Action<ArrivedMessage>? onIncomingNotificationCandidate,
     Action dropEnded,
     Func<Func<bool>> watchJump,
     Action leaveEnd,
@@ -227,7 +229,7 @@ internal sealed class TimelineRowIntake(
         }
         else if (isNewMessage && !message.IsMine && !isSuppressed)
         {
-            onIncomingNotificationCandidate?.Invoke(roomId, roomTitle, message.SenderName);
+            onIncomingNotificationCandidate?.Invoke(this.Announce(roomId, roomTitle, message));
         }
 
         if (message.RoomSeq < 0)
@@ -265,6 +267,27 @@ internal sealed class TimelineRowIntake(
         {
             readMarker.NoteSeen(roomId, message.RoomSeq);
         }
+    }
+
+    private ArrivedMessage Announce(Guid roomId, string roomTitle, ChatMessageItem message)
+    {
+        ConversationRoomItem? room = cache.FindRoom(roomId);
+        return new ArrivedMessage(roomId, message.MessageId, message.RoomSeq, roomTitle, message.SenderName, room is { Kind: ConversationKind.Direct }, this.PreviewOf(room, message));
+    }
+
+    // A message that disappears leaves no copy with the operating system, which keeps what it was shown.
+    private string PreviewOf(ConversationRoomItem? room, ChatMessageItem message)
+    {
+        if (room is null or { DisappearingSeconds: > 0 })
+        {
+            return string.Empty;
+        }
+
+        LastMessageAttachmentKind attachment = message.Attachment is { } file
+            ? RoomPreviewRules.KindOfAttachment(file.ContentType, file.FileName)
+            : LastMessageAttachmentKind.None;
+        string text = RoomPreviewText.Body(message.IsRecalled, message.Body, attachment, room.ExternalChannel, loc);
+        return message.IsInternalNote ? loc.Get("PreviewInternalNotePrefix") + text : text;
     }
 
     // The row built from the reply of a send says "waiting" and has no change cursor. The server's change can arrive

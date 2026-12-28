@@ -402,6 +402,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             if (!_disposed && _scopes.IsLatest(scopeKey, claim))
             {
                 workspace = _workspaceFactory.Create(session, this.Settings.ToPreferences(), this.IsCompactLayout);
+                workspace.MessageTimeline.MessagesRemoved += removal => _alerts?.Withdraw(session.Account.ScopeKey, removal);
             }
         }
         finally
