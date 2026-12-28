@@ -10,9 +10,9 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
         <parts:TimelineHeaderView x:Name="Header" Grid.Row="0" />
         <parts:TimelineBannersView Grid.Row="1" />
-        <parts:MessageListView Grid.Row="2" IsVisible="{Binding Room.HasSelectedRoom}" />
+        <parts:MessageListView x:Name="Messages" Grid.Row="2" IsVisible="{Binding Room.HasSelectedRoom}" />
         <parts:InboxErrorStripView Grid.Row="3" />
-        <dock:ComposerView Grid.Row="4" />
+        <dock:ComposerView x:Name="Composer" Grid.Row="4" />
         <parts:MessageDialogsView Grid.RowSpan="5" ZIndex="50" />
         <!-- Shown while dragged files would be attached; it takes no pointer input. -->
         <Border x:Name="DropHint"

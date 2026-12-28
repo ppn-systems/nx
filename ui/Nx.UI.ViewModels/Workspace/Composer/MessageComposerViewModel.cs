@@ -402,11 +402,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>True when <see cref="PlaceholderNoticeText"/> is non-empty.</summary>
     public bool HasPlaceholderNotice => this.PlaceholderNoticeText.Length > 0;
 
-    /// <summary>Localized composer placeholder text.</summary>
+    /// <summary>Localized composer placeholder text. The formatting hint names keys, which a phone does not have.</summary>
     public string ComposerWatermark
         => this.IsInternalNoteMode
             ? _loc.Get("ComposerNotePlaceholder")
-            : (this.Formatting.IsFormattingToolbarOpen
+            : (this.Formatting.IsFormattingToolbarOpen && !_navigation.IsCompactLayout
                 ? _loc.ComposerFormatWatermark
                 : (_room.IsOmnichannelRoom
                     ? _loc.Get("ComposerOmnichannelReplyPlaceholder")
@@ -607,6 +607,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             case nameof(WorkspaceNavigationViewModel.IsCompactLayout):
                 this.Panels.NotifyLayoutChanged();
+                this.OnPropertyChanged(nameof(this.ComposerWatermark));
                 break;
             // The app may be ended from here on without a further word.
             case nameof(WorkspaceNavigationViewModel.IsInView) when !_navigation.IsInView:
@@ -679,7 +680,12 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         }
 
         this.ComposerText = (this.ComposerText ?? string.Empty) + emoji;
-        this.FocusComposerRequested?.Invoke();
+
+        // From the drawer of a phone the focus would bring the keyboard up in the drawer's place.
+        if (!this.Panels.IsMobileStickerPanelVisible)
+        {
+            this.FocusComposerRequested?.Invoke();
+        }
     }
 
     /// <summary>Inserts a quick-reply template from the omnichannel drawer into the composer for review.</summary>

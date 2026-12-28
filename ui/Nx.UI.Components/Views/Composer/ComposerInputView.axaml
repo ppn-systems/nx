@@ -79,7 +79,8 @@
                     </Grid>
                 </Button>
 
-                <Button Command="{Binding MessageComposer.Panels.ToggleMobileStickerCommand}"
+                <Button x:Name="MobileStickerButton"
+                        Command="{Binding MessageComposer.Panels.ToggleMobileStickerCommand}"
                         AutomationProperties.Name="{Binding L.ComposerStickerTooltip}"
                         Width="32"
                         Height="32"
