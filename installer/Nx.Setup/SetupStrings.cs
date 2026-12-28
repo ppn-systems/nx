@@ -3,9 +3,14 @@
 
 using System;
 using System.Globalization;
+using System.Net;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 
 namespace Nx.Setup;
+
+/// <summary>Indicates no compatible Windows installation package exists on GitHub Releases for the requested brand.</summary>
+internal sealed class BrandPackageNotFoundException(string message) : InvalidOperationException(message);
 
 /// <summary>Bilingual (Vietnamese / English) UI strings for the standalone installer.</summary>
 internal static partial class SetupStrings
@@ -68,6 +73,41 @@ internal static partial class SetupStrings
         s_isVietnamese
             ? $"Gỡ cài đặt {displayName}?\n\nDữ liệu trò chuyện đã mã hóa của bạn trên máy vẫn được giữ nguyên."
             : $"Uninstall {displayName}?\n\nYour encrypted chat data on this device will be preserved.";
+
+    internal static string FormatError(Exception exception, string displayName)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        if (exception is BrandPackageNotFoundException)
+        {
+            return s_isVietnamese
+                ? $"Chưa có gói cài đặt Windows nào được phát hành cho {displayName} trên GitHub Releases."
+                : $"No Windows installation package has been published for {displayName} on GitHub Releases yet.";
+        }
+
+        if (exception is HttpRequestException httpEx)
+        {
+            if (httpEx.StatusCode == HttpStatusCode.NotFound)
+            {
+                return s_isVietnamese
+                    ? "Không tìm thấy tệp phát hành trên máy chủ (HTTP 404)."
+                    : "Release file was not found on the server (HTTP 404).";
+            }
+
+            if (httpEx.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            {
+                return s_isVietnamese
+                    ? "Máy chủ GitHub tạm giới hạn yêu cầu tải xuống. Vui lòng thử lại sau ít phút."
+                    : "GitHub temporarily rate-limited the download request. Please try again in a few minutes.";
+            }
+
+            return s_isVietnamese
+                ? "Không thể kết nối tới máy chủ tải xuống. Vui lòng kiểm tra kết nối mạng."
+                : "Could not connect to the download server. Please check your network connection.";
+        }
+
+        return exception.Message;
+    }
 
     private static bool DetectVietnamese()
     {

@@ -2,50 +2,77 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.ComponentModel;
-using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace Nx.Setup;
 
-/// <summary>Gracefully stops application processes running from an install directory and retries transient file locks.</summary>
-internal static class RunningProcessCloser
+/// <summary>Uses the official Windows Restart Manager API to close locked binaries and retries transient IO locks.</summary>
+internal static partial class RunningProcessCloser
 {
-    internal static async Task StopProcessesInDirectoryAsync(string installDir, CancellationToken cancellationToken)
+    private const int RmForceShutdown = 0x1;
+    private const int ErrorMoreData = 234;
+    private const int BatchSize = 64;
+
+    internal static void StopProcessesInDirectory(string installDir)
     {
-        if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir))
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir))
         {
             return;
         }
 
-        string fullInstallDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installDir)) + Path.DirectorySeparatorChar;
-        int selfPid = Environment.ProcessId;
+        string? selfPath = Environment.ProcessPath is { Length: > 0 } p ? Path.GetFullPath(p) : null;
+        List<string> binaries = [];
 
-        foreach (Process process in Process.GetProcesses())
+        foreach (string file in Directory.EnumerateFiles(installDir, "*.*", SearchOption.AllDirectories))
         {
-            using (process)
+            if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                && !file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             {
-                if (process.Id == selfPid)
-                {
-                    continue;
-                }
-
-                string? modulePath = TryGetMainModulePath(process);
-                if (string.IsNullOrEmpty(modulePath))
-                {
-                    continue;
-                }
-
-                string fullModulePath = Path.GetFullPath(modulePath);
-                if (!fullModulePath.StartsWith(fullInstallDir, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                await StopSingleProcessAsync(process, cancellationToken).ConfigureAwait(false);
+                continue;
             }
+
+            string full = Path.GetFullPath(file);
+            if (selfPath is not null && string.Equals(full, selfPath, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            binaries.Add(full);
+        }
+
+        if (binaries.Count == 0)
+        {
+            return;
+        }
+
+        string sessionKey = Guid.NewGuid().ToString("N");
+        if (RmStartSession(out uint sessionHandle, 0, sessionKey) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            for (int offset = 0; offset < binaries.Count; offset += BatchSize)
+            {
+                int count = Math.Min(BatchSize, binaries.Count - offset);
+                string[] batch = [.. binaries.GetRange(offset, count)];
+                _ = RmRegisterResources(sessionHandle, (uint)batch.Length, batch, 0, null, 0, null);
+            }
+
+            uint procInfoCount = 0;
+            int listResult = RmGetList(sessionHandle, out uint procInfoNeeded, ref procInfoCount, null, out uint _);
+            if ((listResult == ErrorMoreData || listResult == 0) && procInfoNeeded > 0)
+            {
+                _ = RmShutdown(sessionHandle, RmForceShutdown, 0);
+            }
+        }
+        finally
+        {
+            _ = RmEndSession(sessionHandle);
         }
     }
 
@@ -67,66 +94,30 @@ internal static class RunningProcessCloser
         }
     }
 
-    private static async Task StopSingleProcessAsync(Process process, CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (process.HasExited)
-            {
-                return;
-            }
+    [LibraryImport("rstrtmgr.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RmStartSession(out uint pSessionHandle, int dwSessionFlags, string strSessionKey);
 
-            _ = process.CloseMainWindow();
-            using CancellationTokenSource gracefulCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            gracefulCts.CancelAfter(TimeSpan.FromMilliseconds(2500));
-            try
-            {
-                await process.WaitForExitAsync(gracefulCts.Token).ConfigureAwait(false);
-                return;
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-            }
+    [LibraryImport("rstrtmgr.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int RmRegisterResources(
+        uint dwSessionHandle,
+        uint nFiles,
+        string[] rgsFilenames,
+        uint nApplications,
+        nint[]? rgApplications,
+        uint nServices,
+        string[]? rgsServiceNames);
 
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                using CancellationTokenSource killCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                killCts.CancelAfter(TimeSpan.FromSeconds(5));
-                try
-                {
-                    await process.WaitForExitAsync(killCts.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-                {
-                }
-            }
-        }
-        catch (InvalidOperationException)
-        {
-        }
-        catch (Win32Exception)
-        {
-        }
-    }
+    [LibraryImport("rstrtmgr.dll")]
+    private static partial int RmGetList(
+        uint dwSessionHandle,
+        out uint pnProcInfoNeeded,
+        ref uint pnProcInfo,
+        nint[]? rgAffectedApps,
+        out uint lpdwRebootReasons);
 
-    private static string? TryGetMainModulePath(Process process)
-    {
-        try
-        {
-            return process.MainModule?.FileName;
-        }
-        catch (Win32Exception)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-        catch (NotSupportedException)
-        {
-            return null;
-        }
-    }
+    [LibraryImport("rstrtmgr.dll")]
+    private static partial int RmShutdown(uint dwSessionHandle, uint lActionFlags, nint fnStatus);
+
+    [LibraryImport("rstrtmgr.dll")]
+    private static partial int RmEndSession(uint dwSessionHandle);
 }

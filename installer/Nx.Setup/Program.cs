@@ -25,11 +25,6 @@ internal static class Program
             }
         }
 
-        if (SetupInstallerEngine.TryRelocateUninstaller(options))
-        {
-            return 0;
-        }
-
         using Mutex singleInstance = new(initiallyOwned: false, InstallLayout.GetSetupMutexName(ClientBrand.Slug));
         bool acquired = false;
         try
@@ -80,7 +75,7 @@ internal static class Program
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await Console.Error.WriteLineAsync(ex.Message).ConfigureAwait(false);
+            await Console.Error.WriteLineAsync(SetupStrings.FormatError(ex, ClientBrand.DisplayName)).ConfigureAwait(false);
             return 1;
         }
     }

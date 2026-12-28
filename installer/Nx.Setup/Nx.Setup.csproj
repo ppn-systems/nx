@@ -13,7 +13,6 @@
         <InvariantGlobalization>true</InvariantGlobalization>
         <EventSourceSupport>false</EventSourceSupport>
         <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
-        <UseSystemResourceKeys>true</UseSystemResourceKeys>
         <DebuggerSupport>false</DebuggerSupport>
         <Product>Nx Setup</Product>
         <FileDescription>Nx Setup</FileDescription>

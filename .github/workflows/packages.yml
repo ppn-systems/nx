@@ -374,6 +374,10 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Install WiX Toolset
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+
       - name: Publish app, setup and pack
         shell: pwsh
         env:
@@ -423,6 +427,23 @@ jobs:
           $run.Kill()
           $run.WaitForExit()
 
+          $msiOut = "$env:RUNNER_TEMP/$appName-$env:VERSION-windows-x64.msi"
+          pwsh scripts/build-windows-msi.ps1 -Brand "$env:BRAND" -Version "$env:VERSION" -PayloadDir "$app" -OutputMsi "$msiOut"
+
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if ($signtool) {
+              $pfxPath = "$env:RUNNER_TEMP/codesign.pfx"
+              try {
+                [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_PFX_B64))
+                & $signtool sign /f $pfxPath /p $env:WINDOWS_PFX_PASSWORD /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com "$msiOut"
+              } finally {
+                Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+              }
+            }
+          }
+
           Compress-Archive "$app/*" "$env:RUNNER_TEMP/$appName-$env:VERSION-windows-x64.zip"
 
       - uses: actions/upload-artifact@v7
@@ -431,6 +452,7 @@ jobs:
           path: |
             ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-windows-x64.zip
             ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-Setup.exe
+            ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-windows-x64.msi
           if-no-files-found: error
           retention-days: 1
 
@@ -468,7 +490,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=("$RUNNER_TEMP"/files/*.apk "$RUNNER_TEMP"/files/*.zip "$RUNNER_TEMP"/files/*-Setup.exe)
+          files=("$RUNNER_TEMP"/files/*.apk "$RUNNER_TEMP"/files/*.zip "$RUNNER_TEMP"/files/*-Setup.exe "$RUNNER_TEMP"/files/*.msi)
           [ "${#files[@]}" -gt 0 ] || { echo "::error::No release files found in $RUNNER_TEMP/files"; exit 1; }
           if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)"; then
             gh release upload "$TAG" "${files[@]}" --clobber
@@ -492,6 +514,7 @@ jobs:
               artifact_args=()
               win_zip="$RUNNER_TEMP/files/${app_name}-${VERSION}-windows-x64.zip"
               win_setup="$RUNNER_TEMP/files/${app_name}-${VERSION}-Setup.exe"
+              win_msi="$RUNNER_TEMP/files/${app_name}-${VERSION}-windows-x64.msi"
               apk_file="$RUNNER_TEMP/files/${app_name}-${VERSION}-android.apk"
               if [ -f "$win_zip" ]; then
                 artifact_args+=(--artifact "win-x64=${win_zip}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$win_zip")")
@@ -501,6 +524,12 @@ jobs:
                 evergreen_setup="$channel_dir/${app_name}-Setup.exe"
                 cp "$win_setup" "$evergreen_setup"
                 channel_files+=("$evergreen_setup")
+              fi
+              if [ -f "$win_msi" ]; then
+                artifact_args+=(--artifact "win-x64-msi=${win_msi}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$win_msi")")
+                evergreen_msi="$channel_dir/${app_name}-Setup.msi"
+                cp "$win_msi" "$evergreen_msi"
+                channel_files+=("$evergreen_msi")
               fi
               if [ -f "$apk_file" ]; then
                 artifact_args+=(--artifact "android-apk=${apk_file}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$apk_file")")

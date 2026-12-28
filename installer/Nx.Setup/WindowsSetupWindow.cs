@@ -124,10 +124,11 @@ internal static partial class WindowsSetupWindow
                 catch (Exception ex)
                 {
                     s_exitCode = 1;
+                    string friendly = SetupStrings.FormatError(ex, ClientBrand.DisplayName);
                     lock (s_stateLock)
                     {
-                        s_errorMessage = ex.Message;
-                        s_statusText = ex.Message;
+                        s_errorMessage = friendly;
+                        s_statusText = friendly;
                         s_detailText = string.Empty;
                     }
                 }

@@ -24,6 +24,7 @@ Server và mọi app phải cùng một phiên bản. Các image của một phi
 
 Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
 
+- `<Brand>-<version>-windows-x64.msi` (gói cài đặt chuẩn Windows Installer / WiX v5, cài Offline 100% qua `msiexec.exe` chính chủ của Microsoft, phù hợp doanh nghiệp / Group Policy / Intune và giảm thiểu cảnh báo nhầm từ Antivirus).
 - `<Brand>-Setup.exe` (Native AOT web installer, tải bản mới nhất từ kênh `channel-stable`, tạo lối tắt Start Menu/Desktop, đăng ký Uninstall và hỗ trợ `--silent`, `--uninstall`).
 - `<Brand>-<version>-windows-x64.zip` (gói portable kèm sẵn `<Brand>-Setup.exe` để tự cập nhật trong app với cơ chế rollback tự động).
 - Khi gỡ cài đặt (`--uninstall`), dữ liệu chat đã mã hóa của người dùng tại `%LocalAppData%\<Company>\<Product>` luôn được giữ nguyên.

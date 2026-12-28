@@ -34,45 +34,6 @@ public sealed class SetupInstallerEngine
         _registerOsIntegration = registerOsIntegration;
     }
 
-    /// <summary>When uninstalling from inside <c>installDir</c>, copies the uninstaller to <c>%TEMP%</c> and relaunches it.</summary>
-    public static bool TryRelocateUninstaller(SetupCommandOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        if (!OperatingSystem.IsWindows() || options.Mode != SetupMode.Uninstall || options.Relocated)
-        {
-            return false;
-        }
-
-        string? currentPath = Environment.ProcessPath;
-        if (string.IsNullOrWhiteSpace(currentPath) || !File.Exists(currentPath))
-        {
-            return false;
-        }
-
-        string fullInstallDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.InstallDir)) + Path.DirectorySeparatorChar;
-        string fullCurrentPath = Path.GetFullPath(currentPath);
-        if (!fullCurrentPath.StartsWith(fullInstallDir, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        string tempExe = Path.Combine(
-            Path.GetTempPath(),
-            $"{ClientBrand.AssemblyName}-Uninstall-{Guid.NewGuid():N}.exe");
-        File.Copy(fullCurrentPath, tempExe, overwrite: true);
-
-        string silentFlag = options.Silent ? " --silent" : string.Empty;
-        string args = $"--uninstall --relocated --confirmed{silentFlag} --install-dir \"{options.InstallDir}\"";
-        using Process? _ = Process.Start(new ProcessStartInfo
-        {
-            FileName = tempExe,
-            Arguments = args,
-            WorkingDirectory = Path.GetTempPath(),
-            UseShellExecute = true,
-        });
-        return true;
-    }
-
     /// <summary>Resolves the brand release manifest, downloads and verifies the archive, and atomically installs it.</summary>
     public async Task<string> InstallFromManifestAsync(
         SetupCommandOptions options,
@@ -81,19 +42,7 @@ public sealed class SetupInstallerEngine
     {
         ArgumentNullException.ThrowIfNull(options);
         progress?.Report(new SetupProgressReport(SetupStrings.CheckingRelease, 0.05));
-        string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
-        string manifestJson = await _httpClient.GetStringAsync(manifestUrl, cancellationToken).ConfigureAwait(false);
-
-        if (!ReleaseManifestVerifier.TryDeserializeAndVerify(
-                manifestJson,
-                ClientBrand.Slug,
-                ClientBrand.ReleasePublicKeySpkiBase64,
-                out ReleaseChannelManifest? manifest,
-                out string? error)
-            || manifest is null)
-        {
-            throw new InvalidOperationException(error ?? "Release manifest verification failed.");
-        }
+        ReleaseChannelManifest manifest = await this.ResolveInstallManifestAsync(cancellationToken).ConfigureAwait(false);
 
         string targetKey = RuntimeInformation.OSArchitecture == Architecture.Arm64 && manifest.Artifacts.ContainsKey("win-arm64")
             ? "win-arm64"
@@ -114,7 +63,7 @@ public sealed class SetupInstallerEngine
         await this.DownloadAndVerifyArtifactAsync(artifact, stagedZipPath, progress, cancellationToken).ConfigureAwait(false);
 
         progress?.Report(new SetupProgressReport(SetupStrings.StoppingRunningApp, 0.80));
-        await RunningProcessCloser.StopProcessesInDirectoryAsync(options.InstallDir, cancellationToken).ConfigureAwait(false);
+        RunningProcessCloser.StopProcessesInDirectory(options.InstallDir);
 
         await this.SwapArchiveIntoInstallDirectoryAsync(
             stagedZipPath,
@@ -149,7 +98,7 @@ public sealed class SetupInstallerEngine
             await WaitForProcessExitAsync(options.WaitPid, cancellationToken).ConfigureAwait(false);
         }
 
-        await RunningProcessCloser.StopProcessesInDirectoryAsync(options.InstallDir, cancellationToken).ConfigureAwait(false);
+        RunningProcessCloser.StopProcessesInDirectory(options.InstallDir);
         string version = string.IsNullOrWhiteSpace(options.TargetVersion) ? ClientBrand.BuildVersion : options.TargetVersion;
 
         await this.SwapArchiveIntoInstallDirectoryAsync(
@@ -167,7 +116,7 @@ public sealed class SetupInstallerEngine
     }
 
     /// <summary>Removes installed binaries, shortcuts, Startup registration, and Uninstall key while preserving encrypted user data.</summary>
-    public async Task UninstallAsync(
+    public Task UninstallAsync(
         SetupCommandOptions options,
         IProgress<SetupProgressReport>? progress,
         CancellationToken cancellationToken)
@@ -183,7 +132,7 @@ public sealed class SetupInstallerEngine
         }
 
         progress?.Report(new SetupProgressReport(SetupStrings.StoppingRunningApp, 0.15));
-        await RunningProcessCloser.StopProcessesInDirectoryAsync(options.InstallDir, cancellationToken).ConfigureAwait(false);
+        RunningProcessCloser.StopProcessesInDirectory(options.InstallDir);
 
         progress?.Report(new SetupProgressReport(SetupStrings.RemovingShortcuts, 0.40));
         if (_registerOsIntegration)
@@ -194,28 +143,88 @@ public sealed class SetupInstallerEngine
         }
 
         progress?.Report(new SetupProgressReport(SetupStrings.RemovingFiles, 0.70));
+        string? currentPath = Environment.ProcessPath is { Length: > 0 } p ? Path.GetFullPath(p) : null;
+        string normalizedInstallDir = Path.TrimEndingDirectorySeparator(fullInstallDir) + Path.DirectorySeparatorChar;
+        bool runningFromInstallDir = currentPath is not null
+            && currentPath.StartsWith(normalizedInstallDir, StringComparison.OrdinalIgnoreCase);
+
         if (Directory.Exists(options.InstallDir))
         {
-            RunningProcessCloser.RetryIo(() =>
+            if (runningFromInstallDir && currentPath is not null)
             {
-                if (Directory.Exists(options.InstallDir))
+                RunningProcessCloser.RetryIo(() =>
                 {
-                    Directory.Delete(options.InstallDir, recursive: true);
-                }
-            });
-        }
+                    foreach (string entry in Directory.GetFileSystemEntries(options.InstallDir))
+                    {
+                        string fullEntry = Path.GetFullPath(entry);
+                        if (string.Equals(fullEntry, currentPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
 
-        if (options.Relocated)
-        {
-            string? currentPath = Environment.ProcessPath;
-            if (!string.IsNullOrEmpty(currentPath)
-                && currentPath.StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
-            {
+                        if (Directory.Exists(entry))
+                        {
+                            Directory.Delete(entry, recursive: true);
+                        }
+                        else
+                        {
+                            File.Delete(entry);
+                        }
+                    }
+                });
+
                 WindowsSystemIntegration.ScheduleDeleteOnReboot(currentPath);
+                WindowsSystemIntegration.ScheduleDeleteOnReboot(options.InstallDir);
+            }
+            else
+            {
+                RunningProcessCloser.RetryIo(() =>
+                {
+                    if (Directory.Exists(options.InstallDir))
+                    {
+                        Directory.Delete(options.InstallDir, recursive: true);
+                    }
+                });
             }
         }
 
         progress?.Report(new SetupProgressReport(SetupStrings.UninstallCompleted, 1.0));
+        return Task.CompletedTask;
+    }
+
+    private async Task<ReleaseChannelManifest> ResolveInstallManifestAsync(CancellationToken cancellationToken)
+    {
+        string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
+        try
+        {
+            string manifestJson = await _httpClient.GetStringAsync(manifestUrl, cancellationToken).ConfigureAwait(false);
+            if (!ReleaseManifestVerifier.TryDeserializeAndVerify(
+                    manifestJson,
+                    ClientBrand.Slug,
+                    ClientBrand.ReleasePublicKeySpkiBase64,
+                    out ReleaseChannelManifest? manifest,
+                    out string? error)
+                || manifest is null)
+            {
+                throw new InvalidOperationException(error ?? "Release manifest verification failed.");
+            }
+
+            return manifest;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound
+                                             && string.IsNullOrWhiteSpace(ClientBrand.ReleasePublicKeySpkiBase64)
+                                             && GitHubReleaseFallback.TryBuildReleasesApiUrl(ClientBrand.ReleaseBaseUrl, out _))
+        {
+            return await GitHubReleaseFallback
+                .FetchFallbackManifestAsync(
+                    _httpClient,
+                    ClientBrand.ReleaseBaseUrl,
+                    ClientBrand.Slug,
+                    ClientBrand.AssemblyName,
+                    RuntimeInformation.OSArchitecture,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
     }
 
     private async Task SwapArchiveIntoInstallDirectoryAsync(
@@ -336,14 +345,17 @@ public sealed class SetupInstallerEngine
             throw new InvalidOperationException($"Downloaded archive size ({info.Length}) does not match expected size ({artifact.SizeBytes}).");
         }
 
-        FileStream verifyStream = new(partPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-        await using (verifyStream.ConfigureAwait(false))
+        if (!string.IsNullOrWhiteSpace(artifact.Sha256))
         {
-            string actualSha = await ReleaseManifestVerifier.ComputeSha256HexAsync(verifyStream, cancellationToken).ConfigureAwait(false);
-            if (!string.Equals(actualSha, artifact.Sha256, StringComparison.OrdinalIgnoreCase))
+            FileStream verifyStream = new(partPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            await using (verifyStream.ConfigureAwait(false))
             {
-                TryDeleteFile(partPath);
-                throw new InvalidOperationException("Downloaded archive SHA-256 verification failed.");
+                string actualSha = await ReleaseManifestVerifier.ComputeSha256HexAsync(verifyStream, cancellationToken).ConfigureAwait(false);
+                if (!string.Equals(actualSha, artifact.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    TryDeleteFile(partPath);
+                    throw new InvalidOperationException("Downloaded archive SHA-256 verification failed.");
+                }
             }
         }
 

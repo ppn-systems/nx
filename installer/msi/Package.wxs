@@ -1,0 +1,74 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="$(var.DisplayName)"
+           Manufacturer="$(var.Manufacturer)"
+           Version="$(var.MsiVersion)"
+           UpgradeCode="$(var.UpgradeCode)"
+           Scope="perUser"
+           InstallerVersion="500"
+           Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+                  AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="BrandIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="BrandIcon.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="$(var.AssemblyName)" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="BrandProgramMenuDir" Name="$(var.DisplayName)" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="ProductFeature" Title="$(var.DisplayName)" Level="1">
+      <ComponentGroupRef Id="AppPayloadFiles" />
+      <ComponentGroupRef Id="BrandShortcuts" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="AppPayloadFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PayloadDir)\**" />
+    </ComponentGroup>
+
+    <ComponentGroup Id="BrandShortcuts">
+      <Component Id="StartMenuShortcutComponent" Directory="BrandProgramMenuDir" Guid="*">
+        <Shortcut Id="StartMenuShortcut"
+                  Name="$(var.DisplayName)"
+                  Target="[INSTALLFOLDER]$(var.ExeName)"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="BrandIcon.ico">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(var.ApplicationId)" />
+        </Shortcut>
+        <RemoveFolder Id="RemoveBrandProgramMenuDir" On="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\PPNSystems\$(var.BrandSlug)\Msi"
+                       Name="StartMenuShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+
+      <Component Id="DesktopShortcutComponent" Directory="DesktopFolder" Guid="*">
+        <Shortcut Id="DesktopShortcut"
+                  Name="$(var.DisplayName)"
+                  Target="[INSTALLFOLDER]$(var.ExeName)"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="BrandIcon.ico" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\PPNSystems\$(var.BrandSlug)\Msi"
+                       Name="DesktopShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>
