@@ -55,7 +55,8 @@ public sealed class MessengerOutboundDeliveryContractTests : OutboundDeliveryCon
                 new MessengerPageTokenResolver(_accounts, _protector, logger),
                 ledger,
                 time,
-                logger);
+                logger,
+                TestData.MediaGate);
             TestData.SeedToken(_accounts, _protector, store.Organization, store.AccountId);
         }
 

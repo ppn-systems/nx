@@ -16,7 +16,10 @@ public interface IMediaBlobStore
     /// <summary>Removes the object under <paramref name="key"/>; removing an absent one succeeds.</summary>
     Task DeleteAsync(string key, CancellationToken ct);
 
-    /// <summary>Reads an object, failing when it is larger than <paramref name="maxBytes"/>.</summary>
+    /// <summary>
+    /// Reads an object, failing when it is larger than <paramref name="maxBytes"/>. Every failure of the bucket is a
+    /// <see cref="MediaStorageException"/>.
+    /// </summary>
     Task<byte[]> GetAsync(string key, long maxBytes, CancellationToken ct);
 }
 

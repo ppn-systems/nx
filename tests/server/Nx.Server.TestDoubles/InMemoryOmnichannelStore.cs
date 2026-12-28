@@ -1181,9 +1181,12 @@ public sealed class InMemoryOmnichannelStore :
     public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
+        OutboundTakeBack takeBack,
         int limit,
         CancellationToken ct = default)
     {
+        // Taking back stale claims is connector-only: this double has no claim leases.
+        _ = takeBack;
         lock (_gate)
         {
             DateTimeOffset now = _time.GetUtcNow();
@@ -1483,24 +1486,6 @@ public sealed class InMemoryOmnichannelStore :
     }
 
     public Task ReleaseUnstartedOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
-
-    public Task<OutboundReclaimResult> ReclaimStaleOutboundJobsAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        TimeSpan claimLease,
-        TimeSpan sendLease,
-        int maxAttempts,
-        CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
-
-    public Task<int> FailStaleOutboundJobsAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        TimeSpan claimLease,
-        TimeSpan sendLease,
-        string errorMessage,
-        CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
     public Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)

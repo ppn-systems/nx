@@ -141,7 +141,20 @@ internal sealed class FakePushStore : IPushDeliveryStore
     /// <summary>Invoked after each recorded no-device mark or claim, so tests wait on a signal instead of polling.</summary>
     public Action? OnChanged { get; set; }
 
-    public Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+    public async Task<PushClaim> ClaimPushJobsAsync(OrganizationId organizationId, TimeSpan staleClaimAge, TimeSpan maxJobAge, int limit, CancellationToken ct = default)
+    {
+        // As the real store: a cancelled token changes nothing.
+        ct.ThrowIfCancellationRequested();
+        lock (this.ClaimedOrganizations)
+        {
+            this.Recovered.Add((staleClaimAge, maxJobAge));
+        }
+
+        IReadOnlyList<PushJob> jobs = await this.TakeAsync(organizationId, limit, ct).ConfigureAwait(false);
+        return new PushClaim(new PushRecoveryResult(0, this.ExpireResult), jobs);
+    }
+
+    private Task<IReadOnlyList<PushJob>> TakeAsync(OrganizationId organizationId, int limit, CancellationToken ct)
     {
         lock (this.ClaimedOrganizations)
         {
@@ -263,17 +276,6 @@ internal sealed class FakePushStore : IPushDeliveryStore
 
     public Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default)
         => Task.FromResult(device);
-
-    public Task<PushRecoveryResult> RecoverPushJobsAsync(OrganizationId organizationId, TimeSpan staleClaimAge, TimeSpan maxJobAge, CancellationToken ct = default)
-    {
-        lock (this.ClaimedOrganizations)
-        {
-            this.Calls.Add("recover");
-            this.Recovered.Add((staleClaimAge, maxJobAge));
-        }
-
-        return Task.FromResult(new PushRecoveryResult(0, this.ExpireResult));
-    }
 
     public List<(TimeSpan StaleClaimAge, TimeSpan MaxJobAge)> Recovered { get; } = [];
 }

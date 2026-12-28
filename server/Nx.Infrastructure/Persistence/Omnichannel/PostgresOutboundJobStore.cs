@@ -33,32 +33,86 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
     public async Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
+        OutboundTakeBack takeBack,
         int limit,
         CancellationToken ct = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        ArgumentNullException.ThrowIfNull(takeBack);
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(takeBack.MaxAttempts);
+        ArgumentOutOfRangeException.ThrowIfLessThan(takeBack.ClaimLease, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(takeBack.SendLease, TimeSpan.Zero);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OutboundJobSql.ClaimOutboundJobs, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
-            Add(cmd, limit);
+            // One batch: requeue (active account only), fail what is left of the stale claims, then claim.
+            if (takeBack.InactiveReason is { } reason)
+            {
+                NpgsqlBatchCommand inactive = session.CreateFirstCommand(OutboundJobSql.FailStaleInactiveOutboundJobs);
+                Add(inactive, organizationId.Value);
+                Add(inactive, channelAccountId);
+                Add(inactive, takeBack.ClaimLease.TotalSeconds);
+                Add(inactive, takeBack.SendLease.TotalSeconds);
+                Add(inactive, reason);
+            }
+            else
+            {
+                AddReclaimParameters(session.CreateFirstCommand(OutboundJobSql.RequeueStaleOutboundJobs), organizationId, channelAccountId, takeBack);
+                AddReclaimParameters(session.AddToFirstBatch(OutboundJobSql.FailStaleOutboundJobs), organizationId, channelAccountId, takeBack);
+            }
 
+            if (limit > 0)
+            {
+                NpgsqlBatchCommand claim = session.AddToFirstBatch(OutboundJobSql.ClaimOutboundJobs);
+                Add(claim, organizationId.Value);
+                Add(claim, channelAccountId);
+                Add(claim, limit);
+            }
+
+            int requeued = 0;
+            int failed = 0;
+            Dictionary<Guid, short> failedSendMessages = [];
+            List<Guid> failedAttachmentMessages = [];
             List<OutboundJobRecord> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
+                if (takeBack.InactiveReason is null)
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        requeued++;
+                    }
+
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                }
+
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    rows.Add(await OmnichannelDataReaderMapper.ReadOutboundJobAsync(reader, ct).ConfigureAwait(false));
+                    failed++;
+                    if ((OutboundJobKind)reader.GetInt16(1) == OutboundJobKind.Send)
+                    {
+                        AddFailedSend(reader, failedSendMessages, failedAttachmentMessages);
+                    }
+                }
+
+                if (limit > 0)
+                {
+                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        rows.Add(await OmnichannelDataReaderMapper.ReadOutboundJobAsync(reader, ct).ConfigureAwait(false));
+                    }
                 }
             }
 
+            // The claim ran before this settling: a text part behind a failed attachment is never claimable, so it cannot be in it.
+            await MarkFailedMessagesAsync(session, organizationId, failedSendMessages, failedAttachmentMessages, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
+            takeBack.TakenBack?.Invoke(new OutboundReclaimResult(requeued, failed));
             return rows;
         }
     }
@@ -389,84 +443,6 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         }
     }
 
-    /// <inheritdoc />
-    public async Task<OutboundReclaimResult> ReclaimStaleOutboundJobsAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        TimeSpan claimLease,
-        TimeSpan sendLease,
-        int maxAttempts,
-        CancellationToken ct = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAttempts);
-        ArgumentOutOfRangeException.ThrowIfLessThan(claimLease, TimeSpan.Zero);
-        ArgumentOutOfRangeException.ThrowIfLessThan(sendLease, TimeSpan.Zero);
-
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            int requeued = 0;
-            using (NpgsqlCommand requeue = new(OutboundJobSql.RequeueStaleOutboundJobs, session.Connection, session.Transaction))
-            {
-                AddReclaimParameters(requeue, organizationId, channelAccountId, claimLease, sendLease, maxAttempts);
-                NpgsqlDataReader reader = await requeue.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
-                {
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        requeued++;
-                    }
-                }
-            }
-
-            int failed;
-            using (NpgsqlCommand fail = new(OutboundJobSql.FailStaleOutboundJobs, session.Connection, session.Transaction))
-            {
-                AddReclaimParameters(fail, organizationId, channelAccountId, claimLease, sendLease, maxAttempts);
-                failed = await FailClaimedAsync(session, organizationId, fail, ct).ConfigureAwait(false);
-            }
-
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return new OutboundReclaimResult(requeued, failed);
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<int> FailStaleOutboundJobsAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        TimeSpan claimLease,
-        TimeSpan sendLease,
-        string errorMessage,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(errorMessage);
-        ArgumentOutOfRangeException.ThrowIfLessThan(claimLease, TimeSpan.Zero);
-        ArgumentOutOfRangeException.ThrowIfLessThan(sendLease, TimeSpan.Zero);
-
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            int failed;
-            using (NpgsqlCommand fail = new(OutboundJobSql.FailStaleInactiveOutboundJobs, session.Connection, session.Transaction))
-            {
-                Add(fail, organizationId.Value);
-                Add(fail, channelAccountId);
-                Add(fail, claimLease.TotalSeconds);
-                Add(fail, sendLease.TotalSeconds);
-                Add(fail, errorMessage);
-                failed = await FailClaimedAsync(session, organizationId, fail, ct).ConfigureAwait(false);
-            }
-
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return failed;
-        }
-    }
-
     // Reads one failed send job row (message_id, kind, part, last_error). The attachment part's reason wins over that of
     // another part of the same message.
     private static void AddFailedSend(NpgsqlDataReader reader, Dictionary<Guid, short> messages, List<Guid> attachmentMessages)
@@ -482,33 +458,6 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         {
             _ = messages.TryAdd(messageId, reason);
         }
-    }
-
-    // Runs a statement that fails claimed jobs and returns (message_id, kind, part, last_error), then settles their messages.
-    private static async Task<int> FailClaimedAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        NpgsqlCommand fail,
-        CancellationToken ct)
-    {
-        int failed = 0;
-        Dictionary<Guid, short> failedSendMessages = [];
-        List<Guid> failedAttachmentMessages = [];
-        NpgsqlDataReader reader = await fail.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        await using (reader.ConfigureAwait(false))
-        {
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            {
-                failed++;
-                if ((OutboundJobKind)reader.GetInt16(1) == OutboundJobKind.Send)
-                {
-                    AddFailedSend(reader, failedSendMessages, failedAttachmentMessages);
-                }
-            }
-        }
-
-        await MarkFailedMessagesAsync(session, organizationId, failedSendMessages, failedAttachmentMessages, ct).ConfigureAwait(false);
-        return failed;
     }
 
     // Marks the messages of permanently failed send jobs as failed and fails the text parts that depended on a failed attachment part.
@@ -547,20 +496,15 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
-    private static void AddReclaimParameters(
-        NpgsqlCommand cmd,
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        TimeSpan claimLease,
-        TimeSpan sendLease,
-        int maxAttempts)
+    private static void AddReclaimParameters(NpgsqlBatchCommand cmd, OrganizationId organizationId, Guid channelAccountId, OutboundTakeBack takeBack)
     {
         Add(cmd, organizationId.Value);
         Add(cmd, channelAccountId);
-        Add(cmd, claimLease.TotalSeconds);
-        Add(cmd, sendLease.TotalSeconds);
-        Add(cmd, maxAttempts);
+        Add(cmd, takeBack.ClaimLease.TotalSeconds);
+        Add(cmd, takeBack.SendLease.TotalSeconds);
+        Add(cmd, takeBack.MaxAttempts);
     }
+
     private static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 

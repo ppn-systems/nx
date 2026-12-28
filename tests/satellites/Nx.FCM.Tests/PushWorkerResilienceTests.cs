@@ -125,7 +125,7 @@ public sealed class PushWorkerResilienceTests
     }
 
     [Fact]
-    public async Task ProcessOrganization_RecoversThenClaims_OncePerCall()
+    public async Task ProcessOrganization_RecoversWithItsClaim_OncePerCall()
     {
         FakePushStore store = new();
         store.ClaimScript[s_organizationA.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationA, PushWorker.ClaimBatchSize), Job(s_organizationA, 2)]);
@@ -134,7 +134,7 @@ public sealed class PushWorkerResilienceTests
         bool full = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
 
         Assert.True(full);
-        Assert.Equal(["recover", "claim", "record"], store.Calls);
+        Assert.Equal(["claim", "record"], store.Calls);
         Assert.Equal((PushWorker.StaleClaimAge, PushWorker.MaxJobAge), Assert.Single(store.Recovered));
         Assert.Equal(TimeSpan.FromHours(1), PushWorker.MaxJobAge);
 
@@ -143,7 +143,7 @@ public sealed class PushWorkerResilienceTests
     }
 
     [Fact]
-    public async Task ProcessOrganization_IdleOrganization_UsesExactlyTwoStoreCalls()
+    public async Task ProcessOrganization_IdleOrganization_UsesExactlyOneStoreCall()
     {
         FakePushStore store = new();
         PushWorker worker = NewWorker(store, new BlockingListener());
@@ -151,7 +151,19 @@ public sealed class PushWorkerResilienceTests
         bool full = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
 
         Assert.False(full);
-        Assert.Equal(["recover", "claim"], store.Calls);
+        Assert.Equal(["claim"], store.Calls);
+    }
+
+    [Fact]
+    public async Task ProcessOrganization_JobsExpiredByTheClaim_AreLogged()
+    {
+        FakePushStore store = new() { ExpireResult = 3 };
+        CapturingLogger logger = new();
+        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), new FakeTimeProvider(DateTimeOffset.UnixEpoch), logger);
+
+        _ = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
+
+        Assert.Contains(logger.Lines, static line => line.Contains('3', StringComparison.Ordinal) && line.Contains("xpired", StringComparison.Ordinal));
     }
 
     [Fact]

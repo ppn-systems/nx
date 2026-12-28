@@ -362,7 +362,7 @@ public sealed class ZaloMessageActionTests : IDisposable
             Kind = kind,
             Reaction = reaction,
         };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         return job;
     }
 

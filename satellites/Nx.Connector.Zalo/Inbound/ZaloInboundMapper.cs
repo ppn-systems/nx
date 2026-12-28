@@ -17,6 +17,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Omnichannel;
 using Zalo.Net.Contracts;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Inbound;
 

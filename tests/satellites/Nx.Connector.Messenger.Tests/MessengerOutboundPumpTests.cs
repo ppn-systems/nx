@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
@@ -36,7 +35,8 @@ public sealed class MessengerOutboundPumpTests
             Substitute.For<IMessengerGraphClient>(),
             TestData.Options(),
             new FakeTimeProvider(),
-            NullLogger.Instance);
+            NullLogger.Instance,
+            TestData.MediaGate);
         _dispatcher = new AccountPassPump<OrganizationId>(sender.ProcessAccountAsync, static (_, _) => { });
     }
 
@@ -46,7 +46,7 @@ public sealed class MessengerOutboundPumpTests
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int claims = 0;
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             if (Interlocked.Increment(ref claims) == 1)
             {
@@ -73,20 +73,15 @@ public sealed class MessengerOutboundPumpTests
     [Fact]
     public async Task PassFault_IsSwallowedAndNextSignalStillRuns()
     {
-        _ = _jobs.ReclaimStaleOutboundJobsAsync(_organization, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("boom"));
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(s_none);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(static _ => throw new InvalidOperationException("boom"), static _ => Task.FromResult(s_none));
 
         _dispatcher.Signal(_organization, _account, default);
         await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
-        _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
-
-        _ = _jobs.ReclaimStaleOutboundJobsAsync(_organization, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new OutboundReclaimResult(0, 0));
         _dispatcher.Signal(_organization, _account, default);
         await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(2).ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -94,7 +89,7 @@ public sealed class MessengerOutboundPumpTests
     {
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(callInfo =>
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(callInfo =>
         {
             _ = entered.TrySetResult();
             return release.Task.ContinueWith(static _ => s_none, TaskScheduler.Default);

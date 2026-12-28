@@ -3,7 +3,6 @@
 
 using System;
 using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -20,6 +19,8 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Security;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
+using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.Connector.Messenger;
 
@@ -39,7 +40,7 @@ public static class Program
         {
             options = MessengerConnectorOptions.Load(static name => Environment.GetEnvironmentVariable(name));
         }
-        catch (MessengerConfigurationException ex)
+        catch (ConnectorConfigurationException ex)
         {
             await Console.Error.WriteLineAsync(ex.Message).ConfigureAwait(false);
             return 1;
@@ -48,32 +49,17 @@ public static class Program
         using ILoggerFactory loggerFactory = LoggerFactory.Create(static builder => builder.AddSimpleConsole());
         ILogger logger = loggerFactory.CreateLogger("Nx.Connector.Messenger");
 
-        using CancellationTokenSource shutdown = new();
-        using PosixSignalRegistration term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
-        {
-            context.Cancel = true;
-            shutdown.Cancel();
-        });
-        Console.CancelKeyPress += (_, e) =>
-        {
-            e.Cancel = true;
-            shutdown.Cancel();
-        };
+        using StopSignals shutdown = new();
 
         NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.ConnectionString);
         await using (dataSource.ConfigureAwait(false))
         {
             PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
                 await PostgresRuntimeRoleGuard.InspectAsync(dataSource, shutdown.Token).ConfigureAwait(false);
-            if (roleStatus.IsPrivileged)
+            if (!PrivilegedRoleGate.Admits(
+                    logger, PostgresRuntimeRoleGuard.IsDevelopment(options.Environment), roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity))
             {
-                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.Environment))
-                {
-                    logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
-                    return 78;
-                }
-
-                logger.PrivilegedRoleAllowedInDevelopment(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+                return PrivilegedRoleGate.RefusedExitCode;
             }
 
             PostgresChannelRegistryStore channelRegistry = new(dataSource);
@@ -96,7 +82,7 @@ public static class Program
             {
                 mediaOptions = MessengerMediaOptions.Load(static name => Environment.GetEnvironmentVariable(name));
             }
-            catch (MessengerConfigurationException ex)
+            catch (ConnectorConfigurationException ex)
             {
                 await Console.Error.WriteLineAsync(ex.Message).ConfigureAwait(false);
                 return 1;
@@ -109,7 +95,9 @@ public static class Program
 
             S3MediaBlobStore? blobs = mediaOptions is null ? null : new S3MediaBlobStore(mediaOptions.S3);
             using S3MediaBlobStore? blobsScope = blobs;
-            MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, pageTokens, new PostgresMediaObjectStore(dataSource), blobs);
+            // One gate for every file this process holds in memory, inbound and outbound.
+            using SemaphoreSlim mediaConcurrency = new(mediaOptions?.Concurrency ?? 1);
+            MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, mediaConcurrency, pageTokens, new PostgresMediaObjectStore(dataSource), blobs);
             GuardedMediaDownloader? downloader = mediaOptions is null
                 ? null
                 : new GuardedMediaDownloader(mediaOptions.HostSuffixes, mediaOptions.MaxBytes, mediaOptions.DownloadTimeout, MediaSniffer.SniffContentType);
@@ -117,7 +105,6 @@ public static class Program
             MediaRehoster? rehoster = blobs is null || downloader is null
                 ? null
                 : new MediaRehoster(downloader, blobs, new PostgresMediaObjectStore(dataSource), TimeProvider.System, logger);
-            using SemaphoreSlim mediaConcurrency = new(mediaOptions?.Concurrency ?? 1);
             PostgresInboundEventStore inboundEvents = new(dataSource);
             MessengerInboundMediaProcessor mediaProcessor = new(inboundEvents, new PostgresInboundMediaStore(dataSource), accounts, rehoster, mediaConcurrency, logger);
             MessengerMediaPump mediaDispatcher = new(mediaProcessor, logger);

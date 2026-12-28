@@ -30,6 +30,7 @@ internal sealed class MessengerOutboundSender
         MessengerConnectorOptions options,
         TimeProvider time,
         ILogger logger,
+        SemaphoreSlim mediaGate,
         IPageTokenProtector? pageTokens = null,
         IMediaObjectStore? media = null,
         IMediaBlobStore? blobs = null)
@@ -41,7 +42,7 @@ internal sealed class MessengerOutboundSender
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         OutboundJobLedger ledger = new(jobs, time, logger);
-        MessengerMessageSender sender = new(jobs, accounts, graph, options, new MessengerPageTokenResolver(accounts, pageTokens, logger), ledger, time, logger, media, blobs);
+        MessengerMessageSender sender = new(jobs, accounts, graph, options, new MessengerPageTokenResolver(accounts, pageTokens, logger), ledger, time, logger, mediaGate, media, blobs);
         _loop = new OutboundDeliveryLoop(jobs, sender, ledger, logger);
     }
 

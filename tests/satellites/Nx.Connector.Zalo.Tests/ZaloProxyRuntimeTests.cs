@@ -334,7 +334,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
     }
 
     /// <summary>A real CONNECT or SOCKS5 refusal, raised by the real Zalo.Net client.</summary>
@@ -569,7 +569,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
 
     private void Claimable(params OutboundJobRecord[] jobs)
     {
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(jobs, Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(jobs, Array.Empty<OutboundJobRecord>());
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         foreach (OutboundJobRecord job in jobs)
         {
@@ -740,7 +740,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
         if (outbound is null)
         {
-            _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+            _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([]);
         }
 
         ZaloOutboundSender sender = outbound ?? this.Sender(registry);

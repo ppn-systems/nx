@@ -17,7 +17,6 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Inbound;
-using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
@@ -26,6 +25,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Tests;
 
