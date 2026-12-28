@@ -124,7 +124,7 @@ public sealed partial class SendContactModalViewModel : ObservableObject
 
         string cardBody = string.IsNullOrWhiteSpace(chosen.Subtitle)
             ? $"{_loc.ContactCardPrefix} {chosen.DisplayName}"
-            : $"{_loc.ContactCardPrefix} {chosen.DisplayName} ({chosen.Subtitle})";
+            : $"{_loc.ContactCardPrefix} {chosen.DisplayName} · {chosen.Subtitle}";
         await post(cardBody).ConfigureAwait(true);
     }
 }

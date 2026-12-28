@@ -214,7 +214,7 @@
     <value>Kết nối chưa được bảo mật</value>
   </data>
   <data name="ErrorTlsRequiredMessage" xml:space="preserve">
-    <value>Máy chủ này yêu cầu kết nối an toàn. Vui lòng nhập trực tiếp tên máy chủ (ví dụ: chat.congty.vn) hoặc liên hệ quản trị viên.</value>
+    <value>Máy chủ này cần kết nối an toàn. Hãy nhập tên máy chủ, ví dụ chat.congty.vn, hoặc liên hệ quản trị viên.</value>
   </data>
   <data name="ErrorHostKeyChangedTitle" xml:space="preserve">
     <value>Không thể xác minh an toàn máy chủ</value>
@@ -226,7 +226,7 @@
     <value>Cần cập nhật ứng dụng</value>
   </data>
   <data name="ErrorUpgradeRequiredMessageFormat" xml:space="preserve">
-    <value>Phiên bản ứng dụng hiện tại không còn tương thích với máy chủ (bản {0}). Vui lòng cập nhật ứng dụng lên phiên bản mới nhất.</value>
+    <value>Máy chủ đang dùng bản {0}, ứng dụng này không còn tương thích. Hãy cập nhật ứng dụng.</value>
   </data>
   <data name="ErrorNetworkTitle" xml:space="preserve">
     <value>Không thể kết nối máy chủ</value>
@@ -274,7 +274,7 @@
     <value>Chat nội bộ</value>
   </data>
   <data name="RailOmnichannelTooltip" xml:space="preserve">
-    <value>Hộp thư đa kênh Zalo / Facebook</value>
+    <value>Hộp thư đa kênh</value>
   </data>
   <data name="RailSignOutTooltip" xml:space="preserve">
     <value>Đăng xuất</value>
@@ -379,7 +379,7 @@
     <value>@, Tin nhắn {0}</value>
   </data>
   <data name="ComposerNotePlaceholder" xml:space="preserve">
-    <value>Viết ghi chú nội bộ (chỉ nhân viên xem, không gửi ra Zalo/FB)...</value>
+    <value>Ghi chú nội bộ</value>
   </data>
   <data name="SendActionLabel" xml:space="preserve">
     <value>Gửi</value>
@@ -439,7 +439,7 @@
     <value>{0} tài khoản kênh cần được kết nối lại. Hãy kết nối lại trên trang quản trị.</value>
   </data>
   <data name="OverseeBannerText" xml:space="preserve">
-    <value>Chế độ xem tra cứu (chỉ đọc) — lượt xem này được lưu lịch sử theo quy định của tổ chức.</value>
+    <value>Chế độ tra cứu chỉ đọc. Lượt xem được lưu lịch sử.</value>
   </data>
   <data name="CreateChannelModalTitle" xml:space="preserve">
     <value>Tạo nhóm mới</value>
@@ -541,7 +541,7 @@
     <value>{0} thành viên</value>
   </data>
   <data name="ComposerOmnichannelReplyPlaceholder" xml:space="preserve">
-    <value>Trả lời khách hàng... (gõ / để mở mẫu câu nhanh)</value>
+    <value>Trả lời khách hàng</value>
   </data>
   <data name="UnreadMessagesDivider" xml:space="preserve">
     <value>Tin nhắn chưa đọc</value>
@@ -553,7 +553,7 @@
     <value>Tin nhắn đã được thu hồi</value>
   </data>
   <data name="MessageEditedLabel" xml:space="preserve">
-    <value>đã chỉnh sửa</value>
+    <value>Đã sửa</value>
   </data>
   <data name="PreviewInternalNotePrefix" xml:space="preserve">
     <value>Ghi chú: </value>
@@ -889,13 +889,13 @@
     <value>Phím tắt gõ nhanh</value>
   </data>
   <data name="SettingsSuggestMentionTitle" xml:space="preserve">
-    <value>Gợi ý nhắc tên (@)</value>
+    <value>Gợi ý nhắc tên</value>
   </data>
   <data name="SettingsSuggestMentionDesc" xml:space="preserve">
     <value>Hiển thị danh sách thành viên khi gõ ký tự @</value>
   </data>
   <data name="SettingsQuickReplyShortcutTitle" xml:space="preserve">
-    <value>Tìm mẫu câu nhanh (/)</value>
+    <value>Tìm mẫu câu nhanh</value>
   </data>
   <data name="SettingsQuickReplyShortcutDesc" xml:space="preserve">
     <value>Nhập ký tự / để tìm và chèn mẫu câu chăm sóc khách hàng</value>
@@ -1324,7 +1324,7 @@
     <value>Cá nhân</value>
   </data>
   <data name="ForwardSourceGoneNotice" xml:space="preserve">
-    <value>Không chuyển tiếp được: tin nhắn đã bị thu hồi, bị xóa, đã hết hạn hoặc không còn kiểm tra lại được. Lời nhắn kèm theo (nếu có) cũng chưa được gửi.</value>
+    <value>Không chuyển tiếp được vì tin nhắn không còn xem được. Lời nhắn kèm theo cũng chưa được gửi.</value>
   </data>
   <data name="ForwardPlaceholderStopped" xml:space="preserve">
     <value>Chưa chuyển tiếp được vì tin này không có nội dung để gửi đi.</value>
@@ -1360,7 +1360,7 @@
     <value>Chọn tập tin</value>
   </data>
   <data name="ComposerChooseFolderMenu" xml:space="preserve">
-    <value>Chọn thư mục (.zip)</value>
+    <value>Chọn thư mục</value>
   </data>
   <data name="ComposerSendContactTooltip" xml:space="preserve">
     <value>Gửi danh thiếp</value>
@@ -1372,19 +1372,19 @@
     <value>Chụp màn hình</value>
   </data>
   <data name="ComposerScreenshotWithWindowMenu" xml:space="preserve">
-    <value>Chụp kèm cửa sổ Nx (Ctrl + Alt + S)</value>
+    <value>Chụp kèm cửa sổ Nx · Ctrl + Alt + S</value>
   </data>
   <data name="ComposerScreenshotWithoutWindowMenu" xml:space="preserve">
-    <value>Chụp ẩn cửa sổ Nx (Ctrl + Alt + A)</value>
+    <value>Chụp ẩn cửa sổ Nx · Ctrl + Alt + A</value>
   </data>
   <data name="ComposerFormatTextTooltip" xml:space="preserve">
-    <value>Định dạng văn bản (Ctrl + Shift + X)</value>
+    <value>Định dạng văn bản · Ctrl + Shift + X</value>
   </data>
   <data name="ComposerFormatWatermark" xml:space="preserve">
     <value>Nhấn Ctrl + Shift + X để dùng định dạng văn bản</value>
   </data>
   <data name="ComposerQuickReplyTooltip" xml:space="preserve">
-    <value>Tin nhắn nhanh (/)</value>
+    <value>Mẫu câu nhanh</value>
   </data>
   <data name="ComposerMoreToolsTooltip" xml:space="preserve">
     <value>Tiện ích khác</value>
@@ -1504,10 +1504,10 @@
     <value>Lời mời vào nhóm</value>
   </data>
   <data name="ContactsFriendsCountFormat" xml:space="preserve">
-    <value>Bạn bè ({0})</value>
+    <value>Bạn bè · {0}</value>
   </data>
   <data name="ContactsGroupsCountFormat" xml:space="preserve">
-    <value>Nhóm đã tham gia ({0})</value>
+    <value>Nhóm đã tham gia · {0}</value>
   </data>
   <data name="ContactsTabFriends" xml:space="preserve">
     <value>Bạn bè</value>
@@ -1531,13 +1531,13 @@
     <value>Tìm kiếm...</value>
   </data>
   <data name="ContactsSortNameAsc" xml:space="preserve">
-    <value>Tên (A-Z)</value>
+    <value>Tên A-Z</value>
   </data>
   <data name="ContactsSortNameDesc" xml:space="preserve">
-    <value>Tên (Z-A)</value>
+    <value>Tên Z-A</value>
   </data>
   <data name="ContactsSortActivityDesc" xml:space="preserve">
-    <value>Hoạt động (mới → cũ)</value>
+    <value>Mới hoạt động</value>
   </data>
   <data name="ContactsFilterAll" xml:space="preserve">
     <value>Tất cả</value>
@@ -1567,13 +1567,13 @@
     <value>Chưa có nhóm phù hợp.</value>
   </data>
   <data name="ContactsRequestsReceivedFormat" xml:space="preserve">
-    <value>Lời mời đã nhận ({0})</value>
+    <value>Lời mời đã nhận · {0}</value>
   </data>
   <data name="ContactsRequestsSentFormat" xml:space="preserve">
-    <value>Lời mời đã gửi ({0})</value>
+    <value>Lời mời đã gửi · {0}</value>
   </data>
   <data name="ContactsGroupInvitesCountFormat" xml:space="preserve">
-    <value>Lời mời vào nhóm ({0})</value>
+    <value>Lời mời vào nhóm · {0}</value>
   </data>
   <data name="ContactsAcceptButton" xml:space="preserve">
     <value>Đồng ý</value>
@@ -1657,16 +1657,16 @@
     <value>Thu nhỏ</value>
   </data>
   <data name="PhotoViewerResetZoomTooltip" xml:space="preserve">
-    <value>Kích thước gốc (100%)</value>
+    <value>Kích thước gốc</value>
   </data>
   <data name="PhotoViewerRotateTooltip" xml:space="preserve">
     <value>Xoay ảnh 90°</value>
   </data>
   <data name="PhotoViewerCopyTooltip" xml:space="preserve">
-    <value>Sao chép ảnh (Ctrl+C)</value>
+    <value>Sao chép ảnh · Ctrl+C</value>
   </data>
   <data name="PhotoViewerSaveTooltip" xml:space="preserve">
-    <value>Lưu ảnh về máy (Ctrl+S)</value>
+    <value>Lưu ảnh về máy · Ctrl+S</value>
   </data>
   <data name="PhotoViewerPrevTooltip" xml:space="preserve">
     <value>Ảnh trước</value>
@@ -1705,7 +1705,7 @@
     <value>Trả lời khách hàng</value>
   </data>
   <data name="InternalNoteModeTooltip" xml:space="preserve">
-    <value>Ghi chú nội bộ (khách hàng không nhìn thấy)</value>
+    <value>Ghi chú nội bộ</value>
   </data>
   <data name="InternalNoteActiveChip" xml:space="preserve">
     <value>Ghi chú nội bộ</value>
@@ -1744,7 +1744,7 @@
     <value>Xóa mẫu câu</value>
   </data>
   <data name="OmnichannelQuickReplyShortcutPlaceholder" xml:space="preserve">
-    <value>/phimtat (ví dụ: /lichhen)</value>
+    <value>Ví dụ: /lichhen</value>
   </data>
   <data name="OmnichannelQuickReplyTitlePlaceholder" xml:space="preserve">
     <value>Tiêu đề ngắn</value>
@@ -1774,7 +1774,7 @@
     <value>Gỡ người phụ trách</value>
   </data>
   <data name="QuickReplyFlyoutTitle" xml:space="preserve">
-    <value>Mẫu câu nhanh (/)</value>
+    <value>Mẫu câu nhanh</value>
   </data>
   <data name="QuickReplySearchPlaceholder" xml:space="preserve">
     <value>Tìm phím tắt hoặc nội dung...</value>
@@ -2113,10 +2113,10 @@
     <value>Không tìm thấy một trong các khách hàng đã chọn.</value>
   </data>
   <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
-    <value>Chưa có khách hàng hợp lệ để gộp (tối đa 10 khách hàng). Khách hàng có trò chuyện nhóm không gộp được.</value>
+    <value>Không có khách hàng nào gộp được. Mỗi lần gộp tối đa 10 khách hàng, không gồm khách có trò chuyện nhóm.</value>
   </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
-    <value>Tra cứu (chỉ đọc)</value>
+    <value>Tra cứu</value>
   </data>
   <data name="OverseeRoomListEmpty" xml:space="preserve">
     <value>Không có phòng nào để xem.</value>
@@ -2206,7 +2206,7 @@
     <value>Chỉ khi được nhắc đến hoặc trả lời</value>
   </data>
   <data name="NotifyLevelOptionNone" xml:space="preserve">
-    <value>Tắt (trừ khi được @nhắc trực tiếp)</value>
+    <value>Tắt, trừ khi nhắc đích danh bạn</value>
   </data>
   <data name="MessageActionEdit" xml:space="preserve">
     <value>Chỉnh sửa</value>
@@ -2485,7 +2485,7 @@
     <value>Đã tìm thấy người dùng. Gửi lời mời kết bạn?</value>
   </data>
   <data name="FriendRequestGreetingLabel" xml:space="preserve">
-    <value>Lời nhắn (không bắt buộc)</value>
+    <value>Lời nhắn</value>
   </data>
   <data name="FriendRequestGreetingWatermark" xml:space="preserve">
     <value>Xin chào, mình muốn kết bạn với bạn</value>
@@ -2911,7 +2911,7 @@
     <value>{0:HH:mm dd/MM/yyyy}</value>
   </data>
   <data name="BoardReminderPostFormat" xml:space="preserve">
-    <value>{0} (nhắc lúc {1})</value>
+    <value>{0} · nhắc lúc {1}</value>
   </data>
   <data name="BoardReminderPassed" xml:space="preserve">
     <value>Đã qua</value>
@@ -3109,7 +3109,7 @@
     <value>Tải cập nhật</value>
   </data>
   <data name="SettingsUpdateDownloadingFormat" xml:space="preserve">
-    <value>Đang tải xuống ({0}%)…</value>
+    <value>Đang tải xuống {0}%</value>
   </data>
   <data name="SettingsUpdateRestartButton" xml:space="preserve">
     <value>Cài đặt và khởi động lại</value>

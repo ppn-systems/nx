@@ -37,8 +37,8 @@
                         BorderBrush="{DynamicResource Nx.BubbleMineBorder}"
                         BorderThickness="1"
                         CornerRadius="12,12,4,12"
-                        Padding="13,9">
-                    <StackPanel Spacing="5">
+                        Padding="13,8">
+                    <parts:BubblePanel>
                         <!-- On this side only a row that is not the member's own names its sender. -->
                         <TextBlock x:Name="SenderNameLine"
                                    Text="{Binding SenderName}"
@@ -135,7 +135,7 @@
                                                                 TickSize="12"
                                                                 Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                         </StackPanel>
-                    </StackPanel>
+                    </parts:BubblePanel>
                 </Border>
 
                 <!-- Hover Quick-Like Badge -->

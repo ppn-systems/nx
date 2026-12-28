@@ -101,10 +101,11 @@
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                             </StackPanel>
-                            <StackPanel Spacing="6">
+                            <StackPanel Spacing="9">
                                 <Button Command="{Binding InviteCommand}"
                                         HorizontalAlignment="Left"
-                                        Padding="2,2"
+                                        Padding="0"
+                                        BorderThickness="0"
                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                         Background="Transparent">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -112,11 +113,11 @@
                                         <TextBlock Text="{Binding InvitePrompt}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
                                     </StackPanel>
                                 </Button>
-                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0">
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="14" Height="14" Foreground="{DynamicResource Nx.Warning}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="14" Height="14" Foreground="{DynamicResource Nx.Accent}" />
                                     <TextBlock Text="{Binding MentionPrompt}" AutomationProperties.AccessibilityView="Raw" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
                                     <PathIcon Data="{DynamicResource Nx.Icon.Reply}" Width="14" Height="14" Foreground="{DynamicResource Nx.Accent}" />
                                     <TextBlock Text="{Binding ReplyPrompt}" AutomationProperties.AccessibilityView="Raw" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
                                 </StackPanel>

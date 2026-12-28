@@ -5,13 +5,17 @@
              x:Class="Nx.UI.Components.Views.Details.OmnichannelQuickActionsView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="6">
-        <WrapPanel HorizontalAlignment="Center"
-                   Orientation="Horizontal">
+        <!-- One line at every width of the pane: the buttons share what a narrow one has. -->
+        <UniformGrid HorizontalAlignment="Center"
+                     Rows="1">
             <Button Command="{Binding Room.MuteModal.OpenOrUnmuteCommand}"
                     IsVisible="{Binding Room.ActiveRoomOffersMarkers}"
                     IsEnabled="{Binding Room.CanSetActiveRoomMarkers}"
-                    Width="68"
-                    Padding="4,4"
+                    MaxWidth="72"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalAlignment="Top"
+                    Padding="2,6"
                     Background="Transparent">
                 <AutomationProperties.Name>
                     <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
@@ -20,11 +24,11 @@
                         <Binding Path="L.QuickActionMuteLabel" />
                     </MultiBinding>
                 </AutomationProperties.Name>
-                <StackPanel Spacing="5" HorizontalAlignment="Center">
-                    <Border Width="34" Height="34" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <Grid>
-                            <PathIcon Data="{DynamicResource Nx.Icon.Bell}" IsVisible="{Binding !Room.IsActiveRoomMuted}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <PathIcon Data="{DynamicResource Nx.Icon.BellOff}" IsVisible="{Binding Room.IsActiveRoomMuted}" Width="15" Height="15" Foreground="{DynamicResource Nx.Accent}" />
+                            <PathIcon Data="{DynamicResource Nx.Icon.Bell}" IsVisible="{Binding !Room.IsActiveRoomMuted}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <PathIcon Data="{DynamicResource Nx.Icon.BellOff}" IsVisible="{Binding Room.IsActiveRoomMuted}" Width="16" Height="16" Foreground="{DynamicResource Nx.Accent}" />
                         </Grid>
                     </Border>
                     <Grid>
@@ -37,8 +41,11 @@
             <Button Command="{Binding Room.RoomActions.TogglePinCommand}"
                     IsVisible="{Binding Room.ActiveRoomOffersMarkers}"
                     IsEnabled="{Binding Room.CanSetActiveRoomMarkers}"
-                    Width="68"
-                    Padding="4,4"
+                    MaxWidth="72"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalAlignment="Top"
+                    Padding="2,6"
                     Background="Transparent">
                 <AutomationProperties.Name>
                     <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
@@ -47,9 +54,9 @@
                         <Binding Path="L.QuickActionPinLabel" />
                     </MultiBinding>
                 </AutomationProperties.Name>
-                <StackPanel Spacing="5" HorizontalAlignment="Center">
-                    <Border Width="34" Height="34" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
                     <Grid>
                         <TextBlock Text="{Binding L.QuickActionPinLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding !Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -60,17 +67,20 @@
 
             <Button Command="{Binding CustomerInfo.ChannelFriendRequestModal.OpenCommand}"
                     IsVisible="{Binding CustomerInfo.ChannelFriendRequestModal.CanOpen}"
-                    Width="68"
-                    Padding="4,4"
+                    MaxWidth="72"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalAlignment="Top"
+                    Padding="2,6"
                     Background="Transparent">
-                <StackPanel Spacing="5" HorizontalAlignment="Center">
-                    <Border Width="34" Height="34" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
-                        <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
                     <TextBlock Text="{Binding L.FriendRequestEntryLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
-        </WrapPanel>
+        </UniformGrid>
         <TextBlock x:Name="MuteStateText"
                    Text="{Binding Room.ActiveRoomMuteText}"
                    IsVisible="{Binding Room.IsActiveRoomMuted}"

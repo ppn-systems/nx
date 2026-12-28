@@ -24,7 +24,7 @@
               ColumnSpacing="10"
               Margin="0,0,0,12">
             <Border Grid.Column="0"
-                    Background="{DynamicResource Nx.SidebarBg}"
+                    Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
@@ -42,12 +42,13 @@
                     IsVisible="{Binding !Navigation.IsCompactLayout}"
                     Width="220"
                     Command="{Binding Contacts.Groups.ToggleGroupsSortCommand}"
-                    Background="{DynamicResource Nx.SidebarBg}"
+                    Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="12,7"
                     HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch">
                 <Grid ColumnDefinitions="Auto,8,*,Auto">
                     <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.SortArrows}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -59,12 +60,13 @@
             <Button Grid.Column="2"
                     IsVisible="{Binding !Navigation.IsCompactLayout}"
                     Width="180"
-                    Background="{DynamicResource Nx.SidebarBg}"
+                    Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="12,7"
                     HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch">
                 <Grid ColumnDefinitions="Auto,8,*,Auto">
                     <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.FilterFunnel}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />

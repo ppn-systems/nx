@@ -96,7 +96,7 @@ public sealed class QuickReplyExpansionTests
             Show(h.Vm, new QuickReplyTemplate("/a", "A", "Chào {{contact.name}}")).InsertCommand.Execute(null);
 
             Assert.Equal("Chào {{contact.name}}", h.Vm.MessageComposer.ComposerText);
-            Assert.Equal("Cần tự điền {{contact.name}} (tên khách hàng) trước khi gửi.", h.Vm.MessageComposer.PlaceholderNoticeText);
+            Assert.Equal("Cần tự điền tên khách hàng {{contact.name}} trước khi gửi.", h.Vm.MessageComposer.PlaceholderNoticeText);
         }
     }
 
@@ -112,7 +112,7 @@ public sealed class QuickReplyExpansionTests
             Assert.Equal(before, Sent(ws));
             Assert.Equal("Mã {{order.id}} của {{contact.name}}", ws.MessageComposer.ComposerText);
             Assert.Equal(
-                "Chưa gửi được vì tin nhắn còn {{contact.name}} (tên khách hàng), hãy điền vào rồi gửi lại.",
+                "Chưa gửi được vì tin nhắn còn tên khách hàng {{contact.name}}, hãy điền vào rồi gửi lại.",
                 ws.MessageComposer.PlaceholderNoticeText);
 
             ws.MessageComposer.ComposerText = "Mã {{order.id}} của chị Mai";

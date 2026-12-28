@@ -110,7 +110,7 @@ public sealed class SendContactModalViewModelTests
         await h.Vm.Candidates[0].StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.False(h.Vm.IsOpen);
-        Assert.Equal(["tools", $"post:{h.Loc.ContactCardPrefix} An (Agent):closed"], h.Log);
+        Assert.Equal(["tools", $"post:{h.Loc.ContactCardPrefix} An · Agent:closed"], h.Log);
     }
 
     [Fact]

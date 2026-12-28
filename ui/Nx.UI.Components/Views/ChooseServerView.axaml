@@ -200,7 +200,7 @@
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource Nx.RadiusLarge}"
                                 Padding="24">
-                            <StackPanel Spacing="14">
+                            <StackPanel Spacing="14" VerticalAlignment="Center">
                                 <!-- Step 1: Enter Server Hostname -->
                                 <StackPanel IsVisible="{Binding !HasPinnedServer}" Spacing="12">
                                     <TextBlock Text="{Binding L.ServerAddressLabel}"
@@ -361,7 +361,9 @@
                                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         FontWeight="SemiBold"
                                         FontSize="13"
-                                        Background="{DynamicResource Nx.SurfacePill}"
+                                        Background="{DynamicResource Nx.SidebarBg}"
+                                        BorderBrush="{DynamicResource Nx.Border}"
+                                        BorderThickness="1"
                                         Foreground="{DynamicResource Nx.TextPrimary}"
                                         Content="{Binding L.ShowcaseButtonLabel}" />
                             </StackPanel>

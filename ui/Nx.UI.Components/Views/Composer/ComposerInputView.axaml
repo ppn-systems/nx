@@ -42,43 +42,13 @@
             </Style>
         </Border.Styles>
         <Grid ColumnDefinitions="Auto,*,Auto">
-            <!-- Mobile Left Inline Controls (Omnichannel Mode + Sticker) -->
+            <!-- Mobile Left Inline Control (Sticker) -->
             <StackPanel Grid.Column="0"
                         IsVisible="{Binding Navigation.IsCompactLayout}"
                         Orientation="Horizontal"
                         Spacing="4"
                         Margin="0,0,6,0"
                         VerticalAlignment="Bottom">
-                <Button AutomationProperties.Name="{Binding L.ToggleReplyModeButton}" Command="{Binding MessageComposer.ToggleOmnichannelComposerModeCommand}"
-                        IsVisible="{Binding Room.IsOmnichannelRoom}"
-                        Width="32"
-                        Height="32"
-                        Padding="0"
-                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                        Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
-                    <AutomationProperties.ItemStatus>
-                        <MultiBinding Converter="{x:Static controls:SectionHeaderButton.StateText}">
-                            <Binding Path="MessageComposer.IsInternalNoteMode" />
-                            <Binding Path="L.InternalNoteModeTooltip" />
-                            <Binding Path="L.PublicReplyModeTooltip" />
-                        </MultiBinding>
-                    </AutomationProperties.ItemStatus>
-                    <Button.Styles>
-                        <Style Selector="Button">
-                            <Setter Property="Background" Value="Transparent" />
-                            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
-                        </Style>
-                        <Style Selector="Button.note">
-                            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
-                        </Style>
-                    </Button.Styles>
-                    <Grid>
-                        <PathIcon Data="{DynamicResource Nx.Icon.CustomerReply}" IsVisible="{Binding !MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
-                        <PathIcon Data="{DynamicResource Nx.Icon.InternalNote}" IsVisible="{Binding MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
-                    </Grid>
-                </Button>
-
                 <Button x:Name="MobileStickerButton"
                         Command="{Binding MessageComposer.Panels.ToggleMobileStickerCommand}"
                         AutomationProperties.Name="{Binding L.ComposerStickerTooltip}"
@@ -131,10 +101,42 @@
                     </StackPanel>
                 </Button>
 
-                <!-- Mobile Right Inline Controls (••• More and Photo, or Send once there is content) -->
+                <!-- Mobile Right Inline Controls (reply or note for a customer, then ••• More and Photo, or Send once there is content) -->
                 <StackPanel IsVisible="{Binding Navigation.IsCompactLayout}"
                             Orientation="Horizontal"
                             Spacing="4">
+                    <Button x:Name="CompactReplyModeButton"
+                            AutomationProperties.Name="{Binding L.ToggleReplyModeButton}"
+                            Command="{Binding MessageComposer.ToggleOmnichannelComposerModeCommand}"
+                            IsVisible="{Binding Room.IsOmnichannelRoom}"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                            Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
+                        <AutomationProperties.ItemStatus>
+                            <MultiBinding Converter="{x:Static controls:SectionHeaderButton.StateText}">
+                                <Binding Path="MessageComposer.IsInternalNoteMode" />
+                                <Binding Path="L.InternalNoteModeTooltip" />
+                                <Binding Path="L.PublicReplyModeTooltip" />
+                            </MultiBinding>
+                        </AutomationProperties.ItemStatus>
+                        <Button.Styles>
+                            <Style Selector="Button">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                            </Style>
+                            <Style Selector="Button.note">
+                                <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+                            </Style>
+                        </Button.Styles>
+                        <Grid>
+                            <PathIcon Data="{DynamicResource Nx.Icon.CustomerReply}" IsVisible="{Binding !MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
+                            <PathIcon Data="{DynamicResource Nx.Icon.InternalNote}" IsVisible="{Binding MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
+                        </Grid>
+                    </Button>
+
                     <Button x:Name="MobileMoreToolsButton"
                             Command="{Binding MessageComposer.Panels.ToggleMobileToolsCommand}"
                             IsVisible="{Binding !MessageComposer.HasComposerContent}"

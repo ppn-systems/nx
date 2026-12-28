@@ -10,7 +10,7 @@
         <!-- Top Search + Settings Gear Header -->
         <Border Grid.Row="0"
                 Height="54"
-                Background="{DynamicResource Nx.RailBg}"
+                Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
                 Padding="16,0">

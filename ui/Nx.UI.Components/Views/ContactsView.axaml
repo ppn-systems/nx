@@ -7,7 +7,7 @@
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Contacts"
              x:Class="Nx.UI.Components.Views.ContactsView"
              x:DataType="vm:WorkspaceViewModel"
-             Background="{DynamicResource Nx.Surface}">
+             Background="{DynamicResource Nx.SidebarBg}">
     <Grid ColumnDefinitions="Auto,*">
         <!-- Left Contacts Category Sidebar (Desktop Only) -->
         <parts:ContactsSidebarView x:Name="Sidebar" Grid.Column="0" />

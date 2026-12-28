@@ -576,7 +576,7 @@ public sealed class ForwardCurrentMessageTests
     }
 
     private static string Card(AppLocale language)
-        => new LocalizationService { Locale = language }.ContactCardPrefix + " Tùng (tung@truong.example)";
+        => new LocalizationService { Locale = language }.ContactCardPrefix + " Tùng · tung@truong.example";
 
     private static ConversationRoomItem Room(Guid id, string title, ChannelKind? channel = null, int disappearingSeconds = 0)
         => new()

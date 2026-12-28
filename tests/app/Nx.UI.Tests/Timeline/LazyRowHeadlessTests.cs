@@ -458,8 +458,8 @@ public sealed class LazyRowHeadlessTests
             Raise(session, With(messages[(int)seq - 3], part));
             host.Pump();
 
-            // The row above did grow, and the list took it up in the offset.
-            Assert.True(scroll.Offset.Y > offset);
+            // The row above did grow, and the list took it up in the offset. The pin stands in the line that is there already.
+            Assert.Equal(part != "pinned", scroll.Offset.Y > offset);
             Border after = Rows(host).Single(r => ((MessageEntryViewModel)r.DataContext!).Message.RoomSeq == seq);
             Assert.Equal(top, Top(after), 1.0);
             return Task.CompletedTask;
