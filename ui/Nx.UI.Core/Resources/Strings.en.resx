@@ -2883,6 +2883,12 @@
   <data name="DesktopNewMessageText" xml:space="preserve">
     <value>You have a new message</value>
   </data>
+  <data name="KeepsRunningTitle" xml:space="preserve">
+    <value>Nx is still running</value>
+  </data>
+  <data name="KeepsRunningText" xml:space="preserve">
+    <value>You still get message notifications. To quit, right-click the icon next to the clock</value>
+  </data>
   <data name="DesktopSampleMessageText" xml:space="preserve">
     <value>The message text appears here</value>
   </data>

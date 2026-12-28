@@ -35,6 +35,7 @@ public sealed class MessengerConnectorSupervisorTests
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
     private readonly IMessengerMediaSignal _mediaSignal = Substitute.For<IMessengerMediaSignal>();
+    private readonly IPostgresNotificationListener _listener = Substitute.For<IPostgresNotificationListener>();
     private readonly MessengerConnectorSupervisor _supervisor;
 
     public MessengerConnectorSupervisorTests()
@@ -44,7 +45,7 @@ public sealed class MessengerConnectorSupervisorTests
         _supervisor = new MessengerConnectorSupervisor(
             _registry,
             _accounts,
-            Substitute.For<IPostgresNotificationListener>(),
+            _listener,
             sender,
             _mediaSignal,
             TimeSpan.FromSeconds(30),
@@ -86,34 +87,85 @@ public sealed class MessengerConnectorSupervisorTests
     }
 
     [Fact]
-    public async Task InboundNotification_SignalsMediaProcessorForManagedAccountsOfThatOrganizationOnly()
+    public async Task Run_ListensForMediaAndOutboundNotices_NotForEveryInboundEvent()
     {
-        Guid mine = this.Register(ChannelAccountState.Active);
-        OrganizationId otherOrganization = OrganizationId.NewVersion7();
-        Guid theirs = Guid.CreateVersion7();
-        _registered.Add((otherOrganization, theirs));
-        _ = _accounts.GetChannelAccountAsync(otherOrganization, theirs, Arg.Any<CancellationToken>()).Returns(TestData.Account(otherOrganization, theirs));
-        _ = _accounts.ListChannelAccountsAsync(otherOrganization, Arg.Any<CancellationToken>()).Returns([TestData.Account(otherOrganization, theirs)]);
-        _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>()).Returns([.. _registered]);
+        using CancellationTokenSource cts = new();
+        IReadOnlyList<string>? channels = null;
+        _ = _listener.RunAsync(default!, default!, default!, default).ReturnsForAnyArgs(call =>
+        {
+            channels = call.Arg<IReadOnlyList<string>>();
+            return Task.CompletedTask;
+        });
+
+        Task run = _supervisor.RunAsync(cts.Token);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(["nx_omni_outbound", "nx_omni_media"], channels);
+    }
+
+    [Theory]
+    [InlineData(ChannelAccountState.Active)]
+    [InlineData(ChannelAccountState.NeedsRelogin)]
+    [InlineData(ChannelAccountState.Degraded)]
+    public async Task MediaNotification_SignalsOnlyTheNamedAccount(ChannelAccountState state)
+    {
+        Guid named = this.Register(state);
+        _ = this.Register(ChannelAccountState.Active);
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         _mediaSignal.ClearReceivedCalls();
 
-        await _supervisor.OnNotificationAsync("nx_omni_inbound", $"{_organization.Value}:{Guid.CreateVersion7()}", default).ConfigureAwait(true);
+        await _supervisor.OnNotificationAsync("nx_omni_media", $"{_organization.Value}:{Guid.CreateVersion7()}:{named}", default).ConfigureAwait(true);
 
-        _mediaSignal.Received(1).Signal(_organization, mine, Arg.Any<CancellationToken>());
-        _mediaSignal.DidNotReceive().Signal(otherOrganization, theirs, Arg.Any<CancellationToken>());
+        _mediaSignal.ReceivedWithAnyArgs(1).Signal(default, default, default);
+        _mediaSignal.Received(1).Signal(_organization, named, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task MediaNotification_OfAnAccountThatIsNotServed_CausesNoWork()
+    {
+        Guid mine = this.Register(ChannelAccountState.Active);
+        Guid disabled = this.Register(ChannelAccountState.Disabled);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        _mediaSignal.ClearReceivedCalls();
+
+        // An account of another platform, a disabled one, and an organization that does not own the account.
+        foreach (string payload in (string[])
+            [
+                $"{_organization.Value}:{Guid.CreateVersion7()}:{Guid.CreateVersion7()}",
+                $"{_organization.Value}:{Guid.CreateVersion7()}:{disabled}",
+                $"{Guid.CreateVersion7()}:{Guid.CreateVersion7()}:{mine}",
+            ])
+        {
+            await _supervisor.OnNotificationAsync("nx_omni_media", payload, default).ConfigureAwait(true);
+        }
+
+        _mediaSignal.DidNotReceiveWithAnyArgs().Signal(default, default, default);
+    }
+
+    [Fact]
+    public async Task InboundEventNotice_CausesNoWork()
+    {
+        Guid mine = this.Register(ChannelAccountState.Active);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        _mediaSignal.ClearReceivedCalls();
+
+        await _supervisor.OnNotificationAsync("nx_omni_inbound", $"{_organization.Value}:{Guid.CreateVersion7()}:{mine}", default).ConfigureAwait(true);
+
+        _mediaSignal.DidNotReceiveWithAnyArgs().Signal(default, default, default);
     }
 
     [Theory]
     [InlineData("garbage")]
     [InlineData("not-a-guid:also-not")]
-    public async Task InboundNotification_MalformedPayload_IsIgnored(string payload)
+    [InlineData("a:b:c")]
+    public async Task MediaNotification_MalformedPayload_IsIgnored(string payload)
     {
         _ = this.Register(ChannelAccountState.Active);
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         _mediaSignal.ClearReceivedCalls();
 
-        await _supervisor.OnNotificationAsync("nx_omni_inbound", payload, default).ConfigureAwait(true);
+        await _supervisor.OnNotificationAsync("nx_omni_media", payload, default).ConfigureAwait(true);
 
         _mediaSignal.DidNotReceiveWithAnyArgs().Signal(default, default, default);
     }

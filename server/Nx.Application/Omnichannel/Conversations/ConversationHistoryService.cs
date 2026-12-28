@@ -36,7 +36,6 @@ public sealed class ConversationHistoryService : IConversationHistoryService
     private const int MaxLimit = 100;
     private const int MaxGateEntries = 20_000;
 
-    private readonly IConversationStore _conversations;
     private readonly IMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
@@ -47,21 +46,18 @@ public sealed class ConversationHistoryService : IConversationHistoryService
 
     /// <summary>Initializes a new <see cref="ConversationHistoryService"/>.</summary>
     public ConversationHistoryService(
-        IConversationStore conversations,
         IMessageStore messages,
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
         CallerAccessGuard guard,
         TimeProvider time)
     {
-        ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(time);
 
-        _conversations = conversations;
         _messages = messages;
         _accounts = accounts;
         _commands = commands;
@@ -88,8 +84,8 @@ public sealed class ConversationHistoryService : IConversationHistoryService
             return Empty(OpStatus.Invalid, conversationId, ConversationHistoryLoadState.Unavailable);
         }
 
-        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        ConversationRecord? conversation = (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false))?.Conversation;
+        if (conversation is null)
         {
             return Empty(OpStatus.NotFound, conversationId, ConversationHistoryLoadState.Unavailable);
         }

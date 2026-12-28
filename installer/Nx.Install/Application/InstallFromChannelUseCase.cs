@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Install.Abstractions;
@@ -17,7 +18,7 @@ namespace Nx.Install.Application;
 public sealed class InstallFromChannelUseCase
 {
     private readonly IReleaseCatalog _releaseCatalog;
-    private readonly IArtifactDownloader _downloader;
+    private readonly HttpClient _httpClient;
     private readonly IProcessController _processController;
     private readonly IAtomicDirectorySwapper _swapper;
     private readonly PackageDeploymentService _deploymentService;
@@ -25,19 +26,19 @@ public sealed class InstallFromChannelUseCase
     /// <summary>Initializes a new <see cref="InstallFromChannelUseCase"/>.</summary>
     public InstallFromChannelUseCase(
         IReleaseCatalog releaseCatalog,
-        IArtifactDownloader downloader,
+        HttpClient httpClient,
         IProcessController processController,
         IAtomicDirectorySwapper swapper,
         PackageDeploymentService deploymentService)
     {
         ArgumentNullException.ThrowIfNull(releaseCatalog);
-        ArgumentNullException.ThrowIfNull(downloader);
+        ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(processController);
         ArgumentNullException.ThrowIfNull(swapper);
         ArgumentNullException.ThrowIfNull(deploymentService);
 
         _releaseCatalog = releaseCatalog;
-        _downloader = downloader;
+        _httpClient = httpClient;
         _processController = processController;
         _swapper = swapper;
         _deploymentService = deploymentService;
@@ -67,7 +68,13 @@ public sealed class InstallFromChannelUseCase
                 : artifact.FileName);
 
         progress?.Report(new InstallProgress(InstallStrings.Downloading(brand.DisplayName, selected.Version), 0.15));
-        await _downloader.DownloadAndVerifyAsync(brand, artifact, stagedZipPath, progress, cancellationToken).ConfigureAwait(false);
+        await VerifiedArtifactDownloader.DownloadAsync(
+            _httpClient,
+            artifact,
+            stagedZipPath,
+            transfer => ReportTransfer(brand, transfer, progress),
+            (attempt, attempts) => progress?.Report(new InstallProgress(InstallStrings.RetryingDownload(attempt, attempts), 0.15)),
+            cancellationToken).ConfigureAwait(false);
 
         progress?.Report(new InstallProgress(InstallStrings.StoppingRunningApp, 0.80));
         _processController.StopProcessesInDirectory(command.InstallDir);
@@ -91,6 +98,19 @@ public sealed class InstallFromChannelUseCase
         _swapper.TryDeleteDirectory(stagingDir);
         progress?.Report(new InstallProgress(InstallStrings.InstallCompleted, 1.0));
         return selected.Version;
+    }
+
+    private static void ReportTransfer(BrandInstallProfile brand, ArtifactDownloadProgress transfer, IProgress<InstallProgress>? progress)
+    {
+        const double BytesPerMegabyte = 1024d * 1024d;
+        string detail = InstallStrings.DownloadDetail(
+            transfer.DownloadedBytes / BytesPerMegabyte,
+            transfer.TotalBytes / BytesPerMegabyte,
+            transfer.BytesPerSecond / BytesPerMegabyte);
+        progress?.Report(new InstallProgress(
+            InstallStrings.Downloading(brand.DisplayName, string.Empty).Trim(),
+            0.15 + (0.65 * Math.Clamp((double)transfer.DownloadedBytes / transfer.TotalBytes, 0d, 1d)),
+            detail));
     }
 
     private static ReleasePackage SelectRelease(IReadOnlyList<ReleasePackage> available, string? targetVersion)

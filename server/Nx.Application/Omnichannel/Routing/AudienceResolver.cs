@@ -32,18 +32,10 @@ public sealed class AudienceResolver : IAudienceResolver
     /// <inheritdoc />
     public async Task<Audience> ResolveAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
     {
-        ConversationRecord? conversation = await _conversations
-            .GetConversationAsync(organizationId, conversationId, ct)
+        RoutedConversation? routed = await _conversations
+            .GetRoutedConversationAsync(organizationId, conversationId, ct)
             .ConfigureAwait(false);
-        if (conversation is null)
-        {
-            return Audience.Everyone;
-        }
-
-        RoutingSettings settings = await _routing
-            .GetSettingsAsync(organizationId, conversation.ChannelAccountId, ct)
-            .ConfigureAwait(false);
-        return new Audience(settings.Visibility, conversation.AssigneeMemberIds);
+        return routed is null ? Audience.Everyone : new Audience(routed.Visibility, routed.Conversation.AssigneeMemberIds);
     }
 
     /// <inheritdoc />

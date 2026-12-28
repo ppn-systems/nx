@@ -10,7 +10,6 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
@@ -25,18 +24,15 @@ public sealed class CallerAccessGuard
 {
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IConversationStore _conversations;
-    private readonly IRoutingSettingsStore _routing;
 
     /// <summary>Initializes a new <see cref="CallerAccessGuard"/>.</summary>
-    public CallerAccessGuard(IMemberDirectoryReader memberDirectory, IConversationStore conversations, IRoutingSettingsStore routing)
+    public CallerAccessGuard(IMemberDirectoryReader memberDirectory, IConversationStore conversations)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(conversations);
-        ArgumentNullException.ThrowIfNull(routing);
 
         _memberDirectory = memberDirectory;
         _conversations = conversations;
-        _routing = routing;
     }
 
     /// <summary>Whether the caller must be restricted by the routing visibility policy: every caller without the assign permission.</summary>
@@ -70,20 +66,16 @@ public sealed class CallerAccessGuard
     public Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
         => ConversationAccess.GateAsync(_memberDirectory, context, permission, ct);
 
-    /// <summary>Whether the caller may see the conversation under the routing visibility policy.</summary>
-    public async Task<bool> CanSeeAsync(RequestContext context, ConversationRecord conversation, CancellationToken ct)
+    /// <summary>
+    /// The conversation when it exists and the caller may see it under the routing visibility policy, otherwise
+    /// <see langword="null"/>: a hidden conversation looks like a missing one.
+    /// </summary>
+    public async Task<RoutedConversation?> FindVisibleAsync(RequestContext context, Guid conversationId, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(conversation);
-
-        if (HasAssign(context))
-        {
-            return true;
-        }
-
-        RoutingSettings settings = await _routing
-            .GetSettingsAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
+        RoutedConversation? routed = await _conversations
+            .GetRoutedConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
-        return VisibilityPolicy.CanSee(settings.Visibility, false, conversation.AssigneeMemberIds, context.MemberId.Value);
+        return routed is not null && CanSee(context, routed) ? routed : null;
     }
 
     /// <summary>Whether the caller may see the conversation with the given id; a missing conversation is reported by the store call itself.</summary>
@@ -94,21 +86,13 @@ public sealed class CallerAccessGuard
             return true;
         }
 
-        ConversationRecord? conversation = await _conversations
-            .GetConversationAsync(context.OrganizationId, conversationId, ct)
+        RoutedConversation? routed = await _conversations
+            .GetRoutedConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
         // A missing conversation is reported by the store call itself.
-        return conversation is null || await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false);
+        return routed is null || CanSee(context, routed);
     }
 
-    /// <summary>Whether the first replier of an unassigned conversation claims it under the routing settings.</summary>
-    public async Task<bool> IsFirstReplierClaimEnabledAsync(RequestContext context, ConversationRecord conversation, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(conversation);
-
-        RoutingSettings settings = await _routing
-            .GetSettingsAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
-            .ConfigureAwait(false);
-        return settings.Mode == RoutingMode.SelfClaim && settings.AutoAssignFirstReplier;
-    }
+    private static bool CanSee(RequestContext context, RoutedConversation routed)
+        => VisibilityPolicy.CanSee(routed.Visibility, HasAssign(context), routed.Conversation.AssigneeMemberIds, context.MemberId.Value);
 }

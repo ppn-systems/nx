@@ -2883,6 +2883,12 @@
   <data name="DesktopNewMessageText" xml:space="preserve">
     <value>Bạn có tin nhắn mới</value>
   </data>
+  <data name="KeepsRunningTitle" xml:space="preserve">
+    <value>Nx vẫn đang chạy</value>
+  </data>
+  <data name="KeepsRunningText" xml:space="preserve">
+    <value>Bạn vẫn nhận được thông báo tin nhắn. Muốn thoát hẳn, bấm chuột phải vào biểu tượng cạnh đồng hồ</value>
+  </data>
   <data name="DesktopSampleMessageText" xml:space="preserve">
     <value>Nội dung tin nhắn hiện ở đây</value>
   </data>

@@ -157,15 +157,13 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
                 versionText = "0.0.0";
             }
 
-            string sha256 = string.Empty;
-            if (!string.IsNullOrWhiteSpace(asset.Digest)
-                && asset.Digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+            // Without a digest the download could not be verified, so the release is not offered.
+            string sha256 = asset.Digest is { } digest && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+                ? digest["sha256:".Length..].Trim()
+                : string.Empty;
+            if (!ReleaseManifestVerifier.IsValidSha256Hex(sha256))
             {
-                string candidate = asset.Digest["sha256:".Length..].Trim();
-                if (ReleaseManifestVerifier.IsValidSha256Hex(candidate))
-                {
-                    sha256 = candidate;
-                }
+                continue;
             }
 
             ReleasePackage option = new(
