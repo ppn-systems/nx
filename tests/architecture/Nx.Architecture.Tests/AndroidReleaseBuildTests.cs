@@ -22,7 +22,7 @@ public sealed partial class AndroidReleaseBuildTests
     private const string SignInScript = "scripts/android-emulator-signin.py";
 
     // A C# type test or cast that names an interface, as the bindings name Java's.
-    [GeneratedRegex(@"(\bas|\bis|\bis\s+not)\s+(\w+\.)*I[A-Z]\w+|\(\s*(\w+\.)*I[A-Z]\w+\??\s*\)\s*[\w(]")]
+    [GeneratedRegex(@"(\bas|\bis|\bis\s+not|\bcase)\s+(\w+\.)*I[A-Z]\w+|\(\s*(\w+\.)*I[A-Z]\w+\??\s*\)\s*[\w(]")]
     private static partial Regex InterfaceCast();
 
     [GeneratedRegex(@"(PublishTrimmed|RunAOTCompilation|AndroidEnableProfiledAot|TrimMode|TrimmerSingleWarn|ILLinkTreatWarningsAsErrors|_ExtraTrimmerArgs|PublishAot)\s*[=:]")]
@@ -140,15 +140,18 @@ public sealed partial class AndroidReleaseBuildTests
             .Where(path => Path.GetRelativePath(head, path).Split(Path.DirectorySeparatorChar)[0] is not ("bin" or "obj"))];
 
         Assert.NotEmpty(sources);
-        Assert.Empty(sources.SelectMany(path => File.ReadLines(path)
-            .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && InterfaceCast().IsMatch(line))
-            .Select(line => $"{Path.GetFileName(path)}: {line.Trim()} (use JavaCast<T>())")));
+        // Each file as one text without its comment lines: a type on the line after its `as` is the same cast.
+        Assert.Empty(sources.SelectMany(path => InterfaceCast()
+            .Matches(string.Join('\n', File.ReadLines(path).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))))
+            .Select(cast => $"{Path.GetFileName(path)}: {cast.Value} (use JavaCast<T>())")));
     }
 
     [Theory]
     [InlineData("return store.GetKey(KeyAlias, null) as ISecretKey;", true)]
     [InlineData("return (ISecretKey?)store.GetKey(KeyAlias, null);", true)]
     [InlineData("if (entry is not Javax.Crypto.ISecretKey key)", true)]
+    [InlineData("case ISecretKey secret:", true)]
+    [InlineData("return store.GetKey(KeyAlias, null) as\n    ISecretKey;", true)]
     [InlineData("return store.GetKey(KeyAlias, null)?.JavaCast<ISecretKey>();", false)]
     [InlineData("context.GetSystemService(Context.ConnectivityService) is not ConnectivityManager manager", false)]
     public void TheInterfaceCastScanFindsACast(string line, bool found)

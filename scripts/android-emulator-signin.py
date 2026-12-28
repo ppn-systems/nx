@@ -41,6 +41,8 @@ GROUP = "phongthu"
 MESSAGE = "xinchao646"
 
 step = 0
+# Texts that never leave the script: the password, which can land in a box that shows it.
+hidden = []
 
 
 class Stop(Exception):
@@ -78,19 +80,35 @@ def nodes():
     return found
 
 
+def masked(seen):
+    """The nodes with every hidden text masked; all that is written or printed goes through here."""
+    def clean(text):
+        for secret in hidden:
+            text = text.replace(secret, "***")
+        return text
+    return [(n[0], clean(n[1]), clean(n[2]), n[3], n[4]) for n in seen]
+
+
 def texts(seen):
-    return [n[1] or n[2] for n in seen if n[1] or n[2]]
+    return [n[1] or n[2] for n in masked(seen) if n[1] or n[2]]
 
 
 def snap(label):
-    """Keeps a screenshot and the list of what is on the screen."""
+    """Keeps the list of what is on the screen, and a screenshot unless the screen shows or may show a hidden text."""
     global step
     step += 1
     name = os.path.join(OUT, f"{step:02d}-{label}")
-    with open(name + ".png", "wb") as file:
-        file.write(adb("exec-out", "screencap", "-p", binary=True))
+    for _ in range(5):
+        seen = nodes()
+        if seen:
+            break
+        time.sleep(1)
+    # A screen that cannot be read cannot be checked, so it is not pictured either.
+    if seen and masked(seen) == seen:
+        with open(name + ".png", "wb") as file:
+            file.write(adb("exec-out", "screencap", "-p", binary=True))
     with open(name + ".txt", "w", encoding="utf-8") as file:
-        file.write("\n".join(repr(n) for n in nodes() if n[1] or n[2] or n[0] == "TextBox"))
+        file.write("\n".join(repr(n) for n in masked(seen) if n[1] or n[2] or n[0] == "TextBox"))
 
 
 def find(what, match, timeout=TIMEOUT):
@@ -177,7 +195,7 @@ def check_files(when):
     while True:
         paths = files()
         names = [os.path.basename(path) for path in paths]
-        missing = [name for name in ("sessions.bin", "db.key") if name not in names]
+        missing = [name for name in ("sessions.bin", "db.key", "workspace.db") if name not in names]
         lost = [name for name in names if "lost-key" in name]
         if not missing and not lost:
             return
@@ -279,6 +297,11 @@ def on_screen(text):
     return lambda n: n[0] != "TextBox" and (text in n[1] or text in n[2])
 
 
+def taken_by_the_host(n):
+    """The delivery mark of an accepted message; a waiting or failed one reads otherwise."""
+    return n[1] in ("Đã gửi", "Đã xem")
+
+
 def open_group():
     composer = box("@, Tin nhắn")
     first = find("the group", lambda n: composer(n) or on_screen(GROUP)(n))
@@ -299,6 +322,7 @@ def send_message():
     tap("Gửi tin nhắn")
     hide_keyboard()
     find("the sent message", on_screen(MESSAGE))
+    find("the sign that the Host took the message", taken_by_the_host)
     snap("sent")
 
 
@@ -308,6 +332,7 @@ def expect_conversation():
     open_group()
     find("the group's name", on_screen(GROUP))
     find("the message", on_screen(MESSAGE))
+    find("the sign that the Host took the message", taken_by_the_host)
     snap("restarted-conversation")
 
 
@@ -333,6 +358,7 @@ class Server:
 
     def __init__(self):
         self.password = "Aa1" + secrets.token_hex(12)
+        hidden.append(self.password)
         self.database_password = secrets.token_hex(16)
         self.host = None
 
