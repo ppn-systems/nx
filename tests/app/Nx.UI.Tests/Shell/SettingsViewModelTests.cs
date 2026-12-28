@@ -259,9 +259,74 @@ public sealed class SettingsViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData(true, null, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, null, false)]
+    [InlineData(false, true, true)]
+    public async Task StartingWithTheSystem_FollowsThePlatform_UntilTheMemberChooses(bool onByDefault, bool? chosen, bool registered)
+    {
+        InMemoryStartupRegistrationService startup = new() { IsOnByDefault = onByDefault };
+        InMemoryUserPreferencesStore store = new();
+        await store.SaveAsync(new UserPreferences { StartsWithSystem = chosen }).ConfigureAwait(true);
+        FakeTimeProvider time = new();
+        SettingsViewModel settings = new(
+            new LocalizationService(),
+            store,
+            new SimulatedStorageUsageService(time),
+            time,
+            static () => Task.CompletedTask,
+            startup);
+
+        await settings.LoadAsync().ConfigureAwait(true);
+
+        Assert.Equal(registered, settings.StartOnSystemStartup);
+        Assert.Equal(registered, startup.IsRegistered);
+    }
+
+    // Windows alone has a registry; there the service writes the user's own Run key, which no test may touch.
+    [Fact]
+    public void WindowsRunEntry_StartsInTheTray_AndReplacesTheFileOfAnEarlierBuild()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string keyPath = $"Software\\NxTests\\{Guid.NewGuid():N}";
+        string earlierFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.cmd");
+        File.WriteAllText(earlierFile, "start");
+        Nx.Shell.Platform.WindowsRunEntry entry = new(keyPath, earlierFile);
+        try
+        {
+            Assert.True(entry.Exists());
+
+            entry.Write("C:\\Người dùng\\Nx.exe");
+
+            Assert.False(File.Exists(earlierFile));
+            Assert.True(entry.Exists());
+            using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(keyPath)!)
+            {
+                Assert.Equal("\"C:\\Người dùng\\Nx.exe\" --tray", key.GetValue(Path.GetFileNameWithoutExtension(earlierFile)));
+            }
+
+            entry.Remove();
+            Assert.False(entry.Exists());
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+        }
+    }
+
     [Fact]
     public async Task DesktopStartupRegistrationService_CreatesAndDeletesStartupEntry()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         string tempDir = Path.Combine(Path.GetTempPath(), $"nx-startup-{Guid.NewGuid():N}");
         try
         {
