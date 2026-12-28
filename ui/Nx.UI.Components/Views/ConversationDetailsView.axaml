@@ -53,25 +53,53 @@
         <ScrollViewer Grid.Row="1" IsVisible="{Binding Room.HasSelectedRoom}">
             <Grid>
                 <!-- 1. Overview Sub-Pane -->
-                <details:OverviewPaneView IsVisible="{Binding Room.DetailsDrawer.IsOverview}" />
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsOverview}">
+                    <DataTemplate>
+                        <details:OverviewPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 2. Members Sub-Pane -->
-                <details:MembersPaneView IsVisible="{Binding Room.DetailsDrawer.IsMembers}" />
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMembers}">
+                    <DataTemplate>
+                        <details:MembersPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 3. Manage Group Sub-Pane -->
-                <details:ManageGroupPaneView IsVisible="{Binding Room.DetailsDrawer.IsManageGroup}" />
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsManageGroup}">
+                    <DataTemplate>
+                        <details:ManageGroupPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 4. Board Sub-Pane -->
-                <details:BoardPaneView IsVisible="{Binding Room.DetailsDrawer.IsBoard}" />
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsBoard}">
+                    <DataTemplate>
+                        <details:BoardPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 5. Media storage pane: Photos/Videos, Files and Links tabs -->
-                <details:MediaStoragePaneView IsVisible="{Binding Room.DetailsDrawer.IsMediaStorage}" />
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMediaStorage}">
+                    <DataTemplate>
+                        <details:MediaStoragePaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 8. Mutual Groups Sub-Pane -->
-                <details:MutualGroupsPaneView IsVisible="{Binding Room.DetailsDrawer.IsMutualGroups}" />
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMutualGroups}">
+                    <DataTemplate>
+                        <details:MutualGroupsPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 9. Search in Chat Sub-Pane -->
-                <details:SearchInChatPaneView IsVisible="{Binding Room.DetailsDrawer.IsSearchInChat}" />
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsSearchInChat}">
+                    <DataTemplate>
+                        <details:SearchInChatPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
             </Grid>
         </ScrollViewer>
     </Grid>

@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Onboarding;assembly=Nx.UI.ViewModels"
@@ -374,95 +375,98 @@
         </ScrollViewer>
 
         <!-- First-Time Server Confirmation Modal -->
-        <Border IsVisible="{Binding IsTofuPromptOpen}"
-                Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding RejectTofuCommand}">
-            <Border Background="{DynamicResource Nx.SurfaceRaised}"
-                    BorderBrush="{DynamicResource Nx.BorderStrong}"
-                    BorderThickness="1"
-                    CornerRadius="{DynamicResource Nx.RadiusDialog}"
-                    Padding="22"
-                    MaxWidth="460"
-                    Margin="16"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Center"
-                    BoxShadow="{DynamicResource Nx.ShadowFloat}">
-                <StackPanel Spacing="14">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <PathIcon Data="{DynamicResource Nx.Icon.ShieldCheck}"
-                                  Width="20"
-                                  Height="20"
-                                  VerticalAlignment="Center"
-                                  Foreground="{DynamicResource Nx.Accent}" />
-                        <TextBlock Text="{Binding L.TofuModalTitle}"
-                                   FontSize="16"
-                                   FontWeight="Bold"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Nx.TextPrimary}" />
-                    </StackPanel>
-
-                    <TextBlock Text="{Binding TofuModalDescription}"
-                               FontSize="13"
-                               TextWrapping="Wrap"
-                               LineHeight="20"
-                               Foreground="{DynamicResource Nx.TextSecondary}" />
-
-                    <Border Background="{DynamicResource Nx.Surface}"
-                            BorderBrush="{DynamicResource Nx.Border}"
-                            BorderThickness="1"
-                            CornerRadius="{DynamicResource Nx.Radius}"
-                            Padding="14">
-                        <StackPanel Spacing="10">
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="{Binding L.TofuEndpointLabel}"
-                                           FontSize="10.5"
-                                           FontWeight="Bold"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
-                                <TextBlock Text="{Binding TofuPromptDisplayHost}"
-                                           FontSize="13.5"
-                                           FontWeight="SemiBold"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Nx.TextPrimary}" />
-                            </StackPanel>
-
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="{Binding L.TofuPublicKeyLabel}"
-                                           FontSize="10.5"
-                                           FontWeight="Bold"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
-                                <TextBlock Text="{Binding TofuPromptVerificationCode}"
-                                           FontSize="12.5"
-                                           FontWeight="SemiBold"
-                                           FontFamily="Consolas, monospace"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Nx.Accent}" />
-                            </StackPanel>
+        <controls:KeptPart IsShown="{Binding IsTofuPromptOpen}">
+            <DataTemplate x:DataType="vm:ChooseServerViewModel">
+            <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding RejectTofuCommand}">
+                <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource Nx.RadiusDialog}"
+                        Padding="22"
+                        MaxWidth="460"
+                        Margin="16"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Center"
+                        BoxShadow="{DynamicResource Nx.ShadowFloat}">
+                    <StackPanel Spacing="14">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{DynamicResource Nx.Icon.ShieldCheck}"
+                                      Width="20"
+                                      Height="20"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource Nx.Accent}" />
+                            <TextBlock Text="{Binding L.TofuModalTitle}"
+                                       FontSize="16"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
-                    </Border>
 
-                    <TextBlock Text="{Binding L.TofuRiskQuestion}"
-                               FontSize="12.5"
-                               TextWrapping="Wrap"
-                               LineHeight="19"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock Text="{Binding TofuModalDescription}"
+                                   FontSize="13"
+                                   TextWrapping="Wrap"
+                                   LineHeight="20"
+                                   Foreground="{DynamicResource Nx.TextSecondary}" />
 
-                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                        <Button Command="{Binding RejectTofuCommand}"
-                                Content="{Binding L.TofuRejectButton}"
-                                Padding="16,9"
-                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                                Background="{DynamicResource Nx.SurfacePill}"
-                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Classes="primary" Command="{Binding AcceptTofuCommand}"
-                                IsEnabled="{Binding !IsBusy}"
-                                Content="{Binding L.TofuTrustAndPinButton}"
-                                Padding="18,9"
-                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                                FontWeight="SemiBold"
-                                Background="{DynamicResource Nx.PrimaryButtonBg}"
-                                Foreground="{DynamicResource Nx.TextOnAccent}" />
+                        <Border Background="{DynamicResource Nx.Surface}"
+                                BorderBrush="{DynamicResource Nx.Border}"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource Nx.Radius}"
+                                Padding="14">
+                            <StackPanel Spacing="10">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding L.TofuEndpointLabel}"
+                                               FontSize="10.5"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Text="{Binding TofuPromptDisplayHost}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding L.TofuPublicKeyLabel}"
+                                               FontSize="10.5"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Text="{Binding TofuPromptVerificationCode}"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               FontFamily="Consolas, monospace"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.Accent}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{Binding L.TofuRiskQuestion}"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   LineHeight="19"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                            <Button Command="{Binding RejectTofuCommand}"
+                                    Content="{Binding L.TofuRejectButton}"
+                                    Padding="16,9"
+                                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                    Background="{DynamicResource Nx.SurfacePill}"
+                                    Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <Button Classes="primary" Command="{Binding AcceptTofuCommand}"
+                                    IsEnabled="{Binding !IsBusy}"
+                                    Content="{Binding L.TofuTrustAndPinButton}"
+                                    Padding="18,9"
+                                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                    FontWeight="SemiBold"
+                                    Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                    Foreground="{DynamicResource Nx.TextOnAccent}" />
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
+                </Border>
             </Border>
-        </Border>
+            </DataTemplate>
+        </controls:KeptPart>
     </Grid>
 </UserControl>

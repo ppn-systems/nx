@@ -30,6 +30,10 @@ public static class DialogBehavior
     public static readonly AttachedProperty<ICommand?> CloseProperty =
         AvaloniaProperty.RegisterAttached<Control, ICommand?>("Close", typeof(DialogBehavior));
 
+    /// <summary>Whether a tap on the root itself, beside what the dialog shows, runs <see cref="CloseProperty"/>.</summary>
+    public static readonly AttachedProperty<bool> CloseOnTapBesideProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("CloseOnTapBeside", typeof(DialogBehavior));
+
     /// <summary>
     /// What Enter in a single-line input runs. Set on the dialog's root, or on the part of it that holds the inputs
     /// whose text is part of what is confirmed: never above an input that searches, filters or picks. Never set for a
@@ -49,13 +53,23 @@ public static class DialogBehavior
         AvaloniaProperty.RegisterAttached<TopLevel, Layers?>("Layers", typeof(DialogBehavior));
 
     static DialogBehavior()
-        => IsDialogProperty.Changed.AddClassHandler<Control>(static (root, e) =>
+    {
+        _ = IsDialogProperty.Changed.AddClassHandler<Control>(static (root, e) =>
         {
             if (e.NewValue is true && root.GetValue(s_dialogProperty) is null)
             {
                 _ = root.SetValue(s_dialogProperty, new Dialog(root));
             }
         });
+        _ = CloseOnTapBesideProperty.Changed.AddClassHandler<Control>(static (root, e) =>
+        {
+            root.PointerPressed -= OnPressedBeside;
+            if (e.NewValue is true)
+            {
+                root.PointerPressed += OnPressedBeside;
+            }
+        });
+    }
 
     /// <summary>
     /// Whether a dialog that opens focuses itself and not its first text input, so that no on-screen keyboard jumps up.
@@ -67,6 +81,9 @@ public static class DialogBehavior
 
     /// <summary>Sets <see cref="IsDialogProperty"/>.</summary>
     public static void SetIsDialog(Control element, bool value) => Required(element).SetValue(IsDialogProperty, value);
+
+    /// <summary>Sets <see cref="CloseOnTapBesideProperty"/>.</summary>
+    public static void SetCloseOnTapBeside(Control element, bool value) => Required(element).SetValue(CloseOnTapBesideProperty, value);
 
     /// <summary>Sets <see cref="CloseProperty"/>.</summary>
     public static void SetClose(Control element, ICommand? value) => Required(element).SetValue(CloseProperty, value);
@@ -100,6 +117,15 @@ public static class DialogBehavior
     {
         ArgumentNullException.ThrowIfNull(element);
         return element;
+    }
+
+    // Only the root itself: a press on anything the dialog shows comes from that, not from the root.
+    private static void OnPressedBeside(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control root && ReferenceEquals(e.Source, root))
+        {
+            root.GetValue(CloseProperty)?.Execute(null);
+        }
     }
 
     // A drop-down or a flyout is drawn outside its dialog, so the way up goes through the popup's owner.

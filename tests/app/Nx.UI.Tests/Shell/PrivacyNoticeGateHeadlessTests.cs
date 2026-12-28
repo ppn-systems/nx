@@ -12,6 +12,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Avalonia.Controls;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Identity.Sessions;
@@ -78,6 +79,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };
+                    _ = HeadlessWindows.Track(new Window { Content = view });
                     await SignInAsync(shell).ConfigureAwait(true);
 
                     Assert.Null(shell.ActiveWorkspace);

@@ -80,6 +80,7 @@ public sealed partial class AppShellView : UserControl
         }
 
         _shell.SetCompactLayout(this.Bounds.Width < CompactBreakpointWidth);
+        Workspace.OnShellMeasured();
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)

@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
@@ -21,14 +20,6 @@ public sealed partial class RoomDisappearingModalView : UserControl
         if (sender is Control { DataContext: DisappearingOptionViewModel option } && this.DataContext is RoomDisappearingViewModel vm)
         {
             vm.SelectCommand.Execute(option.Seconds);
-        }
-    }
-
-    private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (ReferenceEquals(e.Source, sender) && this.DataContext is RoomDisappearingViewModel vm)
-        {
-            vm.CloseCommand.Execute(null);
         }
     }
 }

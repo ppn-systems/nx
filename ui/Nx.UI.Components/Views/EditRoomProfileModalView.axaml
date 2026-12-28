@@ -7,7 +7,7 @@
              x:Class="Nx.UI.Components.Views.EditRoomProfileModalView"
              x:DataType="rooms:EditRoomProfileModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" behaviors:DialogBehavior.Confirm="{Binding SaveCommand}"
-            PointerPressed="OnBackdropPointerPressed">
+            behaviors:DialogBehavior.CloseOnTapBeside="True">
         <Border MaxWidth="400"
                 Margin="16"
                 HorizontalAlignment="Stretch"
