@@ -107,7 +107,7 @@ public sealed class KeystoreFaultSignInTests : IDisposable
         _keystore.Silent = false;
         _keystore.GetKeyFails = null;
         _keystore.DecryptFails = null;
-        await this.AssertRestoresAsync(scope).ConfigureAwait(true);
+        await this.AssertRestoresAsync(scope, expectOldDraft: true).ConfigureAwait(true);
         Assert.Equal(1, _keystore.Generated);
     }
 
@@ -168,6 +168,12 @@ public sealed class KeystoreFaultSignInTests : IDisposable
         Assert.Same(entry, _keystore.Entry);
         Assert.Equal(0, _keystore.Deleted);
         Assert.Equal(1, _keystore.Generated);
+
+        // A later start with a working Keystore finds the stored session and its data again.
+        _keystore.GetKeyFails = null;
+        _keystore.DecryptFails = null;
+        _keystore.EncryptFails = null;
+        await this.AssertRestoresAsync(scope, expectOldDraft: true).ConfigureAwait(true);
     }
 
     private void Fail(string fault)
@@ -250,14 +256,18 @@ public sealed class KeystoreFaultSignInTests : IDisposable
         return scope;
     }
 
-    private async Task AssertRestoresAsync(string scope)
+    private async Task AssertRestoresAsync(string scope, bool expectOldDraft = false)
     {
         IWorkspaceSession? session = (await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true)).Session;
         Assert.NotNull(session);
         await using (session.ConfigureAwait(true))
         {
             await LocalDataKey.OpenAsync(session).ConfigureAwait(true);
-            _ = await session.LoadDraftsAsync().ConfigureAwait(true);
+            IReadOnlyDictionary<Guid, RoomDraftState> drafts = await session.LoadDraftsAsync().ConfigureAwait(true);
+            if (expectOldDraft)
+            {
+                Assert.Equal("cũ", drafts[s_room].Text);
+            }
         }
     }
 

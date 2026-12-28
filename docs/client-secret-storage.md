@@ -81,7 +81,8 @@ of each database key) rewrites the data under the OS key; the old file key stays
 ## If the OS secret is lost
 
 Losing the wrap key (Keychain item deleted, keyring reset, backup restored on another device, Keystore key invalidated) makes the protected data **unreadable**.
-"Lost" means that the store answers that it holds no key, or that the platform says the key is invalidated. The client then:
+"Lost" means that the store answers that it holds no key, or that the platform says the key is invalidated (on Android also corrupted). On Android a failure that
+the platform does not explain counts as lost after a few tries (see below). The client then:
 
 - at start, in a restore and in the background changes no file, and never regenerates a wrap key over existing protected data;
 - at a sign-in the member makes by hand with a password, once the server has accepted it, **sets aside** what the lost key protected (`sessions.bin`, its `.bak`, each
@@ -98,13 +99,20 @@ A single `db.key` that alone can never be read is set aside the same way at a si
 
 A locked or unreachable store (locked keyring, no session bus, Keychain interaction not allowed) is **transient**: "try again later", never "signed out", and nothing is written.
 
+**Android Keystore failures** (`KeystoreSorting`). A failure that the platform calls transient, and a provider or key problem at `Cipher.Init`, are transient. A wrong
+authentication tag means damaged data. A key or a cipher operation that fails without the platform saying whether it passes is **unclear**: transient three times in a
+running app, then treated as lost, so the account reads as signed out. Its Keystore entry stays: nothing is renamed, no new key is made over it, and a sign-in with a
+password is kept in memory only, so the member signs in again at each start while the failure lasts. The stored files are as they were, so a later start with a working
+Keystore reads them again. Before Android 12 a Keystore that does not answer looks like one without the key: with protected data present, "no key" is asked for three
+times before it counts as absent. There the sign-in by hand does set aside and makes a new key, as long as the Keystore makes one.
+
 With libsecret, a lookup returns nothing and no error when the member closes the unlock prompt. The client therefore also searches for the item without unlocking it
 and without loading its secret: only a search that succeeds and finds nothing means "no key". An item that is there, a failed search or a search that cannot run is
 transient, and `CreateKey` makes the same check before its store, so an existing item is never replaced. Checked against gnome-keyring with libsecret 0.21.4; KWallet
 has not been tried.
 
 Signing out, removing an account and every other code path never remove or rename `sessions.bin`, `db.key`, `secret-wrap.key`, the Keychain/libsecret item or the
-Keystore alias. The one exception for the alias: an invalidated Keystore key with nothing left under it is replaced.
+Keystore alias. The one exception for the alias: an invalidated or corrupted Keystore key with nothing left under it is replaced.
 
 ## Migration without a re-login
 
