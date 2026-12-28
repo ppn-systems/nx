@@ -71,6 +71,26 @@ Trên Windows (PowerShell):
 
 APK chỉ dành cho điện thoại ARM 64-bit, Android 7 trở lên. Ai xem được trang Release thì tải được file.
 
+### Kiểm tra trước khi phát hành
+
+APK được trim và biên dịch sẵn (AOT) toàn bộ, theo cấu hình Release trong `app/Nx.Android/Nx.Android.csproj`, nên điện thoại không phải biên dịch khi mở app.
+
+Trước khi ký, job **Android APK starts** dựng cùng app đó cho máy ảo x86_64 và chạy `scripts/android-emulator-check.sh`. Job này chạy riêng cho từng thương hiệu được phát hành; một thương hiệu không đạt thì không APK nào được ký. Job này không có secret nào. Nó chỉ đạt khi:
+
+- màn hình đầu được vẽ ra, có đủ tiếng Việt và tiếng Anh;
+- bấm vào ô tên máy chủ thì bàn phím mở, gõ được, và nối tới một tên không tồn tại thì báo lỗi mạng;
+- app vẫn chạy sau khi ra nền rồi quay lại;
+- log không có lỗi làm sập app, và app không ghi lỗi nào vào `faults.log`;
+- Firebase khởi động (dùng một `google-services.json` giả), và APK có thư viện SQLite.
+
+Không đạt thì không có APK; app Windows và các image vẫn phát hành. Ảnh chụp màn hình và log nằm trong artifact `android-emulator-check-<brand>` của lần chạy (giữ 3 ngày).
+
+Những phần cần máy chủ hoặc điện thoại thật nên **không** được kiểm tra: ghim khóa máy chủ, đăng nhập, gói tin Nalix, kho dữ liệu SQLite, Android Keystore, nhận thông báo đẩy. Sau khi đổi Avalonia, Nalix, SQLite hoặc Firebase, hãy thử những phần này trên một điện thoại.
+
+CI chạy cùng việc kiểm tra này khi `app/Nx.Android`, script, `ci.yml`, `packages.yml` hoặc `Directory.Packages.props` thay đổi.
+
+Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm tra mất khoảng 6 phút (cài workload dưới 1 phút, dựng khoảng 3 phút, máy ảo và kiểm tra khoảng 2 phút). Job ký APK chạy sau đó, ước chừng thêm 4–5 phút. Mỗi job bị giới hạn 40 phút.
+
 ## Tên image và tag
 
 `ghcr.io/<owner>/nx-<service>` với tag `<version>`, `sha-<12 ký tự>`; thêm `latest` chỉ cho release không phải prerelease.

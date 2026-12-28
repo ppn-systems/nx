@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Trim warnings of third-party assemblies, silenced by assembly and by code, so that every other warning (ours, and
+  any new code of theirs) still fails the publish. Given to the trimmer by Nx.Android.csproj.
+  Add an entry only with its reason: what warns, and why the app does not break.
+-->
+<linker>
+    <!-- The previewer of an IDE (Assembly.LoadFrom, reflection over the loaded type). Nothing on a phone calls it. -->
+    <assembly fullname="Avalonia.DesignerSupport">
+        <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+            <argument>ILLink</argument>
+            <argument>IL2026</argument>
+            <property name="Scope">module</property>
+        </attribute>
+        <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+            <argument>ILLink</argument>
+            <argument>IL2072</argument>
+            <property name="Scope">module</property>
+        </attribute>
+        <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+            <argument>ILLink</argument>
+            <argument>IL2075</argument>
+            <property name="Scope">module</property>
+        </attribute>
+    </assembly>
+    <!-- PacketSchema<TSelf> and PacketScope<TPacket> pass their type on to PacketBase<TSelf> without repeating its
+         "keep all members". Every packet type derives from PacketBase of itself, which does ask for all of them. The
+         desktop app ships the same assembly trimmed. -->
+    <assembly fullname="Nalix.Codec">
+        <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+            <argument>ILLink</argument>
+            <argument>IL2091</argument>
+            <property name="Scope">module</property>
+        </attribute>
+    </assembly>
+</linker>

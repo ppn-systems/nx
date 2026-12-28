@@ -76,4 +76,4 @@ The client shows only the fixed title and body the server sent; a push never car
 ## Mobile heads
 
 - `app/Nx.Android` needs the Android workload; CI builds it on Linux when client code changes. `app/Nx.iOS` needs macOS and is built only on manual dispatch. In a cloud session the Android head compiles once the workload and an Android SDK are installed; the iOS head does not: say so when you change it. Keep shared logic in `app/Nx.Shell` or `ui/`, where it is compiled and tested.
-- Nothing in CI publishes the desktop or mobile heads with trimming. Do not set `InvariantGlobalization` on any head: Vietnamese casing and collation need the culture data.
+- The Android head is released trimmed and AOT compiled, from the Release settings of `Nx.Android.csproj`, and only after it has started in an emulator (`scripts/android-emulator-check.sh`); `Packages` also publishes the desktop head with Native AOT. Nothing publishes the iOS head. Do not set `InvariantGlobalization` on any head: Vietnamese casing and collation need the culture data.
