@@ -64,7 +64,11 @@ fail() {
   echo "::error::Android emulator check: $*" >&2
   a exec-out screencap -p > "$out/failure.png" 2> /dev/null || true
   a logcat -d > "$out/logcat.txt" 2> /dev/null || true
-  grep -E "FATAL|AndroidRuntime|monodroid|Exception|$package" "$out/logcat.txt" 2> /dev/null | tail -n 60 >&2 || true
+  # Without what uiautomator itself writes on every dump, which would be all that is left.
+  local marked
+  marked="$(grep -E "FATAL|AndroidRuntime|monodroid|Exception|$package" "$out/logcat.txt" 2> /dev/null \
+    | grep -vE "AccessibilityNodeInfoDumper|uiautomator|Using default boot image|Leaving lock profiling|VM exiting|Shutting down VM|RuntimeInit" || true)"
+  tail -n 40 <<< "$marked" >&2
   [ ! -f "$out/ui.xml" ] || { echo "On the screen:" >&2; screen_texts >&2 || true; }
   echo "Screenshot and full log: $out" >&2
   exit 1
@@ -114,15 +118,23 @@ node_bounds() {
   sed -n 's/.* bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
 }
 
+# The first node of the dump that has this text in its tag. Read from a variable: a grep that leaves early in a pipe
+# cuts the one before it off, which is noise at best and under pipefail a failure.
+node_with() {
+  local nodes
+  nodes="$(grep -o '<node [^>]*>' "$out/ui.xml" || true)"
+  grep -F -m1 "$1" <<< "$nodes" || true
+}
+
 # "left top right bottom" on the screen of the first node with exactly this text. Avalonia gives the places of its own
 # nodes as seen from its view, which starts below the status bar, so the corner of the activity's content is added.
 bounds_of() {
   local node left top right bottom x=0 y=0 unused
-  node="$(grep -o '<node [^>]*>' "$out/ui.xml" | grep -F -m1 " text=\"$1\"" || true)"
+  node="$(node_with " text=\"$1\"")"
   [ -n "$node" ] || return 0
   read -r left top right bottom <<< "$(node_bounds <<< "$node")"
   if grep -qF " package=\"$package\"" <<< "$node"; then
-    read -r x y unused <<< "$(grep -o '<node [^>]*>' "$out/ui.xml" | grep -F -m1 ' resource-id="android:id/content"' | node_bounds)"
+    read -r x y unused <<< "$(node_bounds <<< "$(node_with ' resource-id="android:id/content"')")"
   fi
   echo "$((left + x)) $((top + y)) $((right + x)) $((bottom + y))"
 }
