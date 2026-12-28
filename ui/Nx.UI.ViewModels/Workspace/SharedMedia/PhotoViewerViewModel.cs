@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,10 +18,13 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 /// Presentation ViewModel for the dark Zalo-style Photo Viewer with zoom, rotation,
 /// date-grouped right filmstrip, quick-like, forward/share, copy, and download.
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "A SemaphoreSlim whose wait handle is never taken holds nothing to release.")]
 public sealed partial class PhotoViewerViewModel : ObservableObject
 {
+    private readonly SemaphoreSlim _reads = new(4);
     private readonly LocalizationService _loc;
     private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _downloadBytesAsync;
+    private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _readHeldBytesAsync;
     private readonly Func<PhotoFilmstripItemViewModel, Task<(int Count, bool LikedByMe)?>> _toggleLikeAsync;
     private readonly Action<PhotoFilmstripItemViewModel> _sharePhoto;
     private readonly Func<PhotoFilmstripItemViewModel, Task> _copyImageAsync;
@@ -30,6 +35,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     public PhotoViewerViewModel(
         LocalizationService localization,
         Func<PhotoFilmstripItemViewModel, Task<byte[]?>> downloadBytesAsync,
+        Func<PhotoFilmstripItemViewModel, Task<byte[]?>> readHeldBytesAsync,
         Func<PhotoFilmstripItemViewModel, Task<(int Count, bool LikedByMe)?>> toggleLikeAsync,
         Action<PhotoFilmstripItemViewModel> sharePhoto,
         Func<PhotoFilmstripItemViewModel, Task> copyImageAsync,
@@ -37,6 +43,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(downloadBytesAsync);
+        ArgumentNullException.ThrowIfNull(readHeldBytesAsync);
         ArgumentNullException.ThrowIfNull(toggleLikeAsync);
         ArgumentNullException.ThrowIfNull(sharePhoto);
         ArgumentNullException.ThrowIfNull(copyImageAsync);
@@ -44,6 +51,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
 
         _loc = localization;
         _downloadBytesAsync = downloadBytesAsync;
+        _readHeldBytesAsync = readHeldBytesAsync;
         _toggleLikeAsync = toggleLikeAsync;
         _sharePhoto = sharePhoto;
         _copyImageAsync = copyImageAsync;
@@ -142,6 +150,14 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         this.Notice.Clear();
         _photos.Clear();
         _photos.AddRange(photos);
+        foreach (PhotoFilmstripItemViewModel photo in photos)
+        {
+            if (photo.ObjectId != Guid.Empty)
+            {
+                photo.ReadBytes = ct => this.ReadHeldAsync(photo, ct);
+            }
+        }
+
         this.RoomTitle = roomTitle;
         this.RebuildDateGroups();
 
@@ -193,7 +209,27 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
 
         if (!target.HasImageBytes && target.ObjectId != Guid.Empty)
         {
-            _ = this.EnsurePhotoLoadedAsync(target);
+            _ = LoadAsync(target, _downloadBytesAsync);
+        }
+
+        // The neighbours are made ready from what the device has; nothing is fetched for a picture nobody asked for.
+        for (int i = Math.Max(0, foundIndex - 1); i <= Math.Min(_photos.Count - 1, foundIndex + 1); i++)
+        {
+            if (i != foundIndex && !_photos[i].HasImageBytes && _photos[i].ObjectId != Guid.Empty)
+            {
+                _ = LoadAsync(_photos[i], p => this.ReadHeldAsync(p, CancellationToken.None));
+            }
+        }
+    }
+
+    // A closed viewer keeps no picture: the next opening builds its list again.
+    partial void OnIsOpenChanged(bool value)
+    {
+        if (!value)
+        {
+            _photos.Clear();
+            this.DateGroups.ReplaceAll([]);
+            this.SelectedPhoto = null;
         }
     }
 
@@ -349,9 +385,23 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         await _saveImageAsync(photo).ConfigureAwait(true);
     }
 
-    private async Task EnsurePhotoLoadedAsync(PhotoFilmstripItemViewModel photo)
+    // The tiles and the neighbours ask together: the device is read a few at a time.
+    private async Task<byte[]?> ReadHeldAsync(PhotoFilmstripItemViewModel photo, CancellationToken ct)
     {
-        byte[]? bytes = await _downloadBytesAsync(photo).ConfigureAwait(true);
+        await _reads.WaitAsync(ct).ConfigureAwait(true);
+        try
+        {
+            return await _readHeldBytesAsync(photo).ConfigureAwait(true);
+        }
+        finally
+        {
+            _ = _reads.Release();
+        }
+    }
+
+    private static async Task LoadAsync(PhotoFilmstripItemViewModel photo, Func<PhotoFilmstripItemViewModel, Task<byte[]?>> load)
+    {
+        byte[]? bytes = await load(photo).ConfigureAwait(true);
         if (bytes is { Length: > 0 })
         {
             photo.ImageBytes = bytes;

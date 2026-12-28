@@ -47,6 +47,8 @@ public sealed partial class AppShellViewModel
             _alerts?.Clear();
         }
 
+        _pictures.SetLocked(value);
+
         this.TellWhoIsInView();
         this.GoOnRestoring();
     }

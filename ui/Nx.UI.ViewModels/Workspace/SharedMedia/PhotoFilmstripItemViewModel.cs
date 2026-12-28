@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -95,8 +97,16 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
     /// <summary>True when <see cref="ImageBytes"/> is available for display.</summary>
     public bool HasImageBytes => this.ImageBytes is { Length: > 0 };
 
-    /// <summary>True when there is a picture to draw in the tile: bytes that can be decoded.</summary>
-    public bool HasThumbnail => this.HasImageBytes && !UndecodableImages.Contains(this.ImageBytes);
+    /// <summary>Reads the picture from this device for a tile that has no <see cref="ImageBytes"/>.</summary>
+    public Func<CancellationToken, Task<byte[]?>>? ReadBytes { get; internal set; }
+
+    /// <summary>True when the tile drew a picture it read itself; its bytes are not kept.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasThumbnail))]
+    public partial bool HasReadPicture { get; set; }
+
+    /// <summary>True when there is a picture to draw in the tile: bytes that can be decoded, or one already read.</summary>
+    public bool HasThumbnail => this.HasReadPicture || (this.HasImageBytes && !UndecodableImages.Contains(this.ImageBytes));
 
     /// <summary>Called by the tile when the image bytes could not be decoded.</summary>
     [RelayCommand]

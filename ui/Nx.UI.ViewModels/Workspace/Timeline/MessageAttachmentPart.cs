@@ -18,7 +18,9 @@ public sealed record MessageAttachmentPart(
     int BadgeKind,
     string ExtensionBadgeText,
     byte[]? ImageBytes,
-    long SizeBytes)
+    long SizeBytes,
+    int ImageWidth,
+    int ImageHeight)
 {
     /// <summary>Builds the part from the attachment of a message.</summary>
     public static MessageAttachmentPart From(ChatAttachmentPreview attachment)
@@ -35,6 +37,8 @@ public sealed record MessageAttachmentPart(
             badgeKind,
             badgeText,
             attachment.ImageBytes,
-            attachment.SizeBytes);
+            attachment.SizeBytes,
+            attachment.ImageWidth,
+            attachment.ImageHeight);
     }
 }

@@ -18,7 +18,7 @@ public sealed class ByteArrayToBitmapConverter : IValueConverter
 
     /// <inheritdoc />
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => value is byte[] bytes ? BitmapDecoder.TryDecode(bytes) : null;
+        => value is byte[] bytes ? ThumbnailDecoder.TryDecodeFull(bytes) : null;
 
     /// <inheritdoc />
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

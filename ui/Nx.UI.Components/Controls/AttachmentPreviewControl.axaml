@@ -39,6 +39,8 @@
                         BorderThickness="0">
                     <controls:ThumbnailImage Bytes="{Binding AttachmentImageBytes}"
                                              ObjectId="{Binding AttachmentObjectId}"
+                                             SourceWidth="{Binding AttachmentImageWidth}"
+                                             SourceHeight="{Binding AttachmentImageHeight}"
                                              DecodeFailedCommand="{Binding ImageDecodeFailedCommand}"
                                              DecodeWidth="344"
                                              MaxHeight="220"
