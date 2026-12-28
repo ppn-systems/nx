@@ -84,8 +84,9 @@ boot_emulator() {
     || { tail -n 30 "$out/sdkmanager.log" >&2; echo "sdkmanager failed" >&2; exit 1; }
   adb="$sdk/platform-tools/adb"
   # Said to both tools: avdmanager and the emulator do not agree on where a virtual device lives on every machine.
-  export ANDROID_AVD_HOME="$out/avd"
-  mkdir -p "$ANDROID_AVD_HOME"
+  # Not in $out: the device's disks are gigabytes, and $out is kept.
+  ANDROID_AVD_HOME="$(mktemp -d)"
+  export ANDROID_AVD_HOME
   echo no | "$tools/avdmanager" create avd -n nx-check -k "$image" -d pixel_5 --force > /dev/null
   nohup "$sdk/emulator/emulator" -avd nx-check -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader_indirect > "$out/emulator.log" 2>&1 &
@@ -108,11 +109,22 @@ dump() {
 
 screen_texts() { grep -o 'text="[^"]\+"' "$out/ui.xml" | sed 's/^text=//'; }
 
-# "left top right bottom" of the first node with exactly this text.
+# "left top right bottom" in the node's line of the dump.
+node_bounds() {
+  sed -n 's/.* bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
+}
+
+# "left top right bottom" on the screen of the first node with exactly this text. Avalonia gives the places of its own
+# nodes as seen from its view, which starts below the status bar, so the corner of the activity's content is added.
 bounds_of() {
-  grep -o '<node [^>]*>' "$out/ui.xml" \
-    | grep -F -m1 " text=\"$1\"" \
-    | sed -n 's/.* bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
+  local node left top right bottom x=0 y=0 unused
+  node="$(grep -o '<node [^>]*>' "$out/ui.xml" | grep -F -m1 " text=\"$1\"" || true)"
+  [ -n "$node" ] || return 0
+  read -r left top right bottom <<< "$(node_bounds <<< "$node")"
+  if grep -qF " package=\"$package\"" <<< "$node"; then
+    read -r x y unused <<< "$(grep -o '<node [^>]*>' "$out/ui.xml" | grep -F -m1 ' resource-id="android:id/content"' | node_bounds)"
+  fi
+  echo "$((left + x)) $((top + y)) $((right + x)) $((bottom + y))"
 }
 
 tap_bounds() {
