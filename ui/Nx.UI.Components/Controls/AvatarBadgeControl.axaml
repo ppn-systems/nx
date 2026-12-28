@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Controls.AvatarBadgeControl">
     <Grid x:Name="RootGrid"
           Width="42"
@@ -21,55 +22,64 @@
             </Grid>
         </Border>
 
-        <!-- Channel identity badge (official channel logo) -->
-        <Border x:Name="ChannelBadgeHost"
-                Width="19"
-                Height="19"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Padding="1.5"
-                IsVisible="False"
-                Background="{DynamicResource Nx.SidebarBg}">
-            <Grid>
-                <Border x:Name="ChannelImageBorder"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
-                        ClipToBounds="True"
-                        IsVisible="False">
-                    <Image x:Name="ChannelLogoImage"
-                           Stretch="UniformToFill"
-                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+        <!-- Channel identity badge (official channel logo): most avatars have none, so it is not built before it is needed. -->
+        <controls:LazyPart x:Name="ChannelBadgePart"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Top">
+            <DataTemplate x:DataType="controls:AvatarBadgeControl">
+                <Border x:Name="ChannelBadgeHost"
+                        Width="{Binding $parent[controls:AvatarBadgeControl].ChannelBadgeOuterSize}"
+                        Height="{Binding $parent[controls:AvatarBadgeControl].ChannelBadgeOuterSize}"
+                        CornerRadius="{Binding $parent[controls:AvatarBadgeControl].ChannelBadgeCornerRadius}"
+                        Padding="1.5"
+                        Background="{DynamicResource Nx.SidebarBg}">
+                    <Grid>
+                        <Border x:Name="ChannelImageBorder"
+                                CornerRadius="{Binding $parent[controls:AvatarBadgeControl].ChannelBadgeCornerRadius}"
+                                ClipToBounds="True"
+                                IsVisible="{Binding $parent[controls:AvatarBadgeControl].HasChannelBadgeImage}">
+                            <Image x:Name="ChannelLogoImage"
+                                   Source="{Binding $parent[controls:AvatarBadgeControl].ChannelBadgeBitmap}"
+                                   Stretch="UniformToFill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Border>
+                        <Border x:Name="ChannelTextBorder"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                Background="{Binding $parent[controls:AvatarBadgeControl].ChannelBadgeBrush}"
+                                IsVisible="{Binding !$parent[controls:AvatarBadgeControl].HasChannelBadgeImage}">
+                            <TextBlock x:Name="ChannelBadgeLabel"
+                                       Text="{Binding $parent[controls:AvatarBadgeControl].ChannelBadgeText}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontSize="9"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource Nx.TextOnColor}" />
+                        </Border>
+                    </Grid>
                 </Border>
-                <Border x:Name="ChannelTextBorder"
-                        CornerRadius="{DynamicResource Nx.RadiusPill}"
-                        IsVisible="True">
-                    <TextBlock x:Name="ChannelBadgeLabel"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               FontSize="9"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource Nx.TextOnColor}" />
-                </Border>
-            </Grid>
-        </Border>
+            </DataTemplate>
+        </controls:LazyPart>
 
         <!-- Group Admin key badge -->
-        <Border x:Name="AdminKeyBadge"
-                Width="14"
-                Height="14"
-                CornerRadius="{DynamicResource Nx.RadiusPill}"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Bottom"
-                IsVisible="False"
-                Background="{DynamicResource Nx.GroupAdminChip}"
-                BorderBrush="{DynamicResource Nx.GroupAdminChipBorder}"
-                BorderThickness="1">
-            <PathIcon Data="{DynamicResource Nx.Icon.Key}"
-                      Width="9"
-                      Height="9"
-                      HorizontalAlignment="Center"
-                      VerticalAlignment="Center"
-                      Foreground="{DynamicResource Nx.GroupAdminKey}" />
-        </Border>
+        <controls:LazyPart x:Name="AdminKeyPart"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Bottom">
+            <DataTemplate x:DataType="controls:AvatarBadgeControl">
+                <Border x:Name="AdminKeyBadge"
+                        Width="14"
+                        Height="14"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        Background="{DynamicResource Nx.GroupAdminChip}"
+                        BorderBrush="{DynamicResource Nx.GroupAdminChipBorder}"
+                        BorderThickness="1">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Key}"
+                              Width="9"
+                              Height="9"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource Nx.GroupAdminKey}" />
+                </Border>
+            </DataTemplate>
+        </controls:LazyPart>
     </Grid>
 </UserControl>

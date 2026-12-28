@@ -25,6 +25,7 @@ public sealed partial class MessageListView : UserControl
     private SmoothWheelScrollBehavior? _smoothScroll;
     private bool _keepingPlace;
     private bool _jumping;
+    private bool _scrollToEndPending;
 
     // How close to the oldest row the reader is when the page before it is asked for.
     private const double NearTop = 300;
@@ -261,9 +262,18 @@ public sealed partial class MessageListView : UserControl
         }
     }
 
+    // One scroll for everything that arrived together: each one lays the list out and builds the rows at its end.
     private void OnScrollToBottomRequested()
-        => Dispatcher.UIThread.Post(() =>
+    {
+        if (_scrollToEndPending)
         {
+            return;
+        }
+
+        _scrollToEndPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _scrollToEndPending = false;
             _smoothScroll?.Cancel();
             int count = TimelineListBox.ItemCount;
             if (count > 0)
@@ -271,6 +281,7 @@ public sealed partial class MessageListView : UserControl
                 TimelineListBox.ScrollIntoView(count - 1);
             }
         }, DispatcherPriority.Background);
+    }
 
     private void OnScrollToEntryRequested(TimelineEntryViewModel entry)
         => Dispatcher.UIThread.Post(() =>
