@@ -42,7 +42,7 @@
         <BrandReleaseBaseUrl Condition="'$(BrandReleaseBaseUrl)' == ''">https://github.com/ppn-systems/nx/releases/download/channel-stable</BrandReleaseBaseUrl>
         <BrandReleasePublicKeySpkiBase64 Condition="'$(BrandReleasePublicKeySpkiBase64)' == ''"></BrandReleasePublicKeySpkiBase64>
         <BrandExecutableFileName Condition="'$(BrandExecutableFileName)' == ''">$(BrandAssemblyName).exe</BrandExecutableFileName>
-        <BrandSetupAssemblyName Condition="'$(BrandSetupAssemblyName)' == ''">$(BrandAssemblyName)-Setup</BrandSetupAssemblyName>
-        <BrandSetupExecutableFileName Condition="'$(BrandSetupExecutableFileName)' == ''">$(BrandSetupAssemblyName).exe</BrandSetupExecutableFileName>
+        <BrandInstallAssemblyName Condition="'$(BrandInstallAssemblyName)' == ''">$(BrandAssemblyName)-Install</BrandInstallAssemblyName>
+        <BrandInstallExecutableFileName Condition="'$(BrandInstallExecutableFileName)' == ''">$(BrandInstallAssemblyName).exe</BrandInstallExecutableFileName>
     </PropertyGroup>
 </Project>

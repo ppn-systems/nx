@@ -1,0 +1,92 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="$(var.DisplayName)"
+           Manufacturer="$(var.Manufacturer)"
+           Version="$(var.MsiVersion)"
+           UpgradeCode="$(var.UpgradeCode)"
+           Scope="perMachine"
+           InstallerVersion="500"
+           Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+                  AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="BrandIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="BrandIcon.ico" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch $(var.DisplayName)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtfPath)" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="$(var.AssemblyName)" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="BrandProgramMenuDir" Name="$(var.DisplayName)" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="ProductFeature" Title="$(var.DisplayName)" Level="1">
+      <ComponentGroupRef Id="AppPayloadFiles" />
+      <ComponentGroupRef Id="BrandShortcuts" />
+    </Feature>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+
+    <CustomAction Id="LaunchInstalledApp"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="[INSTALLFOLDER]$(var.ExeName)"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
+
+    <UI>
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchInstalledApp"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="AppPayloadFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PayloadDir)\**" />
+    </ComponentGroup>
+
+    <ComponentGroup Id="BrandShortcuts">
+      <Component Id="StartMenuShortcutComponent" Directory="BrandProgramMenuDir" Guid="*">
+        <Shortcut Id="StartMenuShortcut"
+                  Name="$(var.DisplayName)"
+                  Target="[INSTALLFOLDER]$(var.ExeName)"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="BrandIcon.ico">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(var.ApplicationId)" />
+        </Shortcut>
+        <RemoveFolder Id="RemoveBrandProgramMenuDir" On="uninstall" />
+        <RegistryValue Root="HKMU"
+                       Key="Software\PPNSystems\$(var.BrandSlug)\Msi"
+                       Name="StartMenuShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+
+      <Component Id="DesktopShortcutComponent" Directory="DesktopFolder" Guid="*">
+        <Shortcut Id="DesktopShortcut"
+                  Name="$(var.DisplayName)"
+                  Target="[INSTALLFOLDER]$(var.ExeName)"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="BrandIcon.ico" />
+        <RegistryValue Root="HKMU"
+                       Key="Software\PPNSystems\$(var.BrandSlug)\Msi"
+                       Name="DesktopShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

@@ -50,7 +50,16 @@ public sealed class AndroidAppUpdateService : IAppUpdateService
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Update check failures must surface as status snapshots without crashing the client.")]
     public async Task CheckForUpdatesAsync(bool userInitiated, CancellationToken cancellationToken)
     {
-        this.PublishSnapshot(this.Current with { Status = AppUpdateStatus.Checking, ErrorMessage = null });
+        AppUpdateSnapshot previous = this.Current;
+        if (previous.Status is AppUpdateStatus.Checking or AppUpdateStatus.Downloading)
+        {
+            return;
+        }
+
+        if (userInitiated || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed)
+        {
+            this.PublishSnapshot(previous with { Status = AppUpdateStatus.Checking, ErrorMessage = null });
+        }
 
         try
         {
@@ -59,11 +68,15 @@ public sealed class AndroidAppUpdateService : IAppUpdateService
                 .ConfigureAwait(false);
             if (manifest is null)
             {
-                this.PublishSnapshot(this.Current with
+                if (userInitiated || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed)
                 {
-                    Status = userInitiated ? AppUpdateStatus.Failed : AppUpdateStatus.Idle,
-                    ErrorMessage = userInitiated ? error : null,
-                });
+                    this.PublishSnapshot(previous with
+                    {
+                        Status = userInitiated ? AppUpdateStatus.Failed : AppUpdateStatus.Idle,
+                        ErrorMessage = userInitiated ? error : null,
+                    });
+                }
+
                 return;
             }
 
@@ -118,11 +131,14 @@ public sealed class AndroidAppUpdateService : IAppUpdateService
         }
         catch (Exception ex)
         {
-            this.PublishSnapshot(this.Current with
+            if (userInitiated || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed)
             {
-                Status = userInitiated ? AppUpdateStatus.Failed : AppUpdateStatus.Idle,
-                ErrorMessage = userInitiated ? ex.Message : null,
-            });
+                this.PublishSnapshot(previous with
+                {
+                    Status = userInitiated ? AppUpdateStatus.Failed : AppUpdateStatus.Idle,
+                    ErrorMessage = userInitiated ? ex.Message : null,
+                });
+            }
         }
     }
 

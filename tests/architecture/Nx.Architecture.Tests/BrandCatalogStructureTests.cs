@@ -22,7 +22,7 @@ public sealed class BrandCatalogStructureTests
         "Nx.UI.Components",
         "Nx.Shell",
         "Nx.Desktop",
-        "Nx.Setup",
+        "Nx.Install",
         "Nx.Android",
         "Nx.iOS",
     ];

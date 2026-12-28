@@ -35,7 +35,8 @@ internal static class ShowcaseShellFactory
         IVideoPlaybackFactory? videoPlayback = null,
         Func<TimeSpan>? sinceBoot = null,
         IPrivacyNoticeClientSource? privacyNoticeClients = null,
-        IPrivacyAckStore? privacyAckStore = null)
+        IPrivacyAckStore? privacyAckStore = null,
+        IAppUpdateService? appUpdateService = null)
     {
         AppShellViewModel shell = new(
             dispatcher,
@@ -54,7 +55,8 @@ internal static class ShowcaseShellFactory
             videoPlayback: videoPlayback,
             sinceBoot: sinceBoot,
             privacyNoticeClients: privacyNoticeClients,
-            privacyAckStore: privacyAckStore);
+            privacyAckStore: privacyAckStore,
+            appUpdateService: appUpdateService);
 
         if (startInWorkspace)
         {

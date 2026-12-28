@@ -53,7 +53,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nx.Android", "app\Nx.Androi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nx.Desktop", "app\Nx.Desktop\Nx.Desktop.csproj", "{6EA02FEF-AAF1-4C4B-AA08-1ED2878E14CD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nx.Setup", "installer\Nx.Setup\Nx.Setup.csproj", "{A4E5D2B1-7C1E-4A3B-9D8E-1F2A3B4C5D6E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nx.Install", "installer\Nx.Install\Nx.Install.csproj", "{A4E5D2B1-7C1E-4A3B-9D8E-1F2A3B4C5D6E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nx.iOS", "app\Nx.iOS\Nx.iOS.csproj", "{4E52A12E-5B38-481C-90C4-7CDE3F8C8431}"
 EndProject

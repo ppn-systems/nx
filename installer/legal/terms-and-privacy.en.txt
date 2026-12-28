@@ -1,0 +1,242 @@
+================================================================================
+SOFTWARE LICENSE, TERMS OF USE & PERSONAL DATA PRIVACY POLICY
+================================================================================
+
+Software Product : {{PRODUCT_NAME}}
+Publisher        : {{PUBLISHER_NAME}}
+Core Licensor    : PPN Systems
+Governing Legal  : Business Source License 1.1 | Vietnam Law on Personal Data
+                   Protection No. 91/2025/QH15 | Decree No. 356/2025/ND-CP
+
+By checking the acceptance box and proceeding with the installation or use of
+{{PRODUCT_NAME}}, you confirm that you are an authorized member of a licensed
+Organization and that you have read, understood, and agreed to the Terms of Use
+(Part I) and Personal Data Privacy Policy (Part II) set forth below.
+
+--------------------------------------------------------------------------------
+PART I — SOFTWARE LICENSE & TERMS OF USE
+--------------------------------------------------------------------------------
+
+ARTICLE 1. SCOPE AND DEFINITIONS
+1.1. "Software" or "Service" means the {{PRODUCT_NAME}} desktop client, mobile
+     applications, standalone installer, realtime server runtime, administration
+     portal, and channel connectors provided by {{PUBLISHER_NAME}} and PPN
+     Systems.
+1.2. "Organization" means the company, school, institution, or team that operates
+     an isolated workspace on the Service.
+1.3. "Staff" or "Member" means an individual (employee, teacher, contractor, or
+     administrator) for whom an Organization has provisioned an account.
+1.4. "Customer" means an individual who contacts an Organization via connected
+     Facebook Page Messenger or Zalo personal channels.
+1.5. "Platforms" means Meta Platforms (Facebook and Messenger) and Zalo,
+     together with their respective operators.
+1.6. "Operator" means the hosted service provider (SaaS) or, in a self-hosted
+     deployment, the deploying Organization itself.
+1.7. The Software is an enterprise workplace communication and customer support
+     system; it is not a public website or open consumer social network.
+
+ARTICLE 2. SOFTWARE LICENSE & INTELLECTUAL PROPERTY (BSL 1.1)
+2.1. The core software is copyright (c) 2026 PPN Systems and is governed by the
+     Business Source License 1.1 (BSL 1.1), with Change Date 2030-12-21
+     converting to the Apache License, Version 2.0.
+2.2. Under the BSL 1.1 Additional Use Grant, non-production use (development,
+     testing, evaluation, and internal proof-of-concept) is permitted. Any
+     production deployment or commercial, hosted, managed, or SaaS offering to
+     third parties requires a valid commercial license from PPN Systems
+     ({{LICENSE_CONTACT_EMAIL}}) or authorized partner {{PUBLISHER_NAME}}.
+2.3. Authorized Staff of a licensed Organization receive a limited, revocable,
+     non-exclusive, non-transferable right to install and use the Software
+     solely for their Organization's internal and customer-care operations.
+2.4. All trademarks, trade names, and logos remain the property of their owners.
+     Reverse engineering, bypassing tenant isolation, or circumventing security
+     or licensing controls is strictly prohibited.
+
+ARTICLE 3. MEMBER ACCOUNTS, AUTHENTICATION & SERVER KEY PINNING
+3.1. Self sign-up is disabled. Accounts are pre-provisioned solely by an
+     Organization administrator with a temporary password that must be changed
+     upon initial sign-in before accessing rooms or realtime traffic.
+3.2. On first connection to an unknown server, the client uses SSH-style Trust-
+     On-First-Use (TOFU) verification over the server's X25519 public key. You
+     are responsible for verifying the server key fingerprint with your
+     Organization administrator before pinning it. Any unexpected change of a
+     pinned server key triggers a hard mismatch block to prevent interception.
+3.3. Staff must safeguard credentials, never share active sign-in sessions, and
+     promptly revoke lost or compromised device sessions.
+
+ARTICLE 4. ACCEPTABLE USE & STRICT PROHIBITIONS
+4.1. Each Organization and Member must use {{PRODUCT_NAME}} only for lawful
+     purposes and must hold a valid legal basis, notice, and required consent
+     for all personal data entered or transmitted through the Service.
+4.2. You are strictly prohibited from:
+     a) Sending bulk, broadcast, marketing, or unsolicited messages, or running
+        automated bots or auto-replies on personal messaging channels (all Zalo
+        conversations must be handled by human agents only);
+     b) Scraping contact lists or performing automated bulk phone-number lookup
+        sweeps (phone lookups and friend requests on Zalo are strictly manual,
+        agent-initiated, and rate-limited);
+     c) Distributing malware, disrupting infrastructure, or attempting to access
+        any other Organization's tenant data.
+
+ARTICLE 5. THIRD-PARTY PLATFORMS & ZALO PERSONAL CHANNEL RISK NOTICE
+5.1. Where enabled by an Organization administrator, {{PRODUCT_NAME}} connects
+     to Facebook Page Messenger (messages only; no Facebook comments, Instagram,
+     or Zalo Official Accounts) and Zalo personal accounts.
+5.2. Messages exchanged through Meta and Zalo are subject to each Platform's own
+     terms and privacy policies. Meta and Zalo do not endorse or sponsor the
+     Software.
+5.3. ZALO PERSONAL ACCOUNT RISK NOTICE: The Zalo personal-account integration
+     is not an official Zalo product, may conflict with Zalo's terms of service,
+     and carries a risk of account restriction or permanent ban. It is disabled
+     until an Organization administrator explicitly acknowledges this risk in the
+     portal and is used entirely at the Organization's own risk.
+
+ARTICLE 6. INSTALLATION, UPDATES & LOCAL FILE MANAGEMENT
+6.1. Setup supports per-user installation into:
+     {{INSTALL_BIN_PATH}}
+     or machine-wide all-users installation (with Administrator elevation) into:
+     {{MACHINE_INSTALL_BIN_PATH}}
+     kept strictly separate from encrypted local workspace storage at:
+     {{LOCAL_DATA_PATH}}
+6.2. Official updates are verified by SHA-256 digest (and ECDSA P-256 manifest
+     signature when configured) and applied via atomic directory swap with
+     rollback safety.
+6.3. Updating or uninstalling {{PRODUCT_NAME}} removes only binaries, shortcuts,
+     and uninstall registration while preserving your encrypted local workspace
+     data in {{LOCAL_DATA_PATH}} unless you explicitly delete it.
+
+ARTICLE 7. DISCLAIMERS OF WARRANTY & LIMITATION OF LIABILITY
+7.1. To the maximum extent permitted by applicable law, the Software is provided
+     "AS IS" and "AS AVAILABLE", without implied warranties of merchantability,
+     fitness for a particular purpose, or non-infringement.
+7.2. {{PUBLISHER_NAME}} and PPN Systems are not liable for indirect, incidental,
+     special, or consequential damages, loss of profits or data, or third-party
+     Platform API changes, outages, or account bans.
+7.3. Aggregate liability is limited to the cap set in the Organization's written
+     commercial agreement (or fees paid in the preceding 12 months if none),
+     without excluding non-waivable statutory rights of data subjects.
+
+ARTICLE 8. GOVERNING LAW
+These Terms are governed by the laws of the Socialist Republic of Vietnam, and
+disputes are subject to the competent courts of Vietnam, without limiting any
+mandatory statutory right.
+
+--------------------------------------------------------------------------------
+PART II — PERSONAL DATA PROTECTION & PRIVACY POLICY
+(Vietnam Law on Personal Data Protection No. 91/2025/QH15 & Decree 356/2025/ND-CP)
+--------------------------------------------------------------------------------
+
+CLAUSE 1. DATA CONTROLLER & DATA PROCESSOR ROLES
+1.1. Each Organization is the Data Controller for all Staff and Customer
+     personal data processed within its isolated workspace. The Organization
+     determines the purposes, retention, channels, and access permissions.
+1.2. In hosted (SaaS) deployments, the Operator acts as a Data Processor on the
+     Organization's documented instructions (acting as controller solely for
+     minimal service-security logs, Organization billing/contract contacts, and
+     statutory obligations). In self-hosted deployments, the Organization is both
+     Data Controller and Operator.
+
+CLAUSE 2. CATEGORIES OF PERSONAL DATA PROCESSED
+2.1. Staff Account Data: Name, work e-mail, roles and permissions, organizational
+     units, avatar/cover image, preferences, and password (stored solely as a
+     salted PBKDF2-HMAC-SHA512 hash).
+2.2. Internal Communications: 1-1 direct messages, public/private channel
+     messages, quote replies, reactions, edits/recalls, read receipts, typing
+     indicators, @user/@all mentions, pins, drafts, room board notes/reminders,
+     Organization announcements and confirmations, named and UI-anonymous polls,
+     shared files, and file metadata.
+2.3. Omnichannel Customer Data:
+     - Facebook Page Messenger: Page-scoped sender ID, profile name/picture,
+       message text, and attachments (messages only).
+     - Zalo Personal Accounts: Zalo user ID, display name/avatar, 1-1 and
+       existing-group messages/attachments (including group name and sender
+       ID/display name), and customer-provided or manually looked-up phone
+       numbers (masked by default in list views).
+2.4. Channel Credentials: Facebook Page access tokens and Zalo session material
+     are stored encrypted and never returned to client applications.
+2.5. Device, Session, Audit & Customer-Care Metrics: Device names, hashed
+     rotating session tokens, push tokens (Google FCM, Apple APNs, Microsoft
+     WNS), identifier-only security audit logs (never message text or phone
+     numbers), and internal reply/wait counters governed by the Organization.
+2.6. Free-Form Content: Because users may enter any text, the entire platform
+     runs at sensitive-data security grade.
+
+CLAUSE 3. PURPOSES OF PROCESSING & NO-SALE / NO-AI-TRAINING PLEDGE
+3.1. Personal data is processed solely to provide internal chat and the customer
+     inbox, authenticate Staff and enforce per-Organization isolation, deliver
+     content-free push wakeups, prevent fraud/security incidents, and meet
+     audit, legal-hold, and statutory compliance duties.
+3.2. STRICT COMMITMENT: We DO NOT sell personal data, DO NOT use personal data
+     for advertising or ad profiling, DO NOT share data with data brokers, and
+     DO NOT use message content or attachments to train AI/machine-learning
+     models.
+
+CLAUSE 4. TECHNICAL SECURITY, ENCRYPTION & AUDITED COMPLIANCE OVERSEE MODE
+4.1. Encryption in Transit: All application traffic is encrypted in transit
+     using Nalix X25519 + ChaCha20-Poly1305 and TLS / wss://.
+4.2. Encryption at Rest on Device: Local device storage is encrypted at rest,
+     unlocked only with a server-issued key share for an active signed-in
+     session, and automatically locked/closed after 15 minutes without a
+     server connection.
+4.3. Push & Log Privacy: Push notification payloads (FCM, APNs, WNS), server
+     logs, and audit detail payloads NEVER contain message text, file names,
+     sender names, or phone numbers.
+4.4. Private File Storage: Attachments reside in private S3-compatible object
+     storage under server-generated random keys and are accessed only via
+     short-lived ACL-checked presigned URLs.
+4.5. No Client-Only End-to-End Encryption (E2EE): The Service does not use
+     client-only E2EE so that servers can deliver, search, sync across devices,
+     and route customer conversations. SaaS operator personnel may not access
+     Organization content except for Organization-approved audited support or
+     legal compulsion. Within an Organization, administrators cannot read
+     private rooms by default; oversight requires explicit grant of
+     compliance.oversee.read, covers channels only (never 1-1 DMs), and writes
+     an immutable audit log row in the same transaction as every read.
+
+CLAUSE 5. ORGANIZATION ISOLATION, SUB-PROCESSORS & CROSS-BORDER TRANSFERS
+5.1. Data is strictly isolated per Organization (organization_id, fail-closed);
+     cross-Organization messaging and friending are disabled.
+5.2. Data is shared only as needed with the controlling Organization, configured
+     infrastructure/storage/encrypted-backup providers, push providers (device
+     tokens/IDs only), Meta/Zalo when connected, and competent authorities.
+5.3. Cross-border transfers (where infrastructure, push providers, or Meta/Zalo
+     operate outside Vietnam) are subject to cross-border transfer impact
+     assessment filings by the responsible controller under Law 91/2025/QH15
+     and Decree 356/2025/ND-CP.
+
+CLAUSE 6. RETENTION, ENCRYPTED BACKUPS & LEGAL HOLD
+6.1. Retention periods are configurable per deployment and per Organization;
+     raw inbound platform queue events are cleared shortly after processing.
+6.2. Disaster-recovery backups are encrypted, and any restore automatically
+     replays the encrypted erasure journal before client access resumes.
+6.3. An Organization Legal Hold suspends scheduled retention purges and erasure
+     while active, without blocking data export.
+
+CLAUSE 7. DATA SUBJECT RIGHTS & EXPORT / ERASURE / ANONYMIZATION
+7.1. Under Law 91/2025/QH15 and Decree 356/2025/ND-CP, data subjects have the
+     right to be informed, consent and withdraw consent, access and export a
+     copy of personal data, rectify inaccuracies, request erasure or
+     anonymization, restrict or object to processing, seek remedies, and lodge
+     complaints with competent Vietnamese authorities.
+7.2. Requests should be sent to your Organization administrator (or to
+     {{LICENSE_CONTACT_EMAIL}} if you cannot identify or reach the Organization
+     for assistance/forwarding). Identity verification is required.
+7.3. Erasure Mechanics:
+     - Staff: profile, password hash, avatar, device sessions, local key share,
+       and friendships are erased; authored messages remain anonymized under a
+       deleted-user placeholder.
+     - Customer contacts: contact record, Facebook/Zalo IDs, and inbound customer
+       messages are scrubbed while Organization replies and internal notes stay.
+     - Zalo group-only senders: provider ID is replaced by a random token and
+       stored display name is removed. Completed erasure cannot be undone.
+
+CLAUSE 8. CHILDREN'S DATA, BREACH NOTIFICATION & CONTACT
+8.1. The Service is not directed to children; Organizations must not collect
+     children's data without guardian consent required under Vietnamese law.
+8.2. Upon becoming aware of a personal data breach, the Operator notifies the
+     affected Organization promptly so statutory notifications can be made.
+8.3. Licensing & Privacy Assistance Contact:
+     Publisher          : {{PUBLISHER_NAME}}
+     Core Licensor      : PPN Systems
+     Contact E-mail     : {{LICENSE_CONTACT_EMAIL}}
+
+================================================================================

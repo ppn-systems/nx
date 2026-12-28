@@ -55,6 +55,7 @@ public sealed partial class AppShellViewModel
     {
         if (e.PropertyName == nameof(SettingsViewModel.IsOpen))
         {
+            this.OnPropertyChanged(nameof(this.IsUpdateBannerVisible));
             this.TellWhoIsInView();
         }
     }

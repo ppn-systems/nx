@@ -16,7 +16,7 @@ public sealed partial class NamingTests
     // Gate regex: matches the three-letter abbreviation as a word, a camel/snake segment or a prefix, but not real words such as "organization" or "forget".
     private static readonly Regex s_abbreviation = Abbreviation();
 
-    private static readonly string[] s_skippedDirectories = [".git", "bin", "obj", "node_modules", "artifacts", "TestResults"];
+    private static readonly string[] s_skippedDirectories = [".git", ".vs", "bin", "obj", "node_modules", "artifacts", "TestResults"];
 
     private static readonly string[] s_binaryExtensions = [".png", ".ico", ".dll", ".pdb", ".woff", ".woff2", ".jpg", ".jpeg", ".gif", ".zip", ".snk"];
 
@@ -49,6 +49,8 @@ public sealed partial class NamingTests
         ("wasm/Nx.Web/wwwroot/img/", "w3.org"),
         ("wasm/Nx.Web/wwwroot/brands/", "w3.org"),
         ("brands/", "w3.org"),
+        ("installer/msi/Package.wxs", "wixtoolset.org"),
+        ("tests/app/Nx.UI.Tests/Updates/InstallUseCaseTests.cs", "wixtoolset.org"),
         // Tests that must name the frozen migration file and its baseline policy names.
         ("tests/server/Nx.Application.Tests/BaselineSchemaMigrationTests.cs", "0007_org_unit_auto_groups"),
         ("tests/server/Nx.Application.Tests/BaselineSchemaMigrationTests.cs", "nx_{table}_org_isolation"),
