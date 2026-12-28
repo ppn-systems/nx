@@ -17,7 +17,37 @@ internal static partial class InstallStrings
 
     private static readonly bool s_isVi = DetectIsVietnamese();
 
+    internal static bool IsVietnamese => s_isVi;
+
     internal static bool IsVietnameseLanguage(ushort langId) => (langId & 0x03FF) == PrimaryLangVietnamese;
+
+    internal static string SelectVersionSubtitle => s_isVi
+        ? "Chọn phiên bản và phạm vi cài đặt trên thiết bị này"
+        : "Choose the release version and installation scope for this device";
+
+    internal static string VersionLabel => s_isVi ? "Phiên bản phát hành:" : "Release version:";
+
+    internal static string LoadingVersions => s_isVi ? "Đang tải danh sách phiên bản..." : "Loading available versions...";
+
+    internal static string AvailableVersionsReady(int count) => s_isVi
+        ? $"Đã tìm thấy {count} phiên bản khả dụng."
+        : $"Found {count} available release version(s).";
+
+    internal static string RefreshButton => s_isVi ? "Tải lại" : "Refresh";
+
+    internal static string ScopeLabel => s_isVi ? "Phạm vi cài đặt:" : "Installation scope:";
+
+    internal static string ScopeCurrentUser(string path) => s_isVi
+        ? $"Chỉ tài khoản hiện tại ({path})"
+        : $"Current user only ({path})";
+
+    internal static string ScopeAllUsers(string path) => s_isVi
+        ? $"Tất cả người dùng ({path})"
+        : $"All users ({path})";
+
+    internal static string InstallButton => s_isVi ? "Cài đặt" : "Install";
+
+    internal static string CancelButton => s_isVi ? "Hủy" : "Cancel";
 
     internal static string Preparing => s_isVi ? "Đang chuẩn bị..." : "Preparing...";
 

@@ -99,6 +99,82 @@ public sealed class InstallUseCaseTests
 
         string formattedMissingBrand = InstallStrings.FormatError(new BrandPackageNotFoundException("missing"), "STO");
         Assert.Contains("STO", formattedMissingBrand, StringComparison.Ordinal);
+
+        Assert.Contains("3", InstallStrings.AvailableVersionsReady(3), StringComparison.Ordinal);
+        Assert.Contains(@"C:\Users\Test\Programs\Nx", InstallStrings.ScopeCurrentUser(@"C:\Users\Test\Programs\Nx"), StringComparison.Ordinal);
+        Assert.Contains(@"C:\Program Files\Nx", InstallStrings.ScopeAllUsers(@"C:\Program Files\Nx"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReleasePackageAndInstallCommand_FormatDisplayLabelAndRoundTripElevatedArguments()
+    {
+        ReleasePackage stableRec = new(
+            "1.2.0",
+            "stable",
+            IsPrerelease: false,
+            string.Empty,
+            new ReleaseArtifactEntry { SizeBytes = 50L * 1024L * 1024L });
+        Assert.Equal("v1.2.0 (Ổn định — Khuyên dùng) • 50.0 MB", stableRec.FormatDisplayLabel(vietnamese: true, isRecommended: true));
+        Assert.Equal("v1.2.0 (Stable — Recommended) • 50.0 MB", stableRec.FormatDisplayLabel(vietnamese: false, isRecommended: true));
+
+        ReleasePackage prerelease = new(
+            "v1.3.0-beta.1",
+            "prerelease",
+            IsPrerelease: true,
+            string.Empty,
+            new ReleaseArtifactEntry { SizeBytes = 0 });
+        Assert.Equal("v1.3.0-beta.1 (Bản thử nghiệm)", prerelease.FormatDisplayLabel(vietnamese: true, isRecommended: false));
+        Assert.Equal("v1.3.0-beta.1 (Pre-release)", prerelease.FormatDisplayLabel(vietnamese: false, isRecommended: false));
+
+        InstallCommand selected = new(
+            InstallOperation.Install,
+            Silent: false,
+            InstallDir: @"C:\Program Files\Nx",
+            StagedZipPath: null,
+            WaitPid: 0,
+            TargetVersion: "0.0.6",
+            LaunchAfter: true,
+            Confirmed: true,
+            MachineScope: true);
+
+        string elevatedArgs = selected.ToElevatedInstallArguments(WindowsElevationService.QuoteArgument);
+        Assert.Contains("--install", elevatedArgs, StringComparison.Ordinal);
+        Assert.Contains("--version \"0.0.6\"", elevatedArgs, StringComparison.Ordinal);
+        Assert.Contains("--machine-scope 1", elevatedArgs, StringComparison.Ordinal);
+        Assert.Contains("--confirmed", elevatedArgs, StringComparison.Ordinal);
+
+        InstallCommand roundTripped = InstallCommand.Parse(
+            ["--install", "--version", "0.0.6", "--install-dir", @"C:\Program Files\Nx", "--machine-scope", "1", "--confirmed"],
+            @"C:\Fallback");
+        Assert.Equal("0.0.6", roundTripped.TargetVersion);
+        Assert.Equal(@"C:\Program Files\Nx", roundTripped.InstallDir);
+        Assert.True(roundTripped.MachineScope);
+        Assert.True(roundTripped.Confirmed);
+        Assert.True(roundTripped.LaunchAfter);
+    }
+
+    [Fact]
+    public async Task CachingReleaseCatalog_CachesNonEmptyResultsInvalidateAndDoesNotCacheFailures()
+    {
+        BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
+        CountingCatalog inner = new();
+        CachingReleaseCatalog catalog = new(inner);
+
+        inner.ShouldThrow = true;
+        _ = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            catalog.ListAvailableAsync(brand, CancellationToken.None)).ConfigureAwait(true);
+        Assert.Equal(1, inner.CallCount);
+
+        inner.ShouldThrow = false;
+        IReadOnlyList<ReleasePackage> first = await catalog.ListAvailableAsync(brand, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<ReleasePackage> second = await catalog.ListAvailableAsync(brand, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(2, inner.CallCount);
+        Assert.Same(first, second);
+
+        catalog.Invalidate();
+        IReadOnlyList<ReleasePackage> third = await catalog.ListAvailableAsync(brand, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(3, inner.CallCount);
+        Assert.NotSame(first, third);
     }
 
     [Fact]
@@ -240,6 +316,116 @@ public sealed class InstallUseCaseTests
         Assert.Equal(2, options.Count);
         Assert.Equal("0.0.7", options[0].Version);
         Assert.Equal("0.0.6", options[1].Version);
+    }
+
+    [Fact]
+    public async Task InstallFromChannelUseCase_InstallsSelectedOlderVersionWithSemVerSortingAndSingleCatalogFetch()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-select-ver-" + Guid.NewGuid().ToString("N"));
+        string installDir = Path.Combine(root, "Programs");
+
+        try
+        {
+            BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand() with { ReleasePublicKeySpkiBase64 = string.Empty };
+            byte[] zip006 = CreateZipBytes("marker.txt", "installed-0.0.6");
+            string sha006 = Convert.ToHexStringLower(SHA256.HashData(zip006));
+            string url006 = "https://github.com/ppn-systems/nx/releases/download/v0.0.6/Nx-0.0.6-windows-x64.zip";
+
+            byte[] zip007 = CreateZipBytes("marker.txt", "installed-0.0.7");
+            string sha007 = Convert.ToHexStringLower(SHA256.HashData(zip007));
+            string url007 = "https://github.com/ppn-systems/nx/releases/download/v0.0.7/Nx-0.0.7-windows-x64.zip";
+
+            string manifestUrl = $"{brand.ReleaseBaseUrl.TrimEnd('/')}/{brand.Slug}-latest.json";
+            Assert.True(GitHubReleasesApiCatalog.TryBuildReleasesApiUrl(brand.ReleaseBaseUrl, out string apiUrl));
+
+            string suffix = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "windows-arm64.zip" : "windows-x64.zip";
+            // Deliberately return 0.0.6 before 0.0.7 from API to prove SemVer descending sort.
+            string apiJson = JsonSerializer.Serialize(new[]
+            {
+                new GitHubReleaseItem
+                {
+                    TagName = "v0.0.6",
+                    Draft = false,
+                    Prerelease = true,
+                    HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.6",
+                    Assets =
+                    [
+                        new GitHubReleaseAsset
+                        {
+                            Name = $"{brand.AssemblyName}-0.0.6-{suffix}",
+                            BrowserDownloadUrl = url006,
+                            Size = zip006.Length,
+                            Digest = $"sha256:{sha006}",
+                        },
+                    ],
+                },
+                new GitHubReleaseItem
+                {
+                    TagName = "v0.0.7",
+                    Draft = false,
+                    Prerelease = true,
+                    HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.7",
+                    Assets =
+                    [
+                        new GitHubReleaseAsset
+                        {
+                            Name = $"{brand.AssemblyName}-0.0.7-{suffix}",
+                            BrowserDownloadUrl = url007,
+                            Size = zip007.Length,
+                            Digest = $"sha256:{sha007}",
+                        },
+                    ],
+                },
+            });
+
+            using MultiVersionHandler handler = new(manifestUrl, apiUrl, apiJson, url006, zip006, url007, zip007);
+            using HttpClient httpClient = new(handler);
+            CachingReleaseCatalog catalog = new(new FallbackReleaseCatalog(new ManifestReleaseCatalog(httpClient), new GitHubReleasesApiCatalog(httpClient)));
+
+            IReadOnlyList<ReleasePackage> available = await catalog.ListAvailableAsync(brand, CancellationToken.None).ConfigureAwait(true);
+            Assert.Equal("0.0.7", available[0].Version);
+            Assert.Equal("0.0.6", available[1].Version);
+            Assert.Equal(1, handler.ApiCallCount);
+
+            FakeProcessController processController = new();
+            FakeUninstallRegistry uninstallRegistry = new();
+            FileSystemDirectorySwapper swapper = new();
+            PackageDeploymentService deployment = new(
+                new ZipArchiveExtractor(),
+                swapper,
+                processController,
+                uninstallRegistry,
+                NoOpOsIntegration.Instance,
+                NoOpOsIntegration.Instance);
+
+            InstallFromChannelUseCase installUseCase = new(
+                catalog,
+                new ResumableArtifactDownloader(httpClient),
+                processController,
+                swapper,
+                deployment);
+
+            InstallCommand installCmd = new(
+                InstallOperation.Install,
+                Silent: true,
+                installDir,
+                StagedZipPath: null,
+                WaitPid: 0,
+                TargetVersion: "0.0.6",
+                LaunchAfter: false);
+
+            string installed = await installUseCase.ExecuteAsync(brand, installCmd, progress: null, CancellationToken.None).ConfigureAwait(true);
+            Assert.Equal("0.0.6", installed);
+            Assert.Equal(1, handler.ApiCallCount);
+            Assert.Equal("installed-0.0.6", await File.ReadAllTextAsync(Path.Combine(installDir, "marker.txt")).ConfigureAwait(true));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [Fact]
@@ -508,6 +694,27 @@ public sealed class InstallUseCaseTests
         public void Remove(string brandSlug) => this.RemoveCount++;
     }
 
+    private sealed class CountingCatalog : IReleaseCatalog
+    {
+        public int CallCount { get; private set; }
+        public bool ShouldThrow { get; set; }
+
+        public Task<IReadOnlyList<ReleasePackage>> ListAvailableAsync(BrandInstallProfile brand, CancellationToken cancellationToken)
+        {
+            this.CallCount++;
+            if (this.ShouldThrow)
+            {
+                throw new HttpRequestException("Transient network error.");
+            }
+
+            IReadOnlyList<ReleasePackage> packages =
+            [
+                new ReleasePackage("1.0.0", "stable", IsPrerelease: false, string.Empty, new ReleaseArtifactEntry()),
+            ];
+            return Task.FromResult(packages);
+        }
+    }
+
     private sealed class MultiVersionHandler(
         string manifestUrl,
         string apiUrl,
@@ -518,6 +725,10 @@ public sealed class InstallUseCaseTests
         byte[] zip007)
         : HttpMessageHandler
     {
+        private int _apiCallCount;
+
+        public int ApiCallCount => Volatile.Read(ref _apiCallCount);
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string url = request.RequestUri?.ToString() ?? string.Empty;
@@ -528,6 +739,7 @@ public sealed class InstallUseCaseTests
 
             if (string.Equals(url, apiUrl, StringComparison.OrdinalIgnoreCase))
             {
+                _ = Interlocked.Increment(ref _apiCallCount);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(apiJson, Encoding.UTF8, "application/json"),

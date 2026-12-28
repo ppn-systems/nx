@@ -191,10 +191,30 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
             }
         }
 
+        stable.Sort(ComparePackagesDescending);
+        prereleases.Sort(ComparePackagesDescending);
+
         List<ReleasePackage> ordered = new(stable.Count + prereleases.Count);
         ordered.AddRange(stable);
         ordered.AddRange(prereleases);
         return ordered;
+    }
+
+    private static int ComparePackagesDescending(ReleasePackage left, ReleasePackage right)
+    {
+        bool leftParsed = ReleaseVersion.TryParse(left.Version, out ReleaseVersion leftVersion);
+        bool rightParsed = ReleaseVersion.TryParse(right.Version, out ReleaseVersion rightVersion);
+        if (leftParsed && rightParsed)
+        {
+            return rightVersion.CompareTo(leftVersion);
+        }
+
+        if (leftParsed != rightParsed)
+        {
+            return leftParsed ? -1 : 1;
+        }
+
+        return StringComparer.OrdinalIgnoreCase.Compare(right.Version, left.Version);
     }
 
     private static GitHubReleaseAsset? FindAsset(

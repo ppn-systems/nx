@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Nx.Install.Domain;
@@ -104,5 +105,40 @@ public sealed record InstallCommand(
         }
 
         return new InstallCommand(operation, silent, installDir, stagedZipPath, waitPid, targetVersion, launchAfter, confirmed, machineScope);
+    }
+
+    /// <summary>Serializes deterministic CLI flags for UAC elevation hand-off of an interactive install.</summary>
+    public string ToElevatedInstallArguments(Func<string, string> quoteArgument)
+    {
+        ArgumentNullException.ThrowIfNull(quoteArgument);
+
+        List<string> args = ["--install"];
+        if (!string.IsNullOrWhiteSpace(this.TargetVersion))
+        {
+            args.Add($"--version {quoteArgument(this.TargetVersion)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(this.InstallDir))
+        {
+            args.Add($"--install-dir {quoteArgument(this.InstallDir)}");
+        }
+
+        if (this.MachineScope)
+        {
+            args.Add("--machine-scope 1");
+        }
+
+        if (!this.LaunchAfter)
+        {
+            args.Add("--no-launch");
+        }
+
+        if (this.Silent)
+        {
+            args.Add("--silent");
+        }
+
+        args.Add("--confirmed");
+        return string.Join(' ', args);
     }
 }

@@ -5,6 +5,7 @@ using System;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Install.Abstractions;
 using Nx.Install.Application;
 using Nx.Install.Domain;
 using Nx.Install.Infrastructure.Releases;
@@ -32,7 +33,14 @@ internal static class Program
             }
         }
 
+        bool promptVersionSelection = OperatingSystem.IsWindows()
+            && command.Operation == InstallOperation.Install
+            && !command.Silent
+            && !command.Confirmed
+            && string.IsNullOrWhiteSpace(command.TargetVersion);
+
         if (OperatingSystem.IsWindows()
+            && !promptVersionSelection
             && !WindowsElevationService.IsProcessElevated()
             && (command.MachineScope || WindowsElevationService.RequiresElevation(command.InstallDir)))
         {
@@ -44,7 +52,9 @@ internal static class Program
         bool acquired = false;
         try
         {
-            TimeSpan wait = command.Operation == InstallOperation.Install ? TimeSpan.Zero : TimeSpan.FromSeconds(10);
+            TimeSpan wait = command.Operation == InstallOperation.Install && !command.Confirmed
+                ? TimeSpan.Zero
+                : TimeSpan.FromSeconds(10);
             try
             {
                 acquired = singleInstance.WaitOne(wait);
@@ -58,14 +68,76 @@ internal static class Program
             {
                 if (OperatingSystem.IsWindows() && !command.Silent)
                 {
-                    WindowsProgressWindow.FocusExistingWindow();
+                    if (!WindowsVersionSelectorWindow.TryFocusExistingWindow())
+                    {
+                        WindowsProgressWindow.FocusExistingWindow();
+                    }
                 }
 
                 return 0;
             }
 
             using HttpClient httpClient = new() { Timeout = TimeSpan.FromMinutes(10) };
-            InstallCoordinator coordinator = ComposeCoordinator(httpClient);
+            CachingReleaseCatalog releaseCatalog = ComposeReleaseCatalog(httpClient);
+
+            if (OperatingSystem.IsWindows() && promptVersionSelection)
+            {
+                bool isElevated = WindowsElevationService.IsProcessElevated();
+                while (true)
+                {
+                    InstallSelection? selection = WindowsVersionSelectorWindow.SelectRelease(
+                        brand,
+                        releaseCatalog,
+                        command.InstallDir,
+                        command.MachineScope,
+                        isElevated,
+                        releaseCatalog.Invalidate);
+                    if (selection is null)
+                    {
+                        return 0;
+                    }
+
+                    command = command with
+                    {
+                        TargetVersion = selection.TargetVersion,
+                        InstallDir = selection.InstallDir,
+                        MachineScope = selection.MachineScope,
+                        Confirmed = true,
+                    };
+
+                    if (!isElevated && (command.MachineScope || WindowsElevationService.RequiresElevation(command.InstallDir)))
+                    {
+                        singleInstance.ReleaseMutex();
+                        acquired = false;
+
+                        string elevatedArgs = command.ToElevatedInstallArguments(WindowsElevationService.QuoteArgument);
+                        if (WindowsElevationService.TryStartElevated(elevatedArgs, out bool cancelledByUser))
+                        {
+                            return 0;
+                        }
+
+                        if (!cancelledByUser)
+                        {
+                            return 1;
+                        }
+
+                        try
+                        {
+                            acquired = singleInstance.WaitOne(TimeSpan.FromSeconds(2));
+                        }
+                        catch (AbandonedMutexException)
+                        {
+                            acquired = true;
+                        }
+
+                        continue;
+                    }
+
+                    break;
+                }
+            }
+
+            InstallCoordinator coordinator = ComposeCoordinator(httpClient, releaseCatalog);
 
             if (command.Silent || !OperatingSystem.IsWindows())
             {
@@ -83,11 +155,16 @@ internal static class Program
         }
     }
 
-    private static InstallCoordinator ComposeCoordinator(HttpClient httpClient)
+    private static CachingReleaseCatalog ComposeReleaseCatalog(HttpClient httpClient)
     {
-        FallbackReleaseCatalog releaseCatalog = new(
-            new ManifestReleaseCatalog(httpClient),
-            new GitHubReleasesApiCatalog(httpClient));
+        return new CachingReleaseCatalog(
+            new FallbackReleaseCatalog(
+                new ManifestReleaseCatalog(httpClient),
+                new GitHubReleasesApiCatalog(httpClient)));
+    }
+
+    private static InstallCoordinator ComposeCoordinator(HttpClient httpClient, IReleaseCatalog releaseCatalog)
+    {
         ResumableArtifactDownloader downloader = new(httpClient);
         ZipArchiveExtractor extractor = new();
         FileSystemDirectorySwapper swapper = new();
