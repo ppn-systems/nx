@@ -348,7 +348,9 @@ public sealed class ServerKeyChangedHeadlessTests
         {
             await _vault.WriteAsync(_entry).ConfigureAwait(true);
             _window.Show();
-            _session.ConnectionStateChanged += state => Dispatcher.UIThread.Post(() => this.States.Add(state));
+            // Taken here, on the UI thread: the state can change on a pool thread.
+            Dispatcher ui = Dispatcher.UIThread;
+            _session.ConnectionStateChanged += state => ui.Post(() => this.States.Add(state));
 
             // In the order of the gateway: the session resumes, then the shell shows it.
             _lifecycle.Resume(_entry);

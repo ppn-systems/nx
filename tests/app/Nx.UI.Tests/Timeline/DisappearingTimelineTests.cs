@@ -527,7 +527,7 @@ public sealed class DisappearingTimelineTests
             scene.Vm.MessageComposer.ComposerText = "đang gõ";
             scene.Vm.MessageComposer.ComposerCaretIndex = 4;
             (Guid id, double top) = FirstInView(list, scroll);
-            scene.Dispatcher.OnUiThread = true;
+            scene.Dispatcher.Ui = Avalonia.Threading.Dispatcher.UIThread;
 
             await scene.AdvanceUntilAsync(61, () => scene.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count() == 52).ConfigureAwait(true);
             host.Pump();
@@ -642,7 +642,7 @@ public sealed class DisappearingTimelineTests
         }
 
         // Set where a view is bound: what a timer posts then runs on the headless thread.
-        public bool OnUiThread { get; set; }
+        public Avalonia.Threading.Dispatcher? Ui { get; set; }
 
         public void Post(Action action)
         {
@@ -656,9 +656,9 @@ public sealed class DisappearingTimelineTests
                 this.Posts.Increment();
             }
 
-            if (this.OnUiThread && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+            if (this.Ui is { } ui && !ui.CheckAccess())
             {
-                Avalonia.Threading.Dispatcher.UIThread.Post(Run);
+                ui.Post(Run);
             }
             else if (_thread is not null)
             {

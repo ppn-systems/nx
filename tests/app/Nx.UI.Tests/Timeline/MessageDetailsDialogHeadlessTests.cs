@@ -66,10 +66,10 @@ public sealed class MessageDetailsDialogHeadlessTests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Disposed on the headless session that owns the views.")]
     private static async Task RunAsync(Action<WorkspaceViewModel, Window, MessageDetailsDialogView> body)
     {
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")).ConfigureAwait(true);
         _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
+                WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")).ConfigureAwait(true);
                 await using (vm.ConfigureAwait(true))
                 {
                     MessageDetailsDialogView dialog = new() { DataContext = vm };

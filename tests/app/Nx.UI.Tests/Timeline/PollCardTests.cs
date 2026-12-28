@@ -89,10 +89,9 @@ public sealed class PollCardTests
     public async Task ATapOnAnOption_SendsTheVote_AndTheCardShowsTheQuestionAndCounts(bool mine)
     {
         IWorkspaceSession session = Session();
-        WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll(), mine)).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(() => OpenAsync(session, Asking(Poll(), mine)), host =>
         {
+            WorkspaceViewModel vm = host.Workspace;
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
             PollCardView card = host.View.GetVisualDescendants().OfType<PollCardView>().Single(static c => c.IsEffectivelyVisible);
@@ -304,10 +303,9 @@ public sealed class PollCardTests
                 sent = call.ArgAt<NewPoll>(2);
                 return Task.FromResult(OpStatus.Ok);
             });
-        WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, async host =>
+        await ConversationViewHost.RunAsync(() => OpenAsync(session, Asking(Poll())), async host =>
         {
+            WorkspaceViewModel vm = host.Workspace;
             CreatePollDialogView dialog = new() { DataContext = vm };
             host.Window.Content = dialog;
             vm.MessageComposer.PollModal.Open();

@@ -8,14 +8,17 @@ using Nx.UI.Core.Abstractions;
 namespace Nx.Shell.Platform;
 
 /// <summary>
-/// <see cref="IUIDispatcher"/> implementation backed by Avalonia's <see cref="Dispatcher.UIThread"/>.
+/// <see cref="IUIDispatcher"/> implementation backed by Avalonia's <see cref="Dispatcher.UIThread"/>. Make it on the UI
+/// thread: the dispatcher is taken once, so that a post from a pool thread never reads the static property.
 /// </summary>
 public sealed class UIDispatcher : IUIDispatcher
 {
+    private readonly Dispatcher _ui = Dispatcher.UIThread;
+
     /// <inheritdoc />
     public void Post(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        Dispatcher.UIThread.Post(action);
+        _ui.Post(action);
     }
 }
