@@ -12,6 +12,7 @@ using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Labels.S2C;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.S2C;
+using Nx.Contracts.Chat.Polls.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.S2C;
 using Nx.Domain.Identifiers;
@@ -203,6 +204,47 @@ public sealed class ChatRealtimeNotifierTests
         Assert.Equal([ConversationLabelsChangedEvent.StaticOpCode], second.OpCodes);
         Assert.Empty(foreign.Received);
         Assert.Empty(_kit.Broadcaster.Multicasts);
+    }
+
+    [Fact]
+    public async Task PublishRoomHistoryHidden_SaysSoToTheMembersOtherConnectionsOnly()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId member = RealtimeIds.NewMember();
+        RoomId room = RoomId.NewVersion7();
+        TestConnection first = _kit.Connect(organization, member);
+        TestConnection second = _kit.Connect(organization, member);
+        TestConnection foreign = _kit.Connect(RealtimeIds.NewOrganization(), member);
+        await using ChatRealtimeNotifier notifier = this.Create();
+
+        await notifier.PublishRoomHistoryHiddenAsync(organization, member, room, first.Id, CancellationToken.None);
+
+        Assert.Empty(first.Received);
+        RoomListChangedEvent sent = RoomListChangedEvent.Deserialize(Assert.Single(second.Received).Bytes);
+        Assert.Equal((room.Value, RoomListChangeKind.HistoryHidden), (sent.RoomId, sent.ChangeKind));
+        Assert.Empty(foreign.Received);
+    }
+
+    [Fact]
+    public async Task PublishOwnPollVote_SendsTheVoteToTheMembersOtherConnectionsOnly()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId member = RealtimeIds.NewMember();
+        RoomId room = RoomId.NewVersion7();
+        MessageId message = MessageId.NewVersion7();
+        TestConnection voting = _kit.Connect(organization, member);
+        TestConnection other = _kit.Connect(organization, member);
+        TestConnection foreign = _kit.Connect(RealtimeIds.NewOrganization(), member);
+        await using ChatRealtimeNotifier notifier = this.Create();
+        Nx.Domain.Chat.PollRecord poll = new() { Options = ["a", "b"], Counts = [0, 1], VoterCount = 1 };
+
+        await notifier.PublishOwnPollVoteAsync(organization, member, room, message, poll, voting.Id, CancellationToken.None);
+
+        Assert.Empty(voting.Received);
+        PollChangedEvent sent = PollChangedEvent.Deserialize(Assert.Single(other.Received).Bytes);
+        Assert.Equal((room.Value, message.Value), (sent.RoomId, sent.MessageId));
+        Assert.Equal([0, 1], Assert.Single(sent.Polls).Counts);
+        Assert.Empty(foreign.Received);
     }
 
     [Fact]

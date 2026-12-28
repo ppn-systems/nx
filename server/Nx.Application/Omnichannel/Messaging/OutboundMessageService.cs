@@ -13,6 +13,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Storage;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Identifiers;
@@ -113,13 +114,13 @@ public sealed class OutboundMessageService : IOutboundMessageService
             }
         }
 
-        ConversationRecord? conversation = await _conversations
-            .GetConversationAsync(context.OrganizationId, command.ConversationId, ct)
-            .ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        RoutedConversation? routed = await _guard.FindVisibleAsync(context, command.ConversationId, ct).ConfigureAwait(false);
+        if (routed is null)
         {
             return Failed(OpStatus.NotFound);
         }
+
+        ConversationRecord conversation = routed.Conversation;
 
         Guid? quotedMessageId = null;
         if (command.QuotedMessageId != Guid.Empty)
@@ -142,7 +143,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         {
             // Self-claim inbox: the first agent who replies to an unassigned conversation becomes its assignee.
             bool firstReplier = conversation.AssigneeMemberIds.Count == 0
-                && await _guard.IsFirstReplierClaimEnabledAsync(context, conversation, ct).ConfigureAwait(false);
+                && routed is { Mode: RoutingMode.SelfClaim, AutoAssignFirstReplier: true };
             if (!firstReplier)
             {
                 return Failed(OpStatus.Forbidden);

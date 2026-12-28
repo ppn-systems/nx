@@ -5,10 +5,18 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
+
+/// <summary>A conversation with what the routing settings of its channel account say about who may see and answer it.</summary>
+/// <param name="Conversation">The conversation.</param>
+/// <param name="Visibility">Inbox visibility mode of the channel account.</param>
+/// <param name="Mode">Distribution mode of the channel account.</param>
+/// <param name="AutoAssignFirstReplier">Whether the first replier is assigned in self-claim mode.</param>
+public sealed record RoutedConversation(ConversationRecord Conversation, VisibilityMode Visibility, RoutingMode Mode, bool AutoAssignFirstReplier);
 
 /// <summary>
 /// Persistence port for omnichannel conversations, member read positions, assignees and state.
@@ -18,6 +26,12 @@ public interface IConversationStore
 {
     /// <summary>Gets one conversation, or <see langword="null"/>.</summary>
     Task<ConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets one conversation with the routing settings of its account in one read, or <see langword="null"/>. An account
+    /// without a settings row has the values of <c>RoutingSettings.CreateDefault</c>.
+    /// </summary>
+    Task<RoutedConversation?> GetRoutedConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
 
     /// <summary>
     /// Lists recent conversations with the member's read position, unread count, and last-message preview.

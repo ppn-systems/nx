@@ -1514,6 +1514,20 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    public async Task<RoutedConversation?> GetRoutedConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
+    {
+        ConversationRecord? conversation = await this.GetConversationAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        if (conversation is null)
+        {
+            return null;
+        }
+
+        RoutingSettings settings = this.Routing is null
+            ? RoutingSettings.CreateDefault(conversation.ChannelAccountId)
+            : await this.Routing.GetSettingsAsync(organizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
+        return new RoutedConversation(conversation, settings.Visibility, settings.Mode, settings.AutoAssignFirstReplier);
+    }
+
     public Task<ChannelMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default)
     {
         _ = ct;
