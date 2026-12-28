@@ -3,8 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Messages;
@@ -26,6 +28,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresOmnichannelTestStores? _stores;
+    private string _runtimeConnectionString = string.Empty;
 
     public async Task InitializeAsync()
     {
@@ -44,7 +47,8 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
             $$;
             """).ConfigureAwait(false);
         NpgsqlConnectionStringBuilder runtime = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtime.ConnectionString);
+        _runtimeConnectionString = runtime.ConnectionString;
+        _runtimeDataSource = PostgresDataSourceFactory.Create(_runtimeConnectionString);
         _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
     }
 
@@ -64,6 +68,125 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     }
 
     private static readonly TimeSpan s_zero = TimeSpan.Zero;
+    private static readonly TimeSpan s_lease = TimeSpan.FromMinutes(15);
+
+    [Fact]
+    public async Task JobTakenBack_IsClaimedInTheSamePass()
+    {
+        Seeded s = await this.SeedConversationAsync("samepass").ConfigureAwait(true);
+        (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        await this.AgeClaimsAsync().ConfigureAwait(true);
+        OutboundReclaimResult taken = default;
+
+        OutboundJobRecord again = Assert.Single(await _stores!.OutboundJobs
+            .ClaimOutboundJobsAsync(s.Organization, s.AccountId, new OutboundTakeBack(s_lease, s_lease, 4) { TakenBack = result => taken = result }, 10)
+            .ConfigureAwait(true));
+
+        Assert.Equal(new OutboundReclaimResult(1, 0), taken);
+        Assert.Equal(job.Id, again.Id);
+        Assert.Equal(2, again.Attempts);
+    }
+
+    [Fact]
+    public async Task TwoWorkers_NeverClaimOneJob_AlsoWhenBothFindTheSameStaleClaim()
+    {
+        Seeded s = await this.SeedConversationAsync("twoworkers").ConfigureAwait(true);
+        _ = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        OutboundTakeBack takeBack = new(s_lease, s_lease, 100);
+
+        for (int round = 0; round < 10; round++)
+        {
+            await this.AgeClaimsAsync().ConfigureAwait(true);
+
+            IReadOnlyList<OutboundJobRecord>[] claimed = await Task.WhenAll(
+                _stores!.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, takeBack, 10),
+                _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, takeBack, 10)).ConfigureAwait(true);
+
+            _ = Assert.Single(claimed.SelectMany(static jobs => jobs));
+        }
+    }
+
+    [Fact]
+    public async Task SendStartedByADeadWorker_IsLeftUnknown_AndTheSamePassDoesNotClaimIt()
+    {
+        Seeded s = await this.SeedConversationAsync("deadworker").ConfigureAwait(true);
+        (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, job.Id).ConfigureAwait(true));
+        await this.AgeClaimsAsync().ConfigureAwait(true);
+
+        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, new OutboundTakeBack(s_lease, s_lease, 4), 10).ConfigureAwait(true));
+
+        Assert.Equal("send_outcome_unknown", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+    }
+
+    /// <summary>
+    /// The job store's part of one text message: claim 2, dispatch read 2, send fence 2 and completion 3 round trips.
+    /// </summary>
+    [Fact]
+    public async Task SentTextMessage_TakesNineRoundTrips_FromClaimToCompletion()
+    {
+        Seeded s = await this.SeedConversationAsync("sendtrips").ConfigureAwait(true);
+        _ = Assert.NotNull(await _stores!.OutboundMessages.AppendOutboundMessageAsync(
+            s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "x", null, null, false, []).ConfigureAwait(true));
+        NpgsqlConnectionStringBuilder relayed = new(_runtimeConnectionString);
+        PgTurnCountingRelay relay = new(relayed.Host!, relayed.Port);
+        await using (relay.ConfigureAwait(true))
+        {
+            relay.Start();
+            relayed.Host = "127.0.0.1";
+            relayed.Port = relay.Port;
+            relayed.SslMode = SslMode.Disable;
+            relayed.MaxPoolSize = 1;
+            relayed.MinPoolSize = 1;
+            using NpgsqlDataSource data = PostgresDataSourceFactory.Create(relayed.ConnectionString);
+            PostgresOmnichannelTestStores stores = new(data);
+            _ = await stores.OutboundJobs.GetOutboundDispatchAsync(s.Organization, Guid.CreateVersion7()).ConfigureAwait(true);
+
+            relay.Reset();
+            OutboundJobRecord job = Assert.Single(await stores.OutboundJobs
+                .ClaimOutboundJobsAsync(s.Organization, s.AccountId, new OutboundTakeBack(s_lease, s_lease, 4), 10)
+                .ConfigureAwait(true));
+            Assert.NotNull(await stores.OutboundJobs.GetOutboundDispatchAsync(s.Organization, job.Id).ConfigureAwait(true));
+            Assert.True(await stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, job.Id).ConfigureAwait(true));
+            await stores.OutboundJobs.CompleteOutboundJobAsync(s.Organization, job.Id, "provider-id", "cli-id").ConfigureAwait(true);
+
+            Assert.Equal(9, relay.Turns);
+        }
+    }
+
+    /// <summary>A pass is one round trip for the pinned batch and one for the commit, idle or claiming.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("account_not_active")]
+    public async Task Pass_TakesTwoRoundTrips_IdleAndClaiming(string? inactiveReason)
+    {
+        Seeded s = await this.SeedConversationAsync("roundtrips").ConfigureAwait(true);
+        NpgsqlConnectionStringBuilder relayed = new(_runtimeConnectionString);
+        PgTurnCountingRelay relay = new(relayed.Host!, relayed.Port);
+        await using (relay.ConfigureAwait(true))
+        {
+            relay.Start();
+            relayed.Host = "127.0.0.1";
+            relayed.Port = relay.Port;
+            relayed.SslMode = SslMode.Disable;
+            relayed.MaxPoolSize = 1;
+            relayed.MinPoolSize = 1;
+            using NpgsqlDataSource data = PostgresDataSourceFactory.Create(relayed.ConnectionString);
+            PostgresOmnichannelTestStores stores = new(data);
+            OutboundTakeBack takeBack = new(s_lease, s_lease, 4) { InactiveReason = inactiveReason };
+            _ = await stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, takeBack, 10).ConfigureAwait(true);
+
+            relay.Reset();
+            Assert.Empty(await stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, takeBack, 10).ConfigureAwait(true));
+            Assert.Equal(2, relay.Turns);
+
+            _ = Assert.NotNull(await _stores!.OutboundMessages.AppendOutboundMessageAsync(
+                s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "x", null, null, false, []).ConfigureAwait(true));
+            relay.Reset();
+            _ = Assert.Single(await stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, takeBack, 10).ConfigureAwait(true));
+            Assert.Equal(2, relay.Turns);
+        }
+    }
 
     [Fact]
     public async Task StaleClaimedJob_NeverStarted_IsRequeued_AndClaimableAgain()
@@ -247,6 +370,9 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE id = '{freshPending}';").ConfigureAwait(true));
         Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_connector_command WHERE id = '{otherOrganization}';").ConfigureAwait(true));
     }
+
+    private Task AgeClaimsAsync()
+        => this.ExecAsync("UPDATE omni_outbound_job SET claimed_at = now() - interval '1 hour', send_started_at = send_started_at - interval '1 hour' WHERE state = 2;");
 
     private async Task<Guid> InsertCommandAsync(OrganizationId organization, int state, string expiresAtSql)
     {

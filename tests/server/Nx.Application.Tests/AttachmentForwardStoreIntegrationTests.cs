@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Infrastructure.Persistence;
@@ -47,27 +48,44 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task IsObjectReferencedByMessage_ReflectsMessageAttachmentColumn()
+    public async Task AttachmentSendFacts_ReflectTheMessagesThatCarryTheClientIdAndTheObject()
     {
-        (OrganizationId organization, RoomId source, _, MemberId member, Guid sourceId) = await this.ArrangeAsync("refs", 2).ConfigureAwait(true);
-        Assert.False(await _store.IsObjectReferencedByMessageAsync(organization, new StorageObjectId(sourceId)).ConfigureAwait(true));
+        (OrganizationId organization, RoomId source, _, MemberId member, Guid sourceId) = await this.ArrangeAsync("facts", 2).ConfigureAwait(true);
+        StorageObjectId objectId = new(sourceId);
+        Nx.Abstractions.Persistence.Chat.ChatStoreAppendRequest request = _db.Request(source, member, "with file");
+        Guid clientId = request.ClientMessageId!.Value;
 
-        Nx.Abstractions.Persistence.Chat.ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(source, member, "with file")).ConfigureAwait(true);
+        AttachmentSendFacts? before = await _store.GetAttachmentSendFactsAsync(organization, objectId, member, clientId).ConfigureAwait(true);
+        Assert.NotNull(before);
+        Assert.Equal(await _store.GetObjectAsync(organization, objectId).ConfigureAwait(true), before.Record);
+        Assert.False(before.AlreadySent);
+        Assert.False(before.ReferencedByMessage);
+
+        Nx.Abstractions.Persistence.Chat.ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, request).ConfigureAwait(true);
+
+        AttachmentSendFacts? stored = await _store.GetAttachmentSendFactsAsync(organization, objectId, member, clientId).ConfigureAwait(true);
+        Assert.True(stored!.AlreadySent);
+        Assert.False(stored.ReferencedByMessage);
+
+        // A client id is the sender's own: another member asking with it has sent nothing.
+        MemberId colleague = await _db.AddMemberAsync(organization, MemberStatus.Active).ConfigureAwait(true);
+        AttachmentSendFacts? theirs = await _store.GetAttachmentSendFactsAsync(organization, objectId, colleague, clientId).ConfigureAwait(true);
+        Assert.False(theirs!.AlreadySent);
+
         await _db.ExecAdminAsync($"UPDATE message SET attachment_object_id = '{sourceId}' WHERE organization_id = '{organization.Value}' AND id = '{sent.Message!.Id.Value}';").ConfigureAwait(true);
 
-        Assert.True(await _store.IsObjectReferencedByMessageAsync(organization, new StorageObjectId(sourceId)).ConfigureAwait(true));
+        AttachmentSendFacts? referenced = await _store.GetAttachmentSendFactsAsync(organization, objectId, member, Guid.CreateVersion7()).ConfigureAwait(true);
+        Assert.False(referenced!.AlreadySent);
+        Assert.True(referenced.ReferencedByMessage);
     }
 
     [Fact]
-    public async Task IsClientMessageAlreadySent_ReflectsMessageClientId()
+    public async Task AttachmentSendFacts_OtherOrganization_ReturnsNull()
     {
-        (OrganizationId organization, RoomId source, _, MemberId member, _) = await this.ArrangeAsync("dedupe", 2).ConfigureAwait(true);
-        Nx.Abstractions.Persistence.Chat.ChatStoreAppendRequest request = _db.Request(source, member, "hello");
-        Assert.False(await _store.IsClientMessageAlreadySentAsync(organization, member, request.ClientMessageId!.Value).ConfigureAwait(true));
+        (_, _, _, MemberId member, Guid sourceId) = await this.ArrangeAsync("facts-a", 2).ConfigureAwait(true);
+        (OrganizationId other, _, _, _, _) = await this.ArrangeAsync("facts-b", 2).ConfigureAwait(true);
 
-        _ = await _db.Timeline.AppendMessageAsync(organization, request).ConfigureAwait(true);
-
-        Assert.True(await _store.IsClientMessageAlreadySentAsync(organization, member, request.ClientMessageId!.Value).ConfigureAwait(true));
+        Assert.Null(await _store.GetAttachmentSendFactsAsync(other, new StorageObjectId(sourceId), member, Guid.CreateVersion7()).ConfigureAwait(true));
     }
 
     [Fact]

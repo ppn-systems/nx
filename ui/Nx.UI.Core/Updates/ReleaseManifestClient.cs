@@ -27,7 +27,17 @@ public static class ReleaseManifestClient
             return (null, "Invalid release channel URL.");
         }
 
-        string json = await httpClient.GetStringAsync($"{baseUrl}/{brandSlug}-latest.json", cancellationToken).ConfigureAwait(false);
+        string json;
+        try
+        {
+            json = await httpClient.GetStringAsync($"{baseUrl}/{brandSlug}-latest.json", cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The client's own timeout, not the caller giving up.
+            throw new HttpRequestException("The release channel did not answer in time.", ex);
+        }
+
         return ReleaseManifestVerifier.TryDeserializeAndVerify(
             json,
             brandSlug,

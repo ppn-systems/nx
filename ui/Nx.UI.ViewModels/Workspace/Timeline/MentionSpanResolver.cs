@@ -8,6 +8,9 @@ using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
+/// <summary>Everything the tokens of one body are made from; the same key gives the same tokens.</summary>
+internal readonly record struct BodyTokensKey(string Body, string Names, bool MentionAll, bool IsInternalRoom);
+
 /// <summary>
 /// Produces the rich-text spans of one message. Internal rooms highlight only structured mentions
 /// (<see cref="ChatMessageItem.MentionedMemberIds"/> resolved through the member directory, plus <c>@all</c> when
@@ -39,28 +42,30 @@ internal static class MentionSpanResolver
         return map;
     }
 
-    public static IReadOnlyList<MessageTextSpan> Tokenize(
+    /// <summary>The names a message's tokens depend on: those it mentions, or every member's in a customer conversation.</summary>
+    public static IReadOnlyList<string> NamesOf(
         ChatMessageItem msg,
-        ConversationRoomItem room,
-        IReadOnlyDictionary<Guid, string>? directory,
-        IReadOnlyList<string>? directoryNames)
+        IReadOnlyDictionary<Guid, string> directory)
     {
-        string body = msg.Body;
-        if (room.Section != WorkspaceSection.InternalChat)
+        List<string> structured = [];
+        for (int i = 0; i < msg.MentionedMemberIds.Count; i++)
         {
-            return MessageRichTextTokenizer.Tokenize(body, directoryNames);
+            if (directory.TryGetValue(msg.MentionedMemberIds[i], out string? name))
+            {
+                structured.Add(name.Trim());
+            }
         }
 
-        List<string> structured = [];
-        if (directory is not null)
+        return structured;
+    }
+
+    public static IReadOnlyList<MessageTextSpan> Tokenize(BodyTokensKey key)
+    {
+        string body = key.Body;
+        IReadOnlyList<string> names = key.Names.Length == 0 ? [] : key.Names.Split('\n');
+        if (!key.IsInternalRoom)
         {
-            for (int i = 0; i < msg.MentionedMemberIds.Count; i++)
-            {
-                if (directory.TryGetValue(msg.MentionedMemberIds[i], out string? name))
-                {
-                    structured.Add(name.Trim());
-                }
-            }
+            return MessageRichTextTokenizer.Tokenize(body, names);
         }
 
         // The legacy tokenizer is only used for URL/e-mail spans; mention spans are re-scanned structurally.
@@ -77,7 +82,7 @@ internal static class MentionSpanResolver
             }
             else
             {
-                ScanText(body, offset, end, structured, msg.MentionAll, result);
+                ScanText(body, offset, end, names, key.MentionAll, result);
             }
 
             offset = end;
@@ -141,7 +146,7 @@ internal static class MentionSpanResolver
         string body,
         int start,
         int end,
-        List<string> names,
+        IReadOnlyList<string> names,
         bool allowAll,
         List<MessageTextSpan> result)
     {

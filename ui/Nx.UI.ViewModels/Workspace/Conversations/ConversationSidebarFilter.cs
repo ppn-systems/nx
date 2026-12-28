@@ -46,6 +46,7 @@ internal static class ConversationSidebarFilter
         DateTimeOffset nowUtc,
         LocalizationService loc,
         List<(ConversationRoomItem Room, string TimestampText, string DraftSnippet)> visibleRooms,
+        FoldedTextCache folded,
         IReadOnlySet<Guid>? labelFilteredRoomIds = null,
         bool showHidden = false,
         bool strangersOnly = false)
@@ -96,8 +97,8 @@ internal static class ConversationSidebarFilter
                 || (r.IsHidden && !showHidden && string.IsNullOrWhiteSpace(searchQuery))
                 || !MatchesFilter(r, activeFilter)
                 || (labelFilteredRoomIds is not null && !labelFilteredRoomIds.Contains(r.RoomId))
-                || (!VietnameseTextFolder.ContainsPrefolded(r.Title, foldedQuery)
-                    && !VietnameseTextFolder.ContainsPrefolded(r.LastMessagePreview, foldedQuery)))
+                || (!folded.ContainsPrefolded(r.Title, foldedQuery)
+                    && !folded.ContainsPrefolded(r.LastMessagePreview, foldedQuery)))
             {
                 continue;
             }

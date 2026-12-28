@@ -75,6 +75,12 @@ internal static partial class InstallStrings
         ? "Quá trình cài đặt đang diễn ra. Bạn có chắc muốn hủy?"
         : "Installation is in progress. Are you sure you want to cancel?";
 
+    internal static string VersionNotAvailable(string version) => VersionNotAvailable(version, s_isVi);
+
+    internal static string VersionNotAvailable(string version, bool vietnamese) => vietnamese
+        ? $"Không có phiên bản {version} để cài đặt."
+        : $"Version {version} is not available.";
+
     internal static string Downloading(string displayName, string version) =>
         s_isVi
             ? (string.IsNullOrWhiteSpace(version) ? $"Đang tải {displayName}..." : $"Đang tải {displayName} {version}...")
@@ -111,6 +117,11 @@ internal static partial class InstallStrings
             return s_isVi
                 ? $"Chưa có gói cài đặt Windows nào được phát hành cho {displayName} trên GitHub Releases."
                 : $"No Windows installation package has been published for {displayName} on GitHub Releases yet.";
+        }
+
+        if (exception is ReleaseVersionNotFoundException versionNotFound)
+        {
+            return VersionNotAvailable(versionNotFound.Version);
         }
 
         if (exception is HttpRequestException httpEx)

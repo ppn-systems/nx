@@ -286,6 +286,9 @@ public sealed class RoomAccessLookupCountTests
         public Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct = default)
             => _inner.ListRoomMembersAsync(organizationId, roomId, ct);
 
+        public Task<IReadOnlyList<RoomReadCursor>> ListRoomReadCursorsAsync(OrganizationId organizationId, RoomId roomId, CancellationToken ct = default)
+            => _inner.ListRoomReadCursorsAsync(organizationId, roomId, ct);
+
         public Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => _inner.ListActiveMemberRoomIdsAsync(organizationId, memberId, ct);
 

@@ -16,6 +16,7 @@ namespace Nx.Satellites.Runtime.Tests;
 public sealed class ConnectorRunLoopTests
 {
     private static readonly TimeSpan s_interval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(30);
 
     [Fact]
     public async Task Run_ListensOnTheGivenChannels_AndRunsThePeriodicSweep()
@@ -53,6 +54,52 @@ public sealed class ConnectorRunLoopTests
         await run.ConfigureAwait(true);
 
         Assert.Equal(["a_channel", "b_channel"], seen);
+    }
+
+    [Fact]
+    public async Task CatchUpDuringAPeriodicSweep_WaitsForItsTurn()
+    {
+        FakeTimeProvider time = new();
+        using CancellationTokenSource cts = new();
+        Func<CancellationToken, Task>? catchUp = null;
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                catchUp = call.Arg<Func<CancellationToken, Task>>();
+                return Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
+            });
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int sweeps = 0;
+        ConnectorRunLoop loop = new(
+            listener,
+            ["c"],
+            (_, _, _) => Task.CompletedTask,
+            sweepToken =>
+            {
+                sweepToken.ThrowIfCancellationRequested();
+                _ = Interlocked.Increment(ref sweeps);
+                _ = entered.TrySetResult();
+                return release.Task;
+            },
+            s_interval,
+            time,
+            _ => { },
+            () => Task.CompletedTask);
+
+        Task run = loop.RunAsync(cts.Token);
+        time.Advance(s_interval);
+        await entered.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        Task second = catchUp!(cts.Token);
+
+        Assert.Equal(1, Volatile.Read(ref sweeps));
+
+        release.SetResult();
+        await second.WaitAsync(s_wait).ConfigureAwait(true);
+        Assert.Equal(2, Volatile.Read(ref sweeps));
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.WaitAsync(s_wait).ConfigureAwait(true);
     }
 
     [Fact]

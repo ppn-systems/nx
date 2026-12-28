@@ -39,8 +39,8 @@ public sealed class OutboundDeliveryLoopTests
         await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
         Assert.DoesNotContain(_logger.Lines, static l => l.Contains("Recovered stale", StringComparison.Ordinal));
 
-        _ = _jobs.ReclaimStaleOutboundJobsAsync(_organization, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new OutboundReclaimResult(2, 1));
+        _ = _jobs.ClaimOutboundJobsAsync(
+            _organization, _account, Arg.Do<OutboundTakeBack>(static t => t.TakenBack!(new OutboundReclaimResult(2, 1))), Arg.Any<int>(), Arg.Any<CancellationToken>());
         await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
         Assert.Contains(_logger.Lines, static l => l.Contains("2 requeued, 1 failed", StringComparison.Ordinal));
     }
@@ -89,19 +89,45 @@ public sealed class OutboundDeliveryLoopTests
     }
 
     [Fact]
-    public async Task StopArrivingDuringTheReclaim_ClaimsNothing()
+    public async Task StopArrivingDuringTheClaim_DeliversNothingAndReleasesTheJobs()
     {
+        OutboundJobRecord job = TestJob(_account);
         using CancellationTokenSource stop = new();
-        _ = _jobs.ReclaimStaleOutboundJobsAsync(_organization, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(async _ =>
             {
                 await stop.CancelAsync().ConfigureAwait(false);
-                return new OutboundReclaimResult(0, 0);
+                return [job];
             });
+        int delivered = 0;
+        _sender.OnDeliver = (_, _, _) =>
+        {
+            delivered++;
+            return Task.CompletedTask;
+        };
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.Create().ProcessAccountAsync(_organization, _account, stop.Token)).ConfigureAwait(true);
 
-        _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
+        Assert.Equal(0, delivered);
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(job.Id)), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Pass_TakesBackWhateverTheHoldSays_AndAsksForJobsOnlyWhenItMayDeliver(bool mayDeliver)
+    {
+        OutboundDeliveryLoop loop = new(_jobs, _sender, new OutboundJobLedger(_jobs, _time, _logger), _logger, _ => mayDeliver);
+
+        await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(
+            _organization,
+            _account,
+            Arg.Is<OutboundTakeBack>(static t => t.ClaimLease == OutboundDeliveryPolicy.ClaimLease && t.SendLease == OutboundDeliveryPolicy.SendLease
+                && t.MaxAttempts == OutboundDeliveryPolicy.MaxAttempts && t.InactiveReason == null),
+            mayDeliver ? OutboundDeliveryPolicy.ClaimLimit : 0,
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -198,7 +224,7 @@ public sealed class OutboundDeliveryLoopTests
         OutboundJobRecord later = TestJob(_account) with { ConversationId = conversation };
         OutboundJobRecord reaction = TestJob(_account) with { ConversationId = conversation, Kind = OutboundJobKind.React };
         OutboundJobRecord other = TestJob(_account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, later, reaction, other]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, later, reaction, other]);
         List<Guid> delivered = [];
         OutboundJobLedger ledger = new(_jobs, _time, _logger);
         _sender.OnDeliver = async (job, _, ct) =>
@@ -225,7 +251,7 @@ public sealed class OutboundDeliveryLoopTests
         Guid conversation = Guid.CreateVersion7();
         OutboundJobRecord first = TestJob(_account) with { ConversationId = conversation };
         OutboundJobRecord later = TestJob(_account) with { ConversationId = conversation };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, later]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, later]);
         if (recordingFails)
         {
             // Nothing can be written: the first job stays claimed.
@@ -260,25 +286,29 @@ public sealed class OutboundDeliveryLoopTests
     public async Task FailPending_FailsTheStaleClaimsBeforeThePendingJobs()
     {
         OutboundJobRecord job = this.Claim()[0];
-        _ = _jobs.FailStaleOutboundJobsAsync(_organization, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(2);
+        _ = _jobs.ClaimOutboundJobsAsync(
+            _organization, _account, Arg.Do<OutboundTakeBack>(static t => t.TakenBack!(new OutboundReclaimResult(0, 2))), Arg.Any<int>(), Arg.Any<CancellationToken>());
 
         await this.Create().FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
 
         Received.InOrder(() =>
         {
-            _ = _jobs.FailStaleOutboundJobsAsync(_organization, _account, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, "account_not_active", Arg.Any<CancellationToken>());
-            _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+            _ = _jobs.ClaimOutboundJobsAsync(
+                _organization,
+                _account,
+                Arg.Is<OutboundTakeBack>(static t => t.ClaimLease == OutboundDeliveryPolicy.ClaimLease && t.SendLease == OutboundDeliveryPolicy.SendLease && t.InactiveReason == "account_not_active"),
+                Arg.Is<int>(static n => n > 0),
+                Arg.Any<CancellationToken>());
             _ = _jobs.FailOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(job.Id)), "account_not_active", Arg.Any<CancellationToken>());
         });
-        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
         Assert.Contains(_logger.Lines, static l => l.Contains("0 requeued, 2 failed", StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task SameAccount_PassesNeverOverlap()
     {
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<IReadOnlyList<OutboundJobRecord>>([TestJob()]));
         int running = 0;
         int maxRunning = 0;
@@ -334,7 +364,7 @@ public sealed class OutboundDeliveryLoopTests
         IReadOnlyList<OutboundJobRecord> claimed = this.Claim(3);
         Guid otherAccount = Guid.CreateVersion7();
         OutboundJobRecord elsewhere = TestJob(otherAccount);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, otherAccount, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([elsewhere]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, otherAccount, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([elsewhere]);
         OutboundJobLedger ledger = new(_jobs, _time, _logger);
         List<Guid> delivered = [];
         DateTimeOffset until = _time.GetUtcNow().AddMinutes(5);
@@ -354,14 +384,14 @@ public sealed class OutboundDeliveryLoopTests
         await loop.ProcessAccountAsync(_organization, otherAccount, default).ConfigureAwait(true);
 
         Assert.Equal([claimed[0].Id, elsewhere.Id], delivered);
-        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
         _ = _jobs.Received(1).DeferOutboundJobAsync(_organization, claimed[0].Id, "rate_limited", until, Arg.Any<CancellationToken>());
         _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(
             _organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && !ids.Contains(claimed[0].Id)), Arg.Any<CancellationToken>());
 
         _time.Advance(TimeSpan.FromSeconds(1));
         await loop.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-        _ = _jobs.Received(2).ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(2).ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -415,7 +445,7 @@ public sealed class OutboundDeliveryLoopTests
             list.Add(TestJob(_account));
         }
 
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(list);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(list);
         return list;
     }
 

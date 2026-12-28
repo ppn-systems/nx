@@ -234,7 +234,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             {
                 bytes = await _blobs!.GetAsync(attachment.ObjectKey, isPdf ? ZaloMediaOptions.OutboundDocumentMaxBytes : _maxMediaBytes, ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
+            catch (MediaStorageException)
             {
                 await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.TransportError, true, ct).ConfigureAwait(false);
                 return;

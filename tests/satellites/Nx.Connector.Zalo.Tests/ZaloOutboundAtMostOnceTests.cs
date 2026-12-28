@@ -50,7 +50,7 @@ public sealed class ZaloOutboundAtMostOnceTests
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns(_ => _queued is null ? [] : new[] { _queued });
         _ = _jobs.FailOutboundJobAsync(default, default, default!, default, default)
             .ReturnsForAnyArgs(call =>
@@ -107,11 +107,8 @@ public sealed class ZaloOutboundAtMostOnceTests
         _ = _jobs.Received(2).FailOutboundJobAsync(_organization, job.Id, "zalo_api_error", Arg.Is<DateTimeOffset?>(at => at != null), Arg.Any<CancellationToken>());
     }
 
-    [Theory]
-    [InlineData("http")]
-    [InlineData("timeout")]
-    [InlineData("io")]
-    public async Task FailedAttachmentRead_IsRetried_AndSentOnce(string fault)
+    [Fact]
+    public async Task FailedAttachmentRead_IsRetried_AndSentOnce()
     {
         OutboundJobRecord job = this.QueueJob("message");
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
@@ -120,7 +117,7 @@ public sealed class ZaloOutboundAtMostOnceTests
             .Returns(new OutboundAttachment("k", "a.png", "image/png", MediaBytes.Png.Length));
         int reads = 0;
         _ = _blobs.GetAsync("k", Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(_ => ++reads == 1 ? Task.FromException<byte[]>(Fault(fault)) : Task.FromResult(MediaBytes.Png));
+            .Returns(_ => ++reads == 1 ? Task.FromException<byte[]>(new MediaStorageException("bucket down")) : Task.FromResult(MediaBytes.Png));
         _ = _api.SendImageAsync(default!, default!, default, default!, default!, default, default)
             .ReturnsForAnyArgs(_ =>
             {

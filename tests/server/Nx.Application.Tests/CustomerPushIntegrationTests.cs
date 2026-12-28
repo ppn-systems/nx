@@ -211,7 +211,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         PushJob job = Assert.Single(await _push!.ClaimPushJobsAsync(tenant.Id, 10).ConfigureAwait(true));
         Assert.Equal(1, await ReceiveAndCountAsync("while-sending").ConfigureAwait(true));
 
-        await _push.RecordPushOutcomesAsync(tenant.Id, [new PushJobOutcome { OutboxId = job.Entry.Id, State = PushDeliveryState.Sent, FailureCode = string.Empty }]).ConfigureAwait(true);
+        await _push!.RecordPushOutcomesAsync(tenant.Id, [new PushJobOutcome { OutboxId = job.Entry.Id, State = PushDeliveryState.Sent, FailureCode = string.Empty }]).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(30));
         Assert.Equal(1, await ReceiveAndCountAsync("30-seconds-after").ConfigureAwait(true));
 
@@ -310,7 +310,7 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
 
         Assert.Empty(await this.RowsAsync(second).ConfigureAwait(true));
         Assert.Empty(await _push!.ClaimPushJobsAsync(second.Id, 10).ConfigureAwait(true));
-        NotificationOutboxEntry entry = Assert.Single(await _push.ClaimPushJobsAsync(first.Id, 10).ConfigureAwait(true)).Entry;
+        NotificationOutboxEntry entry = Assert.Single(await _push!.ClaimPushJobsAsync(first.Id, 10).ConfigureAwait(true)).Entry;
         Assert.Equal(new MemberId(a), entry.MemberId);
         Assert.Equal(conversation, entry.ConversationId);
         Assert.Equal(NotificationReason.ConversationAssigned, entry.Reason);

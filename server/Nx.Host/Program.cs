@@ -113,7 +113,7 @@ public static class Program
     }
 
     // Types and the SQLSTATE only: the text of an error and the SQL can hold data.
-    private static void LogMigrationFailure(ILogger logger, Exception failure)
+    internal static void LogMigrationFailure(ILogger logger, Exception failure)
     {
         MigrationFailedException? scriptFailure = failure as MigrationFailedException;
         Exception first = scriptFailure?.InnerException ?? failure;
@@ -121,6 +121,12 @@ public static class Program
         string exceptionType = first.GetType().Name;
         string innerExceptionType = first.InnerException?.GetType().Name ?? "none";
         string sqlState = (first as PostgresException)?.SqlState ?? "none";
+        if (scriptFailure?.LockWaitedFor is { } waitedFor)
+        {
+            logger.MigrationGaveUpOnLock(script, waitedFor, sqlState);
+            return;
+        }
+
         logger.MigrationFailed(script, exceptionType, innerExceptionType, sqlState);
     }
 

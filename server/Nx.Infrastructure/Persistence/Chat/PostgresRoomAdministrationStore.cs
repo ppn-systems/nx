@@ -42,7 +42,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
         ArgumentNullException.ThrowIfNull(query);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {

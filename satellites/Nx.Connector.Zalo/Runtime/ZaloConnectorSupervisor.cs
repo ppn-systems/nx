@@ -42,7 +42,6 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
-    private readonly SemaphoreSlim _sweepGate = new(1, 1);
     private readonly AccountPassPump<OrganizationId> _dispatcher;
     private readonly AccountPassPump<OrganizationId>? _markerPump;
 
@@ -110,11 +109,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 
     internal AccountPassPump<OrganizationId>? MarkerPump => _markerPump;
 
-    public void Dispose()
-    {
-        _registry.BecameSendable -= this.OnBecameSendable;
-        _sweepGate.Dispose();
-    }
+    public void Dispose() => _registry.BecameSendable -= this.OnBecameSendable;
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then lets running passes drain and stops every runtime (see <see cref="ShutdownTiming"/>).</summary>
     public async Task RunAsync(CancellationToken ct)
@@ -149,50 +144,42 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         await _commands.WhenIdleAsync().ConfigureAwait(false);
     }
 
-    /// <summary>One full pass: restore runtimes, process commands, deliver outbound jobs.</summary>
+    /// <summary>One full pass: restore runtimes, process commands, deliver outbound jobs. The run loop never runs two at once.</summary>
     public async Task SweepAsync(CancellationToken ct)
     {
-        await _sweepGate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        _sweepToken = ct;
+        _swept = true;
+        await _leases.PingAsync(ct).ConfigureAwait(false);
+
+        // First, so nothing later in the sweep delays it: only the accounts whose runtime this process owns.
+        IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> served = _registry.ManagedAccounts;
+        await this.StampServedAsync(served, ct).ConfigureAwait(false);
+        await this.RestoreRuntimesAsync(ct).ConfigureAwait(false);
+
+        // The accounts just restored, all of them after a process start, do not wait one more interval.
+        await this.StampServedAsync(_registry.ManagedAccounts.Except(served), ct).ConfigureAwait(false);
+
+        foreach (OrganizationId organizationId in await _channelRegistry.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
         {
-            _sweepToken = ct;
-            _swept = true;
-            await _leases.PingAsync(ct).ConfigureAwait(false);
-
-            // First, so nothing later in the sweep delays it: only the accounts whose runtime this process owns.
-            IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> served = _registry.ManagedAccounts;
-            await this.StampServedAsync(served, ct).ConfigureAwait(false);
-            await this.RestoreRuntimesAsync(ct).ConfigureAwait(false);
-
-            // The accounts just restored, all of them after a process start, do not wait one more interval.
-            await this.StampServedAsync(_registry.ManagedAccounts.Except(served), ct).ConfigureAwait(false);
-
-            foreach (OrganizationId organizationId in await _channelRegistry.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
+            try
             {
-                try
-                {
-                    await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-                {
-                    _logger.SweepItemFailed("commands", ex.GetType().Name);
-                }
+                await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
             }
-
-            // Sends run on per-account pumps: a sweep (including the catch-up on every reconnect) never waits for Zalo.
-            foreach ((OrganizationId organizationId, Guid accountId) in _registry.ManagedAccounts)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                if (_registry.CanSend(accountId))
-                {
-                    _dispatcher.Signal(organizationId, accountId, ct);
-                }
-
-                _markerPump?.Signal(organizationId, accountId, ct);
+                _logger.SweepItemFailed("commands", ex.GetType().Name);
             }
         }
-        finally
+
+        // Sends run on per-account pumps: a sweep (including the catch-up on every reconnect) never waits for Zalo.
+        foreach ((OrganizationId organizationId, Guid accountId) in _registry.ManagedAccounts)
         {
-            _ = _sweepGate.Release();
+            if (_registry.CanSend(accountId))
+            {
+                _dispatcher.Signal(organizationId, accountId, ct);
+            }
+
+            _markerPump?.Signal(organizationId, accountId, ct);
         }
     }
 

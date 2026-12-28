@@ -50,9 +50,8 @@ internal static class TimelineEntryProjector
         }
 
         ReactionPalette? reactionPalette = ReactionBarBuilder.PaletteOf(room);
-        List<string>? directoryNames = room.Section != WorkspaceSection.InternalChat
-            ? [.. context.MentionDirectory.Values]
-            : null;
+        bool isInternalRoom = room.Section == WorkspaceSection.InternalChat;
+        string directoryNames = isInternalRoom ? string.Empty : string.Join('\n', context.MentionDirectory.Values);
 
         bool isChannelOrOmni = room.Kind != ConversationKind.Direct;
         List<TimelineEntryViewModel> entries = [];
@@ -210,6 +209,18 @@ internal static class TimelineEntryProjector
                 && (msg.IsMine
                     || (room.Kind != ConversationKind.Direct
                         && (context.IsOrganizationAdmin || room.MyRole is RoomMemberRole.Moderator or RoomMemberRole.Owner)));
+            MessageEntryViewModel? held = previousRows.GetValueOrDefault(msg.MessageId) as MessageEntryViewModel;
+            BodyTokensKey? tokensKey = msg.IsRecalled || isPlaceholder || string.IsNullOrEmpty(msg.Body)
+                ? null
+                : new BodyTokensKey(
+                    msg.Body,
+                    isInternalRoom ? string.Join('\n', MentionSpanResolver.NamesOf(msg, context.MentionDirectory)) : directoryNames,
+                    msg.MentionAll,
+                    isInternalRoom);
+            // A body is read again only when it, or a name it can mention, changed.
+            IReadOnlyList<MessageTextSpan> spans = tokensKey is not { } key
+                ? []
+                : held?.TokensKey == key ? held.Model.Content.BodySpans : MentionSpanResolver.Tokenize(key);
             MessageRowModel model = new(
                 msg,
                 new MessageHeader(
@@ -231,9 +242,7 @@ internal static class TimelineEntryProjector
                 new MessageContent(
                     shownBody,
                     isPlaceholder,
-                    msg.IsRecalled || isPlaceholder || string.IsNullOrEmpty(msg.Body)
-                        ? []
-                        : MentionSpanResolver.Tokenize(msg, room, context.MentionDirectory, directoryNames),
+                    spans,
                     isStarred,
                     isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred || (isLatestOwn && !hasPill)),
                 new MessageRowRights(
@@ -252,7 +261,9 @@ internal static class TimelineEntryProjector
                     pollClosed),
                 labels);
 
-            entries.Add(Row(model, context, previousRows.GetValueOrDefault(msg.MessageId) as MessageEntryViewModel));
+            MessageEntryViewModel row = Row(model, context, held);
+            row.TokensKey = tokensKey;
+            entries.Add(row);
         }
 
         return entries;

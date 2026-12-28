@@ -108,7 +108,7 @@ internal sealed class RoomCloser
     {
         if (_room.ActiveRoomId == Guid.Empty)
         {
-            _timeline.TimelineEntries.Clear();
+            _timeline.ClearRows();
         }
     }
 
@@ -130,7 +130,7 @@ internal sealed class RoomCloser
         _timeline.InChatSearch.Reset();
         if (!keepRows)
         {
-            _timeline.TimelineEntries.Clear();
+            _timeline.ClearRows();
         }
 
         _composer.Autocomplete.ChannelMentionPicker.SetConversation(Guid.Empty);

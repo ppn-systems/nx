@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -17,7 +18,8 @@ namespace Nx.Infrastructure.Migrations;
 
 /// <summary>
 /// AOT-safe embedded SQL migration runner serialized by a PostgreSQL advisory lock
-/// with Keccak-256 checksum drift verification.
+/// with Keccak-256 checksum drift verification. A script waits for a lock for a short time only: behind a waiting
+/// statement every later reader of the table waits too, so a refused script is rolled back and tried again later.
 /// </summary>
 public static class SqlMigrationRunner
 {
@@ -29,16 +31,35 @@ public static class SqlMigrationRunner
     // 30 seconds of the connection string would roll them back on every try. The caller's token still ends them.
     private const int NoCommandTimeout = 0;
 
+    private const string LockTimeoutSql = "SELECT set_config('lock_timeout', $1, true);";
+
+    private const string WaitedForSql =
+        "SELECT coalesce(relation::regclass::text, locktype) FROM pg_locks WHERE pid = $1 AND NOT granted LIMIT 1;";
+
+    // Ten minutes outlasts an ordinary backup of a small installation and ends inside the 900 seconds of a deploy.
+    private static readonly MigrationLockWaits s_lockWaits = new(
+        LockTimeout: TimeSpan.FromSeconds(2),
+        Pause: TimeSpan.FromSeconds(5),
+        GiveUpAfter: TimeSpan.FromMinutes(10));
+
     /// <summary>
     /// Applies any pending embedded <c>.sql</c> migrations to the target PostgreSQL database.
     /// </summary>
     /// <exception cref="MigrationFailedException">A script did not apply, or is not the one that was applied.</exception>
     /// <exception cref="MigrationCancelledException">Cancelled while waiting for the lock or in a script.</exception>
-    public static async Task MigrateAsync(NpgsqlDataSource dataSource, CancellationToken ct = default)
+    public static Task MigrateAsync(NpgsqlDataSource dataSource, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
 
-        IReadOnlyList<MigrationScript> scripts = LoadEmbeddedScripts();
+        return ApplyPendingAsync(dataSource, LoadEmbeddedScripts(), s_lockWaits, ct);
+    }
+
+    internal static async Task ApplyPendingAsync(
+        NpgsqlDataSource dataSource,
+        IReadOnlyList<MigrationScript> scripts,
+        MigrationLockWaits waits,
+        CancellationToken ct)
+    {
         if (scripts.Count == 0)
         {
             return;
@@ -104,13 +125,13 @@ public static class SqlMigrationRunner
 
                     try
                     {
-                        await ApplyAsync(conn, script, ct).ConfigureAwait(false);
+                        await ApplyWithRetriesAsync(dataSource, conn, script, waits, ct).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException ex)
                     {
                         throw new MigrationCancelledException(script.Version, ex, ct);
                     }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    catch (Exception ex) when (ex is not (OperationCanceledException or MigrationFailedException))
                     {
                         throw new MigrationFailedException(script.Version, ex);
                     }
@@ -123,11 +144,88 @@ public static class SqlMigrationRunner
         }
     }
 
-    private static async Task ApplyAsync(NpgsqlConnection conn, MigrationScript script, CancellationToken ct)
+    // A refused attempt is rolled back before the pause, so only the advisory lock of the runner stays held.
+    private static async Task ApplyWithRetriesAsync(
+        NpgsqlDataSource dataSource,
+        NpgsqlConnection conn,
+        MigrationScript script,
+        MigrationLockWaits waits,
+        CancellationToken ct)
+    {
+        long? firstRefusal = null;
+        string? waitedFor = null;
+        while (true)
+        {
+            try
+            {
+                Task attempt = ApplyAsync(conn, script, waits.LockTimeout, ct);
+
+                // A lock timeout does not say what was locked, so look while a new try waits.
+                if (firstRefusal is not null)
+                {
+                    TimeSpan interval = waits.LockTimeout / 4;
+                    waitedFor = await WatchAsync(dataSource, conn.ProcessID, attempt, interval).ConfigureAwait(false) ?? waitedFor;
+                }
+
+                await attempt.ConfigureAwait(false);
+                return;
+            }
+            catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
+            {
+                firstRefusal ??= TimeProvider.System.GetTimestamp();
+                TimeSpan waited = TimeProvider.System.GetElapsedTime(firstRefusal.Value);
+                if (waited + waits.Pause >= waits.GiveUpAfter)
+                {
+                    throw new MigrationFailedException(script.Version, waitedFor ?? "unknown", waited, ex);
+                }
+            }
+
+            await Task.Delay(waits.Pause, ct).ConfigureAwait(false);
+        }
+    }
+
+    // What the session of the migration waits for, or null when it was not seen waiting. Only a diagnosis: a failure to
+    // look never ends the migration, and the attempt is left to its own end.
+    private static async Task<string?> WatchAsync(NpgsqlDataSource dataSource, int processId, Task attempt, TimeSpan interval)
+    {
+        string? waitedFor = null;
+        while (!attempt.IsCompleted)
+        {
+            // Ends with the attempt or after the interval. The caller awaits the attempt and sees its failure.
+            await attempt.WaitAsync(interval).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (attempt.IsCompleted)
+            {
+                break;
+            }
+
+            try
+            {
+                using NpgsqlCommand cmd = dataSource.CreateCommand(WaitedForSql);
+                _ = cmd.Parameters.AddWithValue(processId);
+                waitedFor = await cmd.ExecuteScalarAsync().ConfigureAwait(false) as string ?? waitedFor;
+            }
+            catch (NpgsqlException)
+            {
+                break;
+            }
+        }
+
+        return waitedFor;
+    }
+
+    private static async Task ApplyAsync(NpgsqlConnection conn, MigrationScript script, TimeSpan lockTimeout, CancellationToken ct)
     {
         NpgsqlTransaction tx = await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
         await using (tx.ConfigureAwait(false))
         {
+            // Local to the transaction: the wait for another runner has no limit.
+            using (NpgsqlCommand limitCmd = new(LockTimeoutSql, conn, tx))
+            {
+                string milliseconds = ((long)lockTimeout.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+                _ = limitCmd.Parameters.AddWithValue(milliseconds);
+                _ = await limitCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
             using (NpgsqlCommand execCmd = new(script.Sql, conn, tx))
             {
                 execCmd.CommandTimeout = NoCommandTimeout;
@@ -215,5 +313,8 @@ public static class SqlMigrationRunner
         return scripts;
     }
 
-    private sealed record MigrationScript(string Version, string Sql, byte[] Checksum);
+    internal sealed record MigrationScript(string Version, string Sql, byte[] Checksum);
+
+    /// <summary>How long one statement waits for a lock, and how the runner tries a refused script again.</summary>
+    internal readonly record struct MigrationLockWaits(TimeSpan LockTimeout, TimeSpan Pause, TimeSpan GiveUpAfter);
 }

@@ -31,7 +31,7 @@ internal sealed class SectionScene : IAsyncDisposable
     private readonly Dictionary<Guid, IReadOnlyList<ChatMessageItem>> _pages = [];
     private readonly int _messages;
 
-    public SectionScene(int internalRooms, int customerRooms, int messages, IUIDispatcher dispatcher, byte[]? picture = null)
+    public SectionScene(int internalRooms, int customerRooms, int messages, IUIDispatcher dispatcher, byte[]? picture = null, bool named = false, Action<ArrivedMessage>? arrived = null)
     {
         _messages = messages;
         for (int i = 0; i < internalRooms; i++)
@@ -44,7 +44,9 @@ internal sealed class SectionScene : IAsyncDisposable
             this.Rooms.Add(Customer(i, picture is null ? Guid.Empty : Guid.CreateVersion7()));
         }
 
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
+        IWorkspaceSession session = named
+            ? Named()
+            : Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
         this.Session = session;
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
@@ -82,7 +84,7 @@ internal sealed class SectionScene : IAsyncDisposable
         _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(picture is not null);
         _ = session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<byte[]?>(picture));
 
-        this.Workspace = new WorkspaceViewModel(session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(Now));
+        this.Workspace = new WorkspaceViewModel(session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), this.Time, onIncomingNotificationCandidate: arrived);
     }
 
     /// <summary>What the server holds; a test changes it before it pushes or reloads.</summary>
@@ -92,9 +94,23 @@ internal sealed class SectionScene : IAsyncDisposable
 
     public WorkspaceViewModel Workspace { get; }
 
+    /// <summary>The workspace's clock.</summary>
+    public FakeTimeProvider Time { get; } = new(Now);
+
     public static Guid InternalId(int number) => Guid.Parse($"01930000-0000-7000-8000-0000000{number + 10000:D5}");
 
     public static Guid CustomerId(int number) => Guid.Parse($"01930000-0000-7000-8000-0000000{number + 20000:D5}");
+
+    // A session that also looks names up; it changes nothing it is given.
+    private static IWorkspaceSession Named()
+    {
+        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession, IMemberNameWorkspaceSession>();
+        IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
+        _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(call => call.Arg<ChatMessageItem>());
+        _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(call => call.Arg<ConversationRoomItem>());
+        _ = names.WithMemberName(Arg.Any<ConversationMemberItem>()).Returns(call => call.Arg<ConversationMemberItem>());
+        return session;
+    }
 
     public ValueTask DisposeAsync() => this.Workspace.DisposeAsync();
 
@@ -124,6 +140,14 @@ internal sealed class SectionScene : IAsyncDisposable
             LastReadSeq = 1,
             LastActivityAtUtc = Now.AddMinutes(-number),
         };
+
+    /// <summary>Changes a message of a room's page; call it before the room is read.</summary>
+    public void Change(Guid roomId, int index, Func<ChatMessageItem, ChatMessageItem> change)
+    {
+        ChatMessageItem[] page = [.. this.PageOf(roomId)];
+        page[index] = change(page[index]);
+        _pages[roomId] = page;
+    }
 
     public IReadOnlyList<ChatMessageItem> PageOf(Guid roomId)
     {

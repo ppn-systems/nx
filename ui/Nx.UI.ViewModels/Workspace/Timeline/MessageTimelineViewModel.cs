@@ -126,6 +126,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
                 forward: id => _photoViewer!.ShareMessage(id),
                 saveToDevice: (messageId, objectId, fileName, bytes) => _attachments.RevealAsync(messageId, objectId, fileName, bytes, this.SizeOf(a => a.ObjectId == objectId), _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
                 deleteForMe: id => _operations!.DeleteForMe(id)),
+            showsLinks: this.ShowsLinks,
             onBulkDownloadFailed: count => actionBanner.Show(_loc.Format("AttachmentBulkFailedFormat", count)),
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
             onBulkDownloadSaved: _attachments.TellSaved);
@@ -141,6 +142,16 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             if (e.PropertyName == nameof(DetailsDrawerViewModel.SubPane))
             {
                 this.SharedMedia.ClearSelection();
+                this.SharedMedia.ShowLinksLeftOut();
+            }
+        };
+        navigation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsDetailsPaneOpen)
+                or nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen)
+                or nameof(WorkspaceNavigationViewModel.IsCompactLayout))
+            {
+                this.SharedMedia.ShowLinksLeftOut();
             }
         };
         _photoViewer = new RoomPhotoViewerAdapter(
@@ -159,12 +170,12 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _dispatcher,
             _cache.IsOver);
         this.PhotoViewer = _photoViewer.Viewer;
-        this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
+        this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.ShowRows, this.ShowStaleRows, this.KeepPlace,
             entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, this.InvalidateList, onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate, this.RemoveRecalledFromSearches);
         _operations = new MessageOperations(_session, _cache, _room, _loc, _time, actionBanner, clipboardTextWriter, _photoViewer, this.SharedMedia, this.Intake, this.RebuildTimeline,
             () => this.ListInvalidated?.Invoke(), this.RemoveFromSearches);
         _rowActions = new MessageRowActions(this, _operations, _attachments, _forwarder, onOpenMemberProfile);
-        room.TimelineInvalidated += this.RebuildTimeline;
+        room.TimelineInvalidated += changed => this.ScheduleRebuild(changed.RoomId);
         room.RestrictedRoomShown += this.EndEditOfRoom;
         room.AvatarLoaded += this.ShowWelcomeAvatar;
         _expiry = new DeadlineTimer(_time, _dispatcher.Post, this.NextEnd, this.DropEnded, s_expiryCheck);
@@ -277,8 +288,6 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     private MessageMediaHydrator? _mediaHydrator;
 
-    private bool _mediaRebuildPending;
-
     /// <summary>Scrolls to the bottom of the timeline and clears the floating pill.</summary>
     [RelayCommand]
     private async Task ScrollToBottomAsync()
@@ -308,12 +317,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     private void OnPollChanged(Guid roomId, Guid messageId, PollItem poll)
         => _dispatcher.Post(() =>
         {
-            if (!_disposed
-                && _cache.UpdateMessagePoll(roomId, messageId, poll)
-                && _room.ActiveRoomId == roomId
-                && _cache.FindRoom(roomId) is { } open)
+            if (!_disposed && _cache.UpdateMessagePoll(roomId, messageId, poll))
             {
-                this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
+                this.ScheduleRebuild(roomId, keepPlace: true);
             }
         });
 
@@ -350,7 +356,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         }
     }
 
-    // While a pushed message is taken in; the list is then refreshed once for all that arrived together.
+    // While a pushed message is taken in; the rows and the list are then brought up to date once for all that arrived
+    // together.
     private bool _takingPushed;
     private bool _listRefreshPending;
 
@@ -371,12 +378,19 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // A refresh reads and orders every conversation, and builds the rows that moved.
     private void InvalidateList()
     {
-        if (!_takingPushed)
+        if (_takingPushed)
+        {
+            this.InvalidateListOncePerPass();
+        }
+        else
         {
             this.ListInvalidated?.Invoke();
-            return;
         }
+    }
 
+    /// <summary>Asks for one refresh of the list for everything pushed before the next pass of the dispatcher.</summary>
+    internal void InvalidateListOncePerPass()
+    {
         if (_listRefreshPending)
         {
             return;
@@ -406,13 +420,21 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             return;
         }
 
+        if (room.RoomId == _staleRoomId)
+        {
+            _staleRoomId = Guid.Empty;
+            _staleKeepsPlace = false;
+        }
+
         if (!_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) || messages is null)
         {
-            this.TimelineEntries.Clear();
+            this.ClearRows();
             return;
         }
 
         this.RemoveRecalledFromSearches(room.RoomId, messages);
+        _builtMessages = [.. messages];
+        _builtMembers = this.MemberFacts(room);
         bool isSameRoom = _entriesRoomId == room.RoomId;
         IReadOnlyList<ChatMessageItem> seen = _room.Presence.ApplySeen(room, messages);
         this.MessageDetails.Follow(seen);
@@ -532,37 +554,100 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _cache.MarkAttachmentLoaded(messageId);
         }
 
-        if (roomId != _room.ActiveRoomId || _mediaRebuildPending)
-        {
-            return;
-        }
-
-        this.ScheduleRebuild();
+        this.ScheduleRebuild(roomId);
     }
 
-    // Many pictures can arrive together: one pass of the dispatcher shows them all.
-    private void ScheduleRebuild()
+    // The room whose rows on screen are behind what is held.
+    private Guid _staleRoomId;
+    private bool _staleKeepsPlace;
+
+    // Pushed messages and the pictures, polls and read positions that arrive: one pass of the dispatcher shows all.
+    private void ScheduleRebuild(Guid roomId, bool keepPlace = false)
     {
-        if (_disposed || _mediaRebuildPending)
+        if (_disposed || roomId == Guid.Empty || roomId != _room.ActiveRoomId)
         {
             return;
         }
 
-        _mediaRebuildPending = true;
-        _dispatcher.Post(() =>
+        bool posted = _staleRoomId != Guid.Empty;
+        _staleKeepsPlace = keepPlace || (posted && _staleKeepsPlace);
+        _staleRoomId = roomId;
+        if (!posted)
         {
-            _mediaRebuildPending = false;
-            if (_disposed)
-            {
-                return;
-            }
+            _dispatcher.Post(this.ShowStaleRows);
+        }
+    }
 
-            ConversationRoomItem? room = _cache.FindRoom(_room.ActiveRoomId);
-            if (room is not null)
-            {
-                this.RebuildTimeline(room);
-            }
-        });
+    // Also called by whatever reads the rows before that pass. A room left since then is built when it is opened.
+    private void ShowStaleRows()
+    {
+        Guid roomId = _staleRoomId;
+        bool keepPlace = _staleKeepsPlace;
+        _staleRoomId = Guid.Empty;
+        _staleKeepsPlace = false;
+        if (_disposed || roomId == Guid.Empty || _cache.FindRoom(roomId) is not { } room)
+        {
+            return;
+        }
+
+        if (keepPlace)
+        {
+            this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(room));
+        }
+        else
+        {
+            this.RebuildTimeline(room);
+        }
+    }
+
+    // A push only marks the rows; what the member does shows at once.
+    private void ShowRows(ConversationRoomItem room)
+    {
+        if (_takingPushed)
+        {
+            this.ScheduleRebuild(room.RoomId);
+        }
+        else
+        {
+            this.RebuildTimeline(room);
+        }
+    }
+
+    // What the rows on screen were built from.
+    private ChatMessageItem[] _builtMessages = [];
+    private HashSet<(Guid MemberId, string Name, bool Leads, Guid PictureId)> _builtMembers = [];
+
+    // The rows go together with what they were built from, so that no message of a closed room is held.
+    internal void ClearRows()
+    {
+        this.TimelineEntries.Clear();
+        _builtMessages = [];
+        _builtMembers = [];
+    }
+
+    // What the rows take from the members.
+    private HashSet<(Guid MemberId, string Name, bool Leads, Guid PictureId)> MemberFacts(ConversationRoomItem room)
+        => [.. _cache.ActiveMembers.Select(m => (
+            m.MemberId,
+            m.DisplayName,
+            room.HighlightAdminMessages && m.Role is RoomMemberRole.Owner or RoomMemberRole.Moderator,
+            m.AvatarObjectId))];
+
+    /// <summary>
+    /// Builds the rows of the open room when its messages, or a name, picture or membership they show, are not those
+    /// they were built from.
+    /// </summary>
+    internal void RebuildIfBehind(ConversationRoomItem room)
+    {
+        if (room.RoomId != _entriesRoomId
+            || this.TimelineEntries.Count == 0
+            || !_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages)
+            || messages is null
+            || !_builtMessages.SequenceEqual(messages)
+            || !_builtMembers.SetEquals(this.MemberFacts(room)))
+        {
+            this.RebuildTimeline(room);
+        }
     }
 
     // The sender pictures asked for, so that a rebuild does not ask again while one is on its way.
@@ -577,7 +662,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
         if (_picturesAsked.Add(objectId))
         {
-            _room.Avatars.Request(objectId, _ => this.ScheduleRebuild());
+            _room.Avatars.Request(objectId, _ => this.ScheduleRebuild(_room.ActiveRoomId));
         }
 
         return null;
@@ -693,6 +778,11 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
     /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>
     public void OpenPhotoViewer(Guid targetMessageId) => _photoViewer.Open(targetMessageId);
+
+    // The details panel shows links on its first page and on the list of links.
+    private bool ShowsLinks()
+        => (_navigation.IsCompactLayout ? _navigation.IsMobileDetailsOpen : _navigation.IsDetailsPaneOpen)
+            && _room.DetailsDrawer.SubPane is DetailsSubPane.Overview or DetailsSubPane.Links;
 
     internal void RefreshPhotoViewerSharing() => _photoViewer.RefreshSharingBlocked();
 

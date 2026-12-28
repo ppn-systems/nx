@@ -114,7 +114,17 @@ public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Nx-Install", "1.0"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        HttpResponseMessage answer;
+        try
+        {
+            answer = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new HttpRequestException("The release list did not answer in time.", ex);
+        }
+
+        using HttpResponseMessage response = answer;
         _ = response.EnsureSuccessStatusCode();
         string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         return ParseAvailableReleases(json, brand.AssemblyName, RuntimeInformation.OSArchitecture);
