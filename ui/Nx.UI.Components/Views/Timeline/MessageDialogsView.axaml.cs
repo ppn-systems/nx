@@ -2,7 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -29,5 +31,12 @@ public sealed partial class MessageDialogsView : UserControl
     }
 
     // The word being composed becomes part of the edit text before the dialog is removed.
-    private void CommitComposition() => _ = ComposerKeyboardBehavior.CommitComposition(EditDraftInput, this);
+    private void CommitComposition()
+    {
+        // The input exists once the edit dialog was opened, which is before it can close.
+        if (EditPart.Child?.GetLogicalDescendants().OfType<TextBox>().FirstOrDefault() is { } input)
+        {
+            _ = ComposerKeyboardBehavior.CommitComposition(input, this);
+        }
+    }
 }

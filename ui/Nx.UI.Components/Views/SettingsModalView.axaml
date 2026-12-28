@@ -43,94 +43,138 @@
                 <settings:SettingsMobileMenuView />
 
                 <!-- Desktop 2-Column Layout OR Mobile Step 2 Detail Pane -->
-                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsSettingsDetailPaneVisible}">
-                    <!-- Left Settings Navigation Sidebar (Desktop Only) -->
-                    <settings:SettingsNavigationView Grid.Column="0" />
-
-                <!-- Right Content Pane -->
-                <Grid Grid.Column="1" RowDefinitions="Auto,*">
-                    <!-- Mobile Step 2 Back Header -->
-                    <Border Grid.Row="0"
-                            Height="54"
-                            IsVisible="{Binding IsCompactLayout}"
-                            Background="{DynamicResource Nx.SidebarBg}"
-                            BorderBrush="{DynamicResource Nx.Border}"
-                            BorderThickness="0,0,0,1"
-                            Padding="10,0,14,0">
+                <controls:KeptPart IsShown="{Binding IsSettingsDetailPaneVisible}">
+                    <DataTemplate x:DataType="vm:SettingsViewModel">
                         <Grid ColumnDefinitions="Auto,*">
-                            <Button x:Name="MobileSettingsDetailBackButton"
-                                    Grid.Column="0"
-                                    Command="{Binding BackToMobileMenuCommand}"
-                                    AutomationProperties.Name="{Binding L.BackTooltip}"
-                                    Width="36"
-                                    Height="36"
+                            <!-- Left Settings Navigation Sidebar (Desktop Only) -->
+                            <settings:SettingsNavigationView Grid.Column="0" />
+
+                        <!-- Right Content Pane -->
+                        <Grid Grid.Column="1" RowDefinitions="Auto,*">
+                            <!-- Mobile Step 2 Back Header -->
+                            <Border Grid.Row="0"
+                                    Height="54"
+                                    IsVisible="{Binding IsCompactLayout}"
+                                    Background="{DynamicResource Nx.SidebarBg}"
+                                    BorderBrush="{DynamicResource Nx.Border}"
+                                    BorderThickness="0,0,0,1"
+                                    Padding="10,0,14,0">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <Button x:Name="MobileSettingsDetailBackButton"
+                                            Grid.Column="0"
+                                            Command="{Binding BackToMobileMenuCommand}"
+                                            AutomationProperties.Name="{Binding L.BackTooltip}"
+                                            Width="36"
+                                            Height="36"
+                                            Padding="0"
+                                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                            Background="Transparent"
+                                            Foreground="{DynamicResource Nx.TextPrimary}">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
+                                    </Button>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding ActiveSectionTitle}"
+                                               FontSize="16.5"
+                                               FontWeight="Bold"
+                                               Margin="6,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Grid>
+                            </Border>
+
+                            <!-- Desktop Modal Close X -->
+                            <Button Grid.Row="0"
+                                    IsVisible="{Binding !IsCompactLayout}"
+                                    Command="{Binding CloseCommand}"
+                                    AutomationProperties.Name="{Binding L.CloseButton}"
+                                    HorizontalAlignment="Right"
+                                    Margin="0,12,14,4"
+                                    Width="30"
+                                    Height="30"
                                     Padding="0"
                                     CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                     Background="Transparent"
-                                    Foreground="{DynamicResource Nx.TextPrimary}">
-                                <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
+                                    Foreground="{DynamicResource Nx.TextMuted}">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
                             </Button>
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding ActiveSectionTitle}"
-                                       FontSize="16.5"
-                                       FontWeight="Bold"
-                                       Margin="6,0,0,0"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                            <ScrollViewer Grid.Row="1" Classes="section" Classes.mobile="{Binding IsCompactLayout}" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <!-- 1. General Settings -->
+                                    <controls:KeptPart IsShown="{Binding IsGeneralSection}">
+                                        <DataTemplate>
+                                            <settings:GeneralSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 2. Account & Security -->
+                                    <controls:KeptPart IsShown="{Binding IsAccountSection}">
+                                        <DataTemplate>
+                                            <settings:AccountSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 3. Privacy -->
+                                    <controls:KeptPart IsShown="{Binding IsPrivacySection}">
+                                        <DataTemplate>
+                                            <settings:PrivacySettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 4. Sync & Backup -->
+                                    <controls:KeptPart IsShown="{Binding IsSyncSection}">
+                                        <DataTemplate>
+                                            <settings:SyncSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 5. Storage Management -->
+                                    <controls:KeptPart IsShown="{Binding IsStorageSection}">
+                                        <DataTemplate>
+                                            <settings:StorageSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 6. Theme (3 Visual Preview Cards + Chat Background Toggle) -->
+                                    <controls:KeptPart IsShown="{Binding IsThemeSection}">
+                                        <DataTemplate>
+                                            <settings:ThemeSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 7. Notification (On/Off Laptop Cards + Sound Toggle) -->
+                                    <controls:KeptPart IsShown="{Binding IsNotificationSection}">
+                                        <DataTemplate>
+                                            <settings:NotificationSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 8. Message -->
+                                    <controls:KeptPart IsShown="{Binding IsMessageSection}">
+                                        <DataTemplate>
+                                            <settings:MessageSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 9. Utilities (Shortcuts, Clipboard Links, Typing @ / Shortcuts) -->
+                                    <controls:KeptPart IsShown="{Binding IsUtilitiesSection}">
+                                        <DataTemplate>
+                                            <settings:UtilitiesSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+
+                                    <!-- 10. Announcements of the organization -->
+                                    <controls:KeptPart IsShown="{Binding IsAnnouncementsSection}">
+                                        <DataTemplate>
+                                            <settings:AnnouncementSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
+                                </StackPanel>
+                            </ScrollViewer>
                         </Grid>
-                    </Border>
-
-                    <!-- Desktop Modal Close X -->
-                    <Button Grid.Row="0"
-                            IsVisible="{Binding !IsCompactLayout}"
-                            Command="{Binding CloseCommand}"
-                            AutomationProperties.Name="{Binding L.CloseButton}"
-                            HorizontalAlignment="Right"
-                            Margin="0,12,14,4"
-                            Width="30"
-                            Height="30"
-                            Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                            Background="Transparent"
-                            Foreground="{DynamicResource Nx.TextMuted}">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
-                    </Button>
-
-                    <ScrollViewer Grid.Row="1" Classes="section" Classes.mobile="{Binding IsCompactLayout}" VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <!-- 1. General Settings -->
-                            <settings:GeneralSettingsView IsVisible="{Binding IsGeneralSection}" />
-
-                            <!-- 2. Account & Security -->
-                            <settings:AccountSettingsView IsVisible="{Binding IsAccountSection}" />
-
-                            <!-- 3. Privacy -->
-                            <settings:PrivacySettingsView IsVisible="{Binding IsPrivacySection}" />
-
-                            <!-- 4. Sync & Backup -->
-                            <settings:SyncSettingsView IsVisible="{Binding IsSyncSection}" />
-
-                            <!-- 5. Storage Management -->
-                            <settings:StorageSettingsView IsVisible="{Binding IsStorageSection}" />
-
-                            <!-- 6. Theme (3 Visual Preview Cards + Chat Background Toggle) -->
-                            <settings:ThemeSettingsView IsVisible="{Binding IsThemeSection}" />
-
-                            <!-- 7. Notification (On/Off Laptop Cards + Sound Toggle) -->
-                            <settings:NotificationSettingsView IsVisible="{Binding IsNotificationSection}" />
-
-                            <!-- 8. Message -->
-                            <settings:MessageSettingsView IsVisible="{Binding IsMessageSection}" />
-
-                            <!-- 9. Utilities (Shortcuts, Clipboard Links, Typing @ / Shortcuts) -->
-                            <settings:UtilitiesSettingsView IsVisible="{Binding IsUtilitiesSection}" />
-
-                            <!-- 10. Announcements of the organization -->
-                            <settings:AnnouncementSettingsView IsVisible="{Binding IsAnnouncementsSection}" />
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Grid>
+                    </Grid>
+                    </DataTemplate>
+                </controls:KeptPart>
             </Grid>
         </Border>
     </Border>

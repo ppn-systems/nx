@@ -20,8 +20,11 @@
         <views:ClosedAccountView IsVisible="{Binding IsShowingClosedData}" />
         <views:ChooseServerView DataContext="{Binding ChooseServer}"
                                 IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsShowingChooseServer}" />
-        <views:SettingsModalView DataContext="{Binding Settings}"
-                                 IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).Settings.IsOpen}" />
+        <controls:KeptPart IsShown="{Binding Settings.IsOpen}">
+            <DataTemplate x:DataType="shell:AppShellViewModel">
+                <views:SettingsModalView DataContext="{Binding Settings}" />
+            </DataTemplate>
+        </controls:KeptPart>
 
         <!-- Release Update Banner -->
         <Border IsVisible="{Binding IsUpdateBannerVisible}"
@@ -132,84 +135,95 @@
         </Border>
 
         <!-- Full-Window Idle/Manual Workspace Lock Overlay -->
-        <Border IsVisible="{Binding IsWorkspaceLocked}"
-                behaviors:DialogBehavior.IsDialog="True"
-                Background="{DynamicResource Nx.Surface}">
-            <Border MaxWidth="420"
-                    Margin="16"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Center"
-                    Background="{DynamicResource Nx.SurfaceRaised}"
-                    BorderBrush="{DynamicResource Nx.BorderStrong}"
-                    BorderThickness="1"
-                    CornerRadius="{DynamicResource Nx.RadiusDialog}"
-                    Padding="28"
-                    BoxShadow="{DynamicResource Nx.ShadowFloat}">
-                <StackPanel Spacing="16" HorizontalAlignment="Center">
-                    <Border Width="48"
-                            Height="48"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                            HorizontalAlignment="Center"
-                            Background="{DynamicResource Nx.AccentSoft}">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Lock}"
-                                  Width="22"
-                                  Height="22"
-                                  Foreground="{DynamicResource Nx.Accent}" />
-                    </Border>
+        <controls:KeptPart IsShown="{Binding IsWorkspaceLocked}">
+            <DataTemplate x:DataType="shell:AppShellViewModel">
+            <Border behaviors:DialogBehavior.IsDialog="True"
+                    Background="{DynamicResource Nx.Surface}">
+                <Border MaxWidth="420"
+                        Margin="16"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource Nx.SurfaceRaised}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource Nx.RadiusDialog}"
+                        Padding="28"
+                        BoxShadow="{DynamicResource Nx.ShadowFloat}">
+                    <StackPanel Spacing="16" HorizontalAlignment="Center">
+                        <Border Width="48"
+                                Height="48"
+                                CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                HorizontalAlignment="Center"
+                                Background="{DynamicResource Nx.AccentSoft}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Lock}"
+                                      Width="22"
+                                      Height="22"
+                                      Foreground="{DynamicResource Nx.Accent}" />
+                        </Border>
 
-                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-                        <controls:AvatarBadgeControl Initials="{Binding ActiveAccountInitials}"
-                                                     ColorIndex="0"
-                                                     AvatarSize="36"
-                                                     InitialsFontSize="13" />
-                        <StackPanel VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="{Binding ActiveAccountDisplayName}"
-                                       FontSize="14"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <TextBlock Text="{Binding ActiveOrganizationName}"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                            <controls:AvatarBadgeControl Initials="{Binding ActiveAccountInitials}"
+                                                         ColorIndex="0"
+                                                         AvatarSize="36"
+                                                         InitialsFontSize="13" />
+                            <StackPanel VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Text="{Binding ActiveAccountDisplayName}"
+                                           FontSize="14"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{Binding ActiveOrganizationName}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
                         </StackPanel>
+
+                        <TextBlock Text="{Binding L.LockScreenTitle}"
+                                   FontSize="18"
+                                   FontWeight="Bold"
+                                   TextAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                        <TextBlock Text="{Binding L.LockScreenSubtitle}"
+                                   FontSize="13"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+
+                        <Button Classes="primary" Command="{Binding UnlockWorkspaceCommand}"
+                                Content="{Binding L.LockScreenUnlockButton}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Padding="16,11"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                Foreground="{DynamicResource Nx.TextOnAccent}" />
+
+                        <Button Command="{Binding SignOutActiveScopeCommand}"
+                                Content="{Binding L.RailSignOutTooltip}"
+                                HorizontalAlignment="Center"
+                                Padding="12,6"
+                                CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                Background="Transparent"
+                                Foreground="{DynamicResource Nx.Danger}" />
                     </StackPanel>
-
-                    <TextBlock Text="{Binding L.LockScreenTitle}"
-                               FontSize="18"
-                               FontWeight="Bold"
-                               TextAlignment="Center"
-                               Foreground="{DynamicResource Nx.TextPrimary}" />
-
-                    <TextBlock Text="{Binding L.LockScreenSubtitle}"
-                               FontSize="13"
-                               TextWrapping="Wrap"
-                               TextAlignment="Center"
-                               Foreground="{DynamicResource Nx.TextSecondary}" />
-
-                    <Button Classes="primary" Command="{Binding UnlockWorkspaceCommand}"
-                            Content="{Binding L.LockScreenUnlockButton}"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Center"
-                            Padding="16,11"
-                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                            FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.PrimaryButtonBg}"
-                            Foreground="{DynamicResource Nx.TextOnAccent}" />
-
-                    <Button Command="{Binding SignOutActiveScopeCommand}"
-                            Content="{Binding L.RailSignOutTooltip}"
-                            HorizontalAlignment="Center"
-                            Padding="12,6"
-                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
-                            Background="Transparent"
-                            Foreground="{DynamicResource Nx.Danger}" />
-                </StackPanel>
+                </Border>
             </Border>
-        </Border>
+            </DataTemplate>
+        </controls:KeptPart>
 
         <!-- Blocking privacy notice gate: above every other overlay -->
-        <views:PrivacyNoticeGateView DataContext="{Binding PrivacyNotice}" />
+        <controls:KeptPart IsShown="{Binding PrivacyNotice.IsBlocking}">
+            <DataTemplate x:DataType="shell:AppShellViewModel">
+                <views:PrivacyNoticeGateView DataContext="{Binding PrivacyNotice}" />
+            </DataTemplate>
+        </controls:KeptPart>
 
         <!-- A temporary password comes before the notice: the account is held here until it is changed -->
-        <views:RequiredPasswordView DataContext="{Binding RequiredPassword}" />
+        <controls:KeptPart IsShown="{Binding RequiredPassword.IsBlocking}">
+            <DataTemplate x:DataType="shell:AppShellViewModel">
+                <views:RequiredPasswordView DataContext="{Binding RequiredPassword}" />
+            </DataTemplate>
+        </controls:KeptPart>
     </Grid>
 </UserControl>

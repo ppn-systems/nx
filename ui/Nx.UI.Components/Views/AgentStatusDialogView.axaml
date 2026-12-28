@@ -27,7 +27,7 @@
             Background="{DynamicResource Nx.BackdropScrim}"
             behaviors:DialogBehavior.IsDialog="True"
             behaviors:DialogBehavior.Close="{Binding AgentStatus.CloseDialogCommand}"
-            PointerPressed="OnBackdropPointerPressed">
+            behaviors:DialogBehavior.CloseOnTapBeside="True">
         <Border x:Name="Card"
                 Classes="card"
                 Classes.compact="{Binding Navigation.IsCompactLayout}"

@@ -109,7 +109,7 @@ public sealed partial class WorkspaceView : UserControl
         {
             if (_workspace?.Navigation.IsContactsSection == true)
             {
-                ContactsPaneHost.FocusSearch();
+                (ContactsPaneHost.Child as ContactsView)?.FocusSearch();
             }
             else
             {
@@ -253,26 +253,26 @@ public sealed partial class WorkspaceView : UserControl
 
         if (_workspace?.Navigation.IsPersonalMeSection == true)
         {
-            MobileMePaneHost.IsVisible = true;
-            ContactsPaneHost.IsVisible = false;
+            MobileMePaneHost.IsShown = true;
+            ContactsPaneHost.IsShown = false;
             ListPaneHost.IsVisible = false;
             TimelinePaneHost.IsVisible = false;
             DetailsPaneHost.IsVisible = false;
             return;
         }
 
-        MobileMePaneHost.IsVisible = false;
+        MobileMePaneHost.IsShown = false;
 
         if (_workspace?.Navigation.IsContactsSection == true)
         {
-            ContactsPaneHost.IsVisible = true;
+            ContactsPaneHost.IsShown = true;
             ListPaneHost.IsVisible = false;
             TimelinePaneHost.IsVisible = false;
             DetailsPaneHost.IsVisible = false;
             return;
         }
 
-        ContactsPaneHost.IsVisible = false;
+        ContactsPaneHost.IsShown = false;
 
         if (!isCompact)
         {
@@ -289,6 +289,10 @@ public sealed partial class WorkspaceView : UserControl
             Grid.SetColumn(DetailsPaneHost, 3);
             Grid.SetColumnSpan(DetailsPaneHost, 1);
             DetailsPaneHost.IsVisible = _workspace?.Navigation.IsDetailsPaneOpen ?? false;
+
+            // Before the first layout, and until the shell has heard that a narrow window is one, the wide layout is only
+            // assumed: a phone would build a pane it does not show.
+            DetailsPart.IsShown = DetailsPaneHost.IsVisible && this.Bounds.Width >= CompactBreakpointWidth;
             return;
         }
 
@@ -298,6 +302,7 @@ public sealed partial class WorkspaceView : UserControl
         ListPaneHost.IsVisible = !showConversation;
         TimelinePaneHost.IsVisible = showConversation && !showDetails;
         DetailsPaneHost.IsVisible = showDetails;
+        DetailsPart.IsShown = showDetails;
 
         if (showDetails)
         {
