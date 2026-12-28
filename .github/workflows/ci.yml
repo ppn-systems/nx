@@ -461,7 +461,7 @@ jobs:
 
       - name: TEMPORARY sign-in run against a real Host
         shell: bash
-        timeout-minutes: 15
+        timeout-minutes: 22
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/check/signin"; mkdir -p "$out"
@@ -480,6 +480,7 @@ jobs:
           code=0; OUT="$out" python3 -I scripts/tmp-signin.py || code=$?
           adb="$ANDROID_HOME/platform-tools/adb"
           "$adb" logcat -d > "$out/logcat.txt"
+          PLAIN="$RUNNER_TEMP/check/plain" bash scripts/tmp-compare.sh || echo "::warning::the comparison did not finish"
           echo "== messages kept by the server"; docker exec signin-pg psql -U postgres -d nx -Atc "select table_name from information_schema.tables where table_name like '%message%' order by 1" || true
           docker exec signin-pg psql -U postgres -d nx -Atc "select count(*) from messages where to_jsonb(messages)::text like '%xinchao644%'" || true
           echo "== crash marks"; grep -E "FATAL|Unhandled|MissingMethod|MissingMember|TypeLoad|TypeInitialization|MissingManifest|DllNotFound|EntryPointNotFound" "$out/logcat.txt" | head -20 || true

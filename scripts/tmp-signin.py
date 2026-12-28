@@ -120,6 +120,26 @@ while not find(named("Bạn chưa có hội thoại nào."), timeout=5, required
     if time.time() > end:
         sys.exit("the workspace did not open")
 snap("workspace")
+
+def files(label):
+    adb("root"); adb("wait-for-device")
+    print(f"== app files {label}\n" + adb("shell", "find /data/data/com.ppnsys.nx/files -type f -exec ls -l {} +"), flush=True)
+    adb("reverse", "tcp:57300", "tcp:57300")
+
+def restart():
+    files("before the restart")
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(3)
+    start()
+    time.sleep(20); snap("restarted")
+    seen = " ".join(n[1] for n in nodes())
+    print("RESULT", os.path.basename(OUT), "after restart:", "SERVER SCREEN, session lost" if "Tên máy chủ" in seen
+          else "SIGN-IN SCREEN, session lost" if "Mật khẩu" in seen else "session kept" if "Tin nhắn" in seen else "unknown")
+    files("after the restart")
+
+if os.environ.get("QUICK"):
+    restart()
+    sys.exit(0)
 def at(x, y):
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(3)
@@ -134,7 +154,7 @@ if item:
 else:
     print("the plus menu is not in the accessibility tree; tapping its first item by place"); at(780, 340)
 snap("create-dialog")
-boxes = maybe(lambda n: "TextBox" in n[0])
+boxes = maybe(lambda n: "TextBox" in n[0] and "Nhập tên nhóm" in n[2])
 if boxes:
     tap(boxes[0])
 else:
@@ -175,10 +195,6 @@ time.sleep(5); snap("sent-keyboard-open")
 hide_keyboard(); snap("sent")
 print("message seen after sending:", bool(maybe(message)))
 
-adb("shell", "am", "force-stop", PKG)
-time.sleep(3)
-start()
-time.sleep(12); snap("restarted")
-print("sign-in screen back after restart:", bool(maybe(named("Đăng nhập"), 1)))
+restart()
 open_room(); snap("restarted-room")
 print("message seen after restart:", bool(maybe(message)))
