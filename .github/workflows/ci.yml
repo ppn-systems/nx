@@ -432,7 +432,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.android_apk == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -458,30 +458,6 @@ jobs:
           NX_CHECK_OUT: ${{ runner.temp }}/check
           NX_CHECK_EXPECT_FIREBASE: 1
         run: bash scripts/android-emulator-check.sh "$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk"
-
-      # TEMPORARY, removed before review: ten runs in a row, and an APK without the English texts.
-      - name: Repeat the check (temporary)
-        shell: bash
-        timeout-minutes: 35
-        env:
-          NX_CHECK_EXPECT_FIREBASE: 1
-          NX_CHECK_COLD_STARTS: 1
-        run: |
-          set +e -uo pipefail
-          passed=0
-          for i in $(seq 1 10); do
-            NX_CHECK_OUT="$RUNNER_TEMP/check/run$i" bash scripts/android-emulator-check.sh "$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk" > "$RUNNER_TEMP/run$i.log" 2>&1
-            rc=$?
-            echo "REPEAT run $i exit=$rc"
-            if [ "$rc" = 0 ]; then passed=$((passed + 1)); else tail -n 40 "$RUNNER_TEMP/run$i.log"; fi
-            grep -c "Broken pipe" "$RUNNER_TEMP/run$i.log"
-          done
-          echo "REPEAT passed $passed of 10"
-          rm -rf artifacts ui/Nx.UI.Core/Resources/Strings.en.resx
-          dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-x64 -o "$RUNNER_TEMP/no-en" -p:AndroidPackageFormat=apk > "$RUNNER_TEMP/no-en.log" 2>&1 || tail -n 30 "$RUNNER_TEMP/no-en.log"
-          NX_CHECK_OUT="$RUNNER_TEMP/check/no-en" bash scripts/android-emulator-check.sh "$RUNNER_TEMP/no-en/com.ppnsys.nx-Signed.apk" > "$RUNNER_TEMP/no-en-check.log" 2>&1
-          echo "REPEAT no-en check exit=$?"
-          grep -E "^ok |::error|^\"" "$RUNNER_TEMP/no-en-check.log"
 
       - uses: actions/upload-artifact@v7
         if: always()
