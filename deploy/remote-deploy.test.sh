@@ -821,16 +821,21 @@ case_changed_runtime_password_waits_for_the_full_up() {
 }
 
 # The connection that reads the output goes away during the migration: the next line of output ends the script.
-case_lost_connection_puts_env_back() {
-  local n=lost_connection_puts_env_back rc; new_case $n
-  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" STUB_MIGRATE_HANGS=1 STUB_SHORT_WAIT=2 STUB_MIGRATE_EXIT=1 \
+lost_connection_case() { # lost_connection_case <name> <exit code of the migration>
+  local n="$1" code="$2" rc; new_case "$n"
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" STUB_MIGRATE_HANGS=1 STUB_SHORT_WAIT=2 STUB_MIGRATE_EXIT="$code" \
       bash ./remote-deploy.sh "$C" 2.0.0 staging 2>&1 </dev/null ) | sed '/Migrating the database/q' > "$C/out"
   rc="${PIPESTATUS[0]}"
-  [ "$rc" != 0 ] || { fail $n "exit 0"; return; }
-  check $n "old containers touched" old_containers_untouched || return
-  check $n ".env" cmp -s "$C/.env" "$C/.env.previous" || return
-  check $n "files left" files_gone || return
-  pass $n
+  [ "$rc" != 0 ] || { fail "$n" "exit 0"; return; }
+  check "$n" "old containers touched" old_containers_untouched || return
+  check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+  check "$n" "files left" files_gone || return
+  pass "$n"
+}
+case_lost_connection_puts_env_back() { lost_connection_case lost_connection_puts_env_back 1; }
+# A migration that succeeds says so before the first container is replaced, so the lost connection is noticed in time.
+case_lost_connection_in_a_successful_migration_puts_env_back() {
+  lost_connection_case lost_connection_in_a_successful_migration_puts_env_back 0
 }
 
 # The end of the migration was not seen, so it may still run: it is stopped before anything is said about the old version.

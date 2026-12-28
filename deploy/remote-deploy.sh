@@ -324,6 +324,7 @@ compose pull || abort_before_replace
 migration_started=$SECONDS
 migrate_first || abort_before_replace
 
+echo "The database is migrated; replacing the containers."
 env_unapplied=0
 if start_stack "$(time_left $((migration_started + up_timeout)))" && gate "$(env_value NX_WS_PORT)"; then
   cp .env .env.previous
