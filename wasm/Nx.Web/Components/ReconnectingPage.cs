@@ -2,13 +2,18 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
+using Nx.Web.Services;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.Components;
 
-/// <summary>A page that re-renders when the session changes and reloads once after each reconnect.</summary>
+/// <summary>
+/// A page that re-renders when the session changes, reloads once after each reconnect and holds back a silent update
+/// while it has unfinished work.
+/// </summary>
 public abstract class ReconnectingPage : ComponentBase, IDisposable
 {
     private bool _wasOffline;
@@ -17,18 +22,39 @@ public abstract class ReconnectingPage : ComponentBase, IDisposable
     [Inject]
     protected AdminSession Session { get; set; } = default!;
 
+    [Inject]
+    private UpdateBridge Updates { get; set; } = default!;
+
+    /// <summary>Gets the name under which the page reports unfinished work, or null when it never has any.</summary>
+    protected virtual string? BusyKey => null;
+
+    /// <summary>Gets a value indicating whether an update now would lose typed input or a request in flight.</summary>
+    protected virtual bool HasUnfinishedWork => false;
+
     /// <summary>Gets a value indicating whether a reload is safe now; false while it would lose unsaved input.</summary>
     protected virtual bool CanReload => true;
 
     /// <inheritdoc />
+    [SuppressMessage("Design", "CA1063", Justification = "Taking the busy report back must not depend on an override calling base.Dispose(bool).")]
     public void Dispose()
     {
         this.Dispose(true);
+
+        // Here and not in Dispose(bool): a page cannot forget what it did not have to write.
+        if (this.BusyKey is { } key)
+        {
+            _ = this.Updates.SetBusyAsync(key, false);
+        }
+
         GC.SuppressFinalize(this);
     }
 
     /// <inheritdoc />
     protected override void OnInitialized() => this.Session.Changed += this.OnSessionChanged;
+
+    /// <inheritdoc />
+    protected override Task OnAfterRenderAsync(bool firstRender)
+        => this.BusyKey is { } key ? this.Updates.SetBusyAsync(key, this.HasUnfinishedWork) : Task.CompletedTask;
 
     /// <summary>Loads the page data again.</summary>
     protected abstract Task ReloadAsync();

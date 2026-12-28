@@ -1,6 +1,5 @@
 @page "/storage"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
@@ -130,18 +129,10 @@ else
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("storage", _screen.IsBusy || _screen.IsLimitEdited);
+    protected override string BusyKey => "storage";
 
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            _ = Updates.SetBusyAsync("storage", false);
-        }
+    protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.IsLimitEdited;
 
-        base.Dispose(disposing);
-    }
 
     private async Task SaveAsync()
     {

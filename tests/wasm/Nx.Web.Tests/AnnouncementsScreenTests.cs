@@ -88,6 +88,30 @@ public sealed class AnnouncementsScreenTests
         _ = await _client.Received(1).ListAnnouncementsAsync(first, Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task LoadMore_SaysThatOlderOnesAreComing_UntilALoadTakesOver()
+    {
+        this.Answer(true, Row(AnnouncementState.Ended, -5));
+        using AnnouncementsScreen screen = this.Create();
+        await screen.LoadAsync();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<ManagedAnnouncementSnapshot>, bool)> older = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _client.ListAnnouncementsAsync(Arg.Any<ManagedAnnouncementSnapshot?>(), Arg.Any<CancellationToken>()).Returns(older.Task);
+
+        Task more = screen.LoadMoreAsync();
+
+        Assert.True(screen.IsLoadingMore);
+        Assert.False(screen.IsLoading);
+
+        this.Answer(false, Row(AnnouncementState.Active));
+        await screen.LoadAsync();
+
+        Assert.False(screen.IsLoadingMore);
+        older.SetResult((OpStatus.Ok, [Row(AnnouncementState.Ended, -20)], false));
+        await more.ConfigureAwait(true);
+        Assert.False(screen.IsLoadingMore);
+        Assert.Empty(screen.Past);
+    }
+
     [Theory]
     [InlineData("  ", "x", "2026-12-30T17:00", "Announcements_Error_Title")]
     [InlineData("t", "x", "", "Announcements_Error_End")]

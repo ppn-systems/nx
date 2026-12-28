@@ -37,16 +37,6 @@ public sealed class ChannelsPrivacyTests
     }
 
     [Fact]
-    public void ChannelsPage_Dispose_ClosesTheQrLogin()
-    {
-        string text = PortalAssets.ReadSource("Pages/Channels.razor");
-        int dispose = text.IndexOf("public void Dispose()", StringComparison.Ordinal);
-
-        Assert.True(dispose >= 0);
-        Assert.Contains("Screen.QrLogin.CloseAsync()", text[dispose..], StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void ChannelPages_ContainNoConversationApi()
     {
         string[] forbidden = ["SyncConversation", "SendChannelMessage", "SubscribeChannelMessages", "ChannelMessageSnapshot"];

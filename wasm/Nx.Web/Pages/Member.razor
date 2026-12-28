@@ -1,7 +1,6 @@
 @page "/members/{MemberIdText}"
 @page "/members/{MemberIdText}/sessions"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject NavigationManager Nav
 @inject TimeProvider Time
 @inject ToastService Toasts
@@ -260,9 +259,13 @@
         await ReloadAsync();
     }
 
+    protected override string BusyKey => "member";
+
+    protected override bool HasUnfinishedWork => _page?.IsBusy == true;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await Updates.SetBusyAsync("member", _page?.IsBusy == true);
+        await base.OnAfterRenderAsync(firstRender);
         if (_focusDevices && _page is { ShowsDevices: true })
         {
             _focusDevices = false;
@@ -316,7 +319,6 @@
     protected override void Dispose(bool disposing)
     {
         _page?.Leave();
-        _ = Updates.SetBusyAsync("member", false);
         base.Dispose(disposing);
     }
 }

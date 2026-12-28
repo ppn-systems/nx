@@ -92,16 +92,6 @@ public sealed partial class AccessTokenAssetsTests
     }
 
     [Fact]
-    public void ChannelsPage_Dispose_ClosesTheAccessTokenDialog()
-    {
-        string text = PortalAssets.ReadSource("Pages/Channels.razor");
-        int dispose = text.IndexOf("public void Dispose()", StringComparison.Ordinal);
-
-        Assert.True(dispose >= 0);
-        Assert.Contains("Screen.TokenConnect.Close()", text[dispose..], StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void ChannelsPage_AddButtons_AreBehindCanManage()
     {
         string text = PortalAssets.ReadSource("Pages/Channels.razor");

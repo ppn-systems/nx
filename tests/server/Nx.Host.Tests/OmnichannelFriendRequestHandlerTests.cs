@@ -455,7 +455,7 @@ public sealed class OmnichannelFriendRequestHandlerTests
         this.SeedAccount(s_organizationA, s_facebook, ChannelKind.FacebookPage);
         this.SeedAccount(s_organizationB, s_zaloOfB, ChannelKind.ZaloPersonal);
 
-        CallerAccessGuard guard = new(_identity, _store, new InMemoryRoutingStore(_store, _time));
+        CallerAccessGuard guard = new(_identity, _store);
         ChannelFriendRequestService service = new(
             _store,
             _friends,

@@ -17,7 +17,7 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class ProxyDirectory
 {
-    private readonly LoadSequence _loads = new();
+    private readonly ListLoad _list = new();
     private readonly Func<IChannelAccountSocketClient?> _client;
     private readonly HashSet<Guid> _asked = [];
 
@@ -35,13 +35,13 @@ public sealed class ProxyDirectory
     public IReadOnlyList<EgressProxySnapshot> Items { get; private set; } = [];
 
     /// <summary>Gets a value indicating whether a read succeeded.</summary>
-    public bool IsLoaded { get; private set; }
+    public bool IsLoaded => _list.IsLoaded;
 
     /// <summary>Gets a value indicating whether a read is running.</summary>
-    public bool IsLoading { get; private set; }
+    public bool IsLoading => _list.IsLoading;
 
     /// <summary>Gets the localization key of the last error, or null.</summary>
-    public string? ErrorKey { get; private set; }
+    public string? ErrorKey => _list.ErrorKey;
 
     /// <summary>Returns the name of the proxy, or null when it is not in the list.</summary>
     public string? NameOf(Guid proxyId) => this.Items.FirstOrDefault(p => p.ProxyId == proxyId)?.Name;
@@ -69,28 +69,14 @@ public sealed class ProxyDirectory
             return;
         }
 
-        await _loads.RunAsync(
-            v => this.IsLoading = v,
-            k => this.ErrorKey = k,
-            async ticket =>
+        await _list.RunAsync(
+            () =>
             {
                 this.Changed?.Invoke();
-                ListEgressProxiesOutcome outcome = await client.ListEgressProxiesAsync(CancellationToken.None).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
-                {
-                    return;
-                }
-
-                if (outcome.IsOk)
-                {
-                    this.Items = outcome.Proxies;
-                    this.IsLoaded = true;
-                }
-                else
-                {
-                    this.ErrorKey = ScreenErrors.ForStatus(outcome.Status);
-                }
+                return client.ListEgressProxiesAsync(CancellationToken.None);
             },
+            static outcome => outcome.Status,
+            outcome => this.Items = outcome.Proxies,
             CancellationToken.None).ConfigureAwait(false);
         this.Changed?.Invoke();
     }
@@ -98,12 +84,9 @@ public sealed class ProxyDirectory
     /// <summary>Forgets the list; a read still running is ignored.</summary>
     public void Clear()
     {
-        _ = _loads.Begin();
+        _list.Reset();
         _asked.Clear();
         this.Items = [];
-        this.IsLoaded = false;
-        this.IsLoading = false;
-        this.ErrorKey = null;
         this.Changed?.Invoke();
     }
 }

@@ -1,6 +1,5 @@
 @page "/availability"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
@@ -185,8 +184,9 @@ else
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("availability", _screen.IsBusy);
+    protected override string BusyKey => "availability";
+
+    protected override bool HasUnfinishedWork => _screen.IsBusy;
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -243,7 +243,6 @@ else
         _screen.Changed -= OnChanged;
         Session.Changed -= OnConnectionChanged;
         _screen.Dispose();
-        _ = Updates.SetBusyAsync("availability", false);
         base.Dispose(disposing);
     }
 }

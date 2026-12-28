@@ -60,8 +60,9 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         InboundMessageInput input,
         CancellationToken ct)
     {
+        // The organization pin travels with the first command, the identity lookup.
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -204,37 +205,39 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
             else if (!input.IsSelf)
             {
-                using (NpgsqlCommand profile = new(InboundMessageSql.UpdateIdentityProfile, session.Connection, session.Transaction))
-                {
-                    Add(profile, organizationId.Value);
-                    Add(profile, input.ChannelAccountId);
-                    Add(profile, input.ProviderUserId);
-                    Add(profile, hasName ? input.DisplayName : string.Empty);
-                    Add(profile, input.AvatarUrl);
-                    _ = await profile.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                }
+                // One round trip while the conversation is locked: the identity, then the contact's name and phone.
+                using NpgsqlBatch batch = new(session.Connection, session.Transaction);
+                NpgsqlBatchCommand profile = AddTo(batch, InboundMessageSql.UpdateIdentityProfile);
+                Add(profile, organizationId.Value);
+                Add(profile, input.ChannelAccountId);
+                Add(profile, input.ProviderUserId);
+                Add(profile, hasName ? input.DisplayName : string.Empty);
+                Add(profile, input.AvatarUrl);
 
+                NpgsqlBatchCommand? providerName = null;
                 if (hasName)
                 {
-                    using NpgsqlCommand providerName = new(InboundMessageSql.UpdateContactCustomerName, session.Connection, session.Transaction);
+                    providerName = AddTo(batch, InboundMessageSql.UpdateContactCustomerName);
                     Add(providerName, organizationId.Value);
                     Add(providerName, contactId);
                     Add(providerName, input.DisplayName);
                     Add(providerName, now);
-                    // A new conversation is published with its contact, so only a later change of the name is announced.
-                    contactChanged = await providerName.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0 && seq > 1;
                 }
 
                 // Customer text only (never is_self: that would store the shop's own hotline); the number is never logged.
+                NpgsqlBatchCommand? phone = null;
                 if (VietnamesePhoneDetector.TryDetect(input.Body, out string detectedPhone))
                 {
-                    using NpgsqlCommand phone = new(InboundMessageSql.SetDetectedPhone, session.Connection, session.Transaction);
+                    phone = AddTo(batch, InboundMessageSql.SetDetectedPhone);
                     Add(phone, organizationId.Value);
                     Add(phone, contactId);
                     Add(phone, detectedPhone);
                     Add(phone, now);
-                    contactChanged |= await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
                 }
+
+                _ = await batch.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                // A new conversation is published with its contact, so only a later change of the name is announced.
+                contactChanged = (providerName is { RecordsAffected: > 0 } && seq > 1) || phone is { RecordsAffected: > 0 };
             }
 
             Guid[]? cleared;
@@ -326,8 +329,11 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
         DateTimeOffset now,
         CancellationToken ct)
     {
-        Guid? existing = await FindIdentityContactAsync(session, organizationId, input, ct).ConfigureAwait(false);
-        if (existing is { } known)
+        NpgsqlBatchCommand first = session.CreateFirstCommand(InboundMessageSql.FindIdentityContact);
+        Add(first, organizationId.Value);
+        Add(first, input.ChannelAccountId);
+        Add(first, input.ProviderUserId);
+        if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is Guid known)
         {
             return known;
         }
@@ -373,23 +379,13 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             _ = await orphan.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
-        Guid? winner = await FindIdentityContactAsync(session, organizationId, input, ct).ConfigureAwait(false);
-        return winner ?? throw new InvalidOperationException("Channel identity vanished during inbound message apply.");
-    }
-
-    private static async Task<Guid?> FindIdentityContactAsync(
-        OrganizationDbSession session,
-        OrganizationId organizationId,
-        InboundMessageInput input,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand cmd = new(InboundMessageSql.FindIdentityContact, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, input.ChannelAccountId);
-        Add(cmd, input.ProviderUserId);
-
-        object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-        return scalar is Guid contactId ? contactId : null;
+        using NpgsqlCommand winner = new(InboundMessageSql.FindIdentityContact, session.Connection, session.Transaction);
+        Add(winner, organizationId.Value);
+        Add(winner, input.ChannelAccountId);
+        Add(winner, input.ProviderUserId);
+        return await winner.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid theirs
+            ? theirs
+            : throw new InvalidOperationException("Channel identity vanished during inbound message apply.");
     }
 
     private static async Task<bool> TryInsertConversationAsync(
@@ -413,6 +409,16 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
 
     private sealed record LockedConversation(Guid Id, long LastSeq, ChannelConversationKind Kind, Guid ContactId, Guid[] Assignees);
 
+    private static NpgsqlBatchCommand AddTo(NpgsqlBatch batch, string commandText)
+    {
+        NpgsqlBatchCommand command = new(commandText);
+        batch.BatchCommands.Add(command);
+        return command;
+    }
+
     private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }
