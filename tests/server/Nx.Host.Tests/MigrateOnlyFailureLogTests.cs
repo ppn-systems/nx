@@ -60,6 +60,23 @@ public sealed class MigrateOnlyFailureLogTests
         Assert.Contains("Migration cancelled before it finished (Script=none);", Assert.Single(logger.Entries), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void GaveUpOnALock_SaysWhatItWaitedForAndThatRunningAgainIsSafe()
+    {
+        CapturingLogger logger = new();
+        PostgresException refusal = new("SENTINEL-0901", "ERROR", "ERROR", PostgresErrorCodes.LockNotAvailable);
+
+        Program.LogMigrationFailure(
+            logger,
+            new MigrationFailedException(LastScript, "omni_quick_reply", TimeSpan.FromMinutes(10), refusal));
+
+        string line = Assert.Single(logger.Entries);
+        Assert.Contains("Migration gave up waiting for a lock", line, StringComparison.Ordinal);
+        Assert.Contains($"(Script={LastScript}, WaitedFor=omni_quick_reply, SqlState=55P03)", line, StringComparison.Ordinal);
+        Assert.Contains("running the migration again is safe", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL", logger.Dump() + string.Join('\n', logger.States), StringComparison.Ordinal);
+    }
+
     [Trait("Category", "Integration")]
     [Fact]
     public async Task FailedScript_LogsItsNameAndSqlStateWithoutTheErrorText()
@@ -123,7 +140,7 @@ public sealed class MigrateOnlyFailureLogTests
                     HostOptions options = new() { MigrateOnly = true, PostgresConnectionString = postgres.GetConnectionString() };
                     using CancellationTokenSource cancel = new();
                     Task<int> run = Program.RunMigrateOnlyAsync(options, logger, cancel.Token);
-                    await WaitForLockWaitersAsync(admin, 1);
+                    await WaitForSessionsAsync(admin, "wait_event_type = 'Lock'", 1);
 
                     await cancel.CancelAsync();
 
@@ -162,31 +179,32 @@ public sealed class MigrateOnlyFailureLogTests
             await using (admin)
             {
                 await LeaveLastScriptPendingAsync(admin);
-                NpgsqlConnection other = await admin.OpenConnectionAsync();
-                await using (other)
+                await ExecAsync(
+                    admin,
+                    """
+                    CREATE FUNCTION on_alter() RETURNS event_trigger LANGUAGE plpgsql
+                        AS $$ BEGIN PERFORM pg_sleep(600); END $$;
+                    CREATE EVENT TRIGGER on_alter ON ddl_command_start WHEN TAG IN ('ALTER TABLE') EXECUTE FUNCTION on_alter();
+                    """);
+
+                using Process host = StartMigrateOnly(postgres.GetConnectionString());
+                try
                 {
-                    using NpgsqlCommand hold = new("BEGIN; LOCK TABLE omni_channel_account IN ACCESS EXCLUSIVE MODE;", other);
-                    _ = await hold.ExecuteNonQueryAsync();
+                    await WaitForSessionsAsync(admin, "wait_event = 'PgSleep'", 1);
+                    using Process kill = Process.Start("kill", ["-TERM", host.Id.ToString(CultureInfo.InvariantCulture)]);
+                    await kill.WaitForExitAsync().WaitAsync(s_limit);
+                    string output = await host.StandardOutput.ReadToEndAsync().WaitAsync(s_limit);
+                    await host.WaitForExitAsync().WaitAsync(s_limit);
 
-                    using Process host = StartMigrateOnly(postgres.GetConnectionString());
-                    try
+                    Assert.Equal(1, host.ExitCode);
+                    Assert.Contains($"(Script={LastScript})", output, StringComparison.Ordinal);
+                    await WaitForSessionsAsync(admin, "wait_event = 'PgSleep'", 0);
+                }
+                finally
+                {
+                    if (!host.HasExited)
                     {
-                        await WaitForLockWaitersAsync(admin, 1);
-                        using Process kill = Process.Start("kill", ["-TERM", host.Id.ToString(CultureInfo.InvariantCulture)]);
-                        await kill.WaitForExitAsync().WaitAsync(s_limit);
-                        string output = await host.StandardOutput.ReadToEndAsync().WaitAsync(s_limit);
-                        await host.WaitForExitAsync().WaitAsync(s_limit);
-
-                        Assert.Equal(1, host.ExitCode);
-                        Assert.Contains($"(Script={LastScript})", output, StringComparison.Ordinal);
-                        await WaitForLockWaitersAsync(admin, 0);
-                    }
-                    finally
-                    {
-                        if (!host.HasExited)
-                        {
-                            host.Kill();
-                        }
+                        host.Kill();
                     }
                 }
             }
@@ -229,14 +247,14 @@ public sealed class MigrateOnlyFailureLogTests
         _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
-    private static async Task WaitForLockWaitersAsync(NpgsqlDataSource admin, long expected)
+    private static async Task WaitForSessionsAsync(NpgsqlDataSource admin, string condition, long expected)
     {
         using CancellationTokenSource limit = new(s_limit);
         using PeriodicTimer poll = new(TimeSpan.FromMilliseconds(100));
         do
         {
             using NpgsqlCommand cmd = admin.CreateCommand(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
+                $"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND {condition}");
             if ((long)(await cmd.ExecuteScalarAsync(limit.Token).ConfigureAwait(false))! == expected)
             {
                 return;
