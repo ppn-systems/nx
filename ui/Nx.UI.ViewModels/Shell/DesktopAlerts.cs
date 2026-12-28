@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
 
 namespace Nx.UI.ViewModels.Shell;
@@ -14,7 +15,7 @@ namespace Nx.UI.ViewModels.Shell;
 /// </summary>
 internal sealed class DesktopAlerts
 {
-    private const string Title = "Nx";
+    private static string Title => ClientBrand.DisplayName;
     private static readonly TimeSpan s_limit = TimeSpan.FromMinutes(1);
 
     private readonly IDesktopNotifier _notifier;

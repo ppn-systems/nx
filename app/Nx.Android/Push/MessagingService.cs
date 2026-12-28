@@ -7,6 +7,7 @@ using Android.App;
 using Android.Content;
 using AndroidX.Core.App;
 using Firebase.Messaging;
+using Nx.UI.Core.Branding;
 
 namespace Nx.Android.Push;
 
@@ -37,7 +38,7 @@ public sealed class MessagingService : FirebaseMessagingService
             return;
         }
 
-        using NotificationChannel channel = new(ChannelId, "Nx", NotificationImportance.High);
+        using NotificationChannel channel = new(ChannelId, ClientBrand.DisplayName, NotificationImportance.High);
         manager.CreateNotificationChannel(channel);
     }
 

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\..\brands\Brand.props" />
+
     <PropertyGroup>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -25,5 +27,7 @@
         <ProjectReference Include="..\..\ui\Nx.UI.Storage\Nx.UI.Storage.csproj" />
         <ProjectReference Include="..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
     </ItemGroup>
+
+    <Import Project="..\..\brands\Brand.targets" />
 
 </Project>

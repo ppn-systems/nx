@@ -5,7 +5,7 @@
 //    version files are never cached. The static legal pages (/privacy/, /data-deletion/) are left to the
 //    network: they are rewritten after publish and must never be answered with the shell.
 // Bump REVISION when the fetch routing below changes, so the cache name changes with it.
-const REVISION = 3;
+const REVISION = 4;
 
 self.importScripts('./service-worker-assets.js');
 
@@ -25,7 +25,7 @@ const NOT_ASSETS = /^(_headers|_redirects)$|\.(br|gz)$|\.pdb$|^(privacy|data-del
 // Static legal pages: always handled by the browser from the network.
 const LEGAL_PAGES = /^(privacy|data-deletion)(\/.*)?$/;
 // Fetched and cached the first time a session asks for them (not warmed in the background).
-const LAZY_ASSETS = /(^|\/)icudt[^/]*\.dat$|\.resources(\.[^/.]+)?\.wasm$/;
+const LAZY_ASSETS = /(^|\/)icudt[^/]*\.dat$|\.resources(\.[^/.]+)?\.wasm$|^brands\//;
 
 const manifestAssets = self.assetsManifest.assets.filter(asset =>
     !NEVER_CACHE.test(asset.url) && !NOT_ASSETS.test(asset.url));

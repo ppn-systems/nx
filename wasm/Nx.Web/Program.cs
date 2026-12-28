@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using Nx.Web.Services;
@@ -36,10 +37,15 @@ internal static class Program
         };
 
         BuildInfo build = new();
+        PortalBrand portalBrand = new();
         _ = builder.Services.AddSingleton(server);
         _ = builder.Services.AddSingleton(build);
+        _ = builder.Services.AddSingleton(portalBrand);
         _ = builder.Services.AddSingleton(TimeProvider.System);
         _ = builder.Services.AddLocalization(static options => options.ResourcesPath = "Resources");
+        _ = builder.Services.AddSingleton<IStringLocalizer<Strings>>(static sp => new BrandedStringLocalizer(
+            sp.GetRequiredService<IStringLocalizerFactory>().Create(typeof(Strings)),
+            sp.GetRequiredService<PortalBrand>()));
         _ = builder.Services.AddSingleton<IServerChoiceStore>(static sp => new BrowserServerChoiceStore(sp.GetRequiredService<IJSRuntime>()));
         _ = builder.Services.AddSingleton(static sp => new ServerSelection(
             sp.GetRequiredService<ServerOptions>(),
@@ -81,6 +87,25 @@ internal static class Program
 
         IJSRuntime js = host.Services.GetRequiredService<IJSRuntime>();
         build.Id = await js.InvokeAsync<string>("nxUpdate.build").ConfigureAwait(false);
+        string brandDomain = await js.InvokeAsync<string>("nxBrand.domain").ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(brandDomain))
+        {
+            string brandName = await js.InvokeAsync<string>("nxBrand.name").ConfigureAwait(false);
+            string brandTitleVi = await js.InvokeAsync<string>("nxBrand.title", "vi").ConfigureAwait(false);
+            string brandTitleEn = await js.InvokeAsync<string>("nxBrand.title", "en").ConfigureAwait(false);
+            string brandLogo = await js.InvokeAsync<string>("nxBrand.logo").ConfigureAwait(false);
+            string brandDefaultServer = await js.InvokeAsync<string>("nxBrand.defaultServer").ConfigureAwait(false);
+            string brandDefaultOrganization = await js.InvokeAsync<string>("nxBrand.defaultOrganization").ConfigureAwait(false);
+            portalBrand.ApplyResolved(
+                brandDomain,
+                brandName,
+                brandTitleVi,
+                brandTitleEn,
+                brandLogo,
+                brandDefaultServer,
+                brandDefaultOrganization);
+        }
+
         string language = await js.InvokeAsync<string>("nxSession.getLanguage").ConfigureAwait(false);
         CultureInfo culture = CultureInfo.GetCultureInfo(string.Equals(language, "en", StringComparison.Ordinal) ? "en-US" : "vi-VN");
         CultureInfo.DefaultThreadCurrentCulture = culture;

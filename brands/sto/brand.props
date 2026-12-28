@@ -1,0 +1,19 @@
+<Project>
+    <PropertyGroup>
+        <BrandSlug>sto</BrandSlug>
+        <BrandDisplayName>STO</BrandDisplayName>
+        <BrandShortName>STO</BrandShortName>
+        <BrandWorkspaceTitle>STO</BrandWorkspaceTitle>
+        <BrandAssemblyName>STO</BrandAssemblyName>
+        <BrandApplicationId>asia.sto.chat</BrandApplicationId>
+        <BrandStorageCompany>STO</BrandStorageCompany>
+        <BrandStorageProduct>Chat</BrandStorageProduct>
+        <BrandStartupWindowsFile>STO.Chat.cmd</BrandStartupWindowsFile>
+        <BrandStartupMacLabel>asia.sto.chat</BrandStartupMacLabel>
+        <BrandStartupLinuxFile>asia.sto.chat.desktop</BrandStartupLinuxFile>
+        <BrandThemeColor>#255d52</BrandThemeColor>
+        <BrandTileColor>#ffffff</BrandTileColor>
+        <BrandDefaultServerHost>sto.asia</BrandDefaultServerHost>
+        <BrandDefaultOrganizationSlug></BrandDefaultOrganizationSlug>
+    </PropertyGroup>
+</Project>

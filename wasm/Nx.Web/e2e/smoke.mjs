@@ -2522,7 +2522,7 @@ async function main() {
         await restored.evaluate(async () => { await navigator.serviceWorker.ready; });
         const manifestText = await (await restored.request.get(`${site.base}/service-worker-assets.js`)).text();
         const manifest = JSON.parse(manifestText.slice(manifestText.indexOf('{'), manifestText.lastIndexOf('}') + 1));
-        const lazy = /(^|\/)icudt[^/]*\.dat$|\.resources(\.[^/.]+)?\.wasm$/;
+        const lazy = /(^|\/)icudt[^/]*\.dat$|\.resources(\.[^/.]+)?\.wasm$|^brands\//;
         const skipped = /^(_headers|_redirects)$|\.(br|gz)$|\.pdb$|^(appsettings(\..+)?\.json|version\.json|service-worker\.js|service-worker-assets\.js|index\.html)$|^(privacy|data-deletion)\//;
         const expectedWarm = manifest.assets.filter(a => !skipped.test(a.url) && !lazy.test(a.url));
         let warmed = 0;

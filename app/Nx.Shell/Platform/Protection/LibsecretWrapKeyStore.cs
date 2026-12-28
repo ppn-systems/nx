@@ -9,6 +9,7 @@ using System.Text;
 using System.Threading;
 using Nx.Shell.Platform.Protection.Abstractions;
 using Nx.Socket.Sessions.Protection;
+using Nx.UI.Core.Branding;
 using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Platform.Protection;
@@ -165,7 +166,7 @@ internal sealed class LibsecretWrapKeyStore : IWrapKeyStore
     private static SecretItemSearch NativeSearch() => LibsecretNative.Search(Purpose);
 
     [SupportedOSPlatform("linux")]
-    private static bool NativeStore(byte[] text) => LibsecretNative.Store(Purpose, "Nx secret wrap key", text);
+    private static bool NativeStore(byte[] text) => LibsecretNative.Store(Purpose, ClientBrand.DisplayName + " secret wrap key", text);
 
     private static int Base64Length => (KeyLength + 2) / 3 * 4;
 }

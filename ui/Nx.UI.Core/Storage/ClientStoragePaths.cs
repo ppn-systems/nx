@@ -4,6 +4,7 @@
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
+using Nx.UI.Core.Branding;
 
 namespace Nx.UI.Core.Storage;
 
@@ -12,11 +13,11 @@ namespace Nx.UI.Core.Storage;
 /// </summary>
 public static partial class ClientStoragePaths
 {
-    /// <summary>Root per-user local application data directory (<c>%LocalAppData%/PPNSystems/Nx</c>).</summary>
+    /// <summary>Root per-user local application data directory (<c>%LocalAppData%/&lt;Company&gt;/&lt;Product&gt;</c>).</summary>
     public static string AppDataRootDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "PPNSystems",
-        "Nx");
+        ClientBrand.StorageCompany,
+        ClientBrand.StorageProduct);
 
     /// <summary>Path to persisted user preferences JSON.</summary>
     public static string PreferencesFilePath => Path.Combine(AppDataRootDirectory, "preferences.json");

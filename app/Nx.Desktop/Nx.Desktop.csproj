@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\..\brands\Brand.props" />
+
     <PropertyGroup>
         <PublishAot>true</PublishAot>
         <IsPackable>false</IsPackable>
         <OutputType>WinExe</OutputType>
         <AssemblyName>Nx</AssemblyName>
         <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
-        <ApplicationIcon>..\..\docs\assets\logo.ico</ApplicationIcon>
+        <ApplicationIcon>$(BrandDesktopLogoIco)</ApplicationIcon>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
 
@@ -23,5 +25,7 @@
         <ProjectReference Include="..\Nx.Shell\Nx.Shell.csproj" />
         <ProjectReference Include="..\..\ui\Nx.UI.Showcase\Nx.UI.Showcase.csproj" />
     </ItemGroup>
+
+    <Import Project="..\..\brands\Brand.targets" />
 
 </Project>

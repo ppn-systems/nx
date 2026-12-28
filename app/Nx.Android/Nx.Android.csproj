@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\..\brands\Brand.props" />
+
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <IsPackable>false</IsPackable>
-        <ApplicationId>com.ppnsys.nx</ApplicationId>
+        <ApplicationId>$(BrandApplicationId)</ApplicationId>
+        <ApplicationTitle>$(BrandDisplayName)</ApplicationTitle>
         <ApplicationVersion>1</ApplicationVersion>
         <TargetFramework>net10.0-android</TargetFramework>
         <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
@@ -23,8 +26,15 @@
         <GoogleServicesJson Include="google-services.json" />
     </ItemGroup>
 
+    <ItemGroup Condition="'$(BrandSlug)' != 'nx'">
+        <AndroidResource Remove="Resources\mipmap-xxxhdpi\ic_launcher.png;Resources\mipmap-xxxhdpi\ic_launcher_foreground.png;Resources\values\colors.xml;Resources\values\strings.xml;Resources\drawable\ic_stat_nx.xml" />
+        <AndroidResource Include="$(BrandAndroidDir)**\*" Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\Nx.Shell\Nx.Shell.csproj" />
     </ItemGroup>
+
+    <Import Project="..\..\brands\Brand.targets" />
 
 </Project>

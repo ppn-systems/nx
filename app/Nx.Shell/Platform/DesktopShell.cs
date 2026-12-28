@@ -13,6 +13,7 @@ using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Nx.Shell.Theme;
+using Nx.UI.Core.Branding;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.Shell.Platform;
@@ -23,7 +24,7 @@ namespace Nx.Shell.Platform;
 /// </summary>
 internal sealed class DesktopShell : IDisposable
 {
-    private const string AppName = "Nx";
+    private static string AppName => ClientBrand.DisplayName;
     private const int IconSize = 64;
     private static readonly TimeSpan s_storeLimit = TimeSpan.FromSeconds(2);
 

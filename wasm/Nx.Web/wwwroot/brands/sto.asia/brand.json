@@ -1,0 +1,10 @@
+{
+  "name": "STO",
+  "shortName": "STO",
+  "adminTitleVi": "Quản trị STO",
+  "adminTitleEn": "STO Admin",
+  "themeColor": "#255d52",
+  "tileColor": "#ffffff",
+  "defaultServerHost": "sto.asia",
+  "defaultOrganizationSlug": ""
+}

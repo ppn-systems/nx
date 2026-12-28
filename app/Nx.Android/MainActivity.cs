@@ -18,7 +18,7 @@ namespace Nx.Android;
 /// Main Android activity hosting the Nx Avalonia application.
 /// </summary>
 [Activity(
-    Label = "Nx",
+    Label = "@string/app_name",
     Theme = "@style/Theme.AppCompat.Light.NoActionBar",
     MainLauncher = true,
     LaunchMode = LaunchMode.SingleTop,

@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Branding;
 
 namespace Nx.Shell.Platform;
 
@@ -98,7 +99,7 @@ public sealed class DesktopStartupRegistrationService : IStartupRegistrationServ
                 + "<plist version=\"1.0\">\n"
                 + "<dict>\n"
                 + "    <key>Label</key>\n"
-                + "    <string>vn.ppnsystems.nx</string>\n"
+                + $"    <string>{SecurityElement.Escape(ClientBrand.StartupMacLabel)}</string>\n"
                 + "    <key>ProgramArguments</key>\n"
                 + "    <array>\n"
                 + $"        <string>{escaped}</string>\n"
@@ -112,7 +113,7 @@ public sealed class DesktopStartupRegistrationService : IStartupRegistrationServ
         return
             "[Desktop Entry]\n"
             + "Type=Application\n"
-            + "Name=Nx\n"
+            + $"Name={ClientBrand.DisplayName}\n"
             + $"Exec=\"{_executablePath}\"\n"
             + "X-GNOME-Autostart-enabled=true\n";
     }
@@ -142,14 +143,14 @@ public sealed class DesktopStartupRegistrationService : IStartupRegistrationServ
     {
         if (OperatingSystem.IsWindows())
         {
-            return "PPNSystems.Nx.cmd";
+            return ClientBrand.StartupWindowsFile;
         }
 
         if (OperatingSystem.IsMacOS())
         {
-            return "vn.ppnsystems.nx.plist";
+            return ClientBrand.StartupMacLabel + ".plist";
         }
 
-        return "vn.ppnsystems.nx.desktop";
+        return ClientBrand.StartupLinuxFile;
     }
 }

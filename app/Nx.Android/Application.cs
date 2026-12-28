@@ -14,6 +14,7 @@ using Nx.Shell;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Protection;
 using Nx.Shell.Push;
+using Nx.UI.Core.Branding;
 
 namespace Nx.Android;
 
@@ -34,7 +35,7 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<ShellApplica
     {
         // Runs in every process start, before the shell, which restores the sessions: a push or a token rotation starts
         // a process without an activity. The source also finishes a sign-out made offline.
-        PushRegistrationHost.AppId = this.PackageName ?? "com.ppnsys.nx";
+        PushRegistrationHost.AppId = this.PackageName ?? ClientBrand.ApplicationId;
         PushRegistrationHost.TokenSource = new AndroidFcmTokenSource(this);
         MessagingService.EnsureChannel(this);
 
