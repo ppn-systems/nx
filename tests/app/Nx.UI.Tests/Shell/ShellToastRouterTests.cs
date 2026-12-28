@@ -10,6 +10,7 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;
@@ -34,7 +35,7 @@ public sealed class ShellToastRouterTests
             NotificationToastViewModel toast = CreateToast();
             ShellToastRouter router = new(toast, shell.L, shell.Settings, () => null, () => locked);
 
-            router.NotifyIncomingMessage(Scope, Guid.CreateVersion7(), "Phòng A", "Lan");
+            router.NotifyIncomingMessage(Scope, Arrived(Guid.CreateVersion7()));
 
             Assert.Equal(shown, toast.IsVisible);
         }
@@ -75,11 +76,11 @@ public sealed class ShellToastRouterTests
             Guid room = shell.ActiveWorkspace.Room.ActiveRoomId;
             shell.ActiveWorkspace.MessageTimeline.IsAtBottom = true;
 
-            router.NotifyIncomingMessage(scope, room, "Phòng A", "Lan");
+            router.NotifyIncomingMessage(scope, Arrived(room));
             Assert.False(toast.IsVisible);
 
             shell.Settings.IsOpen = true;
-            router.NotifyIncomingMessage(scope, room, "Phòng A", "Lan");
+            router.NotifyIncomingMessage(scope, Arrived(room));
             Assert.True(toast.IsVisible);
             Assert.Equal(shell.L.Format("ToastNewMessageTitleFormat", "Lan"), toast.Title);
         }
@@ -97,7 +98,7 @@ public sealed class ShellToastRouterTests
             shell.ActiveWorkspace.MessageTimeline.IsAtBottom = true;
             shell.IsShowingChooseServer = true;
 
-            router.NotifyIncomingMessage(shell.ActiveWorkspace.Account.ScopeKey, shell.ActiveWorkspace.Room.ActiveRoomId, "Phòng A", "Lan");
+            router.NotifyIncomingMessage(shell.ActiveWorkspace.Account.ScopeKey, Arrived(shell.ActiveWorkspace.Room.ActiveRoomId));
 
             Assert.True(toast.IsVisible);
         }
@@ -119,7 +120,7 @@ public sealed class ShellToastRouterTests
             shell.ActiveWorkspace.Navigation.ActiveSection = section;
             shell.SetAppInFront(inFront);
 
-            router.NotifyIncomingMessage(shell.ActiveWorkspace.Account.ScopeKey, shell.ActiveWorkspace.Room.ActiveRoomId, "Phòng A", "Lan");
+            router.NotifyIncomingMessage(shell.ActiveWorkspace.Account.ScopeKey, Arrived(shell.ActiveWorkspace.Room.ActiveRoomId));
 
             Assert.Equal(shown, toast.IsVisible);
         }
@@ -147,6 +148,8 @@ public sealed class ShellToastRouterTests
 
     private static NotificationToastViewModel CreateToast()
         => new(new InMemoryNotificationService(), static _ => false, static _ => Task.CompletedTask, static () => { });
+
+    private static ArrivedMessage Arrived(Guid roomId) => new(roomId, Guid.CreateVersion7(), 6, "Phòng A", "Lan", "xin chào");
 
     private AppShellViewModel CreateShell()
         => ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), _time, localization: new LocalizationService());

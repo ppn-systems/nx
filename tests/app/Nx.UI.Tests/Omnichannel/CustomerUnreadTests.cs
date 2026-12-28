@@ -497,7 +497,7 @@ public sealed class CustomerUnreadTests
                 new LocalizationService(),
                 new InMemoryFilePickerService(),
                 w.Time,
-                onIncomingNotificationCandidate: (room, _, sender) => w.Candidates.Add((room, sender)));
+                onIncomingNotificationCandidate: message => w.Candidates.Add((message.RoomId, message.SenderName)));
             await w._vm.InitializeAsync().ConfigureAwait(true);
             w._vm.SetCompactLayout(true);
             w._vm.BackToConversationListCommand.Execute(null);

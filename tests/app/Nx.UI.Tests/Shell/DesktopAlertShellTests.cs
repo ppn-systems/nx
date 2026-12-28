@@ -30,11 +30,12 @@ public sealed class DesktopAlertShellTests
     private readonly INotificationService _sound = Substitute.For<INotificationService>();
 
     [Theory]
-    [InlineData(false, "Bạn có tin nhắn mới")]
-    [InlineData(true, "Khách hàng vừa gửi tin nhắn mới")]
-    public async Task NotInFront_OneNotificationThatNamesNothing_AndNoToastOrSound(bool customer, string text)
+    [InlineData(ConversationKind.Direct, "Phòng Kín")]
+    [InlineData(ConversationKind.PrivateChannel, "Người Gửi Kín · Phòng Kín")]
+    [InlineData(ConversationKind.ExternalCustomer, "Người Gửi Kín · Phòng Kín")]
+    public async Task NotInFront_OneNotificationWithTheSenderAndTheText_AndNoToastOrSound(ConversationKind kind, string title)
     {
-        ConversationRoomItem room = _first.AddRoom("Phòng Kín", customer);
+        ConversationRoomItem room = _first.AddRoom("Phòng Kín", kind == ConversationKind.ExternalCustomer, kind: kind);
         AppShellViewModel shell = this.CreateShell(_notifier);
         await using (shell.ConfigureAwait(true))
         {
@@ -44,9 +45,88 @@ public sealed class DesktopAlertShellTests
             _first.Receive(room, _time.GetUtcNow());
 
             FakeDesktopNotification notification = Assert.Single(_notifier.Created);
-            Assert.Equal(("Nx", text), Assert.Single(notification.Shown));
+            Assert.Equal((title, "nội dung kín"), Assert.Single(notification.Shown));
             Assert.False(shell.Toast.IsVisible);
             _sound.DidNotReceive().PlayNotificationSound();
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, 0, false, "Bạn có tin nhắn mới")]
+    [InlineData(false, false, 0, true, "Khách hàng vừa gửi tin nhắn mới")]
+    [InlineData(true, true, 0, false, "Bạn có tin nhắn mới")]
+    [InlineData(true, false, 60, false, "Bạn có tin nhắn mới")]
+    public async Task TurnedOff_Locked_OrDisappearing_NamesTheSenderWithoutTheText(bool showsText, bool locked, int disappearingSeconds, bool customer, string text)
+    {
+        ConversationRoomItem room = _first.AddRoom("Người Gửi Kín", customer, disappearingSeconds: disappearingSeconds);
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.Settings.ShowMessageInNotification = showsText;
+            shell.IsWorkspaceLocked = locked;
+            shell.SetAppInFront(false);
+
+            _first.Receive(room, _time.GetUtcNow());
+
+            Assert.Equal(("Người Gửi Kín", text), Assert.Single(Assert.Single(_notifier.Created).Shown));
+        }
+    }
+
+    [Fact]
+    public async Task ARecalledMessage_TakesItsNotificationAway_AndOnlyItsOwn()
+    {
+        ConversationRoomItem room = _first.AddRoom("một");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+            Guid older = Guid.CreateVersion7();
+            Guid shown = Guid.CreateVersion7();
+            _first.Receive(room, _time.GetUtcNow(), seq: 6, messageId: older);
+            _first.Receive(room, _time.GetUtcNow(), seq: 7, messageId: shown);
+            FakeDesktopNotification notification = Assert.Single(_notifier.Created);
+
+            _first.Recall(room, older, _time.GetUtcNow());
+            Assert.Equal(0, notification.Closed);
+
+            _first.Recall(room, shown, _time.GetUtcNow());
+            Assert.Equal(1, notification.Closed);
+        }
+    }
+
+    [Fact]
+    public async Task Locking_TakesWhatWasShownAway()
+    {
+        ConversationRoomItem room = _first.AddRoom("một");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+            _first.Receive(room, _time.GetUtcNow());
+
+            shell.IsWorkspaceLocked = true;
+
+            Assert.Equal(1, Assert.Single(_notifier.Created).Closed);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, "Nội dung tin nhắn hiện ở đây")]
+    [InlineData(false, "Bạn có tin nhắn mới")]
+    public async Task TheSampleOfSettings_IsTheOperatingSystemsNotification(bool showsText, string text)
+    {
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            shell.Settings.ShowMessageInNotification = showsText;
+
+            shell.Settings.TestNotificationCommand.Execute(null);
+
+            Assert.Equal(("Thông báo kiểm tra", text), Assert.Single(Assert.Single(_notifier.Created).Shown));
+            Assert.False(shell.Toast.IsVisible);
         }
     }
 
@@ -96,7 +176,24 @@ public sealed class DesktopAlertShellTests
     }
 
     [Fact]
-    public async Task OneConversation_IsShownOnceAMinute_OnItsOwnNotification()
+    public async Task OneConversation_ShowsEveryText_InPlaceOnItsOwnNotification()
+    {
+        ConversationRoomItem room = _first.AddRoom("một");
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+
+            _first.Receive(room, _time.GetUtcNow(), seq: 6, body: "thứ nhất");
+            _first.Receive(room, _time.GetUtcNow(), seq: 7, body: "thứ hai");
+
+            Assert.Equal([("một", "thứ nhất"), ("một", "thứ hai")], Assert.Single(_notifier.Created).Shown);
+        }
+    }
+
+    [Fact]
+    public async Task WithoutTheText_OneConversation_IsShownOnceAMinute_OnItsOwnNotification()
     {
         ConversationRoomItem room = _first.AddRoom("một");
         ConversationRoomItem other = _first.AddRoom("hai");
@@ -104,6 +201,7 @@ public sealed class DesktopAlertShellTests
         await using (shell.ConfigureAwait(true))
         {
             await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.Settings.ShowMessageInNotification = false;
             shell.SetAppInFront(false);
 
             _first.Receive(room, _time.GetUtcNow(), seq: 6);
@@ -160,7 +258,7 @@ public sealed class DesktopAlertShellTests
 
             _second.Receive(customer, _time.GetUtcNow());
 
-            Assert.Equal(("Nx", "Khách hàng vừa gửi tin nhắn mới"), Assert.Single(Assert.Single(_notifier.Created).Shown));
+            Assert.Equal(("Người Gửi Kín · khách", "nội dung kín"), Assert.Single(Assert.Single(_notifier.Created).Shown));
         }
     }
 
@@ -219,7 +317,7 @@ public sealed class DesktopAlertShellTests
             _first.Receive(room, _time.GetUtcNow(), isDueReminder: true);
 
             Assert.Equal(expected, _notifier.Created.Count);
-            Assert.All(_notifier.Created, notification => Assert.Equal(("Nx", "Đã đến giờ một lời nhắc"), Assert.Single(notification.Shown)));
+            Assert.All(_notifier.Created, notification => Assert.Equal(("Phòng Kín", "Đã đến giờ một lời nhắc"), Assert.Single(notification.Shown)));
             Assert.False(shell.Toast.IsVisible);
             _sound.DidNotReceive().PlayNotificationSound();
         }

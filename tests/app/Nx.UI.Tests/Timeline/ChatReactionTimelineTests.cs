@@ -317,7 +317,7 @@ public sealed class ChatReactionTimelineTests
                 new LocalizationService(),
                 new InMemoryFilePickerService(),
                 new FakeTimeProvider(s_now),
-                onIncomingNotificationCandidate: (r, t, s) => notifications.Add((r, t, s)));
+                onIncomingNotificationCandidate: message => notifications.Add((message.RoomId, message.RoomTitle, message.SenderName)));
             await vm.InitializeAsync().ConfigureAwait(true);
             vm.MessageTimeline.UpdateScrollAtBottom(false);
             return new Harness(vm, notifications, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));

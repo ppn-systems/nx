@@ -43,7 +43,7 @@ internal sealed class NotifyLevelWorkspaceHarness
             new LocalizationService(),
             new InMemoryFilePickerService(),
             this.Time,
-            onIncomingNotificationCandidate: (room, _, _) => this.Candidates.Add(room),
+            onIncomingNotificationCandidate: message => this.Candidates.Add(message.RoomId),
             onDueReminderCandidate: (room, _) => this.DueCandidates.Add(room));
     }
 

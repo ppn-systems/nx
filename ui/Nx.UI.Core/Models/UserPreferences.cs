@@ -40,6 +40,12 @@ public sealed record UserPreferences
     /// <summary>Whether desktop/in-app message notifications are enabled.</summary>
     public bool EnableNotifications { get; init; } = true;
 
+    /// <summary>
+    /// Whether a notification of the operating system leaves out the text of the message; the sender is always named.
+    /// Stored as the exception: a file written before it existed reads as <see langword="false"/>.
+    /// </summary>
+    public bool HideMessageInNotification { get; init; }
+
     /// <summary>Whether incoming message notification sounds are enabled.</summary>
     public bool EnableNotificationSound { get; init; } = true;
 

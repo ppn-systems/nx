@@ -849,6 +849,12 @@
   <data name="SettingsNotifOffLabel" xml:space="preserve">
     <value>Off</value>
   </data>
+  <data name="SettingsNotifTextLabel" xml:space="preserve">
+    <value>Show message text</value>
+  </data>
+  <data name="SettingsNotifTextHint" xml:space="preserve">
+    <value>When off, only the sender's name is shown</value>
+  </data>
   <data name="SettingsNotifSoundHeader" xml:space="preserve">
     <value>Notification sound</value>
   </data>
@@ -2876,6 +2882,9 @@
   </data>
   <data name="DesktopNewMessageText" xml:space="preserve">
     <value>You have a new message</value>
+  </data>
+  <data name="DesktopSampleMessageText" xml:space="preserve">
+    <value>The message text appears here</value>
   </data>
   <data name="DesktopCustomerMessageText" xml:space="preserve">
     <value>A customer sent a new message</value>

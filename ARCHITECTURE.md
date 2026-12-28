@@ -42,4 +42,4 @@ flowchart LR
    - Encrypted in transit (Nalix X25519 + ChaCha20-Poly1305 / TLS) and at rest; no E2EE (required for server-side search, audit, and omnichannel).
    - Media uses private S3-compatible buckets (Cloudflare R2 for SaaS, optional SeaweedFS `self-host-storage` profile for self-host) with short-lived presigned URLs.
    - `db-backup` runs `age`-encrypted `pg_dump` backups to a separate off-site S3 bucket daily and before each deploy.
-   - Push notification payloads (FCM/APNs/WNS/desktop) and logs never contain message text.
+   - Push notification payloads (FCM/APNs/WNS) and logs never contain message text. A notification the desktop app makes itself names the sender and, unless turned off or locked, shows the text.

@@ -107,7 +107,7 @@ Dedicated **Nx Admin** web portal for administrators only — keeping day-to-day
 - **Strict organization isolation** — Data is strictly separated per organization; cross-organization messaging and contact discovery are not allowed.
 - **Verified server identity** — Apps display a security verification code on first connection and remember your server's identity afterwards, alerting you if it ever unexpectedly changes.
 - **Encrypted in transit & at rest** — Connections, local device caches, backups, and stored media are protected with strong modern encryption. *(Nx does not use end-to-end encryption so organizations can search history, keep audit records, and manage shared customer inboxes.)*
-- **Private notifications** — Push alerts never include message text, file names, customer names, or phone numbers.
+- **Private notifications** — Push alerts never include message text, file names, customer names, or phone numbers. The desktop app's own notifications name the sender and show the message; members can hide the message.
 - **Compliance-ready** — Built with Vietnam's Personal Data Protection Law **91/2025** and Decree **356/2025** in mind, including retention controls, audit logs, and data request workflows.
 - **Transparency on Zalo personal accounts** — Connecting personal Zalo accounts carries platform Terms-of-Service risk and involves personal data. Nx enforces manual, rate-limited workflows and masks sensitive details by default; bulk messaging, bots, auto-replies, and contact scraping are strictly excluded.
 

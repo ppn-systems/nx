@@ -73,7 +73,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         Func<string, Task>? clipboardTextWriter,
         Func<byte[], Task>? clipboardImageWriter,
         Func<Guid, Task>? onOpenMemberProfile,
-        Action<Guid, string, string>? onIncomingNotificationCandidate,
+        Action<ArrivedMessage>? onIncomingNotificationCandidate,
         Func<Guid, Task> selectRoom,
         Action<string> openExternalUri,
         ActionNotice actionBanner,

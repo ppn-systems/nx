@@ -465,7 +465,7 @@ public sealed class MemberNameTests
             ui,
             new LocalizationService(),
             new InMemoryFilePickerService(),
-            onIncomingNotificationCandidate: (_, _, sender) => notified.Add(sender));
+            onIncomingNotificationCandidate: message => notified.Add(message.SenderName));
 
     private static async Task<InMemoryLocalWorkspaceStore> StoreWithRoomAsync()
     {

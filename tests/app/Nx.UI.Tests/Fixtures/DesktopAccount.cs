@@ -80,15 +80,16 @@ internal sealed class DesktopAccount
 
     public List<ConversationRoomItem> Rooms { get; } = [];
 
-    public ConversationRoomItem AddRoom(string title, bool customer = false, bool muted = false)
+    public ConversationRoomItem AddRoom(string title, bool customer = false, bool muted = false, ConversationKind? kind = null, int disappearingSeconds = 0)
     {
         ConversationRoomItem room = new()
         {
             RoomId = Guid.CreateVersion7(),
             Section = customer ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat,
-            Kind = customer ? ConversationKind.ExternalCustomer : ConversationKind.Direct,
+            Kind = kind ?? (customer ? ConversationKind.ExternalCustomer : ConversationKind.Direct),
             Title = title,
             IsMuted = muted,
+            DisappearingSeconds = disappearingSeconds,
             LastSeq = 5,
             LastReadSeq = 5,
         };
@@ -97,18 +98,32 @@ internal sealed class DesktopAccount
     }
 
     /// <summary>A message of somebody else arrives in <paramref name="room"/>.</summary>
-    public void Receive(ConversationRoomItem room, DateTimeOffset at, long seq = 6, bool isDueReminder = false)
+    public void Receive(ConversationRoomItem room, DateTimeOffset at, long seq = 6, bool isDueReminder = false, string body = "nội dung kín", Guid? messageId = null)
         => this.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(new ChatMessageItem
         {
-            MessageId = Guid.CreateVersion7(),
+            MessageId = messageId ?? Guid.CreateVersion7(),
             RoomId = room.RoomId,
             RoomSeq = seq,
             SenderId = Guid.CreateVersion7(),
             SenderName = "Người Gửi Kín",
-            Body = "nội dung kín 0900000000",
+            Body = body,
             IsFromCustomer = room.Section == WorkspaceSection.Omnichannel,
             IsSystem = isDueReminder,
             IsDueReminder = isDueReminder,
+            CreatedAtUtc = at,
+        });
+
+    /// <summary>The sender takes a message back.</summary>
+    public void Recall(ConversationRoomItem room, Guid messageId, DateTimeOffset at)
+        => this.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(new ChatMessageItem
+        {
+            MessageId = messageId,
+            RoomId = room.RoomId,
+            RoomSeq = -1,
+            SenderId = Guid.CreateVersion7(),
+            SenderName = "Người Gửi Kín",
+            Body = string.Empty,
+            IsRecalled = true,
             CreatedAtUtc = at,
         });
 

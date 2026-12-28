@@ -65,25 +65,25 @@ public sealed class ShellToastRouter
     /// system's notification while the app is not in front and the platform has one, else with the toast.
     /// </summary>
     /// <param name="scopeKey">The scope that received it.</param>
-    /// <param name="roomId">The room.</param>
-    /// <param name="roomTitle">The room title.</param>
-    /// <param name="senderName">The sender.</param>
-    public void NotifyIncomingMessage(string scopeKey, Guid roomId, string roomTitle, string senderName)
+    /// <param name="message">The message.</param>
+    public void NotifyIncomingMessage(string scopeKey, ArrivedMessage message)
     {
-        // Never both. The lock does not stop the operating system's notification, which names nothing.
+        ArgumentNullException.ThrowIfNull(message);
+
+        // Never both. The lock does not stop the operating system's notification, but keeps the text out of it.
         if (_settings.EnableNotifications && this.Native is { } native)
         {
-            native.Notify(scopeKey, roomId);
+            native.Notify(scopeKey, message, showsText: _settings.ShowMessageInNotification && !_isLocked());
             return;
         }
 
-        if (this.Announces(scopeKey, roomId))
+        if (this.Announces(scopeKey, message.RoomId))
         {
             _toast.ShowArrival(
                 scopeKey,
-                roomId,
-                _loc.Format("ToastNewMessageTitleFormat", senderName),
-                _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+                message.RoomId,
+                _loc.Format("ToastNewMessageTitleFormat", message.SenderName),
+                _loc.Format("ToastNewMessageSubtitleFormat", message.RoomTitle),
                 playSound: _settings.EnableNotificationSound);
         }
     }
@@ -96,7 +96,7 @@ public sealed class ShellToastRouter
     {
         if (_settings.EnableNotifications && this.Native is { } native)
         {
-            native.NotifyDueReminder(scopeKey, roomId);
+            native.NotifyDueReminder(scopeKey, roomId, roomTitle);
             return;
         }
 
@@ -129,11 +129,20 @@ public sealed class ShellToastRouter
         return !viewingActiveRoomBottom;
     }
 
-    /// <summary>Shows the sample notification of the Settings screen.</summary>
+    /// <summary>
+    /// Shows the sample of the Settings screen: the operating system's notification where there is one, so that the
+    /// member sees whether the system lets it through, else the toast.
+    /// </summary>
     public void ShowTestNotification()
     {
         if (!_settings.EnableNotifications)
         {
+            return;
+        }
+
+        if (_alerts is not null)
+        {
+            _alerts.ShowSample(showsText: _settings.ShowMessageInNotification);
             return;
         }
 
