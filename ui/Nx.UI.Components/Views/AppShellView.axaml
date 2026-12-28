@@ -24,7 +24,7 @@
                                  IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).Settings.IsOpen}" />
 
         <!-- Release Update Banner -->
-        <Border IsVisible="{Binding Updates.IsBannerVisible}"
+        <Border IsVisible="{Binding IsUpdateBannerVisible}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Margin="16,14,16,0"
@@ -47,13 +47,21 @@
                         Classes="primary"
                         AutomationProperties.Name="{Binding Updates.BannerActionLabel}"
                         Content="{Binding Updates.BannerActionLabel}"
-                        Command="{Binding Updates.ExecuteBannerActionCommand}" />
+                        Command="{Binding Updates.ExecuteBannerActionCommand}"
+                        Padding="12,6"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        FontWeight="SemiBold"
+                        Background="{DynamicResource Nx.PrimaryButtonBg}"
+                        Foreground="{DynamicResource Nx.TextOnAccent}" />
                 <Button Grid.Column="2"
-                        Classes="ghost"
                         AutomationProperties.Name="{Binding L.CloseButton}"
                         Content="{Binding L.CloseButton}"
                         Command="{Binding Updates.DismissBannerCommand}"
-                        IsVisible="{Binding !Updates.Snapshot.IsMandatory}" />
+                        IsVisible="{Binding !Updates.Snapshot.IsMandatory}"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="{DynamicResource Nx.TextSecondary}"
+                        Padding="8,4" />
             </Grid>
         </Border>
 

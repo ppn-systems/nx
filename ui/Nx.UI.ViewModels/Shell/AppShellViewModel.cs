@@ -150,6 +150,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _dispatcher);
         this.Settings.PreferencesChanged += this.OnPreferencesChanged;
         this.Settings.PropertyChanged += this.OnSettingsPropertyChanged;
+        this.Settings.Updates.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(AppUpdateViewModel.IsBannerVisible) or nameof(AppUpdateViewModel.Snapshot))
+            {
+                this.OnPropertyChanged(nameof(this.IsUpdateBannerVisible));
+            }
+        };
         this.Settings.OrganizationLogo = new OrganizationLogoViewModel(_loc, _filePickerService);
 
         this.Toast = new NotificationToastViewModel(
@@ -217,6 +224,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Application update status and banner actions.</summary>
     public AppUpdateViewModel Updates => this.Settings.Updates;
 
+    /// <summary>Whether the top shell update banner should be displayed.</summary>
+    public bool IsUpdateBannerVisible =>
+        this.Updates.IsBannerVisible && (this.IsShowingWorkspace || this.Updates.Snapshot.IsMandatory);
+
     /// <summary>Servers/accounts pinned on the navigation rail.</summary>
     public ObservableRangeList<ServerRailItemViewModel> Servers => _scopes.Servers;
 
@@ -254,6 +265,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsShowingClosedData))]
     [NotifyPropertyChangedFor(nameof(IsShowingWorkspace))]
+    [NotifyPropertyChangedFor(nameof(IsUpdateBannerVisible))]
     public partial bool IsShowingChooseServer { get; set; } = true;
 
     /// <summary>True when the workspace is locked manually or due to idle timeout.</summary>

@@ -138,9 +138,19 @@ public sealed class AndroidAppUpdateService : IAppUpdateService
 
         if (!string.IsNullOrWhiteSpace(url) && ReleaseManifestVerifier.IsHttpsUrl(url))
         {
-            using Intent intent = new(Intent.ActionView, global::Android.Net.Uri.Parse(url));
-            _ = intent.AddFlags(ActivityFlags.NewTask);
-            _context.StartActivity(intent);
+            using global::Android.Net.Uri? uri = global::Android.Net.Uri.Parse(url);
+            if (uri is not null)
+            {
+                using Intent intent = new(Intent.ActionView, uri);
+                _ = intent.AddFlags(ActivityFlags.NewTask);
+                try
+                {
+                    _context.StartActivity(intent);
+                }
+                catch (ActivityNotFoundException)
+                {
+                }
+            }
         }
 
         return Task.CompletedTask;

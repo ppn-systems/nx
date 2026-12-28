@@ -90,12 +90,12 @@
 
         <!-- Application Updates -->
         <TextBlock Text="{Binding L.SettingsUpdateSectionTitle}"
-                   FontSize="13.5"
-                   FontWeight="SemiBold"
+                   FontSize="14"
+                   FontWeight="Bold"
                    Foreground="{DynamicResource Nx.TextPrimary}"
-                   Margin="0,12,0,0" />
-        <Border Background="{DynamicResource Nx.SurfaceCard}"
-                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                   Margin="0,6,0,0" />
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                CornerRadius="{DynamicResource Nx.Radius}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
                 Padding="16,12">
@@ -114,25 +114,45 @@
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Button AutomationProperties.Name="{Binding L.SettingsUpdateCheckButton}"
-                                Classes="secondary"
                                 Content="{Binding L.SettingsUpdateCheckButton}"
                                 Command="{Binding Updates.CheckForUpdatesCommand}"
-                                IsVisible="{Binding Updates.IsCheckVisible}" />
+                                IsVisible="{Binding Updates.IsCheckVisible}"
+                                Background="{DynamicResource Nx.Surface}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderThickness="1"
+                                Foreground="{DynamicResource Nx.TextPrimary}"
+                                Padding="12,7"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}" />
                         <Button AutomationProperties.Name="{Binding L.SettingsUpdateDownloadButton}"
                                 Classes="primary"
                                 Content="{Binding L.SettingsUpdateDownloadButton}"
                                 Command="{Binding Updates.DownloadUpdateCommand}"
-                                IsVisible="{Binding Updates.IsDownloadVisible}" />
+                                IsVisible="{Binding Updates.IsDownloadVisible}"
+                                Padding="12,7"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                Foreground="{DynamicResource Nx.TextOnAccent}" />
                         <Button AutomationProperties.Name="{Binding L.SettingsUpdateOpenDownloadButton}"
                                 Classes="primary"
                                 Content="{Binding L.SettingsUpdateOpenDownloadButton}"
                                 Command="{Binding Updates.DownloadUpdateCommand}"
-                                IsVisible="{Binding Updates.IsOpenDownloadVisible}" />
+                                IsVisible="{Binding Updates.IsOpenDownloadVisible}"
+                                Padding="12,7"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                Foreground="{DynamicResource Nx.TextOnAccent}" />
                         <Button AutomationProperties.Name="{Binding L.SettingsUpdateRestartButton}"
                                 Classes="primary"
                                 Content="{Binding L.SettingsUpdateRestartButton}"
                                 Command="{Binding Updates.ApplyUpdateAndRestartCommand}"
-                                IsVisible="{Binding Updates.IsRestartVisible}" />
+                                IsVisible="{Binding Updates.IsRestartVisible}"
+                                Padding="12,7"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                Foreground="{DynamicResource Nx.TextOnAccent}" />
                     </StackPanel>
                 </Grid>
 
