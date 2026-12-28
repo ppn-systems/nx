@@ -1,0 +1,206 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Shell.Updates;
+using Nx.UI.Core.Branding;
+using Nx.UI.Core.Updates;
+using Xunit;
+
+namespace Nx.UI.Tests.Updates;
+
+public sealed class DesktopAppUpdateServiceTests : IDisposable
+{
+    private readonly ReleaseChannel _channel = new();
+    private readonly HttpClient _client;
+    private readonly DesktopAppUpdateService _service;
+    private readonly List<AppUpdateSnapshot> _snapshots = [];
+
+    public DesktopAppUpdateServiceTests()
+    {
+        _client = new HttpClient(_channel);
+        _service = new DesktopAppUpdateService(httpClient: _client);
+        _service.SnapshotChanged += _snapshots.Add;
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _channel.Dispose();
+        string staging = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Programs",
+            ClientBrand.AssemblyName,
+            ".staging");
+        foreach (string file in _channel.FileNames)
+        {
+            string path = Path.Combine(staging, file);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task FailedCheck_IsShownOnlyToWhoAsked()
+    {
+        _channel.ManifestJson = "{}";
+
+        await this.CheckAsync(userInitiated: false).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.Idle, _service.Current.Status);
+        Assert.Null(_service.Current.ErrorMessage);
+
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.Failed, _service.Current.Status);
+        Assert.Contains("schemaVersion", _service.Current.ErrorMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UnreachableChannel_FailsWithItsReasonAndABackgroundCheckKeepsTheOffer()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _channel.ManifestJson = null;
+
+        await this.CheckAsync(userInitiated: false).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.Available, _service.Current.Status);
+
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.Failed, _service.Current.Status);
+        Assert.Contains("404", _service.Current.ErrorMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReleaseThatIsNotNewer_IsUpToDate()
+    {
+        _channel.Publish("0.0.0");
+
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.UpToDate, _service.Current.Status);
+        Assert.Equal(OperatingSystem.IsWindows(), _service.Current.CanAutoInstall);
+    }
+
+    [Fact]
+    public async Task Download_ReportsProgressAndANewerReleaseDropsTheStagedOne()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _snapshots.Clear();
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Contains(_snapshots, static s => s.Status == AppUpdateStatus.Downloading && s.DownloadProgress is > 0 and < 1);
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+
+        _channel.Publish("100.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.Available, _service.Current.Status);
+        Assert.Equal("100.0.0", _service.Current.AvailableVersion);
+    }
+
+    [Fact]
+    public async Task DownloadThatDoesNotVerify_Fails()
+    {
+        _channel.Publish("99.0.0", sha256: new string('a', 64));
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.Failed, _service.Current.Status);
+        Assert.Contains("SHA-256", _service.Current.ErrorMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnotherWireVersion_MakesTheOfferMandatory()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        Assert.False(_service.Current.IsMandatory);
+
+        _service.NotifyProtocolVersionMismatch();
+
+        Assert.True(_service.Current.IsMandatory);
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        Assert.True(_service.Current.IsMandatory);
+    }
+
+    [Fact]
+    public async Task AnotherWireVersionBeforeAnyCheck_ChecksAtOnce()
+    {
+        _channel.Publish("99.0.0");
+        TaskCompletionSource<AppUpdateSnapshot> offered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _service.SnapshotChanged += snapshot =>
+        {
+            if (snapshot.Status == AppUpdateStatus.Available)
+            {
+                _ = offered.TrySetResult(snapshot);
+            }
+        };
+
+        _service.NotifyProtocolVersionMismatch();
+
+        AppUpdateSnapshot found = await offered.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        Assert.True(found.IsMandatory);
+    }
+
+    private Task CheckAsync(bool userInitiated) => _service.CheckForUpdatesAsync(userInitiated, CancellationToken.None);
+
+    private sealed class ReleaseChannel : HttpMessageHandler
+    {
+        private static readonly byte[] s_archive = Encoding.UTF8.GetBytes(new string('z', 2000));
+
+        public string? ManifestJson { get; set; }
+
+        public List<string> FileNames { get; } = [];
+
+        public void Publish(string version, string? sha256 = null)
+        {
+            string fileName = $"service-test-{Guid.NewGuid():N}.zip";
+            this.FileNames.Add(fileName);
+            ReleaseArtifactEntry artifact = new()
+            {
+                Url = "https://releases.example.com/" + fileName,
+                Sha256 = sha256 ?? Convert.ToHexStringLower(SHA256.HashData(s_archive)),
+                SizeBytes = s_archive.Length,
+                FileName = fileName,
+            };
+            ReleaseChannelManifest manifest = new()
+            {
+                SchemaVersion = 1,
+                Brand = ClientBrand.Slug,
+                Version = version,
+            };
+            manifest.Artifacts["win-x64"] = artifact;
+            manifest.Artifacts["win-arm64"] = artifact;
+            this.ManifestJson = JsonSerializer.Serialize(manifest, ReleaseChannelManifestJsonContext.Default.ReleaseChannelManifest);
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith(".zip", StringComparison.Ordinal))
+            {
+                using ArtifactServer server = new(s_archive);
+                using HttpMessageInvoker invoker = new(server, disposeHandler: false);
+                return invoker.SendAsync(request, cancellationToken);
+            }
+
+            return Task.FromResult(this.ManifestJson is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(this.ManifestJson) });
+        }
+    }
+}

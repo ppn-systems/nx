@@ -29,25 +29,21 @@ public sealed class ManifestReleaseCatalog : IReleaseCatalog
     public async Task<IReadOnlyList<ReleasePackage>> ListAvailableAsync(BrandInstallProfile brand, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(brand);
-        string manifestUrl = $"{brand.ReleaseBaseUrl.TrimEnd('/')}/{brand.Slug}-latest.json";
-        string manifestJson = await _httpClient.GetStringAsync(manifestUrl, cancellationToken).ConfigureAwait(false);
-
-        if (!ReleaseManifestVerifier.TryDeserializeAndVerify(
-                manifestJson,
+        (ReleaseChannelManifest? manifest, string? error) = await ReleaseManifestClient
+            .FetchVerifiedManifestAsync(
+                _httpClient,
+                brand.ReleaseBaseUrl,
                 brand.Slug,
                 brand.ReleasePublicKeySpkiBase64,
-                out ReleaseChannelManifest? manifest,
-                out string? error)
-            || manifest is null)
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (manifest is null)
         {
-            throw new InvalidOperationException(error ?? "Release manifest verification failed.");
+            throw new InvalidOperationException(error);
         }
 
-        string targetKey = RuntimeInformation.OSArchitecture == Architecture.Arm64 && manifest.Artifacts.ContainsKey("win-arm64")
-            ? "win-arm64"
-            : "win-x64";
-
-        if (!manifest.Artifacts.TryGetValue(targetKey, out ReleaseArtifactEntry? artifact))
+        ReleaseArtifactEntry? artifact = ReleaseDecision.SelectWindowsArtifact(manifest, RuntimeInformation.OSArchitecture, installer: false);
+        if (artifact is null)
         {
             return [];
         }
