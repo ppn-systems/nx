@@ -100,7 +100,6 @@ public sealed class RoomOverseeService : IRoomOverseeService
         return new OverseeHistoryResult
         {
             Status = OpStatus.Ok,
-            RoomId = roomId,
             HasMore = outcome.HasMore,
             Messages = ChatDomainPolicy.SanitizeRecalledMessages(outcome.Messages),
         };

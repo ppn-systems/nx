@@ -26,7 +26,4 @@ public sealed record OpenRoomResult
 
     /// <summary>Current room head sequence.</summary>
     public long LastSeq { get; init; }
-
-    /// <summary>Current room metadata version.</summary>
-    public int MetadataVersion { get; init; }
 }

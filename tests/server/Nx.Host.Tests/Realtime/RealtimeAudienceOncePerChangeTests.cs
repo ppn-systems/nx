@@ -126,9 +126,7 @@ public sealed class RealtimeAudienceOncePerChangeTests
         {
             Id = Guid.NewGuid(),
             DisplayName = "Khách",
-            ProviderDisplayName = "Khách",
             Phone = string.Empty,
-            PhoneSource = 0,
             UpdatedAt = DateTimeOffset.UnixEpoch,
             ConversationIds = [],
         };

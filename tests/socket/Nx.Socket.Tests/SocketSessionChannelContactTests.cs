@@ -27,7 +27,6 @@ public sealed class SocketSessionChannelContactTests
         Assert.Equal(id, copy.ContactId);
 
         Guid avatar = Guid.CreateVersion7();
-        Guid conv = Guid.CreateVersion7();
         using GetContactReply reply = new()
         {
             Status = OpStatus.Ok,
@@ -37,7 +36,6 @@ public sealed class SocketSessionChannelContactTests
                 DisplayName = "Lan",
                 Phone = "+84901234567",
                 AvatarObjectId = avatar,
-                ConversationIds = [conv],
                 UpdatedAtUnixMs = 42,
             },
         };
@@ -47,11 +45,7 @@ public sealed class SocketSessionChannelContactTests
         Assert.Equal("Lan", snap.DisplayName);
         Assert.Equal("+84901234567", snap.Phone);
         Assert.Equal(avatar, snap.AvatarObjectId);
-        Assert.Equal(conv, Assert.Single(snap.ConversationIds));
         Assert.Equal(42, snap.UpdatedAtUnixMs);
-
-        ChannelContactSnapshot empty = ChannelContactSocketClient.CopyChannelContact(new ContactWire { ConversationIds = null! });
-        Assert.Empty(empty.ConversationIds);
     }
 
     [Fact]

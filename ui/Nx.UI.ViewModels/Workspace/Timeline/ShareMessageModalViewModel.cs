@@ -146,7 +146,6 @@ public sealed partial class ShareMessageModalViewModel : ObservableObject
         {
             ConversationLabelItem label = labels[i];
             labelOptions.Add(new ShareLabelFilterOptionViewModel(
-                label.LabelId,
                 label.Name,
                 label.ColorIndex,
                 label.RoomIds,

@@ -12,5 +12,4 @@ public sealed record FriendContactSnapshot(
     Guid MemberId,
     string DisplayName,
     string Email,
-    Guid AvatarObjectId,
-    long FriendedAtUnixMs);
+    Guid AvatarObjectId);

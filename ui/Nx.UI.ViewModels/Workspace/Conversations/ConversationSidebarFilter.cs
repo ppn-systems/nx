@@ -54,7 +54,6 @@ internal static class ConversationSidebarFilter
         int internalUnread = 0;
         int omniUnread = 0;
         int priorityBadges = 0;
-        bool plainUnread = false;
         int strangerRoomCount = 0;
         int strangerUnreadTotal = 0;
         DateTimeOffset? latestStrangerActivity = null;
@@ -69,11 +68,6 @@ internal static class ConversationSidebarFilter
                 bool silenced = RoomNotifyLevelDefaults.Resolve(r.Kind, r.NotifyLevel) == NotifyLevel.None;
                 internalUnread += silenced ? 0 : r.UnreadCount;
                 priorityBadges += r.MentionCount + (r.Kind == ConversationKind.Direct && !silenced ? r.UnreadCount : 0);
-                if (r.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel && r.UnreadCount > 0)
-                {
-                    plainUnread = true;
-                }
-
                 if (r.Kind == ConversationKind.Direct && r.IsStranger && (!r.IsHidden || showHidden))
                 {
                     strangerRoomCount++;
@@ -132,7 +126,6 @@ internal static class ConversationSidebarFilter
             internalUnread,
             omniUnread,
             priorityBadges,
-            plainUnread,
             strangerRoomCount,
             strangerUnreadTotal,
             latestStrangerActivity);

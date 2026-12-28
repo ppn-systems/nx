@@ -90,10 +90,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     [ObservableProperty]
     public partial string SearchQuery { get; set; } = string.Empty;
 
-    /// <summary>Assignee summary text of the active room.</summary>
-    [ObservableProperty]
-    public partial string Summary { get; set; } = string.Empty;
-
     /// <summary>True when at least one agent is currently assigned to the active omnichannel room.</summary>
     public bool HasAssignee => this.AssignedAgents.Count > 0;
 
@@ -287,7 +283,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
 
     private void SyncAssignedAgents(ConversationRoomItem room)
     {
-        this.Summary = room.AssigneeName;
         List<OmnichannelAssignedAgentItemViewModel> assigned = new(room.AssigneeMemberIds.Count);
         List<Guid> unknown = [];
         for (int i = 0; i < room.AssigneeMemberIds.Count; i++)
@@ -342,7 +337,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 _loc.OmnichannelAssignToMeButton,
                 AvatarPalette.FromId(_account().MemberId),
                 ContainsGuid(assignedIds, _account().MemberId),
-                isSelf: true,
                 Toggle));
         }
 
@@ -360,7 +354,6 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 member.RoleLabel,
                 member.AvatarColorIndex,
                 ContainsGuid(assignedIds, member.MemberId),
-                isSelf: false,
                 Toggle));
         }
 

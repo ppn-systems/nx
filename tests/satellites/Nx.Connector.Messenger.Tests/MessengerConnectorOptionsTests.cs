@@ -99,19 +99,6 @@ public sealed class MessengerConnectorOptionsTests
     }
 
     [Fact]
-    public void Load_IgnoresLegacyPageTokensListVariable()
-    {
-        Dictionary<string, string> values = Valid();
-
-        values["NX_MESSENGER_PAGE_TOKENS"] = "123=SECRET-TOKEN-VALUE";
-        MessengerConnectorOptions options = Load(values);
-        Assert.DoesNotContain("SECRET-TOKEN-VALUE", options.ToString(), StringComparison.Ordinal);
-
-        values["NX_MESSENGER_PAGE_TOKENS"] = "not-a-list";
-        _ = Load(values);
-    }
-
-    [Fact]
     public void PageTokenKey_Absent_IsNull()
         => Assert.Null(Load(Valid()).PageTokenKey);
 

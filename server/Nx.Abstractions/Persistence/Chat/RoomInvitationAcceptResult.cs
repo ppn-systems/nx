@@ -22,7 +22,4 @@ public sealed record RoomInvitationAcceptResult
 
     /// <summary>Gets the inviter. Meaningful only when <see cref="Status"/> is <c>Accepted</c>.</summary>
     public MemberId InviterId { get; init; } = MemberId.Empty;
-
-    /// <summary>Gets the room metadata version read under the room lock.</summary>
-    public int RoomMetadataVersion { get; init; }
 }

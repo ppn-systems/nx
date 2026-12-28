@@ -127,7 +127,6 @@ public sealed class RoomSyncService : IRoomSyncService
         return new SyncRoomResult
         {
             Status = OpStatus.Ok,
-            RoomId = roomId,
             HasMore = delta.Limited,
             ClearedUpToSeq = delta.ClearedUpToSeq,
             HiddenMessageIds = delta.HiddenMessageIds,
@@ -169,7 +168,6 @@ public sealed class RoomSyncService : IRoomSyncService
         return new GetRoomHistoryResult
         {
             Status = OpStatus.Ok,
-            RoomId = roomId,
             HasMore = hasMore,
             BeforeRoomSeq = normalizedBefore,
             Messages = ChatDomainPolicy.FilterVisibleMessages(
@@ -213,13 +211,12 @@ public sealed class RoomSyncService : IRoomSyncService
             _time.GetUtcNow());
         if (!visible.Any(m => m.Id == messageId))
         {
-            return new GetRoomHistoryResult { Status = OpStatus.Ok, RoomId = roomId };
+            return new GetRoomHistoryResult { Status = OpStatus.Ok };
         }
 
         return new GetRoomHistoryResult
         {
             Status = OpStatus.Ok,
-            RoomId = roomId,
             HasMore = hasMore,
             BeforeRoomSeq = before,
             Messages = visible,

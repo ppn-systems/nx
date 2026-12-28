@@ -42,23 +42,19 @@ public sealed partial class AdminAnnouncementWire
     [SerializeOrder(6)]
     public AnnouncementState State { get; set; }
 
-    /// <summary>Member who wrote it.</summary>
-    [SerializeOrder(7)]
-    public Guid AuthorMemberId { get; set; }
-
     /// <summary>The author's display name; empty when the author was erased.</summary>
-    [SerializeOrder(8)]
+    [SerializeOrder(7)]
     public string AuthorName { get; set; } = string.Empty;
 
     /// <summary>Whether the author's personal data was erased.</summary>
-    [SerializeOrder(9)]
+    [SerializeOrder(8)]
     public bool AuthorErased { get; set; }
 
     /// <summary>Members who closed or confirmed it.</summary>
-    [SerializeOrder(10)]
+    [SerializeOrder(9)]
     public int ConfirmedCount { get; set; }
 
     /// <summary>When it was last written, Unix milliseconds; a correction sends it back.</summary>
-    [SerializeOrder(11)]
+    [SerializeOrder(10)]
     public long UpdatedAtUnixMs { get; set; }
 }

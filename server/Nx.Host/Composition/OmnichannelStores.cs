@@ -38,8 +38,6 @@ internal sealed record OmnichannelStores
     /// <summary>Gets the recall and reaction action store.</summary>
     public required IMessageActionStore MessageActions { get; init; }
 
-    /// <summary>Gets the message recall and reaction state store.</summary>
-    public required IMessageStateStore MessageStates { get; init; }
 
     /// <summary>Gets the media storage object store.</summary>
     public required IMediaObjectStore Media { get; init; }

@@ -175,7 +175,6 @@ public sealed class TagConversationPublishTests
             Assert.Equal([second, first], tagIds);
         }
 
-        Assert.Contains(published, p => p.Summary.HasPhone);
         Assert.All(published, p => Assert.Equal((0, 0L), (p.Summary.UnreadCount, p.Summary.LastReadSeq)));
         Assert.Contains(published, p => p.Summary.LastMessagePreview.Length > 0);
     }
@@ -255,8 +254,6 @@ public sealed class TagConversationPublishTests
         Assert.Equal(expected.LastReadSeq, actual.LastReadSeq);
         Assert.Equal(expected.UnreadCount, actual.UnreadCount);
         Assert.Equal(expected.LastMessagePreview, actual.LastMessagePreview);
-        Assert.Equal(expected.HasPhone, actual.HasPhone);
-        Assert.Equal(expected.LastOutboundAt, actual.LastOutboundAt);
         Assert.Equal(expected.TagIds, actual.TagIds);
 
         ConversationRecord e = expected.Conversation;

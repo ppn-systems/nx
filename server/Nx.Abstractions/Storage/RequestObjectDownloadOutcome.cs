@@ -23,9 +23,6 @@ public sealed record RequestObjectDownloadOutcome
     /// <summary>Signed presign ticket.</summary>
     public string PresignTicket { get; init; } = string.Empty;
 
-    /// <summary>Original file name.</summary>
-    public string OriginalFileName { get; init; } = string.Empty;
-
     /// <summary>MIME content type.</summary>
     public string ContentType { get; init; } = string.Empty;
 

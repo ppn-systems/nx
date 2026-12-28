@@ -66,6 +66,5 @@ internal sealed class ChannelContactSocketClient : IChannelContactSocketClient
             w.DisplayName ?? string.Empty,
             w.Phone ?? string.Empty,
             w.AvatarObjectId,
-            [.. w.ConversationIds ?? []],
             w.UpdatedAtUnixMs);
 }

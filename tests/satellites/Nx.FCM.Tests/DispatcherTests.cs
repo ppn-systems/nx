@@ -11,6 +11,8 @@ using Nx.Domain.Chat;
 using Nx.Domain.Push;
 using Nx.FCM.Delivery;
 using Nx.FCM.Providers;
+using Nx.FCM.Providers.Wns;
+using Nx.FCM.Providers.Apns;
 using Xunit;
 
 namespace Nx.FCM.Tests;
@@ -32,7 +34,14 @@ internal sealed class PushDispatcherHarness
         Dictionary<PushProvider, IPushSender> map = [];
         foreach (IPushSender sender in senders)
         {
-            map[sender.Provider] = sender;
+            PushProvider provider = sender switch
+            {
+                ScriptedSender scripted => scripted.Provider,
+                ApnsSender => PushProvider.Apns,
+                WnsSender => PushProvider.Wns,
+                _ => PushProvider.Fcm,
+            };
+            map[provider] = sender;
         }
 
         _store = store;

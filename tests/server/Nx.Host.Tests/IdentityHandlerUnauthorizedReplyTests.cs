@@ -177,7 +177,6 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(string.Empty, url);
         Assert.Equal(0L, expires);
-        Assert.Equal(string.Empty, fileName);
         AssertNoServiceCalls(svc);
     }
 
@@ -431,14 +430,13 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
         IPrivacyNoticeService svc = Substitute.For<IPrivacyNoticeService>();
         PrivacyNoticeHandlers handlers = new(svc, NewRegistry());
 
-        (OpStatus status, int current, int acknowledged, long at) = await RunAsync<GetPrivacyNoticeStatus, GetPrivacyNoticeStatusReply, (OpStatus, int, int, long)>(
+        (OpStatus status, int current, int acknowledged) = await RunAsync<GetPrivacyNoticeStatus, GetPrivacyNoticeStatusReply, (OpStatus, int, int)>(
             static _ => { }, handlers.HandleGetPrivacyNoticeStatusAsync,
-            x => (x.Status, x.CurrentVersion, x.AcknowledgedVersion, x.AcknowledgedAtUnixMs));
+            x => (x.Status, x.CurrentVersion, x.AcknowledgedVersion));
 
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(0, current);
         Assert.Equal(0, acknowledged);
-        Assert.Equal(0L, at);
         AssertNoServiceCalls(svc);
     }
 
@@ -481,16 +479,15 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
         IStorageService svc = Substitute.For<IStorageService>();
         StorageHandlers handlers = new(svc, NewRegistry());
 
-        (OpStatus status, Guid objectId, string baseUrl, string ticket, string fileName, string contentType, long size, long expires) =
-            await RunAsync<RequestObjectDownload, RequestObjectDownloadReply, (OpStatus, Guid, string, string, string, string, long, long)>(
+        (OpStatus status, Guid objectId, string baseUrl, string ticket, string contentType, long size, long expires) =
+            await RunAsync<RequestObjectDownload, RequestObjectDownloadReply, (OpStatus, Guid, string, string, string, long, long)>(
                 static p => p.ObjectId = Guid.CreateVersion7(), handlers.HandleRequestObjectDownloadAsync,
-                x => (x.Status, x.ObjectId, x.SidecarBaseUrl, x.PresignTicket, x.OriginalFileName, x.ContentType, x.SizeBytes, x.ExpiresAtUnixMs));
+                x => (x.Status, x.ObjectId, x.SidecarBaseUrl, x.PresignTicket, x.ContentType, x.SizeBytes, x.ExpiresAtUnixMs));
 
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(Guid.Empty, objectId);
         Assert.Equal(string.Empty, baseUrl);
         Assert.Equal(string.Empty, ticket);
-        Assert.Equal(string.Empty, fileName);
         Assert.Equal(string.Empty, contentType);
         Assert.Equal(0L, size);
         Assert.Equal(0L, expires);

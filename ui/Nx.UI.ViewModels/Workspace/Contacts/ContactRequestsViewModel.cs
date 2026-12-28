@@ -162,7 +162,6 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
                 r.PeerDisplayName,
                 this.FormatRequestSubtitle(r, now),
                 r.Greeting,
-                isIncoming: true,
                 r.AvatarColorIndex,
                 _loc,
                 _onRespondFriendRequest,
@@ -179,7 +178,6 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
                 r.PeerDisplayName,
                 RelativeTimeFormatter.FormatShort(r.CreatedAtUtc, now, _loc),
                 r.Greeting,
-                isIncoming: false,
                 r.AvatarColorIndex,
                 _loc,
                 onCancel: _onCancelFriendRequest,
@@ -203,7 +201,6 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
                 RelativeTimeFormatter.FormatShort(inv.CreatedAtUtc, now, _loc));
             items.Add(new RoomInvitationItemViewModel(
                 inv.InvitationId,
-                inv.RoomId,
                 inv.RoomName,
                 subtitle,
                 inv.AvatarColorIndex,

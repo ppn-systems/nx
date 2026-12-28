@@ -284,6 +284,18 @@ public sealed class TagsScreenTests
     }
 
     [Fact]
+    public async Task Dispose_DropsThePushSubscription()
+    {
+        Fake fake = new(s_vip);
+        TagsScreen screen = new(() => fake.Client, static _ => true);
+        await screen.LoadAsync();
+
+        screen.Dispose();
+
+        fake.Subscription.Received(1).Dispose();
+    }
+
+    [Fact]
     public async Task Reconnect_ListsOnTheNewClientAndDropsTheOldSubscription()
     {
         Fake first = new(s_vip);

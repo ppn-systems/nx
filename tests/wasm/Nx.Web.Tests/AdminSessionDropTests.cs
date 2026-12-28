@@ -443,7 +443,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
             .Returns(async _ =>
             {
                 await admin.SignOutAsync().ConfigureAwait(false);
-                return (PrivacyNoticeStatusSnapshot?)new PrivacyNoticeStatusSnapshot(1, 1, DateTimeOffset.UnixEpoch);
+                return (PrivacyNoticeStatusSnapshot?)new PrivacyNoticeStatusSnapshot(1, 1);
             });
         this._factory.Enqueue(session);
 

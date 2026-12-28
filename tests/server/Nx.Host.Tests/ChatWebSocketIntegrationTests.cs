@@ -412,7 +412,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             {
                 Assert.True((await bob2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
                 SessionAuthOutcome auth = await bob2.DeviceSessions.AuthenticateSessionAsync(bobToken, bobDeviceId).ConfigureAwait(true);
-                Assert.True(auth.IsOk);
+                Assert.Equal(OpStatus.Ok, auth.Status);
 
                 SyncRoomsOutcome rooms = await bob2.Rooms.SyncRoomsAsync().ConfigureAwait(true);
                 Assert.True(rooms.IsOk);
@@ -706,7 +706,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             UpsertConversationLabelOutcome created = await aliceDevice1
                 .Labels.UpsertConversationLabelAsync(Guid.Empty, "Work", 3, 0, [dmRoom.RoomId])
                 .ConfigureAwait(true);
-            Assert.True(created.IsOk);
+            Assert.Equal(OpStatus.Ok, created.Status);
             Assert.NotNull(created.Label);
             Assert.Equal("Work", created.Label.Name);
             Assert.Equal([dmRoom.RoomId], created.Label.RoomIds);
@@ -767,7 +767,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         Assert.True(sentReq.IsOk);
 
         ContactsChangedPush push = await bobRequestPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-        Assert.Equal(sentReq.RequestId, push.SubjectId);
+        Assert.Equal(ContactsChangeKind.FriendRequestReceived, push.ChangeKind);
 
         SyncContactsOutcome bobContacts = await bob.Contacts.SyncContactsAsync().ConfigureAwait(true);
         Assert.True(bobContacts.IsOk);

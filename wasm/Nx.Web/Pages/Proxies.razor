@@ -222,7 +222,7 @@ else
     {
         if (await _screen.SaveAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_ProxySaved");
+            Toasts.Show("Toast_ProxySaved");
         }
     }
 
@@ -235,7 +235,7 @@ else
         }
         else if (await _screen.ConfirmDeleteAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_ProxyDeleted");
+            Toasts.Show("Toast_ProxyDeleted");
         }
     }
 

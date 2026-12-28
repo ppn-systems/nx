@@ -124,7 +124,6 @@ internal static class PostgresHost
                     loggerFactory),
                 omniProxyFactory: () => OmnichannelComposition.CreateEgressProxyService(
                     stores.Omnichannel,
-                    stores.Routing,
                     stores.Members,
                     proxyProtector,
                     TimeProvider.System),
@@ -161,7 +160,6 @@ internal static class PostgresHost
                     new PostgresChannelFriendRequestStore(dataSource),
                     new PostgresIdentityAuditWriter(dataSource),
                     stores.Members,
-                    stores.Routing,
                     options.FriendRequests,
                     TimeProvider.System,
                     loggerFactory),

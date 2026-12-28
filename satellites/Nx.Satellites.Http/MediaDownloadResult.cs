@@ -43,9 +43,6 @@ public enum MediaDownloadFailure
 
     /// <summary>The body is empty.</summary>
     EmptyBody,
-
-    /// <summary>The body type is not supported.</summary>
-    UnsupportedType,
 }
 
 /// <summary>Outcome of one download: the bytes (with a sniffed content type) or a failure code.</summary>
@@ -68,8 +65,7 @@ public sealed record MediaDownloadResult(MediaDownloadFailure Failure, byte[] By
         MediaDownloadFailure.HttpStatus => this.HttpStatusCode is 408 or 429 or >= 500,
         MediaDownloadFailure.None or MediaDownloadFailure.InvalidUrl or MediaDownloadFailure.SchemeNotAllowed
             or MediaDownloadFailure.HostNotAllowed or MediaDownloadFailure.PrivateAddress or MediaDownloadFailure.TooLarge
-            or MediaDownloadFailure.TooManyRedirects or MediaDownloadFailure.TypeMismatch or MediaDownloadFailure.EmptyBody
-            or MediaDownloadFailure.UnsupportedType => false,
+            or MediaDownloadFailure.TooManyRedirects or MediaDownloadFailure.TypeMismatch or MediaDownloadFailure.EmptyBody => false,
         _ => false,
     };
 

@@ -26,6 +26,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     private readonly System.Threading.Lock _gate = new();
     private readonly InMemoryOmnichannelStore _conversations;
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ContactProfile> _contacts = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _providerNames = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), Guid> _merged = [];
 
     /// <summary>Initializes a new <see cref="InMemoryInboxQueryStore"/>.</summary>
@@ -50,13 +51,14 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     /// <summary>Gets how many merge calls reached the store.</summary>
     public int MergeCalls { get; private set; }
 
-    /// <summary>Seeds a contact.</summary>
+    /// <summary>Seeds a contact whose provider reports the name it is seeded with.</summary>
     public void SeedContact(OrganizationId organizationId, ContactProfile contact)
     {
         ArgumentNullException.ThrowIfNull(contact);
         lock (_gate)
         {
             _contacts[(organizationId, contact.Id)] = contact;
+            _providerNames[(organizationId, contact.Id)] = contact.DisplayName;
         }
     }
 
@@ -181,7 +183,6 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
             {
                 Id = rootId,
                 DisplayName = summary?.ContactDisplayName ?? string.Empty,
-                ProviderDisplayName = summary?.ContactDisplayName ?? string.Empty,
             };
         }
 
@@ -211,11 +212,16 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
             return new UpdateContactOutcome(OpStatus.NotFound, null);
         }
 
+        string providerName;
+        lock (_gate)
+        {
+            providerName = _providerNames.GetValueOrDefault((organizationId, current.Id), string.Empty);
+        }
+
         ContactProfile updated = current with
         {
-            DisplayName = displayNameOverride ?? (current.ProviderDisplayName.Length > 0 ? current.ProviderDisplayName : current.DisplayName),
+            DisplayName = displayNameOverride ?? (providerName.Length > 0 ? providerName : current.DisplayName),
             Phone = phone ?? string.Empty,
-            PhoneSource = (short)(phone is null ? 0 : 2),
             UpdatedAt = now,
         };
         lock (_gate)

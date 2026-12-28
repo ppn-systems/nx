@@ -71,7 +71,6 @@ public sealed class ApplyStagedUpdateUseCase
             version,
             createStartMenuShortcut: false,
             createDesktopShortcut: false,
-            registerWindowsStartup: false,
             machineScope,
             registerUninstallEntry: registerUninstall,
             verifyHealthyStartup: true,

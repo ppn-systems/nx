@@ -11,8 +11,8 @@ namespace Nx.Infrastructure.Persistence.Chat;
 /// </summary>
 internal static class RoomAdministrationSql
 {
-    // $1 organization, $2 caller, $3 kind (null = both channel kinds), $4 name part, $5 without owner, $6 inactive, $7 inactive
-    // before, $8 closed, $9 cursor room (null = first page), $10 limit. Walks ix_room_organization_channel_name; the owners and the
+    // $1 organization, $2 kind (null = both channel kinds), $3 name part, $4 without owner, $5 inactive, $6 inactive
+    // before, $7 closed, $8 cursor room (null = first page), $9 limit. Walks ix_room_organization_channel_name; the owners and the
     // last activity of a room are index probes of their own.
     internal const string ListRooms = $"""
         SELECT r.id,
@@ -25,8 +25,7 @@ internal static class RoomAdministrationSql
                r.created_at,
                r.closed_at IS NOT NULL,
                r.managed_source IS NOT NULL,
-               r.legal_hold,
-               EXISTS (SELECT 1 FROM room_member me WHERE me.organization_id = r.organization_id AND me.room_id = r.id AND me.member_id = $2)
+               r.legal_hold
         FROM room r
         CROSS JOIN LATERAL (
             SELECT count(*)::integer AS total, (array_agg(m.display_name ORDER BY m.display_name))[1:3] AS names
@@ -46,18 +45,18 @@ internal static class RoomAdministrationSql
         WHERE r.organization_id = $1
           AND r.kind <> {RoomKindDirect}
           AND r.archived_at IS NULL
-          AND ($3::smallint IS NULL OR r.kind = $3)
-          AND ($4 = '' OR lower(nx_unaccent(coalesce(r.name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($4)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
-          AND (NOT $5::boolean OR owners.total = 0)
-          AND (NOT $6::boolean OR activity.at < $7)
-          AND (NOT $8::boolean OR r.closed_at IS NOT NULL)
-          AND ($9::uuid IS NULL OR (lower(nx_unaccent(coalesce(r.name, ''))), r.id) > (
-                SELECT lower(nx_unaccent(coalesce(c.name, ''))), c.id FROM room c WHERE c.organization_id = $1 AND c.id = $9))
+          AND ($2::smallint IS NULL OR r.kind = $2)
+          AND ($3 = '' OR lower(nx_unaccent(coalesce(r.name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($3)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
+          AND (NOT $4::boolean OR owners.total = 0)
+          AND (NOT $5::boolean OR activity.at < $6)
+          AND (NOT $7::boolean OR r.closed_at IS NOT NULL)
+          AND ($8::uuid IS NULL OR (lower(nx_unaccent(coalesce(r.name, ''))), r.id) > (
+                SELECT lower(nx_unaccent(coalesce(c.name, ''))), c.id FROM room c WHERE c.organization_id = $1 AND c.id = $8))
         ORDER BY lower(nx_unaccent(coalesce(r.name, ''))), r.id
-        LIMIT $10;
+        LIMIT $9;
         """;
 
-    // $1 organization, $2 room, $3 name part, $4 cursor member (null = first page), $5 cursor role, $6 limit. Owner is the
+    // $1 organization, $2 room, $2 name part, $3 cursor member (null = first page), $4 cursor role, $5 limit. Owner is the
     // highest role, so the role is negated to compare the whole key one way. The cursor's name is read from member, which keeps
     // a person who has left the room; the role left with the membership, so the caller says which one it was shown.
     internal const string ListMembers = """

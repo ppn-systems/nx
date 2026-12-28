@@ -35,9 +35,5 @@ public enum IdentityAuthFailure : byte
     /// <summary>Too many failed authentication attempts.</summary>
     RateLimited = 8,
 
-    /// <summary>The member must change their temporary password before continuing.</summary>
-    PasswordChangeRequired = 9,
-
-    /// <summary>The caller lacks sufficient role priority to perform the requested RBAC change.</summary>
-    InsufficientRolePriority = 10,
+    // 9 (PasswordChangeRequired) and 10 (InsufficientRolePriority) are retired and are not given to something else.
 }

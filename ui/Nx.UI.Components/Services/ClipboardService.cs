@@ -81,7 +81,7 @@ public sealed class ClipboardService : IClipboardService
             return;
         }
 
-        // Shared with whatever shows these bytes, so it is not disposed here.
+        // The clipboard may read it after this call returns, so it is not disposed here.
         Bitmap? bmp = Media.BitmapDecoder.TryDecode(imageBytes);
         if (bmp is null)
         {

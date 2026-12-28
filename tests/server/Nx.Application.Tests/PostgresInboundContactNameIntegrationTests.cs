@@ -268,7 +268,7 @@ public sealed class PostgresInboundContactNameIntegrationTests : IAsyncLifetime
     private async Task<(string Shown, string Provider)> NamesAsync(Guid contactId)
     {
         ContactProfile contact = (await _query!.GetContactAsync(_organization, contactId).ConfigureAwait(false))!;
-        return (contact.DisplayName, contact.ProviderDisplayName);
+        return (contact.DisplayName, await this.ScalarAsync<string>($"SELECT provider_display_name FROM omni_contact WHERE id = '{contactId}'").ConfigureAwait(false));
     }
 
     private Task<string> IdentityNameAsync(Guid account, string providerUserId)

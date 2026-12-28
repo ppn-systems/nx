@@ -42,7 +42,6 @@ public sealed partial class RoomManagementViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(canManage);
         ArgumentNullException.ThrowIfNull(applyRoom);
         ArgumentNullException.ThrowIfNull(localization);
-        this.L = localization;
         _session = session;
         _room = room;
         _findRoom = findRoom;
@@ -73,9 +72,6 @@ public sealed partial class RoomManagementViewModel : ObservableObject
     /// <summary>Manage-group switch: allow newly added members to read prior messages.</summary>
     [ObservableProperty]
     public partial bool AllowNewMemberHistory { get; set; } = true;
-
-    /// <summary>Localized resource accessor.</summary>
-    public LocalizationService L { get; }
 
     /// <summary>True after a switch of the shown room was not saved.</summary>
     [ObservableProperty]

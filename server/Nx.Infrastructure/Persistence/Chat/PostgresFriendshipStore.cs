@@ -58,7 +58,6 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
                         DisplayName = reader.GetString(1),
                         Email = reader.GetString(2),
                         AvatarObjectId = avatarId,
-                        FriendedAt = await reader.GetFieldValueAsync<DateTimeOffset>(4, ct).ConfigureAwait(false),
                     });
                 }
             }

@@ -99,7 +99,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
                     return (RoomInvitationCreateStatus.RoomNotFound, RoomInvitationId.Empty);
                 }
 
-                if (roomReader.GetBoolean(2))
+                if (roomReader.GetBoolean(1))
                 {
                     return (RoomInvitationCreateStatus.RoomArchived, RoomInvitationId.Empty);
                 }
@@ -205,7 +205,6 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             }
 
             long lastSeq;
-            int metaVer;
             using (NpgsqlCommand lockCmd = new(RoomInvitationSql.LockRoomForInvitation, session.Connection, session.Transaction))
             {
                 _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
@@ -213,13 +212,12 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
                 NpgsqlDataReader roomReader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (roomReader.ConfigureAwait(false))
                 {
-                    if (!await roomReader.ReadAsync(ct).ConfigureAwait(false) || roomReader.GetBoolean(2))
+                    if (!await roomReader.ReadAsync(ct).ConfigureAwait(false) || roomReader.GetBoolean(1))
                     {
                         return RoomInvitationAcceptResult.RoomUnavailable;
                     }
 
                     lastSeq = roomReader.GetInt64(0);
-                    metaVer = roomReader.GetInt32(1);
                 }
             }
 
@@ -273,7 +271,6 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
                 Status = RoomInvitationAcceptStatus.Accepted,
                 RoomId = roomId,
                 InviterId = inviterId,
-                RoomMetadataVersion = metaVer,
             };
         }
     }

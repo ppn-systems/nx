@@ -395,11 +395,11 @@ public sealed class DeletedRoomAccessTests
 
         public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, int metadataVersion = 0, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, Nx.Contracts.Chat.Contacts.ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, Nx.Contracts.Chat.Contacts.ContactsChangeKind changeKind, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishOwnPollVoteAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, MessageId messageId, PollRecord poll, ulong exceptConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
 

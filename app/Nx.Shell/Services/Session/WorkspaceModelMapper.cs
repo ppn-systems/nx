@@ -333,7 +333,6 @@ internal static class WorkspaceModelMapper
                 Email = f.Email,
                 AvatarObjectId = f.AvatarObjectId,
                 AvatarColorIndex = AvatarPalette.FromId(f.MemberId),
-                FriendedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(f.FriendedAtUnixMs),
             });
         }
 

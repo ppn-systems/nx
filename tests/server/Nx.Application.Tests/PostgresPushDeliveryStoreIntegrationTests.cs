@@ -367,7 +367,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         PushDeviceRecord second = await _store.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "same-token") with { Locale = "en-US" }).ConfigureAwait(true);
 
         Assert.Equal(first.Id, second.Id);
-        Assert.Null(second.InvalidatedAt);
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{second.Id}' AND invalidated_at IS NULL;").ConfigureAwait(true));
         Assert.Equal("en-US", second.Locale);
         Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
 

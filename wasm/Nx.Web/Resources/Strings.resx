@@ -59,8 +59,6 @@
   <data name="Login_Error_SessionExpired" xml:space="preserve"><value>Phiên đăng nhập đã hết hạn.</value></data>
   <data name="Login_Error_SessionRevoked" xml:space="preserve"><value>Phiên đăng nhập đã bị thu hồi.</value></data>
   <data name="Login_Error_RateLimited" xml:space="preserve"><value>Quá nhiều lần thử. Vui lòng đợi rồi thử lại.</value></data>
-  <data name="Login_Error_PasswordChangeRequired" xml:space="preserve"><value>Bạn phải đổi mật khẩu tạm thời.</value></data>
-  <data name="Login_Error_InsufficientRolePriority" xml:space="preserve"><value>Vai trò của bạn không đủ quyền thực hiện thao tác này.</value></data>
   <data name="Login_Error_NoAdminAccess" xml:space="preserve"><value>Tài khoản này không có quyền quản trị</value></data>
   <data name="Login_Error_Unreachable" xml:space="preserve"><value>Không kết nối được máy chủ.</value></data>
   <data name="Login_Error_UpdateRequired" xml:space="preserve"><value>Phiên bản ứng dụng đã cũ; đang cập nhật.</value></data>

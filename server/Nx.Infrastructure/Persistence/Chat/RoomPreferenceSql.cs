@@ -105,7 +105,6 @@ internal static class RoomPreferenceSql
                coalesce(r.name, '') AS room_name,
                coalesce(r.topic, '') AS room_topic,
                r.last_seq,
-               r.meta_ver,
                r.member_count,
                rm_self.role,
                rm_self.last_read_seq,

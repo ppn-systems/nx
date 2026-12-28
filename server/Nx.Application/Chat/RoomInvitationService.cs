@@ -98,7 +98,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         }
 
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        (RoomInvitationCreateStatus written, RoomInvitationId invitationId) = await _invitationStore
+        (RoomInvitationCreateStatus written, _) = await _invitationStore
             .CreateRoomInvitationAsync(
                 context.OrganizationId,
                 RoomInvitationId.NewVersion7(),
@@ -128,7 +128,6 @@ public sealed class RoomInvitationService : IRoomInvitationService
             context.OrganizationId,
             inviteeMemberId,
             ContactsChangeKind.RoomInvitationReceived,
-            invitationId.Value,
             ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
@@ -179,7 +178,6 @@ public sealed class RoomInvitationService : IRoomInvitationService
                 context.MemberId,
                 roomId,
                 RoomListChangeKind.Joined,
-                metadataVersion: result.RoomMetadataVersion,
                 ct: ct).ConfigureAwait(false);
             await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
         }
@@ -200,7 +198,6 @@ public sealed class RoomInvitationService : IRoomInvitationService
             context.OrganizationId,
             context.MemberId,
             ContactsChangeKind.RoomInvitationUpdated,
-            invitationId.Value,
             ct).ConfigureAwait(false);
         if (!inviterId.IsEmpty)
         {
@@ -208,7 +205,6 @@ public sealed class RoomInvitationService : IRoomInvitationService
                 context.OrganizationId,
                 inviterId,
                 ContactsChangeKind.RoomInvitationUpdated,
-                invitationId.Value,
                 ct).ConfigureAwait(false);
         }
 

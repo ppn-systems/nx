@@ -26,7 +26,6 @@ public sealed partial class FriendRequestItemViewModel : ObservableObject
         string displayName,
         string dateAndSourceText,
         string greetingText,
-        bool isIncoming,
         int colorIndex,
         LocalizationService localization,
         Func<Guid, bool, Task>? onRespond = null,
@@ -40,7 +39,6 @@ public sealed partial class FriendRequestItemViewModel : ObservableObject
         this.DisplayName = displayName;
         this.DateAndSourceText = dateAndSourceText;
         this.GreetingText = greetingText;
-        this.IsIncoming = isIncoming;
         this.Initials = VietnameseTextFolder.ExtractInitials(displayName);
         this.ColorIndex = colorIndex;
         this.L = localization;
@@ -66,9 +64,6 @@ public sealed partial class FriendRequestItemViewModel : ObservableObject
 
     /// <summary>Optional greeting message.</summary>
     public string GreetingText { get; }
-
-    /// <summary>True for incoming requests; false for outgoing sent requests.</summary>
-    public bool IsIncoming { get; }
 
     /// <summary>Avatar initials.</summary>
     public string Initials { get; }

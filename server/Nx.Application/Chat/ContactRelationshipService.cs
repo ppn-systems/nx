@@ -161,13 +161,11 @@ public sealed class ContactRelationshipService : IContactRelationshipService
                 context.OrganizationId,
                 context.MemberId,
                 ContactsChangeKind.FriendRequestAccepted,
-                targetMemberId.Value,
                 ct).ConfigureAwait(false);
             await _chatNotifier.PublishContactsChangedAsync(
                 context.OrganizationId,
                 targetMemberId,
                 ContactsChangeKind.FriendRequestAccepted,
-                context.MemberId.Value,
                 ct).ConfigureAwait(false);
 
             return new SendFriendRequestResult
@@ -185,7 +183,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
 
         await this.PublishToBothAsync(
             context.OrganizationId, targetMemberId, context.MemberId,
-            ContactsChangeKind.FriendRequestReceived, ContactsChangeKind.FriendRequestUpdated, requestId.Value, requestId.Value, ct).ConfigureAwait(false);
+            ContactsChangeKind.FriendRequestReceived, ContactsChangeKind.FriendRequestUpdated, ct).ConfigureAwait(false);
 
         return new SendFriendRequestResult
         {
@@ -228,7 +226,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             : ContactsChangeKind.FriendRequestUpdated;
         await this.PublishToBothAsync(
             context.OrganizationId, context.MemberId, senderId,
-            kind, kind, senderId.Value, context.MemberId.Value, ct).ConfigureAwait(false);
+            kind, kind, ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
     }
@@ -261,7 +259,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
 
         await this.PublishToBothAsync(
             context.OrganizationId, context.MemberId, recipientId,
-            ContactsChangeKind.FriendRequestUpdated, ContactsChangeKind.FriendRequestUpdated, requestId.Value, requestId.Value, ct).ConfigureAwait(false);
+            ContactsChangeKind.FriendRequestUpdated, ContactsChangeKind.FriendRequestUpdated, ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
     }
@@ -292,7 +290,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
 
         await this.PublishToBothAsync(
             context.OrganizationId, context.MemberId, peerMemberId,
-            ContactsChangeKind.FriendRemoved, ContactsChangeKind.FriendRemoved, peerMemberId.Value, context.MemberId.Value, ct).ConfigureAwait(false);
+            ContactsChangeKind.FriendRemoved, ContactsChangeKind.FriendRemoved, ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
     }
@@ -333,7 +331,6 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             context.OrganizationId,
             context.MemberId,
             ContactsChangeKind.PrivacyUpdated,
-            context.MemberId.Value,
             ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
@@ -353,11 +350,9 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         MemberId second,
         ContactsChangeKind firstKind,
         ContactsChangeKind secondKind,
-        Guid firstSubject,
-        Guid secondSubject,
         CancellationToken ct)
     {
-        await _chatNotifier.PublishContactsChangedAsync(organizationId, first, firstKind, firstSubject, ct).ConfigureAwait(false);
-        await _chatNotifier.PublishContactsChangedAsync(organizationId, second, secondKind, secondSubject, ct).ConfigureAwait(false);
+        await _chatNotifier.PublishContactsChangedAsync(organizationId, first, firstKind, ct).ConfigureAwait(false);
+        await _chatNotifier.PublishContactsChangedAsync(organizationId, second, secondKind, ct).ConfigureAwait(false);
     }
 }

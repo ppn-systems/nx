@@ -140,7 +140,7 @@
                 _name = null;
             }
 
-            Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
+            Toasts.Show("Toast_SettingsSaved");
         }
     }
 
@@ -153,7 +153,7 @@
     {
         if (saved)
         {
-            Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
+            Toasts.Show("Toast_SettingsSaved");
         }
     }
 
@@ -166,7 +166,7 @@
         bool saved = await _screen.SetChatReceiptsAsync(enabled);
         if (saved)
         {
-            Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
+            Toasts.Show("Toast_SettingsSaved");
         }
         else
         {

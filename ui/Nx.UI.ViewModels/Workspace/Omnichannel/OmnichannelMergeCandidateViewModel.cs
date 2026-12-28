@@ -3,20 +3,17 @@
 
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.Contracts.Omnichannel;
 
 namespace Nx.UI.ViewModels.Workspace.Omnichannel;
 
-/// <summary>One customer the agent may fold into the open customer: name, channel badge and conversation count.</summary>
+/// <summary>One customer the agent may fold into the open customer: name, channel badge and conversation count text.</summary>
 public sealed partial class OmnichannelMergeCandidateViewModel : ObservableObject
 {
     /// <summary>Initializes a new <see cref="OmnichannelMergeCandidateViewModel"/>.</summary>
-    public OmnichannelMergeCandidateViewModel(Guid contactId, string displayName, ChannelKind? channel, string channelName, int conversationCount, bool isSameAccount, string countText)
+    public OmnichannelMergeCandidateViewModel(Guid contactId, string displayName, string channelName, bool isSameAccount, string countText)
     {
         this.ContactId = contactId;
         this.DisplayName = displayName;
-        this.Channel = channel;
-        this.ConversationCount = conversationCount;
         this.IsSameAccount = isSameAccount;
         this.CountText = countText;
         this.ChannelBadgeText = channelName;
@@ -28,14 +25,8 @@ public sealed partial class OmnichannelMergeCandidateViewModel : ObservableObjec
     /// <summary>Customer display name.</summary>
     public string DisplayName { get; }
 
-    /// <summary>Channel of the customer's first loaded conversation.</summary>
-    public ChannelKind? Channel { get; }
-
     /// <summary>Short channel badge text.</summary>
     public string ChannelBadgeText { get; }
-
-    /// <summary>Number of loaded conversations of this customer.</summary>
-    public int ConversationCount { get; }
 
     /// <summary>Localized "{n} conversations" text.</summary>
     public string CountText { get; }

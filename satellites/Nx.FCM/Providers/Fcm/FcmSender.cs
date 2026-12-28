@@ -33,8 +33,6 @@ internal sealed class FcmSender : IPushSender
         _endpoint = new Uri($"https://fcm.googleapis.com/v1/projects/{Uri.EscapeDataString(projectId)}/messages:send");
     }
 
-    public PushProvider Provider => PushProvider.Fcm;
-
     public async Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct)
     {
         string bearer = await _tokens.GetTokenAsync(ct).ConfigureAwait(false);

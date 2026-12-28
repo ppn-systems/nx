@@ -247,7 +247,7 @@ else
         RoomAction? action = _screen.Pending;
         if (await _screen.ConfirmAsync() && action is not null)
         {
-            Toasts.Show(ToastKind.Success, action.DoneKey);
+            Toasts.Show(action.DoneKey);
         }
     }
 

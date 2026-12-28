@@ -224,11 +224,11 @@ public sealed class RoomAdministrationServiceTests
         foreach (MemberId memberId in (MemberId[])[_owner, _member, _outsider])
         {
             await _notifier.Received(1).PublishRoomListChangedAsync(
-                _organization, memberId, room, RoomListChangeKind.MetadataUpdated, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                _organization, memberId, room, RoomListChangeKind.MetadataUpdated, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
 
         await _notifier.Received(1).PublishRoomListChangedAsync(
-            _organization, _outsider, room, RoomListChangeKind.Joined, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _organization, _outsider, room, RoomListChangeKind.Joined, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]

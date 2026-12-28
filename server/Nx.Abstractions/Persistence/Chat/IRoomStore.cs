@@ -105,7 +105,7 @@ public interface IRoomStore
 
     /// <summary>Adds <paramref name="memberId"/> to a public channel if not already a member.</summary>
     /// <remarks>Joining settles the member's pending invitation to the room as accepted, in the same transaction; its id is returned, else empty.</remarks>
-    Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
+    Task<(bool Joined, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,

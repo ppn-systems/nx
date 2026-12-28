@@ -203,19 +203,12 @@ internal static class OmnichannelWireMapper
     public static ContactWire ToWire(ContactProfile contact)
     {
         ArgumentNullException.ThrowIfNull(contact);
-        Guid[] conversationIds = new Guid[contact.ConversationIds.Count];
-        for (int i = 0; i < conversationIds.Length; i++)
-        {
-            conversationIds[i] = contact.ConversationIds[i];
-        }
-
         return new ContactWire
         {
             ContactId = contact.Id,
             DisplayName = contact.DisplayName,
             Phone = contact.Phone,
             AvatarObjectId = contact.AvatarObjectId ?? Guid.Empty,
-            ConversationIds = conversationIds,
             UpdatedAtUnixMs = contact.UpdatedAt.ToUnixTimeMilliseconds(),
         };
     }

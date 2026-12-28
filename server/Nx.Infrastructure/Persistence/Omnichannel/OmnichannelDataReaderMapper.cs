@@ -72,7 +72,7 @@ internal static class OmnichannelDataReaderMapper
 
     public static async Task<ConversationSummary> ReadSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
-        ConversationRecord conversation = await ReadConversationAsync(reader, 17, 23, 29, ct).ConfigureAwait(false);
+        ConversationRecord conversation = await ReadConversationAsync(reader, 17, 21, 27, ct).ConfigureAwait(false);
         return new ConversationSummary
         {
             Conversation = conversation,
@@ -82,15 +82,13 @@ internal static class OmnichannelDataReaderMapper
             UnreadCount = reader.GetInt32(15),
             LastMessagePreview = reader.GetString(16),
             TagIds = await reader.GetFieldValueAsync<Guid[]>(20, ct).ConfigureAwait(false),
-            HasPhone = reader.GetBoolean(21),
-            LastOutboundAt = await reader.ReadNullableDateTimeOffsetAsync(22, ct).ConfigureAwait(false),
             Marker = new ConversationMarkerState
             {
-                Pinned = reader.GetBoolean(25),
-                MutedUntil = await reader.ReadNullableDateTimeOffsetAsync(26, ct).ConfigureAwait(false),
-                ManualUnread = reader.GetBoolean(27),
+                Pinned = reader.GetBoolean(23),
+                MutedUntil = await reader.ReadNullableDateTimeOffsetAsync(24, ct).ConfigureAwait(false),
+                ManualUnread = reader.GetBoolean(25),
             },
-            ChannelKind = (ChannelKind)(byte)reader.GetInt16(28),
+            ChannelKind = (ChannelKind)(byte)reader.GetInt16(26),
         };
     }
 
@@ -154,10 +152,9 @@ internal static class OmnichannelDataReaderMapper
             State = (OutboundJobState)reader.GetInt16(5),
             Attempts = reader.GetInt16(6),
             DueAt = await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false),
-            LastError = reader.GetString(8),
-            ProviderMessageId = await reader.ReadNullableStringAsync(9, ct).ConfigureAwait(false),
-            Kind = (OutboundJobKind)reader.GetInt16(10),
-            Reaction = (Reaction)(byte)reader.GetInt16(11),
+            ProviderMessageId = await reader.ReadNullableStringAsync(8, ct).ConfigureAwait(false),
+            Kind = (OutboundJobKind)reader.GetInt16(9),
+            Reaction = (Reaction)(byte)reader.GetInt16(10),
         };
     }
 

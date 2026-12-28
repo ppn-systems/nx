@@ -81,7 +81,6 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
         RoomListChangeKind changeKind,
         long lastReadSeq = 0,
         int mentionCount = 0,
-        int metadataVersion = 0,
         CancellationToken ct = default)
     {
         try
@@ -92,7 +91,6 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
             packet.ChangeKind = changeKind;
             packet.LastReadSeq = lastReadSeq;
             packet.MentionCount = mentionCount;
-            packet.MetadataVersion = metadataVersion;
 
             await _broadcaster
                 .MulticastAsync(_groups, RealtimeGroupNames.Member(organizationId, memberId), packet, true, ct)
@@ -184,7 +182,6 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
         OrganizationId organizationId,
         MemberId memberId,
         ContactsChangeKind changeKind,
-        Guid subjectId,
         CancellationToken ct = default)
     {
         try
@@ -192,7 +189,6 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
             using PacketScope<ContactsChangedEvent> lease = PacketFactory<ContactsChangedEvent>.Acquire();
             ContactsChangedEvent packet = lease.Value;
             packet.ChangeKind = changeKind;
-            packet.SubjectId = subjectId;
 
             await _broadcaster
                 .MulticastAsync(_groups, RealtimeGroupNames.Member(organizationId, memberId), packet, true, ct)

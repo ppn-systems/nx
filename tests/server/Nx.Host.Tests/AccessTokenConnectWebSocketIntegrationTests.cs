@@ -264,7 +264,6 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
             Messages = _omniStore,
             OutboundMessages = _omniStore,
             MessageActions = _omniStore,
-            MessageStates = _omniStore,
             Media = _omniStore,
             Proxies = _omniStore,
             Markers = new InMemoryConversationMarkerStore(_omniStore, _omniStore),

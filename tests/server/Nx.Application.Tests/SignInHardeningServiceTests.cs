@@ -410,7 +410,6 @@ public sealed class SignInHardeningServiceTests
             RoomListChangeKind changeKind,
             long lastReadSeq = 0,
             int mentionCount = 0,
-            int metadataVersion = 0,
             CancellationToken ct = default)
             => Task.CompletedTask;
 
@@ -426,7 +425,6 @@ public sealed class SignInHardeningServiceTests
             OrganizationId organizationId,
             MemberId memberId,
             ContactsChangeKind changeKind,
-            Guid subjectId,
             CancellationToken ct = default)
             => Task.CompletedTask;
 

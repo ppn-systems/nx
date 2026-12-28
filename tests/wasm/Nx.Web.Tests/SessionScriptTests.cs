@@ -97,17 +97,14 @@ public sealed class SessionScriptTests
     }
 
     [Fact]
-    public void Clear_PurgesLegacyUnscopedKey_ButKeepsDeviceLanguageAndServerKeys()
+    public void Clear_KeepsDeviceLanguageAndServerKeys()
     {
         string clear = Body(Script, "clear: function");
 
-        Assert.Contains("purgeLegacy()", clear, StringComparison.Ordinal);
-        Assert.Contains("LEGACY_ENTRY_KEY = 'nx.admin.session'", Script, StringComparison.Ordinal);
         Assert.DoesNotContain("DEVICE_KEY", clear, StringComparison.Ordinal);
         Assert.DoesNotContain("LANG_KEY", clear, StringComparison.Ordinal);
         Assert.DoesNotContain("SERVER_KEY_PREFIX", clear, StringComparison.Ordinal);
         Assert.DoesNotContain("SERVER_CHOICE_KEY", clear, StringComparison.Ordinal);
-        Assert.Contains("purgeLegacy()", Body(Script, "read: function"), StringComparison.Ordinal);
     }
 
     [Fact]

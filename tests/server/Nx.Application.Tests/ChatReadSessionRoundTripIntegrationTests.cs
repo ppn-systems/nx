@@ -33,7 +33,7 @@ public sealed class ChatReadSessionRoundTripIntegrationTests : IAsyncLifetime
         ["room guard with actor"] = s => new PostgresRoomAccessStore(s.Data).GetRoomActorAsync(s.Organization, s.Room, s.Member),
         ["cleared file"] = s => new PostgresRoomAccessStore(s.Data).IsFileClearedForMemberAsync(s.Organization, s.Room, s.Member, StorageObjectId.NewVersion7()),
         ["administered rooms"] = s => new PostgresRoomAdministrationStore(s.Data).ListRoomsAsync(
-            s.Organization, s.Member, new AdministeredRoomQuery(string.Empty, default, default, default, 20, DateTimeOffset.UnixEpoch)),
+            s.Organization, new AdministeredRoomQuery(string.Empty, default, default, default, 20, DateTimeOffset.UnixEpoch)),
         ["board items"] = s => new PostgresRoomBoardStore(s.Data).ListRoomBoardItemsAsync(s.Organization, s.Room),
         ["board item"] = s => new PostgresRoomBoardStore(s.Data).GetRoomBoardItemAsync(s.Organization, s.Room, BoardItemId.NewVersion7()),
         ["due reminders"] = s => new PostgresRoomBoardStore(s.Data).ListDueRemindersAsync(s.Organization, DateTimeOffset.UnixEpoch, null, 10),

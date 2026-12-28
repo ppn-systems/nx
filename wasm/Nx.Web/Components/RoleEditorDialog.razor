@@ -221,7 +221,7 @@
         {
             if (await Screen.SaveAsync())
             {
-                Toasts.Show(ToastKind.Success, "Toast_RoleSaved");
+                Toasts.Show("Toast_RoleSaved");
                 await Changed.InvokeAsync();
             }
         }

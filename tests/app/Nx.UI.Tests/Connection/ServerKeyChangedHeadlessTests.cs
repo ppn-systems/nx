@@ -292,7 +292,7 @@ public sealed class ServerKeyChangedHeadlessTests
                 OpStatus.Ok,
                 [new ChatRoomSummarySnapshot(Guid.CreateVersion7(), RoomKind.PublicChannel, "Phòng A", string.Empty, Guid.Empty, 0, 2, RoomMemberRole.Member, 0, 0, 0, 0)])));
             _ = this.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.OnceRight(new SyncContactsOutcome(
-                OpStatus.Ok, true, [new FriendContactSnapshot(Guid.CreateVersion7(), "Bạn B", "b@example.test", Guid.Empty, 0)], [], [], [])));
+                OpStatus.Ok, true, [new FriendContactSnapshot(Guid.CreateVersion7(), "Bạn B", "b@example.test", Guid.Empty)], [], [], [])));
             _ = this.Socket.Announcements.ListMyAnnouncementsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.OnceRight<(OpStatus, IReadOnlyList<AnnouncementSnapshot>)>(
                 (OpStatus.Ok, [new AnnouncementSnapshot(Guid.CreateVersion7(), "Thông báo C", "Nội dung", AnnouncementLevel.Normal, _time.GetUtcNow(), _time.GetUtcNow().AddDays(1), false)])));
 

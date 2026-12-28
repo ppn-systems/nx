@@ -54,7 +54,6 @@ public sealed class LocalStorageUsageService : IStorageUsageService
             MediaBytes = mediaBytes,
             SystemDataBytes = Math.Max(0L, appTotal - mediaBytes),
             DriveCapacityBytes = capacity,
-            DriveOtherAppsBytes = Math.Max(0L, capacity - free - appTotal),
             DriveFreeBytes = free,
             MeasuredAtUtc = _time.GetUtcNow(),
         };

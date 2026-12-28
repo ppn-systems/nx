@@ -472,7 +472,7 @@ public sealed class IdentityHandlers
             IdentityAuthFailure.None => OpStatus.Ok,
             IdentityAuthFailure.InvalidRequest => OpStatus.Invalid,
             IdentityAuthFailure.SessionExpired or IdentityAuthFailure.SessionRevoked or IdentityAuthFailure.InvalidCredentials => OpStatus.Unauthorized,
-            IdentityAuthFailure.NotProvisioned or IdentityAuthFailure.AccountDisabled or IdentityAuthFailure.OrganizationSuspended or IdentityAuthFailure.PasswordChangeRequired or IdentityAuthFailure.InsufficientRolePriority => OpStatus.Forbidden,
+            IdentityAuthFailure.NotProvisioned or IdentityAuthFailure.AccountDisabled or IdentityAuthFailure.OrganizationSuspended => OpStatus.Forbidden,
             IdentityAuthFailure.RateLimited => OpStatus.RateLimited,
             _ => OpStatus.Fault,
         };

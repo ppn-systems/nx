@@ -232,7 +232,7 @@ public sealed class ProfileAndRoomDetailsTests
 
                 Assert.False(vm.CreateGroupModal.IsOpen);
                 Assert.Equal("Nhóm Dự án mới", vm.Room.ActiveRoomTitle);
-                Assert.Contains(vm.ConversationList.Conversations, c => c.Title == "Nhóm Dự án mới" && c.IsPrivateChannel);
+                Assert.Contains(vm.ConversationList.Conversations, c => c.Title == "Nhóm Dự án mới" && c.Kind == ConversationKind.PrivateChannel);
                 Assert.True(vm.Room.RoomMembers.Entries.Count >= 2);
             }
         }

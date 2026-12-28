@@ -149,6 +149,8 @@ public sealed class OmnichannelRealtimeNotifierTests
         Assert.Empty(_kit.Broadcaster.Multicasts);
         Assert.Equal([QuickRepliesChangedEvent.StaticOpCode], ownerFirst.OpCodes);
         Assert.Equal([QuickRepliesChangedEvent.StaticOpCode], ownerSecond.OpCodes);
+        // The client reloads only the list the event names.
+        Assert.Equal(QuickReplyScope.Personal, QuickRepliesChangedEvent.Deserialize(ownerFirst.Received[0].Bytes).Scope);
         Assert.Empty(otherMember.Received);
         Assert.Empty(foreignSameId.Received);
     }

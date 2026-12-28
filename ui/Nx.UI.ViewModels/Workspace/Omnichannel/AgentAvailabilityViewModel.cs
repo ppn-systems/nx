@@ -137,7 +137,6 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
     }
 
     /// <summary>Reloads the own status and, for assign holders, the team. Only the latest call applies.</summary>
-    [RelayCommand]
     public async Task RefreshAsync(CancellationToken ct = default)
     {
         IAgentAvailabilityClient? client = _session.AgentAvailabilityClient;

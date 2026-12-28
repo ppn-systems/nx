@@ -94,7 +94,7 @@
     {
         if (await Picker.SaveAsync())
         {
-            Toasts.Show(ToastKind.Success, "Channels_Manager_Saved");
+            Toasts.Show("Channels_Manager_Saved");
         }
     }
 
@@ -102,7 +102,7 @@
     {
         if (await Picker.ClearAsync())
         {
-            Toasts.Show(ToastKind.Success, "Channels_Manager_Removed");
+            Toasts.Show("Channels_Manager_Removed");
         }
     }
 

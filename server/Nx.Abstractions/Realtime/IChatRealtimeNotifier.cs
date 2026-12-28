@@ -51,7 +51,6 @@ public interface IChatRealtimeNotifier
         RoomListChangeKind changeKind,
         long lastReadSeq = 0,
         int mentionCount = 0,
-        int metadataVersion = 0,
         CancellationToken ct = default);
 
     /// <summary>
@@ -95,6 +94,5 @@ public interface IChatRealtimeNotifier
         OrganizationId organizationId,
         MemberId memberId,
         ContactsChangeKind changeKind,
-        System.Guid subjectId,
         CancellationToken ct = default);
 }

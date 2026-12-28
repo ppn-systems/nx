@@ -98,7 +98,7 @@ internal static class InboxQuerySql
     internal const string GetContactProfile = $"""
         {ResolveChain},
         root AS (SELECT id FROM chain WHERE merged_into_id IS NULL ORDER BY depth DESC LIMIT 1)
-        SELECT ct.id, ct.display_name, ct.provider_display_name, COALESCE(ct.phone, ''), ct.phone_source, ct.avatar_object_id, ct.updated_at,
+        SELECT ct.id, ct.display_name, COALESCE(ct.phone, ''), ct.avatar_object_id, ct.updated_at,
                COALESCE((SELECT array_agg(v.id ORDER BY v.id) FROM omni_conversation AS v WHERE v.organization_id = $1 AND v.contact_id = ct.id), ARRAY[]::uuid[])
         FROM root
         JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = root.id;

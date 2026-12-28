@@ -173,8 +173,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
                 pkt.RoomId,
                 pkt.ChangeKind,
                 pkt.LastReadSeq,
-                pkt.MentionCount,
-                pkt.MetadataVersion)));
+                pkt.MentionCount)));
     }
 
     /// <inheritdoc />

@@ -15,13 +15,11 @@ public sealed class StickerOptionViewModel
     public StickerOptionViewModel(
         string glyph,
         string label,
-        int colorIndex,
         Action<StickerOptionViewModel> onSelect)
     {
         ArgumentNullException.ThrowIfNull(onSelect);
         this.Glyph = glyph;
         this.Label = label;
-        this.ColorIndex = colorIndex;
         this.SelectCommand = new RelayCommand(() => onSelect(this));
     }
 
@@ -30,9 +28,6 @@ public sealed class StickerOptionViewModel
 
     /// <summary>Short sticker caption.</summary>
     public string Label { get; }
-
-    /// <summary>Avatar/card palette index (<c>0..5</c>).</summary>
-    public int ColorIndex { get; }
 
     /// <summary>Sends this sticker into the active conversation.</summary>
     public IRelayCommand SelectCommand { get; }

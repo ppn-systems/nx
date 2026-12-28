@@ -74,7 +74,7 @@ public sealed class PhotoViewerAccountSwitchHeadlessTests
     {
         viewer.UseExternalWindow = true;
         Guid messageId = Guid.CreateVersion7();
-        viewer.Open("Team", [new PhotoFilmstripItemViewModel(messageId, Guid.Empty, "a.png", "Anna", "A", 0, default, "d", "d", "t", null, 0, false, static _ => { })], messageId);
+        viewer.Open("Team", [new PhotoFilmstripItemViewModel(messageId, Guid.Empty, "a.png", "Anna", "A", 0, "d", "d", "t", null, 0, false, static _ => { })], messageId);
         Dispatcher.UIThread.RunJobs();
     }
 }

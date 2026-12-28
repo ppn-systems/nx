@@ -173,7 +173,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
     public async Task Rooms_SearchesTheMembersOfTheOpenRoom_AndShowsThemAsTheyCome()
     {
         Guid room = Guid.CreateVersion7();
-        AdministeredRoomSnapshot listed = new(room, RoomKind.PublicChannel, "Lop", 2, 0, [], 1, 1, false, false, false, false);
+        AdministeredRoomSnapshot listed = new(room, RoomKind.PublicChannel, "Lop", 2, 0, [], 1, 1, false, false, false);
         static Task<AdministeredRoomMembersOutcome> Page(Guid room, params string[] names)
             => Task.FromResult(new AdministeredRoomMembersOutcome(
                 OpStatus.Ok, room, [.. names.Select(static n => new RoomMemberSnapshot(Guid.CreateVersion7(), n, RoomMemberRole.Member, Guid.Empty))], false));

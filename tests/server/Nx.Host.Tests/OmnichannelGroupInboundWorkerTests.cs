@@ -89,7 +89,8 @@ public sealed class OmnichannelGroupInboundWorkerTests
         Assert.Empty(_realtime.ContactChanges);
         ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_organization, 10, CancellationToken.None).ConfigureAwait(true));
         ConversationSummary? summary = await _store.GetConversationSummaryAsync(_organization, MemberId.Empty, conversation.Id, CancellationToken.None).ConfigureAwait(true);
-        Assert.False(summary!.HasPhone);
+        Assert.NotNull(summary);
+        Assert.Null(_store.PhoneOf(_organization, conversation.ContactId));
     }
 
     [Fact]

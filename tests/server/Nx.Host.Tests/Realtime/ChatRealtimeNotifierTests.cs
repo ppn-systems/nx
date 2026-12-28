@@ -161,7 +161,7 @@ public sealed class ChatRealtimeNotifierTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrganization, member), foreign.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
+        await notifier.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, CancellationToken.None);
 
         Assert.Equal(RealtimeIds.Member(organization, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([RoomListChangedEvent.StaticOpCode], own.OpCodes);
@@ -180,7 +180,7 @@ public sealed class ChatRealtimeNotifierTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrganization, member), foreign.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishContactsChangedAsync(organization, member, ContactsChangeKind.FriendRequestReceived, Guid.NewGuid(), CancellationToken.None);
+        await notifier.PublishContactsChangedAsync(organization, member, ContactsChangeKind.FriendRequestReceived, CancellationToken.None);
 
         Assert.Equal(RealtimeIds.Member(organization, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([ContactsChangedEvent.StaticOpCode], own.OpCodes);
@@ -255,7 +255,7 @@ public sealed class ChatRealtimeNotifierTests
         _kit.Broadcaster.ThrowOnMulticast = true;
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
+        await notifier.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, CancellationToken.None);
 
         Assert.Empty(_kit.Broadcaster.Multicasts);
     }

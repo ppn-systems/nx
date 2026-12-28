@@ -53,7 +53,6 @@ public sealed class PackageDeploymentService
         string version,
         bool createStartMenuShortcut,
         bool createDesktopShortcut,
-        bool registerWindowsStartup,
         bool machineScope,
         bool registerUninstallEntry,
         bool verifyHealthyStartup,
@@ -100,14 +99,7 @@ public sealed class PackageDeploymentService
                     machineScope);
             }
 
-            if (registerWindowsStartup)
-            {
-                _startupRegistrar.SetEntry(brand.StartupWindowsFile, appExePath);
-            }
-            else
-            {
-                _startupRegistrar.SyncEntryIfPresent(brand.StartupWindowsFile, appExePath);
-            }
+            _startupRegistrar.SyncEntryIfPresent(brand.StartupWindowsFile, appExePath);
 
             if (createStartMenuShortcut || createDesktopShortcut)
             {

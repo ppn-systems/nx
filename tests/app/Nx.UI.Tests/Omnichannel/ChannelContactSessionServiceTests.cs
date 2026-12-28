@@ -61,7 +61,7 @@ public sealed class ChannelContactSessionServiceTests
         f.Store.Sink = stored.Add;
         _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Typed", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Conflict);
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>()).Returns(
-            new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(s_stays, "Stays", "0902", Guid.Empty, [], 0)));
+            new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(s_stays, "Stays", "0902", Guid.Empty, 0)));
 
         Assert.Equal(OpStatus.Conflict, await f.Service.UpdateOmnichannelCustomerInfoAsync(s_a, "Typed", "0901").ConfigureAwait(true));
 
@@ -94,7 +94,7 @@ public sealed class ChannelContactSessionServiceTests
     {
         Fixture f = new(OmnichannelPermissionSet.Empty);
         _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
-        Thread push = new(() => f.Service.OnPush(new ChannelContactSnapshot(ChannelSnapshots.Contact, "Old", "0901", Guid.Empty, [], 0)));
+        Thread push = new(() => f.Service.OnPush(new ChannelContactSnapshot(ChannelSnapshots.Contact, "Old", "0901", Guid.Empty, 0)));
 
         // The list sync holds the rooms while the push has seen the old contact and waits to write.
         _ = f.Rooms.Push(
@@ -119,7 +119,7 @@ public sealed class ChannelContactSessionServiceTests
 
         _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>()).Returns(
-            new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "0901", Guid.Empty, [], 0)));
+            new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "0901", Guid.Empty, 0)));
         (OpStatus ok, string phone) = await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ok);
         Assert.Equal("0901", phone);

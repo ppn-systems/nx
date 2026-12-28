@@ -156,23 +156,22 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
             $"UPDATE room SET created_at = '{_db.Now.AddDays(-200):O}' WHERE id = '{staffRoom.Value}'").ConfigureAwait(true);
         _ = await _store.SetClosedAsync(organization, classRoom, admin, true, _db.Now).ConfigureAwait(true);
 
-        Assert.Equal([staffRoom, classRoom, ownerless], await this.IdsAsync(organization, admin).ConfigureAwait(true));
-        Assert.Equal([classRoom], await this.IdsAsync(organization, admin, "lop 10a").ConfigureAwait(true));
-        Assert.Equal([staffRoom], await this.IdsAsync(organization, admin, "GIAO VIEN").ConfigureAwait(true));
+        Assert.Equal([staffRoom, classRoom, ownerless], await this.IdsAsync(organization).ConfigureAwait(true));
+        Assert.Equal([classRoom], await this.IdsAsync(organization, "lop 10a").ConfigureAwait(true));
+        Assert.Equal([staffRoom], await this.IdsAsync(organization, "GIAO VIEN").ConfigureAwait(true));
         // A wildcard of LIKE is an ordinary character in a name.
-        Assert.Equal([ownerless], await this.IdsAsync(organization, admin, "50%").ConfigureAwait(true));
-        Assert.Empty(await this.IdsAsync(organization, admin, "_").ConfigureAwait(true));
-        Assert.Equal([classRoom], await this.IdsAsync(organization, admin, kind: AdministeredRoomKindFilter.Private).ConfigureAwait(true));
-        Assert.Equal([ownerless], await this.IdsAsync(organization, admin, filter: AdministeredRoomFilter.WithoutOwner).ConfigureAwait(true));
-        Assert.Equal([staffRoom], await this.IdsAsync(organization, admin, filter: AdministeredRoomFilter.Inactive).ConfigureAwait(true));
-        Assert.Equal([classRoom], await this.IdsAsync(organization, admin, filter: AdministeredRoomFilter.Closed).ConfigureAwait(true));
-        Assert.Equal([classRoom, ownerless], await this.IdsAsync(organization, admin, after: staffRoom).ConfigureAwait(true));
-        Assert.Equal([foreign], await this.IdsAsync(other, otherMembers[0]).ConfigureAwait(true));
+        Assert.Equal([ownerless], await this.IdsAsync(organization, "50%").ConfigureAwait(true));
+        Assert.Empty(await this.IdsAsync(organization, "_").ConfigureAwait(true));
+        Assert.Equal([classRoom], await this.IdsAsync(organization, kind: AdministeredRoomKindFilter.Private).ConfigureAwait(true));
+        Assert.Equal([ownerless], await this.IdsAsync(organization, filter: AdministeredRoomFilter.WithoutOwner).ConfigureAwait(true));
+        Assert.Equal([staffRoom], await this.IdsAsync(organization, filter: AdministeredRoomFilter.Inactive).ConfigureAwait(true));
+        Assert.Equal([classRoom], await this.IdsAsync(organization, filter: AdministeredRoomFilter.Closed).ConfigureAwait(true));
+        Assert.Equal([classRoom, ownerless], await this.IdsAsync(organization, after: staffRoom).ConfigureAwait(true));
+        Assert.Equal([foreign], await this.IdsAsync(other).ConfigureAwait(true));
 
-        AdministeredRoomRecord first = (await this.ListAsync(organization, owner).ConfigureAwait(true)).First(r => r.RoomId == classRoom);
+        AdministeredRoomRecord first = (await this.ListAsync(organization).ConfigureAwait(true)).First(r => r.RoomId == classRoom);
         Assert.Equal(1, first.OwnerCount);
         _ = Assert.Single(first.OwnerNames);
-        Assert.True(first.IsCallerMember);
         Assert.True(first.IsClosed);
     }
 
@@ -239,7 +238,7 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
         PostgresRoomModerationStore moderation = new(_db.Runtime);
 
         (IReadOnlyList<MemberId> added, _) = await _db.Rooms.AddRoomMembersAsync(organization, room, [outsider], _db.Now).ConfigureAwait(true);
-        (bool joined, _, _) = await _db.Rooms.JoinPublicChannelAsync(organization, room, outsider, _db.Now).ConfigureAwait(true);
+        (bool joined, _) = await _db.Rooms.JoinPublicChannelAsync(organization, room, outsider, _db.Now).ConfigureAwait(true);
         MessageReactionResult reaction = await new PostgresMessageReactionStore(_db.Runtime)
             .SetReactionAsync(organization, room, sent.Message!.Id, owner, "👍", _db.Now).ConfigureAwait(true);
         MessagePinResult? pin = await new PostgresMessagePinStore(_db.Runtime)
@@ -555,19 +554,17 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
 
     private Task<IReadOnlyList<AdministeredRoomRecord>> ListAsync(
         OrganizationId organization,
-        MemberId caller,
         string name = "",
         AdministeredRoomKindFilter kind = AdministeredRoomKindFilter.Any,
         AdministeredRoomFilter filter = AdministeredRoomFilter.None,
         RoomId after = default)
-        => _store.ListRoomsAsync(organization, caller, new AdministeredRoomQuery(name, kind, filter, after, 50, _db.Now.AddDays(-90)));
+        => _store.ListRoomsAsync(organization, new AdministeredRoomQuery(name, kind, filter, after, 50, _db.Now.AddDays(-90)));
 
     private async Task<List<RoomId>> IdsAsync(
         OrganizationId organization,
-        MemberId caller,
         string name = "",
         AdministeredRoomKindFilter kind = AdministeredRoomKindFilter.Any,
         AdministeredRoomFilter filter = AdministeredRoomFilter.None,
         RoomId after = default)
-        => [.. (await this.ListAsync(organization, caller, name, kind, filter, after).ConfigureAwait(false)).Select(static r => r.RoomId)];
+        => [.. (await this.ListAsync(organization, name, kind, filter, after).ConfigureAwait(false)).Select(static r => r.RoomId)];
 }

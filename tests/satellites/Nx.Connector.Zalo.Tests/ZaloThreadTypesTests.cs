@@ -23,8 +23,4 @@ public sealed class ZaloThreadTypesTests
         Assert.True(ZaloThreadTypes.IsGroup(ZaloThreadType.Group));
         Assert.False(ZaloThreadTypes.IsGroup(ZaloThreadType.User));
     }
-
-    [Fact]
-    public void Direct_IsUser()
-        => Assert.Equal(ZaloThreadType.User, ZaloThreadTypes.Direct);
 }

@@ -272,7 +272,7 @@ public sealed class RoomJoinRaceTests : IDisposable
             .ReturnsForAnyArgs(async call =>
             {
                 await request.CancelAsync().ConfigureAwait(false);
-                call.ArgAt<CancellationToken>(7).ThrowIfCancellationRequested();
+                call.ArgAt<CancellationToken>(6).ThrowIfCancellationRequested();
             });
         RoomModerationService moderation = new(_chat, _chat, _chat, _groups, notifier, TimeProvider.System, new InMemoryStorageObjectStore());
 
@@ -447,7 +447,7 @@ public sealed class RoomJoinRaceTests : IDisposable
                     await request.CancelAsync().ConfigureAwait(false);
                 }
 
-                call.ArgAt<CancellationToken>(7).ThrowIfCancellationRequested();
+                call.ArgAt<CancellationToken>(6).ThrowIfCancellationRequested();
             });
         InMemoryOrganizationUnitStore units = new(_chat, _directory);
         OrganizationUnitMutationOutcome unit = await units

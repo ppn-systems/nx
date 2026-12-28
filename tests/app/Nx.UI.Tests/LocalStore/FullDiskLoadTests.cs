@@ -342,7 +342,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         TaskCompletionSource<RoomHistoryRemoval> told = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _harness.Session.HistoryRemoved += removal => _ = told.TrySetResult(removal);
 
-        _harness.PushRoomList(new ChatRoomListPush(s_room, RoomListChangeKind.HistoryHidden, 0, 0, 0));
+        _harness.PushRoomList(new ChatRoomListPush(s_room, RoomListChangeKind.HistoryHidden, 0, 0));
 
         // The pass still runs: no double is set again from here on.
         Assert.Contains(Id(1), (await told.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true)).MessageIds);
@@ -493,7 +493,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
         this.Answer(Message(1, 1, s_long));
         _ = await _harness.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
 
-        _harness.PushRoomList(new ChatRoomListPush(s_room, kind, 0, 0, 0));
+        _harness.PushRoomList(new ChatRoomListPush(s_room, kind, 0, 0));
 
         Assert.Empty(await _harness.Session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));
     }

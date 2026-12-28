@@ -320,7 +320,6 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
             Locale = reader.GetString(8),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
             UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
-            InvalidatedAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false),
         };
 
     private static string Truncate(string? error)

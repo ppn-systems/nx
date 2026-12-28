@@ -3,18 +3,15 @@
 
 using System;
 using System.IO;
-using System.Runtime.CompilerServices;
 using Avalonia.Media.Imaging;
 
 namespace Nx.UI.Components.Media;
 
 /// <summary>
-/// Shared Avalonia <see cref="Bitmap"/> decoding helper with weak-referenced byte-array caching.
+/// Shared Avalonia <see cref="Bitmap"/> decoding helper.
 /// </summary>
 internal static class BitmapDecoder
 {
-    private static readonly ConditionalWeakTable<byte[], Bitmap> s_cache = new();
-
     public static Bitmap? TryDecode(byte[]? bytes)
     {
         if (bytes is null || bytes.Length == 0)
@@ -22,20 +19,9 @@ internal static class BitmapDecoder
             return null;
         }
 
-        if (s_cache.TryGetValue(bytes, out Bitmap? cached))
-        {
-            return cached;
-        }
-
         try
         {
-            Bitmap? decoded = ThumbnailDecoder.TryDecodeFull(bytes);
-            if (decoded is not null)
-            {
-                _ = s_cache.TryAdd(bytes, decoded);
-            }
-
-            return decoded;
+            return ThumbnailDecoder.TryDecodeFull(bytes);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
         {

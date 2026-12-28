@@ -76,7 +76,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             Messages = x,
             OutboundMessages = x,
             MessageActions = x,
-            MessageStates = x,
             Media = x,
             Proxies = x,
             Markers = new InMemoryConversationMarkerStore(x, x),

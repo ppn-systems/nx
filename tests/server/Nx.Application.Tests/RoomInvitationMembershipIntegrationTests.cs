@@ -122,7 +122,7 @@ public sealed class RoomInvitationMembershipIntegrationTests : IAsyncLifetime
         RoomInvitationId invitation = await this.InviteAsync(s, channel, s.Invitee).ConfigureAwait(true);
         RoomInvitationId otherMember = await this.InviteAsync(s, channel, s.Other).ConfigureAwait(true);
 
-        (bool joined, int _, RoomInvitationId settled) = await _db.Rooms.JoinPublicChannelAsync(s.Organization, channel, s.Invitee, _db.Now).ConfigureAwait(true);
+        (bool joined, RoomInvitationId settled) = await _db.Rooms.JoinPublicChannelAsync(s.Organization, channel, s.Invitee, _db.Now).ConfigureAwait(true);
 
         Assert.True(joined);
         Assert.Equal(invitation, settled);

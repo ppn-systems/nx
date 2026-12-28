@@ -365,12 +365,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
 
     /// <summary>Number of selected rows that are visible under the current filters.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
     [NotifyPropertyChangedFor(nameof(SelectedCountText))]
     public partial int SelectedCount { get; set; }
-
-    /// <summary>True when at least one visible row is selected.</summary>
-    public bool HasSelection => this.SelectedCount > 0;
 
     /// <summary>Localized "N selected" label.</summary>
     public string SelectedCountText => _loc.Format("MediaSelectionCountFormat", this.SelectedCount);

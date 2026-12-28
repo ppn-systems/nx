@@ -580,7 +580,7 @@ public sealed class PushWorkerResilienceTests
 
     private static PushDispatcher NewDispatcher(IPushSender sender)
         => new(
-            new Dictionary<PushProvider, IPushSender> { [sender.Provider] = sender },
+            new Dictionary<PushProvider, IPushSender> { [PushProvider.Fcm] = sender },
             new SemaphoreSlim(8, 8),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
             NullLogger.Instance);
@@ -626,8 +626,6 @@ public sealed class PushWorkerResilienceTests
         public AsyncSender(Func<CancellationToken, Task<PushSendResult>> send) => _send = (_, ct) => send(ct);
 
         public AsyncSender(Func<PushDeviceRecord, CancellationToken, Task<PushSendResult>> send) => _send = send;
-
-        public PushProvider Provider => PushProvider.Fcm;
 
         public Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct) => _send(device, ct);
     }

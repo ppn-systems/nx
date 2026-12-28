@@ -22,8 +22,4 @@ public sealed class ObjectDeletionBackoffTests
     [InlineData(int.MaxValue, 360)]
     public void Delay_DoublesFromTwoMinutes_AndIsCappedAtSixHours(int failedAttempts, int expectedMinutes)
         => Assert.Equal(TimeSpan.FromMinutes(expectedMinutes), ObjectDeletionBackoff.Delay(failedAttempts));
-
-    [Fact]
-    public void Cap_IsSixHours()
-        => Assert.Equal(TimeSpan.FromHours(6), ObjectDeletionBackoff.Cap);
 }

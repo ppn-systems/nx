@@ -142,7 +142,7 @@ public sealed class UnwritableMediaCacheTests
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.invalid", "ticket", 0));
         _ = socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = socket.Storage.RequestObjectDownloadAsync(objectId, Arg.Any<CancellationToken>())
-            .Returns(new ObjectDownloadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.invalid", "ticket", "a.txt", "text/plain", s_file.Length, 0));
+            .Returns(new ObjectDownloadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.invalid", "ticket", "text/plain", s_file.Length, 0));
         _ = socket.Messages.SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())

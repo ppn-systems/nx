@@ -26,7 +26,7 @@ public sealed class AnnouncementsScreenTests
 
     private static ManagedAnnouncementSnapshot Row(AnnouncementState state, int startsInDays = 0, string title = "Nghỉ lễ")
         => new(Guid.CreateVersion7(), title, "Nội dung", AnnouncementLevel.Normal, s_now.AddDays(startsInDays), s_now.AddDays(startsInDays + 3),
-            state, Guid.CreateVersion7(), "Trần Thị Bình", false, 4, s_now);
+            state, "Trần Thị Bình", false, 4, s_now);
 
     private void Answer(bool hasMore, params ManagedAnnouncementSnapshot[] rows)
         => _client.ListAnnouncementsAsync(Arg.Any<ManagedAnnouncementSnapshot?>(), Arg.Any<CancellationToken>())

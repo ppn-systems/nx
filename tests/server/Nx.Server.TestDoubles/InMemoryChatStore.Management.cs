@@ -547,7 +547,6 @@ public sealed partial class InMemoryChatStore
                         Name = room.Name ?? string.Empty,
                         Topic = room.Topic ?? string.Empty,
                         LastSeq = room.LastSeq,
-                        MetadataVersion = room.MetadataVersion,
                         MemberCount = room.MemberCount,
                         MyRole = selfMembership.Role,
                         LastReadSeq = selfMembership.LastReadSeq,

@@ -124,7 +124,6 @@ public sealed class RoomModerationService : IRoomModerationService
             targetMemberId,
             roomId,
             RoomListChangeKind.Left,
-            metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
         await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
         if (!cancelledInvitationId.IsEmpty)
@@ -133,7 +132,6 @@ public sealed class RoomModerationService : IRoomModerationService
                 context.OrganizationId,
                 targetMemberId,
                 ContactsChangeKind.RoomInvitationUpdated,
-                cancelledInvitationId.Value,
                 ct).ConfigureAwait(false);
         }
 
@@ -189,7 +187,6 @@ public sealed class RoomModerationService : IRoomModerationService
             targetMemberId,
             roomId,
             RoomListChangeKind.MetadataUpdated,
-            metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
         if (targetMembership.Role != role)
         {
@@ -252,7 +249,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return status;
         }
 
-        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, updated.MetadataVersion, ct).ConfigureAwait(false);
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -303,7 +300,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.NotFound;
         }
 
-        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, updated.MetadataVersion, ct).ConfigureAwait(false);
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -347,7 +344,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.NotFound;
         }
 
-        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, updated.MetadataVersion, ct).ConfigureAwait(false);
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -441,7 +438,6 @@ public sealed class RoomModerationService : IRoomModerationService
                 memberId,
                 roomId,
                 RoomListChangeKind.RoomDeleted,
-                metadataVersion: room.MetadataVersion + 1,
                 ct: CancellationToken.None).ConfigureAwait(false);
         }
 
@@ -454,7 +450,6 @@ public sealed class RoomModerationService : IRoomModerationService
     private async Task NotifyRoomMembersMetadataUpdatedAsync(
         OrganizationId organizationId,
         RoomId roomId,
-        int metadataVersion,
         CancellationToken ct)
     {
         IReadOnlyList<RoomMemberRecord> members = await _roomStore.ListRoomMembersAsync(organizationId, roomId, ct).ConfigureAwait(false);
@@ -465,7 +460,6 @@ public sealed class RoomModerationService : IRoomModerationService
                 members[i].MemberId,
                 roomId,
                 RoomListChangeKind.MetadataUpdated,
-                metadataVersion: metadataVersion,
                 ct: ct).ConfigureAwait(false);
         }
     }

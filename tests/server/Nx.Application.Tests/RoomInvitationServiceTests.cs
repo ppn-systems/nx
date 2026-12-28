@@ -139,11 +139,10 @@ public sealed class RoomInvitationServiceTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomA, s_bob).ConfigureAwait(true));
 
-        RoomInvitationRecord pending = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
-        (OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId) evt = Assert.Single(f.Realtime.ContactEvents);
+        _ = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
+        (OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind) evt = Assert.Single(f.Realtime.ContactEvents);
         Assert.Equal(s_bob, evt.MemberId);
         Assert.Equal(ContactsChangeKind.RoomInvitationReceived, evt.Kind);
-        Assert.Equal(pending.Id.Value, evt.SubjectId);
     }
 
     [Fact]
@@ -161,11 +160,11 @@ public sealed class RoomInvitationServiceTests
         Assert.NotNull(await f.Chat.GetRoomMemberAsync(s_organization, s_roomA, s_bob).ConfigureAwait(true));
         (MemberId MemberId, RoomId RoomId) join = Assert.Single(f.Realtime.GroupJoins);
         Assert.Equal((s_bob, s_roomA), join);
-        (MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, int MetadataVersion) joined = Assert.Single(f.Realtime.RoomListEvents);
-        Assert.Equal((s_bob, s_roomA, RoomListChangeKind.Joined, room.MetadataVersion), joined);
+        (MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind) joined = Assert.Single(f.Realtime.RoomListEvents);
+        Assert.Equal((s_bob, s_roomA, RoomListChangeKind.Joined), joined);
         Assert.Equal(2, f.Realtime.ContactEvents.Count);
-        Assert.Equal((s_bob, ContactsChangeKind.RoomInvitationUpdated, invite.Id.Value), (f.Realtime.ContactEvents[0].MemberId, f.Realtime.ContactEvents[0].Kind, f.Realtime.ContactEvents[0].SubjectId));
-        Assert.Equal((s_alice, ContactsChangeKind.RoomInvitationUpdated, invite.Id.Value), (f.Realtime.ContactEvents[1].MemberId, f.Realtime.ContactEvents[1].Kind, f.Realtime.ContactEvents[1].SubjectId));
+        Assert.Equal((s_bob, ContactsChangeKind.RoomInvitationUpdated), (f.Realtime.ContactEvents[0].MemberId, f.Realtime.ContactEvents[0].Kind));
+        Assert.Equal((s_alice, ContactsChangeKind.RoomInvitationUpdated), (f.Realtime.ContactEvents[1].MemberId, f.Realtime.ContactEvents[1].Kind));
         Assert.Empty((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
     }
 
@@ -184,8 +183,8 @@ public sealed class RoomInvitationServiceTests
         Assert.Empty(f.Realtime.RoomListEvents);
         Assert.Equal(2, f.Realtime.ContactEvents.Count);
         Assert.All(f.Realtime.ContactEvents, e => Assert.Equal(ContactsChangeKind.RoomInvitationUpdated, e.Kind));
-        Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_bob && e.SubjectId == invite.Id.Value);
-        Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_alice && e.SubjectId == invite.Id.Value);
+        Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_bob);
+        Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_alice);
     }
 
     [Fact]
@@ -364,11 +363,11 @@ public sealed class RoomInvitationServiceTests
 
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
-        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind)> ContactEvents { get; } = [];
 
         public List<(MemberId MemberId, RoomId RoomId)> GroupJoins { get; } = [];
 
-        public List<(MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, int MetadataVersion)> RoomListEvents { get; } = [];
+        public List<(MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind)> RoomListEvents { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
         public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;
@@ -383,19 +382,19 @@ public sealed class RoomInvitationServiceTests
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
-        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, int metadataVersion = 0, CancellationToken ct = default)
+        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, CancellationToken ct = default)
         {
             _ = ct;
-            this.RoomListEvents.Add((memberId, roomId, changeKind, metadataVersion));
+            this.RoomListEvents.Add((memberId, roomId, changeKind));
             return Task.CompletedTask;
         }
 
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default)
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, CancellationToken ct = default)
         {
             _ = ct;
-            this.ContactEvents.Add((organizationId, memberId, changeKind, subjectId));
+            this.ContactEvents.Add((organizationId, memberId, changeKind));
             return Task.CompletedTask;
         }
 

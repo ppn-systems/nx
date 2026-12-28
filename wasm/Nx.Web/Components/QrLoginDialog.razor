@@ -134,7 +134,7 @@
         {
             if (Flow.Phase == QrLoginPhase.Connected && _previous != QrLoginPhase.Connected)
             {
-                Toasts.Show(ToastKind.Success, Texts.ConnectedToast);
+                Toasts.Show(Texts.ConnectedToast);
             }
 
             _previous = Flow.Phase;

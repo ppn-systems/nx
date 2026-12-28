@@ -72,16 +72,15 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    bool erased = reader.GetBoolean(9);
+                    bool erased = reader.GetBoolean(8);
                     rows.Add(new ManagedAnnouncement(
                         reader.GetGuid(0),
                         await ReadContentAsync(reader, ct).ConfigureAwait(false),
                         await reader.IsDBNullAsync(6, ct).ConfigureAwait(false) ? null : await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
-                        new MemberId(reader.GetGuid(7)),
-                        erased ? string.Empty : reader.GetString(8),
+                        erased ? string.Empty : reader.GetString(7),
                         erased,
-                        reader.GetInt32(10),
-                        await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false)));
+                        reader.GetInt32(9),
+                        await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false)));
                 }
             }
 

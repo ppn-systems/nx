@@ -59,9 +59,6 @@ public sealed class ChannelManagerPicker : IDisposable
     /// <summary>Gets the search of the dialog.</summary>
     public MemberSearch Search { get; }
 
-    /// <summary>Gets a value indicating whether a first page of names arrived.</summary>
-    public bool HasLoadedMembers => _loaded;
-
     /// <summary>Gets a value indicating whether a command is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 

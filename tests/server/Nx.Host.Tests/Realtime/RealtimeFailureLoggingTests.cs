@@ -67,7 +67,7 @@ public sealed class RealtimeFailureLoggingTests
         _kit.Broadcaster.ThrowOnMulticast = true;
         await using RealtimePublisher publisher = this.Publisher();
 
-        await publisher.PublishRoomListChangedAsync(organization, RealtimeIds.NewMember(), RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
+        await publisher.PublishRoomListChangedAsync(organization, RealtimeIds.NewMember(), RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, CancellationToken.None);
 
         LogEntry entry = Assert.Single(_logger.Entries);
         Assert.Equal(1101, entry.EventId.Id);
@@ -291,8 +291,8 @@ public sealed class RealtimeFailureLoggingTests
         RealtimeCollaborators realtime = this.Collaborators(new EveryoneAudienceResolver());
         await using RealtimePublisher publisher = Over(realtime);
 
-        await publisher.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
-        await publisher.PublishContactsChangedAsync(organization, member, ContactsChangeKind.SnapshotChanged, Guid.NewGuid(), CancellationToken.None);
+        await publisher.PublishRoomListChangedAsync(organization, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, CancellationToken.None);
+        await publisher.PublishContactsChangedAsync(organization, member, ContactsChangeKind.SnapshotChanged, CancellationToken.None);
         await realtime.Conversations.PublishChannelMessageAsync(organization, Message(organization, Guid.NewGuid()), CancellationToken.None);
         await realtime.Conversations.PublishConversationChangedAsync(organization, Summary(organization, Guid.NewGuid()), CancellationToken.None);
         await realtime.Routing.PublishRoutingSettingsChangedAsync(organization, Guid.NewGuid(), CancellationToken.None);

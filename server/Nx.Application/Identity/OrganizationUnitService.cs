@@ -126,7 +126,6 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     memberId,
                     renamed.RoomId,
                     RoomListChangeKind.MetadataUpdated,
-                    metadataVersion: renamed.MetadataVersion,
                     ct: token),
                 ct).ConfigureAwait(false);
         }
@@ -318,7 +317,6 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                         context.OrganizationId,
                         invitation.InviteeId,
                         ContactsChangeKind.RoomInvitationUpdated,
-                        invitation.InvitationId.Value,
                         token),
                     CancellationToken.None).ConfigureAwait(false);
             }

@@ -27,8 +27,6 @@ internal sealed class WnsSender : IPushSender
         _tokens = tokens;
     }
 
-    public PushProvider Provider => PushProvider.Wns;
-
     public async Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct)
     {
         // SSRF guard: the channel URI is client supplied; never contact anything but *.notify.windows.com over https.

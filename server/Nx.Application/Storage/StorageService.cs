@@ -387,7 +387,6 @@ public sealed class StorageService : IStorageService
             ObjectId = record.Id,
             SidecarBaseUrl = _sidecarBaseUrl,
             PresignTicket = ticket,
-            OriginalFileName = record.OriginalFileName,
             ContentType = record.ContentType,
             SizeBytes = record.SizeBytes,
             ExpiresAtUnixMs = expiresUnixMs,

@@ -22,9 +22,6 @@ public readonly record struct SessionAuthOutcome(
     string[]? EffectivePermissions = null,
     bool IsOrganizationAdmin = false)
 {
-    /// <summary>Gets a value indicating whether session authentication succeeded.</summary>
-    public bool IsOk => this.Status == OpStatus.Ok;
-
     /// <summary>Gets the organization's name; empty when not known.</summary>
     public string OrganizationName { get; init; } = string.Empty;
 

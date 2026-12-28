@@ -14,7 +14,6 @@ public sealed record ObjectDownloadTicketOutcome(
     Guid ObjectId,
     string SidecarBaseUrl,
     string PresignTicket,
-    string OriginalFileName,
     string ContentType,
     long SizeBytes,
     long ExpiresAtUnixMs)

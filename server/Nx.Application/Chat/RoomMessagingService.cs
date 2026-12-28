@@ -296,7 +296,6 @@ public sealed class RoomMessagingService : IRoomMessagingService
             RoomListChangeKind.ReadStateUpdated,
             lastReadSeq: updated.Value.LastReadSeq,
             mentionCount: updated.Value.MentionCount,
-            metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
 
         if (updated.Value.LastReadSeq > prior.LastReadSeq)

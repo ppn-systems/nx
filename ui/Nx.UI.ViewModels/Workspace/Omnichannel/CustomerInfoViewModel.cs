@@ -97,9 +97,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     OmnichannelPermissionSet IOmnichannelActions.Permissions => _channelPermissions;
 
-    /// <summary>The member's omnichannel rights as applied last.</summary>
-    internal OmnichannelPermissionSet Permissions => _channelPermissions;
-
     void IOmnichannelActions.ClearError(OmnichannelAction action, Guid roomId) => this.ClearError(action, roomId);
 
     void IOmnichannelActions.ShowError(OmnichannelAction action, Guid roomId, string message) => this.ShowError(action, roomId, message);
@@ -109,7 +106,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>Shows the customer fields of the room being opened and leaves inline editing.</summary>
     internal void ShowRoom(ConversationRoomItem room)
     {
-        this.OmnichannelAssignment.Summary = room.AssigneeName;
         _shownContact = room.ChannelContactId;
         this.DetailsCustomerHandle = room.CustomerHandle;
         this.IsEditingCustomerInfo = false;
@@ -128,7 +124,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.IsCustomerHandleCopied = false;
         this.EditCustomerNameInput = _filledName = string.Empty;
         this.EditCustomerHandleInput = _filledHandle = string.Empty;
-        this.OmnichannelAssignment.Summary = string.Empty;
     }
 
     /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
@@ -320,9 +315,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     /// <summary>True when the member may manage the organization tag catalog.</summary>
     public bool CanAssignOmnichannel => _channelPermissions.CanAssign;
-
-    /// <summary>True when the member may manage organization-shared quick replies.</summary>
-    public bool CanManageSharedQuickReplies => _channelPermissions.CanManageSharedQuickReplies;
 
     /// <summary>True when the member may edit the customer name and phone.</summary>
     public bool CanEditCustomerInfo => _channelPermissions.CanHandle;
@@ -676,7 +668,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.OmnichannelAssignment.NotifyAssignRightsChanged();
         this.OnPropertyChanged(nameof(this.CanHandleOmnichannel));
         this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));
-        this.OnPropertyChanged(nameof(this.CanManageSharedQuickReplies));
         this.OnPropertyChanged(nameof(this.CanEditCustomerInfo));
         this.OnPropertyChanged(nameof(this.CanMergeCustomer));
         this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));

@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using Nx.Contracts.Common;
 
 namespace Nx.Socket.Omnichannel;
@@ -13,7 +12,6 @@ public sealed record ChannelContactSnapshot(
     string DisplayName,
     string Phone,
     Guid AvatarObjectId,
-    IReadOnlyList<Guid> ConversationIds,
     long UpdatedAtUnixMs);
 
 /// <summary>Client outcome of <c>GetContact</c>.</summary>

@@ -261,7 +261,7 @@
     {
         if (await Screen.ReconnectAsync(row))
         {
-            Toasts.Show(ToastKind.Success, "Toast_ChannelReconnecting");
+            Toasts.Show("Toast_ChannelReconnecting");
         }
     }
 
@@ -273,7 +273,7 @@
             _pendingDisconnect = null;
             if (disconnected)
             {
-                Toasts.Show(ToastKind.Success, "Toast_ChannelDisconnected");
+                Toasts.Show("Toast_ChannelDisconnected");
             }
         }
     }

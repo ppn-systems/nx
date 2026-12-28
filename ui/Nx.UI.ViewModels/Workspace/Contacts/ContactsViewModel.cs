@@ -90,9 +90,6 @@ public sealed partial class ContactsViewModel : ObservableObject
         this.Requests.PropertyChanged += this.OnRequestsPropertyChanged;
     }
 
-    /// <summary>Localized resource accessor.</summary>
-    public LocalizationService L => _loc;
-
     /// <summary>Friends tab projection.</summary>
     public FriendsListViewModel Friends { get; }
 

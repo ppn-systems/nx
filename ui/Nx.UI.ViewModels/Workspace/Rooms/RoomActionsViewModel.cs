@@ -113,9 +113,6 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HideSaveFailed { get; set; }
 
-    /// <summary>Localized resource accessor.</summary>
-    public LocalizationService L => _loc;
-
     /// <summary>Removes every "not saved" notice of the previously shown room.</summary>
     internal void ForgetSaveFailures()
     {

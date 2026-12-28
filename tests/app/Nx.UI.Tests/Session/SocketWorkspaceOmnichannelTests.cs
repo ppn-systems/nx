@@ -1184,7 +1184,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             ConversationRoomItem? raised = null;
             session.OmnichannelConversationChanged += r => raised = r;
 
-            contact!(new ChannelContactSnapshot(s_contact, string.Empty, string.Empty, Guid.Empty, [s_omni], 1));
+            contact!(new ChannelContactSnapshot(s_contact, string.Empty, string.Empty, Guid.Empty, 1));
 
             // The title keeps what it showed; the name, which a quick reply inserts, is gone.
             Assert.NotNull(raised);

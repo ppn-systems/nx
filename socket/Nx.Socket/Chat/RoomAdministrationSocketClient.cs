@@ -64,8 +64,7 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
                 wire.CreatedAtUnixMs,
                 wire.IsClosed,
                 wire.IsManaged,
-                wire.HasLegalHold,
-                wire.IsCallerMember);
+                wire.HasLegalHold);
         }
 
         return new AdministeredRoomsOutcome(reply.Status, rooms, reply.HasMore);

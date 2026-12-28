@@ -121,7 +121,7 @@
     {
         if (await _screen.SaveAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_UnitSaved");
+            Toasts.Show("Toast_UnitSaved");
         }
     }
 
@@ -130,7 +130,7 @@
         bool deleted = await _screen.ConfirmDeleteAsync();
         if (deleted)
         {
-            Toasts.Show(ToastKind.Success, "Toast_UnitDeleted");
+            Toasts.Show("Toast_UnitDeleted");
         }
     }
 }

@@ -546,7 +546,7 @@ public sealed class RoomMembersLiveUpdateTests
         public async Task PushMyRoomAsync()
         {
             _roomsApplied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _harness.PushRoomList(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 0, 0, 2));
+            _harness.PushRoomList(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 0, 0));
             await _roomsApplied.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
         }
 

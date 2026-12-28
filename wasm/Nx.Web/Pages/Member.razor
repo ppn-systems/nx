@@ -281,7 +281,7 @@
         // The reload brings the device count and the audit entry up to date.
         if (await page.Devices.ConfirmRevokeAsync() && !current && page == _page)
         {
-            Toasts.Show(ToastKind.Success, "Toast_SessionRevoked");
+            Toasts.Show("Toast_SessionRevoked");
             await ReloadAsync();
         }
     }
@@ -294,7 +294,7 @@
         {
             if (ended)
             {
-                Toasts.Show(ToastKind.Success, "Toast_SessionsEnded");
+                Toasts.Show("Toast_SessionsEnded");
             }
 
             await ReloadAsync();

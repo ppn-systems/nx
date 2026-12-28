@@ -31,9 +31,6 @@ public sealed record RoomSummaryRecord
     /// <summary>Current room head sequence.</summary>
     public long LastSeq { get; init; }
 
-    /// <summary>Room metadata version.</summary>
-    public int MetadataVersion { get; init; }
-
     /// <summary>Current member count.</summary>
     public int MemberCount { get; init; }
 

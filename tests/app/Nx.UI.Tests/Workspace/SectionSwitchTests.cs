@@ -111,7 +111,6 @@ public sealed class SectionSwitchTests
             Assert.False(customer.IsCustomerHandleCopied);
             Assert.Empty(customer.EditCustomerNameInput);
             Assert.Empty(customer.EditCustomerHandleInput);
-            Assert.Empty(customer.OmnichannelAssignment.Summary);
             Assert.Empty(customer.OmnichannelAssignment.AssignedAgents);
             Assert.Empty(customer.CustomerChannels.Rows);
         }

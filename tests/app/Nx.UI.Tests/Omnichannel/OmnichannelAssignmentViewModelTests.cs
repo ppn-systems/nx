@@ -169,7 +169,6 @@ public sealed class OmnichannelAssignmentViewModelTests
         Assert.Equal([s_other, s_self], applied.AssigneeMemberIds);
         Assert.Equal("Tùng, Tôi", applied.AssigneeName);
         Assert.Equal(2, h.Vm.AssignedAgents.Count);
-        Assert.Equal("Tùng, Tôi", h.Vm.Summary);
         Assert.False(h.Vm.CanAssignToSelf);
     }
 
@@ -228,7 +227,6 @@ public sealed class OmnichannelAssignmentViewModelTests
 
         Assert.Equal(3, h.Vm.Candidates.Count);
         Assert.Equal(s_self, h.Vm.Candidates[0].MemberId);
-        Assert.True(h.Vm.Candidates[0].IsSelf);
         Assert.True(h.Vm.Candidates.Single(c => c.MemberId == s_other).IsSelected);
     }
 

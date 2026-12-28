@@ -499,9 +499,9 @@ public sealed class MergedCustomerAndRemovedTagTests
             => _conversation!(Snapshot(s_room, contactId, []) with { ContactDisplayName = name });
 
         public void PushContact(Guid contactId, string phone)
-            => _contact!(new ChannelContactSnapshot(contactId, this.Names.GetValueOrDefault(contactId, "Khách"), phone, Guid.Empty, [], 0));
+            => _contact!(new ChannelContactSnapshot(contactId, this.Names.GetValueOrDefault(contactId, "Khách"), phone, Guid.Empty, 0));
 
-        public void PushContactsChanged() => _contacts!(new ContactsChangedPush(ContactsChangeKind.SnapshotChanged, Guid.Empty));
+        public void PushContactsChanged() => _contacts!(new ContactsChangedPush(ContactsChangeKind.SnapshotChanged));
 
         public async Task<ConversationRoomItem> StoredAsync()
             => (await this.Session.LoadCachedRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_room);
@@ -525,7 +525,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         }
 
         private static GetChannelContactOutcome Found(Guid contactId, string phone)
-            => new(OpStatus.Ok, new ChannelContactSnapshot(contactId, "Khách", phone, Guid.Empty, [], 0));
+            => new(OpStatus.Ok, new ChannelContactSnapshot(contactId, "Khách", phone, Guid.Empty, 0));
 
         private static ConversationSnapshot Snapshot(Guid roomId, Guid contactId, Guid[] tags)
             => ChannelSessionFixture.Conv(roomId, contactId, tags) with { ChannelAccountId = s_account };

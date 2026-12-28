@@ -37,7 +37,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         this.Title = title;
         this.AvatarInitials = avatarInitials;
         this.AvatarColorIndex = avatarColorIndex;
-        this.IsPrivateChannel = kind == ConversationKind.PrivateChannel;
         this.ChannelBadgeText = ChannelBadge(externalChannel);
         this.IsPinned = isPinned;
         this.IsOverseeReadOnly = isOverseeReadOnly;
@@ -70,9 +69,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
 
     /// <summary>Avatar color palette index (<c>0..5</c>).</summary>
     public int AvatarColorIndex { get; }
-
-    /// <summary>True for private channels.</summary>
-    public bool IsPrivateChannel { get; }
 
     /// <summary>Single-letter channel badge (<c>Z</c> or <c>M</c>).</summary>
     public string ChannelBadgeText { get; }
@@ -149,10 +145,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>True when direct mentions exist.</summary>
     public bool HasMention => this.MentionCount > 0;
 
-    /// <summary>Whether this conversation is currently selected.</summary>
-    [ObservableProperty]
-    public partial bool IsSelected { get; set; }
-
     /// <summary>True when this conversation has at least one personal label.</summary>
     [ObservableProperty]
     public partial bool HasPrimaryLabel { get; set; }
@@ -187,7 +179,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         string draftPreviewText,
         int unreadCount,
         int mentionCount,
-        bool isSelected,
         bool hasPrimaryLabel = false,
         int primaryLabelColorIndex = 0,
         bool isMuted = false,
@@ -200,7 +191,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         this.DraftPreviewText = draftPreviewText;
         this.UnreadCount = unreadCount;
         this.MentionCount = mentionCount;
-        this.IsSelected = isSelected;
         this.HasPrimaryLabel = hasPrimaryLabel;
         this.PrimaryLabelColorIndex = primaryLabelColorIndex;
         this.IsMuted = isMuted;

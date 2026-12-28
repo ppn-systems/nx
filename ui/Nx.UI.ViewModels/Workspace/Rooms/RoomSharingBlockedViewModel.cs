@@ -44,15 +44,11 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(callerIsOrganizationAdmin);
         ArgumentNullException.ThrowIfNull(applyRoom);
         _session = session;
-        this.L = localization;
         _room = room;
         _canManage = canManage;
         _callerIsOrganizationAdmin = callerIsOrganizationAdmin;
         _applyRoom = applyRoom;
     }
-
-    /// <summary>Localized resource accessor.</summary>
-    public LocalizationService L { get; }
 
     /// <summary>True when the active room has the flag on.</summary>
     [ObservableProperty]

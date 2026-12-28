@@ -369,7 +369,6 @@ public sealed class OmnichannelQuickReplyWiringTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.CustomerInfo.CanManageSharedQuickReplies);
             vm.MessageComposer.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
             Assert.True(vm.MessageComposer.QuickReplyLibrary.IsQuickReplyEditorOpen);
             Assert.False(vm.MessageComposer.QuickReplyLibrary.ShowQuickReplyScopeToggle);

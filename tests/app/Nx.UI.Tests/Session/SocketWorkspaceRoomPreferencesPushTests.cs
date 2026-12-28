@@ -36,7 +36,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
         session.RoomPreferencesChanged += rooms => raised.TrySetResult(rooms);
 
-        push(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 0, 0, 2));
+        push(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 0, 0));
         time.Advance(RoomListPushService.CoalesceDelay);
 
         ConversationRoomItem room = Assert.Single(await raised.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
@@ -54,7 +54,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
         List<(Guid, long, int)> raised = [];
         session.RoomReadStateUpdated += (id, seq, mentions) => raised.Add((id, seq, mentions));
 
-        push(new ChatRoomListPush(s_room, RoomListChangeKind.ReadStateUpdated, 7, 3, 2));
+        push(new ChatRoomListPush(s_room, RoomListChangeKind.ReadStateUpdated, 7, 3));
 
         Assert.Equal((s_room, 7L, 3), Assert.Single(raised));
         _ = await socket.Rooms.DidNotReceive().SyncRoomsAsync(Arg.Any<CancellationToken>());
@@ -77,7 +77,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
             _ = await session.LeaveRoomAsync(s_room).ConfigureAwait(true);
         }
 
-        push(new ChatRoomListPush(s_room, RoomListChangeKind.Left, 0, 0, 2));
+        push(new ChatRoomListPush(s_room, RoomListChangeKind.Left, 0, 0));
 
         Assert.Equal((s_room, leftHere), Assert.Single(removed));
     }

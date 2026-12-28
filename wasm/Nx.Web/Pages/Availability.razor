@@ -226,7 +226,7 @@ else
     {
         if (await _screen.RequestChangeAsync(memberId, state))
         {
-            Toasts.Show(ToastKind.Success, "Toast_AvailabilitySaved");
+            Toasts.Show("Toast_AvailabilitySaved");
         }
     }
 
@@ -234,7 +234,7 @@ else
     {
         if (await _screen.ConfirmAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_AvailabilitySaved");
+            Toasts.Show("Toast_AvailabilitySaved");
         }
     }
 

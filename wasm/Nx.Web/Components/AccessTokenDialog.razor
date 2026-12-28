@@ -88,7 +88,7 @@
         token = string.Empty;
         if (ok)
         {
-            Toasts.Show(ToastKind.Success, _wasUpdate ? Texts.UpdatedToast : Texts.ConnectedToast);
+            Toasts.Show(_wasUpdate ? Texts.UpdatedToast : Texts.ConnectedToast);
             Flow.Close();
         }
     }

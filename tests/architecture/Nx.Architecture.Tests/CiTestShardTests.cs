@@ -23,8 +23,11 @@ public sealed partial class CiTestShardTests
     [Fact]
     public void EveryTestProjectIsInExactlyOneLinuxShard()
     {
-        List<Shard> shards = Shards(Workflow());
+        string workflow = Workflow();
+        List<Shard> shards = Shards(workflow);
 
+        // An entry the pattern does not read would leave its shard and its expected count unchecked.
+        Assert.Equal(ShardStart().Count(Job(workflow, "test")), shards.Count);
         Assert.Empty(Misplaced(TestProjects(), shards.SelectMany(static s => s.Projects)));
         // A shard fails on any other number of passed projects.
         Assert.All(shards, static s => Assert.Equal((s.Name, s.Projects.Count), (s.Name, s.Expected)));
@@ -270,6 +273,9 @@ public sealed partial class CiTestShardTests
 
     [GeneratedRegex(@"^  (?<key>[a-z0-9-]+):$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex JobKey();
+
+    [GeneratedRegex(@"^ +- shard:", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex ShardStart();
 
     [GeneratedRegex(@"- shard: (?<name>\S+)\n +expected: (?<expected>\d+)\n(?: +images: (?<images>.+)\n)? +projects: (?<projects>.+)\n", RegexOptions.CultureInvariant)]
     private static partial Regex ShardEntry();

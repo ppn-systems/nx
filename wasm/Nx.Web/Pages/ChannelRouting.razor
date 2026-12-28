@@ -265,7 +265,7 @@ else if (_screen is not null)
     {
         if (await _screen!.SaveAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_RoutingSaved");
+            Toasts.Show("Toast_RoutingSaved");
         }
     }
 
@@ -275,7 +275,7 @@ else if (_screen is not null)
         _confirmReset = false;
         if (ok)
         {
-            Toasts.Show(ToastKind.Success, "Toast_RoutingCycleReset");
+            Toasts.Show("Toast_RoutingCycleReset");
         }
     }
 

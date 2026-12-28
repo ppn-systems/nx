@@ -113,7 +113,6 @@ public sealed class StorageHandlers
                 reply.ObjectId = res.ObjectId.Value;
                 reply.SidecarBaseUrl = res.SidecarBaseUrl;
                 reply.PresignTicket = res.PresignTicket;
-                reply.OriginalFileName = res.OriginalFileName;
                 reply.ContentType = res.ContentType;
                 reply.SizeBytes = res.SizeBytes;
                 reply.ExpiresAtUnixMs = res.ExpiresAtUnixMs;
@@ -124,7 +123,6 @@ public sealed class StorageHandlers
                 reply.ObjectId = Guid.Empty;
                 reply.SidecarBaseUrl = string.Empty;
                 reply.PresignTicket = string.Empty;
-                reply.OriginalFileName = string.Empty;
                 reply.ContentType = string.Empty;
                 reply.SizeBytes = 0L;
                 reply.ExpiresAtUnixMs = 0L;

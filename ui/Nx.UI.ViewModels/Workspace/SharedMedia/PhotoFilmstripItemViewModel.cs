@@ -21,7 +21,6 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
         string senderName,
         string senderInitials,
         int senderColorIndex,
-        DateTimeOffset createdAtUtc,
         string dateGroupKey,
         string dateGroupHeader,
         string sentTimestampText,
@@ -37,7 +36,6 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
         this.SenderName = senderName;
         this.SenderInitials = senderInitials;
         this.SenderColorIndex = senderColorIndex;
-        this.CreatedAtUtc = createdAtUtc;
         this.DateGroupKey = dateGroupKey;
         this.DateGroupHeader = dateGroupHeader;
         this.SentTimestampText = sentTimestampText;
@@ -64,9 +62,6 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
 
     /// <summary>Sender avatar palette index.</summary>
     public int SenderColorIndex { get; }
-
-    /// <summary>UTC timestamp when the photo was sent.</summary>
-    public DateTimeOffset CreatedAtUtc { get; }
 
     /// <summary>Sortable date grouping key (<c>yyyy-MM-dd</c>).</summary>
     public string DateGroupKey { get; }

@@ -17,20 +17,20 @@ namespace Nx.UI.ViewModels.Workspace.Composer;
 /// </summary>
 public sealed partial class ComposerEmojiPickerViewModel : ObservableObject
 {
-    private static readonly (string Glyph, string Label, int ColorIndex)[] s_catalog =
+    private static readonly (string Glyph, string Label)[] s_catalog =
     [
-        ("👋", "Hi!", 0),
-        ("👍", "Good!", 2),
-        ("😂", "Haha", 3),
-        ("🙏", "Thanks", 1),
-        ("👌", "OK", 4),
-        ("❤️", "Love", 5),
-        ("🎉", "Party", 1),
-        ("🚀", "Rocket", 0),
-        ("👏", "Clap", 2),
-        ("☕", "Coffee", 3),
-        ("💼", "Work", 4),
-        ("😢", "Sad", 5),
+        ("👋", "Hi!"),
+        ("👍", "Good!"),
+        ("😂", "Haha"),
+        ("🙏", "Thanks"),
+        ("👌", "OK"),
+        ("❤️", "Love"),
+        ("🎉", "Party"),
+        ("🚀", "Rocket"),
+        ("👏", "Clap"),
+        ("☕", "Coffee"),
+        ("💼", "Work"),
+        ("😢", "Sad"),
     ];
 
     private static readonly string[] s_emojis =
@@ -63,8 +63,8 @@ public sealed partial class ComposerEmojiPickerViewModel : ObservableObject
 
         for (int i = 0; i < s_catalog.Length; i++)
         {
-            (string glyph, string label, int colorIndex) = s_catalog[i];
-            _allStickers.Add(new StickerOptionViewModel(glyph, label, colorIndex, this.SelectSticker));
+            (string glyph, string label) = s_catalog[i];
+            _allStickers.Add(new StickerOptionViewModel(glyph, label, this.SelectSticker));
         }
 
         this.FilteredStickers.ReplaceAll(_allStickers);

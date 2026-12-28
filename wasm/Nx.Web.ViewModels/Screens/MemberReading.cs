@@ -11,7 +11,6 @@ using Nx.Contracts.Identity.Members;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
-using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -40,7 +39,6 @@ public sealed class MemberReading
     private MemberReading(IReadOnlyList<OrganizationMemberSnapshot> basic, bool hasMore)
     {
         this.Status = OpStatus.Ok;
-        this.Active = basic;
         _complete = !hasMore;
         _cut = hasMore;
         foreach (OrganizationMemberSnapshot member in basic)
@@ -61,18 +59,10 @@ public sealed class MemberReading
                 _ = _inactive.Add(member.MemberId);
             }
         }
-
-        this.Active = [.. all
-            .Where(static m => m.Status == MemberStatus.Active)
-            .OrderBy(static m => VietnameseText.Fold(m.DisplayName), StringComparer.Ordinal)
-            .Select(static m => new OrganizationMemberSnapshot(m.MemberId, m.DisplayName, m.Email))];
     }
 
     /// <summary>Gets the status of the request.</summary>
     public OpStatus Status { get; }
-
-    /// <summary>Gets the active members the list holds.</summary>
-    public IReadOnlyList<OrganizationMemberSnapshot> Active { get; } = [];
 
     /// <summary>Returns the name the list gives this member, or null.</summary>
     public string? NameOf(Guid memberId) => _names.GetValueOrDefault(memberId);

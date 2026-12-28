@@ -411,7 +411,6 @@ internal static class ChatWireMapper
                 IsClosed = r.IsClosed,
                 IsManaged = r.IsManaged,
                 HasLegalHold = r.HasLegalHold,
-                IsCallerMember = r.IsCallerMember,
             };
         }
 
@@ -466,7 +465,6 @@ internal static class ChatWireMapper
                 DisplayName = f.DisplayName,
                 Email = f.Email,
                 AvatarObjectId = f.AvatarObjectId?.Value ?? Guid.Empty,
-                FriendedAtUnixMs = f.FriendedAt.ToUnixTimeMilliseconds(),
             };
         }
 

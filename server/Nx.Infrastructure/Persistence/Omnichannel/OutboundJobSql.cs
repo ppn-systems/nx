@@ -75,9 +75,9 @@ internal static class OutboundJobSql
             WHERE j.organization_id = $1
               AND j.id = ANY(ARRAY(SELECT t.id FROM taken AS t WHERE t.kind <> {OutboundJobKindSend} OR t.place = t.taken_place))
             RETURNING j.organization_id, j.id, j.channel_account_id, j.conversation_id, j.message_id, j.state, j.attempts,
-                      j.due_at, j.last_error, j.provider_message_id, j.kind, j.reaction)
+                      j.due_at, j.provider_message_id, j.kind, j.reaction)
         SELECT u.organization_id, u.id, u.channel_account_id, u.conversation_id, u.message_id, u.state, u.attempts,
-               u.due_at, u.last_error, u.provider_message_id, u.kind, u.reaction
+               u.due_at, u.provider_message_id, u.kind, u.reaction
         FROM claimed AS u
         JOIN taken AS d ON d.id = u.id
         ORDER BY d.turn_at, d.conversation_id, d.seq, d.part, d.id;

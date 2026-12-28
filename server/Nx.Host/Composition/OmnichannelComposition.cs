@@ -43,7 +43,6 @@ internal static class OmnichannelComposition
             Messages = new PostgresMessageStore(dataSource),
             OutboundMessages = new PostgresOutboundMessageStore(dataSource),
             MessageActions = new PostgresMessageActionStore(dataSource),
-            MessageStates = new PostgresMessageStateStore(dataSource),
             Media = new PostgresMediaObjectStore(dataSource),
             Markers = new PostgresConversationMarkerStore(dataSource),
             GroupParticipants = new PostgresGroupParticipantStore(dataSource),
@@ -131,13 +130,11 @@ internal static class OmnichannelComposition
     /// <summary>Creates the egress proxy service.</summary>
     internal static EgressProxyService CreateEgressProxyService(
         OmnichannelStores stores,
-        RoutingStores routing,
         IMemberDirectoryReader memberDirectory,
         IProxyCredentialProtector? protector,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(stores);
-        ArgumentNullException.ThrowIfNull(routing);
         CallerAccessGuard guard = new(memberDirectory, stores.Conversations);
         return new EgressProxyService(stores.Proxies, stores.Accounts, protector, guard, time);
     }
@@ -302,7 +299,6 @@ internal static class OmnichannelComposition
         IChannelFriendRequestStore friends,
         IIdentityAuditWriter audit,
         IMemberDirectoryReader members,
-        RoutingStores routing,
         ChannelFriendRequestSettings settings,
         TimeProvider time,
         ILoggerFactory loggerFactory)
@@ -310,7 +306,6 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(friends);
         ArgumentNullException.ThrowIfNull(audit);
-        ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
         CallerAccessGuard guard = new(members, stores.Conversations);

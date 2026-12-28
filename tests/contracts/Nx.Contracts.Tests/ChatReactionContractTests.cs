@@ -11,10 +11,6 @@ namespace Nx.Contracts.Tests;
 public sealed class ChatReactionContractTests
 {
     [Fact]
-    public void RoomTimelineEventKind_MessageReactionsChanged_IsFour()
-        => Assert.Equal((byte)4, (byte)RoomTimelineEventKind.MessageReactionsChanged);
-
-    [Fact]
     public void ReactionEmoji_Allowed_IsExactlySixDistinctGlyphsInZaloOrder()
     {
         string[] expected = ["\U0001F44D", "\u2764\uFE0F", "\U0001F606", "\U0001F62E", "\U0001F62D", "\U0001F621"];

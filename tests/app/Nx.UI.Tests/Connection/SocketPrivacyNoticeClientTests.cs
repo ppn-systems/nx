@@ -22,7 +22,7 @@ public sealed class SocketPrivacyNoticeClientTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         _ = socket.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(new PrivacyNoticeStatusSnapshot(3, 2, DateTimeOffset.UnixEpoch));
+            .Returns(new PrivacyNoticeStatusSnapshot(3, 2));
 
         PrivacyNoticeStatus? status = await new SocketPrivacyNoticeClient(socket.Compliance).GetStatusAsync().ConfigureAwait(true);
 
