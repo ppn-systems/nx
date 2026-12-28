@@ -83,11 +83,13 @@ Trước khi ký, job **Android APK starts** dựng cùng app đó cho máy ảo
 - log không có lỗi làm sập app, và app không ghi lỗi nào vào `faults.log`;
 - Firebase khởi động (dùng một `google-services.json` giả), và APK có thư viện SQLite.
 
+Riêng CI (`ci.yml`) còn chạy tiếp `scripts/android-emulator-signin.py` trên cùng máy ảo: đăng nhập vào một `Nx.Host` chạy từ mã nguồn với PostgreSQL dùng một lần, tạo nhóm, gửi tin, buộc dừng app rồi mở lại. Bước này chỉ đạt khi vẫn còn đăng nhập, nhóm và tin nhắn còn trên màn hình, có `db.key` và `sessions.bin`, và không có tệp `.lost-key`. Khi phát hành (`packages.yml`) không chạy bước này.
+
 Không đạt thì không có APK; app Windows và các image vẫn phát hành. Ảnh chụp màn hình và log nằm trong artifact `android-emulator-check` của lần chạy (giữ 3 ngày).
 
-Những phần cần máy chủ hoặc điện thoại thật nên **không** được kiểm tra: ghim khóa máy chủ, đăng nhập, gói tin Nalix, kho dữ liệu SQLite, Android Keystore, nhận thông báo đẩy. Sau khi đổi Avalonia, Nalix, SQLite hoặc Firebase, hãy thử những phần này trên một điện thoại.
+Những phần cần máy chủ hoặc điện thoại thật nên lần kiểm tra trước khi ký **không** có: ghim khóa máy chủ, đăng nhập, gói tin Nalix, kho dữ liệu SQLite, Android Keystore, nhận thông báo đẩy. CI kiểm các phần này trên máy ảo, trừ thông báo đẩy. Sau khi đổi Avalonia, Nalix, SQLite hoặc Firebase, hãy thử thông báo đẩy trên một điện thoại.
 
-CI chạy cùng việc kiểm tra này khi `app/Nx.Android`, script, `ci.yml`, `packages.yml` hoặc `Directory.Packages.props` thay đổi.
+CI chạy cùng việc kiểm tra này khi `app/Nx.Android`, `app/Nx.Shell/Platform`, `socket/Nx.Socket.Sessions`, hai script, `ci.yml`, `packages.yml` hoặc `Directory.Packages.props` thay đổi.
 
 Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm tra mất khoảng 6 phút (cài workload dưới 1 phút, dựng khoảng 3 phút, máy ảo và kiểm tra khoảng 2 phút). Job ký APK chạy sau đó, ước chừng thêm 4–5 phút. Mỗi job bị giới hạn 40 phút.
 

@@ -19,6 +19,11 @@ namespace Nx.Architecture.Tests;
 public sealed partial class AndroidReleaseBuildTests
 {
     private const string CheckScript = "scripts/android-emulator-check.sh";
+    private const string SignInScript = "scripts/android-emulator-signin.py";
+
+    // A C# type test or cast that names an interface, as the bindings name Java's.
+    [GeneratedRegex(@"(\bas|\bis|\bis\s+not)\s+(\w+\.)*I[A-Z]\w+|\(\s*(\w+\.)*I[A-Z]\w+\??\s*\)\s*[\w(]")]
+    private static partial Regex InterfaceCast();
 
     [GeneratedRegex(@"(PublishTrimmed|RunAOTCompilation|AndroidEnableProfiledAot|TrimMode|TrimmerSingleWarn|ILLinkTreatWarningsAsErrors|_ExtraTrimmerArgs|PublishAot)\s*[=:]")]
     private static partial Regex BuildSwitch();
@@ -102,12 +107,62 @@ public sealed partial class AndroidReleaseBuildTests
         Assert.Contains("check \"Android APK starts\" \"$ANDROID_APK\" \"$R_EMULATOR\"", gate, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A member stays signed in only if the released app can read its own key, which only a device shows: the job signs
+    /// in to a real Host, closes the app and starts it again, on the device the check before it left running.
+    /// </summary>
+    [Fact]
+    public void CiSignsInAndStartsAgainAfterTheCheck()
+    {
+        string job = Job(Workflow("ci.yml"), "android-emulator");
+        const string run = $"        run: python3 -I {SignInScript} \"$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk\"\n";
+
+        int step = job.IndexOf("      - name: Sign in, close the app and start it again\n", StringComparison.Ordinal);
+        int end = job.IndexOf(run, StringComparison.Ordinal);
+
+        Assert.True(step > job.IndexOf($"run: bash {CheckScript}", StringComparison.Ordinal), "The sign-in step must follow the check, which boots the device.");
+        Assert.True(end > step, "The sign-in step must end in its script, so that nothing swallows the result.");
+        // Neither skipped by a condition of its own nor allowed to fail.
+        Assert.DoesNotContain("if:", job[step..end], StringComparison.Ordinal);
+        Assert.DoesNotContain("continue-on-error", job, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A Java class without a binding of its own arrives wrapped in the interface the method declares, so asking the .NET
+    /// object for another interface gives null or false although the Java object has it. <c>JavaCast</c> asks Java.
+    /// </summary>
+    [Fact]
+    public void TheAndroidHeadNeverAsksTheDotNetObjectForAJavaInterface()
+    {
+        string head = Path.Combine(RepositoryLayout.Root, "app", "Nx.Android");
+        string[] sources = [.. Directory.EnumerateFiles(head, "*.cs", SearchOption.AllDirectories)
+            .Where(path => Path.GetRelativePath(head, path).Split(Path.DirectorySeparatorChar)[0] is not ("bin" or "obj"))];
+
+        Assert.NotEmpty(sources);
+        Assert.Empty(sources.SelectMany(path => File.ReadLines(path)
+            .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && InterfaceCast().IsMatch(line))
+            .Select(line => $"{Path.GetFileName(path)}: {line.Trim()} (use JavaCast<T>())")));
+    }
+
+    [Theory]
+    [InlineData("return store.GetKey(KeyAlias, null) as ISecretKey;", true)]
+    [InlineData("return (ISecretKey?)store.GetKey(KeyAlias, null);", true)]
+    [InlineData("if (entry is not Javax.Crypto.ISecretKey key)", true)]
+    [InlineData("return store.GetKey(KeyAlias, null)?.JavaCast<ISecretKey>();", false)]
+    [InlineData("context.GetSystemService(Context.ConnectivityService) is not ConnectivityManager manager", false)]
+    public void TheInterfaceCastScanFindsACast(string line, bool found)
+        => Assert.Equal(found, InterfaceCast().IsMatch(line));
+
     /// <summary>The changes that can break the publish or the start of the app are the ones that run the check.</summary>
     [Theory]
     [InlineData("app/Nx.Android/Nx.Android.csproj", true)]
     [InlineData("app/Nx.Android/Linker/TrimSuppressions.xml", true)]
     [InlineData("brands/Brand.targets", true)]
     [InlineData("scripts/android-emulator-check.sh", true)]
+    [InlineData("scripts/android-emulator-signin.py", true)]
+    [InlineData("app/Nx.Shell/Platform/FileSessionTokenVault.cs", true)]
+    [InlineData("socket/Nx.Socket.Sessions/Protection/SecretEnvelope.cs", true)]
+    [InlineData("app/Nx.Shell/Services/Rooms/RoomService.cs", false)]
     [InlineData(".github/workflows/ci.yml", true)]
     [InlineData(".github/workflows/packages.yml", true)]
     [InlineData("Directory.Packages.props", true)]
@@ -132,6 +187,7 @@ public sealed partial class AndroidReleaseBuildTests
     [InlineData(".github/workflows/ci.yml")]
     [InlineData(".github/workflows/packages.yml")]
     [InlineData("scripts/android-emulator-check.sh")]
+    [InlineData("scripts/android-emulator-signin.py")]
     public void CiRunsTheTestsForAChangeTheGuardsRead(string path)
     {
         Match pattern = Regex.Match(Workflow("ci.yml"), "ignore='(?<pattern>[^']+)'", RegexOptions.None, TimeSpan.FromSeconds(1));
