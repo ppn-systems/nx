@@ -196,8 +196,14 @@
                                                 Padding="6,5"
                                                 CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                 Background="Transparent">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding StringFormat="{}{0} · {1}">
+                                                    <Binding Path="Shortcut" />
+                                                    <Binding Path="Title" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
                                             <StackPanel Spacing="2">
-                                                <TextBlock FontSize="12"
+                                                <TextBlock AutomationProperties.AccessibilityView="Raw" FontSize="12"
                                                            FontWeight="SemiBold"
                                                            TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource Nx.Accent}">

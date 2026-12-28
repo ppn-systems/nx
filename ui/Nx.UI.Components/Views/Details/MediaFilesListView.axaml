@@ -27,13 +27,13 @@
                                             <details:MediaItemContextMenu />
                                         </Border.ContextMenu>
                                         <Grid>
-                                            <Button Command="{Binding DownloadCommand}" Opacity="{Binding FileRowOpacity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}">
+                                            <Button Command="{Binding DownloadCommand}" Opacity="{Binding FileRowOpacity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}" AutomationProperties.Name="{Binding FileName}">
                                                 <Grid ColumnDefinitions="Auto,10,*">
                                                     <controls:FileTypeBadgeControl Grid.Column="0"
                                                                                    BadgeKind="{Binding FileBadgeKind}"
                                                                                    BadgeText="{Binding FileBadgeText}" />
                                                     <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                        <TextBlock Text="{Binding FileName}" AutomationProperties.AccessibilityView="Raw" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                         <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
                                                             <Run Text="{Binding SizeLabel}" />
                                                             <Run Text=" · " />

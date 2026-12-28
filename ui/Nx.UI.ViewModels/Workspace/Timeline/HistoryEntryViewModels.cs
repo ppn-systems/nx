@@ -21,9 +21,10 @@ public sealed class HistoryStartEntryViewModel : TimelineEntryViewModel
 /// <summary>Where messages are missing between two held parts of a conversation.</summary>
 public sealed partial class HistoryGapEntryViewModel : TimelineEntryViewModel
 {
-    internal HistoryGapEntryViewModel(int gapId, string actionText, string loadingText, string failedText, bool canLoad, Action<HistoryGapEntryViewModel>? load)
+    internal HistoryGapEntryViewModel(int gapId, string missingText, string actionText, string loadingText, string failedText, bool canLoad, Action<HistoryGapEntryViewModel>? load)
     {
         this.GapId = gapId;
+        this.MissingText = missingText;
         this.ActionText = actionText;
         this.LoadingText = loadingText;
         this.FailedText = failedText;
@@ -38,6 +39,12 @@ public sealed partial class HistoryGapEntryViewModel : TimelineEntryViewModel
 
     /// <summary>The first message after the gap.</summary>
     public Guid MessageBelow { get; internal set; }
+
+    /// <summary>Localized name of the row while it only offers to load.</summary>
+    public string MissingText { get; }
+
+    /// <summary>What a screen reader calls the row: how the load stands.</summary>
+    public string AccessibleName => this.HasFailed ? this.FailedText : this.IsLoading ? this.LoadingText : this.MissingText;
 
     /// <summary>Localized button label.</summary>
     public string ActionText { get; }
@@ -56,10 +63,12 @@ public sealed partial class HistoryGapEntryViewModel : TimelineEntryViewModel
 
     /// <summary>A page is on its way.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     public partial bool IsLoading { get; set; }
 
     /// <summary>The last attempt failed; only a press tries again.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     public partial bool HasFailed { get; set; }
 
     /// <summary>After a failure the button waits, as the older-history strip does.</summary>

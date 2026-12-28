@@ -316,7 +316,7 @@ internal static class TimelineEntryProjector
         string action = context.Loc.Get("HistoryGapLoad");
         HistoryGapEntryViewModel entry = previousRows.GetValueOrDefault(key) is HistoryGapEntryViewModel held && held.ActionText == action
             ? held
-            : new HistoryGapEntryViewModel(gap.Id, action, context.Loc.HistoryLoading, context.Loc.HistoryFailed, room is { IsOverseeReadOnly: false, ExternalChannel: null }, context.LoadGap) { RowKey = key };
+            : new HistoryGapEntryViewModel(gap.Id, context.Loc.Get("HistoryGapRowName"), action, context.Loc.HistoryLoading, context.Loc.HistoryFailed, room is { IsOverseeReadOnly: false, ExternalChannel: null }, context.LoadGap) { RowKey = key };
         entry.MessageAbove = above;
         entry.MessageBelow = below;
         return entry;

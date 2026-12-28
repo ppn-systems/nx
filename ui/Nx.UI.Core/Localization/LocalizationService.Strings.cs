@@ -612,6 +612,15 @@ public sealed partial class LocalizationService
     /// <summary>Localized birthday label.</summary>
     public string ProfileBirthdayLabel => this.Get(nameof(this.ProfileBirthdayLabel));
 
+    /// <summary>Gets the localized <c>ProfileBirthDayName</c> text.</summary>
+    public string ProfileBirthDayName => this.Get(nameof(this.ProfileBirthDayName));
+
+    /// <summary>Gets the localized <c>ProfileBirthMonthName</c> text.</summary>
+    public string ProfileBirthMonthName => this.Get(nameof(this.ProfileBirthMonthName));
+
+    /// <summary>Gets the localized <c>ProfileBirthYearName</c> text.</summary>
+    public string ProfileBirthYearName => this.Get(nameof(this.ProfileBirthYearName));
+
     /// <summary>Localized string <c>ProfileBirthdayInvalid</c>.</summary>
     public string ProfileBirthdayInvalid => this.Get(nameof(this.ProfileBirthdayInvalid));
 

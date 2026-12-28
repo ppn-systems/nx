@@ -207,6 +207,15 @@
                                             Padding="8,6"
                                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                             Background="Transparent">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                <Binding Path="Title" />
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                    <Binding Path="IsSelected" />
+                                                    <Binding Path="$parent[ItemsControl].((timeline:ShareMessageModalViewModel)DataContext).L.SelectedState" />
+                                                </MultiBinding>
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
                                         <Grid ColumnDefinitions="Auto,10,Auto,10,*">
                                             <CheckBox AutomationProperties.Name="{Binding Title}" Grid.Column="0"
                                                       IsChecked="{Binding IsSelected, Mode=TwoWay}"
@@ -217,7 +226,7 @@
                                                                          AvatarSize="36"
                                                                          InitialsFontSize="12" />
                                             <TextBlock Grid.Column="4"
-                                                       Text="{Binding Title}"
+                                                       Text="{Binding Title}" AutomationProperties.AccessibilityView="Raw"
                                                        FontSize="13.5"
                                                        FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis"

@@ -90,6 +90,12 @@
                                                     HorizontalContentAlignment="Left"
                                                     Padding="0"
                                                     Background="Transparent">
+                                                <AutomationProperties.Name>
+                                                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                        <Binding Path="DisplayName" />
+                                                        <Binding Path="Subtitle" />
+                                                    </MultiBinding>
+                                                </AutomationProperties.Name>
                                                 <Grid ColumnDefinitions="Auto,10,*">
                                                     <controls:AvatarBadgeControl Grid.Column="0"
                                                                                  Initials="{Binding Initials}"
@@ -97,12 +103,12 @@
                                                                                  AvatarSize="36"
                                                                                  InitialsFontSize="12.5" />
                                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                                                        <TextBlock Text="{Binding DisplayName}"
+                                                        <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw"
                                                                    FontSize="13.5"
                                                                    FontWeight="SemiBold"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                        <TextBlock Text="{Binding Subtitle}"
+                                                        <TextBlock Text="{Binding Subtitle}" AutomationProperties.AccessibilityView="Raw"
                                                                    FontSize="11.5"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Foreground="{DynamicResource Nx.TextMuted}" />

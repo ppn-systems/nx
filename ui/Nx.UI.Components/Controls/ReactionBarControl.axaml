@@ -16,6 +16,12 @@
                         CornerRadius="{DynamicResource Nx.RadiusPill}"
                         BorderThickness="1"
                         Classes.mine="{Binding ReactedByMe}">
+                    <AutomationProperties.Name>
+                        <MultiBinding StringFormat="{}{0} {1}">
+                            <Binding Path="Emoji" />
+                            <Binding Path="Count" />
+                        </MultiBinding>
+                    </AutomationProperties.Name>
                     <Button.Styles>
                         <Style Selector="Button">
                             <Setter Property="Background" Value="{DynamicResource Nx.ReactionBg}" />
@@ -27,8 +33,8 @@
                         </Style>
                     </Button.Styles>
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="{Binding Emoji}" FontSize="12" />
-                        <TextBlock Text="{Binding Count}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock Text="{Binding Emoji}" AutomationProperties.AccessibilityView="Raw" FontSize="12" />
+                        <TextBlock Text="{Binding Count}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </StackPanel>
                 </Button>
             </DataTemplate>

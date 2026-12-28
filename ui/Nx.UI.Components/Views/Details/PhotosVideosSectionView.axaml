@@ -26,7 +26,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="media:SharedMediaEntryViewModel">
-                                <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}">
+                                <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}" AutomationProperties.Name="{Binding FileName}">
                                     <Border Width="58" Height="58" CornerRadius="{DynamicResource Nx.RadiusSmall}" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
                                         <Grid>
                                             <controls:ThumbnailImage Bytes="{Binding ThumbnailBytes}" DecodeFailedCommand="{Binding ImageDecodeFailedCommand}" IsVisible="{Binding HasThumbnail}" DecodeWidth="58" Stretch="UniformToFill" />
@@ -34,7 +34,7 @@
                                                 <Viewbox Width="20" Height="22">
                                                     <controls:FileTypeBadgeControl BadgeKind="{Binding FileBadgeKind}" BadgeText="{Binding FileBadgeText}" />
                                                 </Viewbox>
-                                                <TextBlock Text="{Binding FileName}" ToolTip.Tip="{Binding FileName}" FontSize="9" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <TextBlock Text="{Binding FileName}" AutomationProperties.AccessibilityView="Raw" ToolTip.Tip="{Binding FileName}" FontSize="9" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 <TextBlock Text="{Binding SizeLabel}" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                             </StackPanel>
                                             <PathIcon IsVisible="{Binding ShowImagePlaceholder}" Data="{DynamicResource Nx.Icon.Image}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />

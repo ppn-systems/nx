@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Details.BoardPaneView"
@@ -16,9 +17,16 @@
         <Grid ColumnDefinitions="*,Auto">
             <CheckBox IsChecked="{Binding Room.Board.NewItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
             <Button Classes="primary" Grid.Column="1" Command="{Binding Room.Board.CreateCommand}" Padding="12,6" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                <AutomationProperties.Name>
+                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                        <Binding Path="Room.Board.IsEditing" />
+                        <Binding Path="L.BoardSaveItemButton" />
+                        <Binding Path="L.BoardAddNoteButton" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
                 <Panel>
-                    <TextBlock Text="{Binding L.BoardAddNoteButton}" IsVisible="{Binding !Room.Board.IsEditing}" FontSize="12.5" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding L.BoardSaveItemButton}" IsVisible="{Binding Room.Board.IsEditing}" FontSize="12.5" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding L.BoardAddNoteButton}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding !Room.Board.IsEditing}" FontSize="12.5" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding L.BoardSaveItemButton}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding Room.Board.IsEditing}" FontSize="12.5" FontWeight="SemiBold" />
                 </Panel>
             </Button>
         </Grid>

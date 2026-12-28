@@ -6,11 +6,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -156,6 +159,37 @@ public sealed class SharedMediaStorageHeadlessTests
         });
 
     [Fact]
+    public async Task FilesTab_TheFilters_AreReadByTheirNameAndWhatIsChosen()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
+            Pump();
+            SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
+            tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Pdf);
+            tab.SelectedTime = tab.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
+            Pump();
+
+            foreach ((string id, string label, string[] offered) in new (string, string, string[])[]
+            {
+                ("MediaStorageTypeFilter", tab.SelectedType.Label, [.. tab.TypeOptions.Select(o => o.Label)]),
+                ("MediaStorageTimeFilter", tab.SelectedTime.Label, [.. tab.TimeOptions.Select(o => o.Label)]),
+            })
+            {
+                ComboBox box = Named<ComboBox>(view, id, visibleOnly: true);
+                AutomationPeer peer = AutomationTree.Peer(box);
+                Assert.False(string.IsNullOrWhiteSpace(peer.GetName()));
+                Assert.Equal(label, peer.GetProvider<IValueProvider>()!.Value);
+                box.IsDropDownOpen = true;
+                Pump();
+                ComboBoxItem[] items = [.. box.GetRealizedContainers().Cast<ComboBoxItem>()];
+                Assert.Equal(offered, items.Select(i => AutomationTree.Peer(i).GetName()));
+                Array.ForEach(items, i => AutomationTree.AssertSaidOnce(AutomationTree.Peer(i)));
+                box.IsDropDownOpen = false;
+                Pump();
+            }
+        });
+
+    [Fact]
     public async Task FilesTab_CustomRange_ShowsTwoDatePickers_AndFiltersByLocalDay()
         => await RunAsync((vm, view, time) =>
         {
@@ -191,8 +225,25 @@ public sealed class SharedMediaStorageHeadlessTests
             SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             SharedMediaSenderOption sender = tab.SenderOptions.First(o => o.SenderId is not null);
 
+            Button open = Named<Button>(view, "MediaStorageSenderFilter", visibleOnly: true);
+            open.Flyout!.ShowAt(open);
+            Pump();
+            Assert.Equal(
+                tab.VisibleSenderOptions.Select(o => o.Label),
+                ((Control)((Flyout)open.Flyout).Content!).GetVisualDescendants().OfType<Button>()
+                    .Where(b => b.DataContext is SharedMediaSenderOption)
+                    .Select(b => AutomationTree.Peer(b).GetName()));
+            open.Flyout.Hide();
+
             tab.SelectedSender = sender;
             Pump();
+
+            Assert.NotEmpty(tab.Groups);
+            Assert.Equal(
+                tab.Groups.SelectMany(g => g.Items).Select(i => i.FileName),
+                view.GetVisualDescendants().OfType<Button>()
+                    .Where(b => b.DataContext is SharedMediaEntryViewModel item && b.Command == item.DownloadCommand && b.IsEffectivelyVisible && b.GetVisualDescendants().Any(c => c is FileTypeBadgeControl))
+                    .Select(b => AutomationTree.Peer(b).GetName()));
 
             Button button = Named<Button>(view, "MediaStorageSenderFilter", visibleOnly: true);
             Assert.Contains(button.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == sender.Label);

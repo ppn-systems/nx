@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
              xmlns:chan="clr-namespace:Nx.UI.Core.Channels;assembly=Nx.UI.Core"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
@@ -30,7 +31,8 @@
                 <StackPanel Margin="16" Spacing="10">
                     <StackPanel x:Name="FriendRequestAccount" Spacing="4" IsVisible="{Binding IsFromList}">
                         <TextBlock Text="{Binding L.FriendRequestAccountLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
-                        <ComboBox x:Name="FriendRequestAccountChoice"
+                        <controls:LabelledComboBox x:Name="FriendRequestAccountChoice"
+                                  SelectionName="{Binding SelectedAccount?.Name}"
                                   ItemsSource="{Binding Accounts}"
                                   SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
                                   PlaceholderText="{Binding L.FriendRequestAccountPlaceholder}"
@@ -38,12 +40,12 @@
                                   HorizontalAlignment="Stretch"
                                   IsVisible="{Binding IsAccountChoiceVisible}"
                                   IsEnabled="{Binding !IsBusy}">
-                            <ComboBox.ItemTemplate>
+                            <controls:LabelledComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="omnichannel:FriendRequestAccountOption">
-                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" TextTrimming="CharacterEllipsis" />
                                 </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+                            </controls:LabelledComboBox.ItemTemplate>
+                        </controls:LabelledComboBox>
                         <TextBlock x:Name="FriendRequestAccountName" Text="{Binding AccountName}" IsVisible="{Binding IsAccountNameVisible}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </StackPanel>
 
