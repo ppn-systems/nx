@@ -260,7 +260,6 @@ column | omni_contact.avatar_object_id uuid notnull=false gen= ident= default= c
 column | omni_contact.avatar_source_hash text notnull=false gen= ident= default= collation="default"
 column | omni_contact.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_contact.display_name text notnull=true gen= ident= default= collation="default"
-column | omni_contact.display_name_folded text notnull=false gen=s ident= default=nx_unaccent(lower(display_name)) collation="default"
 column | omni_contact.display_name_override text notnull=false gen= ident= default= collation="default"
 column | omni_contact.erased_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_contact.id uuid notnull=true gen= ident= default= collation=-
@@ -361,7 +360,6 @@ column | omni_message.attachment_file_name text notnull=true gen= ident= default
 column | omni_message.attachment_object_id uuid notnull=false gen= ident= default= collation=-
 column | omni_message.attachment_size_bytes bigint notnull=true gen= ident= default=0 collation=-
 column | omni_message.body text notnull=true gen= ident= default=''::text collation="default"
-column | omni_message.body_folded text notnull=false gen=s ident= default=lower(nx_unaccent(body)) collation="default"
 column | omni_message.client_message_id uuid notnull=false gen= ident= default= collation=-
 column | omni_message.conversation_id uuid notnull=true gen= ident= default= collation=-
 column | omni_message.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
@@ -420,7 +418,6 @@ column | omni_quick_reply.shortcut text notnull=true gen= ident= default= collat
 column | omni_quick_reply.shortcut_folded text notnull=false gen=s ident= default=lower(shortcut) collation="default"
 column | omni_quick_reply.sort_order integer notnull=true gen= ident= default=0 collation=-
 column | omni_quick_reply.title text notnull=true gen= ident= default= collation="default"
-column | omni_quick_reply.title_folded text notnull=false gen=s ident= default=lower(nx_unaccent(title)) collation="default"
 column | omni_quick_reply.updated_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | omni_quick_reply.updated_by uuid notnull=false gen= ident= default= collation=-
 column | omni_routing_agent.channel_account_id uuid notnull=true gen= ident= default= collation=-
@@ -1619,7 +1616,6 @@ index | CREATE INDEX ix_omni_connector_command_pending ON public.omni_connector_
 index | CREATE INDEX ix_omni_contact_avatar_object ON public.omni_contact USING btree (organization_id, avatar_object_id) WHERE (avatar_object_id IS NOT NULL)
 index | CREATE INDEX ix_omni_contact_merge_log_survivor ON public.omni_contact_merge_log USING btree (organization_id, survivor_id)
 index | CREATE INDEX ix_omni_contact_merged_into ON public.omni_contact USING btree (organization_id, merged_into_id) WHERE (merged_into_id IS NOT NULL)
-index | CREATE INDEX ix_omni_contact_name_trgm ON public.omni_contact USING gin (display_name_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_contact_phone_digits ON public.omni_contact USING btree (organization_id, phone_digits)
 index | CREATE INDEX ix_omni_conversation_assignees ON public.omni_conversation USING gin (assignee_member_ids)
 index | CREATE INDEX ix_omni_conversation_created ON public.omni_conversation USING btree (organization_id, created_at)
@@ -1632,12 +1628,10 @@ index | CREATE INDEX ix_omni_inbound_event_claimable ON public.omni_inbound_even
 index | CREATE INDEX ix_omni_inbound_event_dead ON public.omni_inbound_event USING btree (organization_id) WHERE ((dead_lettered_at IS NOT NULL) AND (processed_at IS NULL))
 index | CREATE INDEX ix_omni_inbound_event_unredacted ON public.omni_inbound_event USING btree (organization_id, processed_at, id) WHERE ((processed_at IS NOT NULL) AND (payload <> '{}'::jsonb))
 index | CREATE INDEX ix_omni_message_attachment_object ON public.omni_message USING btree (organization_id, attachment_object_id) WHERE (attachment_object_id IS NOT NULL)
-index | CREATE INDEX ix_omni_message_body_trgm ON public.omni_message USING gin (body_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_message_change ON public.omni_message_change USING btree (organization_id, conversation_id, mod_seq)
 index | CREATE INDEX ix_omni_message_mention_user ON public.omni_message_mention USING btree (organization_id, provider_user_id)
 index | CREATE INDEX ix_omni_outbound_job_claimed ON public.omni_outbound_job USING btree (organization_id, channel_account_id, claimed_at) WHERE (state = 2)
 index | CREATE INDEX ix_omni_outbound_job_pending ON public.omni_outbound_job USING btree (organization_id, channel_account_id, due_at) WHERE (state = 1)
-index | CREATE INDEX ix_omni_quick_reply_title_trgm ON public.omni_quick_reply USING gin (title_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_registry_kind ON public.omni_channel_account_registry USING btree (channel_kind)
 index | CREATE INDEX ix_organization_unit_member_by_member ON public.organization_unit_member USING btree (organization_id, member_id)
 index | CREATE INDEX ix_poll_vote_member ON public.poll_vote USING btree (organization_id, member_id)
