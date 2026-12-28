@@ -19,7 +19,7 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 - The required check is `CI gate`. It fails when a needed job failed, was cancelled, or was skipped although its change flag was set. Individual jobs may be skipped legitimately.
 - A new push cancels the running CI of the same PR. A `CI gate` that failed only because of that is not a failure of the code; say so on the PR instead of pushing again.
 - Change detection: a PR that touches only `docs/`, `.agents/`, `*.md` and a few repository metadata files runs no build and no test. Server, satellite and contract changes add the five Native AOT publish jobs; client changes add the Android build. A push to `master` runs everything.
-- `Android APK starts (emulator)` publishes the APK as released, runs `scripts/android-emulator-check.sh` and then signs in against a real Host (`scripts/android-emulator-signin.py`), for changes to the Android head, `app/Nx.Shell/Platform/`, `socket/Nx.Socket.Sessions/`, the scripts, `ci.yml`, `packages.yml`, package versions, shared build settings or composite actions; `Packages` runs the same check before it signs.
+- `Android APK starts (emulator)` publishes the APK as released, runs `scripts/android-emulator-check.sh` and then signs in against a real Host (`scripts/android-emulator-signin.py`), for changes to the Android head, `app/Nx.Shell/Platform/`, `socket/Nx.Socket.Sessions/`, the scripts, `ci.yml`, `packages.yml`, `global.json`, package versions, shared build settings or composite actions; `Packages` runs the same check before it signs.
 - A change to the Host, its image or its part of the compose file runs `bash tests/deploy/host-smoke.sh`: it starts `postgres`, `migrate-init` and `host` from the real compose file and needs Docker, so `tests/deploy/run.sh` does not include it.
 - The `Nx.Host` AOT publish job first runs `bash tests/deploy/aot-guard.test.sh`, which proves that a publish still fails on a method that can only throw. It needs clang, so `tests/deploy/run.sh` does not include it.
 - Linux test shards run integration tests (Docker is present). `Nx.UI.Tests` has a shard of its own, and the deploy script tests run in the `satellites` shard, which is done long before the others.
@@ -29,6 +29,10 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 - Each shard counts the projects that reported success and compares with its `expected` number.
 - A change to a satellite, its image, its part of the compose file, or anything that changes the Host image runs `bash tests/deploy/satellite-smoke.sh <service>`, one job per satellite: the service starts on a database migrated by `migrate-init`, stays up and stops with exit code 0, also behind an init process. A new satellite goes into the script's list, from which CI builds the matrix.
 - Two PRs that are each green can break `master` together (one adds an interface member, the other an implementer). Merge `origin/master` into the branch before the PR is opened and again before it is merged.
+
+## The .NET SDK
+
+`global.json` at the root allows any .NET 10 SDK and no other major version or preview. It is the only place that names the SDK: workflows use `global-json-file: global.json` (`.github/actions/setup-dotnet` does, and prints `dotnet --version`), never `dotnet-version`. Without the file `dotnet` takes the highest SDK on the runner image. The Dockerfiles do not copy it, because each `dotnet/sdk` image holds one SDK; `GlobalJsonTests` keeps their major version equal to it.
 
 ## Adding a project
 
