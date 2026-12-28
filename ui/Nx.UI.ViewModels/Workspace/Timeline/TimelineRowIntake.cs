@@ -131,13 +131,13 @@ internal sealed class TimelineRowIntake(
     /// <returns><see langword="true"/> when the reader has a message to see that was not shown before.</returns>
     internal bool ApplyHistory(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before, Guid anchor)
     {
+        // Before the page is taken in: what was pushed earlier is on screen already, not moved or brought by this page.
+        showStaleRows();
         if (!cache.AddHistory(roomId, rows, from, before))
         {
             return false;
         }
 
-        // What was pushed just before is on screen already, not brought by this page.
-        showStaleRows();
         HashSet<object> shown = [.. entries.Select(static e => e.RowKey)];
         this.ShowKeepingPlace(roomId, anchor);
         return entries.Any(e => e is MessageEntryViewModel or SystemEventEntryViewModel && !shown.Contains(e.RowKey));

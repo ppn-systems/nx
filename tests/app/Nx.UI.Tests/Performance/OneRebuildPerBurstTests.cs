@@ -184,6 +184,126 @@ public sealed class OneRebuildPerBurstTests
     }
 
     [Fact]
+    public async Task AnOlderPage_WithAPushWaiting_KeepsTheReadersPlace_AndIsTakenAsBringingMessages()
+    {
+        QueuedUIDispatcher ui = new();
+        SectionScene scene = new(2, 0, 5, ui);
+        Guid open = SectionScene.InternalId(0);
+        IReadOnlyList<ChatMessageItem> held = [.. Enumerable.Range(1000, 5).Select(seq => Message(open, seq, $"tin {seq}"))];
+        _ = scene.Session.LoadCachedMessagesAsync(open, Arg.Any<CancellationToken>()).Returns(Task.FromResult(held));
+        _ = scene.Session.LoadMessagesAsync(open, Arg.Any<CancellationToken>()).Returns(Task.FromResult(held));
+        ChatMessageItem older = Message(open, 999, "tin cũ hơn");
+        int asked = 0;
+        _ = scene.Session.LoadRoomHistoryAsync(open, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new RoomHistoryPage(OpStatus.Ok, true, ++asked == 1 ? [older] : [])));
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        WorkspaceViewModel workspace = await OpenAsync(scene, ui).ConfigureAwait(true);
+        List<bool> there = [];
+        workspace.MessageTimeline.PlaceKeepingRequested += (_, change) =>
+        {
+            there.Add(Rows(workspace).Any(r => r.MessageId == older.MessageId));
+            change();
+        };
+        Task loading = Task.CompletedTask;
+
+        _ = Push(scene, Message(open, 1005, "mới"));
+        ui.Post(() => loading = workspace.MessageTimeline.History.LoadNearTopAsync());
+        ui.RunAll();
+        await loading.ConfigureAwait(true);
+
+        Assert.Equal(1, asked);
+        // The page goes in while the reader's place is held, not before.
+        Assert.False(Assert.Single(there));
+        Assert.Contains(Rows(workspace), r => r.MessageId == older.MessageId);
+    }
+
+    [Fact]
+    public async Task APushAfterAPollAnswer_InOnePass_StillKeepsTheReadersPlace()
+    {
+        QueuedUIDispatcher ui = new();
+        SectionScene scene = new(2, 0, 5, ui);
+        Guid open = SectionScene.InternalId(0);
+        PollItem poll = new() { Options = ["a", "b"], Counts = [0, 0] };
+        scene.Change(open, 1, m => m with { Poll = poll });
+        ChatMessageItem asked = scene.PageOf(open)[1];
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        WorkspaceViewModel workspace = await OpenAsync(scene, ui).ConfigureAwait(true);
+        int builds = 0;
+        int kept = 0;
+        workspace.MessageTimeline.RowsBuilt += () => builds++;
+        workspace.MessageTimeline.PlaceKeepingRequested += (_, change) =>
+        {
+            kept++;
+            change();
+        };
+
+        scene.Session.PollChanged += Raise.Event<Action<Guid, Guid, PollItem>>(open, asked.MessageId, poll with { Version = 9 });
+        _ = Push(scene, Message(open, 6, "mới"));
+        ui.RunAll();
+
+        Assert.Equal((1, 1), (builds, kept));
+    }
+
+    [Fact]
+    public async Task ARebuildStillWaiting_IsNotRunOnceTheWorkspaceIsClosed()
+    {
+        QueuedUIDispatcher ui = new();
+        SectionScene scene = new(2, 0, 5, ui);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        WorkspaceViewModel workspace = await OpenAsync(scene, ui).ConfigureAwait(true);
+        int builds = 0;
+        workspace.MessageTimeline.RowsBuilt += () => builds++;
+
+        _ = Push(scene, Message(SectionScene.InternalId(0), 6, "mới"));
+        ui.Post(() => _ = scene.DisposeAsync().AsTask());
+        ui.RunAll();
+
+        Assert.Equal(0, builds);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARoomTakenAway_LeavesNoMessageOfItsOwnBehindTheTimeline(bool leftForASectionWithNoRoomFirst)
+    {
+        QueuedUIDispatcher ui = new();
+        SectionScene scene = new(1, 0, 5, ui);
+        Guid open = SectionScene.InternalId(0);
+        // New objects at each read, so that only the workspace holds the ones it is given.
+        List<WeakReference> given = [];
+        _ = scene.Session.LoadCachedMessagesAsync(open, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(Read(open, given)));
+        _ = scene.Session.LoadMessagesAsync(open, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(Read(open, given)));
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        WorkspaceViewModel workspace = await OpenAsync(scene, ui).ConfigureAwait(true);
+        Assert.NotEmpty(given);
+        if (leftForASectionWithNoRoomFirst)
+        {
+            // The rows go without the room being closed.
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            ui.RunAll();
+            Assert.Empty(workspace.MessageTimeline.TimelineEntries);
+        }
+
+        scene.Rooms.Clear();
+        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(open, false);
+        ui.RunAll();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.Empty(workspace.MessageTimeline.TimelineEntries);
+        Assert.DoesNotContain(given, static m => m.IsAlive);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IReadOnlyList<ChatMessageItem> Read(Guid room, List<WeakReference> given)
+    {
+        ChatMessageItem[] page = [.. Enumerable.Range(1, 3).Select(seq => Message(room, seq, $"riêng {seq}"))];
+        given.AddRange(page.Select(static m => new WeakReference(m)));
+        return page;
+    }
+
+    [Fact]
     public async Task AHundredCustomerPushes_RefreshTheListOnce()
     {
         QueuedUIDispatcher ui = new();

@@ -420,7 +420,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
 
         if (!_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) || messages is null)
         {
-            this.TimelineEntries.Clear();
+            this.ClearRows();
             return;
         }
 
@@ -601,6 +601,14 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     // What the rows on screen were built from.
     private ChatMessageItem[] _builtMessages = [];
     private HashSet<(Guid MemberId, string Name, bool Leads, Guid PictureId)> _builtMembers = [];
+
+    // The rows go together with what they were built from, so that no message of a closed room is held.
+    internal void ClearRows()
+    {
+        this.TimelineEntries.Clear();
+        _builtMessages = [];
+        _builtMembers = [];
+    }
 
     // What the rows take from the members.
     private HashSet<(Guid MemberId, string Name, bool Leads, Guid PictureId)> MemberFacts(ConversationRoomItem room)

@@ -123,7 +123,7 @@ internal sealed class RoomOpener : IDisposable
         }
         else if (opensFromNothing)
         {
-            _timeline.TimelineEntries.Clear();
+            _timeline.ClearRows();
         }
 
         if (!isAlreadyOpen)

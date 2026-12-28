@@ -106,6 +106,18 @@ public sealed class RoomSharedMediaViewModelTests
     }
 
     [Fact]
+    public void ALinkEditedInABody_TakesTheOldOnesPlace()
+    {
+        Harness h = new() { Messages = [Msg(1, "xem https://vi-du.test/a")] };
+        h.Vm.Rebuild(s_roomId);
+
+        h.Messages = [h.Messages[0] with { Body = "xem https://vi-du.test/b" }];
+        h.Vm.Rebuild(s_roomId);
+
+        Assert.Equal("https://vi-du.test/b", Assert.Single(h.Vm.Links).FileName);
+    }
+
+    [Fact]
     public void Rebuild_WithNoMessages_EmptiesEverything()
     {
         Harness h = new() { Messages = [Msg(1, att: Att("a.png", true))] };
