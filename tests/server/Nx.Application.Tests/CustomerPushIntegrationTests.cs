@@ -108,6 +108,38 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MessageAndAssignment_QueueOnlyForTheAssigneeWithAnActiveDeviceOfTheOrganization()
+    {
+        Organization tenant = await this.SeedOrganizationAsync("devices").ConfigureAwait(true);
+        Organization other = await this.SeedOrganizationAsync("devices-b").ConfigureAwait(true);
+        Guid active = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid without = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid invalidated = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid elsewhere = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        Guid manager = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        // The last keeps a device only in another organization, where a member of the same id exists.
+        await this.ExecAsync(
+            $"""
+            DELETE FROM push_device WHERE member_id IN ('{without}', '{elsewhere}');
+            UPDATE push_device SET invalidated_at = now() WHERE member_id = '{invalidated}';
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{other.Id.Value}', '{elsewhere}', 'Nhân viên', 1, 2);
+            INSERT INTO push_device (organization_id, id, member_id, provider, platform, token) VALUES ('{other.Id.Value}', '{Guid.CreateVersion7()}', '{elsewhere}', 1, 1, 'tok-elsewhere');
+            """).ConfigureAwait(true);
+        Guid written = await this.SeedConversationAsync(tenant, "written", active, without, invalidated, elsewhere).ConfigureAwait(true);
+        Guid assigned = await this.SeedConversationAsync(tenant, "assigned").ConfigureAwait(true);
+        // A superuser bypasses row-level security, so only the statements' own predicates keep the devices apart.
+        _inbound = new PostgresInboundMessageStore(_admin!, _time);
+        _conversations = new PostgresConversationStore(_admin!, _time);
+
+        _ = await this.ReceiveAsync(tenant, "written", "m1").ConfigureAwait(true);
+        Assert.Equal(Rows(NotificationReason.CustomerMessage, written, active), await this.RowsAsync(tenant).ConfigureAwait(true));
+
+        await this.ExecAsync("DELETE FROM notification_outbox;").ConfigureAwait(true);
+        Assert.True(await this.AssignAsync(tenant, assigned, manager, active, without, invalidated, elsewhere).ConfigureAwait(true));
+        Assert.Equal(Rows(NotificationReason.ConversationAssigned, assigned, active), await this.RowsAsync(tenant).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task CustomerMessage_QueuesNoRow_ForAnEchoAGroupHistoryAnOldMessageOrNoAssignee()
     {
         Organization tenant = await this.SeedOrganizationAsync("none").ConfigureAwait(true);
@@ -594,6 +626,9 @@ public sealed class CustomerPushIntegrationTests : IAsyncLifetime
         string erasedAt = erased ? "now()" : "NULL";
         await this.ExecAsync(
             $"INSERT INTO member (organization_id, id, display_name, organization_role, capabilities, status, erased_at) VALUES ('{tenant.Id.Value}', '{id}', 'Nhân viên', {(int)role}, {(int)capabilities}, {status}, {erasedAt});")
+            .ConfigureAwait(false);
+        await this.ExecAsync(
+            $"INSERT INTO push_device (organization_id, id, member_id, provider, platform, token) VALUES ('{tenant.Id.Value}', '{Guid.CreateVersion7()}', '{id}', 1, 1, 'tok-{id:N}');")
             .ConfigureAwait(false);
         return id;
     }

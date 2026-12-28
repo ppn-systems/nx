@@ -33,7 +33,7 @@ public sealed class PostgresPollStoreIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _db = await SendPathHarness.StartAsync(withDevices: true).ConfigureAwait(false);
         _store = new PostgresPollStore(_db.Runtime);
     }
 

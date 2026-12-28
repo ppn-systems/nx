@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Infrastructure.Persistence.Push;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Identity;
@@ -114,8 +115,7 @@ internal static class AnnouncementSql
         SELECT m.id
         FROM member m
         WHERE m.organization_id = $1 AND m.status = {MemberStatusActive} AND m.erased_at IS NULL
-          AND EXISTS (SELECT 1 FROM push_device d
-                      WHERE d.organization_id = $1 AND d.member_id = m.id AND d.invalidated_at IS NULL);
+          AND EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id);
         """;
 
     // $2 announcement, $3 now, $4 row ids, $5 members, $6 reason.
