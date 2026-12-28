@@ -67,7 +67,7 @@ public sealed class OmnichannelCallerGateTests
         await this.SeedAsync(s_inactive, MemberStatus.Disabled).ConfigureAwait(true);
         RequestContext context = Ctx(organization, member, permissions);
 
-        CallerAccessGuard caller = new(_identity, _store, new InMemoryRoutingStore(_store, _time));
+        CallerAccessGuard caller = new(_identity, _store);
         RoutingAccessGuard routing = new(_identity);
 
         Assert.Equal(expected, await ConversationAccess.GateAsync(_identity, context, Permission, default).ConfigureAwait(true));

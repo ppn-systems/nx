@@ -1,6 +1,5 @@
 @page "/data-requests"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject NavigationManager Nav
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
@@ -102,8 +101,9 @@
         };
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("data-requests", _screen?.GroupSender is { IsOpen: true } or { IsBusy: true });
+    protected override string BusyKey => "data-requests";
+
+    protected override bool HasUnfinishedWork => _screen?.GroupSender is { IsOpen: true } or { IsBusy: true };
 
     protected override Task ReloadAsync() => _screen!.LoadAsync();
 
@@ -130,7 +130,6 @@
     {
         if (disposing && _screen is not null)
         {
-            _ = Updates.SetBusyAsync("data-requests", false);
             _screen.Changed -= OnChanged;
             _screen.Dispose();
         }

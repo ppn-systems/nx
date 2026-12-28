@@ -1,6 +1,5 @@
 @page "/proxies"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject TimeProvider Time
 @inject ToastService Toasts
 @inject NavigationManager Nav
@@ -209,8 +208,9 @@ else
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("proxies", _screen.Draft is not null || _screen.PendingDelete is not null || _screen.IsBusy);
+    protected override string BusyKey => "proxies";
+
+    protected override bool HasUnfinishedWork => _screen.Draft is not null || _screen.PendingDelete is not null || _screen.IsBusy;
 
     private static string KindName(EgressProxyKind kind) => kind == EgressProxyKind.Socks5 ? "SOCKS5" : "HTTP";
 
@@ -246,7 +246,6 @@ else
             Session.Changed -= OnConnectionChanged;
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
-            _ = Updates.SetBusyAsync("proxies", false);
         }
 
         base.Dispose(disposing);

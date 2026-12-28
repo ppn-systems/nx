@@ -58,7 +58,7 @@ public sealed class GroupParticipantsServiceTests
     {
         await this.SeedAsync().ConfigureAwait(true);
         CountingStore counting = new(new InMemoryGroupParticipantStore(_store));
-        ConversationSyncService sync = new(_store, _store, counting, new CallerAccessGuard(_identity, _store, _routing));
+        ConversationSyncService sync = new(_store, _store, counting, new CallerAccessGuard(_identity, _store));
 
         GroupParticipantsResult result = await sync.GetGroupParticipantsAsync(Context(s_organizationA, s_agentA), s_groupA).ConfigureAwait(true);
 

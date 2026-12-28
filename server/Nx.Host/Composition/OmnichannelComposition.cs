@@ -138,7 +138,7 @@ internal static class OmnichannelComposition
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(routing);
-        CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing.Settings);
+        CallerAccessGuard guard = new(memberDirectory, stores.Conversations);
         return new EgressProxyService(stores.Proxies, stores.Accounts, protector, guard, time);
     }
 
@@ -156,13 +156,13 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(routing);
 
-        CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing.Settings);
+        CallerAccessGuard guard = new(memberDirectory, stores.Conversations);
         ConversationEventPublisher publisher = new(stores.Conversations, realtime, logger);
 
         ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, tokenAccountStore, stores.Proxies);
         AccessTokenAccountService tokenAccounts = new(stores.Accounts, tokenAccountStore, pageTokens, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
-        ConversationHistoryService history = new(stores.Conversations, stores.Messages, stores.Accounts, stores.Commands, guard, time);
+        ConversationHistoryService history = new(stores.Messages, stores.Accounts, stores.Commands, guard, time);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
         ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
         ConversationMarkerService markers = new(stores.Markers, stores.Conversations, stores.Accounts, guard, realtime, logger, time);
@@ -313,7 +313,7 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
-        CallerAccessGuard guard = new(members, stores.Conversations, routing.Settings);
+        CallerAccessGuard guard = new(members, stores.Conversations);
         return new ChannelFriendRequestService(
             stores.Accounts,
             friends,

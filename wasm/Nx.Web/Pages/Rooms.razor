@@ -1,6 +1,5 @@
 @page "/rooms"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
@@ -211,8 +210,9 @@ else
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("rooms", _screen.Pending is not null || _screen.IsBusy);
+    protected override string BusyKey => "rooms";
+
+    protected override bool HasUnfinishedWork => _screen.Pending is not null || _screen.IsBusy;
 
     private bool Has(AdministeredRoomFilter filter) => (_screen.Filter & filter) != 0;
 
@@ -290,7 +290,6 @@ else
         if (disposing)
         {
             _screen.Dispose();
-            _ = Updates.SetBusyAsync("rooms", false);
         }
 
         base.Dispose(disposing);
