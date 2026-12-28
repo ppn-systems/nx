@@ -55,6 +55,11 @@ internal static class Program
                 return RunHeadlessAsync(engine, options).GetAwaiter().GetResult();
             }
 
+            if (options.Mode == SetupMode.Install)
+            {
+                return WindowsSetupWizardWindow.Run(engine, options);
+            }
+
             return WindowsSetupWindow.Run((progress, ct) => ExecuteAsync(engine, options, progress, ct));
         }
         finally

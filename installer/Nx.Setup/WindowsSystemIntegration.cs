@@ -69,6 +69,33 @@ internal static partial class WindowsSystemIntegration
         Registry.CurrentUser.DeleteSubKeyTree(InstallLayout.GetUninstallRegistryKeyPath(brandSlug), throwOnMissingSubKey: false);
     }
 
+    internal static void SetStartupEntry(string startupWindowsFile, string targetExePath)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(startupWindowsFile))
+        {
+            return;
+        }
+
+        string startupPath = InstallLayout.GetWindowsStartupFilePath(startupWindowsFile);
+        try
+        {
+            string? dir = Path.GetDirectoryName(startupPath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                _ = Directory.CreateDirectory(dir);
+            }
+
+            string content = $"@echo off\r\nstart \"\" \"{targetExePath}\"\r\n";
+            File.WriteAllBytes(startupPath, Encoding.UTF8.GetBytes(content));
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
     internal static void SyncStartupEntryIfPresent(string startupWindowsFile, string targetExePath)
     {
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(startupWindowsFile))
@@ -105,22 +132,35 @@ internal static partial class WindowsSystemIntegration
         TryDeleteFile(InstallLayout.GetWindowsStartupFilePath(startupWindowsFile));
     }
 
-    internal static void CreateShortcuts(string displayName, string targetExePath, string installDir, string? appUserModelId)
+    internal static void CreateShortcuts(
+        string displayName,
+        string targetExePath,
+        string installDir,
+        string? appUserModelId,
+        bool createStartMenu = true,
+        bool createDesktop = true)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        string startMenuLink = InstallLayout.GetStartMenuShortcutPath(displayName);
-        string? startMenuDir = Path.GetDirectoryName(startMenuLink);
-        if (!string.IsNullOrEmpty(startMenuDir))
+        if (createStartMenu)
         {
-            _ = Directory.CreateDirectory(startMenuDir);
+            string startMenuLink = InstallLayout.GetStartMenuShortcutPath(displayName);
+            string? startMenuDir = Path.GetDirectoryName(startMenuLink);
+            if (!string.IsNullOrEmpty(startMenuDir))
+            {
+                _ = Directory.CreateDirectory(startMenuDir);
+            }
+
+            TryCreateShortcut(startMenuLink, targetExePath, installDir, displayName, appUserModelId);
         }
 
-        TryCreateShortcut(startMenuLink, targetExePath, installDir, displayName, appUserModelId);
-        TryCreateShortcut(InstallLayout.GetDesktopShortcutPath(displayName), targetExePath, installDir, displayName, appUserModelId: null);
+        if (createDesktop)
+        {
+            TryCreateShortcut(InstallLayout.GetDesktopShortcutPath(displayName), targetExePath, installDir, displayName, appUserModelId: null);
+        }
     }
 
     internal static void RemoveShortcuts(string displayName)

@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -34,6 +35,136 @@ public sealed class SetupInstallerEngine
         _registerOsIntegration = registerOsIntegration;
     }
 
+    /// <summary>Lists installable release options from the stable channel manifest and GitHub Releases.</summary>
+    public async Task<IReadOnlyList<AvailableReleaseOption>> ListAvailableReleasesAsync(CancellationToken cancellationToken)
+    {
+        List<AvailableReleaseOption> results = [];
+        HashSet<string> seenVersions = new(StringComparer.OrdinalIgnoreCase);
+
+        string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
+        try
+        {
+            string manifestJson = await _httpClient.GetStringAsync(manifestUrl, cancellationToken).ConfigureAwait(false);
+            if (!ReleaseManifestVerifier.TryDeserializeAndVerify(
+                    manifestJson,
+                    ClientBrand.Slug,
+                    ClientBrand.ReleasePublicKeySpkiBase64,
+                    out ReleaseChannelManifest? manifest,
+                    out string? error)
+                || manifest is null)
+            {
+                throw new InvalidOperationException(error ?? "Release manifest verification failed.");
+            }
+
+            string targetKey = RuntimeInformation.OSArchitecture == Architecture.Arm64 && manifest.Artifacts.ContainsKey("win-arm64")
+                ? "win-arm64"
+                : "win-x64";
+            if (manifest.Artifacts.TryGetValue(targetKey, out ReleaseArtifactEntry? artifact))
+            {
+                results.Add(new AvailableReleaseOption(
+                    manifest.Version,
+                    manifest.Channel,
+                    IsPrerelease: false,
+                    manifest.ReleaseNotesUrl,
+                    artifact));
+                _ = seenVersions.Add(manifest.Version);
+            }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            if (!string.IsNullOrWhiteSpace(ClientBrand.ReleasePublicKeySpkiBase64)
+                || !GitHubReleaseFallback.TryBuildReleasesApiUrl(ClientBrand.ReleaseBaseUrl, out _))
+            {
+                throw;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(ClientBrand.ReleasePublicKeySpkiBase64)
+            && GitHubReleaseFallback.TryBuildReleasesApiUrl(ClientBrand.ReleaseBaseUrl, out _))
+        {
+            try
+            {
+                IReadOnlyList<AvailableReleaseOption> apiReleases = await GitHubReleaseFallback
+                    .FetchAvailableReleaseOptionsAsync(
+                        _httpClient,
+                        ClientBrand.ReleaseBaseUrl,
+                        ClientBrand.AssemblyName,
+                        RuntimeInformation.OSArchitecture,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                foreach (AvailableReleaseOption option in apiReleases)
+                {
+                    if (seenVersions.Add(option.Version))
+                    {
+                        results.Add(option);
+                    }
+                }
+            }
+            catch (HttpRequestException) when (results.Count > 0)
+            {
+            }
+        }
+
+        if (results.Count == 0)
+        {
+            throw new BrandPackageNotFoundException($"No Windows release archive found for brand '{ClientBrand.Slug}'.");
+        }
+
+        return results;
+    }
+
+    /// <summary>Executes a user-selected <see cref="SetupInstallPlan"/>.</summary>
+    public async Task<string> ExecuteInstallPlanAsync(
+        SetupInstallPlan plan,
+        bool launchAfter,
+        IProgress<SetupProgressReport>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        string stagingDir = InstallLayout.GetStagingDirectory(plan.InstallDir);
+        _ = Directory.CreateDirectory(stagingDir);
+        ReleaseArtifactEntry artifact = plan.SelectedRelease.Artifact;
+        string stagedZipPath = Path.Combine(
+            stagingDir,
+            string.IsNullOrWhiteSpace(artifact.FileName)
+                ? $"{ClientBrand.AssemblyName}-{plan.SelectedRelease.Version}.zip"
+                : artifact.FileName);
+
+        progress?.Report(new SetupProgressReport(SetupStrings.Downloading(ClientBrand.DisplayName, plan.SelectedRelease.Version), 0.15));
+        await this.DownloadAndVerifyArtifactAsync(artifact, stagedZipPath, progress, cancellationToken).ConfigureAwait(false);
+
+        progress?.Report(new SetupProgressReport(SetupStrings.StoppingRunningApp, 0.80));
+        RunningProcessCloser.StopProcessesInDirectory(plan.InstallDir);
+
+        await this.SwapArchiveIntoInstallDirectoryAsync(
+            stagedZipPath,
+            plan.InstallDir,
+            plan.SelectedRelease.Version,
+            plan.CreateStartMenuShortcut,
+            plan.CreateDesktopShortcut,
+            plan.RegisterWindowsStartup,
+            verifyHealthyLaunch: false,
+            launchAfter,
+            progress,
+            cancellationToken).ConfigureAwait(false);
+
+        TryDeleteDirectory(stagingDir);
+        progress?.Report(new SetupProgressReport(SetupStrings.InstallCompleted, 1.0));
+        return plan.SelectedRelease.Version;
+    }
+
+    /// <summary>Launches the installed brand executable from <paramref name="installDir"/> if present.</summary>
+    public static void LaunchBrandExecutable(string installDir)
+    {
+        string appExePath = Path.Combine(installDir, ClientBrand.ExecutableFileName);
+        if (File.Exists(appExePath))
+        {
+            using Process? _ = LaunchApplication(appExePath);
+        }
+    }
+
     /// <summary>Resolves the brand release manifest, downloads and verifies the archive, and atomically installs it.</summary>
     public async Task<string> InstallFromManifestAsync(
         SetupCommandOptions options,
@@ -42,42 +173,29 @@ public sealed class SetupInstallerEngine
     {
         ArgumentNullException.ThrowIfNull(options);
         progress?.Report(new SetupProgressReport(SetupStrings.CheckingRelease, 0.05));
-        ReleaseChannelManifest manifest = await this.ResolveInstallManifestAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<AvailableReleaseOption> available = await this.ListAvailableReleasesAsync(cancellationToken).ConfigureAwait(false);
 
-        string targetKey = RuntimeInformation.OSArchitecture == Architecture.Arm64 && manifest.Artifacts.ContainsKey("win-arm64")
-            ? "win-arm64"
-            : "win-x64";
-
-        if (!manifest.Artifacts.TryGetValue(targetKey, out ReleaseArtifactEntry? artifact))
+        AvailableReleaseOption selected = available[0];
+        if (!string.IsNullOrWhiteSpace(options.TargetVersion))
         {
-            throw new InvalidOperationException($"Release manifest does not contain an artifact for '{targetKey}'.");
+            string normalizedTarget = options.TargetVersion.Trim().TrimStart('v', 'V');
+            foreach (AvailableReleaseOption candidate in available)
+            {
+                if (string.Equals(candidate.Version, normalizedTarget, StringComparison.OrdinalIgnoreCase))
+                {
+                    selected = candidate;
+                    break;
+                }
+            }
         }
 
-        string stagingDir = InstallLayout.GetStagingDirectory(options.InstallDir);
-        _ = Directory.CreateDirectory(stagingDir);
-        string stagedZipPath = Path.Combine(
-            stagingDir,
-            string.IsNullOrWhiteSpace(artifact.FileName) ? $"{ClientBrand.AssemblyName}-{manifest.Version}.zip" : artifact.FileName);
-
-        progress?.Report(new SetupProgressReport(SetupStrings.Downloading(ClientBrand.DisplayName, manifest.Version), 0.15));
-        await this.DownloadAndVerifyArtifactAsync(artifact, stagedZipPath, progress, cancellationToken).ConfigureAwait(false);
-
-        progress?.Report(new SetupProgressReport(SetupStrings.StoppingRunningApp, 0.80));
-        RunningProcessCloser.StopProcessesInDirectory(options.InstallDir);
-
-        await this.SwapArchiveIntoInstallDirectoryAsync(
-            stagedZipPath,
+        SetupInstallPlan plan = new(
             options.InstallDir,
-            manifest.Version,
-            createShortcuts: true,
-            verifyHealthyLaunch: false,
-            options.LaunchAfter,
-            progress,
-            cancellationToken).ConfigureAwait(false);
-
-        TryDeleteDirectory(stagingDir);
-        progress?.Report(new SetupProgressReport(SetupStrings.InstallCompleted, 1.0));
-        return manifest.Version;
+            selected,
+            CreateDesktopShortcut: true,
+            CreateStartMenuShortcut: true,
+            RegisterWindowsStartup: false);
+        return await this.ExecuteInstallPlanAsync(plan, options.LaunchAfter, progress, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Applies an already verified staged zip archive with automatic rollback if the updated app crashes quickly.</summary>
@@ -105,7 +223,9 @@ public sealed class SetupInstallerEngine
             options.StagedZipPath,
             options.InstallDir,
             version,
-            createShortcuts: false,
+            createStartMenuShortcut: false,
+            createDesktopShortcut: false,
+            registerWindowsStartup: false,
             verifyHealthyLaunch: true,
             options.LaunchAfter,
             progress,
@@ -192,46 +312,13 @@ public sealed class SetupInstallerEngine
         return Task.CompletedTask;
     }
 
-    private async Task<ReleaseChannelManifest> ResolveInstallManifestAsync(CancellationToken cancellationToken)
-    {
-        string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
-        try
-        {
-            string manifestJson = await _httpClient.GetStringAsync(manifestUrl, cancellationToken).ConfigureAwait(false);
-            if (!ReleaseManifestVerifier.TryDeserializeAndVerify(
-                    manifestJson,
-                    ClientBrand.Slug,
-                    ClientBrand.ReleasePublicKeySpkiBase64,
-                    out ReleaseChannelManifest? manifest,
-                    out string? error)
-                || manifest is null)
-            {
-                throw new InvalidOperationException(error ?? "Release manifest verification failed.");
-            }
-
-            return manifest;
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound
-                                             && string.IsNullOrWhiteSpace(ClientBrand.ReleasePublicKeySpkiBase64)
-                                             && GitHubReleaseFallback.TryBuildReleasesApiUrl(ClientBrand.ReleaseBaseUrl, out _))
-        {
-            return await GitHubReleaseFallback
-                .FetchFallbackManifestAsync(
-                    _httpClient,
-                    ClientBrand.ReleaseBaseUrl,
-                    ClientBrand.Slug,
-                    ClientBrand.AssemblyName,
-                    RuntimeInformation.OSArchitecture,
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-    }
-
     private async Task SwapArchiveIntoInstallDirectoryAsync(
         string zipPath,
         string installDir,
         string version,
-        bool createShortcuts,
+        bool createStartMenuShortcut,
+        bool createDesktopShortcut,
+        bool registerWindowsStartup,
         bool verifyHealthyLaunch,
         bool launchAfter,
         IProgress<SetupProgressReport>? progress,
@@ -268,10 +355,24 @@ public sealed class SetupInstallerEngine
                     appExePath,
                     installedSetupExe,
                     ClientBrand.DefaultServerHost);
-                WindowsSystemIntegration.SyncStartupEntryIfPresent(ClientBrand.StartupWindowsFile, appExePath);
-                if (createShortcuts)
+                if (registerWindowsStartup)
                 {
-                    WindowsSystemIntegration.CreateShortcuts(ClientBrand.DisplayName, appExePath, installDir, ClientBrand.ApplicationId);
+                    WindowsSystemIntegration.SetStartupEntry(ClientBrand.StartupWindowsFile, appExePath);
+                }
+                else
+                {
+                    WindowsSystemIntegration.SyncStartupEntryIfPresent(ClientBrand.StartupWindowsFile, appExePath);
+                }
+
+                if (createStartMenuShortcut || createDesktopShortcut)
+                {
+                    WindowsSystemIntegration.CreateShortcuts(
+                        ClientBrand.DisplayName,
+                        appExePath,
+                        installDir,
+                        ClientBrand.ApplicationId,
+                        createStartMenuShortcut,
+                        createDesktopShortcut);
                 }
             }
 

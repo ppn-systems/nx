@@ -65,7 +65,7 @@ internal partial class GitHubReleaseJsonContext : JsonSerializerContext
 {
 }
 
-/// <summary>Resolves the latest Windows package from GitHub Releases when <c>channel-stable</c> has not been published yet.</summary>
+/// <summary>Resolves installable Windows packages from GitHub Releases.</summary>
 internal static class GitHubReleaseFallback
 {
     internal static bool TryBuildReleasesApiUrl(string? releaseBaseUrl, out string apiUrl)
@@ -88,17 +88,16 @@ internal static class GitHubReleaseFallback
         return true;
     }
 
-    internal static async Task<ReleaseChannelManifest> FetchFallbackManifestAsync(
+    internal static async Task<IReadOnlyList<AvailableReleaseOption>> FetchAvailableReleaseOptionsAsync(
         HttpClient httpClient,
         string releaseBaseUrl,
-        string brandSlug,
         string assemblyName,
         Architecture architecture,
         CancellationToken cancellationToken)
     {
         if (!TryBuildReleasesApiUrl(releaseBaseUrl, out string apiUrl))
         {
-            throw new BrandPackageNotFoundException($"No release channel URL for '{brandSlug}'.");
+            return [];
         }
 
         using HttpRequestMessage request = new(HttpMethod.Get, apiUrl);
@@ -108,99 +107,100 @@ internal static class GitHubReleaseFallback
         using HttpResponseMessage response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         _ = response.EnsureSuccessStatusCode();
         string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return ResolveManifestFromReleasesJson(json, brandSlug, assemblyName, architecture);
+        return ParseAvailableReleaseOptions(json, assemblyName, architecture);
     }
 
-    internal static ReleaseChannelManifest ResolveManifestFromReleasesJson(
+    internal static List<AvailableReleaseOption> ParseAvailableReleaseOptions(
         string json,
-        string brandSlug,
         string assemblyName,
         Architecture architecture)
     {
         GitHubReleaseItem[] releases = JsonSerializer.Deserialize(json, GitHubReleaseJsonContext.Default.GitHubReleaseItemArray)
             ?? [];
 
-        string targetKey = architecture == Architecture.Arm64 ? "win-arm64" : "win-x64";
-        string archSuffix = architecture == Architecture.Arm64 ? "-windows-arm64.zip" : "-windows-x64.zip";
+        string primarySuffix = architecture == Architecture.Arm64 ? "-windows-arm64.zip" : "-windows-x64.zip";
+        List<AvailableReleaseOption> stable = [];
+        List<AvailableReleaseOption> prereleases = [];
 
-        (GitHubReleaseItem Release, GitHubReleaseAsset Asset)? best = FindBestRelease(releases, assemblyName, archSuffix, allowPrerelease: false)
-            ?? FindBestRelease(releases, assemblyName, archSuffix, allowPrerelease: true);
-
-        if (best is null && architecture == Architecture.Arm64)
+        foreach (GitHubReleaseItem release in releases)
         {
-            targetKey = "win-x64";
-            best = FindBestRelease(releases, assemblyName, "-windows-x64.zip", allowPrerelease: false)
-                ?? FindBestRelease(releases, assemblyName, "-windows-x64.zip", allowPrerelease: true);
-        }
-
-        if (best is null)
-        {
-            throw new BrandPackageNotFoundException($"No Windows release archive found for brand '{brandSlug}'.");
-        }
-
-        (GitHubReleaseItem release, GitHubReleaseAsset asset) = best.Value;
-        string versionText = release.TagName.Trim().TrimStart('v', 'V');
-        if (!ReleaseVersion.TryParse(versionText, out _))
-        {
-            versionText = "0.0.0";
-        }
-
-        string sha256 = string.Empty;
-        if (!string.IsNullOrWhiteSpace(asset.Digest)
-            && asset.Digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-        {
-            string candidate = asset.Digest["sha256:".Length..].Trim();
-            if (ReleaseManifestVerifier.IsValidSha256Hex(candidate))
+            if (release.Draft
+                || string.Equals(release.TagName, "channel-stable", StringComparison.OrdinalIgnoreCase))
             {
-                sha256 = candidate;
+                continue;
             }
-        }
 
-        return new ReleaseChannelManifest
-        {
-            SchemaVersion = 1,
-            Brand = brandSlug,
-            Channel = release.Prerelease ? "prerelease" : "stable",
-            Version = versionText,
-            ReleaseNotesUrl = ReleaseManifestVerifier.IsHttpsUrl(release.HtmlUrl) ? release.HtmlUrl : string.Empty,
-            Artifacts = new Dictionary<string, ReleaseArtifactEntry>(StringComparer.OrdinalIgnoreCase)
+            GitHubReleaseAsset? asset = FindAsset(release.Assets, assemblyName, primarySuffix);
+            if (asset is null && architecture == Architecture.Arm64)
             {
-                [targetKey] = new ReleaseArtifactEntry
+                asset = FindAsset(release.Assets, assemblyName, "-windows-x64.zip");
+            }
+
+            if (asset is null)
+            {
+                continue;
+            }
+
+            string versionText = release.TagName.Trim().TrimStart('v', 'V');
+            if (!ReleaseVersion.TryParse(versionText, out _))
+            {
+                versionText = "0.0.0";
+            }
+
+            string sha256 = string.Empty;
+            if (!string.IsNullOrWhiteSpace(asset.Digest)
+                && asset.Digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+            {
+                string candidate = asset.Digest["sha256:".Length..].Trim();
+                if (ReleaseManifestVerifier.IsValidSha256Hex(candidate))
+                {
+                    sha256 = candidate;
+                }
+            }
+
+            AvailableReleaseOption option = new(
+                Version: versionText,
+                Channel: release.Prerelease ? "prerelease" : "stable",
+                IsPrerelease: release.Prerelease,
+                ReleaseNotesUrl: ReleaseManifestVerifier.IsHttpsUrl(release.HtmlUrl) ? release.HtmlUrl : string.Empty,
+                Artifact: new ReleaseArtifactEntry
                 {
                     Url = asset.BrowserDownloadUrl,
                     Sha256 = sha256,
                     SizeBytes = asset.Size,
                     FileName = asset.Name,
-                },
-            },
-        };
+                });
+
+            if (release.Prerelease)
+            {
+                prereleases.Add(option);
+            }
+            else
+            {
+                stable.Add(option);
+            }
+        }
+
+        List<AvailableReleaseOption> ordered = new(stable.Count + prereleases.Count);
+        ordered.AddRange(stable);
+        ordered.AddRange(prereleases);
+        return ordered;
     }
 
-    private static (GitHubReleaseItem Release, GitHubReleaseAsset Asset)? FindBestRelease(
-        GitHubReleaseItem[] releases,
+    private static GitHubReleaseAsset? FindAsset(
+        List<GitHubReleaseAsset> assets,
         string assemblyName,
-        string archSuffix,
-        bool allowPrerelease)
+        string archSuffix)
     {
         string prefix = assemblyName + "-";
-        foreach (GitHubReleaseItem release in releases)
+        foreach (GitHubReleaseAsset asset in assets)
         {
-            if (release.Draft
-                || string.Equals(release.TagName, "channel-stable", StringComparison.OrdinalIgnoreCase)
-                || (!allowPrerelease && release.Prerelease))
+            if (asset.Size > 0
+                && ReleaseManifestVerifier.IsHttpsUrl(asset.BrowserDownloadUrl)
+                && asset.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && asset.Name.EndsWith(archSuffix, StringComparison.OrdinalIgnoreCase))
             {
-                continue;
-            }
-
-            foreach (GitHubReleaseAsset asset in release.Assets)
-            {
-                if (asset.Size > 0
-                    && ReleaseManifestVerifier.IsHttpsUrl(asset.BrowserDownloadUrl)
-                    && asset.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                    && asset.Name.EndsWith(archSuffix, StringComparison.OrdinalIgnoreCase))
-                {
-                    return (release, asset);
-                }
+                return asset;
             }
         }
 

@@ -74,6 +74,126 @@ public sealed class SetupEngineTests
 
         string formattedMissingBrand = SetupStrings.FormatError(new BrandPackageNotFoundException("missing"), "STO");
         Assert.Contains("STO", formattedMissingBrand, StringComparison.Ordinal);
+
+        Assert.True(SetupInstallPlan.TryValidateInstallDirectory(
+            "D:\\Apps\\STO",
+            "C:\\Users\\Test\\AppData\\Local\\STO\\Chat",
+            SetupLanguage.Vietnamese,
+            out string normalizedDir,
+            out _));
+        Assert.Equal("D:\\Apps\\STO", normalizedDir);
+
+        Assert.False(SetupInstallPlan.TryValidateInstallDirectory(
+            "C:\\",
+            "C:\\Users\\Test\\AppData\\Local\\STO\\Chat",
+            SetupLanguage.Vietnamese,
+            out _,
+            out _));
+
+        Assert.False(SetupInstallPlan.TryValidateInstallDirectory(
+            "C:\\Users\\Test\\AppData\\Local\\STO\\Chat",
+            "C:\\Users\\Test\\AppData\\Local\\STO\\Chat",
+            SetupLanguage.English,
+            out _,
+            out _));
+
+        string termsVi = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.Vietnamese);
+        Assert.Contains("STO", termsVi, StringComparison.Ordinal);
+        Assert.Contains("\r\n", termsVi, StringComparison.Ordinal);
+        string termsEn = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.English);
+        Assert.Contains("TERMS OF USE & PRIVACY NOTICE", termsEn, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ListAvailableReleasesAsync_CombinesStableAndPrereleaseOptionsAndInstallsSelectedVersion()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-multiversion-" + Guid.NewGuid().ToString("N"));
+        string customInstallDir = Path.Combine(root, "CustomDir");
+        _ = Directory.CreateDirectory(root);
+
+        try
+        {
+            byte[] zip006 = CreateZipBytes("marker.txt", "version-0.0.6");
+            string sha006 = Convert.ToHexStringLower(SHA256.HashData(zip006));
+            string url006 = "https://github.com/ppn-systems/nx/releases/download/v0.0.6/Nx-0.0.6-windows-x64.zip";
+
+            byte[] zip007 = CreateZipBytes("marker.txt", "version-0.0.7");
+            string sha007 = Convert.ToHexStringLower(SHA256.HashData(zip007));
+            string url007 = "https://github.com/ppn-systems/nx/releases/download/v0.0.7/Nx-0.0.7-windows-x64.zip";
+
+            string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
+            Assert.True(GitHubReleaseFallback.TryBuildReleasesApiUrl(ClientBrand.ReleaseBaseUrl, out string apiUrl));
+
+            string suffix = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "windows-arm64.zip" : "windows-x64.zip";
+            string apiJson = JsonSerializer.Serialize(new[]
+            {
+                new GitHubReleaseItem
+                {
+                    TagName = "v0.0.7",
+                    Draft = false,
+                    Prerelease = true,
+                    HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.7",
+                    Assets =
+                    [
+                        new GitHubReleaseAsset
+                        {
+                            Name = $"{ClientBrand.AssemblyName}-0.0.7-{suffix}",
+                            BrowserDownloadUrl = url007,
+                            Size = zip007.Length,
+                            Digest = $"sha256:{sha007}",
+                        },
+                    ],
+                },
+                new GitHubReleaseItem
+                {
+                    TagName = "v0.0.6",
+                    Draft = false,
+                    Prerelease = true,
+                    HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.6",
+                    Assets =
+                    [
+                        new GitHubReleaseAsset
+                        {
+                            Name = $"{ClientBrand.AssemblyName}-0.0.6-{suffix}",
+                            BrowserDownloadUrl = url006,
+                            Size = zip006.Length,
+                            Digest = $"sha256:{sha006}",
+                        },
+                    ],
+                },
+            });
+
+            using MultiVersionHandler handler = new(manifestUrl, apiUrl, apiJson, url006, zip006, url007, zip007);
+            using HttpClient httpClient = new(handler);
+            SetupInstallerEngine engine = new(httpClient, registerOsIntegration: false);
+
+            IReadOnlyList<AvailableReleaseOption> options = await engine
+                .ListAvailableReleasesAsync(CancellationToken.None)
+                .ConfigureAwait(true);
+
+            Assert.Equal(2, options.Count);
+            Assert.Equal("0.0.7", options[0].Version);
+            Assert.Equal("0.0.6", options[1].Version);
+            Assert.Contains("0.0.6", options[1].FormatLabel(SetupLanguage.English, isRecommended: false), StringComparison.Ordinal);
+
+            SetupInstallPlan plan = new(
+                customInstallDir,
+                options[1],
+                CreateDesktopShortcut: false,
+                CreateStartMenuShortcut: false,
+                RegisterWindowsStartup: false);
+            string installed = await engine.ExecuteInstallPlanAsync(plan, launchAfter: false, progress: null, CancellationToken.None).ConfigureAwait(true);
+
+            Assert.Equal("0.0.6", installed);
+            Assert.Equal("version-0.0.6", await File.ReadAllTextAsync(Path.Combine(customInstallDir, "marker.txt")).ConfigureAwait(true));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [Fact]
@@ -288,6 +408,52 @@ public sealed class SetupEngineTests
         }
 
         return ms.ToArray();
+    }
+
+    private sealed class MultiVersionHandler(
+        string manifestUrl,
+        string apiUrl,
+        string apiJson,
+        string url006,
+        byte[] zip006,
+        string url007,
+        byte[] zip007)
+        : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string url = request.RequestUri?.ToString() ?? string.Empty;
+            if (string.Equals(url, manifestUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            }
+
+            if (string.Equals(url, apiUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(apiJson, Encoding.UTF8, "application/json"),
+                });
+            }
+
+            if (string.Equals(url, url006, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(zip006),
+                });
+            }
+
+            if (string.Equals(url, url007, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(zip007),
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
     }
 
     private sealed class FallbackReleaseHandler(string manifestUrl, string apiUrl, string apiJson, string zipUrl, byte[] zipBytes)
