@@ -400,7 +400,7 @@ public sealed class InstallUseCaseTests
 
             InstallFromChannelUseCase installUseCase = new(
                 catalog,
-                new ResumableArtifactDownloader(httpClient),
+                httpClient,
                 processController,
                 swapper,
                 deployment);
@@ -418,6 +418,120 @@ public sealed class InstallUseCaseTests
             Assert.Equal("0.0.6", installed);
             Assert.Equal(1, handler.ApiCallCount);
             Assert.Equal("installed-0.0.6", await File.ReadAllTextAsync(Path.Combine(installDir, "marker.txt")).ConfigureAwait(true));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task GitHubReleasesApiCatalog_DoesNotOfferAReleaseWithoutADigest()
+    {
+        BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand() with { ReleasePublicKeySpkiBase64 = string.Empty };
+        Assert.True(GitHubReleasesApiCatalog.TryBuildReleasesApiUrl(brand.ReleaseBaseUrl, out string apiUrl));
+        string suffix = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "windows-arm64.zip" : "windows-x64.zip";
+        string apiJson = JsonSerializer.Serialize(new[]
+        {
+            new GitHubReleaseItem
+            {
+                TagName = "v0.0.7",
+                Assets =
+                [
+                    new GitHubReleaseAsset
+                    {
+                        Name = $"{brand.AssemblyName}-0.0.7-{suffix}",
+                        BrowserDownloadUrl = "https://github.com/ppn-systems/nx/releases/download/v0.0.7/a.zip",
+                        Size = 10,
+                    },
+                ],
+            },
+        });
+
+        using MultiVersionHandler handler = new(string.Empty, apiUrl, apiJson, string.Empty, [], string.Empty, []);
+        using HttpClient httpClient = new(handler);
+
+        IReadOnlyList<ReleasePackage> offered = await new GitHubReleasesApiCatalog(httpClient)
+            .ListAvailableAsync(brand, CancellationToken.None)
+            .ConfigureAwait(true);
+
+        Assert.Empty(offered);
+    }
+
+    [Theory]
+    [InlineData("http://releases.example.com", "", "Invalid release channel URL.")]
+    [InlineData("https://releases.example.com", "a-public-key", "Manifest signature is missing.")]
+    public async Task ManifestReleaseCatalog_RefusesAChannelItCannotTrust(string baseUrl, string publicKey, string reason)
+    {
+        BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand() with
+        {
+            ReleaseBaseUrl = baseUrl,
+            ReleasePublicKeySpkiBase64 = publicKey,
+        };
+        ReleaseChannelManifest manifest = new() { SchemaVersion = 1, Brand = brand.Slug, Version = "1.0.0" };
+        manifest.Artifacts["win-x64"] = new ReleaseArtifactEntry
+        {
+            Url = "https://releases.example.com/app.zip",
+            Sha256 = new string('a', 64),
+            SizeBytes = 1,
+        };
+        using FixedTextHandler handler = new(JsonSerializer.Serialize(manifest, ReleaseChannelManifestJsonContext.Default.ReleaseChannelManifest));
+        using HttpClient httpClient = new(handler);
+
+        InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new ManifestReleaseCatalog(httpClient).ListAvailableAsync(brand, CancellationToken.None)).ConfigureAwait(true);
+
+        Assert.Equal(reason, refused.Message);
+    }
+
+    [Fact]
+    public async Task InstallFromChannelUseCase_ShowsTheRetryAndTheTransfer()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-progress-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
+            // Random text does not compress, so the archive is long enough to lose the connection inside it.
+            byte[] zip = CreateZipBytes("marker.txt", Convert.ToHexString(RandomNumberGenerator.GetBytes(4000)));
+            ReleasePackage package = new("1.0.0", "stable", false, string.Empty, new ReleaseArtifactEntry
+            {
+                Url = "https://releases.example.com/app.zip",
+                Sha256 = Convert.ToHexStringLower(SHA256.HashData(zip)),
+                SizeBytes = zip.Length,
+                FileName = "app.zip",
+            });
+
+            using ArtifactServer handler = new(zip) { FailuresLeft = 1 };
+            using HttpClient httpClient = new(handler);
+            FakeProcessController processController = new();
+            FileSystemDirectorySwapper swapper = new();
+            InstallFromChannelUseCase useCase = new(
+                new FixedCatalog(package),
+                httpClient,
+                processController,
+                swapper,
+                new PackageDeploymentService(
+                    new ZipArchiveExtractor(),
+                    swapper,
+                    processController,
+                    new FakeUninstallRegistry(),
+                    NoOpOsIntegration.Instance,
+                    NoOpOsIntegration.Instance));
+            RecordingProgress progress = new();
+
+            _ = await useCase.ExecuteAsync(
+                brand,
+                new InstallCommand(InstallOperation.Install, Silent: true, Path.Combine(root, "Programs"), StagedZipPath: null, WaitPid: 0, TargetVersion: null, LaunchAfter: false),
+                progress,
+                CancellationToken.None).ConfigureAwait(true);
+
+            Assert.Contains(progress.Reports, static r => r.StatusText == InstallStrings.RetryingDownload(2, 3));
+            InstallProgress last = progress.Reports.FindLast(static r => r.DetailText.Contains("MB/s", StringComparison.Ordinal))!;
+            Assert.Equal(0.80, last.Progress, 6);
+            Assert.Equal(InstallStrings.Downloading(brand.DisplayName, string.Empty), last.StatusText);
         }
         finally
         {
@@ -518,7 +632,7 @@ public sealed class InstallUseCaseTests
 
             InstallFromChannelUseCase installUseCase = new(
                 new ManifestReleaseCatalog(httpClient),
-                new ResumableArtifactDownloader(httpClient),
+                httpClient,
                 processController,
                 swapper,
                 deployment);
@@ -879,5 +993,24 @@ public sealed class InstallUseCaseTests
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private sealed class FixedTextHandler(string text) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(text) });
+    }
+
+    private sealed class FixedCatalog(ReleasePackage package) : IReleaseCatalog
+    {
+        public Task<IReadOnlyList<ReleasePackage>> ListAvailableAsync(BrandInstallProfile brand, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ReleasePackage>>([package]);
+    }
+
+    private sealed class RecordingProgress : IProgress<InstallProgress>
+    {
+        public List<InstallProgress> Reports { get; } = [];
+
+        public void Report(InstallProgress value) => this.Reports.Add(value);
     }
 }
