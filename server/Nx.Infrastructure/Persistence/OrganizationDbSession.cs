@@ -10,7 +10,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Infrastructure.Persistence;
 
 /// <summary>
-/// Opens a PostgreSQL connection + transaction and pins <c>nx.organization_id</c> transaction-locally
+/// Opens a PostgreSQL connection and pins <c>nx.organization_id</c> transaction-locally
 /// so PostgreSQL <c>FORCE ROW LEVEL SECURITY</c> enforces tenant isolation at the database boundary.
 /// <para>
 /// <see cref="OpenAsync"/> pins the context with its own command and returns a ready session.
@@ -19,11 +19,16 @@ namespace Nx.Infrastructure.Persistence;
 /// round trip. <see cref="Connection"/> and <see cref="Transaction"/> of a deferred session throw until that
 /// first command has succeeded (fail-closed: no tenant query can run before the pin is confirmed).
 /// </para>
+/// <para>
+/// <see cref="OpenReadAsync"/> opens no explicit transaction, for a read that is one batch: PostgreSQL runs the pin and the query as
+/// one implicit transaction and drops the pin when the batch ends. <see cref="Connection"/>, <see cref="Transaction"/> and
+/// <see cref="CommitAsync"/> of such a session always throw, because anything sent after the batch would run without a tenant.
+/// </para>
 /// </summary>
 internal sealed class OrganizationDbSession : IAsyncDisposable
 {
     private readonly NpgsqlConnection _connection;
-    private readonly NpgsqlTransaction _transaction;
+    private readonly NpgsqlTransaction? _transaction;
     private readonly string _organizationText;
     private NpgsqlBatch? _batch;
     private bool _contextPinned;
@@ -32,7 +37,7 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
 
     private OrganizationDbSession(
         NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
+        NpgsqlTransaction? transaction,
         string organizationText,
         bool contextPinned)
     {
@@ -46,19 +51,12 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
     {
         get
         {
-            this.EnsurePinned();
+            _ = this.RequireTransaction();
             return _connection;
         }
     }
 
-    public NpgsqlTransaction Transaction
-    {
-        get
-        {
-            this.EnsurePinned();
-            return _transaction;
-        }
-    }
+    public NpgsqlTransaction Transaction => this.RequireTransaction();
 
     public static async Task<OrganizationDbSession> OpenAsync(
         NpgsqlDataSource dataSource,
@@ -98,10 +96,27 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
     /// Opens a connection and transaction without pinning the tenant context. The pin is sent together with the
     /// first command created by <see cref="CreateFirstCommand"/>.
     /// </summary>
-    public static async Task<OrganizationDbSession> OpenDeferredAsync(
+    public static Task<OrganizationDbSession> OpenDeferredAsync(
         NpgsqlDataSource dataSource,
         OrganizationId organizationId,
         CancellationToken ct = default)
+        => OpenUnpinnedAsync(dataSource, organizationId, inTransaction: true, ct);
+
+    /// <summary>
+    /// Opens a connection for a read that is one batch: the command created by <see cref="CreateFirstCommand"/>, with any added by
+    /// <see cref="AddToFirstBatch"/>. The batch is sent without BEGIN and ROLLBACK. It must only read, because it commits by itself.
+    /// </summary>
+    public static Task<OrganizationDbSession> OpenReadAsync(
+        NpgsqlDataSource dataSource,
+        OrganizationId organizationId,
+        CancellationToken ct = default)
+        => OpenUnpinnedAsync(dataSource, organizationId, inTransaction: false, ct);
+
+    private static async Task<OrganizationDbSession> OpenUnpinnedAsync(
+        NpgsqlDataSource dataSource,
+        OrganizationId organizationId,
+        bool inTransaction,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         if (organizationId.IsEmpty)
@@ -113,7 +128,11 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
         NpgsqlTransaction? transaction = null;
         try
         {
-            transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            if (inTransaction)
+            {
+                transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            }
+
             return new OrganizationDbSession(connection, transaction, organizationId.Value.ToString("D"), contextPinned: false);
         }
         catch
@@ -237,17 +256,25 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
         }
     }
 
-    private void EnsurePinned()
+    private NpgsqlTransaction RequireTransaction()
     {
+        if (_transaction is null)
+        {
+            throw new InvalidOperationException("A read session has no transaction; only its one batch carries the tenant pin.");
+        }
+
         if (!_contextPinned)
         {
             throw new InvalidOperationException("The tenant context is not pinned yet; run the first command through the session first.");
         }
+
+        return _transaction;
     }
 
     public async Task CommitAsync(CancellationToken ct = default)
     {
-        await _transaction.CommitAsync(ct).ConfigureAwait(false);
+        NpgsqlTransaction transaction = _transaction ?? throw new InvalidOperationException("A read session has nothing to commit.");
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
         _committed = true;
     }
 
@@ -261,7 +288,7 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
         _disposed = true;
         try
         {
-            if (!_committed)
+            if (!_committed && _transaction is not null)
             {
                 await _transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
             }
@@ -273,7 +300,11 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
         finally
         {
             _batch?.Dispose();
-            await _transaction.DisposeAsync().ConfigureAwait(false);
+            if (_transaction is not null)
+            {
+                await _transaction.DisposeAsync().ConfigureAwait(false);
+            }
+
             await _connection.DisposeAsync().ConfigureAwait(false);
         }
     }

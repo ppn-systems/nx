@@ -17,8 +17,8 @@ using Xunit.Abstractions;
 namespace Nx.Application.Tests;
 
 /// <summary>
-/// Proves on PostgreSQL, relative to the already deferred <c>GetRoomAsync</c>, that reaction, edit and recall pay the pin once
-/// and send their independent statements in batches instead of one round trip per statement.
+/// Proves on PostgreSQL that reaction, edit, recall and pin pay the tenant pin once and send their independent statements in
+/// batches instead of one round trip per statement.
 /// </summary>
 [Trait("Category", "Integration")]
 #pragma warning disable CA1001 // Owned disposables are released by IAsyncLifetime.DisposeAsync.
@@ -32,7 +32,6 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
     private SendPathHarness _harness = null!;
     private PgTurnCountingRelay _relay = null!;
     private NpgsqlDataSource _relayed = null!;
-    private PostgresRoomStore _rooms = null!;
     private PostgresMessageReactionStore _reactions = null!;
     private PostgresMessageMutationStore _mutations = null!;
     private PostgresMessagePinStore _pins = null!;
@@ -56,7 +55,6 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
             MinPoolSize = 1,
         };
         _relayed = PostgresDataSourceFactory.Create(relayed.ConnectionString);
-        _rooms = new PostgresRoomStore(_relayed);
         _reactions = new PostgresMessageReactionStore(_relayed);
         _mutations = new PostgresMessageMutationStore(_relayed);
         _pins = new PostgresMessagePinStore(_relayed);
@@ -81,28 +79,26 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SetReaction_Updated_TakesAtMostGetRoomTurnsPlusTwo()
+    public async Task SetReaction_Updated_TakesAtMostFourTurns()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-set").ConfigureAwait(true);
         MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
-        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
 
         int turns = await this.MeasureSecondAsync(async i =>
         {
             MessageReactionResult result = await _reactions.SetReactionAsync(organization, room, message.Id, members[1], i == 0 ? ThumbsUp : Heart, _harness.Now).ConfigureAwait(false);
             Assert.Equal(MessageReactionStatus.Updated, result.Status);
         }).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {baseline}, SetReaction = {turns}");
+        _output.WriteLine($"turns: SetReaction = {turns}");
 
-        Assert.True(turns <= baseline + 2, $"SetReaction took {turns} turns, GetRoom took {baseline}");
+        Assert.True(turns <= 4, $"SetReaction took {turns} turns");
     }
 
     [Fact]
-    public async Task RemoveReaction_Updated_TakesAtMostGetRoomTurnsPlusTwo()
+    public async Task RemoveReaction_Updated_TakesAtMostFourTurns()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-rem").ConfigureAwait(true);
         MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
-        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
 
         int turns = await this.MeasureSecondAsync(async i =>
         {
@@ -111,17 +107,16 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
                 : await _reactions.RemoveReactionAsync(organization, room, message.Id, members[1], _harness.Now).ConfigureAwait(false);
             Assert.Equal(MessageReactionStatus.Updated, result.Status);
         }).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {baseline}, RemoveReaction = {turns}");
+        _output.WriteLine($"turns: RemoveReaction = {turns}");
 
-        Assert.True(turns <= baseline + 2, $"RemoveReaction took {turns} turns, GetRoom took {baseline}");
+        Assert.True(turns <= 4, $"RemoveReaction took {turns} turns");
     }
 
     [Fact]
-    public async Task SetReaction_NoOp_TakesAtMostGetRoomTurnsPlusOne()
+    public async Task SetReaction_NoOp_TakesAtMostThreeTurns()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-noop").ConfigureAwait(true);
         MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
-        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
         long lastSeqAfterFirst = 0;
 
         int turns = await this.MeasureSecondAsync(async i =>
@@ -137,32 +132,31 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
                 Assert.Equal(MessageReactionStatus.NoOp, result.Status);
             }
         }).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {baseline}, NoOp SetReaction = {turns}");
+        _output.WriteLine($"turns: NoOp SetReaction = {turns}");
 
         long lastSeqAfterSecond = await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true);
         Assert.Equal(lastSeqAfterFirst, lastSeqAfterSecond);
-        Assert.True(turns <= baseline + 1, $"NoOp SetReaction took {turns} turns, GetRoom took {baseline}");
+        Assert.True(turns <= 3, $"NoOp SetReaction took {turns} turns");
     }
 
     [Fact]
-    public async Task EditMessage_TakesAtMostGetRoomTurnsPlusTwo()
+    public async Task EditMessage_TakesAtMostFourTurns()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-edit").ConfigureAwait(true);
         MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
-        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
 
         int turns = await this.MeasureSecondAsync(async i =>
         {
             MessageMutationResult result = await _mutations.EditMessageAsync(organization, room, message.Id, members[0], "edit-" + i, _harness.Now).ConfigureAwait(false);
             Assert.Equal(MessageMutationStatus.Updated, result.Status);
         }).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {baseline}, EditMessage = {turns}");
+        _output.WriteLine($"turns: EditMessage = {turns}");
 
-        Assert.True(turns <= baseline + 2, $"EditMessage took {turns} turns, GetRoom took {baseline}");
+        Assert.True(turns <= 4, $"EditMessage took {turns} turns");
     }
 
     [Fact]
-    public async Task RecallMessage_NoMentionsNoAttachment_TakesAtMostGetRoomTurnsPlusThree()
+    public async Task RecallMessage_NoMentionsNoAttachment_TakesAtMostFiveTurns()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-recall").ConfigureAwait(true);
         MessageRecord[] messages =
@@ -170,7 +164,6 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
             await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true),
             await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true),
         ];
-        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
 
         int turns = await this.MeasureSecondAsync(async i =>
         {
@@ -179,10 +172,10 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
                 .ConfigureAwait(false);
             Assert.Equal(MessageMutationStatus.Updated, result.Status);
         }).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {baseline}, RecallMessage = {turns}");
+        _output.WriteLine($"turns: RecallMessage = {turns}");
 
         // begin, allocate+pin, lock, recall batch, outbox delete, commit.
-        Assert.True(turns <= baseline + 3, $"RecallMessage took {turns} turns, GetRoom took {baseline}");
+        Assert.True(turns <= 5, $"RecallMessage took {turns} turns");
     }
 
     [Fact]
@@ -209,11 +202,10 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task PinMessage_Updated_TakesAtMostGetRoomTurnsPlusOne()
+    public async Task PinMessage_Updated_TakesAtMostThreeTurns()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-pin").ConfigureAwait(true);
         MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
-        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
 
         int turns = await this.MeasureSecondAsync(async i =>
         {
@@ -221,17 +213,16 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
             Assert.NotNull(result);
             _ = Assert.NotNull(result.PinnedAt);
         }).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {baseline}, Pin = {turns}");
+        _output.WriteLine($"turns: Pin = {turns}");
 
-        Assert.True(turns <= baseline + 1, $"Pin took {turns} turns, GetRoom took {baseline}");
+        Assert.True(turns <= 3, $"Pin took {turns} turns");
     }
 
     [Fact]
-    public async Task UnpinMessage_Updated_TakesAtMostGetRoomTurnsPlusOne()
+    public async Task UnpinMessage_Updated_TakesAtMostThreeTurns()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-unpin").ConfigureAwait(true);
         MessageRecord message = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
-        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
 
         int turns = await this.MeasureSecondAsync(async i =>
         {
@@ -239,18 +230,17 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
             Assert.NotNull(result);
             Assert.Equal(i == 0, result.PinnedAt is not null);
         }).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {baseline}, Unpin = {turns}");
+        _output.WriteLine($"turns: Unpin = {turns}");
 
-        Assert.True(turns <= baseline + 1, $"Unpin took {turns} turns, GetRoom took {baseline}");
+        Assert.True(turns <= 3, $"Unpin took {turns} turns");
     }
 
     [Fact]
-    public async Task PinMessage_UnknownMessage_TakesAtMostGetRoomTurnsPlusOneAndConsumesNoSeq()
+    public async Task PinMessage_UnknownMessage_TakesAtMostThreeTurnsAndConsumesNoSeq()
     {
         (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("mr-pin-miss").ConfigureAwait(true);
         _ = await this.AppendAsync(organization, room, members[0]).ConfigureAwait(true);
         MessageId unknown = new(Guid.CreateVersion7());
-        int baseline = await this.BaselineAsync(organization, room).ConfigureAwait(true);
         long before = 0;
         long after = 0;
 
@@ -265,9 +255,9 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
             Assert.Null(result);
         }).ConfigureAwait(true);
         after = await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {baseline}, PinMiss = {turns}");
+        _output.WriteLine($"turns: PinMiss = {turns}");
 
-        Assert.True(turns <= baseline + 1, $"Pin miss took {turns} turns, GetRoom took {baseline}");
+        Assert.True(turns <= 3, $"Pin miss took {turns} turns");
         Assert.Equal(before, after);
     }
 
@@ -300,15 +290,6 @@ public sealed class ChatMutationRoundTripIntegrationTests : IAsyncLifetime
     {
         ChatStoreAppendResult result = await _harness.Timeline.AppendMessageAsync(organization, _harness.Request(room, sender)).ConfigureAwait(false);
         return result.Message!;
-    }
-
-    private async Task<int> BaselineAsync(OrganizationId organization, RoomId room)
-    {
-        _ = await _rooms.GetRoomAsync(organization, room).ConfigureAwait(false);
-        _relay.Reset();
-        _ = await _rooms.GetRoomAsync(organization, room).ConfigureAwait(false);
-        Assert.True(_relay.Turns > 0);
-        return _relay.Turns;
     }
 
     /// <summary>Runs <paramref name="call"/> once as a warm-up (<c>0</c>) and once measured (<c>1</c>); each case alternates state so the measured call is a real change.</summary>

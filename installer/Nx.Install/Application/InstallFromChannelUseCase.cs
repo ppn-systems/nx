@@ -74,6 +74,7 @@ public sealed class InstallFromChannelUseCase
             stagedZipPath,
             transfer => ReportTransfer(brand, transfer, progress),
             (attempt, attempts) => progress?.Report(new InstallProgress(InstallStrings.RetryingDownload(attempt, attempts), 0.15)),
+            timeProvider: null,
             cancellationToken).ConfigureAwait(false);
 
         progress?.Report(new InstallProgress(InstallStrings.StoppingRunningApp, 0.80));
@@ -123,12 +124,12 @@ public sealed class InstallFromChannelUseCase
         string normalizedTarget = targetVersion.Trim().TrimStart('v', 'V');
         foreach (ReleasePackage candidate in available)
         {
-            if (string.Equals(candidate.Version, normalizedTarget, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(candidate.Version.TrimStart('v', 'V'), normalizedTarget, StringComparison.OrdinalIgnoreCase))
             {
                 return candidate;
             }
         }
 
-        return available[0];
+        throw new ReleaseVersionNotFoundException(targetVersion.Trim());
     }
 }

@@ -32,7 +32,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
     /// <inheritdoc />
     /// <remarks>
-    /// Statements: (1) idempotency lookup before the lock; then <see cref="RoomMessageAppender"/> runs (2) batch 1, one pipelined
+    /// Statements: (1) idempotency lookup before the lock, sharing its round trip with the tenant pin; then <see cref="RoomMessageAppender"/> runs (2) batch 1, one pipelined
     /// round trip that takes the room row lock and then, as separate statements (each with its own READ COMMITTED snapshot, so the
     /// sender role read still sees a membership change committed while the lock was awaited), reads the sender role, the reply
     /// target when replying, and the member list; (3) batch 2, one pipelined round trip with sequence allocation plus message insert
@@ -49,9 +49,10 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
         try
         {
-            OrganizationDbSession session = await OrganizationDbSession
-                .OpenAsync(_dataSource, organizationId, ct)
-                .ConfigureAwait(false);
+            // The pin travels with the idempotency lookup. Without a client id there is no lookup to carry it.
+            OrganizationDbSession session = request.ClientMessageId is null
+                ? await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false)
+                : await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
             await using (session.ConfigureAwait(false))
             {
                 if (request.ClientMessageId is { } clientMsgId)
@@ -62,6 +63,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                         request.SenderId,
                         clientMsgId,
                         withPoll: request.Poll is not null,
+                        first: true,
                         ct).ConfigureAwait(false);
                     if (existing is not null)
                     {
@@ -89,6 +91,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                         request.SenderId,
                         repeatedId,
                         withPoll: request.Poll is not null,
+                        first: false,
                         ct).ConfigureAwait(false);
                     if (stored is not null)
                     {
@@ -109,7 +112,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 && request.ClientMessageId is { } clientMsgId)
         {
             OrganizationDbSession retrySession = await OrganizationDbSession
-                .OpenAsync(_dataSource, organizationId, ct)
+                .OpenDeferredAsync(_dataSource, organizationId, ct)
                 .ConfigureAwait(false);
             await using (retrySession.ConfigureAwait(false))
             {
@@ -119,6 +122,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                     request.SenderId,
                     clientMsgId,
                     withPoll: request.Poll is not null,
+                    first: true,
                     ct).ConfigureAwait(false);
                 if (existing is not null)
                 {
@@ -181,7 +185,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -373,16 +377,31 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         MemberId senderId,
         Guid clientMessageId,
         bool withPoll,
+        bool first,
         CancellationToken ct)
     {
         MessageRecord? found = null;
-        using (NpgsqlCommand cmd = new(RoomTimelineSql.FindMessageByIdempotency, session.Connection, session.Transaction))
+        NpgsqlCommand? cmd = null;
+        NpgsqlParameterCollection parameters;
+        if (first)
         {
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(senderId.Value);
-            _ = cmd.Parameters.AddWithValue(clientMessageId);
+            parameters = session.CreateFirstCommand(RoomTimelineSql.FindMessageByIdempotency).Parameters;
+        }
+        else
+        {
+            cmd = new(RoomTimelineSql.FindMessageByIdempotency, session.Connection, session.Transaction);
+            parameters = cmd.Parameters;
+        }
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        using (cmd)
+        {
+            _ = parameters.AddWithValue(organizationId.Value);
+            _ = parameters.AddWithValue(senderId.Value);
+            _ = parameters.AddWithValue(clientMessageId);
+
+            NpgsqlDataReader reader = cmd is null
+                ? await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false)
+                : await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))

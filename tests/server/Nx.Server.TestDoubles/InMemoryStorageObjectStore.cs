@@ -113,24 +113,27 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
         }
     }
 
-    /// <summary>Test hook answering <see cref="IsObjectReferencedByMessageAsync"/> (the store holds no messages); unset means never referenced.</summary>
+    /// <summary>Test hook for <see cref="AttachmentSendFacts.ReferencedByMessage"/> (the store holds no messages); unset means never referenced.</summary>
     public Func<OrganizationId, StorageObjectId, bool>? ReferenceProbe { get; set; }
 
-    /// <summary>Test hook answering <see cref="IsClientMessageAlreadySentAsync"/>; unset means never sent.</summary>
+    /// <summary>Test hook for <see cref="AttachmentSendFacts.AlreadySent"/>; unset means never sent.</summary>
     public Func<OrganizationId, MemberId, Guid, bool>? ClientMessageProbe { get; set; }
 
     /// <inheritdoc />
-    public Task<bool> IsClientMessageAlreadySentAsync(OrganizationId organizationId, MemberId senderId, Guid clientMessageId, CancellationToken ct = default)
+    public async Task<AttachmentSendFacts?> GetAttachmentSendFactsAsync(
+        OrganizationId organizationId,
+        StorageObjectId objectId,
+        MemberId senderId,
+        Guid clientMessageId,
+        CancellationToken ct = default)
     {
-        _ = ct;
-        return Task.FromResult(this.ClientMessageProbe?.Invoke(organizationId, senderId, clientMessageId) ?? false);
-    }
-
-    /// <inheritdoc />
-    public Task<bool> IsObjectReferencedByMessageAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(this.ReferenceProbe?.Invoke(organizationId, objectId) ?? false);
+        StorageObjectRecord? record = await this.GetObjectAsync(organizationId, objectId, ct).ConfigureAwait(false);
+        return record is null
+            ? null
+            : new AttachmentSendFacts(
+                record,
+                this.ClientMessageProbe?.Invoke(organizationId, senderId, clientMessageId) ?? false,
+                this.ReferenceProbe?.Invoke(organizationId, objectId) ?? false);
     }
 
     /// <inheritdoc />

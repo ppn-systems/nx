@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
 using System.Threading;
@@ -15,8 +16,10 @@ namespace Nx.UI.Core.Updates;
 public abstract class ManifestUpdateService : IAppUpdateService
 {
     private readonly Lock _gate = new();
+    private readonly Queue<AppUpdateSnapshot> _unraised = new();
     private AppUpdateSnapshot _current = AppUpdateSnapshot.Initial(ClientBrand.BuildVersion);
     private bool _protocolMismatch;
+    private bool _raising;
 
     /// <summary>Initializes the shared check.</summary>
     protected ManifestUpdateService(HttpClient? httpClient) =>
@@ -57,7 +60,16 @@ public abstract class ManifestUpdateService : IAppUpdateService
         bool mayReplace = userInitiated || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
         if (mayReplace)
         {
-            this.Publish(previous with { Status = AppUpdateStatus.Checking, ErrorMessage = null });
+            bool started = false;
+            this.Publish(current =>
+            {
+                started = ReferenceEquals(current, previous);
+                return started ? previous with { Status = AppUpdateStatus.Checking, ErrorMessage = null } : current;
+            });
+            if (!started)
+            {
+                return;
+            }
         }
 
         string? failure;
@@ -74,21 +86,24 @@ public abstract class ManifestUpdateService : IAppUpdateService
             if (manifest is not null)
             {
                 ReleaseArtifactEntry? artifact = this.SelectArtifact(manifest);
-                bool protocolMismatch;
-                lock (_gate)
+                this.Publish(current =>
                 {
-                    protocolMismatch = _protocolMismatch;
-                }
+                    // Publish holds the lock here, so a wire mismatch reported while the check ran is seen.
+                    AppUpdateSnapshot found = ReleaseDecision.Evaluate(
+                        manifest,
+                        artifact,
+                        ClientBrand.BuildVersion,
+                        _protocolMismatch,
+                        this.CanAutoInstall);
+                    if (DownloadOvertook(current, previous))
+                    {
+                        return found.IsMandatory && !current.IsMandatory ? current with { IsMandatory = true } : current;
+                    }
 
-                AppUpdateSnapshot found = ReleaseDecision.Evaluate(
-                    manifest,
-                    artifact,
-                    ClientBrand.BuildVersion,
-                    protocolMismatch,
-                    this.CanAutoInstall);
-                this.Publish(found.Status == AppUpdateStatus.Available && artifact is not null
-                    ? this.Adopt(manifest, artifact, previous, found)
-                    : found);
+                    return found.Status == AppUpdateStatus.Available && artifact is not null
+                        ? this.Adopt(manifest, artifact, previous, found)
+                        : found;
+                });
                 return;
             }
 
@@ -96,6 +111,15 @@ public abstract class ManifestUpdateService : IAppUpdateService
         }
         catch (OperationCanceledException)
         {
+            if (mayReplace)
+            {
+                this.Publish(current => current.Status != AppUpdateStatus.Checking
+                    ? current
+                    : _protocolMismatch && previous.Status is AppUpdateStatus.Available or AppUpdateStatus.ReadyToInstall
+                        ? previous with { IsMandatory = true }
+                        : previous);
+            }
+
             throw;
         }
         catch (Exception ex)
@@ -105,13 +129,20 @@ public abstract class ManifestUpdateService : IAppUpdateService
 
         if (mayReplace)
         {
-            this.Publish(previous with
-            {
-                Status = userInitiated ? AppUpdateStatus.Failed : AppUpdateStatus.Idle,
-                ErrorMessage = userInitiated ? failure : null,
-            });
+            this.Publish(current => current.Status != AppUpdateStatus.Checking
+                ? current
+                : previous with
+                {
+                    Status = userInitiated ? AppUpdateStatus.Failed : AppUpdateStatus.Idle,
+                    ErrorMessage = userInitiated ? failure : null,
+                });
         }
     }
+
+    // A download the check did not start from keeps its place, whatever the check found.
+    private static bool DownloadOvertook(AppUpdateSnapshot current, AppUpdateSnapshot previous) =>
+        current.Status == AppUpdateStatus.Downloading
+        || (current.Status == AppUpdateStatus.ReadyToInstall && previous.Status != AppUpdateStatus.ReadyToInstall);
 
     /// <inheritdoc />
     public abstract Task DownloadUpdateAsync(CancellationToken cancellationToken);
@@ -122,40 +153,100 @@ public abstract class ManifestUpdateService : IAppUpdateService
     /// <inheritdoc />
     public void NotifyProtocolVersionMismatch()
     {
-        AppUpdateSnapshot current;
         lock (_gate)
         {
             _protocolMismatch = true;
-            current = _current;
         }
 
-        if (current.Status is AppUpdateStatus.Available or AppUpdateStatus.ReadyToInstall)
+        bool offered = false;
+        this.Publish(current =>
         {
-            this.Publish(current with { IsMandatory = true });
-            return;
+            offered = current.Status is AppUpdateStatus.Available or AppUpdateStatus.Downloading or AppUpdateStatus.ReadyToInstall;
+            return offered ? current with { IsMandatory = true } : current;
+        });
+        if (!offered)
+        {
+            _ = this.CheckForUpdatesAsync(userInitiated: false, CancellationToken.None);
         }
-
-        _ = this.CheckForUpdatesAsync(userInitiated: false, CancellationToken.None);
     }
 
     /// <summary>The manifest's artifact for this device, or <see langword="null"/> when it has none.</summary>
     protected abstract ReleaseArtifactEntry? SelectArtifact(ReleaseChannelManifest manifest);
 
-    /// <summary>Remembers an offered release and returns the snapshot to show for it.</summary>
+    /// <summary>
+    /// Remembers an offered release and returns the snapshot to show for it. Called under the publishing lock, so it
+    /// must not publish.
+    /// </summary>
     protected abstract AppUpdateSnapshot Adopt(
         ReleaseChannelManifest manifest,
         ReleaseArtifactEntry artifact,
         AppUpdateSnapshot previous,
         AppUpdateSnapshot available);
 
-    /// <summary>Makes <paramref name="snapshot"/> current and tells the subscribers.</summary>
-    protected void Publish(AppUpdateSnapshot snapshot)
+    /// <summary>
+    /// Makes what <paramref name="change"/> returns for the current snapshot current, and tells the subscribers.
+    /// Nothing happens when it returns the snapshot it was given.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="change"/> runs under the lock, so no other snapshot can come between what it reads and what it sets.
+    /// <see cref="SnapshotChanged"/> is raised outside the lock, one snapshot at a time and in the order they were set:
+    /// a call made while another is raising returns before its own snapshot is delivered.
+    /// </remarks>
+    protected void Publish(Func<AppUpdateSnapshot, AppUpdateSnapshot> change)
     {
+        ArgumentNullException.ThrowIfNull(change);
         lock (_gate)
         {
-            _current = snapshot;
+            AppUpdateSnapshot next = change(_current);
+            if (ReferenceEquals(next, _current))
+            {
+                return;
+            }
+
+            _current = next;
+            _unraised.Enqueue(next);
+            if (_raising)
+            {
+                return;
+            }
+
+            _raising = true;
         }
 
-        this.SnapshotChanged?.Invoke(snapshot);
+        this.RaiseInOrder();
+    }
+
+    private void RaiseInOrder()
+    {
+        bool drained = false;
+        try
+        {
+            while (true)
+            {
+                AppUpdateSnapshot? next;
+                lock (_gate)
+                {
+                    if (!_unraised.TryDequeue(out next))
+                    {
+                        _raising = false;
+                        drained = true;
+                        return;
+                    }
+                }
+
+                this.SnapshotChanged?.Invoke(next);
+            }
+        }
+        finally
+        {
+            // A subscriber that throws must not stop every later snapshot.
+            if (!drained)
+            {
+                lock (_gate)
+                {
+                    _raising = false;
+                }
+            }
+        }
     }
 }

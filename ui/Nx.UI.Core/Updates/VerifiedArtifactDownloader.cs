@@ -20,9 +20,13 @@ public static class VerifiedArtifactDownloader
 {
     private const int MaxDownloadAttempts = 3;
 
+    // Time without a single byte, not time for the download: a slow line still finishes.
+    private static readonly TimeSpan s_stallLimit = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// Downloads <paramref name="artifact"/> into <c>&lt;destination&gt;.part</c> and renames it to <paramref name="destinationPath"/>
     /// once it is verified. An artifact without a size or a SHA-256 digest is refused before anything is requested.
+    /// A body that sends nothing for 30 seconds is a failed attempt; <paramref name="timeProvider"/> measures that time.
     /// </summary>
     public static async Task DownloadAsync(
         HttpClient httpClient,
@@ -30,6 +34,7 @@ public static class VerifiedArtifactDownloader
         string destinationPath,
         Action<ArtifactDownloadProgress>? onProgress,
         Action<int, int>? onRetry,
+        TimeProvider? timeProvider,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
@@ -45,7 +50,7 @@ public static class VerifiedArtifactDownloader
         {
             try
             {
-                await DownloadAttemptAsync(httpClient, artifact, partPath, onProgress, cancellationToken).ConfigureAwait(false);
+                await DownloadAttemptAsync(httpClient, artifact, partPath, onProgress, timeProvider ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
                 break;
             }
             catch (Exception ex) when (attempt < MaxDownloadAttempts && (ex is HttpRequestException or IOException))
@@ -83,6 +88,7 @@ public static class VerifiedArtifactDownloader
         ReleaseArtifactEntry artifact,
         string partPath,
         Action<ArtifactDownloadProgress>? onProgress,
+        TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
         long existingBytes = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
@@ -98,9 +104,19 @@ public static class VerifiedArtifactDownloader
             request.Headers.Range = new RangeHeaderValue(existingBytes, to: null);
         }
 
-        using HttpResponseMessage response = await httpClient
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        HttpResponseMessage answer;
+        try
+        {
+            answer = await httpClient
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new HttpRequestException("The download server did not answer in time.", ex);
+        }
+
+        using HttpResponseMessage response = answer;
         _ = response.EnsureSuccessStatusCode();
 
         bool append = response.StatusCode == HttpStatusCode.PartialContent && existingBytes > 0;
@@ -116,9 +132,28 @@ public static class VerifiedArtifactDownloader
                 byte[] buffer = new byte[81920];
                 long startTimestamp = Stopwatch.GetTimestamp();
                 long sessionBytes = 0;
-                int read;
-                while ((read = await remote.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                using CancellationTokenSource stalled = new(Timeout.InfiniteTimeSpan, timeProvider);
+                using CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stalled.Token);
+                while (true)
                 {
+                    int read;
+                    stalled.CancelAfter(s_stallLimit);
+                    try
+                    {
+                        read = await remote.ReadAsync(buffer, reading.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        throw new HttpRequestException("The download stopped sending data.", ex);
+                    }
+
+                    if (read == 0)
+                    {
+                        break;
+                    }
+
+                    // Writing to a slow disk is not the server's silence.
+                    stalled.CancelAfter(Timeout.InfiniteTimeSpan);
                     await local.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     downloaded += read;
                     sessionBytes += read;

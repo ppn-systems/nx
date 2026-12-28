@@ -37,6 +37,12 @@ internal static class RoomMembershipSql
         WHERE organization_id = $1 AND room_id = $2;
         """;
 
+    internal const string ListRoomReadCursors = """
+        SELECT member_id, last_read_seq
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2;
+        """;
+
     // cleared_before_seq comes from the room row in the same statement as the insert, so a new member never sees, not even between two
     // transactions, what a room without history for new members holds, or anything at or below the room's history floor. Callers that add to an existing room lock that row first, so no send
     // can commit in between; a room created in the same transaction has last_seq 0.

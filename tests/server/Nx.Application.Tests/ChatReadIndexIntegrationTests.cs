@@ -85,7 +85,7 @@ public sealed class ChatReadIndexIntegrationTests : IAsyncLifetime
             members[0].Value).ConfigureAwait(true);
         await _db.ExecAdminAsync("ANALYZE message;").ConfigureAwait(true);
 
-        string plan = await this.ExplainAsync(StorageSql.IsObjectReferencedByMessage.TrimEnd().TrimEnd(';'), organization.Value, Guid.CreateVersion7()).ConfigureAwait(true);
+        string plan = await this.ExplainAsync(StorageSql.GetAttachmentSendFacts.TrimEnd().TrimEnd(';'), organization.Value, Guid.CreateVersion7(), members[0].Value, Guid.CreateVersion7()).ConfigureAwait(true);
         Assert.Contains("ix_message_attachment_object", plan, StringComparison.Ordinal);
     }
 
