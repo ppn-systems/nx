@@ -32,7 +32,8 @@ internal static partial class WindowsSystemIntegration
         string installDir,
         string exePath,
         string setupExePath,
-        string? defaultServerHost)
+        string? defaultServerHost,
+        bool machineScope = false)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -40,7 +41,9 @@ internal static partial class WindowsSystemIntegration
         }
 
         string keyPath = InstallLayout.GetUninstallRegistryKeyPath(brandSlug);
-        using RegistryKey key = Registry.CurrentUser.CreateSubKey(keyPath, writable: true);
+        bool useMachineHive = machineScope && WindowsElevation.IsProcessElevated();
+        RegistryKey root = useMachineHive ? Registry.LocalMachine : Registry.CurrentUser;
+        using RegistryKey key = root.CreateSubKey(keyPath, writable: true);
         key.SetValue("DisplayName", displayName, RegistryValueKind.String);
         key.SetValue("DisplayVersion", version, RegistryValueKind.String);
         key.SetValue("Publisher", storageCompany, RegistryValueKind.String);
@@ -57,6 +60,22 @@ internal static partial class WindowsSystemIntegration
         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         key.SetValue("EstimatedSize", EstimateDirectoryKilobytes(installDir), RegistryValueKind.DWord);
+
+        if (useMachineHive)
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+        }
+    }
+
+    internal static bool HasMachineUninstallEntry(string brandSlug)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        using RegistryKey? key = Registry.LocalMachine.OpenSubKey(InstallLayout.GetUninstallRegistryKeyPath(brandSlug), writable: false);
+        return key is not null;
     }
 
     internal static void RemoveUninstallEntry(string brandSlug)
@@ -66,7 +85,12 @@ internal static partial class WindowsSystemIntegration
             return;
         }
 
-        Registry.CurrentUser.DeleteSubKeyTree(InstallLayout.GetUninstallRegistryKeyPath(brandSlug), throwOnMissingSubKey: false);
+        string keyPath = InstallLayout.GetUninstallRegistryKeyPath(brandSlug);
+        Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+        if (WindowsElevation.IsProcessElevated())
+        {
+            Registry.LocalMachine.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+        }
     }
 
     internal static void SetStartupEntry(string startupWindowsFile, string targetExePath)
@@ -138,16 +162,19 @@ internal static partial class WindowsSystemIntegration
         string installDir,
         string? appUserModelId,
         bool createStartMenu = true,
-        bool createDesktop = true)
+        bool createDesktop = true,
+        bool allUsers = false)
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
+        bool useAllUsers = allUsers && WindowsElevation.IsProcessElevated();
+
         if (createStartMenu)
         {
-            string startMenuLink = InstallLayout.GetStartMenuShortcutPath(displayName);
+            string startMenuLink = InstallLayout.GetStartMenuShortcutPath(displayName, useAllUsers);
             string? startMenuDir = Path.GetDirectoryName(startMenuLink);
             if (!string.IsNullOrEmpty(startMenuDir))
             {
@@ -159,7 +186,7 @@ internal static partial class WindowsSystemIntegration
 
         if (createDesktop)
         {
-            TryCreateShortcut(InstallLayout.GetDesktopShortcutPath(displayName), targetExePath, installDir, displayName, appUserModelId: null);
+            TryCreateShortcut(InstallLayout.GetDesktopShortcutPath(displayName, useAllUsers), targetExePath, installDir, displayName, appUserModelId: null);
         }
     }
 
@@ -170,9 +197,18 @@ internal static partial class WindowsSystemIntegration
             return;
         }
 
-        TryDeleteFile(InstallLayout.GetDesktopShortcutPath(displayName));
+        RemoveShortcutsForScope(displayName, allUsers: false);
+        if (WindowsElevation.IsProcessElevated())
+        {
+            RemoveShortcutsForScope(displayName, allUsers: true);
+        }
+    }
 
-        string startMenuLink = InstallLayout.GetStartMenuShortcutPath(displayName);
+    private static void RemoveShortcutsForScope(string displayName, bool allUsers)
+    {
+        TryDeleteFile(InstallLayout.GetDesktopShortcutPath(displayName, allUsers));
+
+        string startMenuLink = InstallLayout.GetStartMenuShortcutPath(displayName, allUsers);
         TryDeleteFile(startMenuLink);
         string? startMenuDir = Path.GetDirectoryName(startMenuLink);
         if (!string.IsNullOrEmpty(startMenuDir) && Directory.Exists(startMenuDir))

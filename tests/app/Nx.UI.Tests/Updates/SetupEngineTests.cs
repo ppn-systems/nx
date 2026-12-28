@@ -50,6 +50,52 @@ public sealed class SetupEngineTests
         Assert.Equal(SetupMode.Uninstall, uninstall.Mode);
         Assert.False(uninstall.LaunchAfter);
         Assert.True(uninstall.Confirmed);
+
+        string machineDir = InstallLayout.GetMachineInstallDirectory("Nx");
+        Assert.EndsWith("Nx", machineDir, StringComparison.Ordinal);
+        Assert.True(InstallLayout.IsUnderProgramFiles(machineDir));
+        Assert.False(InstallLayout.IsUnderProgramFiles(InstallLayout.GetDefaultInstallDirectory("Nx")));
+        Assert.NotEqual(
+            InstallLayout.GetStartMenuShortcutPath("Nx", allUsers: false),
+            InstallLayout.GetStartMenuShortcutPath("Nx", allUsers: true));
+
+        SetupInstallPlan machinePlan = new(
+            machineDir,
+            new AvailableReleaseOption("1.2.3", "stable", IsPrerelease: false, "https://example.invalid", new ReleaseArtifactEntry()),
+            CreateDesktopShortcut: true,
+            CreateStartMenuShortcut: false,
+            RegisterWindowsStartup: true,
+            MachineScope: true);
+        string resumeArgs = WindowsElevation.BuildResumePlanArguments(machinePlan, SetupLanguage.English);
+        SetupCommandOptions resumed = SetupCommandOptions.Parse(
+            [
+                "--resume-plan",
+                "--install-dir",
+                machineDir,
+                "--version",
+                "1.2.3",
+                "--lang",
+                "en",
+                "--machine-scope",
+                "1",
+                "--desktop-shortcut",
+                "1",
+                "--start-menu-shortcut",
+                "0",
+                "--startup",
+                "1",
+            ],
+            "C:\\Default");
+        Assert.Contains("--resume-plan", resumeArgs, StringComparison.Ordinal);
+        Assert.Equal(SetupMode.ResumePlan, resumed.Mode);
+        Assert.Equal(machineDir, resumed.InstallDir);
+        Assert.Equal("1.2.3", resumed.TargetVersion);
+        Assert.Equal(SetupLanguage.English, resumed.Language);
+        Assert.True(resumed.MachineScope);
+        Assert.True(resumed.CreateDesktopShortcut);
+        Assert.False(resumed.CreateStartMenuShortcut);
+        Assert.True(resumed.RegisterWindowsStartup);
+        Assert.True(resumed.InstallDirExplicit);
     }
 
     [Fact]
@@ -97,11 +143,62 @@ public sealed class SetupEngineTests
             out _,
             out _));
 
-        string termsVi = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.Vietnamese);
+        string termsVi = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.Vietnamese, "Chat");
         Assert.Contains("STO", termsVi, StringComparison.Ordinal);
         Assert.Contains("\r\n", termsVi, StringComparison.Ordinal);
-        string termsEn = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.English);
-        Assert.Contains("TERMS OF USE & PRIVACY NOTICE", termsEn, StringComparison.Ordinal);
+        string termsEn = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.English, "Chat");
+        Assert.Contains("SOFTWARE LICENSE, TERMS OF USE & PERSONAL DATA PRIVACY POLICY", termsEn, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TermsAndPrivacyDocuments_LoadComprehensiveBilingualPoliciesWithBrandSubstitutionAndGuardCompliance()
+    {
+        string nxVi = SetupStrings.GetTermsAndPrivacyText("Nx", "PPNSystems", SetupLanguage.Vietnamese, "Nx");
+        string nxEn = SetupStrings.GetTermsAndPrivacyText("Nx", "PPNSystems", SetupLanguage.English, "Nx");
+        string stoVi = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.Vietnamese, "Chat");
+        string stoEn = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.English, "Chat");
+
+        foreach (string document in new[] { nxVi, nxEn, stoVi, stoEn })
+        {
+            Assert.True(document.Length > 6000, $"Expected comprehensive legal document, got {document.Length} chars.");
+            Assert.DoesNotContain("{{", document, StringComparison.Ordinal);
+            Assert.DoesNotContain("}}", document, StringComparison.Ordinal);
+            Assert.DoesNotMatch(@"(?<!\r)\n", document);
+            Assert.DoesNotMatch(
+                "(?<![A-Za-z])" + "or" + "gs?(?![a-z])|" + "Or" + "gs?(?![a-z])|(?<![A-Za-z])" + "OR" + "GS?(?![A-Za-z])",
+                document);
+            Assert.Contains("Business Source License 1.1", document, StringComparison.Ordinal);
+            Assert.Contains("2030-12-21", document, StringComparison.Ordinal);
+            Assert.Contains("Apache License, Version 2.0", document, StringComparison.Ordinal);
+            Assert.Contains("91/2025/QH15", document, StringComparison.Ordinal);
+            Assert.Contains("356/2025", document, StringComparison.Ordinal);
+            Assert.Contains("X25519", document, StringComparison.Ordinal);
+            Assert.Contains("ChaCha20-Poly1305", document, StringComparison.Ordinal);
+            Assert.Contains("compliance.oversee.read", document, StringComparison.Ordinal);
+            Assert.Contains("FCM", document, StringComparison.Ordinal);
+            Assert.Contains("APNs", document, StringComparison.Ordinal);
+            Assert.Contains("WNS", document, StringComparison.Ordinal);
+            Assert.Contains("Zalo", document, StringComparison.Ordinal);
+            Assert.Contains("ppn.system@gmail.com", document, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("PPN Systems", nxVi, StringComparison.Ordinal);
+        Assert.Contains("15 phút", nxVi, StringComparison.Ordinal);
+        Assert.Contains(@"%LocalAppData%\PPNSystems\Nx", nxVi, StringComparison.Ordinal);
+
+        Assert.Contains("PPN Systems", nxEn, StringComparison.Ordinal);
+        Assert.Contains("15 minutes", nxEn, StringComparison.Ordinal);
+        Assert.Contains(@"%LocalAppData%\PPNSystems\Nx", nxEn, StringComparison.Ordinal);
+
+        Assert.Contains("STO", stoVi, StringComparison.Ordinal);
+        Assert.Contains(@"%LocalAppData%\Programs\STO", stoVi, StringComparison.Ordinal);
+        Assert.Contains(@"%ProgramFiles%\STO", stoVi, StringComparison.Ordinal);
+        Assert.Contains(@"%LocalAppData%\STO\Chat", stoVi, StringComparison.Ordinal);
+
+        Assert.Contains("STO", stoEn, StringComparison.Ordinal);
+        Assert.Contains(@"%LocalAppData%\Programs\STO", stoEn, StringComparison.Ordinal);
+        Assert.Contains(@"%ProgramFiles%\STO", stoEn, StringComparison.Ordinal);
+        Assert.Contains(@"%LocalAppData%\STO\Chat", stoEn, StringComparison.Ordinal);
     }
 
     [Fact]

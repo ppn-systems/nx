@@ -91,6 +91,16 @@ internal static partial class SetupStrings
 
     internal static string RefreshButton => IsVi ? "Tải lại" : "Refresh";
 
+    internal static string InstallScopeLabel => IsVi ? "Phạm vi cài đặt:" : "Installation scope:";
+
+    internal static string InstallScopeCurrentUser => IsVi
+        ? "Chỉ tài khoản hiện tại — Không cần quyền Quản trị viên (Admin)"
+        : "Current user only — No Administrator privileges required";
+
+    internal static string InstallScopeAllUsers => IsVi
+        ? "Tất cả người dùng (C:\\Program Files) — Cần quyền Quản trị viên"
+        : "All users (C:\\Program Files) — Requires Administrator";
+
     internal static string InstallDirLabel => IsVi ? "Thư mục cài đặt:" : "Installation folder:";
 
     internal static string BrowseButton => IsVi ? "Chọn..." : "Browse...";
@@ -172,45 +182,12 @@ internal static partial class SetupStrings
             ? $"Gỡ cài đặt {displayName}?\n\nDữ liệu trò chuyện đã mã hóa của bạn trên máy vẫn được giữ nguyên."
             : $"Uninstall {displayName}?\n\nYour encrypted chat data on this device will be preserved.";
 
-    internal static string GetTermsAndPrivacyText(string displayName, string companyName, SetupLanguage language)
-    {
-        if (language == SetupLanguage.Vietnamese)
-        {
-            return string.Join(
-                "\r\n",
-                $"THỎA THUẬN SỬ DỤNG & THÔNG BÁO QUYỀN RIÊNG TƯ — {displayName}",
-                $"Đơn vị phát hành: {companyName}",
-                string.Empty,
-                "1. ĐIỀU KHOẢN SỬ DỤNG PHẦN MỀM",
-                $"- Phần mềm {displayName} được cung cấp cho thành viên được ủy quyền của tổ chức để trao đổi nội bộ và chăm sóc khách hàng.",
-                "- Tài khoản đăng nhập do quản trị viên tổ chức cấp; không sử dụng phần mềm vào mục đích phát tán tin nhắn hàng loạt trái phép, thu thập dữ liệu trái phép hoặc can thiệp kỹ thuật trái phép.",
-                "- Phần mềm áp dụng giấy phép Business Source License 1.1 cho mã nguồn phân phối chính thức.",
-                string.Empty,
-                "2. BẢO VỆ DỮ LIỆU CÁ NHÂN & QUYỀN RIÊNG TƯ (Luật BVDLCN 91/2025 & Nghị định 356/2025)",
-                "- Tổ chức của bạn xử lý thông tin tài khoản, tin nhắn, tệp đính kèm và nhật ký đăng nhập/bảo mật để vận hành hệ thống trao đổi nội bộ.",
-                "- Kết nối giữa ứng dụng và máy chủ được mã hóa đầu cuối trên đường truyền (X25519 + ChaCha20-Poly1305 / TLS). Dữ liệu lưu trên thiết bị được bảo vệ bằng khóa thiết bị và chỉ mở khi đã đăng nhập.",
-                "- Thông báo đẩy (Push notification) không bao giờ chứa nội dung tin nhắn hay số điện thoại.",
-                "- Khi cập nhật hoặc gỡ cài đặt ứng dụng, thư mục dữ liệu đã mã hóa trên máy luôn được giữ nguyên an toàn trừ khi bạn chủ động xóa.",
-                "- Bạn có quyền truy cập, chỉnh sửa, yêu cầu xóa dữ liệu hoặc rút lại sự đồng ý thông qua quản trị viên tổ chức.");
-        }
-
-        return string.Join(
-            "\r\n",
-            $"TERMS OF USE & PRIVACY NOTICE — {displayName}",
-            $"Publisher: {companyName}",
-            string.Empty,
-            "1. SOFTWARE TERMS OF USE",
-            $"- {displayName} is provided for authorized organization members for internal team communication and customer support.",
-            "- Accounts are provisioned by your organization administrator. Unauthorized bulk messaging, automated scraping, or tampering with client binaries is prohibited.",
-            "- Official distributions are governed by the Business Source License 1.1.",
-            string.Empty,
-            "2. PERSONAL DATA PROTECTION & PRIVACY NOTICE",
-            "- Your organization processes account profile data, messages, attachments, and security/sign-in audit events solely to operate internal communication and customer care.",
-            "- All client-to-server traffic is encrypted in transit (X25519 + ChaCha20-Poly1305 / TLS). Local device storage is encrypted at rest and unlocked only for a signed-in member.",
-            "- Push notification payloads never contain message text or personal phone numbers.",
-            "- Updating or uninstalling the application preserves your encrypted local data directory unless you explicitly remove it.",
-            "- You have the right to access, correct, request erasure, or withdraw consent through your organization administrator.");
-    }
+    internal static string GetTermsAndPrivacyText(
+        string displayName,
+        string companyName,
+        SetupLanguage language,
+        string? storageProduct = null)
+        => SetupLegalDocuments.GetTermsAndPrivacyDocument(displayName, companyName, language, storageProduct);
 
     internal static string FormatError(Exception exception, string displayName)
     {

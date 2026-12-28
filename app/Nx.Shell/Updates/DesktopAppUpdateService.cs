@@ -252,12 +252,19 @@ public sealed class DesktopAppUpdateService : IAppUpdateService
             bool recovered = await this.TryDownloadSetupExecutableAsync(manifest, setupExe, cancellationToken).ConfigureAwait(false);
             if (!recovered)
             {
-                this.PublishSnapshot(this.Current with
+                string stagedSetupExe = Path.Combine(_stagingDir, ClientBrand.SetupExecutableFileName);
+                bool recoveredInStaging = await this.TryDownloadSetupExecutableAsync(manifest, stagedSetupExe, cancellationToken).ConfigureAwait(false);
+                if (!recoveredInStaging)
                 {
-                    Status = AppUpdateStatus.Failed,
-                    ErrorMessage = $"Installer '{ClientBrand.SetupExecutableFileName}' was not found.",
-                });
-                return false;
+                    this.PublishSnapshot(this.Current with
+                    {
+                        Status = AppUpdateStatus.Failed,
+                        ErrorMessage = $"Installer '{ClientBrand.SetupExecutableFileName}' was not found.",
+                    });
+                    return false;
+                }
+
+                setupExe = stagedSetupExe;
             }
         }
 

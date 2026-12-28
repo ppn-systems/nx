@@ -16,6 +16,61 @@ public static class InstallLayout
         return Path.Combine(localAppData, "Programs", assemblyName);
     }
 
+    /// <summary>Machine-wide installation root under <c>%ProgramFiles%\&lt;AssemblyName&gt;</c>.</summary>
+    public static string GetMachineInstallDirectory(string assemblyName)
+    {
+        string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        if (string.IsNullOrWhiteSpace(programFiles))
+        {
+            programFiles = Environment.GetEnvironmentVariable("ProgramW6432") ?? @"C:\Program Files";
+        }
+
+        return Path.Combine(programFiles, assemblyName);
+    }
+
+    /// <summary>Returns <see langword="true"/> when <paramref name="installDir"/> is inside Program Files.</summary>
+    public static bool IsUnderProgramFiles(string? installDir)
+    {
+        if (string.IsNullOrWhiteSpace(installDir))
+        {
+            return false;
+        }
+
+        string normalizedInstall;
+        try
+        {
+            normalizedInstall = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installDir.Trim()));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+
+        string?[] roots =
+        [
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetEnvironmentVariable("ProgramW6432"),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+        ];
+
+        foreach (string? root in roots)
+        {
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                continue;
+            }
+
+            string normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            if (string.Equals(normalizedInstall, normalizedRoot, StringComparison.OrdinalIgnoreCase)
+                || normalizedInstall.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Staging directory for downloaded update archives.</summary>
     public static string GetStagingDirectory(string installDir) => Path.Combine(installDir, ".staging");
 
@@ -40,16 +95,18 @@ public static class InstallLayout
         $@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PPNSystems.{brandSlug}";
 
     /// <summary>Start Menu shortcut path for the installed brand.</summary>
-    public static string GetStartMenuShortcutPath(string displayName)
+    public static string GetStartMenuShortcutPath(string displayName, bool allUsers = false)
     {
-        string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+        string programs = Environment.GetFolderPath(
+            allUsers ? Environment.SpecialFolder.CommonPrograms : Environment.SpecialFolder.Programs);
         return Path.Combine(programs, displayName, $"{displayName}.lnk");
     }
 
     /// <summary>Desktop shortcut path for the installed brand.</summary>
-    public static string GetDesktopShortcutPath(string displayName)
+    public static string GetDesktopShortcutPath(string displayName, bool allUsers = false)
     {
-        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        string desktop = Environment.GetFolderPath(
+            allUsers ? Environment.SpecialFolder.CommonDesktopDirectory : Environment.SpecialFolder.DesktopDirectory);
         return Path.Combine(desktop, $"{displayName}.lnk");
     }
 

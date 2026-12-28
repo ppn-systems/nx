@@ -138,6 +138,7 @@ public sealed class SetupInstallerEngine
         progress?.Report(new SetupProgressReport(SetupStrings.StoppingRunningApp, 0.80));
         RunningProcessCloser.StopProcessesInDirectory(plan.InstallDir);
 
+        bool machineScope = plan.MachineScope || InstallLayout.IsUnderProgramFiles(plan.InstallDir);
         await this.SwapArchiveIntoInstallDirectoryAsync(
             stagedZipPath,
             plan.InstallDir,
@@ -145,6 +146,7 @@ public sealed class SetupInstallerEngine
             plan.CreateStartMenuShortcut,
             plan.CreateDesktopShortcut,
             plan.RegisterWindowsStartup,
+            machineScope,
             verifyHealthyLaunch: false,
             launchAfter,
             progress,
@@ -161,7 +163,8 @@ public sealed class SetupInstallerEngine
         string appExePath = Path.Combine(installDir, ClientBrand.ExecutableFileName);
         if (File.Exists(appExePath))
         {
-            using Process? _ = LaunchApplication(appExePath);
+            (Process? launched, bool _) = LaunchApplication(appExePath);
+            launched?.Dispose();
         }
     }
 
@@ -218,6 +221,8 @@ public sealed class SetupInstallerEngine
 
         RunningProcessCloser.StopProcessesInDirectory(options.InstallDir);
         string version = string.IsNullOrWhiteSpace(options.TargetVersion) ? ClientBrand.BuildVersion : options.TargetVersion;
+        bool machineScope = (OperatingSystem.IsWindows() && WindowsSystemIntegration.HasMachineUninstallEntry(ClientBrand.Slug))
+            || InstallLayout.IsUnderProgramFiles(options.InstallDir);
 
         await this.SwapArchiveIntoInstallDirectoryAsync(
             options.StagedZipPath,
@@ -226,6 +231,7 @@ public sealed class SetupInstallerEngine
             createStartMenuShortcut: false,
             createDesktopShortcut: false,
             registerWindowsStartup: false,
+            machineScope,
             verifyHealthyLaunch: true,
             options.LaunchAfter,
             progress,
@@ -319,6 +325,7 @@ public sealed class SetupInstallerEngine
         bool createStartMenuShortcut,
         bool createDesktopShortcut,
         bool registerWindowsStartup,
+        bool machineScope,
         bool verifyHealthyLaunch,
         bool launchAfter,
         IProgress<SetupProgressReport>? progress,
@@ -354,7 +361,8 @@ public sealed class SetupInstallerEngine
                     installDir,
                     appExePath,
                     installedSetupExe,
-                    ClientBrand.DefaultServerHost);
+                    ClientBrand.DefaultServerHost,
+                    machineScope);
                 if (registerWindowsStartup)
                 {
                     WindowsSystemIntegration.SetStartupEntry(ClientBrand.StartupWindowsFile, appExePath);
@@ -372,20 +380,24 @@ public sealed class SetupInstallerEngine
                         installDir,
                         ClientBrand.ApplicationId,
                         createStartMenuShortcut,
-                        createDesktopShortcut);
+                        createDesktopShortcut,
+                        allUsers: machineScope);
                 }
             }
 
             if (launchAfter && File.Exists(appExePath))
             {
                 progress?.Report(new SetupProgressReport(SetupStrings.StartingApp, 0.96));
-                using Process? launched = LaunchApplication(appExePath);
-                if (verifyHealthyLaunch && launched is not null)
+                (Process? launched, bool delegatedToShell) = LaunchApplication(appExePath);
+                using (launched)
                 {
-                    await Task.Delay(HealthyStartupWindowMs, cancellationToken).ConfigureAwait(false);
-                    if (launched.HasExited && launched.ExitCode != 0)
+                    if (!delegatedToShell && verifyHealthyLaunch && launched is not null)
                     {
-                        throw new InvalidOperationException($"Updated application exited immediately with code {launched.ExitCode}.");
+                        await Task.Delay(HealthyStartupWindowMs, cancellationToken).ConfigureAwait(false);
+                        if (launched.HasExited && launched.ExitCode != 0)
+                        {
+                            throw new InvalidOperationException($"Updated application exited immediately with code {launched.ExitCode}.");
+                        }
                     }
                 }
             }
@@ -401,7 +413,8 @@ public sealed class SetupInstallerEngine
                 string fallbackExe = Path.Combine(installDir, ClientBrand.ExecutableFileName);
                 if (launchAfter && File.Exists(fallbackExe))
                 {
-                    using Process? _ = LaunchApplication(fallbackExe);
+                    (Process? fallbackProc, bool _) = LaunchApplication(fallbackExe);
+                    fallbackProc?.Dispose();
                 }
             }
 
@@ -691,14 +704,31 @@ public sealed class SetupInstallerEngine
         }
     }
 
-    private static Process? LaunchApplication(string exePath)
+    private static (Process? Process, bool DelegatedToShell) LaunchApplication(string exePath)
     {
-        return Process.Start(new ProcessStartInfo
+        if (OperatingSystem.IsWindows() && WindowsElevation.IsProcessElevated())
+        {
+            string explorerPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            if (File.Exists(explorerPath))
+            {
+                Process? shellProcess = Process.Start(new ProcessStartInfo
+                {
+                    FileName = explorerPath,
+                    Arguments = WindowsElevation.QuoteArgument(exePath),
+                    UseShellExecute = false,
+                });
+                shellProcess?.Dispose();
+                return (null, true);
+            }
+        }
+
+        Process? started = Process.Start(new ProcessStartInfo
         {
             FileName = exePath,
             WorkingDirectory = Path.GetDirectoryName(exePath) ?? string.Empty,
             UseShellExecute = true,
         });
+        return (started, false);
     }
 
     private static void TryDeleteDirectory(string path)

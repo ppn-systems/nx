@@ -52,7 +52,8 @@ public sealed record SetupInstallPlan(
     AvailableReleaseOption SelectedRelease,
     bool CreateDesktopShortcut,
     bool CreateStartMenuShortcut,
-    bool RegisterWindowsStartup)
+    bool RegisterWindowsStartup,
+    bool MachineScope = false)
 {
     /// <summary>Validates and normalizes a user-entered installation folder path.</summary>
     public static bool TryValidateInstallDirectory(

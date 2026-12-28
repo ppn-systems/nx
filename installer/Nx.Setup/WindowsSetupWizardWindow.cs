@@ -36,6 +36,8 @@ internal static partial class WindowsSetupWizardWindow
     private const int IdCheckDesktop = 1306;
     private const int IdCheckStartMenu = 1307;
     private const int IdCheckStartup = 1308;
+    private const int IdRadioScopeUser = 1310;
+    private const int IdRadioScopeMachine = 1311;
     private const int IdCheckLaunchNow = 1502;
 
     private const uint WsChild = 0x40000000;
@@ -80,6 +82,12 @@ internal static partial class WindowsSetupWizardWindow
     private const uint BmGetCheck = 0x00F0;
     private const uint BmSetCheck = 0x00F1;
     private const int BstChecked = 1;
+    private const uint EmSetSel = 0x00B1;
+    private const uint EmScrollCaret = 0x00B7;
+    private const uint EmSetLimitText = 0x00C5;
+    private const uint EmSetMargins = 0x00D3;
+    private const nint EcLeftAndRightMargins = 0x0003;
+    private const uint BcmSetShield = 0x160C;
     private const uint CbAddString = 0x0143;
     private const uint CbGetCurSel = 0x0147;
     private const uint CbSetCurSel = 0x014E;
@@ -110,6 +118,7 @@ internal static partial class WindowsSetupWizardWindow
 
     private const uint AccentFallbackColorRef = 0x00FF6800;
     private const uint SurfaceColorRef = 0x00FFFFFF;
+    private const uint ReaderSurfaceColorRef = 0x00FAFAFA;
     private const uint FooterColorRef = 0x00F6F6F6;
     private const uint DividerColorRef = 0x00E4E4E4;
     private const uint TrackColorRef = 0x00EAEAEA;
@@ -130,6 +139,7 @@ internal static partial class WindowsSetupWizardWindow
     private static nint s_hwnd;
     private static nint s_brandIcon;
     private static nint s_surfaceBrush;
+    private static nint s_readerBrush;
     private static nint s_titleFont;
     private static nint s_subtitleFont;
     private static nint s_bodyFont;
@@ -160,6 +170,9 @@ internal static partial class WindowsSetupWizardWindow
     private static nint s_lblVersion;
     private static nint s_comboVersion;
     private static nint s_btnRefresh;
+    private static nint s_lblInstallScope;
+    private static nint s_radioScopeUser;
+    private static nint s_radioScopeMachine;
     private static nint s_lblInstallDir;
     private static nint s_editInstallDir;
     private static nint s_btnBrowse;
@@ -184,16 +197,24 @@ internal static partial class WindowsSetupWizardWindow
 
             s_engine = engine;
             s_initialOptions = options;
-            s_currentStep = StepLanguage;
+            if (options.Language is { } forcedLanguage)
+            {
+                SetupStrings.CurrentLanguage = forcedLanguage;
+            }
+
+            s_currentStep = options.Mode == SetupMode.ResumePlan ? StepInstalling : StepLanguage;
             s_exitCode = 0;
-            s_isInstalling = false;
+            s_isInstalling = options.Mode == SetupMode.ResumePlan;
             s_catalog = [];
             s_catalogError = null;
             s_installError = null;
-            s_installProgress = 0d;
+            s_installProgress = options.Mode == SetupMode.ResumePlan ? 0.05 : 0d;
+            s_installStatus = options.Mode == SetupMode.ResumePlan ? SetupStrings.CheckingRelease : string.Empty;
+            s_installDetail = string.Empty;
             s_installedDir = options.InstallDir;
             s_brandAccentColorRef = Win32ColorParser.ParseColorRef(ClientBrand.ThemeColorHex, AccentFallbackColorRef);
             s_surfaceBrush = CreateSolidBrush(SurfaceColorRef);
+            s_readerBrush = CreateSolidBrush(ReaderSurfaceColorRef);
 
             s_hwnd = CreateWizardWindow();
             if (s_hwnd == 0)
@@ -205,7 +226,14 @@ internal static partial class WindowsSetupWizardWindow
             CreateWizardControls(s_hwnd);
             ApplyLocalizedTexts();
             UpdateStepVisibility();
-            BeginLoadCatalog();
+            if (options.Mode == SetupMode.ResumePlan)
+            {
+                BeginResumePlan(options);
+            }
+            else
+            {
+                BeginLoadCatalog();
+            }
 
             RunMessageLoop();
 
@@ -216,6 +244,12 @@ internal static partial class WindowsSetupWizardWindow
             {
                 _ = DeleteObject(s_surfaceBrush);
                 s_surfaceBrush = 0;
+            }
+
+            if (s_readerBrush != 0)
+            {
+                _ = DeleteObject(s_readerBrush);
+                s_readerBrush = 0;
             }
 
             return s_exitCode;
@@ -255,8 +289,8 @@ internal static partial class WindowsSetupWizardWindow
             _ = RegisterClassExW(&wc);
         }
 
-        int width = Scale(560, 96);
-        int height = Scale(440, 96);
+        int width = Scale(620, 96);
+        int height = Scale(480, 96);
         RECT workArea;
         int x = 100;
         int y = 100;
@@ -288,8 +322,8 @@ internal static partial class WindowsSetupWizardWindow
             uint actualDpi = GetDpiForWindow(hwnd);
             if (actualDpi > 0 && actualDpi != 96)
             {
-                int scaledW = Scale(560, actualDpi);
-                int scaledH = Scale(440, actualDpi);
+                int scaledW = Scale(620, actualDpi);
+                int scaledH = Scale(480, actualDpi);
                 int newX = workArea.right > workArea.left
                     ? workArea.left + Math.Max(0, (workArea.right - workArea.left - scaledW) / 2)
                     : x;
@@ -328,11 +362,21 @@ internal static partial class WindowsSetupWizardWindow
             WsChild | WsTabStop | WsVScroll | WsBorder | EsLeft | EsMultiline | EsAutoVScroll | EsReadOnly,
             0,
             1201);
+        _ = SendMessageW(s_editTerms, EmSetLimitText, 0x7FFFFFFE, 0);
         s_checkAcceptTerms = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | BsAutoCheckBox, 0, IdCheckAcceptTerms);
 
         s_lblVersion = CreateChild(hInst, hwnd, "STATIC", string.Empty, WsChild, 0, 1300);
         s_comboVersion = CreateChild(hInst, hwnd, "COMBOBOX", string.Empty, WsChild | WsTabStop | WsVScroll | CbsDropDownList, 0, IdComboVersion);
         s_btnRefresh = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | BsPushButton, 0, IdBtnRefresh);
+        s_lblInstallScope = CreateChild(hInst, hwnd, "STATIC", string.Empty, WsChild, 0, 1312);
+        s_radioScopeUser = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | WsGroup | BsAutoRadioButton, 0, IdRadioScopeUser);
+        s_radioScopeMachine = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | BsAutoRadioButton, 0, IdRadioScopeMachine);
+        bool defaultMachineScope = s_initialOptions is not null
+            && (s_initialOptions.MachineScope
+                || InstallLayout.IsUnderProgramFiles(s_initialOptions.InstallDir)
+                || (!s_initialOptions.InstallDirExplicit && WindowsElevation.IsProcessElevated()));
+        _ = SendMessageW(defaultMachineScope ? s_radioScopeMachine : s_radioScopeUser, BmSetCheck, BstChecked, 0);
+
         s_lblInstallDir = CreateChild(hInst, hwnd, "STATIC", string.Empty, WsChild, 0, 1305);
         s_editInstallDir = CreateChild(hInst, hwnd, "EDIT", s_initialOptions?.InstallDir ?? string.Empty, WsChild | WsTabStop | EsLeft | EsAutoHScroll, WsExClientEdge, IdEditInstallDir);
         s_btnBrowse = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | BsPushButton, 0, IdBtnBrowse);
@@ -340,8 +384,9 @@ internal static partial class WindowsSetupWizardWindow
         s_checkDesktop = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | BsAutoCheckBox, 0, IdCheckDesktop);
         s_checkStartMenu = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | BsAutoCheckBox, 0, IdCheckStartMenu);
         s_checkStartup = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | BsAutoCheckBox, 0, IdCheckStartup);
-        _ = SendMessageW(s_checkDesktop, BmSetCheck, BstChecked, 0);
-        _ = SendMessageW(s_checkStartMenu, BmSetCheck, BstChecked, 0);
+        _ = SendMessageW(s_checkDesktop, BmSetCheck, (s_initialOptions?.CreateDesktopShortcut ?? true) ? BstChecked : 0, 0);
+        _ = SendMessageW(s_checkStartMenu, BmSetCheck, (s_initialOptions?.CreateStartMenuShortcut ?? true) ? BstChecked : 0, 0);
+        _ = SendMessageW(s_checkStartup, BmSetCheck, (s_initialOptions?.RegisterWindowsStartup ?? false) ? BstChecked : 0, 0);
 
         s_lblFinishSummary = CreateChild(hInst, hwnd, "STATIC", string.Empty, WsChild, 0, 1501);
         s_checkLaunchNow = CreateChild(hInst, hwnd, "BUTTON", string.Empty, WsChild | WsTabStop | BsAutoCheckBox, 0, IdCheckLaunchNow);
@@ -366,9 +411,9 @@ internal static partial class WindowsSetupWizardWindow
         s_bodyFont = CreateFontW(-Scale(13, dpi), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
 
         ApplyFont(s_bodyFont, s_btnBack, s_btnNext, s_btnCancel, s_lblLanguagePrompt, s_radioVi, s_radioEn,
-            s_editTerms, s_checkAcceptTerms, s_lblVersion, s_comboVersion, s_btnRefresh, s_lblInstallDir,
-            s_editInstallDir, s_btnBrowse, s_lblDiskSpace, s_checkDesktop, s_checkStartMenu, s_checkStartup,
-            s_lblFinishSummary, s_checkLaunchNow);
+            s_editTerms, s_checkAcceptTerms, s_lblVersion, s_comboVersion, s_btnRefresh, s_lblInstallScope,
+            s_radioScopeUser, s_radioScopeMachine, s_lblInstallDir, s_editInstallDir, s_btnBrowse, s_lblDiskSpace,
+            s_checkDesktop, s_checkStartMenu, s_checkStartup, s_lblFinishSummary, s_checkLaunchNow);
 
         int pad = Scale(24, dpi);
         int cw = client.right - client.left;
@@ -388,22 +433,32 @@ internal static partial class WindowsSetupWizardWindow
         Move(s_radioVi, pad + Scale(4, dpi), y0 + Scale(32, dpi), contentW - Scale(8, dpi), Scale(24, dpi));
         Move(s_radioEn, pad + Scale(4, dpi), y0 + Scale(64, dpi), contentW - Scale(8, dpi), Scale(24, dpi));
 
-        Move(s_editTerms, pad, y0, contentW, Scale(210, dpi));
-        Move(s_checkAcceptTerms, pad, y0 + Scale(220, dpi), contentW, Scale(26, dpi));
+        int footerTop = ch - Scale(56, dpi);
+        int termsHeight = Math.Max(Scale(210, dpi), footerTop - y0 - Scale(46, dpi));
+        int editMargin = Scale(10, dpi);
+        nint packedMargins = (editMargin << 16) | (editMargin & 0xFFFF);
+        _ = SendMessageW(s_editTerms, EmSetMargins, EcLeftAndRightMargins, packedMargins);
+        Move(s_editTerms, pad, y0, contentW, termsHeight);
+        Move(s_checkAcceptTerms, pad, y0 + termsHeight + Scale(10, dpi), contentW, Scale(26, dpi));
 
         int smallBtnW = Scale(86, dpi);
-        Move(s_lblVersion, pad, y0, contentW, Scale(20, dpi));
-        Move(s_comboVersion, pad, y0 + Scale(24, dpi), contentW - smallBtnW - gap, Scale(200, dpi));
-        Move(s_btnRefresh, cw - pad - smallBtnW, y0 + Scale(24, dpi), smallBtnW, Scale(26, dpi));
+        int optY = Scale(82, dpi);
+        Move(s_lblVersion, pad, optY, contentW, Scale(18, dpi));
+        Move(s_comboVersion, pad, optY + Scale(21, dpi), contentW - smallBtnW - gap, Scale(200, dpi));
+        Move(s_btnRefresh, cw - pad - smallBtnW, optY + Scale(21, dpi), smallBtnW, Scale(26, dpi));
 
-        Move(s_lblInstallDir, pad, y0 + Scale(64, dpi), contentW, Scale(20, dpi));
-        Move(s_editInstallDir, pad, y0 + Scale(88, dpi), contentW - smallBtnW - gap, Scale(26, dpi));
-        Move(s_btnBrowse, cw - pad - smallBtnW, y0 + Scale(88, dpi), smallBtnW, Scale(26, dpi));
-        Move(s_lblDiskSpace, pad, y0 + Scale(120, dpi), contentW, Scale(20, dpi));
+        Move(s_lblInstallScope, pad, optY + Scale(56, dpi), contentW, Scale(18, dpi));
+        Move(s_radioScopeUser, pad + Scale(4, dpi), optY + Scale(77, dpi), contentW - Scale(8, dpi), Scale(22, dpi));
+        Move(s_radioScopeMachine, pad + Scale(4, dpi), optY + Scale(101, dpi), contentW - Scale(8, dpi), Scale(22, dpi));
 
-        Move(s_checkDesktop, pad, y0 + Scale(154, dpi), contentW, Scale(24, dpi));
-        Move(s_checkStartMenu, pad, y0 + Scale(182, dpi), contentW, Scale(24, dpi));
-        Move(s_checkStartup, pad, y0 + Scale(210, dpi), contentW, Scale(24, dpi));
+        Move(s_lblInstallDir, pad, optY + Scale(132, dpi), contentW, Scale(18, dpi));
+        Move(s_editInstallDir, pad, optY + Scale(153, dpi), contentW - smallBtnW - gap, Scale(26, dpi));
+        Move(s_btnBrowse, cw - pad - smallBtnW, optY + Scale(153, dpi), smallBtnW, Scale(26, dpi));
+        Move(s_lblDiskSpace, pad, optY + Scale(183, dpi), contentW, Scale(18, dpi));
+
+        Move(s_checkDesktop, pad, optY + Scale(208, dpi), contentW, Scale(22, dpi));
+        Move(s_checkStartMenu, pad, optY + Scale(232, dpi), contentW, Scale(22, dpi));
+        Move(s_checkStartup, pad, optY + Scale(256, dpi), contentW, Scale(22, dpi));
 
         Move(s_lblFinishSummary, pad, y0 + Scale(8, dpi), contentW, Scale(56, dpi));
         Move(s_checkLaunchNow, pad, y0 + Scale(76, dpi), contentW, Scale(26, dpi));
@@ -419,11 +474,22 @@ internal static partial class WindowsSetupWizardWindow
         _ = SetWindowTextW(s_radioVi, SetupStrings.LanguageVietnameseOption);
         _ = SetWindowTextW(s_radioEn, SetupStrings.LanguageEnglishOption);
 
-        _ = SetWindowTextW(s_editTerms, SetupStrings.GetTermsAndPrivacyText(ClientBrand.DisplayName, ClientBrand.StorageCompany, SetupStrings.CurrentLanguage));
+        _ = SetWindowTextW(
+            s_editTerms,
+            SetupStrings.GetTermsAndPrivacyText(
+                ClientBrand.DisplayName,
+                ClientBrand.StorageCompany,
+                SetupStrings.CurrentLanguage,
+                ClientBrand.StorageProduct));
+        _ = SendMessageW(s_editTerms, EmSetSel, 0, 0);
+        _ = SendMessageW(s_editTerms, EmScrollCaret, 0, 0);
         _ = SetWindowTextW(s_checkAcceptTerms, SetupStrings.AcceptTermsCheckbox);
 
         _ = SetWindowTextW(s_lblVersion, SetupStrings.VersionLabel);
         _ = SetWindowTextW(s_btnRefresh, SetupStrings.RefreshButton);
+        _ = SetWindowTextW(s_lblInstallScope, SetupStrings.InstallScopeLabel);
+        _ = SetWindowTextW(s_radioScopeUser, SetupStrings.InstallScopeCurrentUser);
+        _ = SetWindowTextW(s_radioScopeMachine, SetupStrings.InstallScopeAllUsers);
         _ = SetWindowTextW(s_lblInstallDir, SetupStrings.InstallDirLabel);
         _ = SetWindowTextW(s_btnBrowse, SetupStrings.BrowseButton);
         _ = SetWindowTextW(s_checkDesktop, SetupStrings.DesktopShortcutCheckbox);
@@ -446,8 +512,14 @@ internal static partial class WindowsSetupWizardWindow
 
         SetVisible(s1, s_lblLanguagePrompt, s_radioVi, s_radioEn);
         SetVisible(s2, s_editTerms, s_checkAcceptTerms);
-        SetVisible(s3, s_lblVersion, s_comboVersion, s_btnRefresh, s_lblInstallDir, s_editInstallDir, s_btnBrowse, s_lblDiskSpace, s_checkDesktop, s_checkStartMenu, s_checkStartup);
+        SetVisible(s3, s_lblVersion, s_comboVersion, s_btnRefresh, s_lblInstallScope, s_radioScopeUser, s_radioScopeMachine, s_lblInstallDir, s_editInstallDir, s_btnBrowse, s_lblDiskSpace, s_checkDesktop, s_checkStartMenu, s_checkStartup);
         SetVisible(s5, s_lblFinishSummary, s_checkLaunchNow);
+
+        if (s2)
+        {
+            _ = SendMessageW(s_editTerms, EmSetSel, 0, 0);
+            _ = SendMessageW(s_editTerms, EmScrollCaret, 0, 0);
+        }
 
         if (s5)
         {
@@ -484,6 +556,22 @@ internal static partial class WindowsSetupWizardWindow
         _ = EnableWindow(s_btnNext, nextEnabled ? 1 : 0);
         _ = EnableWindow(s_btnBack, s_currentStep is StepTerms or StepOptions ? 1 : 0);
         _ = EnableWindow(s_btnRefresh, s_isLoadingCatalog ? 0 : 1);
+        bool showShield = s_currentStep == StepOptions && NeedsElevationForCurrentSelection();
+        _ = SendMessageW(s_btnNext, BcmSetShield, 0, showShield ? 1 : 0);
+    }
+
+    private static bool IsMachineScopeSelected() =>
+        SendMessageW(s_radioScopeMachine, BmGetCheck, 0, 0) == BstChecked;
+
+    private static bool NeedsElevationForCurrentSelection()
+    {
+        if (WindowsElevation.IsProcessElevated())
+        {
+            return false;
+        }
+
+        string dir = ReadWindowText(s_editInstallDir);
+        return IsMachineScopeSelected() || WindowsElevation.RequiresElevation(dir);
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Catalog load failures are reported cleanly in the wizard UI.")]
@@ -630,16 +718,130 @@ internal static partial class WindowsSetupWizardWindow
         }
 
         AvailableReleaseOption selected = items[idx];
+        bool machineScope = IsMachineScopeSelected() || InstallLayout.IsUnderProgramFiles(validDir);
         SetupInstallPlan plan = new(
             validDir,
             selected,
             CreateDesktopShortcut: SendMessageW(s_checkDesktop, BmGetCheck, 0, 0) == BstChecked,
             CreateStartMenuShortcut: SendMessageW(s_checkStartMenu, BmGetCheck, 0, 0) == BstChecked,
-            RegisterWindowsStartup: SendMessageW(s_checkStartup, BmGetCheck, 0, 0) == BstChecked);
+            RegisterWindowsStartup: SendMessageW(s_checkStartup, BmGetCheck, 0, 0) == BstChecked,
+            MachineScope: machineScope);
+
+        if (!WindowsElevation.IsProcessElevated() && (machineScope || WindowsElevation.RequiresElevation(validDir)))
+        {
+            string resumeArgs = WindowsElevation.BuildResumePlanArguments(plan, SetupStrings.CurrentLanguage);
+            if (WindowsElevation.TryStartElevated(resumeArgs, out bool cancelledByUser))
+            {
+                s_exitCode = 0;
+                _ = DestroyWindow(s_hwnd);
+                return;
+            }
+
+            if (!cancelledByUser)
+            {
+                _ = MessageBoxW(
+                    s_hwnd,
+                    SetupStrings.CurrentLanguage == SetupLanguage.Vietnamese
+                        ? "Không thể khởi chạy trình cài đặt với quyền Quản trị viên."
+                        : "Unable to launch the installer with Administrator privileges.",
+                    $"{ClientBrand.DisplayName} Setup",
+                    MbIconWarning);
+            }
+
+            return;
+        }
+
+        BeginExecutePlan(plan);
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Elevated resume failures return the user cleanly to Step 3.")]
+    private static void BeginResumePlan(SetupCommandOptions options)
+    {
+        if (s_engine is null)
+        {
+            return;
+        }
+
+        s_installCts?.Dispose();
+        s_installCts = new CancellationTokenSource();
+        CancellationToken ct = s_installCts.Token;
+        SetupInstallerEngine engine = s_engine;
+
+        Progress<SetupProgressReport> progress = CreateInstallProgressReporter();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                IReadOnlyList<AvailableReleaseOption> available = await engine
+                    .ListAvailableReleasesAsync(ct)
+                    .ConfigureAwait(false);
+                lock (s_stateLock)
+                {
+                    s_catalog = available;
+                    s_catalogError = null;
+                }
+
+                AvailableReleaseOption selected = available[0];
+                if (!string.IsNullOrWhiteSpace(options.TargetVersion))
+                {
+                    string target = options.TargetVersion.Trim().TrimStart('v', 'V');
+                    foreach (AvailableReleaseOption candidate in available)
+                    {
+                        if (string.Equals(candidate.Version, target, StringComparison.OrdinalIgnoreCase))
+                        {
+                            selected = candidate;
+                            break;
+                        }
+                    }
+                }
+
+                SetupInstallPlan plan = new(
+                    options.InstallDir,
+                    selected,
+                    options.CreateDesktopShortcut,
+                    options.CreateStartMenuShortcut,
+                    options.RegisterWindowsStartup,
+                    options.MachineScope || InstallLayout.IsUnderProgramFiles(options.InstallDir));
+                s_installedDir = plan.InstallDir;
+                s_installedVersion = selected.Version;
+
+                _ = await engine.ExecuteInstallPlanAsync(plan, launchAfter: false, progress, ct).ConfigureAwait(false);
+                if (s_hwnd != 0)
+                {
+                    _ = PostMessageW(s_hwnd, WmAppInstallFinished, 0, 0);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                s_exitCode = 1;
+            }
+            catch (Exception ex)
+            {
+                lock (s_stateLock)
+                {
+                    s_installError = SetupStrings.FormatError(ex, ClientBrand.DisplayName);
+                }
+
+                if (s_hwnd != 0)
+                {
+                    _ = PostMessageW(s_hwnd, WmAppInstallFailed, 0, 0);
+                }
+            }
+        }, CancellationToken.None);
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Installation errors return the user cleanly to Step 3.")]
+    private static void BeginExecutePlan(SetupInstallPlan plan)
+    {
+        if (s_engine is null)
+        {
+            return;
+        }
 
         s_isInstalling = true;
-        s_installedDir = validDir;
-        s_installedVersion = selected.Version;
+        s_installedDir = plan.InstallDir;
+        s_installedVersion = plan.SelectedRelease.Version;
         s_installError = null;
         s_installProgress = 0.05;
         s_installStatus = SetupStrings.Preparing;
@@ -651,21 +853,7 @@ internal static partial class WindowsSetupWizardWindow
         s_installCts = new CancellationTokenSource();
         CancellationToken ct = s_installCts.Token;
         SetupInstallerEngine engine = s_engine;
-
-        Progress<SetupProgressReport> progress = new(static report =>
-        {
-            lock (s_stateLock)
-            {
-                s_installStatus = report.StatusText;
-                s_installDetail = report.DetailText;
-                s_installProgress = Math.Clamp(report.Progress, 0d, 1d);
-            }
-
-            if (s_hwnd != 0)
-            {
-                _ = PostMessageW(s_hwnd, WmAppProgress, 0, 0);
-            }
-        });
+        Progress<SetupProgressReport> progress = CreateInstallProgressReporter();
 
         _ = Task.Run(async () =>
         {
@@ -696,6 +884,22 @@ internal static partial class WindowsSetupWizardWindow
         }, CancellationToken.None);
     }
 
+    private static Progress<SetupProgressReport> CreateInstallProgressReporter() =>
+        new(static report =>
+        {
+            lock (s_stateLock)
+            {
+                s_installStatus = report.StatusText;
+                s_installDetail = report.DetailText;
+                s_installProgress = Math.Clamp(report.Progress, 0d, 1d);
+            }
+
+            if (s_hwnd != 0)
+            {
+                _ = PostMessageW(s_hwnd, WmAppProgress, 0, 0);
+            }
+        });
+
     private static void RunMessageLoop()
     {
         unsafe
@@ -723,6 +927,13 @@ internal static partial class WindowsSetupWizardWindow
             case WmCtlColorStatic:
             case WmCtlColorBtn:
             case WmCtlColorEdit:
+                if (lParam == s_editTerms && s_readerBrush != 0)
+                {
+                    _ = SetBkColor(wParam, ReaderSurfaceColorRef);
+                    _ = SetTextColor(wParam, TextColorRef);
+                    return s_readerBrush;
+                }
+
                 _ = SetBkColor(wParam, SurfaceColorRef);
                 _ = SetTextColor(wParam, TextColorRef);
                 return s_surfaceBrush;
@@ -847,6 +1058,19 @@ internal static partial class WindowsSetupWizardWindow
 
             case IdEditInstallDir when notify == EnChange:
                 UpdateDiskSpaceLabel();
+                UpdateStepButtons();
+                break;
+
+            case IdRadioScopeUser:
+                _ = SetWindowTextW(s_editInstallDir, InstallLayout.GetDefaultInstallDirectory(ClientBrand.AssemblyName));
+                UpdateDiskSpaceLabel();
+                UpdateStepButtons();
+                break;
+
+            case IdRadioScopeMachine:
+                _ = SetWindowTextW(s_editInstallDir, InstallLayout.GetMachineInstallDirectory(ClientBrand.AssemblyName));
+                UpdateDiskSpaceLabel();
+                UpdateStepButtons();
                 break;
 
             case IdBtnRefresh:
@@ -859,7 +1083,11 @@ internal static partial class WindowsSetupWizardWindow
                 if (!string.IsNullOrWhiteSpace(chosen))
                 {
                     _ = SetWindowTextW(s_editInstallDir, chosen);
+                    bool underProgramFiles = InstallLayout.IsUnderProgramFiles(chosen);
+                    _ = SendMessageW(s_radioScopeMachine, BmSetCheck, underProgramFiles ? BstChecked : 0, 0);
+                    _ = SendMessageW(s_radioScopeUser, BmSetCheck, underProgramFiles ? 0 : BstChecked, 0);
                     UpdateDiskSpaceLabel();
+                    UpdateStepButtons();
                 }
                 break;
 

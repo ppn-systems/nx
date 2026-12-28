@@ -1,0 +1,270 @@
+================================================================================
+ĐIỀU KHOẢN CẤP PHÉP, SỬ DỤNG PHẦN MỀM & CHÍNH SÁCH BẢO VỆ DỮ LIỆU CÁ NHÂN
+================================================================================
+
+Sản phẩm phần mềm   : {{PRODUCT_NAME}}
+Đơn vị phát hành    : {{PUBLISHER_NAME}}
+Đơn vị cấp phép gốc : PPN Systems
+Khung pháp lý       : Business Source License 1.1 | Luật Bảo vệ dữ liệu cá nhân
+                      số 91/2025/QH15 | Nghị định số 356/2025/NĐ-CP
+
+Bằng việc đánh dấu xác nhận đồng ý và tiếp tục cài đặt hoặc sử dụng {{PRODUCT_NAME}},
+bạn xác nhận rằng bạn là thành viên được ủy quyền của Tổ chức sử dụng hệ thống và
+đã đọc, hiểu, đồng ý tuân thủ toàn bộ Điều khoản sử dụng (Phần I) cùng Chính sách
+bảo vệ dữ liệu cá nhân & quyền riêng tư (Phần II) dưới đây.
+
+--------------------------------------------------------------------------------
+PHẦN I — ĐIỀU KHOẢN CẤP PHÉP VÀ SỬ DỤNG PHẦN MỀM (TERMS OF USE)
+--------------------------------------------------------------------------------
+
+ĐIỀU 1. PHẠM VI ÁP DỤNG VÀ ĐỊNH NGHĨA
+1.1. "Phần mềm" hoặc "Dịch vụ" bao gồm ứng dụng máy tính để bàn {{PRODUCT_NAME}},
+     ứng dụng di động, trình cài đặt, dịch vụ máy chủ thời gian thực, cổng quản
+     trị và các trình kết nối kênh liên quan do {{PUBLISHER_NAME}} và PPN Systems
+     cung cấp.
+1.2. "Tổ chức" (Organization) là doanh nghiệp, trường học, cơ quan hoặc đơn vị
+     triển khai và quản lý không gian làm việc riêng biệt trên {{PRODUCT_NAME}}.
+1.3. "Thành viên / Nhân sự" là cá nhân (nhân viên, giáo viên, cộng tác viên,
+     quản trị viên) được Tổ chức tạo tài khoản để truy cập và sử dụng Phần mềm.
+1.4. "Khách hàng" là cá nhân liên hệ với Tổ chức thông qua các kênh kết nối
+     như Facebook Page Messenger hoặc Zalo cá nhân để nhận hỗ trợ.
+1.5. "Nền tảng bên thứ ba" là Meta Platforms (Facebook / Messenger) và Zalo
+     cùng các đơn vị vận hành tương ứng.
+1.6. "Đơn vị vận hành" là nhà cung cấp dịch vụ lưu trữ tập trung (SaaS) hoặc
+     chính Tổ chức trong trường hợp Tổ chức tự triển khai trên hạ tầng riêng
+     (self-hosted).
+1.7. Phần mềm là hệ thống liên lạc nội bộ và hộp thư chăm sóc khách hàng dành
+     riêng cho Tổ chức; đây không phải mạng xã hội công cộng hay sản phẩm tiêu
+     dùng đại chúng.
+
+ĐIỀU 2. GIẤY PHÉP PHẦN MỀM VÀ QUYỀN SỞ HỮU TRÍ TUỆ (BSL 1.1)
+2.1. Mã nguồn và bản phân phối gốc của nền tảng thuộc bản quyền (c) 2026 PPN
+     Systems và được cấp phép theo Business Source License 1.1 (BSL 1.1), với
+     ngày chuyển đổi (Change Date) 2030-12-21 sang Apache License, Version 2.0.
+2.2. Theo điều khoản cấp phép bổ sung của BSL 1.1, việc sử dụng phi thương mại
+     (phát triển, kiểm thử, đánh giá, thử nghiệm nội bộ) được phép theo giấy
+     phép; mọi hoạt động vận hành thực tế (production) hoặc cung cấp dịch vụ
+     lưu trữ/SaaS thương mại cho bên thứ ba bắt buộc phải có giấy phép thương
+     mại hợp lệ từ PPN Systems ({{LICENSE_CONTACT_EMAIL}}) hoặc đối tác được
+     ủy quyền {{PUBLISHER_NAME}}.
+2.3. Thành viên hợp lệ của Tổ chức được cấp quyền không độc quyền, không thể
+     chuyển nhượng và có thể thu hồi để cài đặt và sử dụng Phần mềm phục vụ
+     công việc nội bộ và chăm sóc khách hàng của Tổ chức đó.
+2.4. Tên thương mại, nhãn hiệu và biểu trưng thuộc quyền sở hữu của chủ sở hữu
+     tương ứng. Nghiêm cấm sao chép, phân phối lại trái phép, dịch ngược mã
+     nhị phân hoặc tìm cách vô hiệu hóa cơ chế phân tách Tổ chức và bảo mật.
+
+ĐIỀU 3. TÀI KHOẢN THÀNH VIÊN, XÁC THỰC VÀ GHIM KHÓA MÁY CHỦ
+3.1. Hệ thống không cho phép tự đăng ký tài khoản. Mọi tài khoản Thành viên
+     đều do Quản trị viên Tổ chức khởi tạo trước với mật khẩu tạm thời; Thành
+     viên bắt buộc phải đổi mật khẩu ngay ở lần đăng nhập đầu tiên trước khi
+     được tham gia phòng trò chuyện hoặc nhận dữ liệu thời gian thực.
+3.2. Khi kết nối lần đầu tới một máy chủ mới, ứng dụng áp dụng cơ chế xác thực
+     khóa máy chủ Trust-On-First-Use (TOFU) dựa trên khóa công khai X25519.
+     Người dùng có trách nhiệm kiểm tra và đối chiếu dấu vân tay khóa máy chủ
+     với Quản trị viên Tổ chức trước khi xác nhận ghim khóa (pinning). Nếu khóa
+     máy chủ thay đổi bất thường sau khi đã ghim, hệ thống sẽ từ chối kết nối
+     để phòng chống tấn công xen giữa (Man-in-the-Middle).
+3.3. Thành viên phải tự bảo mật thông tin đăng nhập, không chia sẻ phiên đăng
+     nhập đang hoạt động và phải thu hồi ngay phiên thiết bị khi bị mất hoặc
+     nghi ngờ lộ lọt.
+
+ĐIỀU 4. QUY TẮC SỬ DỤNG HỢP LỆ VÀ HÀNH VI NGHIÊM CẤM
+4.1. Tổ chức và Thành viên cam kết chỉ sử dụng {{PRODUCT_NAME}} cho mục đích
+     hợp pháp và có đầy đủ cơ sở pháp lý, thông báo hoặc sự đồng ý cần thiết
+     đối với dữ liệu cá nhân được nhập hoặc trao đổi trên hệ thống.
+4.2. Nghiêm cấm tuyệt đối các hành vi sau:
+     a) Gửi tin nhắn hàng loạt, phát tán quảng cáo, tiếp thị không mong muốn
+        (spam/broadcast) hoặc tự động trả lời bằng bot trên kênh cá nhân;
+        mọi hội thoại Zalo phải do nhân sự thực hiện trực tiếp;
+     b) Quét, thu thập danh bạ hoặc tra cứu số điện thoại hàng loạt tự động
+        (tính năng tìm theo số điện thoại và gửi lời mời kết bạn trên Zalo chỉ
+        được thực hiện thủ công bởi nhân sự với giới hạn tần suất nghiêm ngặt);
+     c) Phát tán mã độc, tấn công từ chối dịch vụ, hoặc cố tình truy cập vượt
+        phạm vi Tổ chức của mình.
+
+ĐIỀU 5. NỀN TẢNG BÊN THỨ BA VÀ CẢNH BÁO RỦI RO KÊNH ZALO CÁ NHÂN
+5.1. Khi được Quản trị viên Tổ chức kích hoạt, {{PRODUCT_NAME}} kết nối tới
+     Facebook Page Messenger (chỉ xử lý tin nhắn; không xử lý bình luận
+     Facebook, Instagram hay Zalo OA) và tài khoản Zalo cá nhân.
+5.2. Việc trao đổi qua Meta và Zalo chịu sự điều chỉnh của điều khoản và chính
+     sách riêng của các Nền tảng bên thứ ba đó; Meta và Zalo không bảo trợ hay
+     xác nhận cho Phần mềm.
+5.3. CẢNH BÁO RỦI RO ZALO CÁ NHÂN: Tích hợp tài khoản Zalo cá nhân không phải
+     sản phẩm chính thức của Zalo và có thể trái với điều khoản dịch vụ của
+     Zalo, dẫn đến nguy cơ tài khoản Zalo bị hạn chế tính năng hoặc khóa vĩnh
+     viễn. Việc kết nối và sử dụng tính năng này hoàn toàn do Tổ chức tự chịu
+     rủi ro và chỉ được kích hoạt sau khi Quản trị viên Tổ chức xác nhận đồng ý
+     chịu trách nhiệm trên cổng quản trị.
+
+ĐIỀU 6. CÀI ĐẶT, CẬP NHẬT TỰ ĐỘNG VÀ DỮ LIỆU CỤC BỘ
+6.1. Trình cài đặt hỗ trợ cài đặt theo tài khoản hiện tại tại:
+     {{INSTALL_BIN_PATH}}
+     hoặc cho toàn bộ người dùng trên máy (với quyền Quản trị viên) tại:
+     {{MACHINE_INSTALL_BIN_PATH}}
+     và tách biệt hoàn toàn với thư mục dữ liệu cục bộ đã mã hóa tại:
+     {{LOCAL_DATA_PATH}}
+6.2. Các bản cập nhật chính thức được xác minh bằng mã băm SHA-256 (và chữ ký
+     số ECDSA P-256 nếu được cấu hình), giải nén an toàn và hoán đổi nguyên tử
+     (atomic swap) để tránh hỏng ứng dụng nếu mất điện hoặc ngắt kết nối.
+6.3. Khi cập nhật hoặc gỡ cài đặt {{PRODUCT_NAME}}, chỉ tệp chương trình, lối
+     tắt và mục đăng ký hệ thống bị gỡ bỏ; toàn bộ dữ liệu trò chuyện đã mã hóa
+     tại {{LOCAL_DATA_PATH}} được giữ nguyên an toàn trừ khi bạn tự xóa thủ công.
+
+ĐIỀU 7. MIỄN TRỪ BẢO ĐẢM VÀ GIỚI HẠN TRÁCH NHIỆM
+7.1. Trong phạm vi tối đa pháp luật cho phép, Phần mềm được cung cấp theo nguyên
+     trạng ("AS IS") và như hiện có ("AS AVAILABLE"), không kèm bảo đảm ngầm
+     định về khả năng thương mại hay phù hợp cho một mục đích cụ thể.
+7.2. {{PUBLISHER_NAME}} và PPN Systems không chịu trách nhiệm đối với thiệt hại
+     gián tiếp, ngẫu nhiên, hệ quả, mất lợi nhuận/dữ liệu, hoặc việc Nền tảng
+     bên thứ ba thay đổi API, gián đoạn hay khóa tài khoản kênh kết nối.
+7.3. Tổng trách nhiệm bồi thường (nếu có) được giới hạn theo hợp đồng thương
+     mại giữa Tổ chức và Đơn vị vận hành, hoặc tối đa bằng tổng phí dịch vụ đã
+     thanh toán trong 12 tháng liền kề nếu không có thỏa thuận khác, nhưng
+     không loại trừ các quyền luật định bắt buộc của chủ thể dữ liệu.
+
+ĐIỀU 8. LUẬT ĐIỀU CHỈNH
+Điều khoản này được điều chỉnh bởi pháp luật nước Cộng hòa Xã hội Chủ nghĩa
+Việt Nam. Mọi tranh chấp phát sinh thuộc thẩm quyền giải quyết của Tòa án có
+thẩm quyền tại Việt Nam, không ảnh hưởng tới các quyền bắt buộc theo luật định.
+
+--------------------------------------------------------------------------------
+PHẦN II — CHÍNH SÁCH BẢO VỆ DỮ LIỆU CÁ NHÂN & QUYỀN RIÊNG TƯ
+(Tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 & Nghị định 356/2025/NĐ-CP)
+--------------------------------------------------------------------------------
+
+MỤC 1. VAI TRÒ KIỂM SOÁT VÀ XỬ LÝ DỮ LIỆU CÁ NHÂN
+1.1. Tổ chức sử dụng hệ thống là "Bên Kiểm soát dữ liệu cá nhân" đối với toàn
+     bộ dữ liệu Thành viên và dữ liệu Khách hàng phát sinh trong không gian làm
+     việc của mình. Tổ chức quyết định mục đích, phạm vi, thời hạn lưu trữ và
+     phân quyền truy cập dữ liệu.
+1.2. Trong mô hình lưu trữ tập trung (SaaS), Đơn vị vận hành đóng vai trò là
+     "Bên Xử lý dữ liệu cá nhân" theo chỉ dẫn của Tổ chức (và chỉ là bên kiểm
+     soát đối với nhật ký kỹ thuật vận hành, thông tin hợp đồng/thanh toán của
+     Tổ chức và nghĩa vụ tuân thủ pháp luật). Trong mô hình tự lưu trữ
+     (self-hosted), Tổ chức đồng thời là Bên Kiểm soát và Đơn vị vận hành.
+
+MỤC 2. CÁC NHÓM DỮ LIỆU CÁ NHÂN ĐƯỢC XỬ LÝ
+2.1. Dữ liệu tài khoản Thành viên: Họ tên, email công việc, vai trò và quyền
+     hạn, đơn vị trực thuộc, ảnh đại diện/ảnh bìa, ngôn ngữ, thiết lập thông
+     báo và mật khẩu (chỉ lưu dưới dạng hàm băm PBKDF2-HMAC-SHA512 có muối).
+2.2. Dữ liệu trao đổi nội bộ: Tin nhắn 1-1 và kênh công khai/riêng tư, trả lời
+     trích dẫn, biểu cảm, lịch sử chỉnh sửa/thu hồi, trạng thái đã đọc/đang gõ,
+     nhắc tên (@user/@all), tin nhắn ghim, bản nháp, ghi chú/nhắc lịch bảng
+     phòng, thông báo của Tổ chức, bình chọn (kể cả bình chọn ẩn danh trên
+     giao diện) cùng tệp đính kèm và siêu dữ liệu mô tả tệp.
+2.3. Dữ liệu Khách hàng đa kênh:
+     - Facebook Page Messenger: mã định danh theo Trang, tên hiển thị, ảnh đại
+       diện, nội dung tin nhắn và tệp đính kèm (chỉ tin nhắn).
+     - Zalo cá nhân: mã định danh Zalo, tên hiển thị, ảnh đại diện, tin nhắn
+       và tệp đính kèm trong hội thoại 1-1 hoặc nhóm mà tài khoản đã tham gia
+       (gồm tên nhóm và định danh/tên người gửi), cũng như số điện thoại do
+       Khách hàng cung cấp hoặc nhân sự tra cứu thủ công (được che bớt theo mặc
+       định tại giao diện danh sách).
+2.4. Thông tin xác thực kênh kết nối (Facebook Page token, phiên Zalo): được mã
+     hóa khi lưu trữ và không bao giờ gửi xuống ứng dụng khách sau khi đã lưu.
+2.5. Dữ liệu thiết bị, phiên đăng nhập, nhật ký kiểm toán và chỉ số phục vụ:
+     Tên thiết bị, mã phiên đăng nhập xoay vòng đã băm, mã thông báo đẩy của
+     Google (FCM), Apple (APNs) hoặc Microsoft (WNS), nhật ký kiểm toán bảo mật
+     chỉ chứa mã định danh nội bộ (không chứa nội dung tin nhắn hay số điện
+     thoại), và bộ đếm thời gian phản hồi/lượt trả lời phục vụ thống kê chăm
+     sóc khách hàng trong nội bộ Tổ chức.
+2.6. Nội dung nhập tự do: Hệ thống không tự phân loại nội dung văn bản do người
+     dùng nhập (có thể chứa dữ liệu nhạy cảm), do đó toàn bộ nền tảng áp dụng
+     mức bảo vệ dành cho dữ liệu cá nhân nhạy cảm.
+
+MỤC 3. MỤC ĐÍCH XỬ LÝ VÀ CAM KẾT KHÔNG BÁN DỮ LIỆU
+3.1. Dữ liệu cá nhân chỉ được xử lý để: cung cấp trò chuyện nội bộ và hộp thư
+     khách hàng; xác thực, phân quyền và cô lập dữ liệu giữa các Tổ chức; gửi
+     tín hiệu đánh thức thông báo đẩy; phòng chống gian lận/sự cố an ninh; và
+     thực hiện nghĩa vụ pháp lý, kiểm toán, giữ pháp lý theo yêu cầu hợp lệ.
+3.2. CAM KẾT TUYỆT ĐỐI: Chúng tôi KHÔNG bán dữ liệu cá nhân, KHÔNG sử dụng dữ
+     liệu cho mục đích quảng cáo hoặc lập hồ sơ quảng cáo, KHÔNG chia sẻ cho
+     bên môi giới dữ liệu, và KHÔNG sử dụng nội dung tin nhắn hay tệp đính kèm
+     để huấn luyện mô hình trí tuệ nhân tạo (AI/ML).
+
+MỤC 4. BIỆN PHÁP BẢO MẬT KỸ THUẬT VÀ CHẾ ĐỘ GIÁM SÁT TUÂN THỦ
+4.1. Mã hóa trên đường truyền: Toàn bộ lưu lượng ứng dụng sử dụng kênh mã hóa
+     X25519 + ChaCha20-Poly1305 kết hợp TLS / wss://.
+4.2. Mã hóa dữ liệu trên thiết bị: Kho dữ liệu cục bộ trên máy chỉ được mở khóa
+     bằng khóa chia sẻ do máy chủ cấp cho phiên đăng nhập hợp lệ đang hoạt động,
+     và TỰ ĐỘNG ĐÓNG / KHÓA sau 15 phút mất kết nối với máy chủ.
+4.3. Bảo mật thông báo đẩy và nhật ký: Gói tin thông báo đẩy (FCM, APNs, WNS),
+     nhật ký kỹ thuật và nhật ký kiểm toán KHÔNG BAO GIỜ chứa nội dung tin
+     nhắn, tên tệp, họ tên hay số điện thoại.
+4.4. Lưu trữ tệp riêng tư: Tệp đính kèm lưu trong kho đối tượng S3 riêng tư với
+     khóa đối tượng ngẫu nhiên do máy chủ sinh và chỉ tải qua liên kết ký sẵn
+     ngắn hạn sau khi kiểm tra quyền truy cập phòng/hội thoại.
+4.5. Minh bạch về mã hóa đầu cuối (No E2EE): Phần mềm KHÔNG áp dụng mã hóa
+     đầu cuối chỉ giữ khóa ở phía thiết bị (client-only E2EE) nhằm phục vụ
+     tìm kiếm, đồng bộ đa thiết bị và định tuyến chăm sóc khách hàng. Nhân sự
+     vận hành SaaS không được phép truy cập nội dung của Tổ chức trừ trường
+     hợp hỗ trợ kỹ thuật khẩn cấp có phê duyệt và ghi nhật ký kiểm toán của Tổ
+     chức hoặc theo yêu cầu pháp luật bắt buộc. Trong nội bộ Tổ chức, quản trị
+     viên không mặc nhiên đọc được phòng riêng tư; quyền đọc giám sát tuân thủ
+     bắt buộc phải được cấp tường minh (compliance.oversee.read), chỉ áp dụng
+     cho kênh nội bộ (không bao giờ áp dụng cho tin nhắn trực tiếp 1-1) và tự
+     động ghi nhật ký kiểm toán không thể sửa xóa trong cùng giao dịch đọc.
+
+MỤC 5. CÔ LẬP TỔ CHỨC, BÊN TIẾP NHẬN VÀ CHUYỂN DỮ LIỆU XUYÊN BIÊN GIỚI
+5.1. Dữ liệu được phân tách nghiêm ngặt theo mã Tổ chức (organization_id) từ
+     tầng ứng dụng đến tầng cơ sở dữ liệu (fail-closed); hệ thống không hỗ trợ
+     nhắn tin hoặc kết bạn xuyên Tổ chức.
+5.2. Dữ liệu chỉ được chia sẻ ở mức tối thiểu cần thiết với: Tổ chức chủ quản;
+     nhà cung cấp hạ tầng máy chủ, cơ sở dữ liệu, lưu trữ đối tượng và sao lưu
+     mã hóa; nhà cung cấp dịch vụ đẩy (chỉ mã thiết bị và định danh, không nội
+     dung); Nền tảng bên thứ ba khi Tổ chức chủ động gửi/nhận tin; và cơ quan
+     nhà nước có thẩm quyền theo quy định pháp luật.
+5.3. Việc chuyển dữ liệu ra ngoài lãnh thổ Việt Nam (nếu phát sinh qua hạ tầng
+     lưu trữ đám mây, dịch vụ thông báo đẩy hoặc Nền tảng Meta/Zalo) đòi hỏi
+     hồ sơ đánh giá tác động chuyển dữ liệu cá nhân ra nước ngoài theo Luật
+     91/2025/QH15 và Nghị định 356/2025/NĐ-CP do bên kiểm soát có nghĩa vụ thực
+     hiện theo quy định hiện hành.
+
+MỤC 6. THỜI HẠN LƯU TRỮ, SAO LƯU VÀ GIỮ PHÁP LÝ (LEGAL HOLD)
+6.1. Thời hạn lưu trữ dữ liệu (tin nhắn, tệp, nhật ký kiểm toán, phiên đăng
+     nhập) được cấu hình theo chính sách của từng Tổ chức và từng hệ thống
+     triển khai. Dữ liệu hàng chờ thô từ nền tảng ngoài chỉ giữ tạm trong lúc
+     xử lý rồi dọn sạch.
+6.2. Bản sao lưu phục hồi thảm họa được mã hóa; khi thực hiện khôi phục từ bản
+     sao lưu, hệ thống tự động phát lại nhật ký xóa dữ liệu đã mã hóa trước khi
+     mở kết nối trở lại.
+6.3. Khi Tổ chức kích hoạt lệnh Giữ pháp lý (Legal Hold), các tác vụ xóa chủ
+     động và dọn dữ liệu tự động sẽ tạm dừng để bảo toàn chứng cứ, nhưng không
+     cản trở quyền trích xuất dữ liệu.
+
+MỤC 7. QUYỀN CỦA CHỦ THỂ DỮ LIỆU VÀ CƠ CHẾ XỬ LÝ YÊU CẦU
+7.1. Theo Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, chủ thể dữ liệu có
+     quyền: được biết về hoạt động xử lý; đồng ý hoặc rút lại sự đồng ý; truy
+     cập và yêu cầu xuất bản sao dữ liệu; yêu cầu chỉnh sửa dữ liệu sai lệch;
+     yêu cầu xóa hoặc ẩn danh hóa dữ liệu; hạn chế hoặc phản đối việc xử lý;
+     khiếu nại, khởi kiện và yêu cầu bồi thường thiệt hại theo quy định.
+7.2. Cách thực hiện: Vui lòng gửi yêu cầu tới Quản trị viên Tổ chức của bạn
+     (hoặc qua email {{LICENSE_CONTACT_EMAIL}} nếu không liên hệ được Tổ chức
+     để được hỗ trợ chuyển tiếp tới Bên Kiểm soát dữ liệu). Mọi yêu cầu phải
+     được xác minh danh tính trước khi thực hiện.
+7.3. Cơ chế xóa và ẩn danh hóa:
+     - Thành viên: xóa hồ sơ cá nhân, hàm băm mật khẩu, ảnh đại diện, phiên
+       đăng nhập, khóa cục bộ và danh sách bạn bè; các tin nhắn đã gửi được
+       giữ lại để bảo toàn mạch hội thoại nhưng bị ẩn danh thành người dùng đã
+       xóa.
+     - Khách hàng: xóa hồ sơ liên hệ, định danh Facebook/Zalo và làm rỗng nội
+       dung tin nhắn chiều đến của Khách hàng; phần phản hồi và ghi chú nội bộ
+       của Tổ chức được giữ lại theo hồ sơ nghiệp vụ.
+     - Người gửi trong nhóm Zalo: thay mã định danh bằng chuỗi ngẫu nhiên và
+       xóa tên hiển thị đã lưu.
+     - Việc xóa hoàn tất không thể hoàn tác.
+
+MỤC 8. DỮ LIỆU TRẺ EM, THÔNG BÁO VI PHẠM VÀ LIÊN HỆ
+8.1. Phần mềm không hướng tới trẻ em; Tổ chức không được thu thập dữ liệu của
+     trẻ em khi chưa có sự đồng ý hợp lệ của cha, mẹ hoặc người giám hộ theo
+     quy định pháp luật Việt Nam.
+8.2. Khi phát hiện sự cố xâm phạm dữ liệu cá nhân, Đơn vị vận hành thông báo
+     kịp thời cho Tổ chức để Tổ chức thực hiện nghĩa vụ thông báo tới cơ quan
+     có thẩm quyền và các cá nhân bị ảnh hưởng theo quy định.
+8.3. Thông tin liên hệ cấp phép & hỗ trợ quyền riêng tư:
+     Đơn vị phát hành   : {{PUBLISHER_NAME}}
+     Đơn vị cấp phép    : PPN Systems
+     Email tiếp nhận    : {{LICENSE_CONTACT_EMAIL}}
+
+================================================================================
