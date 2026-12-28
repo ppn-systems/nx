@@ -193,19 +193,18 @@ public sealed class PostgresPollStore : IPollStore
     public async Task<PollSnapshot?> ReadForPushAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlBatch batch = new(session.Connection, session.Transaction);
-            batch.BatchCommands.Add(PollReader.CreateStateCommand(PollSql.ListStatesForPush, organizationId, [messageId.Value], MemberId.Empty));
-            NpgsqlBatchCommand hidden = new(MessageHydrationSql.ListMembersWhoMayNotSeeMessage);
+            NpgsqlBatchCommand states = session.CreateFirstCommand(PollSql.ListStatesForPush);
+            PollReader.AddStateParameters(states, organizationId, [messageId.Value], MemberId.Empty);
+            NpgsqlBatchCommand hidden = session.AddToFirstBatch(MessageHydrationSql.ListMembersWhoMayNotSeeMessage);
             _ = hidden.Parameters.AddWithValue(organizationId.Value);
             _ = hidden.Parameters.AddWithValue(roomId.Value);
             _ = hidden.Parameters.AddWithValue(messageId.Value);
-            batch.BatchCommands.Add(hidden);
 
-            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 Dictionary<MessageId, PollRecord> polls = await PollReader.ReadAsync(reader, MemberId.Empty, ct).ConfigureAwait(false);
@@ -240,17 +239,16 @@ public sealed class PostgresPollStore : IPollStore
         }
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlBatch batch = new(session.Connection, session.Transaction);
-            NpgsqlBatchCommand states = PollReader.CreateStateCommand(PollSql.ListStatesVisibleToMember, organizationId, ids, viewer);
+            NpgsqlBatchCommand states = session.CreateFirstCommand(PollSql.ListStatesVisibleToMember);
+            PollReader.AddStateParameters(states, organizationId, ids, viewer);
             _ = states.Parameters.AddWithValue(roomId.Value);
             _ = states.Parameters.AddWithValue(nowUtc);
-            batch.BatchCommands.Add(states);
 
-            NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 Dictionary<MessageId, PollRecord> polls = await PollReader.ReadAsync(reader, viewer, ct).ConfigureAwait(false);
@@ -300,18 +298,20 @@ public sealed class PostgresPollStore : IPollStore
         }
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(PollSql.ListVoters, session.Connection, session.Transaction);
-            AddMessageKey(cmd, organizationId, roomId, messageId);
+            NpgsqlBatchCommand cmd = session.CreateFirstCommand(PollSql.ListVoters);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(roomId.Value);
+            _ = cmd.Parameters.AddWithValue(messageId.Value);
             _ = cmd.Parameters.AddWithValue(optionIndex);
             _ = cmd.Parameters.AddWithValue(afterMemberId);
             _ = cmd.Parameters.AddWithValue(limit + 1);
 
             List<PollVoterRecord> voters = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))

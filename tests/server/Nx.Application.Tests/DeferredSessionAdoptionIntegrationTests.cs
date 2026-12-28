@@ -141,7 +141,7 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetRoom_DeferredStore_SavesOneRoundTripVersusOpenAsync()
+    public async Task GetRoom_ReadStore_SavesTwoRoundTripsVersusOpenAsync()
     {
         void Bind(NpgsqlParameterCollection p)
         {
@@ -154,7 +154,8 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _rooms.GetRoomAsync(_organizationA, _roomA).ConfigureAwait(false)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
-        Assert.Equal(deferredTurns, storeTurns);
+        // The store also sends no ROLLBACK: the read is one batch without a transaction.
+        Assert.Equal(deferredTurns - 1, storeTurns);
     }
 
     [Fact]

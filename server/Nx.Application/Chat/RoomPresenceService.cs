@@ -94,14 +94,14 @@ public sealed class RoomPresenceService : IRoomPresenceService
             return (OpStatus.Ok, new RoomReadStates(false, false, [], []));
         }
 
-        IReadOnlyList<RoomMemberRecord> members = await _roomStore
-            .ListRoomMembersAsync(context.OrganizationId, roomId, ct)
+        IReadOnlyList<RoomReadCursor> members = await _roomStore
+            .ListRoomReadCursorsAsync(context.OrganizationId, roomId, ct)
             .ConfigureAwait(false);
 
         bool aggregate = !ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
         List<MemberId> ids = aggregate ? [] : new(members.Count);
         List<long> seqs = new(members.Count);
-        foreach (RoomMemberRecord member in members)
+        foreach (RoomReadCursor member in members)
         {
             if (member.MemberId == context.MemberId)
             {
