@@ -1,6 +1,5 @@
 @page "/sessions"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Web.ViewModels.Text
@@ -45,8 +44,9 @@
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("sessions", _screen.IsBusy || _screen.PendingRevoke is not null);
+    protected override string BusyKey => "sessions";
+
+    protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.PendingRevoke is not null;
 
     private async Task RevokeAsync()
     {
@@ -55,11 +55,5 @@
         {
             Toasts.Show(ToastKind.Success, "Toast_SessionRevoked");
         }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        _ = Updates.SetBusyAsync("sessions", false);
-        base.Dispose(disposing);
     }
 }
