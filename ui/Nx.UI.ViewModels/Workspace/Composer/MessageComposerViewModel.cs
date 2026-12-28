@@ -392,7 +392,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             string[] named = new string[left.Length];
             for (int i = 0; i < left.Length; i++)
             {
-                named[i] = $"{left[i]} · {_loc.Get(PlaceholderMeaningKey(left[i]))}";
+                named[i] = $"{_loc.Get(PlaceholderMeaningKey(left[i]))} {left[i]}";
             }
 
             return _loc.Format(_placeholderStoppedSend ? "QuickReplyPlaceholderStopped" : "QuickReplyPlaceholderFill", string.Join(", ", named));
