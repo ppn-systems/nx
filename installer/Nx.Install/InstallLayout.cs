@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Deterministic filesystem and registry paths for per-user brand installation.</summary>
 public static class InstallLayout
@@ -97,7 +97,7 @@ public static class InstallLayout
     }
 
     /// <summary>Single-instance named mutex for the brand's installer.</summary>
-    public static string GetSetupMutexName(string brandSlug) => $@"Local\PPNSystems.Setup.{brandSlug}";
+    public static string GetInstallerMutexName(string brandSlug) => $@"Local\PPNSystems.Install.{brandSlug}";
 
     /// <summary>HKCU Uninstall subkey path for Add/Remove Programs.</summary>
     public static string GetUninstallRegistryKeyPath(string brandSlug) =>

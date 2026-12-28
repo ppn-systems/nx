@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Branding;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Double-buffered, Per-Monitor DPI-aware Windows 11 Win32 progress window with taskbar progress.</summary>
 [SupportedOSPlatform("windows")]
@@ -169,18 +169,18 @@ internal static partial class WindowsSetupWindow
         int result = MessageBoxW(
             0,
             SetupStrings.UninstallConfirmMessage(ClientBrand.DisplayName),
-            $"{ClientBrand.DisplayName} Setup",
+            $"{ClientBrand.DisplayName} Installer",
             MbYesNo | MbIconQuestion | MbDefButton2);
         return result == IdYes;
     }
 
-    private static string GetWindowClassName() => $"NxSetupWindow_{ClientBrand.Slug}";
+    private static string GetWindowClassName() => $"NxInstallWindow_{ClientBrand.Slug}";
 
     private static unsafe nint CreateMainWindow()
     {
         nint hInstance = GetModuleHandleW(null);
         string className = GetWindowClassName();
-        string windowTitle = $"{ClientBrand.DisplayName} Setup";
+        string windowTitle = $"{ClientBrand.DisplayName} Installer";
 
         s_brandIcon = LoadImageW(hInstance, 32512, 1, 0, 0, 0x00008040);
         if (s_brandIcon == 0)
@@ -305,7 +305,7 @@ internal static partial class WindowsSetupWindow
                 if (!string.IsNullOrEmpty(error))
                 {
                     SetTaskbarState(hwnd, TbpfError);
-                    _ = MessageBoxW(hwnd, error, $"{ClientBrand.DisplayName} Setup", MbIconError);
+                    _ = MessageBoxW(hwnd, error, $"{ClientBrand.DisplayName} Installer", MbIconError);
                 }
                 else
                 {
@@ -321,7 +321,7 @@ internal static partial class WindowsSetupWindow
                     int choice = MessageBoxW(
                         hwnd,
                         SetupStrings.CancelConfirmMessage,
-                        $"{ClientBrand.DisplayName} Setup",
+                        $"{ClientBrand.DisplayName} Installer",
                         MbYesNo | MbIconWarning | MbDefButton2);
                     if (choice != IdYes)
                     {

@@ -6,10 +6,10 @@
         <Company>$(BrandStorageCompany)</Company>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nx.Setup' and '$(BrandSlug)' != 'nx'">
-        <AssemblyName>$(BrandSetupAssemblyName)</AssemblyName>
-        <Product>$(BrandDisplayName) Setup</Product>
-        <FileDescription>$(BrandDisplayName) Setup</FileDescription>
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nx.Install' and '$(BrandSlug)' != 'nx'">
+        <AssemblyName>$(BrandInstallAssemblyName)</AssemblyName>
+        <Product>$(BrandDisplayName) Installer</Product>
+        <FileDescription>$(BrandDisplayName) Installer</FileDescription>
         <Company>$(BrandStorageCompany)</Company>
     </PropertyGroup>
 
@@ -30,7 +30,7 @@
             <_EscWorkspaceTitle>$([System.String]::Copy('$(BrandWorkspaceTitle)').Replace('\', '\\').Replace('"', '\"'))</_EscWorkspaceTitle>
             <_EscAssemblyName>$([System.String]::Copy('$(BrandAssemblyName)').Replace('\', '\\').Replace('"', '\"'))</_EscAssemblyName>
             <_EscExecutableFileName>$([System.String]::Copy('$(BrandExecutableFileName)').Replace('\', '\\').Replace('"', '\"'))</_EscExecutableFileName>
-            <_EscSetupExecutableFileName>$([System.String]::Copy('$(BrandSetupExecutableFileName)').Replace('\', '\\').Replace('"', '\"'))</_EscSetupExecutableFileName>
+            <_EscInstallExecutableFileName>$([System.String]::Copy('$(BrandInstallExecutableFileName)').Replace('\', '\\').Replace('"', '\"'))</_EscInstallExecutableFileName>
             <_EscApplicationId>$([System.String]::Copy('$(BrandApplicationId)').Replace('\', '\\').Replace('"', '\"'))</_EscApplicationId>
             <_EscStorageCompany>$([System.String]::Copy('$(BrandStorageCompany)').Replace('\', '\\').Replace('"', '\"'))</_EscStorageCompany>
             <_EscStorageProduct>$([System.String]::Copy('$(BrandStorageProduct)').Replace('\', '\\').Replace('"', '\"'))</_EscStorageProduct>
@@ -56,7 +56,7 @@
             <_ClientBrandLine Include="    internal const string WorkspaceTitle = &quot;$(_EscWorkspaceTitle)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string AssemblyName = &quot;$(_EscAssemblyName)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string ExecutableFileName = &quot;$(_EscExecutableFileName)&quot;%3B" />
-            <_ClientBrandLine Include="    internal const string SetupExecutableFileName = &quot;$(_EscSetupExecutableFileName)&quot;%3B" />
+            <_ClientBrandLine Include="    internal const string InstallerExecutableFileName = &quot;$(_EscInstallExecutableFileName)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string ApplicationId = &quot;$(_EscApplicationId)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string StorageCompany = &quot;$(_EscStorageCompany)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string StorageProduct = &quot;$(_EscStorageProduct)&quot;%3B" />

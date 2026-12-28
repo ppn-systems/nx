@@ -283,20 +283,20 @@ public sealed class DesktopAppUpdateService : IAppUpdateService
             return false;
         }
 
-        string setupExe = Path.Combine(_installDir, ClientBrand.SetupExecutableFileName);
+        string setupExe = Path.Combine(_installDir, ClientBrand.InstallerExecutableFileName);
         if (!File.Exists(setupExe))
         {
             bool recovered = await this.TryDownloadSetupExecutableAsync(manifest, setupExe, cancellationToken).ConfigureAwait(false);
             if (!recovered)
             {
-                string stagedSetupExe = Path.Combine(_stagingDir, ClientBrand.SetupExecutableFileName);
+                string stagedSetupExe = Path.Combine(_stagingDir, ClientBrand.InstallerExecutableFileName);
                 bool recoveredInStaging = await this.TryDownloadSetupExecutableAsync(manifest, stagedSetupExe, cancellationToken).ConfigureAwait(false);
                 if (!recoveredInStaging)
                 {
                     this.PublishSnapshot(this.Current with
                     {
                         Status = AppUpdateStatus.Failed,
-                        ErrorMessage = $"Installer '{ClientBrand.SetupExecutableFileName}' was not found.",
+                        ErrorMessage = $"Installer '{ClientBrand.InstallerExecutableFileName}' was not found.",
                     });
                     return false;
                 }
@@ -349,9 +349,9 @@ public sealed class DesktopAppUpdateService : IAppUpdateService
             return false;
         }
 
-        string setupKey = RuntimeInformation.OSArchitecture == Architecture.Arm64 && manifest.Artifacts.ContainsKey("win-arm64-setup")
-            ? "win-arm64-setup"
-            : "win-x64-setup";
+        string setupKey = RuntimeInformation.OSArchitecture == Architecture.Arm64 && manifest.Artifacts.ContainsKey("win-arm64-install")
+            ? "win-arm64-install"
+            : "win-x64-install";
 
         if (!manifest.Artifacts.TryGetValue(setupKey, out ReleaseArtifactEntry? setupArtifact))
         {

@@ -15,7 +15,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
-using Nx.Setup;
+using Nx.Install;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Updates;
 using Xunit;
@@ -71,7 +71,7 @@ public sealed class SetupEngineTests
         string defaultDir = InstallLayout.GetDefaultInstallDirectory("STO");
         Assert.EndsWith(Path.Combine("Programs", "STO"), defaultDir, StringComparison.Ordinal);
         Assert.Equal("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PPNSystems.sto", InstallLayout.GetUninstallRegistryKeyPath("sto"));
-        Assert.Equal("Local\\PPNSystems.Setup.sto", InstallLayout.GetSetupMutexName("sto"));
+        Assert.Equal("Local\\PPNSystems.Install.sto", InstallLayout.GetInstallerMutexName("sto"));
         Assert.EndsWith(".extract", InstallLayout.GetExtractDirectory(defaultDir), StringComparison.Ordinal);
         Assert.EndsWith("STO.Chat.cmd", InstallLayout.GetWindowsStartupFilePath("STO.Chat.cmd"), StringComparison.Ordinal);
 

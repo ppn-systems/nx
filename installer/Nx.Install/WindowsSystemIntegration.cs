@@ -9,7 +9,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Win32;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Windows registry Add/Remove Programs, Startup sync, and Shell shortcut integration.</summary>
 internal static partial class WindowsSystemIntegration

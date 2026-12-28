@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Branding;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Entry point for the standalone per-brand Windows quick web-installer, updater, and uninstaller.</summary>
 internal static class Program
@@ -33,7 +33,7 @@ internal static class Program
             return WindowsElevation.TryStartElevated(forwardedArgs, out _) ? 0 : 1;
         }
 
-        using Mutex singleInstance = new(initiallyOwned: false, InstallLayout.GetSetupMutexName(ClientBrand.Slug));
+        using Mutex singleInstance = new(initiallyOwned: false, InstallLayout.GetInstallerMutexName(ClientBrand.Slug));
         bool acquired = false;
         try
         {

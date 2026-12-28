@@ -7,7 +7,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Uses the official Windows Restart Manager API to close locked binaries and retries transient IO locks.</summary>
 internal static partial class RunningProcessCloser

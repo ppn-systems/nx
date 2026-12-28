@@ -26,8 +26,8 @@ public static class ClientBrand
     /// <summary>Desktop executable filename (for example <c>Nx.exe</c> or <c>STO.exe</c>).</summary>
     public static string ExecutableFileName => ClientBrandValues.ExecutableFileName;
 
-    /// <summary>Windows setup executable filename (for example <c>Nx-Setup.exe</c> or <c>STO-Setup.exe</c>).</summary>
-    public static string SetupExecutableFileName => ClientBrandValues.SetupExecutableFileName;
+    /// <summary>Windows installer executable filename (for example <c>Nx-Install.exe</c> or <c>STO-Install.exe</c>).</summary>
+    public static string InstallerExecutableFileName => ClientBrandValues.InstallerExecutableFileName;
 
     /// <summary>Mobile application identifier (<c>com.ppnsys.nx</c> for default Nx).</summary>
     public static string ApplicationId => ClientBrandValues.ApplicationId;

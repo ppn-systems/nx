@@ -4,7 +4,7 @@
 using System;
 using System.Globalization;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Parses brand hex colors into Win32 GDI <c>COLORREF</c> integers.</summary>
 internal static class Win32ColorParser

@@ -145,7 +145,7 @@ public sealed class AppUpdateViewModelTests
 
             byte[] setupPayload = Encoding.UTF8.GetBytes("fake-setup-exe");
             string setupSha = Convert.ToHexStringLower(SHA256.HashData(setupPayload));
-            string setupUrl = "https://releases.example.com/Nx-99.0.0-Setup.exe";
+            string setupUrl = "https://releases.example.com/Nx-99.0.0-Install.exe";
 
             string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
 
@@ -172,19 +172,19 @@ public sealed class AppUpdateViewModelTests
                         SizeBytes = payload.Length,
                         FileName = "desktop-99.0.0.zip",
                     },
-                    ["win-x64-setup"] = new ReleaseArtifactEntry
+                    ["win-x64-install"] = new ReleaseArtifactEntry
                     {
                         Url = setupUrl,
                         Sha256 = setupSha,
                         SizeBytes = setupPayload.Length,
-                        FileName = ClientBrand.SetupExecutableFileName,
+                        FileName = ClientBrand.InstallerExecutableFileName,
                     },
-                    ["win-arm64-setup"] = new ReleaseArtifactEntry
+                    ["win-arm64-install"] = new ReleaseArtifactEntry
                     {
                         Url = setupUrl,
                         Sha256 = setupSha,
                         SizeBytes = setupPayload.Length,
-                        FileName = ClientBrand.SetupExecutableFileName,
+                        FileName = ClientBrand.InstallerExecutableFileName,
                     },
                 },
             };
@@ -226,7 +226,7 @@ public sealed class AppUpdateViewModelTests
                 Assert.True(applied);
                 Assert.True(shutdownRequested);
                 Assert.NotNull(launched);
-                Assert.True(File.Exists(Path.Combine(installDir, ClientBrand.SetupExecutableFileName)));
+                Assert.True(File.Exists(Path.Combine(installDir, ClientBrand.InstallerExecutableFileName)));
                 Assert.Contains("--apply-staged", launched.Arguments, StringComparison.Ordinal);
             }
         }

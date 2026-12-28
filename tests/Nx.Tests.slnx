@@ -35,7 +35,7 @@
     <Project Path="../app/Nx.Shell/Nx.Shell.csproj" />
   </Folder>
   <Folder Name="/installer/">
-    <Project Path="../installer/Nx.Setup/Nx.Setup.csproj" />
+    <Project Path="../installer/Nx.Install/Nx.Install.csproj" />
   </Folder>
   <Folder Name="/wasm/">
     <Project Path="../wasm/Nx.Web.ViewModels/Nx.Web.ViewModels.csproj" />

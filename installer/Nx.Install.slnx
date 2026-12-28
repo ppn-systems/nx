@@ -10,6 +10,6 @@
     <Project Path="../ui/Nx.UI.Core/Nx.UI.Core.csproj" />
   </Folder>
   <Folder Name="/installer/">
-    <Project Path="Nx.Setup/Nx.Setup.csproj" />
+    <Project Path="Nx.Install/Nx.Install.csproj" />
   </Folder>
 </Solution>

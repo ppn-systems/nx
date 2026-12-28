@@ -7,7 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Indicates no compatible Windows installation package exists on GitHub Releases for the requested brand.</summary>
 internal sealed class BrandPackageNotFoundException(string message) : InvalidOperationException(message);

@@ -4,9 +4,9 @@
 using System;
 using System.Globalization;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
-/// <summary>Execution mode for <c>Nx.Setup</c>.</summary>
+/// <summary>Execution mode for <c>Nx.Install</c>.</summary>
 public enum SetupMode
 {
     /// <summary>Download and install the latest release from the brand channel.</summary>

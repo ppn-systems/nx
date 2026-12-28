@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Updates;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Structured progress update emitted by <see cref="SetupInstallerEngine"/>.</summary>
 public readonly record struct SetupProgressReport(string StatusText, double Progress, string DetailText = "");
@@ -569,7 +569,7 @@ public sealed class SetupInstallerEngine
 
     private static string CopyCurrentSetupExecutable(string installDir)
     {
-        string targetPath = Path.Combine(installDir, ClientBrand.SetupExecutableFileName);
+        string targetPath = Path.Combine(installDir, ClientBrand.InstallerExecutableFileName);
         string? currentPath = Environment.ProcessPath;
         if (!string.IsNullOrEmpty(currentPath)
             && File.Exists(currentPath)

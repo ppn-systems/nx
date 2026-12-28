@@ -3,7 +3,7 @@
 
 using Nx.UI.Core.Updates;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Installable release version discovered from the stable manifest or GitHub Releases.</summary>
 public sealed record AvailableReleaseOption(

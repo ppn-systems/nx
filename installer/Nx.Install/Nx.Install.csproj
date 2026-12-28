@@ -6,7 +6,7 @@
         <PublishAot>true</PublishAot>
         <IsPackable>false</IsPackable>
         <OutputType>WinExe</OutputType>
-        <AssemblyName>Nx-Setup</AssemblyName>
+        <AssemblyName>Nx-Install</AssemblyName>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
         <OptimizationPreference>Size</OptimizationPreference>
@@ -14,8 +14,8 @@
         <EventSourceSupport>false</EventSourceSupport>
         <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
         <DebuggerSupport>false</DebuggerSupport>
-        <Product>Nx Setup</Product>
-        <FileDescription>Nx Setup</FileDescription>
+        <Product>Nx Installer</Product>
+        <FileDescription>Nx Installer</FileDescription>
         <ApplicationIcon>$(BrandDesktopLogoIco)</ApplicationIcon>
         <ApplicationManifest>app.manifest</ApplicationManifest>
     </PropertyGroup>

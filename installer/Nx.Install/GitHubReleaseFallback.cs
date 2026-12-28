@@ -12,7 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Updates;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>GitHub release item returned by the public releases API.</summary>
 public sealed class GitHubReleaseItem
@@ -101,7 +101,7 @@ internal static class GitHubReleaseFallback
         }
 
         using HttpRequestMessage request = new(HttpMethod.Get, apiUrl);
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Nx-Setup", "1.0"));
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Nx-Install", "1.0"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
         using HttpResponseMessage response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);

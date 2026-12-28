@@ -7,7 +7,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace Nx.Setup;
+namespace Nx.Install;
 
 /// <summary>Native AOT-safe Windows UAC elevation detection, directory permission probing, and relaunch helpers.</summary>
 internal static partial class WindowsElevation
