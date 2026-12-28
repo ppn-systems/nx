@@ -11,6 +11,11 @@ deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version> <staging|produ
 # shellcheck disable=SC2329 # called by the trap
 cleanup() {
   local rc=$?
+  # Before anything else: a lost connection ends the script at its next line of output, and .env must not be left naming
+  # a version that replaced nothing.
+  if [ "${env_unapplied:-0}" = 1 ] && [ -n "$(rollback_tag_of "$deploy_path/.env.previous")" ]; then
+    cp "$deploy_path/.env.previous" "$deploy_path/.env" || true
+  fi
   rm -f -- "$deploy_path/.env.fragment" "$deploy_path/.ghcr-login"
   docker logout ghcr.io >/dev/null 2>&1 || true
   return "$rc"
@@ -33,6 +38,9 @@ touch .env
 # .env.previous always holds the last HEALTHY configuration: it is refreshed only
 # after a successful gate (below), never at the start of a run.
 [ -f .env.previous ] || cp .env .env.previous
+
+# From here until the first container is replaced, every way out puts .env back (cleanup).
+env_unapplied=1
 
 # Upsert KEY='value' lines from the fragment into .env (values are single-quoted
 # so compose does not interpolate '$' inside passwords).
@@ -70,8 +78,8 @@ backup_enabled=0
 push_enabled=0
 tunnel_enabled=0
 
-# env_value <KEY>: last value of KEY in .env without the single quotes (empty when absent).
-env_value() { grep "^${1}=" .env | tail -n1 | cut -d= -f2- | tr -d "'" || true; }
+# env_value <KEY> [file]: last value of KEY in .env (or <file>) without the single quotes (empty when absent).
+env_value() { grep "^${1}=" "${2:-.env}" | tail -n1 | cut -d= -f2- | tr -d "'" || true; }
 
 # all_set <KEY...>: true when every key holds something other than whitespace in .env (the same rule
 # as is_set in resolve-features.sh).
@@ -166,17 +174,104 @@ resolve_profiles
 # `up -d` waits for the one-shot *-init services to complete. Bound it so an image that never
 # exits them (e.g. one that ignores NX_MIGRATE_ONLY) fails fast instead of hanging until the job times out.
 up_timeout="${NX_DEPLOY_UP_TIMEOUT:-900}"
-deploy_stack() {
-  local rc=0
-  compose pull || return 1
+
+# time_left <deadline in $SECONDS>: what is left until then, at least 1 (`timeout 0` means no limit).
+time_left() {
+  local left=$(($1 - SECONDS))
+  if [ "$left" -lt 1 ]; then left=1; fi
+  echo "$left"
+}
+
+# limited_compose <seconds> <args...>: compose with the current profiles, ended after <seconds>.
+limited_compose() {
+  local limit="$1"
+  shift
+  timeout "$limit" "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} "$@"
+}
+
+# stop_migration: a limit ends the compose or docker client only, and a migration goes on in its container. Stop it (it
+# cancels and rolls back) before anything else starts.
+stop_migration() {
+  limited_compose 60 stop migrate-init || { echo "migrate-init could not be stopped and may still be migrating; not rolling back." >&2; return 1; }
+}
+
+# run_init <service> <deadline>: runs a one-shot service of the new version in a new container and waits for its end.
+# --no-deps: nothing but this one container is created or replaced.
+run_init() {
+  local service="$1" deadline="$2" cid="" code="" rc=0
+  limited_compose "$(time_left "$deadline")" up -d --no-deps --force-recreate "$service" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    cid="$(stopped_container "$service")"
+    if [ -n "$cid" ]; then
+      code="$(timeout "$(time_left "$deadline")" docker wait "$cid")" || rc=$?
+    fi
+    # No container or no exit code: its end was not seen.
+    if [ "$rc" -eq 0 ] && [ -z "$code" ]; then rc=1; fi
+  fi
+  [ "$rc" -ne 0 ] || [ "$code" != 0 ] || return 0
+  if [ "$rc" -eq 124 ]; then
+    echo "$service did not finish in time." >&2
+  elif [ "$rc" -ne 0 ]; then
+    echo "$service could not be followed to its end." >&2
+  else
+    echo "$service failed (exit $code)." >&2
+  fi
+  # Unless its end was seen, it may still be running.
+  if [ "$rc" -ne 0 ] && [ "$service" = migrate-init ]; then stop_migration || true; fi
+  timeout 60 "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} logs --tail=50 "$service" >&2 || true
+  return 1
+}
+
+# The old Host and satellites keep the runtime database password they started with, and can open a new connection only
+# with that one: the roles are set with it until the full `up`, which sets the new one. It goes through the environment,
+# which wins over --env-file, and onto no command line. A first deploy has no old one.
+init_roles() (
+  old="$(env_value NX_DB_RUNTIME_PASSWORD .env.previous)"
+  if [ -n "$old" ]; then export NX_DB_RUNTIME_PASSWORD="$old"; fi
+  run_init postgres-roles-init "$1"
+)
+
+# The database and the migration of the new version, while the old Host and satellites keep serving. No service but
+# postgres, postgres-roles-init and migrate-init is touched, and a running postgres is left as it is.
+# It gets 7/8 of the limit of `up`: the rest is kept for the `up` that follows, so that both fit in one limit.
+migrate_first() {
+  local deadline=$((SECONDS + up_timeout - up_timeout / 8))
+  echo "Migrating the database for $version while the running version keeps serving."
+  if ! limited_compose "$(time_left "$deadline")" up -d --no-recreate --wait postgres; then
+    echo "postgres did not become healthy." >&2
+    return 1
+  fi
+  init_roles "$deadline" && run_init migrate-init "$deadline"
+}
+
+# The new version did not get as far as replacing a container: stop, and let cleanup put .env back. Nothing is rolled
+# back. The server is called up only when its Host container is seen running.
+abort_before_replace() {
+  local running cid state=""
+  running="$(rollback_tag_of .env.previous)"
+  if [ -z "$running" ]; then
+    echo "Deploy of $version failed. No earlier version: there is nothing to keep serving." >&2
+    exit 1
+  fi
+  cid="$(running_container host)"
+  if [ -n "$cid" ]; then state="$(docker inspect -f '{{.State.Status}}' "$cid")"; fi
+  if [ "$state" = running ]; then
+    echo "Deploy of $version failed. The server is still up on the old version ($running): none of its containers was replaced, and .env names $running again." >&2
+  else
+    echo "Deploy of $version failed. No container was replaced, and .env names $running again, but the host is not running." >&2
+  fi
+  exit 1
+}
+
+# start_stack <limit of `up` in seconds>: replaces what changed with the images that are already pulled.
+start_stack() {
+  local limit="$1" rc=0
   stop_deselected_connectors || return 1
   note_restarts
-  timeout "$up_timeout" "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} up -d --remove-orphans || rc=$?
+  limited_compose "$limit" up -d --remove-orphans || rc=$?
   if [ "$rc" -eq 124 ]; then
-    echo "compose up did not finish within ${up_timeout}s (a one-shot -init service did not complete). Automatic rollback to an image older than the runtime-role change (prompt 46) is not supported: older images ignore NX_MIGRATE_ONLY." >&2
-    # The limit ends the compose client only: a migration goes on in its container. Stop it (it cancels and rolls
-    # back) before anything else starts.
-    timeout 60 "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} stop migrate-init || { echo "migrate-init could not be stopped and may still be migrating; not rolling back." >&2; exit 1; }
+    echo "compose up did not finish within ${limit}s (a one-shot -init service did not complete). Automatic rollback to an image older than the runtime-role change (prompt 46) is not supported: older images ignore NX_MIGRATE_ONLY." >&2
+    stop_migration || exit 1
   fi
   return "$rc"
 }
@@ -225,7 +320,13 @@ pre_deploy_checks() {
 
 pre_deploy_checks || exit 1
 
-if deploy_stack && gate "$(env_value NX_WS_PORT)"; then
+compose pull || abort_before_replace
+migration_started=$SECONDS
+migrate_first || abort_before_replace
+
+echo "The database is migrated; replacing the containers."
+env_unapplied=0
+if start_stack "$(time_left $((migration_started + up_timeout)))" && gate "$(env_value NX_WS_PORT)"; then
   cp .env .env.previous
   prune_unused_images "$(rollback_tag_of .env)" "$(rollback_tag_of .env.previous)"
   echo "Deployed version $version: healthy."
@@ -241,7 +342,7 @@ if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
   echo "Rolling back to $previous" >&2
   cp .env.previous .env
   resolve_profiles
-  deploy_stack && gate "$(env_value NX_WS_PORT)" || echo "Rollback to $previous is also unhealthy." >&2
+  compose pull && start_stack "$up_timeout" && gate "$(env_value NX_WS_PORT)" || echo "Rollback to $previous is also unhealthy." >&2
 else
   echo "No previous tag to roll back to." >&2
 fi

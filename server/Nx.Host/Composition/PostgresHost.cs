@@ -53,7 +53,17 @@ internal static class PostgresHost
 
             if (options.AutoMigrate)
             {
-                await SqlMigrationRunner.MigrateAsync(dataSource, cts.Token).ConfigureAwait(false);
+                try
+                {
+                    await SqlMigrationRunner.MigrateAsync(dataSource, cts.Token).ConfigureAwait(false);
+                }
+                catch (MigrationFailedException ex)
+                {
+                    // The same lines as the migrate-only job, instead of an unhandled exception.
+                    Program.LogMigrationFailure(logger, ex);
+                    Environment.ExitCode = 1;
+                    return;
+                }
             }
 
             PostgresStores stores = PostgresStores.Create(dataSource);

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Infrastructure.Persistence.Push;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Chat;
@@ -53,7 +54,9 @@ internal static class RoomMessageAppendSql
         RETURNING seq;
         """;
 
-    internal const string FanOutMessage = """
+    // A push row only for a recipient with a device; mentions and their counts do not ask. OFFSET 0 keeps it one index
+    // probe for each recipient: flattened into a join, the plan reads every device of the organization under the room lock.
+    internal const string FanOutMessage = $"""
         WITH mention_rows AS (
             INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at)
             SELECT $1, $2, $3, m, $4
@@ -69,6 +72,7 @@ internal static class RoomMessageAppendSql
         )
         INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, attempts, due_at)
         SELECT $1, u.id, u.member_id, $2, $3, u.reason, 0, $4
-        FROM unnest($6::uuid[], $7::uuid[], $8::smallint[]) AS u(id, member_id, reason);
+        FROM unnest($6::uuid[], $7::uuid[], $8::smallint[]) AS u(id, member_id, reason)
+        WHERE EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} u.member_id OFFSET 0);
         """;
 }

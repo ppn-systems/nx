@@ -1,13 +1,14 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Infrastructure.Persistence.Push;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// Hand-written PostgreSQL statements for the push rows about a customer conversation. Only single customers and only
-/// members that are active and not erased; a row holds ids and a reason. The two recipient lists are candidates: with
+/// members that are active, not erased and have a push device; a row holds ids and a reason. The two recipient lists are candidates: with
 /// each comes the stored role summary, and the caller keeps only those who may read the conversation.
 /// </summary>
 internal static class CustomerPushSql
@@ -20,6 +21,7 @@ internal static class CustomerPushSql
         JOIN member AS m ON m.organization_id = $1 AND m.id = ANY(c.assignee_member_ids)
         WHERE c.organization_id = $1 AND c.id = $2 AND c.kind = {ChannelConversationKindDirect}
           AND m.status = {MemberStatusActive} AND m.erased_at IS NULL
+          AND EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id)
           AND NOT EXISTS (
                 SELECT 1
                 FROM omni_conversation_marker AS k
@@ -38,7 +40,8 @@ internal static class CustomerPushSql
         FROM omni_conversation AS c
         JOIN member AS m ON m.organization_id = $1 AND m.id = ANY($3::uuid[])
         WHERE c.organization_id = $1 AND c.id = $2 AND c.kind = {ChannelConversationKindDirect}
-          AND m.status = {MemberStatusActive} AND m.erased_at IS NULL;
+          AND m.status = {MemberStatusActive} AND m.erased_at IS NULL
+          AND EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id);
         """;
 
     // $2 conversation, $3 now, $4 row ids, $5 members, $6 reason.

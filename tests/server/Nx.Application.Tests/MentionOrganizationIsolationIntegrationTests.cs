@@ -22,7 +22,7 @@ public sealed class MentionOrganizationIsolationIntegrationTests : IAsyncLifetim
 {
     private SendPathHarness _db = null!;
 
-    public async Task InitializeAsync() => _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+    public async Task InitializeAsync() => _db = await SendPathHarness.StartAsync(withDevices: true).ConfigureAwait(false);
 
     public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
 

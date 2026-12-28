@@ -42,6 +42,8 @@ internal sealed class SendPathHarness : IAsyncDisposable
     private readonly Func<ValueTask> _disposePostgres;
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
 
+    private bool _withDevices;
+
     private SendPathHarness(Func<ValueTask> disposePostgres) => _disposePostgres = disposePostgres;
 
     internal DateTimeOffset Now => _time.GetUtcNow();
@@ -66,7 +68,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal PostgresRoomModerationStore Moderation { get; private set; } = null!;
 
-    internal static async Task<SendPathHarness> StartAsync(bool withStatements = false)
+    internal static async Task<SendPathHarness> StartAsync(bool withStatements = false, bool withDevices = false)
     {
         Func<ValueTask> dispose;
         string adminConnStr;
@@ -91,7 +93,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
             adminConnStr = database.GetConnectionString();
         }
 
-        SendPathHarness harness = new(dispose) { Admin = PostgresDataSourceFactory.Create(adminConnStr) };
+        SendPathHarness harness = new(dispose) { Admin = PostgresDataSourceFactory.Create(adminConnStr), _withDevices = withDevices };
         await SqlMigrationRunner.MigrateAsync(harness.Admin).ConfigureAwait(false);
 
         await harness.ExecAdminAsync(
@@ -314,6 +316,15 @@ internal sealed class SendPathHarness : IAsyncDisposable
         return new RequestContext(organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), OrganizationRole.Member, OrganizationCapabilities.None, permissions, 1, 1, CancellationToken.None);
     }
 
+    /// <summary>Registers a push device for the member, without which no push row is written for them.</summary>
+    internal async Task<Guid> AddDeviceAsync(OrganizationId organization, MemberId member)
+    {
+        Guid id = Guid.CreateVersion7();
+        await this.ExecAdminAsync(
+            $"INSERT INTO push_device (organization_id, id, member_id, provider, platform, token) VALUES ('{organization.Value}', '{id}', '{member.Value}', 1, 1, 'tok-{id:N}')").ConfigureAwait(false);
+        return id;
+    }
+
     private async Task ProvisionAsync(OrganizationId organization, MemberId memberId, RoleId memberRoleId, MemberStatus status)
     {
         await this.Identity.Credentials.CreateProvisionedMemberAsync(
@@ -339,6 +350,11 @@ internal sealed class SendPathHarness : IAsyncDisposable
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = this.Now,
             }).ConfigureAwait(false);
+
+        if (_withDevices)
+        {
+            _ = await this.AddDeviceAsync(organization, memberId).ConfigureAwait(false);
+        }
     }
 
     internal sealed class NoopNotifier : IChatRealtimeNotifier
@@ -385,7 +401,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
 
     private SendPathHarness _db = null!;
 
-    public async Task InitializeAsync() => _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+    public async Task InitializeAsync() => _db = await SendPathHarness.StartAsync(withDevices: true).ConfigureAwait(false);
 
     public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
 

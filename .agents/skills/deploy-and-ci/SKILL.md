@@ -20,7 +20,7 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 - A new push cancels the running CI of the same PR. A `CI gate` that failed only because of that is not a failure of the code; say so on the PR instead of pushing again.
 - Change detection: a PR that touches only `docs/`, `.agents/`, `*.md` and a few repository metadata files runs no build and no test. Server, satellite and contract changes add the five Native AOT publish jobs; client changes add the Android build. A push to `master` runs everything.
 - `Android APK starts (emulator)` publishes the APK as released, runs `scripts/android-emulator-check.sh` and then signs in against a real Host (`scripts/android-emulator-signin.py`), for changes to the Android head, `app/Nx.Shell/Platform/`, `socket/Nx.Socket.Sessions/`, the scripts, `ci.yml`, `packages.yml`, `global.json`, package versions, shared build settings or composite actions; `Packages` runs the same check before it signs.
-- A change to the Host, its image or its part of the compose file runs `bash tests/deploy/host-smoke.sh`: it starts `postgres`, `migrate-init` and `host` from the real compose file and needs Docker, so `tests/deploy/run.sh` does not include it.
+- A change to the Host, its image or its part of the compose file runs `bash tests/deploy/host-smoke.sh`: it starts `postgres`, `migrate-init` and `host` from the real compose file, deploys a second version with `remote-deploy.sh`, and needs Docker, so `tests/deploy/run.sh` does not include it.
 - The `Nx.Host` AOT publish job first runs `bash tests/deploy/aot-guard.test.sh`, which proves that a publish still fails on a method that can only throw. It needs clang, so `tests/deploy/run.sh` does not include it.
 - Linux test shards run integration tests (Docker is present). `Nx.UI.Tests` has a shard of its own, and the deploy script tests run in the `satellites` shard, which is done long before the others.
 - The two Windows jobs run every test project without the integration tests: `Client tests (windows-latest)` the socket and UI tests, `Build & Test (windows-latest)` the rest. `CI gate` needs both.
@@ -60,6 +60,7 @@ A key added to `deploy/.env.example` must also appear in `deploy/docker-compose.
 - Optional services sit behind their own profile; `deploy/resolve-features.sh` selects profiles from the environment file.
 - Every service that runs the Host image sets `NALIX_BASE_PATH` to a writable path; Nalix otherwise creates its directories under `/data`, which the image user cannot do.
 - **The server identity key lives in the `nx_host_identity` volume.** Losing or replacing it makes every pinned client and portal fail with a key mismatch (D2). Never regenerate it as a fix.
+- A deploy runs `postgres-roles-init` and `migrate-init` of the new version while the old containers serve, and replaces containers only after that (`deploy/remote-deploy.sh`, tried against a real Compose by `tests/deploy/host-smoke.sh`).
 - Migrations run once as the database owner before the Host starts; every long-running process connects as the runtime role (see `postgres-and-tenancy`).
 - Database backups are encrypted logical dumps to a separate bucket, daily and before each deploy; restore is `docs/deploy/restore.md`.
 - Image tags are explicit; `latest` is rejected.
