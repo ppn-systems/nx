@@ -27,6 +27,13 @@ public sealed partial class AndroidReleaseBuildTests
     public void AReleaseBuildOfTheAndroidHeadIsTrimmedAndCompiledInFull()
     {
         XDocument project = XDocument.Load(Path.Combine(RepositoryLayout.Root, "app", "Nx.Android", "Nx.Android.csproj"));
+
+        // Each is set once, in the Release group: nothing elsewhere in the file takes it back.
+        foreach (string name in (string[])["PublishTrimmed", "RunAOTCompilation", "AndroidEnableProfiledAot", "TrimMode"])
+        {
+            _ = Assert.Single(project.Descendants(name));
+        }
+
         Dictionary<string, string> release = project.Root!
             .Elements("PropertyGroup")
             .Where(group => (string?)group.Attribute("Condition") == "'$(Configuration)' == 'Release'")
@@ -36,6 +43,7 @@ public sealed partial class AndroidReleaseBuildTests
         Assert.Equal("true", release.GetValueOrDefault("PublishTrimmed"));
         Assert.Equal("true", release.GetValueOrDefault("RunAOTCompilation"));
         Assert.Equal("false", release.GetValueOrDefault("AndroidEnableProfiledAot"));
+        Assert.Equal("partial", release.GetValueOrDefault("TrimMode"));
     }
 
     [Fact]
@@ -54,8 +62,14 @@ public sealed partial class AndroidReleaseBuildTests
         string packages = Workflow("packages.yml");
         string check = Job(packages, "android-check");
 
-        Assert.Contains("needs: [plan, android-check]", Job(packages, "android"), StringComparison.Ordinal);
-        Assert.Contains($"bash {CheckScript} \"$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk\"", check, StringComparison.Ordinal);
+        string android = Job(packages, "android");
+
+        Assert.Contains("\n    needs: [plan, android-check]\n", android, StringComparison.Ordinal);
+        // No status function (always, cancelled, failure): with one the job would sign after a failed check.
+        Assert.Contains("\n    if: needs.plan.outputs.android == 'true'\n", android, StringComparison.Ordinal);
+        AssertRunsTheCheckAndKeepsItsResult(check);
+        Assert.DoesNotContain(": write", check, StringComparison.Ordinal);
+        Assert.Contains("permissions:\n      contents: read\n", check, StringComparison.Ordinal);
         Assert.DoesNotContain("secrets.", check, StringComparison.Ordinal);
         Assert.DoesNotContain("environment:", check, StringComparison.Ordinal);
         Assert.DoesNotContain("continue-on-error", check, StringComparison.Ordinal);
@@ -68,7 +82,7 @@ public sealed partial class AndroidReleaseBuildTests
         string job = Job(ci, "android-emulator");
         string gate = Job(ci, "gate");
 
-        Assert.Contains($"bash {CheckScript} \"$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk\"", job, StringComparison.Ordinal);
+        AssertRunsTheCheckAndKeepsItsResult(job);
         Assert.DoesNotContain("continue-on-error", job, StringComparison.Ordinal);
         Assert.Empty(Switches(job));
         Assert.Contains("android-emulator]", gate, StringComparison.Ordinal);
@@ -83,6 +97,9 @@ public sealed partial class AndroidReleaseBuildTests
     [InlineData(".github/workflows/ci.yml", true)]
     [InlineData(".github/workflows/packages.yml", true)]
     [InlineData("Directory.Packages.props", true)]
+    [InlineData("Directory.Build.props", true)]
+    [InlineData("Directory.Build.targets", true)]
+    [InlineData(".github/actions/setup-dotnet/action.yml", true)]
     [InlineData("ui/Nx.UI.Components/Views/AppShellView.axaml", false)]
     [InlineData("docs/deploy/packages.md", false)]
     public void CiChoosesTheChangesThatRunTheCheck(string path, bool runs)
@@ -92,6 +109,29 @@ public sealed partial class AndroidReleaseBuildTests
         Assert.True(pattern.Success, "ci.yml no longer says which changes run the emulator check (apk_re).");
         Assert.Equal(runs, Regex.IsMatch(path, pattern.Groups["pattern"].Value, RegexOptions.None, TimeSpan.FromSeconds(1)));
     }
+
+    /// <summary>
+    /// A change to a workflow that the check guards must run the tests: CI skips them for the files its <c>ignore</c>
+    /// pattern names.
+    /// </summary>
+    [Theory]
+    [InlineData(".github/workflows/ci.yml")]
+    [InlineData(".github/workflows/packages.yml")]
+    [InlineData("scripts/android-emulator-check.sh")]
+    public void CiRunsTheTestsForAChangeTheGuardsRead(string path)
+    {
+        Match pattern = Regex.Match(Workflow("ci.yml"), "ignore='(?<pattern>[^']+)'", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        Assert.True(pattern.Success, "ci.yml no longer says which changes run no test (ignore).");
+        Assert.DoesNotMatch(pattern.Groups["pattern"].Value, path);
+    }
+
+    /// <summary>The script's line ends with the APK: nothing after it can swallow its result.</summary>
+    private static void AssertRunsTheCheckAndKeepsItsResult(string job)
+        => Assert.Contains(
+            $"        run: bash {CheckScript} \"$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk\"\n",
+            job,
+            StringComparison.Ordinal);
 
     private static string Workflow(string name)
         => File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", name)).ReplaceLineEndings("\n");
