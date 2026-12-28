@@ -25,15 +25,17 @@ public sealed class NotificationTextTests
         => Assert.Equal("a b ", PackageDesktopNotifier.Showable("a" + '\uD83D' + "b" + '\uDE00'));
 
     [Fact]
-    public async Task PreferencesStoredBeforeTheSwitchExisted_ShowTheText()
+    public async Task PreferencesStoredBeforeTheSwitchExisted_ShowTheTextAndKeepRunning()
     {
         string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
-        await File.WriteAllTextAsync(path, """{ "CloseToTray": true }""").ConfigureAwait(true);
+        await File.WriteAllTextAsync(path, """{ "StartOnSystemStartup": false, "CloseToTray": false, "LockOnIdle": true }""").ConfigureAwait(true);
         try
         {
             UserPreferences loaded = await new JsonFileUserPreferencesStore(path).LoadAsync().ConfigureAwait(true);
 
-            Assert.True(loaded.CloseToTray);
+            Assert.True(loaded.LockOnIdle);
+            Assert.False(loaded.QuitsOnClose);
+            Assert.Null(loaded.StartsWithSystem);
             Assert.False(loaded.HideMessageInNotification);
         }
         finally

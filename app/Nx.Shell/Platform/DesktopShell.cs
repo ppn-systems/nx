@@ -85,6 +85,23 @@ internal sealed class DesktopShell : IDisposable
     }
 
     /// <summary>
+    /// Hands the main window to the lifetime, which shows it as the app starts. In the tray the lifetime gets it only
+    /// after that moment, so that it stays hidden until the member asks for it.
+    /// </summary>
+    internal static void Place(IClassicDesktopStyleApplicationLifetime lifetime, Window window, AppShellViewModel shell, bool startsInTray)
+    {
+        if (!startsInTray)
+        {
+            lifetime.MainWindow = window;
+            return;
+        }
+
+        // No window opens to say so, and messages must reach the system's notifications from the first one.
+        shell.SetAppInFront(false);
+        Dispatcher.UIThread.Post(() => lifetime.MainWindow = window);
+    }
+
+    /// <summary>
     /// Whether a closing main window is hidden instead: only when the member asked it to close. A shutdown the system or
     /// the app asks for always goes through.
     /// </summary>
@@ -201,6 +218,7 @@ internal sealed class DesktopShell : IDisposable
             e.Cancel = true;
             _shell.ClosePhotoViewers();
             _window.Hide();
+            _shell.NoteHiddenToTray();
         }
     }
 
