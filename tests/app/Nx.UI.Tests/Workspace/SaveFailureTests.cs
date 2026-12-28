@@ -486,8 +486,9 @@ public sealed class SaveFailureTests
         WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
         await using (vm.ConfigureAwait(true))
         {
+            // Unanswered from the start: the first load already shows that room and tries to mark it read.
+            _ = session.MarkReadAsync(failing.RoomId, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromException<OpStatus>(new TimeoutException()));
             await vm.InitializeAsync().ConfigureAwait(true);
-            _ = session.MarkReadAsync(failing.RoomId, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromException<OpStatus>(new TimeoutException()));
             int before = vm.ConversationList.InternalUnreadTotal;
 
             await vm.ConversationList.MarkAllConversationsReadCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -511,6 +512,8 @@ public sealed class SaveFailureTests
         WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
         await using (vm.ConfigureAwait(true))
         {
+            // The first load shows a room and tries to mark it read; refused, so that all three stay unread.
+            _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
             await vm.InitializeAsync().ConfigureAwait(true);
             TaskCompletionSource<OpStatus> silent = new();
             int calls = 0;

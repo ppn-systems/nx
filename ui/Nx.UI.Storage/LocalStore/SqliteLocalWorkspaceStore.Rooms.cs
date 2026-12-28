@@ -22,10 +22,13 @@ public sealed partial class SqliteLocalWorkspaceStore
     {
         return _queue.RunAsync<IReadOnlyList<ConversationRoomItem>>(async workerCt =>
         {
+            List<ConversationRoomItem> rooms = await this.ReadRoomsAsync(workerCt).ConfigureAwait(false);
+            DateTimeOffset now = _time.GetUtcNow();
+
             // A message can have expired since the last write: it leaves the disk now, not only the answer.
             try
             {
-                await this.ScrubExpiredRoomsAsync(workerCt).ConfigureAwait(false);
+                await this.ScrubExpiredRoomsAsync(rooms, now, workerCt).ConfigureAwait(false);
             }
             catch (SqliteException ex)
             {
@@ -33,8 +36,6 @@ public sealed partial class SqliteLocalWorkspaceStore
                 this.NoteDamage(ex);
             }
 
-            List<ConversationRoomItem> rooms = await this.ReadRoomsAsync(workerCt).ConfigureAwait(false);
-            DateTimeOffset now = _time.GetUtcNow();
             return [.. rooms.Select(r => StoredRoomPreview.Applies(r) && r.LastMessageExpiresAtUtc <= now ? _preview.Sanitize(r, null, now) : r)];
         }, ct);
     }
@@ -56,10 +57,10 @@ public sealed partial class SqliteLocalWorkspaceStore
         return result;
     }
 
-    private async Task ScrubExpiredRoomsAsync(CancellationToken ct)
+    // Writes each room whose preview ended. What the caller read stays as it was.
+    private async Task ScrubExpiredRoomsAsync(List<ConversationRoomItem> rooms, DateTimeOffset now, CancellationToken ct)
     {
-        DateTimeOffset now = _time.GetUtcNow();
-        foreach (ConversationRoomItem room in await this.ReadRoomsAsync(ct).ConfigureAwait(false))
+        foreach (ConversationRoomItem room in rooms)
         {
             if (room.LastMessageExpiresAtUtc is { } end && end <= now)
             {

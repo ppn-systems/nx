@@ -13,6 +13,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
@@ -153,10 +154,125 @@ public sealed class DialogKeyboardHeadlessTests
             }
 
             // The list is all of them: what is left are the gates, and the trust question of the server screen.
+            KeptParts.BuildAll(scene.View);
+            scene.Pump();
             Control[] others = [.. scene.Roots().Except(seen)];
             Assert.Equal(
                 ["Border", "Border", "PrivacyNoticeGateView", "RequiredPasswordView"],
                 others.Select(static other => other.GetType().Name).Order(StringComparer.Ordinal));
+        });
+
+    public enum Closing
+    {
+        Escape,
+        Button,
+        Back,
+        TapBeside,
+    }
+
+    // A dialog is built on the first opening and kept: every way of closing it works on that one and on the next.
+    [Theory]
+    [InlineData(Closing.Escape)]
+    [InlineData(Closing.Button)]
+    [InlineData(Closing.Back)]
+    [InlineData(Closing.TapBeside)]
+    public Task EveryDialog_OpensAndCloses_TheFirstAndTheSecondTime(Closing closing)
+        => RunAsync(scene =>
+        {
+            List<string> closedByTap = [];
+            foreach (Case dialog in Dialogs())
+            {
+                TextBox composer = scene.FocusComposer();
+                for (int opening = 1; opening <= 2; opening++)
+                {
+                    string at = $"{dialog.Name}, opening {opening}";
+                    dialog.Open(scene);
+                    scene.Pump();
+                    Control root = scene.OpenRoot(at);
+                    Assert.True(scene.FocusIsIn(root), $"{at}: focus is not inside");
+
+                    switch (closing)
+                    {
+                        case Closing.Escape:
+                            scene.Press(Key.Escape, PhysicalKey.Escape);
+                            break;
+                        case Closing.Button:
+                            ICommand? close = root.GetValue(DialogBehavior.CloseProperty);
+                            Button button = root.GetVisualDescendants().OfType<Button>()
+                                .First(candidate => candidate.IsEffectivelyVisible && ReferenceEquals(candidate.Command, close));
+                            _ = button.Focus();
+                            scene.Press(Key.Enter, PhysicalKey.Enter);
+                            break;
+                        case Closing.Back:
+                            scene.Window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+                            scene.Pump();
+                            break;
+                        case Closing.TapBeside:
+                            // The bare corner of the root, where one is: the press is the root's own.
+                            scene.Click(root.TranslatePoint(new Point(2, 2), scene.Window)!.Value, touch: false);
+                            if (dialog.IsOpen(scene))
+                            {
+                                scene.Press(Key.Escape, PhysicalKey.Escape);
+                            }
+                            else
+                            {
+                                closedByTap.Add(dialog.Name);
+                            }
+
+                            break;
+                        default:
+                            Assert.Fail("unknown way of closing");
+                            break;
+                    }
+
+                    Assert.False(dialog.IsOpen(scene), $"{at}: did not close");
+                    Assert.True(ReferenceEquals(composer, scene.Focused), $"{at}: focus did not return");
+                }
+            }
+
+            if (closing == Closing.TapBeside)
+            {
+                string[] expected =
+                [
+                    "add members", "friend request", "notify level", "edit room", "disappearing", "mute",
+                    "danger confirmation", "profile", "receive status",
+                ];
+                Assert.Equal(expected.SelectMany(static name => (string[])[name, name]), closedByTap);
+            }
+        });
+
+    [Fact]
+    public Task TheDangerConfirmation_FocusesCancel_EveryTime()
+        => RunAsync(scene =>
+        {
+            DangerConfirmViewModel confirmation = scene.Vm.Room.RoomActions.Confirmation;
+            for (int opening = 1; opening <= 2; opening++)
+            {
+                confirmation.IsOpen = true;
+                scene.Pump();
+                Assert.Equal("DangerCancel", (scene.Focused as Control)?.Name);
+                confirmation.IsOpen = false;
+                scene.Pump();
+            }
+        });
+
+    // D17: a dialog built after the workspace locked is under the lock like one built before.
+    [Fact]
+    public Task ADialogFirstBuiltUnderTheLock_GetsNeitherTheFocusNorAKey()
+        => RunAsync(scene =>
+        {
+            scene.Shell.Settings.LockNowCommand.Execute(null);
+            scene.Pump();
+            Control locked = scene.OpenRoot("lock");
+
+            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Pump();
+
+            Control mute = scene.OpenRoots().Single(root => !ReferenceEquals(root, locked));
+            Assert.True(scene.FocusIsIn(locked));
+            Assert.False(mute.Focus());
+            scene.Press(Key.Escape, PhysicalKey.Escape);
+            Assert.True(scene.Vm.Room.MuteModal.IsOpen);
         });
 
     [Fact]
@@ -187,6 +303,8 @@ public sealed class DialogKeyboardHeadlessTests
         => RunAsync(scene =>
         {
             Assert.True(scene.View.TryFindResource("Nx.BackdropScrim", scene.Window.ActualThemeVariant, out object? scrim));
+            KeptParts.BuildAll(scene.View);
+            scene.Pump();
             Control[] scrims =
             [
                 .. scene.View.GetLogicalDescendants().OfType<Border>()
@@ -738,6 +856,43 @@ public sealed class DialogKeyboardHeadlessTests
                 Dispatcher.UIThread.RunJobs();
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 Assert.Equal(1, closed[2]);
+                window.Close();
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+    [Fact]
+    public async Task ATapBeside_ClosesADialogOnlyWhileItAsksForIt()
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            () =>
+            {
+                int closed = 0;
+                Border root = new() { Background = Brushes.Black, Child = new Border { Width = 50, Height = 50, Background = Brushes.White } };
+                DialogBehavior.SetClose(root, new RelayCommand(() => closed++));
+                DialogBehavior.SetIsDialog(root, true);
+                Window window = HeadlessWindows.Track(new Window { Width = 400, Height = 300, Content = root });
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                void Tap(Point at)
+                {
+                    window.MouseDown(at, MouseButton.Left);
+                    window.MouseUp(at, MouseButton.Left);
+                    Dispatcher.UIThread.RunJobs();
+                }
+
+                Tap(new Point(5, 5));
+                Assert.Equal(0, closed);
+
+                DialogBehavior.SetCloseOnTapBeside(root, true);
+                Tap(new Point(200, 150));
+                Assert.Equal(0, closed);
+                Tap(new Point(5, 5));
+                Assert.Equal(1, closed);
+
+                DialogBehavior.SetCloseOnTapBeside(root, false);
+                Tap(new Point(5, 5));
+                Assert.Equal(1, closed);
                 window.Close();
                 return true;
             },
