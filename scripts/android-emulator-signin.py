@@ -246,8 +246,16 @@ def accept_notice():
     tap("Tiếp tục")
 
 
+def close_update_banner():
+    """A newer version in the release channel puts a banner over the top row of the list."""
+    seen = nodes()
+    if any("Mở trang tải xuống" in (n[1], n[2]) for n in seen):
+        tap("Đóng")
+
+
 def make_group():
     find("the empty conversation list", named("Bạn chưa có hội thoại nào."))
+    close_update_banner()
     snap("workspace")
     # By place: the top row of the conversation list (search and the plus button) is drawn but has no node in the
     # accessibility tree. The place is the plus button on the 1080x2340 screen of the pixel_5 device.
