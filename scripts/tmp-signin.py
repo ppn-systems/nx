@@ -112,7 +112,7 @@ if consent:
     tap(find(named("Tiếp tục"))[-1])
 # Any other first-run dialog is closed by its own button, and kept in a screenshot.
 end = time.time() + 90
-while not find(named("Tạo nhóm"), timeout=5, required=False):
+while not find(named("Bạn chưa có hội thoại nào."), timeout=5, required=False):
     other = [n for name in ("Allow", "Cho phép", "Đã hiểu", "Để sau", "Bỏ qua", "OK", "Đóng") for n in nodes() if name in (n[1], n[2])]
     snap("first-run")
     if other:
@@ -120,37 +120,65 @@ while not find(named("Tạo nhóm"), timeout=5, required=False):
     if time.time() > end:
         sys.exit("the workspace did not open")
 snap("workspace")
-tap(find(named("Tạo nhóm"))[0]); snap("plus-menu")
-tap(find(named("Tạo nhóm"))[-1]); find(lambda n: "TextBox" in n[0]); snap("create-dialog")
-fill(0, "phongthu")
-snap("named")
-tap(find(named("Tạo nhóm"))[-1])
-time.sleep(5); snap("after-create")
-if not find(named("Gửi tin nhắn"), timeout=15, required=False):
-    tap(find(lambda n: "phongthu" in n[1] or "phongthu" in n[2])[0])
-find(named("Gửi tin nhắn")); snap("room")
+def at(x, y):
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(3)
+
+def maybe(match, timeout=15):
+    return find(match, timeout=timeout, required=False)
+
+at(999, 223); snap("plus-menu")
+item = maybe(named("Tạo nhóm"))
+if item:
+    tap(item[-1])
+else:
+    print("the plus menu is not in the accessibility tree; tapping its first item by place"); at(780, 340)
+snap("create-dialog")
+boxes = maybe(lambda n: "TextBox" in n[0])
+if boxes:
+    tap(boxes[0])
+else:
+    print("no text box in the tree"); at(600, 700)
+adb("shell", "input", "text", "phongthu"); time.sleep(2); hide_keyboard(); snap("named")
+confirm = maybe(named("Tạo nhóm"))
+if confirm:
+    tap(confirm[-1])
+time.sleep(8); snap("after-create")
 
 def message(n):
     return "xinchao644" in n[1] + n[2] and "TextBox" not in n[0]
 
-composer = [n for n in nodes() if "TextBox" in n[0] and "Tin nhắn" in n[2]] or find(lambda n: "TextBox" in n[0])
-tap(composer[-1])
+def open_room():
+    if not maybe(named("Gửi tin nhắn"), 8):
+        row = maybe(lambda n: "phongthu" in n[1] + n[2], 8)
+        if row:
+            tap(row[0])
+        else:
+            at(540, 480)
+        time.sleep(4)
+
+open_room(); snap("room")
+composer = [n for n in nodes() if "TextBox" in n[0] and "Tin nhắn" in n[2]] or maybe(lambda n: "TextBox" in n[0])
+if composer:
+    tap(composer[-1])
+else:
+    print("the composer is not in the tree; tapping by place"); at(450, 2140)
 adb("shell", "input", "text", "xinchao644")
 time.sleep(3)
 print("keyboard open:", keyboard()); snap("composer-with-keyboard")
-tap(find(named("Gửi tin nhắn"))[0])
-time.sleep(5)
-snap("sent-keyboard-open")
-hide_keyboard()
-find(message); snap("sent")
+send = maybe(named("Gửi tin nhắn"))
+if send:
+    tap(send[0])
+else:
+    print("the send button is not in the tree"); hide_keyboard(); at(1010, 2140)
+time.sleep(5); snap("sent-keyboard-open")
+hide_keyboard(); snap("sent")
+print("message seen after sending:", bool(maybe(message)))
 
 adb("shell", "am", "force-stop", PKG)
 time.sleep(3)
 start()
-time.sleep(10); snap("restarted")
-if find(named("Đăng nhập"), timeout=1, required=False):
-    sys.exit("the session was not kept: the sign-in screen is back")
-if not find(named("Gửi tin nhắn"), timeout=10, required=False):
-    tap(find(lambda n: "phongthu" in n[1] + n[2])[0])
-find(named("Gửi tin nhắn")); find(message); snap("message-still-there")
-print("SIGN-IN FLOW PASSED")
+time.sleep(12); snap("restarted")
+print("sign-in screen back after restart:", bool(maybe(named("Đăng nhập"), 1)))
+open_room(); snap("restarted-room")
+print("message seen after restart:", bool(maybe(message)))

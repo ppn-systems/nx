@@ -480,25 +480,12 @@ jobs:
           code=0; OUT="$out" python3 -I scripts/tmp-signin.py || code=$?
           adb="$ANDROID_HOME/platform-tools/adb"
           "$adb" logcat -d > "$out/logcat.txt"
+          echo "== messages kept by the server"; docker exec signin-pg psql -U postgres -d nx -Atc "select table_name from information_schema.tables where table_name like '%message%' order by 1" || true
+          docker exec signin-pg psql -U postgres -d nx -Atc "select count(*) from messages where to_jsonb(messages)::text like '%xinchao644%'" || true
           echo "== crash marks"; grep -E "FATAL|Unhandled|MissingMethod|MissingMember|TypeLoad|TypeInitialization|MissingManifest|DllNotFound|EntryPointNotFound" "$out/logcat.txt" | head -20 || true
           echo "== fault file"; "$adb" shell 'find /data/data/com.ppnsys.nx -name faults.log -exec cat {} +' | head -60 || true
           echo "== host log"; tail -n 30 "$out/host.log"
           exit "$code"
-
-      - name: TEMPORARY the sto brand through the same check
-        if: always()
-        shell: bash
-        timeout-minutes: 20
-        env:
-          NX_CHECK_PACKAGE: asia.sto.chat
-          NX_CHECK_OUT: ${{ runner.temp }}/check/sto
-          NX_CHECK_EXPECT_FIREBASE: 1
-        run: |
-          set -euo pipefail
-          rm -rf artifacts
-          bash scripts/android-emulator-check.sh google-services app/Nx.Android/google-services.json
-          dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-x64 -o "$RUNNER_TEMP/apk-sto" -p:Brand=sto -p:AndroidPackageFormat=apk
-          bash scripts/android-emulator-check.sh "$RUNNER_TEMP/apk-sto/asia.sto.chat-Signed.apk"
 
       - uses: actions/upload-artifact@v7
         if: always()
