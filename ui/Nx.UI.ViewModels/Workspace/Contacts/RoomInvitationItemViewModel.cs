@@ -56,6 +56,10 @@ public sealed partial class RoomInvitationItemViewModel : ObservableObject
     /// <summary>Avatar palette index.</summary>
     public int ColorIndex { get; }
 
+    /// <summary>Picture, or <see langword="null"/> while there is none: the initials stand then.</summary>
+    [ObservableProperty]
+    public partial byte[]? AvatarBytes { get; set; }
+
     /// <summary>Accepts the group invitation and joins the group.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task AcceptAsync() => _onRespond(this.InvitationId, true);

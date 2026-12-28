@@ -28,6 +28,7 @@ public sealed partial class OverseeViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly Action<IReadOnlyList<ConversationRoomItem>> _apply;
     private readonly ActionNotice _notice;
+    private int _listing;
 
     /// <summary>Creates the oversee entry over the session and the workspace hooks.</summary>
     public OverseeViewModel(
@@ -60,6 +61,17 @@ public sealed partial class OverseeViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
 
+    /// <summary>Forgets the listing: the reloaded room list no longer holds its rooms, so there is no next page of it.</summary>
+    internal void Forget()
+    {
+        _listing++;
+        this.Rooms = [];
+        this.HasMore = false;
+    }
+
+    [RelayCommand]
+    private void DismissStatus() => this.StatusText = string.Empty;
+
     /// <summary>Loads the audited room list and merges the rooms into the conversation list.</summary>
     [RelayCommand]
     public async Task OpenAsync(CancellationToken ct = default)
@@ -91,7 +103,9 @@ public sealed partial class OverseeViewModel : ObservableObject
             return;
         }
 
-        if (await this.ListAsync(this.Rooms[^1].RoomId, ct).ConfigureAwait(true) is not (bool hasMore, IReadOnlyList<ConversationRoomItem> rooms))
+        int asked = _listing;
+        if (await this.ListAsync(this.Rooms[^1].RoomId, ct).ConfigureAwait(true) is not (bool hasMore, IReadOnlyList<ConversationRoomItem> rooms)
+            || asked != _listing)
         {
             return;
         }

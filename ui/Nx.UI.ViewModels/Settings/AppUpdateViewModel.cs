@@ -32,6 +32,7 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsRestartVisible))]
     [NotifyPropertyChangedFor(nameof(IsBannerVisible))]
     [NotifyPropertyChangedFor(nameof(BannerActionLabel))]
+    [NotifyPropertyChangedFor(nameof(HasReleaseNotes))]
     public partial AppUpdateSnapshot Snapshot { get; set; }
 
     [ObservableProperty]
@@ -104,6 +105,14 @@ public sealed partial class AppUpdateViewModel : ObservableObject
         AppUpdateStatus.Idle or AppUpdateStatus.Checking or AppUpdateStatus.UpToDate or AppUpdateStatus.Downloading or AppUpdateStatus.Failed => _loc.SettingsUpdateCheckButton,
         _ => _loc.SettingsUpdateCheckButton,
     };
+
+    /// <summary>Where the notes of the offered version can be read, or <see langword="null"/>.</summary>
+    public string? ReleaseNotesUrl => this.Snapshot.Status is AppUpdateStatus.Available or AppUpdateStatus.ReadyToInstall
+        ? this.Snapshot.ReleaseNotesUrl
+        : null;
+
+    /// <summary>Whether there are notes to open.</summary>
+    public bool HasReleaseNotes => !string.IsNullOrWhiteSpace(this.ReleaseNotesUrl);
 
     /// <summary>Whether the "Check for updates" button is visible.</summary>
     public bool IsCheckVisible => this.Snapshot.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;

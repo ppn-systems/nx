@@ -251,6 +251,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice, this.CustomerInfo);
         _opener = new RoomOpener(_session, _cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList);
         _roomList = new RoomListReloader(_session, _cache, this.Room, this.MessageTimeline);
+        _roomList.Reloaded += this.ForgetOverseeListing;
         _loader = new WorkspaceLoader(
             _session,
             _cache,
@@ -535,6 +536,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
+    private void ForgetOverseeListing() => this.Oversee.Forget();
     private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms) { foreach (ConversationRoomItem r in rooms) { _cache.UpsertRoom(r); } this.RefreshConversationList(); }
 
     /// <summary>True exactly while the session is restoring or re-establishing its connection.</summary>

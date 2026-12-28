@@ -3144,4 +3144,10 @@
   <data name="UpdateBannerReady" xml:space="preserve">
     <value>Bản cập nhật đã sẵn sàng để cài đặt</value>
   </data>
+  <data name="OverseeLoadMore" xml:space="preserve">
+    <value>Tải thêm phòng</value>
+  </data>
+  <data name="SettingsUpdateReleaseNotes" xml:space="preserve">
+    <value>Có gì mới</value>
+  </data>
 </root>

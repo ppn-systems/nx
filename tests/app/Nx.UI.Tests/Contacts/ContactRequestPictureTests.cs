@@ -1,0 +1,117 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using NSubstitute;
+using Nx.Shell.Platform;
+using Nx.UI.Components.Controls;
+using Nx.UI.Components.Views;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests.Contacts;
+
+/// <summary>Friend request and group invitation rows draw the picture the server names, and initials without one.</summary>
+[Collection("Headless")]
+public sealed class ContactRequestPictureTests
+{
+    private static readonly byte[] s_png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+    private static readonly DateTimeOffset s_at = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(ContactsSubTab.FriendRequests)]
+    [InlineData(ContactsSubTab.GroupInvitations)]
+    public async Task Rows_DrawTheirPicture_AndInitialsWhereThereIsNone(ContactsSubTab tab)
+    {
+        Guid with = Guid.CreateVersion7();
+        EmptyListSession list = new();
+        _ = list.Session.DownloadObjectBytesAsync(with, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(s_png));
+        _ = list.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot
+        {
+            IncomingRequests = [Request("Vương Bảo", with), Request("Đỗ Tới", Guid.Empty)],
+            OutgoingRequests = [Request("Lê Hà", with)],
+            RoomInvitations = [Invitation("Dự án", with), Invitation("Vận hành", Guid.Empty)],
+        }));
+        string[] pictured = tab == ContactsSubTab.FriendRequests ? ["VB", "LH"] : ["DÁ"];
+        string[] plain = tab == ContactsSubTab.FriendRequests ? ["ĐT"] : ["VH"];
+
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                WorkspaceViewModel vm = new(list.Session, new UIDispatcher(), new LocalizationService(), new InMemoryFilePickerService());
+                await using (vm.ConfigureAwait(true))
+                {
+                    await vm.InitializeAsync().ConfigureAwait(true);
+                    await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+                    vm.Contacts.ActiveSubTab = tab;
+                    ContactsView view = new() { DataContext = vm };
+                    Window window = HeadlessWindows.Track(new Window { Width = 1000, Height = 900, Content = view }).Themed();
+                    window.Show();
+                    try
+                    {
+                        Stopwatch waited = Stopwatch.StartNew();
+                        List<AvatarBadgeControl> badges;
+                        do
+                        {
+                            Dispatcher.UIThread.RunJobs();
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                            await Task.Delay(10).ConfigureAwait(true);
+                            badges = [.. view.GetVisualDescendants().OfType<AvatarBadgeControl>().Where(b => b.IsEffectivelyVisible)];
+                        }
+                        while (badges.Count(b => b.ImageBytes is not null) < pictured.Length && waited.Elapsed < TimeSpan.FromSeconds(30));
+
+                        ViewPictures.Save(window, $"contacts-{tab}-desktop");
+                        window.Width = 390;
+                        vm.Navigation.IsCompactLayout = true;
+                        ViewPictures.Save(window, $"contacts-{tab}-phone");
+
+                        Assert.Equal(pictured.Order(), badges.Where(b => b.ImageBytes == s_png).Select(b => b.Initials).Order());
+                        Assert.Equal(plain, badges.Where(b => b.ImageBytes is null && plain.Contains(b.Initials)).Select(b => b.Initials));
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private static FriendRequestItem Request(string name, Guid picture)
+        => new()
+        {
+            RequestId = Guid.CreateVersion7(),
+            PeerMemberId = Guid.CreateVersion7(),
+            PeerDisplayName = name,
+            PeerAvatarObjectId = picture,
+            CreatedAtUtc = s_at,
+        };
+
+    private static RoomInvitationItem Invitation(string name, Guid picture)
+        => new()
+        {
+            InvitationId = Guid.CreateVersion7(),
+            RoomId = Guid.CreateVersion7(),
+            RoomName = name,
+            RoomAvatarObjectId = picture,
+            InviterDisplayName = "Lan",
+            CreatedAtUtc = s_at,
+        };
+}

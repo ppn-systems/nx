@@ -16,18 +16,16 @@ namespace Nx.UI.Core.Models;
 /// <param name="Shortcut">Slash shortcut.</param>
 /// <param name="Title">Display title.</param>
 /// <param name="Content">Reply body.</param>
-/// <param name="IsMine">Whether the signed-in member owns the reply (personal) or may edit it.</param>
 public sealed record QuickReplyTemplate(
     Guid Id,
     QuickReplyScope Scope,
     string Shortcut,
     string Title,
-    string Content,
-    bool IsMine)
+    string Content)
 {
     /// <summary>Initializes a personal template with a new id (offline showcase seed).</summary>
     public QuickReplyTemplate(string shortcut, string title, string content)
-        : this(Guid.CreateVersion7(), QuickReplyScope.Personal, shortcut, title, content, true)
+        : this(Guid.CreateVersion7(), QuickReplyScope.Personal, shortcut, title, content)
     {
     }
 }

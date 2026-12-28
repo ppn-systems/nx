@@ -133,7 +133,7 @@ internal sealed class ChannelAccountRegistry
         [
             .. _accounts
                 .Where(static a => a.Value.State == ChannelAccountState.NeedsRelogin)
-                .Select(static a => new ChannelAccountNoticeItem(a.Key, a.Value.DisplayName))
+                .Select(static a => new ChannelAccountNoticeItem(a.Value.DisplayName))
                 .OrderBy(static n => n.DisplayName, StringComparer.OrdinalIgnoreCase),
         ];
     }

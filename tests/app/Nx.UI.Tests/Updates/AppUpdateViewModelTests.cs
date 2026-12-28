@@ -12,8 +12,15 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Linq;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Shell.Updates;
+using Nx.UI.Components.Services;
+using Nx.UI.Components.Views.Settings;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
@@ -25,6 +32,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Updates;
 
+[Collection("Headless")]
 public sealed class AppUpdateViewModelTests
 {
     [Fact]
@@ -129,6 +137,62 @@ public sealed class AppUpdateViewModelTests
         {
             await shell.DisposeAsync().ConfigureAwait(true);
         }
+    }
+
+    [Theory]
+    [InlineData(AppUpdateStatus.Available, true)]
+    [InlineData(AppUpdateStatus.ReadyToInstall, true)]
+    [InlineData(AppUpdateStatus.UpToDate, false)]
+    public async Task UpdateCard_OffersTheReleaseNotes_OfAnOfferedVersion(AppUpdateStatus status, bool offered)
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        FakeAppUpdateService service = new();
+        List<Uri> opened = [];
+
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new ImmediateDispatcher(), time: time, startInWorkspace: false, appUpdateService: service);
+                ExternalUriLauncher.LaunchOverride = uri =>
+                {
+                    opened.Add(uri);
+                    return Task.FromResult(true);
+                };
+                try
+                {
+                    GeneralSettingsView view = new() { DataContext = shell.Settings };
+                    Window window = HeadlessWindows.Track(new Window { Width = 700, Height = 900, Content = view }).Themed();
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    Button notes = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ReleaseNotesButton");
+                    Assert.False(notes.IsVisible);
+
+                    service.Publish(new AppUpdateSnapshot(status, "1.0.0", "1.3.0", "https://example.test/notes", 0d, IsMandatory: false, CanAutoInstall: true, ErrorMessage: null));
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Equal(offered, notes.IsVisible);
+                    if (offered)
+                    {
+                        ViewPictures.Save(window, "release-notes-desktop");
+                        window.Width = 390;
+                        ViewPictures.Save(window, "release-notes-phone");
+                        Assert.Equal(shell.Settings.L.SettingsUpdateReleaseNotes, notes.Content);
+                        notes.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Dispatcher.UIThread.RunJobs();
+                    }
+
+                    window.Close();
+                }
+                finally
+                {
+                    ExternalUriLauncher.LaunchOverride = null;
+                    await shell.DisposeAsync().ConfigureAwait(true);
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(offered ? ["https://example.test/notes"] : [], opened.Select(u => u.AbsoluteUri));
     }
 
     [Fact]

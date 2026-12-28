@@ -18,6 +18,7 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
+    private readonly ContactAvatarSource _avatars;
     private readonly Func<Guid, Task> _onOpenDirectChat;
     private readonly Func<Guid, bool, Task> _onRespondFriendRequest;
     private readonly Func<Guid, Task> _onCancelFriendRequest;
@@ -30,6 +31,7 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
     internal ContactRequestsViewModel(
         LocalizationService localization,
         TimeProvider time,
+        ContactAvatarSource avatars,
         Func<Guid, Task> onOpenDirectChat,
         Func<Guid, bool, Task> onRespondFriendRequest,
         Func<Guid, Task> onCancelFriendRequest,
@@ -37,6 +39,7 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
     {
         _loc = localization;
         _time = time;
+        _avatars = avatars;
         _onOpenDirectChat = onOpenDirectChat;
         _onRespondFriendRequest = onRespondFriendRequest;
         _onCancelFriendRequest = onCancelFriendRequest;
@@ -156,7 +159,7 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
         for (int i = 0; i < _allIncoming.Count; i++)
         {
             FriendRequestItem r = _allIncoming[i];
-            incoming.Add(new FriendRequestItemViewModel(
+            incoming.Add(this.WithAvatar(r.PeerAvatarObjectId, new FriendRequestItemViewModel(
                 r.RequestId,
                 r.PeerMemberId,
                 r.PeerDisplayName,
@@ -165,14 +168,14 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
                 r.AvatarColorIndex,
                 _loc,
                 _onRespondFriendRequest,
-                onOpenChat: _onOpenDirectChat));
+                onOpenChat: _onOpenDirectChat)));
         }
 
         List<FriendRequestItemViewModel> outgoing = new(_allOutgoing.Count);
         for (int i = 0; i < _allOutgoing.Count; i++)
         {
             FriendRequestItem r = _allOutgoing[i];
-            outgoing.Add(new FriendRequestItemViewModel(
+            outgoing.Add(this.WithAvatar(r.PeerAvatarObjectId, new FriendRequestItemViewModel(
                 r.RequestId,
                 r.PeerMemberId,
                 r.PeerDisplayName,
@@ -181,7 +184,7 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
                 r.AvatarColorIndex,
                 _loc,
                 onCancel: _onCancelFriendRequest,
-                onOpenChat: _onOpenDirectChat));
+                onOpenChat: _onOpenDirectChat)));
         }
 
         this.IncomingRequests.ReplaceAll(incoming);
@@ -199,16 +202,25 @@ public sealed partial class ContactRequestsViewModel : ObservableObject
                 "ContactsInvitedByFormat",
                 inv.InviterDisplayName,
                 RelativeTimeFormatter.FormatShort(inv.CreatedAtUtc, now, _loc));
-            items.Add(new RoomInvitationItemViewModel(
+            RoomInvitationItemViewModel item = new(
                 inv.InvitationId,
                 inv.RoomName,
                 subtitle,
                 inv.AvatarColorIndex,
                 _loc,
-                _onRespondRoomInvitation));
+                _onRespondRoomInvitation);
+            _avatars.RequestInto(inv.RoomAvatarObjectId, b => item.AvatarBytes = b);
+            items.Add(item);
         }
 
         this.GroupInvitations.ReplaceAll(items);
+    }
+
+    private FriendRequestItemViewModel WithAvatar(Guid objectId, FriendRequestItemViewModel item)
+    {
+        // A picture already loaded is handed over at once.
+        _avatars.RequestInto(objectId, b => item.AvatarBytes = b);
+        return item;
     }
 
     private string FormatRequestSubtitle(FriendRequestItem request, DateTimeOffset nowUtc)
