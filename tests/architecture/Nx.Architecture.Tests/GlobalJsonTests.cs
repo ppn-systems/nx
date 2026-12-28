@@ -66,6 +66,25 @@ public sealed partial class GlobalJsonTests
         Assert.DoesNotContain("new globaljson", text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// SourceLink in the .NET 10 SDK rejects the 64-character commit ids of this repository, so a build with a checkout
+    /// fails unless it is off. Releases and the portal are built by hand: nothing else would show this before then.
+    /// </summary>
+    [Fact]
+    public void EveryWorkflowThatBuildsTurnsSourceLinkOff()
+    {
+        List<string> builds = [.. Directory
+            .EnumerateFiles(Path.Combine(RepositoryLayout.Root, ".github", "workflows"), "*.yml")
+            .Select(path => File.ReadAllText(path).ReplaceLineEndings("\n"))
+            .Where(text => DotNetSetup().IsMatch(text))];
+
+        Assert.NotEmpty(builds);
+        Assert.All(builds, text => Assert.Matches(@"(?m)^env:\n(?:  .*\n)*?  EnableSourceLink: false$", text));
+    }
+
+    [GeneratedRegex(@"(?m)^[ -]*uses:\s*(actions/setup-dotnet@|\./\.github/actions/setup-dotnet)")]
+    private static partial Regex DotNetSetup();
+
     private static JsonElement Sdk()
     {
         using JsonDocument file = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryLayout.Root, "global.json")));

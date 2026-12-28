@@ -32,7 +32,7 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 
 ## The .NET SDK
 
-`global.json` at the root allows any .NET 10 SDK and no other major version or preview. It is the only place that names the SDK: workflows use `global-json-file: global.json` (`.github/actions/setup-dotnet` does, and prints `dotnet --version`), never `dotnet-version`. Without the file `dotnet` takes the highest SDK on the runner image. The Dockerfiles do not copy it, because each `dotnet/sdk` image holds one SDK; `GlobalJsonTests` keeps their major version equal to it.
+`global.json` at the root allows any .NET 10 SDK and no other major version or preview. It is the only place that names the SDK: workflows use `global-json-file: global.json` (`.github/actions/setup-dotnet` does, and prints `dotnet --version`), never `dotnet-version`. Without the file `dotnet` takes the highest SDK on the runner image. The Dockerfiles do not copy it, because each `dotnet/sdk` image holds one SDK; `GlobalJsonTests` keeps their major version equal to it. A workflow that builds sets `EnableSourceLink: false`, because SourceLink in the .NET 10 SDK rejects the 64-character commit ids of this repository.
 
 ## Adding a project
 

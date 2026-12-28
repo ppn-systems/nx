@@ -17,6 +17,8 @@ permissions:
   contents: read
 
 env:
+  # SourceLink in the .NET 10 SDK rejects this repository's 64-character commit ids.
+  EnableSourceLink: false
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
