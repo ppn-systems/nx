@@ -138,7 +138,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
             .Returns([TestData.Account(_organization, _account, state)]);
         OutboundJobRecord job = NewJob(_organization, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
@@ -147,9 +147,13 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(job.Id)),
             "account_not_active",
             Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).FailStaleOutboundJobsAsync(
-            _organization, _account, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, "account_not_active", Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(
+            _organization,
+            _account,
+            Arg.Is<OutboundTakeBack>(static t => t.ClaimLease == OutboundDeliveryPolicy.ClaimLease && t.SendLease == OutboundDeliveryPolicy.SendLease && t.InactiveReason == "account_not_active"),
+            Arg.Is<int>(static n => n > 0),
+            Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
         _ = _leases.DidNotReceiveWithAnyArgs().TryAcquireAsync(default!, default);
         Assert.False(_registry.IsManaged(_account));
     }
@@ -181,7 +185,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             .Returns([TestData.Account(_organization, _account)]);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_organization, _account));
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await this.WaitUntilSendableAsync().ConfigureAwait(true);
@@ -189,7 +193,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         await this.WaitUntilSettledAsync().ConfigureAwait(true);
 
         Assert.True(_registry.IsManaged(_account));
-        _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobsAsync(default, default!, default!, default);
     }
@@ -275,19 +279,19 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         TaskCompletionSource<ZaloSession> login = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(call => login.Task.WaitAsync(call.Arg<CancellationToken>()));
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns([NewJob(_organization, _account)]);
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         Assert.True(_registry.IsManaged(_account));
-        _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
 
         // Once it can send, the jobs are claimed without waiting for another sweep.
         TaskCompletionSource claimed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 _ = claimed.TrySetResult();
@@ -304,7 +308,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             .Returns([TestData.Account(_organization, _account)]);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_organization, _account));
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         Assert.True(_registry.IsManaged(_account));
         await this.WaitUntilSendableAsync().ConfigureAwait(true);
@@ -326,7 +330,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             .Returns(ids.Select(id => (_organization, id)).ToList());
         _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>())
             .Returns([.. ids.Select(id => TestData.Account(_organization, id, ChannelAccountState.NeedsRelogin))]);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, Arg.Any<Guid>(), Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
@@ -334,7 +338,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _ = _accounts.DidNotReceiveWithAnyArgs().GetChannelAccountAsync(default, default, default);
         foreach (Guid id in ids)
         {
-            _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, id, Arg.Any<int>(), Arg.Any<CancellationToken>());
+            _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, id, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
         }
     }
 
@@ -373,7 +377,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             // Make the account managed through the regular sweep, then signal a managed and an unmanaged account.
             _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>()).Returns([TestData.Account(_organization, _account)]);
             _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-            _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+            _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
             await _supervisor.SweepAsync(default).ConfigureAwait(true);
             await this.WaitUntilSettledAsync().ConfigureAwait(true);
             pushes.ClearReceivedCalls();
@@ -386,6 +390,41 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
 
         _ = pushes.Received(1).ClaimDueMarkerPushesAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
         _ = pushes.DidNotReceive().ClaimDueMarkerPushesAsync(_organization, Arg.Is<Guid>(id => id != _account), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Run_NeverRunsTwoSweepsAtOnce()
+    {
+        Func<CancellationToken, Task>? catchUp = null;
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        TaskCompletionSource captured = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = listener
+            .RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                catchUp = call.Arg<Func<CancellationToken, Task>>();
+                _ = captured.TrySetResult();
+                return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+            });
+        TaskCompletionSource ping = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _leases.PingAsync(Arg.Any<CancellationToken>()).Returns(ping.Task);
+        _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
+            .Returns(new List<(OrganizationId, Guid)>());
+        ZaloCommandProcessor commands = new(_accounts, _commands, _states, Substitute.For<IZaloClientFactory>(), _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        using ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
+        _runCts = new CancellationTokenSource();
+        _run = supervisor.RunAsync(_runCts.Token);
+        await captured.Task.WaitAsync(s_wait).ConfigureAwait(true);
+
+        Task first = catchUp!(_runCts.Token);
+        Task second = catchUp(_runCts.Token);
+
+        _ = _leases.Received(1).PingAsync(Arg.Any<CancellationToken>());
+
+        ping.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(s_wait).ConfigureAwait(true);
+        _ = _leases.Received(2).PingAsync(Arg.Any<CancellationToken>());
     }
 
     // Starts a second supervisor over the shared registry with a capturing listener; the run is left going until the test ends.
@@ -468,7 +507,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             .Returns([TestData.Account(_organization, _account)]);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_organization, _account));
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
         _ = _accounts.MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("boom")));
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
@@ -487,7 +526,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
 
         _ = _accounts.Received(1).MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
         _ = _channelRegistry.Received(1).ListOrganizationIdsAsync(Arg.Any<CancellationToken>());
-        _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received().ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
     }
 
     private async Task WaitUntilSendableAsync()

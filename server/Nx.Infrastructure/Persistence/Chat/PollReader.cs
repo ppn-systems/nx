@@ -18,10 +18,16 @@ internal static class PollReader
     internal static NpgsqlBatchCommand CreateStateCommand(string sql, OrganizationId organizationId, Guid[] messageIds, MemberId viewer)
     {
         NpgsqlBatchCommand command = new(sql);
+        AddStateParameters(command, organizationId, messageIds, viewer);
+        return command;
+    }
+
+    /// <summary>Adds the three common parameters of a state statement to <paramref name="command"/>.</summary>
+    internal static void AddStateParameters(NpgsqlBatchCommand command, OrganizationId organizationId, Guid[] messageIds, MemberId viewer)
+    {
         _ = command.Parameters.AddWithValue(organizationId.Value);
         _ = command.Parameters.AddWithValue(messageIds);
         _ = command.Parameters.AddWithValue(viewer.Value);
-        return command;
     }
 
     /// <summary>Reads the result of a state statement. An empty <paramref name="viewer"/> yields states without a choice.</summary>

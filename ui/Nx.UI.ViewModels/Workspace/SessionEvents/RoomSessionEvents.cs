@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -181,12 +180,9 @@ internal sealed class RoomSessionEvents : IDisposable
         _list.RefreshConversationList();
     }
 
-    // The mention list follows the new list, and the rows do when it changes a picture or who leads the room.
+    // The mention list follows the new list, and the rows do when it changes what they show of a member.
     private async Task ReloadOpenMembersAsync(Guid roomId)
     {
-        // Taken now: the cache changes its member list in place.
-        HashSet<Guid> leaders = Leaders(_cache.ActiveMembers);
-        HashSet<(Guid, Guid)> pictures = Pictures(_cache.ActiveMembers);
         if (!await _room.RoomMembers.ReloadAndCountAsync().ConfigureAwait(true)
             || _disposed
             || _cache.FindRoom(roomId) is not { } room)
@@ -194,19 +190,11 @@ internal sealed class RoomSessionEvents : IDisposable
             return;
         }
 
-        IReadOnlyList<ConversationMemberItem> after = _cache.ActiveMembers;
         _composer.Autocomplete.RefreshMembers();
-        bool ledByOthers = room.HighlightAdminMessages && !leaders.SetEquals(Leaders(after));
-        if ((ledByOthers || !pictures.SetEquals(Pictures(after))) && _cache.HasLoadedMessages(roomId))
+        if (_cache.HasLoadedMessages(roomId))
         {
-            _timeline.RebuildTimeline(room);
+            _timeline.RebuildIfBehind(room);
         }
-
-        static HashSet<Guid> Leaders(IReadOnlyList<ConversationMemberItem> members)
-            => [.. members.Where(static m => m.Role is RoomMemberRole.Owner or RoomMemberRole.Moderator).Select(static m => m.MemberId)];
-
-        static HashSet<(Guid, Guid)> Pictures(IReadOnlyList<ConversationMemberItem> members)
-            => [.. members.Where(static m => m.AvatarObjectId != Guid.Empty).Select(static m => (m.MemberId, m.AvatarObjectId))];
     }
 
     private void OnSessionRoomReadStateUpdated(Guid roomId, long lastReadSeq, int mentionCount)
@@ -296,6 +284,12 @@ internal sealed class RoomSessionEvents : IDisposable
             this.ApplyNamesToOpenMembers();
             IReadOnlyList<Guid> changed = _cache.ApplyMemberNames();
             ConversationRoomItem? open = _cache.FindRoom(_room.ActiveRoomId);
+
+            // Also a member who is only mentioned: none of the messages changes its sender then.
+            if (open is not null && _cache.HasLoadedMessages(open.RoomId))
+            {
+                _timeline.RebuildIfBehind(open);
+            }
 
             // Whatever replaced the list since the name was learnt has named its rows already, but not the header.
             if (open is not null)

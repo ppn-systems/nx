@@ -17,6 +17,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Commands;
 

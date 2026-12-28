@@ -21,6 +21,9 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// </summary>
 public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 {
+    // What the body tokens of this row were made from.
+    internal BodyTokensKey? TokensKey { get; set; }
+
     /// <summary>Initializes a new <see cref="MessageEntryViewModel"/>.</summary>
     /// <param name="model">What the row shows.</param>
     /// <param name="card">Attachment card state; required when the message has an attachment, otherwise <see langword="null"/>.</param>

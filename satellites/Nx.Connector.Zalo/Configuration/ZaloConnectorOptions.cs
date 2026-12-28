@@ -7,15 +7,6 @@ using Nx.Connector.Zalo.Media;
 
 namespace Nx.Connector.Zalo.Configuration;
 
-/// <summary>Thrown when a required environment variable is missing or malformed; names the variable, never its value.</summary>
-internal sealed class ZaloConfigurationException : Exception
-{
-    public ZaloConfigurationException(string message)
-        : base(message)
-    {
-    }
-}
-
 /// <summary>Runtime settings of the Zalo connector, read from environment variables.</summary>
 internal sealed class ZaloConnectorOptions
 {
@@ -75,20 +66,20 @@ internal sealed class ZaloConnectorOptions
     {
         ArgumentNullException.ThrowIfNull(lookup);
 
-        EnvironmentReader reader = new(lookup, static message => new ZaloConfigurationException(message));
+        EnvironmentReader reader = new(lookup, static message => new ConnectorConfigurationException(message));
         string connectionString = reader.Require(PostgresVariable);
         string keyText = reader.Require(SecretKeyVariable);
 
         byte[] key = new byte[SecretKeyLength];
         if (!Convert.TryFromBase64String(keyText, key, out int written) || written != SecretKeyLength)
         {
-            throw new ZaloConfigurationException($"{SecretKeyVariable} must be the base64 encoding of exactly {SecretKeyLength} bytes.");
+            throw new ConnectorConfigurationException($"{SecretKeyVariable} must be the base64 encoding of exactly {SecretKeyLength} bytes.");
         }
 
         int callTimeoutSeconds = reader.ReadInt("NX_ZALO_CALL_TIMEOUT_SECONDS", 30, 1);
         if (callTimeoutSeconds > MaxCallTimeoutSeconds)
         {
-            throw new ZaloConfigurationException("Environment variable NX_ZALO_CALL_TIMEOUT_SECONDS must be an integer between 1 and 40.");
+            throw new ConnectorConfigurationException("Environment variable NX_ZALO_CALL_TIMEOUT_SECONDS must be an integer between 1 and 40.");
         }
 
         return new ZaloConnectorOptions

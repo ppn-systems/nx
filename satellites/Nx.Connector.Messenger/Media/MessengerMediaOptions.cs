@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Connector.Messenger.Configuration;
 using Nx.Satellites.Media;
 using Nx.Satellites.Runtime;
 
@@ -29,7 +28,10 @@ internal sealed class MessengerMediaOptions
 
     public TimeSpan DownloadTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
-    /// <summary>Maximum parallel downloads in the whole process (bodies are buffered; the container is memory-limited).</summary>
+    /// <summary>
+    /// Files the whole process holds in memory at once, inbound downloads and outbound uploads together (bodies are buffered;
+    /// the container is memory-limited).
+    /// </summary>
     public int Concurrency { get; init; } = 2;
 
     /// <summary>Reads the media options; <see langword="null"/> when <c>NX_S3_BUCKET</c> is not configured.</summary>
@@ -41,11 +43,11 @@ internal sealed class MessengerMediaOptions
             return null;
         }
 
-        EnvironmentReader reader = new(lookup, static message => new MessengerConfigurationException(message));
+        EnvironmentReader reader = new(lookup, static message => new ConnectorConfigurationException(message));
         string[] suffixes = reader.ReadHostSuffixes("NX_MESSENGER_MEDIA_HOST_SUFFIXES", DefaultHostSuffixes);
         return new MessengerMediaOptions
         {
-            S3 = S3BlobStoreSettings.Load(lookup, static message => new MessengerConfigurationException(message))!,
+            S3 = S3BlobStoreSettings.Load(lookup, static message => new ConnectorConfigurationException(message))!,
             MaxBytes = reader.ReadRange("NX_MESSENGER_MEDIA_MAX_BYTES", DefaultMaxBytes, 1, DefaultMaxBytes),
             HostSuffixes = suffixes,
             DownloadTimeout = TimeSpan.FromSeconds(reader.ReadRange("NX_MESSENGER_MEDIA_TIMEOUT_SECONDS", 30, 1, 60)),

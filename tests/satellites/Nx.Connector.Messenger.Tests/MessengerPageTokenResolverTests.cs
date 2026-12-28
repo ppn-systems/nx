@@ -110,11 +110,11 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
         IOutboundJobStore jobs = Substitute.For<IOutboundJobStore>();
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
         _ = jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-        MessengerOutboundSender sender = new(jobs, _accounts, graph, TestData.Options(), time, NullLogger.Instance, _protector);
+        MessengerOutboundSender sender = new(jobs, _accounts, graph, TestData.Options(), time, NullLogger.Instance, TestData.MediaGate, _protector);
         TestData.SeedToken(_accounts, _protector, _organization, _account, DbToken);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         OutboundJobRecord job = TestData.Job(_organization, _account);
-        _ = jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job));
         handler.EnqueueSuccess("m_1");
 
@@ -127,7 +127,7 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
         _accounts.ClearReceivedCalls();
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, ChannelAccountState.Disabled));
         OutboundJobRecord job2 = TestData.Job(_organization, _account);
-        _ = jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job2]);
+        _ = jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job2]);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 

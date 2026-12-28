@@ -82,6 +82,7 @@ public sealed partial class MessageTimelineViewModel
 
     internal bool TryJumpToMessage(Guid targetMessageId)
     {
+        this.ShowStaleRows();
         MessageEntryViewModel? msg = targetMessageId == Guid.Empty
             ? null
             : this.TimelineEntries.OfType<MessageEntryViewModel>().FirstOrDefault(m => m.MessageId == targetMessageId);

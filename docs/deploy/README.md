@@ -76,6 +76,7 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 - Schema khởi đầu là `0001_baseline.sql`; các migration tiếp theo nằm trong `server/Nx.Infrastructure/Migrations/Scripts/` (`0002`–`0028` tính đến hiện tại — luôn kiểm tra thư mục này để chọn số kế tiếp).
 - Baseline và mọi script đã ghi nhận không bao giờ được sửa (runner so checksum Keccak-256 và từ chối script đã đổi).
 - Nếu database có lịch sử migration cũ không khớp `0001_baseline.sql`, `migrate-init` thoát mã `1` với `LegacyMigrationHistoryException` mà không sửa dữ liệu.
+- Migration chỉ chờ mỗi khóa vài giây rồi nhường và thử lại, để host đang chạy không bị kẹt phía sau. Nếu sau 10 phút vẫn không lấy được khóa (ví dụ còn một bản backup, một truy vấn dài hay một transaction bị bỏ mở), `migrate-init` thoát mã `1` với dòng log `Migration gave up waiting for a lock … (Script=…, WaitedFor=<bảng>, …)`: script đó chưa thay đổi gì, hãy chờ hoặc kết thúc phiên đang giữ khóa rồi chạy deploy lại.
 
 ## Khóa định danh của host
 

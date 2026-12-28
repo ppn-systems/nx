@@ -24,10 +24,8 @@ namespace Nx.Application.Tests;
 #pragma warning disable CA1001 // Owned disposables are released by IAsyncLifetime.DisposeAsync.
 public sealed class ChatSendRoundTripIntegrationTests : IAsyncLifetime
 {
-    // Measured through the relay on the pre-pipelining implementation: 8 turns for a plain send and 9 with a reply (the
-    // sequential lock, role, insert, member list, fan-out and commit commands; BEGIN folds into the next write). The bound is
-    // at least three lower than the old count, so the test fails on the old code (and is stricter than the design's six).
-    private const int MaxTurnsPerPlainSend = 5;
+    // The idempotency lookup (with the tenant pin), the locked read, the write and the commit.
+    private const int TurnsPerPlainSend = 4;
 
     private readonly ITestOutputHelper _output;
 
@@ -97,7 +95,7 @@ public sealed class ChatSendRoundTripIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AppendMessage_TurnCount_IsAtMostSix_AndReplyAddsNone()
+    public async Task AppendMessage_TurnCount_IsFour_AndReplyAddsNone()
     {
         (OrganizationId organization, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rt-six", 8).ConfigureAwait(true);
         RoomId room = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, pool[0], pool).ConfigureAwait(true);
@@ -107,7 +105,7 @@ public sealed class ChatSendRoundTripIntegrationTests : IAsyncLifetime
         int reply = await this.MeasureAsync(organization, _harness.Request(room, pool[0], replyTo: target)).ConfigureAwait(true);
         _output.WriteLine($"turns: plain = {plain}, reply = {reply}");
 
-        Assert.True(plain <= MaxTurnsPerPlainSend, $"plain send took {plain} turns");
+        Assert.Equal(TurnsPerPlainSend, plain);
         Assert.Equal(plain, reply);
     }
 
@@ -129,8 +127,22 @@ public sealed class ChatSendRoundTripIntegrationTests : IAsyncLifetime
         _output.WriteLine($"turns: duplicate = {turns}");
 
         Assert.Equal(ChatStoreAppendStatus.Duplicate, second.Status);
-        Assert.InRange(turns, 1, 4);
+        // The lookup (with the pin), its mentions and the rollback.
+        Assert.Equal(3, turns);
         Assert.Equal(lastSeq, await _harness.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true));
+    }
+
+    // Without a client id there is no lookup to carry the pin, so it goes on its own.
+    [Fact]
+    public async Task AppendMessage_WithoutAClientMessageId_PinsOnItsOwnAndAppends()
+    {
+        (OrganizationId organization, List<MemberId> pool) = await _harness.SeedOrganizationAsync("rt-noid", 4).ConfigureAwait(true);
+        RoomId room = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, pool[0], pool).ConfigureAwait(true);
+        _ = await this.WarmAsync(organization, room, pool[0]).ConfigureAwait(true);
+
+        int turns = await this.MeasureAsync(organization, _harness.Request(room, pool[0]) with { ClientMessageId = null }).ConfigureAwait(true);
+
+        Assert.Equal(TurnsPerPlainSend, turns);
     }
 
     private async Task<MessageId> WarmAsync(OrganizationId organization, RoomId room, MemberId sender)

@@ -160,42 +160,33 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> IsObjectReferencedByMessageAsync(
+    public async Task<AttachmentSendFacts?> GetAttachmentSendFactsAsync(
         OrganizationId organizationId,
         StorageObjectId objectId,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.IsObjectReferencedByMessage);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(objectId.Value);
-
-            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
-            await db.CommitAsync(ct).ConfigureAwait(false);
-            return scalar is true;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> IsClientMessageAlreadySentAsync(
-        OrganizationId organizationId,
         MemberId senderId,
         Guid clientMessageId,
         CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenReadAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.IsClientMessageAlreadySent);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.GetAttachmentSendFacts);
             _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
             _ = first.Parameters.AddWithValue(senderId.Value);
             _ = first.Parameters.AddWithValue(clientMessageId);
 
-            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
-            await db.CommitAsync(ct).ConfigureAwait(false);
-            return scalar is true;
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                StorageObjectRecord record = await ReadStorageObjectAsync(reader, ct).ConfigureAwait(false);
+                return new AttachmentSendFacts(record, reader.GetBoolean(14), reader.GetBoolean(15));
+            }
         }
     }
 

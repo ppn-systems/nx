@@ -74,22 +74,10 @@ public sealed class OutboundDeliveryLoop
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            OutboundReclaimResult reclaimed = await _jobs
-                .ReclaimStaleOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, OutboundDeliveryPolicy.MaxAttempts, ct)
-                .ConfigureAwait(false);
-            if (reclaimed.Requeued > 0 || reclaimed.Failed > 0)
-            {
-                _logger.OutboundJobsReclaimed(channelAccountId, reclaimed.Requeued, reclaimed.Failed);
-            }
-
-            ct.ThrowIfCancellationRequested();
-            if (_ledger.IsPaused(channelAccountId) || _mayDeliver?.Invoke(channelAccountId) == false)
-            {
-                return;
-            }
-
+            // The stale claims are taken back first whatever the throttle says; a limit of 0 claims nothing.
+            bool holds = _ledger.IsPaused(channelAccountId) || _mayDeliver?.Invoke(channelAccountId) == false;
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
-                .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, this.TakeBack(channelAccountId), holds ? 0 : OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
             if (jobs.Count == 0)
             {
@@ -162,16 +150,9 @@ public sealed class OutboundDeliveryLoop
         try
         {
             // A connector killed during a send leaves claims that no delivery pass of this account will ever take back.
-            int stale = await _jobs
-                .FailStaleOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, OutboundFailureCodes.AccountNotActive, ct)
-                .ConfigureAwait(false);
-            if (stale > 0)
-            {
-                _logger.OutboundJobsReclaimed(channelAccountId, 0, stale);
-            }
-
+            OutboundTakeBack takeBack = this.TakeBack(channelAccountId) with { InactiveReason = OutboundFailureCodes.AccountNotActive };
             IReadOnlyList<OutboundJobRecord> jobs = await _jobs
-                .ClaimOutboundJobsAsync(organizationId, channelAccountId, OutboundDeliveryPolicy.ClaimLimit, ct)
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, takeBack, OutboundDeliveryPolicy.ClaimLimit, ct)
                 .ConfigureAwait(false);
             if (jobs.Count == 0)
             {
@@ -188,6 +169,18 @@ public sealed class OutboundDeliveryLoop
             _ = gate.Release();
         }
     }
+
+    private OutboundTakeBack TakeBack(Guid channelAccountId)
+        => new(OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, OutboundDeliveryPolicy.MaxAttempts)
+        {
+            TakenBack = taken =>
+            {
+                if (taken.Requeued > 0 || taken.Failed > 0)
+                {
+                    _logger.OutboundJobsReclaimed(channelAccountId, taken.Requeued, taken.Failed);
+                }
+            },
+        };
 
     private async Task FailPastLimitAsync(OrganizationId organizationId, Guid channelAccountId, List<OutboundJobRecord> unstarted, CancellationToken ct)
     {

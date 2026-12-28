@@ -31,7 +31,12 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
     private readonly Func<bool> _isSharingBlocked;
     private readonly SharedMediaItemActions? _itemActions;
     private readonly HashSet<(Guid, Guid, string)> _selectedKeys = [];
+    private readonly Func<bool> _showsLinks;
     private Guid _lastRoomId;
+
+    // The links found in each body, kept until the body changes. No body is read while nothing shows links: the
+    // lists then hold the links found before.
+    private Dictionary<Guid, (string Body, string[] Links)> _links = [];
 
     // What of the messages the lists were built from, so that a change that alters none of it builds nothing.
     private List<(Guid MessageId, Guid ObjectId, bool HasBytes, string Links)> _shown = [];
@@ -49,7 +54,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         SharedMediaItemActions? itemActions = null,
         Action<int>? onBulkDownloadFailed = null,
         Func<Guid, Guid, string, Task<AttachmentDownloadOutcome>>? bulkDownload = null,
-        Action<int>? onBulkDownloadSaved = null)
+        Action<int>? onBulkDownloadSaved = null,
+        Func<bool>? showsLinks = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -70,6 +76,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         _onBulkDownloadFailed = onBulkDownloadFailed;
         _bulkDownload = bulkDownload;
         _onBulkDownloadSaved = onBulkDownloadSaved;
+        _showsLinks = showsLinks ?? (static () => true);
         this.PhotosVideosTab = new SharedMediaTabViewModel(localization, time, supportsSearch: false);
         this.FilesTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true, supportsTypeFilter: true);
         this.LinksTab = new SharedMediaTabViewModel(localization, time, supportsSearch: true);
@@ -129,7 +136,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         DateTimeOffset now = _time.GetUtcNow();
 
         IReadOnlyList<ChatMessageItem>? messages = _messagesOf(roomId);
-        _shown = Listed(messages);
+        _shown = this.Listed(messages);
         if (messages is not null)
         {
             for (int i = messages.Count - 1; i >= 0; i--)
@@ -175,12 +182,11 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                     }
                 }
 
-                if (!string.IsNullOrWhiteSpace(m.Body))
+                if (_links.TryGetValue(m.MessageId, out (string Body, string[] Links) found))
                 {
-                    MatchCollection matches = UrlPattern().Matches(m.Body);
-                    for (int k = 0; k < matches.Count; k++)
+                    for (int k = 0; k < found.Links.Length; k++)
                     {
-                        string rawUrl = matches[k].Value;
+                        string rawUrl = found.Links[k];
                         if (!ExternalLinkValidator.TryNormalizeExternalUri(rawUrl, out Uri? parsedUri) || parsedUri is null)
                         {
                             continue;
@@ -259,7 +265,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         }
 
         IReadOnlyList<ChatMessageItem>? messages = _messagesOf(roomId);
-        List<(Guid MessageId, Guid ObjectId, bool HasBytes, string Links)> listed = Listed(messages);
+        List<(Guid MessageId, Guid ObjectId, bool HasBytes, string Links)> listed = this.Listed(messages);
         if (listed.SequenceEqual(_shown))
         {
             return;
@@ -296,8 +302,20 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         }
     }
 
-    private static List<(Guid MessageId, Guid ObjectId, bool HasBytes, string Links)> Listed(IReadOnlyList<ChatMessageItem>? messages)
+    /// <summary>Looks for the links that arrived while nothing showed them, once something does.</summary>
+    internal void ShowLinksLeftOut()
     {
+        if (_showsLinks())
+        {
+            this.Follow(_lastRoomId);
+        }
+    }
+
+    private List<(Guid MessageId, Guid ObjectId, bool HasBytes, string Links)> Listed(IReadOnlyList<ChatMessageItem>? messages)
+    {
+        bool shows = _showsLinks();
+        // Made anew, so that a message that is gone leaves nothing of its text here.
+        Dictionary<Guid, (string Body, string[] Links)> kept = [];
         List<(Guid, Guid, bool, string)> listed = [];
         for (int i = 0; i < messages?.Count; i++)
         {
@@ -307,13 +325,26 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
                 continue;
             }
 
-            string links = string.IsNullOrWhiteSpace(m.Body) ? string.Empty : string.Join(' ', UrlPattern().Matches(m.Body).Select(static match => match.Value));
+            string links = string.Empty;
+            if (!string.IsNullOrWhiteSpace(m.Body))
+            {
+                string[]? found = _links.TryGetValue(m.MessageId, out (string Body, string[] Links) held) && held.Body == m.Body ? held.Links
+                    : shows ? [.. UrlPattern().Matches(m.Body).Select(static match => match.Value)]
+                    : null;
+                if (found is not null)
+                {
+                    kept[m.MessageId] = (m.Body, found);
+                    links = string.Join(' ', found);
+                }
+            }
+
             if (m.Attachment is not null || links.Length > 0)
             {
                 listed.Add((m.MessageId, m.Attachment?.ObjectId ?? Guid.Empty, m.Attachment?.ImageBytes is not null, links));
             }
         }
 
+        _links = kept;
         return listed;
     }
 

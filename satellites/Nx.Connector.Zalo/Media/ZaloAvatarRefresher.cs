@@ -21,6 +21,7 @@ using Nx.Satellites.Http;
 using Nx.Satellites.Media;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Media;
 

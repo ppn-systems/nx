@@ -21,6 +21,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Runtime;
 

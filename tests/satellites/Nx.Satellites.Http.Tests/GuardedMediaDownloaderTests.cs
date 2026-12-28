@@ -174,6 +174,64 @@ public sealed class GuardedMediaDownloaderTests
         Assert.Equal(MediaDownloadFailure.TooLarge, result.Failure);
     }
 
+    // A handler that is not the real one does not hold the body to the declared length, so the reader has to.
+    [Theory]
+    [InlineData(100, 4096, MediaDownloadFailure.TooLarge)]
+    [InlineData(100, 101, MediaDownloadFailure.TooLarge)]
+    [InlineData(500, 100, MediaDownloadFailure.Transport)]
+    [InlineData(100, 100, MediaDownloadFailure.None)]
+    public async Task Download_RefusesABodyThatBeliesItsDeclaredLength(int declared, int sent, MediaDownloadFailure expected)
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () =>
+        {
+            StreamContent content = new(new UnknownLengthStream(sent));
+            content.Headers.ContentLength = declared;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        });
+        using GuardedMediaDownloader downloader = Create(handler);
+
+        MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
+
+        Assert.Equal(expected, result.Failure);
+        Assert.Equal(expected == MediaDownloadFailure.None ? declared : 0, result.Bytes.Length);
+    }
+
+    [Fact]
+    public async Task BoundedBody_ReadsADeclaredLengthIntoOneBufferOfThatSize()
+    {
+        using RecordingStream body = new(new byte[100_000]);
+
+        byte[]? bytes = await BoundedBody.ReadAsync(body, 100_000, 200_000, default).ConfigureAwait(true);
+
+        Assert.NotNull(bytes);
+        Assert.Equal(100_000, bytes.Length);
+        Assert.Equal(100_000, body.FirstReadSize);
+    }
+
+    [Fact]
+    public async Task BoundedBody_RefusesADeclaredLengthOverTheCap_WithoutReading()
+    {
+        using RecordingStream body = new(new byte[10]);
+
+        Assert.Null(await BoundedBody.ReadAsync(body, 11, 10, default).ConfigureAwait(true));
+        Assert.Equal(0, body.FirstReadSize);
+    }
+
+    private sealed class RecordingStream(byte[] bytes) : System.IO.MemoryStream(bytes)
+    {
+        public int FirstReadSize { get; private set; }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (this.FirstReadSize == 0)
+            {
+                this.FirstReadSize = buffer.Length;
+            }
+
+            return base.ReadAsync(buffer, cancellationToken);
+        }
+    }
+
     [Fact]
     public async Task Download_TimesOut_WithTimeoutFailure()
     {

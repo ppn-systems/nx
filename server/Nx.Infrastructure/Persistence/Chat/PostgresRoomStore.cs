@@ -35,7 +35,7 @@ public sealed class PostgresRoomStore : IRoomStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -81,7 +81,7 @@ public sealed class PostgresRoomStore : IRoomStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -113,7 +113,7 @@ public sealed class PostgresRoomStore : IRoomStore
         CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -136,13 +136,42 @@ public sealed class PostgresRoomStore : IRoomStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<RoomReadCursor>> ListRoomReadCursorsAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenReadAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomMembershipSql.ListRoomReadCursors);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+
+            List<RoomReadCursor> cursors = [];
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    cursors.Add(new RoomReadCursor(new MemberId(reader.GetGuid(0)), reader.GetInt64(1)));
+                }
+            }
+
+            return cursors;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -171,7 +200,7 @@ public sealed class PostgresRoomStore : IRoomStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -344,7 +373,7 @@ public sealed class PostgresRoomStore : IRoomStore
         ArgumentNullException.ThrowIfNull(nameQuery);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {

@@ -11,7 +11,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IRoomAccessStore"/>: one deferred tenant session per call, one statement each.
+/// PostgreSQL implementation of <see cref="IRoomAccessStore"/>: one tenant read session per call, one statement each.
 /// </summary>
 public sealed class PostgresRoomAccessStore : IRoomAccessStore
 {
@@ -32,7 +32,7 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -62,7 +62,7 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
@@ -90,7 +90,7 @@ public sealed class PostgresRoomAccessStore : IRoomAccessStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {

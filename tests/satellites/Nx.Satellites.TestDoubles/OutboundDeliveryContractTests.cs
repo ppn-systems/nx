@@ -370,7 +370,7 @@ public sealed class RecordingOutboundJobStore : IOutboundJobStore
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(OrganizationId organizationId, Guid channelAccountId, int limit, CancellationToken ct = default)
+    public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(OrganizationId organizationId, Guid channelAccountId, OutboundTakeBack takeBack, int limit, CancellationToken ct = default)
     {
         if (_claimed)
         {
@@ -435,12 +435,4 @@ public sealed class RecordingOutboundJobStore : IOutboundJobStore
         this.Released.Add(jobIds);
         return Task.CompletedTask;
     }
-
-    /// <inheritdoc />
-    public Task<OutboundReclaimResult> ReclaimStaleOutboundJobsAsync(OrganizationId organizationId, Guid channelAccountId, TimeSpan claimLease, TimeSpan sendLease, int maxAttempts, CancellationToken ct = default)
-        => Task.FromResult(new OutboundReclaimResult(0, 0));
-
-    /// <inheritdoc />
-    public Task<int> FailStaleOutboundJobsAsync(OrganizationId organizationId, Guid channelAccountId, TimeSpan claimLease, TimeSpan sendLease, string errorMessage, CancellationToken ct = default)
-        => Task.FromResult(0);
 }

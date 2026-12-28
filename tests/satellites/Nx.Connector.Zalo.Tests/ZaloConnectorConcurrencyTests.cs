@@ -165,7 +165,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
             return Jobs(b);
         }
 
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns(_ => ClaimBAfterABeganAsync(), _ => Task.FromResult(Jobs()));
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => ReferenceEquals(call.Arg<ZaloSession>(), _sessionA) ? SlowAsync(aBegan, releaseA) : Task.FromResult(new ZaloSendResult("b", "b")));
@@ -198,7 +198,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         int maxActive = 0;
         int claims = 0;
         OutboundJobRecord job = this.NewJob(_accountA);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 int now = Interlocked.Increment(ref active);
@@ -245,7 +245,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         this.Build(s_spacing, [(_accountA, "uid-1")]);
         OutboundJobRecord first = this.NewJob(_accountA);
         OutboundJobRecord second = this.NewJob(_accountA);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns(Jobs(first, second), Jobs());
         ConcurrentQueue<DateTimeOffset> sendTimes = new();
         TaskCompletionSource secondSent = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -288,7 +288,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         OutboundJobRecord a1 = this.NewJob(_accountA);
         OutboundJobRecord a2 = this.NewJob(_accountA);
         OutboundJobRecord b1 = this.NewJob(_accountB);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(a1, a2), Jobs());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Jobs(a1, a2), Jobs());
         TaskCompletionSource bDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloSendResult("m", "c"));
         _ = _jobs.CompleteOutboundJobAsync(_organization, b1.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(call =>
@@ -296,7 +296,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
             _ = bDone.TrySetResult();
             return Task.CompletedTask;
         });
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(b1), Jobs());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Jobs(b1), Jobs());
         await this.StartRuntimesAsync().ConfigureAwait(true);
 
         _supervisor!.Dispatcher.Signal(_organization, _accountA, CancellationToken.None);
@@ -326,12 +326,12 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _accounts.ListChannelAccountsAsync(_organization, Arg.Any<CancellationToken>()).Returns([TestData.Account(_organization, loggedOut, ChannelAccountState.NeedsRelogin)]);
         _ = _commandStore.ClaimConnectorCommandsAsync(organizationA, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
         _ = _commandStore.ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(new ConnectorCommandClaim([], 0));
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, loggedOut, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, loggedOut, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _supervisor!.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
         _ = _commandStore.Received().ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, loggedOut, Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, loggedOut, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -340,8 +340,8 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         this.Build(TimeSpan.Zero, [(_accountA, "uid-1"), (_accountB, "uid-2")]);
         OutboundJobRecord[] aJobs = [this.NewJob(_accountA), this.NewJob(_accountA), this.NewJob(_accountA)];
         OutboundJobRecord[] bJobs = [this.NewJob(_accountB), this.NewJob(_accountB), this.NewJob(_accountB)];
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(aJobs), Jobs());
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(bJobs), Jobs());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Jobs(aJobs), Jobs());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Jobs(bJobs), Jobs());
         ConcurrentBag<(string Thread, ZaloSession Session)> calls = [];
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
@@ -369,7 +369,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         this.Build(TimeSpan.Zero, [(_accountA, "uid-1")]);
         OutboundJobRecord first = this.NewJob(_accountA);
         OutboundJobRecord second = this.NewJob(_accountA);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(first, second), Jobs());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountA, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Jobs(first, second), Jobs());
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
@@ -476,7 +476,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
     private IReadOnlyList<OutboundJobRecord> ClaimOnce(Guid account, int count)
     {
         OutboundJobRecord[] jobs = [.. Enumerable.Range(0, count).Select(_ => this.NewJob(account))];
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Jobs(jobs), Jobs());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Jobs(jobs), Jobs());
         return jobs;
     }
 

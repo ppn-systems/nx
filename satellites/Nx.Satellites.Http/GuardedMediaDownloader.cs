@@ -204,11 +204,6 @@ public sealed class GuardedMediaDownloader : IDisposable
                 return MediaDownloadResult.Fail(MediaDownloadFailure.HttpStatus, (int)response.StatusCode);
             }
 
-            if (response.Content.Headers.ContentLength is { } declared && declared > _maxBytes)
-            {
-                return MediaDownloadResult.Fail(MediaDownloadFailure.TooLarge);
-            }
-
             return await this.ReadCappedAsync(response, ct).ConfigureAwait(false);
         }
 
@@ -254,25 +249,12 @@ public sealed class GuardedMediaDownloader : IDisposable
         Stream body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await using (body.ConfigureAwait(false))
         {
-            using MemoryStream buffer = new();
-            byte[] chunk = new byte[16 * 1024];
-            while (true)
+            byte[]? bytes = await BoundedBody.ReadAsync(body, response.Content.Headers.ContentLength, _maxBytes, ct).ConfigureAwait(false);
+            if (bytes is null)
             {
-                int read = await body.ReadAsync(chunk, ct).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    break;
-                }
-
-                if (buffer.Length + read > _maxBytes)
-                {
-                    return MediaDownloadResult.Fail(MediaDownloadFailure.TooLarge);
-                }
-
-                await buffer.WriteAsync(chunk.AsMemory(0, read), ct).ConfigureAwait(false);
+                return MediaDownloadResult.Fail(MediaDownloadFailure.TooLarge);
             }
 
-            byte[] bytes = buffer.ToArray();
             if (bytes.Length == 0)
             {
                 return MediaDownloadResult.Fail(MediaDownloadFailure.EmptyBody);

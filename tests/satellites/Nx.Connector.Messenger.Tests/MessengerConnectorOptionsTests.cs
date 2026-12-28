@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Connector.Messenger.Configuration;
 using Xunit;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Tests;
 
@@ -18,7 +19,7 @@ public sealed class MessengerConnectorOptionsTests
     [Fact]
     public void Load_RequiresConnectionString()
     {
-        MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load([]));
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => Load([]));
 
         Assert.Contains("NX_POSTGRES_CONNECTION_STRING", ex.Message, StringComparison.Ordinal);
     }
@@ -43,7 +44,7 @@ public sealed class MessengerConnectorOptionsTests
         Dictionary<string, string> values = Valid();
         values["NX_MESSENGER_GRAPH_VERSION"] = version;
 
-        _ = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+        _ = Assert.Throws<ConnectorConfigurationException>(() => Load(values));
     }
 
     [Fact]
@@ -52,7 +53,7 @@ public sealed class MessengerConnectorOptionsTests
         Dictionary<string, string> values = Valid();
         values["NX_MESSENGER_GRAPH_BASE_URL"] = "http://localhost:9000/";
 
-        _ = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+        _ = Assert.Throws<ConnectorConfigurationException>(() => Load(values));
 
         values["NX_ENVIRONMENT"] = "Development";
         Assert.Equal("http://localhost:9000/", Load(values).GraphBaseUrl);
@@ -64,7 +65,7 @@ public sealed class MessengerConnectorOptionsTests
         Dictionary<string, string> values = Valid();
         values["NX_MESSENGER_CALL_TIMEOUT_SECONDS"] = "41";
 
-        _ = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+        _ = Assert.Throws<ConnectorConfigurationException>(() => Load(values));
     }
 
     [Fact]
@@ -92,7 +93,7 @@ public sealed class MessengerConnectorOptionsTests
         Dictionary<string, string> values = Valid();
         values["NX_MESSENGER_SWEEP_SECONDS"] = value;
 
-        MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => Load(values));
 
         Assert.Equal("Environment variable NX_MESSENGER_SWEEP_SECONDS must be an integer between 1 and 120.", ex.Message);
     }
@@ -131,7 +132,7 @@ public sealed class MessengerConnectorOptionsTests
         Dictionary<string, string> values = Valid();
         values["NX_PAGE_TOKEN_KEY"] = bad;
 
-        MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => Load(values));
 
         Assert.Contains("NX_PAGE_TOKEN_KEY", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(bad, ex.Message, StringComparison.Ordinal);

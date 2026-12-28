@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -17,7 +16,7 @@ using Nx.Infrastructure.Persistence.Identity;
 namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IRoomSendPrecheckStore"/>: one read transaction, one batch, no lock.
+/// PostgreSQL implementation of <see cref="IRoomSendPrecheckStore"/>: one batch, no lock.
 /// </summary>
 public sealed class PostgresRoomSendPrecheckStore : IRoomSendPrecheckStore
 {
@@ -50,71 +49,63 @@ public sealed class PostgresRoomSendPrecheckStore : IRoomSendPrecheckStore
         distinct.CopyTo(statusIds);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenReadAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatch batch = new(session.Connection) { Transaction = session.Transaction };
-            await using (batch.ConfigureAwait(false))
+            NpgsqlBatchCommand roomCmd = session.CreateFirstCommand(RoomAccessSql.GetRoomWithMembership);
+            _ = roomCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = roomCmd.Parameters.AddWithValue(roomId.Value);
+            _ = roomCmd.Parameters.AddWithValue(callerId.Value);
+
+            NpgsqlBatchCommand statusCmd = session.AddToFirstBatch(MemberSql.GetMemberStatuses);
+            _ = statusCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = statusCmd.Parameters.Add(new NpgsqlParameter
             {
-                NpgsqlBatchCommand roomCmd = new(RoomAccessSql.GetRoomWithMembership);
-                _ = roomCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = roomCmd.Parameters.AddWithValue(roomId.Value);
-                _ = roomCmd.Parameters.AddWithValue(callerId.Value);
-                batch.BatchCommands.Add(roomCmd);
+                Value = statusIds,
+                NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
+            });
 
-                NpgsqlBatchCommand statusCmd = new(MemberSql.GetMemberStatuses);
-                _ = statusCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = statusCmd.Parameters.Add(new NpgsqlParameter
+            // The statement has a row for direct rooms only.
+            NpgsqlBatchCommand directCmd = session.AddToFirstBatch(RoomSendPrecheckSql.GetDirectMessageAllowedForRoom);
+            _ = directCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = directCmd.Parameters.AddWithValue(roomId.Value);
+            _ = directCmd.Parameters.AddWithValue(callerId.Value);
+
+            RoomRecord? room = null;
+            RoomMemberRecord? membership = null;
+            Dictionary<MemberId, MemberStatus> statuses = new(statusIds.Length);
+            bool? directAllowed = null;
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    Value = statusIds,
-                    NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
-                });
-                batch.BatchCommands.Add(statusCmd);
-
-                RoomRecord? room = null;
-                RoomMemberRecord? membership = null;
-                Dictionary<MemberId, MemberStatus> statuses = new(statusIds.Length);
-                NpgsqlDataReader reader = await batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
-                {
-                    if (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        RoomWithMembership found = await ChatDataReaderMapper.ReadRoomWithMembershipAsync(reader, ct).ConfigureAwait(false);
-                        room = found.Room;
-                        membership = found.Membership;
-                    }
-
-                    _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        statuses[new MemberId(reader.GetGuid(0))] = (MemberStatus)reader.GetInt16(1);
-                    }
+                    RoomWithMembership found = await ChatDataReaderMapper.ReadRoomWithMembershipAsync(reader, ct).ConfigureAwait(false);
+                    room = found.Room;
+                    membership = found.Membership;
                 }
 
-                // The direct-message policy is read only for direct rooms, in the same transaction.
-                bool? directAllowed = null;
-                if (room is { Kind: RoomKind.Direct })
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    NpgsqlCommand directCmd = new(RoomSendPrecheckSql.GetDirectMessageAllowedForRoom, session.Connection, session.Transaction);
-                    await using (directCmd.ConfigureAwait(false))
-                    {
-                        _ = directCmd.Parameters.AddWithValue(organizationId.Value);
-                        _ = directCmd.Parameters.AddWithValue(roomId.Value);
-                        _ = directCmd.Parameters.AddWithValue(callerId.Value);
-                        object? scalar = await directCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                        directAllowed = scalar is bool allowed ? allowed : null;
-                    }
+                    statuses[new MemberId(reader.GetGuid(0))] = (MemberStatus)reader.GetInt16(1);
                 }
 
-                return new RoomSendPrecheck
+                _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    Room = room,
-                    Membership = membership,
-                    DirectMessageAllowed = directAllowed,
-                    MemberStatuses = statuses,
-                };
+                    directAllowed = reader.GetBoolean(0);
+                }
             }
+
+            return new RoomSendPrecheck
+            {
+                Room = room,
+                Membership = membership,
+                DirectMessageAllowed = directAllowed,
+                MemberStatuses = statuses,
+            };
         }
     }
 }
