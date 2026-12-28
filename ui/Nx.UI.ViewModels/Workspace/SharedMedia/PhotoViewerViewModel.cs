@@ -146,6 +146,14 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         this.Notice.Clear();
         _photos.Clear();
         _photos.AddRange(photos);
+        foreach (PhotoFilmstripItemViewModel photo in photos)
+        {
+            if (photo.ObjectId != Guid.Empty)
+            {
+                photo.ReadBytes = () => _readHeldBytesAsync(photo);
+            }
+        }
+
         this.RoomTitle = roomTitle;
         this.RebuildDateGroups();
 

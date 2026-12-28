@@ -47,6 +47,18 @@ public sealed class ThumbnailImage : Image
     public static readonly StyledProperty<int> SourceHeightProperty =
         AvaloniaProperty.Register<ThumbnailImage, int>(nameof(SourceHeight));
 
+    /// <summary>Identifies the <see cref="ReadBytes"/> styled property.</summary>
+    public static readonly StyledProperty<Func<Task<byte[]?>>?> ReadBytesProperty =
+        AvaloniaProperty.Register<ThumbnailImage, Func<Task<byte[]?>>?>(nameof(ReadBytes));
+
+    /// <summary>Identifies the <see cref="HasReadPicture"/> property.</summary>
+    public static readonly DirectProperty<ThumbnailImage, bool> HasReadPictureProperty =
+        AvaloniaProperty.RegisterDirect<ThumbnailImage, bool>(nameof(HasReadPicture), static image => image.HasReadPicture);
+
+    // A filmstrip asks for all its tiles at once: they are read a few at a time.
+    private static readonly SemaphoreSlim s_reads = new(4);
+
+    private bool _hasReadPicture;
     private CancellationTokenSource? _cts;
     private Size _placeholder;
     private int _decodedPixelWidth;
@@ -86,6 +98,20 @@ public sealed class ThumbnailImage : Image
         set => this.SetValue(SourceHeightProperty, value);
     }
 
+    /// <summary>Gives the bytes of a picture that is not held; they are dropped once it is decoded.</summary>
+    public Func<Task<byte[]?>>? ReadBytes
+    {
+        get => this.GetValue(ReadBytesProperty);
+        set => this.SetValue(ReadBytesProperty, value);
+    }
+
+    /// <summary>True while the picture shown is one <see cref="ReadBytes"/> gave.</summary>
+    public bool HasReadPicture
+    {
+        get => _hasReadPicture;
+        private set => this.SetAndRaise(HasReadPictureProperty, ref _hasReadPicture, value);
+    }
+
     /// <summary>Replaces the platform codec of <see cref="ThumbnailDecoder"/>, so that a failing decode can be produced.</summary>
     public Func<Stream, int?, Bitmap>? Codec { get; set; }
 
@@ -102,7 +128,7 @@ public sealed class ThumbnailImage : Image
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
         if (change.Property == BytesProperty || change.Property == ObjectIdProperty || change.Property == DecodeWidthProperty
-            || change.Property == SourceWidthProperty || change.Property == SourceHeightProperty || change.Property == StretchProperty)
+            || change.Property == ReadBytesProperty || change.Property == SourceWidthProperty || change.Property == SourceHeightProperty || change.Property == StretchProperty)
         {
             this.Refresh();
         }
@@ -174,8 +200,8 @@ public sealed class ThumbnailImage : Image
             this.InvalidateMeasure();
         }
 
-        // Neither a picture nor the place of one.
-        if (!held && _placeholder == default)
+        // Neither a picture, nor the place of one, nor a way to read it.
+        if (!held && _placeholder == default && this.ReadBytes is null)
         {
             this.Source = null;
             return;
@@ -196,12 +222,20 @@ public sealed class ThumbnailImage : Image
         if (objectId != Guid.Empty && ThumbnailCache.Shared.TryGet(key, out Bitmap? cached))
         {
             this.Source = cached;
+            this.HasReadPicture = !held;
             return;
         }
 
         if (bytes is null || bytes.Length == 0)
         {
             this.Source = null;
+            if (this.ReadBytes is { } read)
+            {
+                CancellationTokenSource reading = new();
+                _cts = reading;
+                _ = this.ReadAndDecodeAsync(read, pixelWidth, objectId, reading.Token);
+            }
+
             return;
         }
 
@@ -209,6 +243,51 @@ public sealed class ThumbnailImage : Image
         _cts = cts;
         CancellationToken token = cts.Token;
         _ = this.DecodeAsync(bytes, pixelWidth, key, token);
+    }
+
+    // On the UI thread but for the decode. The bytes go with this method: only the thumbnail stays.
+    private async Task ReadAndDecodeAsync(Func<Task<byte[]?>> read, int pixelWidth, Guid objectId, CancellationToken token)
+    {
+        try
+        {
+            await s_reads.WaitAsync(token).ConfigureAwait(true);
+            try
+            {
+                byte[]? bytes = await read().ConfigureAwait(true);
+                if (token.IsCancellationRequested || bytes is not { Length: > 0 })
+                {
+                    return;
+                }
+
+                if (this.Stretch is Stretch.UniformToFill or Stretch.Fill && ImageHeader.TryReadDimensions(bytes, out int w, out int h))
+                {
+                    pixelWidth = ThumbnailDecoder.FillWidth(w, h, pixelWidth);
+                }
+
+                Func<Stream, int?, Bitmap>? codec = this.Codec;
+                Bitmap? decoded = await Task.Run(() => ThumbnailDecoder.TryDecodeToWidth(bytes, pixelWidth, out _, codec), token).ConfigureAwait(true);
+                if (token.IsCancellationRequested || decoded is null)
+                {
+                    return;
+                }
+
+                if (objectId != Guid.Empty)
+                {
+                    ThumbnailCache.Shared.Add(new ThumbnailKey(objectId, pixelWidth), decoded);
+                }
+
+                this.Source = decoded;
+                this.HasReadPicture = true;
+            }
+            finally
+            {
+                _ = s_reads.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded or detached.
+        }
     }
 
     private async Task DecodeAsync(byte[] bytes, int pixelWidth, ThumbnailKey key, CancellationToken token)

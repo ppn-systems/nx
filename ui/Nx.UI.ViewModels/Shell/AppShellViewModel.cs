@@ -303,6 +303,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty]
     public partial bool IsCompactLayout { get; set; }
 
+    /// <summary>Empties the decoded pictures the views keep; the shell view says how.</summary>
+    public Action? ForgetDecodedPictures
+    {
+        get => _pictures.ForgetDecoded;
+        set => _pictures.ForgetDecoded = value;
+    }
+
     /// <summary>False while nobody can see the app; see <see cref="SetAppInFront"/>.</summary>
     public bool IsAppInFront { get; private set; } = true;
 

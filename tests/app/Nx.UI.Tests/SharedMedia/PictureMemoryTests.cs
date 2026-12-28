@@ -121,8 +121,18 @@ public sealed class PictureMemoryTests
 
         // Sent from here and stored: its bytes came with the message, not from a read.
         ChatMessageItem sent = scene.Next(ChatAttachmentPreview.Create(Guid.CreateVersion7(), "c.png", "image/png", 3, [1, 2, 3]));
+        // Forwarded, refused or evicted: nothing on this device would give it back.
+        ChatMessageItem elsewhere = scene.Next(ChatAttachmentPreview.Create(Guid.CreateVersion7(), "d.png", "image/png", 3, only));
+        byte[] damaged = [0x89, 0x50, 0x4E, 0x47, 9];
+        ChatMessageItem undecodable = scene.Next(ChatAttachmentPreview.Create(Guid.CreateVersion7(), "e.png", "image/png", 5, damaged));
+        UndecodableImages.Add(damaged);
+        scene.Cached[kept.Attachment!.ObjectId] = only;
+        scene.Cached[sent.Attachment!.ObjectId] = [1, 2, 3];
+        scene.Cached[undecodable.Attachment!.ObjectId] = damaged;
         scene.Push(pending);
         scene.Push(kept);
+        scene.Push(elsewhere);
+        scene.Push(undecodable);
         await LetGoAsync(scene, stored).ConfigureAwait(true);
 
         scene.Push(sent);
@@ -130,6 +140,8 @@ public sealed class PictureMemoryTests
 
         Assert.Same(only, scene.Row(pending).AttachmentImageBytes);
         Assert.Same(only, scene.Row(kept).AttachmentImageBytes);
+        Assert.Same(only, scene.Row(elsewhere).AttachmentImageBytes);
+        Assert.Same(damaged, scene.Row(undecodable).AttachmentImageBytes);
     }
 
     [SingleThreadFact]
@@ -164,6 +176,138 @@ public sealed class PictureMemoryTests
         scene.Workspace.Navigation.IsDetailsPaneOpen = true;
 
         await PictureScene.UntilAsync(() => scene.Row(a[0]).AttachmentImageBytes is not null).ConfigureAwait(true);
+    }
+
+    [SingleThreadFact]
+    public async Task ThePhotosTab_ReadsTheTilesBeyondTheOverview_AndTheClosedPanelHoldsNone()
+    {
+        List<ChatMessageItem> a = [];
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(0), s =>
+            a.AddRange(Enumerable.Range(1, 9).Select(i => s.Stored(i, s_a)))).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await PictureScene.UntilAsync(() => a.All(m => scene.Row(m) is { AttachmentImageBytes: null, AttachmentImageWidth: 40 })).ConfigureAwait(true);
+        RoomSharedMediaViewModel media = scene.Workspace.MessageTimeline.SharedMedia;
+
+        scene.Workspace.Navigation.IsDetailsPaneOpen = true;
+        await PictureScene.UntilAsync(() => media.PhotosVideosPreview.Count(static e => e.HasThumbnail) == 8).ConfigureAwait(true);
+        Assert.False(media.PhotosVideos[8].HasThumbnail);
+
+        scene.Workspace.Room.DetailsDrawer.OpenPhotosVideosCommand.Execute(null);
+        await PictureScene.UntilAsync(() => media.PhotosVideos.Count(static e => e.HasThumbnail) == 9).ConfigureAwait(true);
+
+        scene.Workspace.Navigation.IsDetailsPaneOpen = false;
+        await PictureScene.UntilAsync(() => scene.HeldBytesOf([.. a]) == 0).ConfigureAwait(true);
+        Assert.DoesNotContain(media.PhotosVideos, static e => e.HasThumbnail);
+    }
+
+    [SingleThreadFact]
+    public async Task APictureShownByTwoViews_StaysUntilBothLeft()
+    {
+        ChatMessageItem message = null!;
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(0), s => message = s.Stored(1, s_a)).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await LetGoAsync(scene, message).ConfigureAwait(true);
+
+        scene.Row(message).ShowPictureOnScreen(true);
+        scene.Row(message).ShowPictureOnScreen(true);
+        await PictureScene.UntilAsync(() => scene.Row(message).AttachmentImageBytes is not null).ConfigureAwait(true);
+        scene.Row(message).ShowPictureOnScreen(false);
+        scene.Push(scene.Next(body: "chữ"));
+        Assert.NotNull(scene.Row(message).AttachmentImageBytes);
+
+        scene.Row(message).ShowPictureOnScreen(false);
+        scene.Push(scene.Next(body: "nữa"));
+        Assert.Null(scene.Row(message).AttachmentImageBytes);
+    }
+
+    [SingleThreadFact]
+    public async Task RowsBuiltAgainByADrop_KeepTheReadersPlace()
+    {
+        ChatMessageItem message = null!;
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(0), s => message = s.Stored(1, s_a)).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await LetGoAsync(scene, message).ConfigureAwait(true);
+        scene.Row(message).ShowPictureOnScreen(true);
+        await PictureScene.UntilAsync(() => scene.Row(message).AttachmentImageBytes is not null).ConfigureAwait(true);
+        int kept = 0;
+        scene.Workspace.MessageTimeline.PlaceKeepingRequested += (_, change) =>
+        {
+            bool held = scene.Row(message).AttachmentImageBytes is not null;
+            change();
+            kept += held && scene.Row(message).AttachmentImageBytes is null ? 1 : 0;
+        };
+
+        scene.Row(message).ShowPictureOnScreen(false);
+        scene.Push(scene.Next(body: "chữ"));
+
+        Assert.Null(scene.Row(message).AttachmentImageBytes);
+        Assert.Equal(1, kept);
+    }
+
+    [SingleThreadFact]
+    public async Task OpenRooms_LoseAfterTheRoomsNobodyHasOpen()
+    {
+        PictureBudget pictures = new(2000);
+        ChatMessageItem first = null!;
+        PictureScene one = await PictureScene.OpenLimitedAsync(pictures, s => first = s.Stored(1, s_a)).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scopeOne = one.ConfigureAwait(true);
+        await PictureScene.UntilAsync(() => one.Row(first).AttachmentImageBytes is not null).ConfigureAwait(true);
+        ChatMessageItem left = null!;
+        ChatMessageItem open = null!;
+        PictureScene two = await PictureScene.OpenLimitedAsync(pictures, s =>
+        {
+            left = s.Stored(1, s_a);
+            open = s.Stored(1, s_b);
+        }).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scopeTwo = two.ConfigureAwait(true);
+        await PictureScene.UntilAsync(() => two.Row(left).AttachmentImageBytes is not null).ConfigureAwait(true);
+
+        await two.Workspace.SelectRoomAsync(s_b).ConfigureAwait(true);
+
+        // The room left behind was shown after the other account's open one, and still goes first.
+        await PictureScene.UntilAsync(() => two.Row(open).AttachmentImageBytes is not null && two.HeldBytesOf(left) == 0).ConfigureAwait(true);
+        Assert.Equal(1000, one.HeldBytesOf(first));
+    }
+
+    [SingleThreadFact]
+    public async Task ANeighbourRecalledWhileItIsRead_GetsNoPicture()
+    {
+        List<ChatMessageItem> a = [];
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(0), s =>
+            a.AddRange([s.Stored(1, s_a), s.Stored(2, s_a)])).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await PictureScene.UntilAsync(() => a.All(m => scene.Row(m) is { AttachmentImageBytes: null, AttachmentImageWidth: 40 })).ConfigureAwait(true);
+        TaskCompletionSource read = new();
+        scene.DiskReady = read.Task;
+        PhotoViewerViewModel viewer = scene.Workspace.MessageTimeline.PhotoViewer;
+        scene.Workspace.MessageTimeline.OpenPhotoViewer(a[1].MessageId);
+        PhotoFilmstripItemViewModel neighbour = viewer.AllPhotos[0];
+
+        scene.Push(scene.Recalled(a[0]));
+        read.SetResult();
+        await PictureScene.UntilAsync(() => viewer.SelectedPhoto is { HasImageBytes: true }).ConfigureAwait(true);
+
+        Assert.False(neighbour.HasImageBytes);
+    }
+
+    [SingleThreadFact]
+    public async Task LockingAndSigningOut_EmptyTheDecodedPictures()
+    {
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(), static _ => { }).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
+        await using ConfiguredAsyncDisposable shellScope = shell.ConfigureAwait(true);
+        int emptied = 0;
+        shell.ForgetDecodedPictures = () => emptied++;
+        await shell.AttachSessionAsync(scene.Session).ConfigureAwait(true);
+        Assert.Equal(0, emptied);
+
+        shell.IsWorkspaceLocked = true;
+        Assert.Equal(1, emptied);
+        shell.IsWorkspaceLocked = false;
+
+        await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await PictureScene.UntilAsync(() => emptied == 2).ConfigureAwait(true);
     }
 
     [SingleThreadFact]

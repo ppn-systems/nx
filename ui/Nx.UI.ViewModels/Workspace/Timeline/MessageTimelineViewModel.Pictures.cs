@@ -67,8 +67,13 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
         }
     }
 
-    // The panel was opened or turned to other tiles.
-    private void OnPanelChanged(object? sender, PropertyChangedEventArgs e) => ((IPictureRows)this).BringBackPanel();
+    // The panel was opened, closed or turned to other tiles.
+    private void OnPanelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        ((IPictureRows)this).BringBackPanel();
+        // A panel that closed or turned away holds its tiles no more.
+        this.ScheduleTrim();
+    }
 
     private void ReadAgain(Guid roomId, ChatMessageItem message)
         => _mediaHydrator?.Hydrate(
@@ -83,7 +88,7 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
         {
             if (_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) && messages is not null)
             {
-                long bytes = messages.Sum(static m => CanComeBack(m) ? m.Attachment!.ImageBytes!.LongLength : 0);
+                long bytes = messages.Sum(m => this.CanComeBack(m) ? m.Attachment!.ImageBytes!.LongLength : 0);
                 if (bytes > 0)
                 {
                     yield return new PictureRoom(room.RoomId, room.RoomId == _room.ActiveRoomId, bytes);
@@ -104,7 +109,7 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
         for (int i = 0; i < messages.Count && dropped < atLeast; i++)
         {
             ChatMessageItem message = messages[i];
-            if (!CanComeBack(message) || _onScreen.ContainsKey(message.MessageId) || inPanel.Contains(message.MessageId))
+            if (!this.CanComeBack(message) || _onScreen.ContainsKey(message.MessageId) || inPanel.Contains(message.MessageId))
             {
                 continue;
             }
@@ -131,9 +136,12 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
         return dropped;
     }
 
-    // A message that is still to be sent, or that has no stored object, holds the only copy.
-    private static bool CanComeBack(ChatMessageItem message)
-        => message is { IsKept: false, Attachment: { ImageBytes.Length: > 0 } attachment } && attachment.ObjectId != Guid.Empty;
+    // A message that is still to be sent holds the only copy. So does one with no copy on this device, as far as the
+    // member can tell offline. One that cannot be decoded would change the height of its row.
+    private bool CanComeBack(ChatMessageItem message)
+        => message is { IsKept: false, Attachment: { ImageBytes.Length: > 0 } attachment }
+            && _session.IsObjectCachedLocally(attachment.ObjectId)
+            && !UndecodableImages.Contains(attachment.ImageBytes);
 
     // The pictures the details panel shows of the open room.
     private HashSet<Guid> InPanel(Guid roomId)

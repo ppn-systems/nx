@@ -20,8 +20,10 @@ using Nx.UI.Components.Media;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Timeline;
+using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
@@ -257,6 +259,75 @@ public sealed class PictureViewHeadlessTests
             }
         });
 
+    [Fact]
+    public Task TheFilmstrip_ReadsItsTilesFromTheDevice_AndKeepsNoBytes()
+        => OnUiAsync(async () =>
+        {
+            byte[] picture = Png(200, 100);
+            int reads = 0;
+            int downloads = 0;
+            PhotoViewerViewModel viewer = new(
+                new LocalizationService(),
+                _ =>
+                {
+                    downloads++;
+                    return Task.FromResult<byte[]?>(null);
+                },
+                _ =>
+                {
+                    reads++;
+                    return Task.FromResult<byte[]?>([.. picture]);
+                },
+                _ => Task.FromResult<(int Count, bool LikedByMe)?>(null),
+                _ => { },
+                _ => Task.CompletedTask,
+                _ => Task.CompletedTask);
+            PhotoViewerView view = new() { DataContext = viewer };
+            Window window = Show(view);
+            try
+            {
+                List<PhotoFilmstripItemViewModel> photos = [.. Enumerable.Range(0, 6).Select(_ => Photo(viewer, null))];
+                viewer.Open("phòng", photos, photos[5].MessageId);
+                ThumbnailImage Tile(PhotoFilmstripItemViewModel photo)
+                    => view.GetVisualDescendants().OfType<ThumbnailImage>().Single(t => ReferenceEquals(t.DataContext, photo));
+
+                await WaitAsync(() => photos.All(static p => p.HasThumbnail)).ConfigureAwait(true);
+
+                Assert.False(photos[0].HasImageBytes);
+                Assert.True(Tile(photos[0]).IsVisible);
+                Bitmap thumbnail = Assert.IsType<Bitmap>(Tile(photos[0]).Source, exactMatch: false);
+                Assert.Equal(76, thumbnail.PixelSize.Height);
+                Assert.Equal(1, downloads);
+
+                viewer.CloseCommand.Execute(null);
+                await WaitAsync(() => !view.GetVisualDescendants().OfType<ThumbnailImage>().Any()).ConfigureAwait(true);
+                Assert.Empty(viewer.AllPhotos);
+                Assert.True(reads >= 6);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+    [Fact]
+    public Task TheShellView_SaysHowTheDecodedPicturesAreEmptied()
+        => OnUiAsync(async () =>
+        {
+            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
+            await using (shell.ConfigureAwait(true))
+            {
+                _ = new AppShellView { DataContext = shell };
+                ThumbnailKey key = new(Guid.CreateVersion7(), 10);
+                using WriteableBitmap bitmap = new(new PixelSize(10, 10), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+                ThumbnailCache.Shared.Add(key, bitmap);
+
+                shell.ForgetDecodedPictures!.Invoke();
+
+                Assert.False(ThumbnailCache.Shared.TryGet(key, out _));
+            }
+        });
+
     private static PhotoViewerViewModel Viewer()
         => new(
             new LocalizationService(),
@@ -267,7 +338,7 @@ public sealed class PictureViewHeadlessTests
             _ => Task.CompletedTask,
             _ => Task.CompletedTask);
 
-    private static PhotoFilmstripItemViewModel Photo(PhotoViewerViewModel viewer, byte[] bytes)
+    private static PhotoFilmstripItemViewModel Photo(PhotoViewerViewModel viewer, byte[]? bytes)
         => new(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),

@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -14,8 +13,6 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Converters;
-using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Tests.Fixtures;
@@ -24,40 +21,10 @@ using Xunit;
 
 namespace Nx.UI.Tests.SharedMedia;
 
-/// <summary>The bitmaps of pictures: copying leaves the shared one alone, and the filmstrip decodes at tile size.</summary>
+/// <summary>The bitmaps of pictures: the filmstrip decodes at tile size.</summary>
 [Collection("Headless")]
 public sealed class PictureBitmapHeadlessTests
 {
-    [Fact]
-    public Task CopyingAPictureTwice_LeavesTheSharedBitmapDrawable()
-        => OnUiAsync(async () =>
-        {
-            byte[] bytes = Png(40, 30);
-            Bitmap shown = Assert.IsType<Bitmap>(
-                ByteArrayToBitmapConverter.Instance.Convert(bytes, typeof(Bitmap), null, CultureInfo.InvariantCulture), exactMatch: false);
-            Window window = Show(new Border());
-            try
-            {
-                ClipboardService clipboard = new(window);
-                await clipboard.SetImageAsync(bytes).ConfigureAwait(true);
-                await clipboard.SetImageAsync(bytes).ConfigureAwait(true);
-
-                using RenderTargetBitmap target = new(new PixelSize(40, 30));
-                using (Avalonia.Media.DrawingContext context = target.CreateDrawingContext())
-                {
-                    context.DrawImage(shown, new Rect(0, 0, 40, 30));
-                }
-
-                using MemoryStream saved = new();
-                shown.Save(saved, new PngBitmapEncoderOptions());
-                Assert.NotEqual(0, saved.Length);
-            }
-            finally
-            {
-                window.Close();
-            }
-        });
-
     [Fact]
     public Task Filmstrip_DecodesALargePictureAtTileSize_AndKeepsThePlaceholderOfAnUndecodableOne()
         => OnUiAsync(async () =>

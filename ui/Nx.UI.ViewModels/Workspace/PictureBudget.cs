@@ -27,12 +27,16 @@ public sealed class PictureBudget(long limitBytes = 32L * 1024 * 1024)
     // A start in the tray: no window yet, so nothing is on screen and nothing is kept.
     internal bool NeverShown => _hidden && !_wasInFront;
 
+    /// <summary>Empties the decoded pictures that views keep, when an account is closed or the app locks.</summary>
+    public Action? ForgetDecoded { get; set; }
+
     internal void Attach(IPictureRows holder) => _holders.Add(holder);
 
     internal void Detach(IPictureRows holder)
     {
         _ = _holders.Remove(holder);
         _ = _shown.RemoveAll(room => ReferenceEquals(room.Holder, holder));
+        this.ForgetDecoded?.Invoke();
     }
 
     internal void Shown(IPictureRows holder, Guid roomId)

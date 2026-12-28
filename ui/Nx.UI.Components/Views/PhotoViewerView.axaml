@@ -274,6 +274,8 @@
                                                         <Grid>
                                                             <controls:ThumbnailImage IsVisible="{Binding HasThumbnail}"
                                                                                      Bytes="{Binding ImageBytes}"
+                                                                                     ReadBytes="{Binding ReadBytes}"
+                                                                                     HasReadPicture="{Binding HasReadPicture, Mode=OneWayToSource}"
                                                                                      ObjectId="{Binding ObjectId}"
                                                                                      DecodeFailedCommand="{Binding ImageDecodeFailedCommand}"
                                                                                      DecodeWidth="76"
