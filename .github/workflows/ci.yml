@@ -459,6 +459,32 @@ jobs:
           NX_CHECK_EXPECT_FIREBASE: 1
         run: bash scripts/android-emulator-check.sh "$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk"
 
+      - name: TEMPORARY sign-in run against a real Host
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/check/signin"; mkdir -p "$out"
+          db="$(openssl rand -hex 16)"; PASSWORD="Aa1$(openssl rand -hex 12)"; export PASSWORD
+          docker run -d --name signin-pg -e POSTGRES_PASSWORD="$db" -e POSTGRES_DB=nx -p 55432:5432 postgres:17-alpine
+          until docker exec signin-pg pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done
+          dotnet build server/Nx.Host/Nx.Host.csproj -c Release -o "$RUNNER_TEMP/host"
+          NALIX_BASE_PATH="$RUNNER_TEMP/nalix" NX_ENVIRONMENT=Development NX_CERT_PATH="$RUNNER_TEMP/host.cert" \
+            NX_AUTO_MIGRATE=true NX_WS_HOST=127.0.0.1 NX_WS_PORT=57300 \
+            NX_POSTGRES_CONNECTION_STRING="Host=127.0.0.1;Port=55432;Database=nx;Username=postgres;Password=$db" \
+            NX_BOOTSTRAP_ORGANIZATION_SLUG=nxcheck NX_BOOTSTRAP_ORGANIZATION_NAME=NxCheck \
+            NX_BOOTSTRAP_OWNER_EMAIL=owner@nxcheck.example NX_BOOTSTRAP_OWNER_NAME=Owner NX_BOOTSTRAP_OWNER_PASSWORD="$PASSWORD" \
+            nohup dotnet "$RUNNER_TEMP/host/Nx.Host.dll" > "$out/host.log" 2>&1 &
+          sleep 20
+          tail -n 20 "$out/host.log"
+          code=0; OUT="$out" python3 -I scripts/tmp-signin.py || code=$?
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" logcat -d > "$out/logcat.txt"
+          echo "== crash marks"; grep -E "FATAL|Unhandled|MissingMethod|MissingMember|TypeLoad|TypeInitialization|MissingManifest|DllNotFound|EntryPointNotFound" "$out/logcat.txt" | head -20 || true
+          echo "== fault file"; "$adb" shell 'find /data/data/com.ppnsys.nx -name faults.log -exec cat {} +' | head -60 || true
+          echo "== host log"; tail -n 30 "$out/host.log"
+          exit "$code"
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
