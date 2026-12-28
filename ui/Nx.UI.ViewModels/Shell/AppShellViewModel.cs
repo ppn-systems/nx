@@ -606,11 +606,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         this.IsAppInFront = isInFront;
         this.TellWhoIsInView();
-        if (!isInFront)
-        {
-            _pictures.DropOffScreen();
-        }
-
+        _pictures.SetInFront(isInFront);
         if (isInFront)
         {
             _alerts?.Clear();

@@ -21,6 +21,12 @@ public sealed class PictureBudget(long limitBytes = 32L * 1024 * 1024)
     // Least recently shown first; a room that was never shown is not in it.
     private readonly List<(IPictureRows Holder, Guid RoomId)> _shown = [];
 
+    private bool _hidden;
+    private bool _wasInFront;
+
+    // A start in the tray: no window yet, so nothing is on screen and nothing is kept.
+    internal bool NeverShown => _hidden && !_wasInFront;
+
     internal void Attach(IPictureRows holder) => _holders.Add(holder);
 
     internal void Detach(IPictureRows holder)
@@ -39,7 +45,7 @@ public sealed class PictureBudget(long limitBytes = 32L * 1024 * 1024)
     internal void Trim()
     {
         List<(IPictureRows Holder, PictureRoom Room)> rooms = this.Rooms();
-        long over = rooms.Sum(static r => r.Room.Bytes) - limitBytes;
+        long over = rooms.Sum(static r => r.Room.Bytes) - (this.NeverShown ? 0 : limitBytes);
         if (over <= 0)
         {
             return;
@@ -57,12 +63,31 @@ public sealed class PictureBudget(long limitBytes = 32L * 1024 * 1024)
         }
     }
 
-    /// <summary>Nobody looks at the app: every picture that is not on screen goes.</summary>
-    internal void DropOffScreen()
+    /// <summary>
+    /// Out of the front, every picture that is not on screen goes. The first time in front after a start in the tray,
+    /// the details panels get theirs.
+    /// </summary>
+    internal void SetInFront(bool isInFront)
     {
-        foreach ((IPictureRows holder, PictureRoom room) in this.Rooms())
+        if (!isInFront)
         {
-            _ = holder.Drop(room.RoomId, long.MaxValue);
+            _hidden = true;
+            foreach ((IPictureRows holder, PictureRoom room) in this.Rooms())
+            {
+                _ = holder.Drop(room.RoomId, long.MaxValue);
+            }
+
+            return;
+        }
+
+        bool first = this.NeverShown;
+        _wasInFront = true;
+        if (first)
+        {
+            foreach (IPictureRows holder in _holders)
+            {
+                holder.BringBackPanel();
+            }
         }
     }
 

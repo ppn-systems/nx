@@ -18,4 +18,7 @@ internal interface IPictureRows
     /// <summary>Lets go the oldest pictures of a room that are off screen, up to <paramref name="atLeast"/> bytes.</summary>
     /// <returns>The bytes let go.</returns>
     long Drop(Guid roomId, long atLeast);
+
+    /// <summary>Reads again what the details panel shows and was let go.</summary>
+    void BringBackPanel();
 }

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Abstractions;
@@ -47,13 +48,34 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
             && _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages)
             && messages?.Find(m => m.MessageId == messageId) is { } message)
         {
-            _mediaHydrator?.Hydrate(
-                roomId,
-                [message],
-                _preferences.Current.AutoPreloadMediaOnSync || _cache.ManuallyLoadedAttachments.Contains(messageId),
-                this.OnMessageMediaBytesReady);
+            this.ReadAgain(roomId, message);
         }
     }
+
+    void IPictureRows.BringBackPanel()
+    {
+        if (_disposed || !_cache.TryGetRoomMessages(_room.ActiveRoomId, out List<ChatMessageItem>? messages) || messages is null)
+        {
+            return;
+        }
+
+        Guid roomId = _room.ActiveRoomId;
+        HashSet<Guid> tiles = this.InPanel(roomId);
+        foreach (ChatMessageItem message in messages.FindAll(m => tiles.Contains(m.MessageId) && _letGo.Remove(m.MessageId)))
+        {
+            this.ReadAgain(roomId, message);
+        }
+    }
+
+    // The panel was opened or turned to other tiles.
+    private void OnPanelChanged(object? sender, PropertyChangedEventArgs e) => ((IPictureRows)this).BringBackPanel();
+
+    private void ReadAgain(Guid roomId, ChatMessageItem message)
+        => _mediaHydrator?.Hydrate(
+            roomId,
+            [message],
+            _preferences.Current.AutoPreloadMediaOnSync || _cache.ManuallyLoadedAttachments.Contains(message.MessageId),
+            this.OnMessageMediaBytesReady);
 
     IEnumerable<PictureRoom> IPictureRows.Rooms()
     {
@@ -116,7 +138,7 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
     // The pictures the details panel shows of the open room.
     private HashSet<Guid> InPanel(Guid roomId)
     {
-        bool shown = _navigation.IsCompactLayout ? _navigation.IsMobileDetailsOpen : _navigation.IsDetailsPaneOpen;
+        bool shown = !_pictures.NeverShown && (_navigation.IsCompactLayout ? _navigation.IsMobileDetailsOpen : _navigation.IsDetailsPaneOpen);
         if (!shown || roomId != _room.ActiveRoomId)
         {
             return [];

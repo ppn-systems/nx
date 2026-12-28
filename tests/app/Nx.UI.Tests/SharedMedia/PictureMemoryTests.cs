@@ -140,15 +140,30 @@ public sealed class PictureMemoryTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await LetGoAsync(scene, a[0]).ConfigureAwait(true);
 
-        scene.Workspace.Navigation.IsDetailsPaneOpen = true;
-        scene.Row(a[0]).ShowPictureOnScreen(true);
+        // A panel on another section shows no tile; opened or turned to them, it gets the picture that was let go.
+        scene.Workspace.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
+        // Opening shows the overview for a moment, which reads the picture once; it is let go again.
+        await PictureScene.UntilAsync(() => scene.DiskReadsOf(a[0]) == 2 && scene.HeldBytesOf(a[0]) == 0).ConfigureAwait(true);
+        scene.Workspace.Room.DetailsDrawer.BackCommand.Execute(null);
         await PictureScene.UntilAsync(() => scene.Row(a[0]).AttachmentImageBytes is not null).ConfigureAwait(true);
-        scene.Row(a[0]).ShowPictureOnScreen(false);
         scene.Push(scene.Next(body: "chữ"));
         await Task.Yield();
 
         Assert.NotNull(scene.Row(a[0]).AttachmentImageBytes);
         _ = Assert.Single(scene.Workspace.MessageTimeline.SharedMedia.PhotosVideosPreview, static e => e.HasThumbnail);
+    }
+
+    [SingleThreadFact]
+    public async Task ThePanelOpened_GetsThePicturesThatWereLetGo()
+    {
+        List<ChatMessageItem> a = [];
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(0), s => a.AddRange([s.Stored(1, s_a)])).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await LetGoAsync(scene, a[0]).ConfigureAwait(true);
+
+        scene.Workspace.Navigation.IsDetailsPaneOpen = true;
+
+        await PictureScene.UntilAsync(() => scene.Row(a[0]).AttachmentImageBytes is not null).ConfigureAwait(true);
     }
 
     [SingleThreadFact]
@@ -239,6 +254,30 @@ public sealed class PictureMemoryTests
 
         Assert.NotNull(Rows()[0].AttachmentImageBytes);
         Assert.Null(Rows()[1].AttachmentImageBytes);
+    }
+
+    [SingleThreadFact]
+    public async Task AStartInTheTray_KeepsNoPictureBytes_UntilTheWindowIsShown()
+    {
+        List<ChatMessageItem> a = [];
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(), s => a.AddRange([s.Stored(1, s_a)])).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
+        await using ConfiguredAsyncDisposable shellScope = shell.ConfigureAwait(true);
+        shell.SetAppInFront(false);
+
+        await shell.AttachSessionAsync(scene.Session).ConfigureAwait(true);
+        MessageTimelineViewModel timeline = shell.ActiveWorkspace!.MessageTimeline;
+        MessageEntryViewModel Row() => timeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+        await PictureScene.UntilAsync(() => timeline.TimelineEntries.OfType<MessageEntryViewModel>().Any()
+            && Row() is { AttachmentImageBytes: null, AttachmentImageWidth: 40 }).ConfigureAwait(true);
+        Assert.True(shell.ActiveWorkspace.Navigation.IsDetailsPaneOpen);
+        Assert.DoesNotContain(timeline.SharedMedia.PhotosVideosPreview, static e => e.HasThumbnail);
+
+        shell.SetAppInFront(true);
+
+        await PictureScene.UntilAsync(() => Row().AttachmentImageBytes is not null).ConfigureAwait(true);
+        _ = Assert.Single(timeline.SharedMedia.PhotosVideosPreview, static e => e.HasThumbnail);
     }
 
     [SingleThreadFact]
