@@ -165,7 +165,6 @@ internal static class Program
 
     private static InstallCoordinator ComposeCoordinator(HttpClient httpClient, IReleaseCatalog releaseCatalog)
     {
-        ResumableArtifactDownloader downloader = new(httpClient);
         ZipArchiveExtractor extractor = new();
         FileSystemDirectorySwapper swapper = new();
         RestartManagerProcessController processController = new();
@@ -183,7 +182,7 @@ internal static class Program
 
         InstallFromChannelUseCase installUseCase = new(
             releaseCatalog,
-            downloader,
+            httpClient,
             processController,
             swapper,
             deploymentService);

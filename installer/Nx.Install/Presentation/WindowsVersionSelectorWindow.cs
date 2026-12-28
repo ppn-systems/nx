@@ -12,6 +12,8 @@ using System.Threading.Tasks;
 using Nx.Install.Abstractions;
 using Nx.Install.Domain;
 using Nx.UI.Core.Branding;
+using static Nx.Install.Presentation.Win32;
+using static Nx.Install.Presentation.Win32WindowHost;
 
 namespace Nx.Install.Presentation;
 
@@ -19,12 +21,7 @@ namespace Nx.Install.Presentation;
 [SupportedOSPlatform("windows")]
 internal static partial class WindowsVersionSelectorWindow
 {
-    private const uint WsOverlapped = 0x00000000;
-    private const uint WsCaption = 0x00C00000;
-    private const uint WsSysMenu = 0x00080000;
-    private const uint WsMinimizeBox = 0x00020000;
     private const uint WsClipChildren = 0x02000000;
-    private const uint WsVisible = 0x10000000;
     private const uint WsChild = 0x40000000;
     private const uint WsTabStop = 0x00010000;
     private const uint WsGroup = 0x00020000;
@@ -35,14 +32,9 @@ internal static partial class WindowsVersionSelectorWindow
     private const uint BsDefPushButton = 0x0001;
     private const uint BsAutoRadioButton = 0x0009;
 
-    private const uint WmDestroy = 0x0002;
-    private const uint WmPaint = 0x000F;
-    private const uint WmClose = 0x0010;
-    private const uint WmEraseBkgnd = 0x0014;
     private const uint WmSetFont = 0x0030;
     private const uint WmCommand = 0x0111;
     private const uint WmCtlColorStatic = 0x0138;
-    private const uint WmDpiChanged = 0x02E0;
     private const uint WmAppCatalogLoaded = 0x8003;
 
     private const uint CbAddString = 0x0143;
@@ -62,23 +54,10 @@ internal static partial class WindowsVersionSelectorWindow
     private const int IdScopeUser = 103;
     private const int IdScopeMachine = 104;
 
-    private const uint DtLeft = 0x00000000;
-    private const uint DtSingleLine = 0x00000020;
-    private const uint DtEndEllipsis = 0x00008000;
-    private const int TransparentBkMode = 1;
-    private const uint SrcCopy = 0x00CC0020;
-    private const uint SpiGetWorkArea = 0x0030;
-    private const int DwmwaWindowCornerPreference = 33;
-    private const int DwmwcpRound = 2;
-    private const int SwRestore = 9;
     private const uint IccStandardClasses = 0x00004000;
-    private const uint CoinitApartmentThreaded = 2;
 
-    private const uint SurfaceColorRef = 0x00FFFFFF;
     private const uint FooterColorRef = 0x00F7F7F7;
     private const uint DividerColorRef = 0x00E5E5E5;
-    private const uint TextColorRef = 0x00222222;
-    private const uint MutedTextColorRef = 0x00666666;
     private const uint ErrorTextColorRef = 0x002020C0;
 
     private const int LogicalWidth = 520;
@@ -154,7 +133,7 @@ internal static partial class WindowsVersionSelectorWindow
             }
 
             StartCatalogLoad();
-            RunMessageLoop();
+            RunMessageLoop(s_hwnd);
 
             CancellationTokenSource? loadCts = s_loadCts;
             s_loadCts = null;
@@ -169,106 +148,26 @@ internal static partial class WindowsVersionSelectorWindow
         }
     }
 
-    internal static bool TryFocusExistingWindow()
-    {
-        nint existing = FindWindowW(GetWindowClassName(), null);
-        if (existing == 0)
-        {
-            return false;
-        }
-
-        _ = ShowWindow(existing, SwRestore);
-        _ = SetForegroundWindow(existing);
-        return true;
-    }
+    internal static bool TryFocusExistingWindow() => TryFocusWindow(GetWindowClassName());
 
     private static string GetWindowClassName() => $"NxInstallSelector_{ClientBrand.Slug}";
 
     private static unsafe nint CreateMainWindow()
     {
-        nint hInstance = GetModuleHandleW(null);
-        string className = GetWindowClassName();
-        string windowTitle = $"{ClientBrand.DisplayName} Installer";
-
-        s_brandIcon = LoadImageW(hInstance, 32512, 1, 0, 0, 0x00008040);
-        if (s_brandIcon == 0)
-        {
-            s_brandIcon = LoadImageW(hInstance, 1, 1, 0, 0, 0x00008040);
-        }
-
         s_surfaceBrush = CreateSolidBrush(SurfaceColorRef);
-
-        fixed (char* pClassName = className)
-        {
-            WNDCLASSEXW wc = new()
-            {
-                cbSize = (uint)sizeof(WNDCLASSEXW),
-                lpfnWndProc = &WndProc,
-                hInstance = hInstance,
-                hIcon = s_brandIcon,
-                hIconSm = s_brandIcon,
-                hCursor = LoadCursorW(0, 32512),
-                hbrBackground = s_surfaceBrush,
-                lpszClassName = pClassName,
-            };
-
-            _ = RegisterClassExW(&wc);
-        }
-
-        uint dpi = 96;
-        int width = Scale(LogicalWidth, dpi);
-        int height = Scale(LogicalHeight, dpi);
-
-        RECT workArea;
-        int x = 100;
-        int y = 100;
-        if (SystemParametersInfoW(SpiGetWorkArea, 0, &workArea, 0) != 0)
-        {
-            x = workArea.left + Math.Max(0, (workArea.right - workArea.left - width) / 2);
-            y = workArea.top + Math.Max(0, (workArea.bottom - workArea.top - height) / 2);
-        }
-
-        nint hwnd = CreateWindowExW(
-            0,
-            className,
-            windowTitle,
+        nint hwnd = CreateCentredWindow(
+            GetWindowClassName(),
             WsOverlapped | WsCaption | WsSysMenu | WsMinimizeBox | WsClipChildren | WsVisible,
-            x,
-            y,
-            width,
-            height,
-            0,
-            0,
-            hInstance,
-            0);
+            LogicalWidth,
+            LogicalHeight,
+            &WndProc,
+            s_surfaceBrush,
+            out s_brandIcon,
+            CreateChildControls);
 
         if (hwnd != 0)
         {
-            int cornerPref = DwmwcpRound;
-            _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, &cornerPref, sizeof(int));
-
-            CreateChildControls(hwnd, hInstance);
-
-            uint actualDpi = GetDpiForWindow(hwnd);
-            if (actualDpi == 0)
-            {
-                actualDpi = 96;
-            }
-
-            if (actualDpi != 96)
-            {
-                int scaledW = Scale(LogicalWidth, actualDpi);
-                int scaledH = Scale(LogicalHeight, actualDpi);
-                int newX = workArea.right > workArea.left
-                    ? workArea.left + Math.Max(0, (workArea.right - workArea.left - scaledW) / 2)
-                    : x;
-                int newY = workArea.bottom > workArea.top
-                    ? workArea.top + Math.Max(0, (workArea.bottom - workArea.top - scaledH) / 2)
-                    : y;
-                _ = SetWindowPos(hwnd, 0, newX, newY, scaledW, scaledH, 0x0004 | 0x0010);
-            }
-
-            LayoutControls(hwnd, actualDpi);
+            LayoutControls(hwnd, GetDpiForWindow(hwnd));
             SyncControlsFromState();
         }
 
@@ -378,7 +277,7 @@ internal static partial class WindowsVersionSelectorWindow
         int height = Math.Max(1, client.bottom - client.top);
 
         nint oldFont = s_controlFont;
-        s_controlFont = CreateFontW(-Scale(13, dpi), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+        s_controlFont = CreateUiFont(13, 400, dpi);
         if (oldFont != 0)
         {
             _ = DeleteObject(oldFont);
@@ -566,21 +465,6 @@ internal static partial class WindowsVersionSelectorWindow
         }
     }
 
-    private static unsafe void RunMessageLoop()
-    {
-        MSG msg;
-        while (GetMessageW(&msg, 0, 0, 0) > 0)
-        {
-            if (s_hwnd != 0 && IsDialogMessageW(s_hwnd, &msg) != 0)
-            {
-                continue;
-            }
-
-            _ = TranslateMessage(&msg);
-            _ = DispatchMessageW(&msg);
-        }
-    }
-
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static unsafe nint WndProc(nint hwnd, uint msg, nint wParam, nint lParam)
     {
@@ -601,15 +485,7 @@ internal static partial class WindowsVersionSelectorWindow
             case WmDpiChanged:
                 if (lParam != 0)
                 {
-                    RECT* suggested = (RECT*)lParam;
-                    _ = SetWindowPos(
-                        hwnd,
-                        0,
-                        suggested->left,
-                        suggested->top,
-                        suggested->right - suggested->left,
-                        suggested->bottom - suggested->top,
-                        0x0004 | 0x0014);
+                    ApplySuggestedRect(hwnd, lParam);
                     LayoutControls(hwnd, GetDpiForWindow(hwnd));
                     _ = InvalidateRect(hwnd, null, bErase: 0);
                 }
@@ -720,34 +596,10 @@ internal static partial class WindowsVersionSelectorWindow
         }
     }
 
-    private static unsafe void PaintWindow(nint hwnd)
+    private static void PaintWindow(nint hwnd) => PaintBuffered(hwnd, PaintContent);
+
+    private static unsafe void PaintContent(nint memDc, int width, int height, uint dpi)
     {
-        PAINTSTRUCT ps;
-        nint hdc = BeginPaint(hwnd, &ps);
-        if (hdc == 0)
-        {
-            return;
-        }
-
-        RECT client;
-        _ = GetClientRect(hwnd, &client);
-        int width = Math.Max(1, client.right - client.left);
-        int height = Math.Max(1, client.bottom - client.top);
-
-        nint memDc = CreateCompatibleDC(hdc);
-        nint memBmp = CreateCompatibleBitmap(hdc, width, height);
-        nint oldBmp = SelectObject(memDc, memBmp);
-
-        nint bgBrush = CreateSolidBrush(SurfaceColorRef);
-        _ = FillRect(memDc, &client, bgBrush);
-        _ = DeleteObject(bgBrush);
-
-        uint dpi = GetDpiForWindow(hwnd);
-        if (dpi == 0)
-        {
-            dpi = 96;
-        }
-
         int footerTop = height - Scale(LogicalFooterHeight, dpi);
         RECT footerRect = new() { left = 0, top = footerTop, right = width, bottom = height };
         nint footerBrush = CreateSolidBrush(FooterColorRef);
@@ -762,13 +614,8 @@ internal static partial class WindowsVersionSelectorWindow
         _ = DeleteObject(dividerBrush);
 
         int pad = Scale(24, dpi);
-        int iconSize = Scale(34, dpi);
-        int titleLeft = s_brandIcon != 0 ? pad + iconSize + Scale(12, dpi) : pad;
-
-        if (s_brandIcon != 0)
-        {
-            _ = DrawIconEx(memDc, pad, Scale(20, dpi), s_brandIcon, iconSize, iconSize, 0, 0, 3);
-        }
+        int right = width - pad;
+        int titleLeft = DrawBrandIcon(memDc, s_brandIcon, dpi);
 
         _ = SetBkMode(memDc, TransparentBkMode);
 
@@ -780,260 +627,33 @@ internal static partial class WindowsVersionSelectorWindow
             hasError = s_hasError;
         }
 
-        nint titleFont = CreateFontW(-Scale(19, dpi), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
-        nint sectionFont = CreateFontW(-Scale(13, dpi), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
-        nint hintFont = CreateFontW(-Scale(12, dpi), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+        nint titleFont = CreateUiFont(19, 600, dpi);
+        nint sectionFont = CreateUiFont(13, 600, dpi);
+        nint hintFont = CreateUiFont(12, 400, dpi);
 
         nint oldFont = SelectObject(memDc, titleFont);
         _ = SetTextColor(memDc, TextColorRef);
-        RECT titleRect = new() { left = titleLeft, top = Scale(16, dpi), right = width - pad, bottom = Scale(40, dpi) };
-        _ = DrawTextW(memDc, ClientBrand.DisplayName, -1, &titleRect, DtLeft | DtSingleLine | DtEndEllipsis);
+        DrawLine(memDc, ClientBrand.DisplayName, titleLeft, Scale(16, dpi), right, Scale(40, dpi));
 
         _ = SelectObject(memDc, hintFont);
         _ = SetTextColor(memDc, MutedTextColorRef);
-        RECT subtitleRect = new() { left = titleLeft, top = Scale(41, dpi), right = width - pad, bottom = Scale(60, dpi) };
-        _ = DrawTextW(memDc, InstallStrings.SelectVersionSubtitle, -1, &subtitleRect, DtLeft | DtSingleLine | DtEndEllipsis);
+        DrawLine(memDc, InstallStrings.SelectVersionSubtitle, titleLeft, Scale(41, dpi), right, Scale(60, dpi));
 
         _ = SelectObject(memDc, sectionFont);
         _ = SetTextColor(memDc, TextColorRef);
-        RECT versionLabelRect = new() { left = pad, top = Scale(88, dpi), right = width - pad, bottom = Scale(108, dpi) };
-        _ = DrawTextW(memDc, InstallStrings.VersionLabel, -1, &versionLabelRect, DtLeft | DtSingleLine | DtEndEllipsis);
+        DrawLine(memDc, InstallStrings.VersionLabel, pad, Scale(88, dpi), right, Scale(108, dpi));
 
         _ = SelectObject(memDc, hintFont);
         _ = SetTextColor(memDc, hasError ? ErrorTextColorRef : MutedTextColorRef);
-        RECT hintRect = new() { left = pad, top = Scale(145, dpi), right = width - pad, bottom = Scale(165, dpi) };
-        _ = DrawTextW(memDc, statusHint, -1, &hintRect, DtLeft | DtSingleLine | DtEndEllipsis);
+        DrawLine(memDc, statusHint, pad, Scale(145, dpi), right, Scale(165, dpi));
 
         _ = SelectObject(memDc, sectionFont);
         _ = SetTextColor(memDc, TextColorRef);
-        RECT scopeLabelRect = new() { left = pad, top = Scale(174, dpi), right = width - pad, bottom = Scale(194, dpi) };
-        _ = DrawTextW(memDc, InstallStrings.ScopeLabel, -1, &scopeLabelRect, DtLeft | DtSingleLine | DtEndEllipsis);
+        DrawLine(memDc, InstallStrings.ScopeLabel, pad, Scale(174, dpi), right, Scale(194, dpi));
 
         _ = SelectObject(memDc, oldFont);
         _ = DeleteObject(titleFont);
         _ = DeleteObject(sectionFont);
         _ = DeleteObject(hintFont);
-
-        _ = BitBlt(hdc, 0, 0, width, height, memDc, 0, 0, SrcCopy);
-        _ = SelectObject(memDc, oldBmp);
-        _ = DeleteObject(memBmp);
-        _ = DeleteDC(memDc);
-        _ = EndPaint(hwnd, &ps);
     }
-
-    private static int Scale(int logical, uint dpi) => (int)Math.Round(logical * (dpi / 96.0));
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct INITCOMMONCONTROLSEX
-    {
-        public uint dwSize;
-        public uint dwICC;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private unsafe struct WNDCLASSEXW
-    {
-        public uint cbSize;
-        public uint style;
-        public delegate* unmanaged[Stdcall]<nint, uint, nint, nint, nint> lpfnWndProc;
-        public int cbClsExtra;
-        public int cbWndExtra;
-        public nint hInstance;
-        public nint hIcon;
-        public nint hCursor;
-        public nint hbrBackground;
-        public char* lpszMenuName;
-        public char* lpszClassName;
-        public nint hIconSm;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT
-    {
-        public int left;
-        public int top;
-        public int right;
-        public int bottom;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private unsafe struct PAINTSTRUCT
-    {
-        public nint hdc;
-        public int fErase;
-        public RECT rcPaint;
-        public int fRestore;
-        public int fIncUpdate;
-        public fixed byte rgbReserved[32];
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MSG
-    {
-        public nint hwnd;
-        public uint message;
-        public nint wParam;
-        public nint lParam;
-        public uint time;
-        public int ptX;
-        public int ptY;
-    }
-
-    [LibraryImport("comctl32.dll")]
-    private static unsafe partial int InitCommonControlsEx(INITCOMMONCONTROLSEX* lpInitCtrls);
-
-    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial nint GetModuleHandleW(string? lpModuleName);
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoInitializeEx(nint pvReserved, uint dwCoInit);
-
-    [LibraryImport("ole32.dll")]
-    private static partial void CoUninitialize();
-
-    [LibraryImport("user32.dll")]
-    private static partial nint LoadCursorW(nint hInstance, nint lpCursorName);
-
-    [LibraryImport("user32.dll")]
-    private static partial nint LoadImageW(nint hInst, nint name, uint type, int cx, int cy, uint fuLoad);
-
-    [LibraryImport("user32.dll")]
-    private static partial int DrawIconEx(nint hdc, int xLeft, int yTop, nint hIcon, int cxWidth, int cyWidth, uint istepIfAniCur, nint hbrFlickerFreeDraw, uint diFlags);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial ushort RegisterClassExW(WNDCLASSEXW* lpwcx);
-
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial nint CreateWindowExW(
-        uint dwExStyle,
-        string lpClassName,
-        string lpWindowName,
-        uint dwStyle,
-        int x,
-        int y,
-        int nWidth,
-        int nHeight,
-        nint hWndParent,
-        nint hMenu,
-        nint hInstance,
-        nint lpParam);
-
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial nint FindWindowW(string lpClassName, string? lpWindowName);
-
-    [LibraryImport("user32.dll")]
-    private static partial int ShowWindow(nint hWnd, int nCmdShow);
-
-    [LibraryImport("user32.dll")]
-    private static partial int SetForegroundWindow(nint hWnd);
-
-    [LibraryImport("user32.dll")]
-    private static partial int SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
-
-    [LibraryImport("user32.dll")]
-    private static partial int MoveWindow(nint hWnd, int x, int y, int nWidth, int nHeight, int bRepaint);
-
-    [LibraryImport("user32.dll")]
-    private static partial int EnableWindow(nint hWnd, int bEnable);
-
-    [LibraryImport("user32.dll")]
-    private static partial uint GetDpiForWindow(nint hwnd);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial int SystemParametersInfoW(uint uiAction, uint uiParam, RECT* pvParam, uint fWinIni);
-
-    [LibraryImport("dwmapi.dll")]
-    private static unsafe partial int DwmSetWindowAttribute(nint hwnd, int dwAttribute, int* pvAttribute, int cbAttribute);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial int GetMessageW(MSG* lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial int IsDialogMessageW(nint hDlg, MSG* lpMsg);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial int TranslateMessage(MSG* lpMsg);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial nint DispatchMessageW(MSG* lpMsg);
-
-    [LibraryImport("user32.dll")]
-    private static partial nint DefWindowProcW(nint hWnd, uint msg, nint wParam, nint lParam);
-
-    [LibraryImport("user32.dll")]
-    private static partial nint SendMessageW(nint hWnd, uint msg, nint wParam, nint lParam);
-
-    [LibraryImport("user32.dll", EntryPoint = "SendMessageW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial nint SendMessageStringW(nint hWnd, uint msg, nint wParam, string lParam);
-
-    [LibraryImport("user32.dll")]
-    private static partial int PostMessageW(nint hWnd, uint msg, nint wParam, nint lParam);
-
-    [LibraryImport("user32.dll")]
-    private static partial void PostQuitMessage(int nExitCode);
-
-    [LibraryImport("user32.dll")]
-    private static partial int DestroyWindow(nint hWnd);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial int InvalidateRect(nint hWnd, RECT* lpRect, int bErase);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial int GetClientRect(nint hWnd, RECT* lpRect);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial nint BeginPaint(nint hWnd, PAINTSTRUCT* lpPaint);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial int EndPaint(nint hWnd, PAINTSTRUCT* lpPaint);
-
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static unsafe partial int DrawTextW(nint hdc, string lpchText, int cchText, RECT* lprc, uint format);
-
-    [LibraryImport("user32.dll")]
-    private static unsafe partial int FillRect(nint hDC, RECT* lprc, nint hbr);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial nint CreateCompatibleDC(nint hdc);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial int DeleteDC(nint hdc);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial nint CreateCompatibleBitmap(nint hdc, int cx, int cy);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial int BitBlt(nint hdc, int x, int y, int cx, int cy, nint hdcSrc, int x1, int y1, uint rop);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial nint CreateSolidBrush(uint color);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial int DeleteObject(nint ho);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial int SetBkMode(nint hdc, int mode);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial uint SetTextColor(nint hdc, uint color);
-
-    [LibraryImport("gdi32.dll")]
-    private static partial nint SelectObject(nint hdc, nint h);
-
-    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial nint CreateFontW(
-        int cHeight,
-        int cWidth,
-        int cEscapement,
-        int cOrientation,
-        int cWeight,
-        uint bItalic,
-        uint bUnderline,
-        uint bStrikeOut,
-        uint iCharSet,
-        uint iOutPrecision,
-        uint iClipPrecision,
-        uint iQuality,
-        uint iPitchAndFamily,
-        string pszFaceName);
 }
