@@ -5,22 +5,27 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Settings;
+using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;
@@ -45,6 +50,52 @@ public sealed class StartupBuildHeadlessTests
             Assert.DoesNotContain(built, control => (DialogBehavior.GetIsDialog(control)
                     || (control is Border border && ReferenceEquals(border.Background, scrim) && border.IsHitTestVisible))
                 && !control.IsEffectivelyVisible);
+        });
+
+    [Theory]
+    [InlineData(Wide)]
+    [InlineData(Phone)]
+    public Task OnTheSignInScreen_NoDialog_IsBuiltWhileItIsClosed(int width)
+        => RunAsync(
+            width,
+            (view, _) =>
+            {
+                Assert.True(view.TryFindResource("Nx.BackdropScrim", TopLevel.GetTopLevel(view)!.ActualThemeVariant, out object? scrim));
+                Assert.NotEmpty(view.GetLogicalDescendants().OfType<ChooseServerView>());
+                Assert.DoesNotContain(view.GetLogicalDescendants().OfType<Border>(), border =>
+                    (DialogBehavior.GetIsDialog(border) || (ReferenceEquals(border.Background, scrim) && border.IsHitTestVisible))
+                    && !border.IsEffectivelyVisible);
+            },
+            signedIn: false);
+
+    // A dialog built late must still lie over what the timeline draws above itself.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TheEditAndRecallDialogs_AreDrawnOverTheNotice(bool recall)
+        => RunAsync(Wide, (view, shell) =>
+        {
+            MessageActionsViewModel actions = shell.ActiveWorkspace!.MessageTimeline.MessageActions;
+            actions.Notice = "notice";
+            Pump();
+            MessageDialogsView dialogs = view.GetVisualDescendants().OfType<MessageDialogsView>().Single();
+            TextBlock notice = dialogs.GetVisualDescendants().OfType<TextBlock>().Single(static text => text.Text == "notice");
+            Window window = (Window)TopLevel.GetTopLevel(view)!;
+            Point at = notice.TranslatePoint(new Point(notice.Bounds.Width / 2, notice.Bounds.Height / 2), window)!.Value;
+
+            if (recall)
+            {
+                actions.IsRecallOpen = true;
+            }
+            else
+            {
+                actions.IsEditOpen = true;
+            }
+
+            Pump();
+
+            Visual hit = Assert.IsType<Visual>(window.InputHitTest(at), exactMatch: false);
+            Assert.Contains(hit.GetSelfAndVisualAncestors().OfType<Control>(), DialogBehavior.GetIsDialog);
         });
 
     [Theory]
@@ -134,12 +185,12 @@ public sealed class StartupBuildHeadlessTests
         }
     }
 
-    private static async Task RunAsync(int width, Action<AppShellView, AppShellViewModel> body)
+    private static async Task RunAsync(int width, Action<AppShellView, AppShellViewModel> body, bool signedIn = true)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: signedIn);
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };
