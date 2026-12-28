@@ -207,7 +207,7 @@ public sealed class OmnichannelGroupParticipantHandlerTests
             },
             "Nhóm");
 
-        CallerAccessGuard guard = new(_identity, _store, new InMemoryRoutingStore(_store, _time));
+        CallerAccessGuard guard = new(_identity, _store);
         ConversationSyncService sync = new(_store, _store, new InMemoryGroupParticipantStore(_store), guard);
         IOmnichannelService service = Substitute.For<IOmnichannelService>();
         _ = service

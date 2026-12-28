@@ -493,6 +493,9 @@ public sealed class RoutingSweepSnapshotTests
             return _inner.GetConversationAsync(organizationId, conversationId, ct);
         }
 
+        public Task<RoutedConversation?> GetRoutedConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
+            => _inner.GetRoutedConversationAsync(organizationId, conversationId, ct);
+
         public Task<IReadOnlyList<ConversationSummary>> ListConversationsForMemberAsync(OrganizationId organizationId, MemberId memberId, int limit, bool applyVisibility = false, CancellationToken ct = default)
             => _inner.ListConversationsForMemberAsync(organizationId, memberId, limit, applyVisibility, ct);
 
