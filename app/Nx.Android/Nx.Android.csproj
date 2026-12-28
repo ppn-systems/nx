@@ -12,6 +12,19 @@
         <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     </PropertyGroup>
 
+    <!-- The app that ships is trimmed and compiled ahead of time. Without the compiler every method is compiled on the
+         phone on first use, on the UI thread. Set here, so that a local publish and the release give the same app.
+         The profile of .NET for Android knows neither Avalonia nor this app, so everything is compiled. A build that
+         only checks that the head compiles may switch both off (ci.yml). -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <PublishTrimmed>true</PublishTrimmed>
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+        <!-- Only assemblies that declare themselves trimmable are trimmed; the others are kept whole. -->
+        <TrimMode>partial</TrimMode>
+        <_ExtraTrimmerArgs>$(_ExtraTrimmerArgs) --link-attributes "$(MSBuildThisFileDirectory)Linker/TrimSuppressions.xml"</_ExtraTrimmerArgs>
+    </PropertyGroup>
+
     <ItemGroup>
         <PackageReference Include="Avalonia.Android" />
         <PackageReference Include="Xamarin.Firebase.Messaging" />
