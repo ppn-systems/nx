@@ -18,8 +18,9 @@ namespace Nx.Infrastructure.Migrations;
 
 /// <summary>
 /// AOT-safe embedded SQL migration runner serialized by a PostgreSQL advisory lock
-/// with Keccak-256 checksum drift verification. A script waits for a lock for a short time only: behind a waiting
-/// statement every later reader of the table waits too, so a refused script is rolled back and tried again later.
+/// with Keccak-256 checksum drift verification. A statement waits for each lock for a short time only: behind a waiting
+/// statement every later reader of the table waits too, so a refused script is rolled back and tried again later. The
+/// limit holds for each lock, not for each try: a script keeps the locks it already has while it waits for the next one.
 /// </summary>
 public static class SqlMigrationRunner
 {
@@ -36,7 +37,8 @@ public static class SqlMigrationRunner
     private const string WaitedForSql =
         "SELECT coalesce(relation::regclass::text, locktype) FROM pg_locks WHERE pid = $1 AND NOT granted LIMIT 1;";
 
-    // Ten minutes outlasts an ordinary backup of a small installation and ends inside the 900 seconds of a deploy.
+    // Ten minutes, for the whole run from its first refusal, outlasts an ordinary backup of a small installation and ends
+    // before the deploy script stops the migration (7/8 of its 900 seconds).
     private static readonly MigrationLockWaits s_lockWaits = new(
         LockTimeout: TimeSpan.FromSeconds(2),
         Pause: TimeSpan.FromSeconds(5),
@@ -107,6 +109,8 @@ public static class SqlMigrationRunner
                         "schema_migrations records migrations but not '0001_baseline.sql': this database was created by the pre-baseline migration scripts and cannot be upgraded in place. Recreate the database (see docs/deploy/README.md, section 'Gộp migration thành một baseline').");
                 }
 
+                // One limit for the whole run: it counts from the first refusal of any script.
+                long? firstRefusal = null;
                 for (int i = 0; i < scripts.Count; i++)
                 {
                     MigrationScript script = scripts[i];
@@ -125,7 +129,8 @@ public static class SqlMigrationRunner
 
                     try
                     {
-                        await ApplyWithRetriesAsync(dataSource, conn, script, waits, ct).ConfigureAwait(false);
+                        firstRefusal = await ApplyWithRetriesAsync(dataSource, conn, script, waits, firstRefusal, ct)
+                            .ConfigureAwait(false);
                     }
                     catch (OperationCanceledException ex)
                     {
@@ -145,14 +150,15 @@ public static class SqlMigrationRunner
     }
 
     // A refused attempt is rolled back before the pause, so only the advisory lock of the runner stays held.
-    private static async Task ApplyWithRetriesAsync(
+    // Returns when the run was first refused, or null when it has not been.
+    private static async Task<long?> ApplyWithRetriesAsync(
         NpgsqlDataSource dataSource,
         NpgsqlConnection conn,
         MigrationScript script,
         MigrationLockWaits waits,
+        long? firstRefusal,
         CancellationToken ct)
     {
-        long? firstRefusal = null;
         string? waitedFor = null;
         while (true)
         {
@@ -168,7 +174,7 @@ public static class SqlMigrationRunner
                 }
 
                 await attempt.ConfigureAwait(false);
-                return;
+                return firstRefusal;
             }
             catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
             {

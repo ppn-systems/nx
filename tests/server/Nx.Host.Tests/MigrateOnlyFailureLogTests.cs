@@ -7,7 +7,9 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
@@ -16,7 +18,7 @@ using Xunit;
 
 namespace Nx.Host.Tests;
 
-/// <summary>What the migration job writes when it fails or is stopped.</summary>
+/// <summary>What the migration job, and the Host that migrates by itself, write when a migration fails or is stopped.</summary>
 public sealed class MigrateOnlyFailureLogTests
 {
     private const string LastScript = "0050_channel_account_health.sql";
@@ -154,6 +156,44 @@ public sealed class MigrateOnlyFailureLogTests
         }
         finally
         {
+            await postgres.DisposeAsync();
+        }
+    }
+
+    [Trait("Category", "Integration")]
+    [Fact]
+    public async Task HostThatMigratesByItself_LogsTheFailedScriptAndEnds()
+    {
+        PostgresTestDatabase postgres = new(empty: true);
+        await postgres.StartAsync();
+        int exitCodeBefore = Environment.ExitCode;
+        try
+        {
+            NpgsqlDataSource admin = PostgresDataSourceFactory.Create(postgres.GetConnectionString());
+            await using (admin)
+            {
+                await SqlMigrationRunner.MigrateAsync(admin);
+                await ExecAsync(admin, $"UPDATE schema_migrations SET checksum = '\\x00' WHERE version = '{LastScript}';");
+            }
+
+            CapturingLogger logger = new();
+            // Development, because the test connects as a superuser.
+            HostOptions options = new()
+            {
+                AutoMigrate = true,
+                EnvironmentName = "Development",
+                PostgresConnectionString = postgres.GetConnectionString(),
+            };
+            using CancellationTokenSource stop = new();
+
+            await PostgresHost.RunAsync(options, NullLoggerFactory.Instance, logger, stop).WaitAsync(s_limit);
+
+            Assert.Equal(1, Environment.ExitCode);
+            _ = Assert.Single(logger.Entries, line => line.Contains($"Script={LastScript}", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Environment.ExitCode = exitCodeBefore;
             await postgres.DisposeAsync();
         }
     }

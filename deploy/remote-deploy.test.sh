@@ -43,6 +43,20 @@ case "$1" in
     while [ $# -gt 0 ] && [ "$1" != -c ]; do shift; done
     script="$2"; shift 2
     STUB_NOW="$scenario" exec sh -c "$script" "$@" ;;
+  wait)
+    # `docker wait` of a one-shot service prints its exit code.
+    case "$2" in
+      cid-migrate-init)
+        [ "${STUB_WAIT_FAIL:-0}" = 1 ] && exit 1
+        if [ "${STUB_MIGRATE_HANGS:-0}" = 1 ]; then
+          [ -n "${STUB_SHORT_WAIT:-}" ] || exec /bin/sleep 10
+          /bin/sleep "$STUB_SHORT_WAIT"
+        fi
+        echo "${STUB_MIGRATE_EXIT:-0}" ;;
+      cid-postgres-roles-init) echo "${STUB_ROLES_EXIT:-0}" ;;
+      *) exit 1 ;;
+    esac
+    exit 0 ;;
   volume) [ -f "$STUB_LOG_DIR/volumes.txt" ] && cat "$STUB_LOG_DIR/volumes.txt"; exit 0 ;;
   inspect)
     cid="$4"
@@ -51,7 +65,8 @@ case "$1" in
     case "$3" in
       *compose.oneoff*) case "$cid" in cid-oneoff-*) echo True ;; *) echo False ;; esac ;;
       *State.Status*)
-        if [ "$scenario" = state_exited ] && [ "$cid" != cid-postgres ]; then echo exited
+        if [ "$cid" = cid-migrate-init ]; then echo exited
+        elif [ "$scenario" = state_exited ] && [ "$cid" != cid-postgres ]; then echo exited
         elif [ "$scenario" = stopped_with_oneoff ] && [ "$cid" = cid-host ]; then echo exited
         elif [ "$scenario" = dies_at_third_probe ] && [ "$probes" -ge 2 ] && [ "${cid#cid-host}" != "$cid" ]; then echo restarting
         else echo running; fi ;;
@@ -84,7 +99,17 @@ case "$1" in
     case " $* " in
       *" run --rm --no-deps db-backup "*) [ "${STUB_BACKUP_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
       *" ps -q postgres"*) [ "${STUB_NO_POSTGRES:-0}" = 1 ] && exit 0; echo "cid-postgres"; exit 0 ;;
+      *" pull db-backup "*) exit 0 ;;
+      *" pull "*) [ "${STUB_PULL_FAIL:-0}" = 1 ] && [ "$ups" = 0 ] && exit 1; exit 0 ;;
+      # The steps before the full `up`: they are not counted as one.
+      *" up -d --no-recreate --wait postgres"*) [ "${STUB_DB_UNHEALTHY:-0}" = 1 ] && exit 1; exit 0 ;;
+      *" up -d --no-deps --force-recreate postgres-roles-init"*)
+        # As compose resolves it: the environment wins over --env-file. Fake values only.
+        echo "init ${NX_DB_RUNTIME_PASSWORD-$(sed -n "s/^NX_DB_RUNTIME_PASSWORD='\(.*\)'$/\1/p" .env)}" >> "$STUB_LOG_DIR/roles.log"
+        exit 0 ;;
+      *" up -d --no-deps --force-recreate "*) exit 0 ;;
       *" up -d"*)
+        echo "up ${NX_DB_RUNTIME_PASSWORD-$(sed -n "s/^NX_DB_RUNTIME_PASSWORD='\(.*\)'$/\1/p" .env)}" >> "$STUB_LOG_DIR/roles.log"
         echo $((ups + 1)) > "$phase_file"; rm -f "$STUB_LOG_DIR/probe.count"
         # The first up outlives any limit, as with a migration that is still running.
         [ "${STUB_UP_HANGS:-0}" = 1 ] && [ "$ups" = 0 ] && exec /bin/sleep 10
@@ -97,7 +122,8 @@ case "$1" in
         [ "${STUB_LOGS_HANG:-0}" = 1 ] && exec /bin/sleep 10
         [ "${STUB_LOGS_FAIL:-0}" = 1 ] && exit 1
         echo "MIGRATE-INIT-LOG-LINE"; exit 0 ;;
-      *" ps -q migrate-init"*|*" ps -a -q migrate-init"*) exit 0 ;;
+      *" ps -q migrate-init"*) exit 0 ;;
+      *" ps -a -q migrate-init"*) [ "${STUB_NO_MIGRATE_CID:-0}" = 1 ] || echo cid-migrate-init; exit 0 ;;
       *" ps -q "*|*" ps -a -q "*)
         svc="${!#}"
         # Without -a compose lists no stopped container.
@@ -235,7 +261,7 @@ rollback_case() { # rollback_case <name> <scenario> [extra env...]
   new_case "$n"; run_deploy STUB_SCENARIO="$scenario" NX_GATE_ATTEMPTS=2 "$@"
   [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return; }
   check "$n" "no rollback message" has 'Rolling back to 1.0.0' "$C/err" || return
-  [ "$(count ' up -d' "$C/docker.log")" = 2 ] || { fail "$n" "expected 2 up -d"; return; }
+  [ "$(count ' up -d --remove-orphans' "$C/docker.log")" = 2 ] || { fail "$n" "expected 2 up -d"; return; }
   check "$n" ".env not restored" cmp -s "$C/.env" "$C/.env.previous" || return
   check "$n" "logout" logout_once_last || return
   pass "$n"
@@ -258,7 +284,7 @@ case_no_previous_tag() {
   run_deploy STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   check $n "message" has 'No previous tag to roll back to\.' "$C/err" || return
-  [ "$(count ' up -d' "$C/docker.log")" = 1 ] || { fail $n "second up -d"; return; }
+  [ "$(count ' up -d --remove-orphans' "$C/docker.log")" = 1 ] || { fail $n "second up -d"; return; }
   pass $n
 }
 
@@ -267,7 +293,7 @@ case_previous_equals_version() {
   run_deploy STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   check $n "message" has 'No previous tag to roll back to\.' "$C/err" || return
-  [ "$(count ' up -d' "$C/docker.log")" = 1 ] || { fail $n "second up -d"; return; }
+  [ "$(count ' up -d --remove-orphans' "$C/docker.log")" = 1 ] || { fail $n "second up -d"; return; }
   pass $n
 }
 
@@ -286,8 +312,8 @@ case_profiles_recomputed_on_rollback() {
   run_deploy STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   local first second
-  first="$(grep -E ' up -d' "$C/docker.log" | sed -n 1p)"
-  second="$(grep -E ' up -d' "$C/docker.log" | sed -n 2p)"
+  first="$(grep -E ' up -d --remove-orphans' "$C/docker.log" | sed -n 1p)"
+  second="$(grep -E ' up -d --remove-orphans' "$C/docker.log" | sed -n 2p)"
   case "$first" in *"--profile connector-zalo"*) ;; *) fail $n "first up lacks zalo profile"; return ;; esac
   case "$second" in *"--profile connector-zalo"*) fail $n "rollback kept zalo profile"; return ;; esac
   [ -n "$second" ] || { fail $n "no rollback up"; return; }
@@ -480,7 +506,7 @@ case_predeploy_backup_runs_once_before_pull() {
   local run pull up
   run="$(last_line 'db-backup once' "$C/docker.log")"
   pull="$(grep -nE ' pull$' "$C/docker.log" | head -n1 | cut -d: -f1)"
-  up="$(grep -nE ' up -d' "$C/docker.log" | head -n1 | cut -d: -f1)"
+  up="$(grep -nE ' up -d --remove-orphans' "$C/docker.log" | head -n1 | cut -d: -f1)"
   [ -n "$pull" ] && [ "$run" -lt "$pull" ] && [ "$run" -lt "$up" ] || { fail $n "backup not before pull/up"; return; }
   check $n "profile" has 'profile backup' "$C/docker.log" || return
   if grep -rqF -- 'bk-secret' "$C/out" "$C/err" "$C/docker.log"; then fail $n "secret leaked"; return; fi
@@ -525,7 +551,7 @@ case_unconfigured_backup_removes_running_db_backup() {
 
 # ---- prompt 355: tunnel and push profiles follow the configured keys ----
 # first_up: the first `up -d` command line of the case.
-first_up() { grep -E ' up -d' "$C/docker.log" | sed -n 1p; }
+first_up() { grep -E ' up -d --remove-orphans' "$C/docker.log" | sed -n 1p; }
 
 case_no_tunnel_no_push_without_keys() {
   local n=no_tunnel_no_push_without_keys; new_case $n; run_deploy
@@ -588,7 +614,7 @@ case_tunnel_and_push_recomputed_on_rollback() {
   run_deploy STUB_SCENARIO=state_exited NX_GATE_ATTEMPTS=1
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   local second
-  second="$(grep -E ' up -d' "$C/docker.log" | sed -n 2p)"
+  second="$(grep -E ' up -d --remove-orphans' "$C/docker.log" | sed -n 2p)"
   [ -n "$second" ] || { fail $n "no rollback up"; return; }
   case "$(first_up)" in *"--profile tunnel"*"--profile push"*) ;; *) fail $n "first up lacks profiles"; return ;; esac
   case "$second" in *"--profile tunnel"*|*"--profile push"*) fail $n "rollback kept profiles"; return ;; esac
@@ -601,7 +627,7 @@ case_tunnel_and_push_recomputed_on_rollback() {
 case_up_limit_is_900_seconds() {
   local n=up_limit_is_900_seconds; new_case $n; run_deploy
   [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
-  check $n "limit of compose up" has '^900 docker compose .* up -d' "$C/timeout.log" || return
+  check $n "limit of compose up" has '^(900|89[0-9]) docker compose .* up -d --remove-orphans$' "$C/timeout.log" || return
   if has 'stop migrate-init' "$C/docker.log"; then fail $n "migrate-init stopped without a time out"; return; fi
   pass $n
 }
@@ -612,9 +638,9 @@ case_up_timeout_stops_migration_before_rollback() {
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   check $n "rollback" has 'Rolling back to 1\.0\.0' "$C/err" || return
   local first stop second
-  first="$(grep -nE ' up -d' "$C/docker.log" | sed -n 1p | cut -d: -f1)"
+  first="$(grep -nE ' up -d --remove-orphans' "$C/docker.log" | sed -n 1p | cut -d: -f1)"
   stop="$(grep -nE ' stop migrate-init$' "$C/docker.log" | head -n1 | cut -d: -f1)"
-  second="$(grep -nE ' up -d' "$C/docker.log" | sed -n 2p | cut -d: -f1)"
+  second="$(grep -nE ' up -d --remove-orphans' "$C/docker.log" | sed -n 2p | cut -d: -f1)"
   [ -n "$stop" ] || { fail $n "migrate-init not stopped"; return; }
   [ -n "$second" ] && [ "$first" -lt "$stop" ] && [ "$stop" -lt "$second" ] || { fail $n "stop is not between the two up -d"; return; }
   pass $n
@@ -625,7 +651,9 @@ case_up_timeout_without_a_stop_does_not_roll_back() {
   run_deploy STUB_UP_HANGS=1 NX_DEPLOY_UP_TIMEOUT=1 STUB_STOP_FAIL=1
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   check $n "message" has 'not rolling back' "$C/err" || return
-  [ "$(count ' up -d' "$C/docker.log")" = 1 ] || { fail $n "an old server was started"; return; }
+  [ "$(count ' up -d --remove-orphans' "$C/docker.log")" = 1 ] || { fail $n "an old server was started"; return; }
+  # The full `up` has started: .env goes on naming what it was starting.
+  check $n ".env" has "^NX_IMAGE_TAG='2\.0\.0'$" "$C/.env" || return
   check $n "files left" files_gone || return
   pass $n
 }
@@ -636,7 +664,7 @@ case_hanging_stop_does_not_roll_back() {
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   check $n "limit of compose stop" has '^60 docker compose .* stop migrate-init$' "$C/timeout.log" || return
   check $n "message" has 'not rolling back' "$C/err" || return
-  [ "$(count ' up -d' "$C/docker.log")" = 1 ] || { fail $n "an old server was started"; return; }
+  [ "$(count ' up -d --remove-orphans' "$C/docker.log")" = 1 ] || { fail $n "an old server was started"; return; }
   pass $n
 }
 
@@ -647,7 +675,7 @@ case_migration_log_is_printed_before_rollback() {
   check $n "log line in the output" has '^MIGRATE-INIT-LOG-LINE$' "$C/err" || return
   local logs second
   logs="$(last_line ' logs --tail=50 migrate-init$' "$C/docker.log")"
-  second="$(grep -nE ' up -d' "$C/docker.log" | sed -n 2p | cut -d: -f1)"
+  second="$(grep -nE ' up -d --remove-orphans' "$C/docker.log" | sed -n 2p | cut -d: -f1)"
   [ -n "$logs" ] && [ -n "$second" ] && [ "$logs" -lt "$second" ] || { fail $n "log not read before the rollback"; return; }
   pass $n
 }
@@ -672,6 +700,179 @@ case_job_limit_holds_backup_and_two_ups() {
   [ -n "$job" ] && [ -n "$backup" ] && [ -n "$up" ] || { fail $n "limits not found (job=$job backup=$backup up=$up)"; return; }
   # Five minutes for the pulls, and two health gates of 30 probes 5 s apart.
   [ $((job * 60)) -ge $((backup + 2 * up + 2 * 150 + 300)) ] || { fail $n "job ${job}min cannot hold backup ${backup}s and 2 x ${up}s"; return; }
+  pass $n
+}
+
+# ---- prompt 664: the migration runs while the old version keeps serving ----
+line_of() { grep -nE -- "$1" "$C/docker.log" | head -n1 | cut -d: -f1; }
+# in_order <pattern...>: each first match comes after the one before it.
+in_order() {
+  local previous=0 pattern at
+  for pattern in "$@"; do
+    at="$(line_of "$pattern")"
+    [ -n "$at" ] && [ "$at" -gt "$previous" ] || return 1
+    previous="$at"
+  done
+}
+# Nothing that creates, stops or removes a container of the running version.
+old_containers_untouched() {
+  ! has ' up -d --remove-orphans| rm -sf | stop (host|sidecar)| down' "$C/docker.log" &&
+    ! grep -E ' up -d ' "$C/docker.log" | grep -qvE ' up -d (--no-recreate --wait postgres|--no-deps --force-recreate (postgres-roles-init|migrate-init))$'
+}
+
+case_migration_runs_before_the_full_up() {
+  local n=migration_runs_before_the_full_up; new_case $n; run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  check $n "order of the calls" in_order ' pull$' ' up -d --no-recreate --wait postgres$' \
+    ' up -d --no-deps --force-recreate postgres-roles-init$' '^wait cid-postgres-roles-init$' \
+    ' up -d --no-deps --force-recreate migrate-init$' '^wait cid-migrate-init$' \
+    ' rm -sf ' ' up -d --remove-orphans$' || return
+  pass $n
+}
+
+# failed_migration_case <name> <env...>: the deploy ends before any container of the running version is touched.
+failed_migration_case() {
+  local n="$1"; shift
+  new_case "$n"; printf 'NEW_KEY=1\n' >> "$C/.env.fragment"
+  run_deploy "$@"
+  [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return 1; }
+  check "$n" "old containers touched" old_containers_untouched || return 1
+  check "$n" "message" has 'still up on the old version \(1\.0\.0\)' "$C/err" || return 1
+  check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return 1
+  if has 'Rolling back' "$C/err"; then fail "$n" "rollback ran"; return 1; fi
+  check "$n" "files left" files_gone || return 1
+  check "$n" "logout" logout_once_last || return 1
+}
+
+case_failed_migration_leaves_the_old_version_serving() {
+  local n=failed_migration_leaves_the_old_version_serving
+  failed_migration_case $n STUB_MIGRATE_EXIT=1 || return
+  check $n "reason" has '^migrate-init failed \(exit 1\)\.$' "$C/err" || return
+  check $n "log of the migration" has '^MIGRATE-INIT-LOG-LINE$' "$C/err" || return
+  check $n "limit of compose logs" has '^60 docker compose .* logs --tail=50 migrate-init$' "$C/timeout.log" || return
+  pass $n
+}
+case_failed_migration_with_unreadable_log_still_reports() {
+  local n=failed_migration_with_unreadable_log_still_reports
+  failed_migration_case $n STUB_MIGRATE_EXIT=1 STUB_LOGS_FAIL=1 && pass $n
+}
+case_failed_roles_init_stops_before_the_migration() {
+  local n=failed_roles_init_stops_before_the_migration
+  failed_migration_case $n STUB_ROLES_EXIT=2 || return
+  if has 'force-recreate migrate-init' "$C/docker.log"; then fail $n "migration ran"; return; fi
+  pass $n
+}
+case_unhealthy_database_stops_before_the_migration() {
+  local n=unhealthy_database_stops_before_the_migration
+  failed_migration_case $n STUB_DB_UNHEALTHY=1 || return
+  if has 'force-recreate' "$C/docker.log"; then fail $n "an init service ran"; return; fi
+  pass $n
+}
+case_failed_pull_changes_nothing() {
+  local n=failed_pull_changes_nothing
+  failed_migration_case $n STUB_PULL_FAIL=1 || return
+  if has ' up -d' "$C/docker.log"; then fail $n "up ran"; return; fi
+  pass $n
+}
+
+# The migration gets 7/8 of the limit of `up`, is stopped at it, and nothing else starts.
+case_migration_time_limit() {
+  local n=migration_time_limit
+  failed_migration_case $n STUB_MIGRATE_HANGS=1 NX_DEPLOY_UP_TIMEOUT=2 || return
+  check $n "reason" has '^migrate-init did not finish in time\.$' "$C/err" || return
+  check $n "stopped" has ' stop migrate-init$' "$C/docker.log" || return
+  check $n "limit of compose stop" has '^60 docker compose .* stop migrate-init$' "$C/timeout.log" || return
+  new_case ${n}_default; run_deploy
+  check $n "limit of the wait" has '^(788|78[0-7]) docker wait cid-migrate-init$' "$C/timeout.log" || return
+  pass $n
+}
+case_migration_that_cannot_be_stopped_is_reported() {
+  local n=migration_that_cannot_be_stopped_is_reported
+  failed_migration_case $n STUB_MIGRATE_HANGS=1 NX_DEPLOY_UP_TIMEOUT=1 STUB_STOP_FAIL=1 || return
+  check $n "message" has 'may still be migrating' "$C/err" || return
+  pass $n
+}
+
+# One limit for the migration and the `up` after it, so the job of the workflow does not need more time.
+case_full_up_gets_what_the_migration_left() {
+  local n=full_up_gets_what_the_migration_left limit; new_case $n
+  run_deploy STUB_MIGRATE_HANGS=1 NX_DEPLOY_UP_TIMEOUT=40 STUB_SHORT_WAIT=3
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  limit="$(sed -n 's/^\([0-9]*\) docker compose .* up -d --remove-orphans$/\1/p' "$C/timeout.log")"
+  [ -n "$limit" ] && [ "$limit" -le 37 ] && [ "$limit" -ge 30 ] || { fail $n "limit of the full up: ${limit:-none}"; return; }
+  pass $n
+}
+
+# The containers that keep serving hold the old runtime password: the roles get the new one only with the full `up`.
+case_changed_runtime_password_waits_for_the_full_up() {
+  local n=changed_runtime_password_waits_for_the_full_up; new_case $n
+  printf "NX_DB_RUNTIME_PASSWORD='old-pw'\n" >> "$C/.env"; cp "$C/.env" "$C/.env.previous"
+  printf 'NX_DB_RUNTIME_PASSWORD=new-pw\n' >> "$C/.env.fragment"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  [ "$(cat "$C/roles.log")" = $'init old-pw\nup new-pw' ] || { fail $n "values: $(tr '\n' ' ' < "$C/roles.log")"; return; }
+  if grep -rqE 'old-pw|new-pw' "$C/out" "$C/err" "$C/docker.log" "$C/timeout.log"; then fail $n "password printed or on a command line"; return; fi
+  new_case ${n}_first; rm "$C/.env.previous"; : > "$C/.env"
+  printf 'NX_DB_RUNTIME_PASSWORD=new-pw\n' >> "$C/.env.fragment"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "first deploy: exit $RC"; return; }
+  [ "$(cat "$C/roles.log")" = $'init new-pw\nup new-pw' ] || { fail $n "first deploy values: $(tr '\n' ' ' < "$C/roles.log")"; return; }
+  pass $n
+}
+
+# The connection that reads the output goes away during the migration: the next line of output ends the script.
+lost_connection_case() { # lost_connection_case <name> <exit code of the migration>
+  local n="$1" code="$2" rc; new_case "$n"
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" STUB_MIGRATE_HANGS=1 STUB_SHORT_WAIT=2 STUB_MIGRATE_EXIT="$code" \
+      bash ./remote-deploy.sh "$C" 2.0.0 staging 2>&1 </dev/null ) | sed '/Migrating the database/q' > "$C/out"
+  rc="${PIPESTATUS[0]}"
+  [ "$rc" != 0 ] || { fail "$n" "exit 0"; return; }
+  check "$n" "old containers touched" old_containers_untouched || return
+  check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+  check "$n" "files left" files_gone || return
+  pass "$n"
+}
+case_lost_connection_puts_env_back() { lost_connection_case lost_connection_puts_env_back 1; }
+# A migration that succeeds says so before the first container is replaced, so the lost connection is noticed in time.
+case_lost_connection_in_a_successful_migration_puts_env_back() {
+  lost_connection_case lost_connection_in_a_successful_migration_puts_env_back 0
+}
+
+# The end of the migration was not seen, so it may still run: it is stopped before anything is said about the old version.
+unfollowed_migration_case() {
+  local n="$1"; shift
+  failed_migration_case "$n" "$@" || return
+  check "$n" "reason" has '^migrate-init could not be followed to its end\.$' "$C/err" || return
+  check "$n" "stopped" has ' stop migrate-init$' "$C/docker.log" || return
+  pass "$n"
+}
+case_failed_docker_wait_stops_the_migration() { unfollowed_migration_case failed_docker_wait_stops_the_migration STUB_WAIT_FAIL=1; }
+case_missing_migration_container_stops_it() { unfollowed_migration_case missing_migration_container_stops_it STUB_NO_MIGRATE_CID=1; }
+
+case_server_is_not_called_up_without_a_running_host() {
+  local n scenario
+  for scenario in no_container state_exited; do
+    n="server_is_not_called_up_without_a_running_host_$scenario"; new_case "$n"
+    run_deploy STUB_MIGRATE_EXIT=1 STUB_SCENARIO="$scenario"
+    [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return; }
+    check "$n" "message" has 'No container was replaced.*the host is not running' "$C/err" || return
+    if has 'still up' "$C/err"; then fail "$n" "claims a running server"; return; fi
+    check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+    pass "$n"
+  done
+}
+
+case_first_deploy_migrates_and_starts() {
+  local n=first_deploy_migrates_and_starts; new_case $n; rm "$C/.env.previous"; : > "$C/.env"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  check $n "order of the calls" in_order ' up -d --no-recreate --wait postgres$' '^wait cid-migrate-init$' ' up -d --remove-orphans$' || return
+  new_case ${n}_fails; rm "$C/.env.previous"; : > "$C/.env"
+  run_deploy STUB_MIGRATE_EXIT=1
+  [ "$RC" = 1 ] || { fail $n "failing first deploy: exit $RC"; return; }
+  check $n "message" has 'No earlier version' "$C/err" || return
+  check $n ".env kept" has "^NX_IMAGE_TAG='2\.0\.0'$" "$C/.env" || return
+  if has 'still up' "$C/err"; then fail $n "claims a running server"; return; fi
   pass $n
 }
 
