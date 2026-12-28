@@ -19,7 +19,10 @@ namespace Nx.Shell.Platform.Protection;
 /// </summary>
 internal static class LostKeyRecovery
 {
-    /// <summary>Does nothing while the key works. Any failure, cancellation too, puts back what was renamed and reaches the caller.</summary>
+    /// <summary>
+    /// Does nothing while the key works. Any failure, cancellation too, puts back what was renamed and reaches the caller, except
+    /// that of a Keystore entry which stays in the way of a new key: the sign-in then goes on without saving.
+    /// </summary>
     /// <param name="vault">The session vault.</param>
     /// <param name="scopeKeys">The database keys, if they are files.</param>
     /// <param name="databaseOpen">Whether an account of this app is signed in: its open database is never renamed.</param>
@@ -61,6 +64,11 @@ internal static class LostKeyRecovery
 
             // A store that answers "no key" may still refuse to make one: then everything goes back.
             vault.CreateKey();
+        }
+        catch (SecretKeyLostException ex) when (ex.InnerException is KeystoreEntryKeptException)
+        {
+            // No new key goes over the entry: every file goes back, and the sign-in keeps its session in memory.
+            moves.Undo();
         }
         catch
         {

@@ -8,7 +8,7 @@ using Nx.Socket.Sessions.Protection;
 namespace Nx.Shell.Platform.Protection;
 
 /// <summary>How a hardware-keystore failure must be treated by callers.</summary>
-public enum KeystoreFailureKind
+internal enum KeystoreFailureKind
 {
     /// <summary>The key or the data is unusable for good (invalidated or unrecoverable key, bad authentication tag).</summary>
     Permanent = 0,
@@ -18,14 +18,16 @@ public enum KeystoreFailureKind
 
     /// <summary>The key itself is gone for good (the platform says that it is invalidated).</summary>
     KeyLost = 2,
+
+    /// <summary>The platform does not say whether it passes: transient a few times, then treated as a lost key whose entry stays.</summary>
+    Unclear = 3,
 }
 
 /// <summary>
-/// Maps a classified keystore failure to the exception contract of <see cref="Nx.Socket.Sessions.Abstractions.ISecretProtector"/>.
-/// The Android head classifies Java exception types (no device-free way to throw them in tests) and calls this pure seam.
-/// The messages carry only the exception type name, never secrets.
+/// Maps a sorted keystore failure to the exception contract of <see cref="Nx.Socket.Sessions.Abstractions.ISecretProtector"/>.
+/// The messages carry only the exception type name and the platform's error code, never secrets.
 /// </summary>
-public static class KeystoreFailureMapper
+internal static class KeystoreFailureMapper
 {
     /// <summary>Maps a classified failure.</summary>
     /// <param name="kind">The classification.</param>
@@ -37,6 +39,6 @@ public static class KeystoreFailureMapper
         {
             KeystoreFailureKind.KeyLost => new SecretKeyLostException("The Keystore key is gone for good (" + failureTypeName + ").", inner),
             KeystoreFailureKind.Permanent => new CryptographicException("The Keystore key or the stored secret is unusable (" + failureTypeName + ").", inner),
-            KeystoreFailureKind.Transient or _ => new SecretStoreUnavailableException("The Android Keystore could not be used (" + failureTypeName + ").", inner),
+            KeystoreFailureKind.Transient or KeystoreFailureKind.Unclear or _ => new SecretStoreUnavailableException("The Android Keystore could not be used (" + failureTypeName + ").", inner),
         };
 }
