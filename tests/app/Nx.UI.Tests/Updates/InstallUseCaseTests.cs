@@ -428,6 +428,86 @@ public sealed class InstallUseCaseTests
         }
     }
 
+    [Theory]
+    [InlineData("v1.0.0", "1.0.0")]
+    [InlineData("1.0.0", "v1.0.0")]
+    public async Task InstallFromChannelUseCase_TakesAVersionNamedWithOrWithoutItsV(string asked, string offered)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-named-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            byte[] zip = CreateZipBytes("marker.txt", "named");
+            Assert.Equal(offered, await InstallNamedAsync(root, zip, offered, asked).ConfigureAwait(true));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task InstallFromChannelUseCase_RefusesAVersionThatIsNotOfferedAndSaysWhichOne()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-missing-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            ReleaseVersionNotFoundException missing = await Assert.ThrowsAsync<ReleaseVersionNotFoundException>(
+                () => InstallNamedAsync(root, CreateZipBytes("marker.txt", "newest"), "2.0.0", "1.0.0")).ConfigureAwait(true);
+
+            Assert.False(Directory.Exists(root));
+            Assert.Equal(InstallStrings.VersionNotAvailable("1.0.0"), InstallStrings.FormatError(missing, "Nx"));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true, "Không có phiên bản 1.0.0 để cài đặt.")]
+    [InlineData(false, "Version 1.0.0 is not available.")]
+    public void VersionNotAvailable_IsSaidInBothLanguages(bool vietnamese, string expected) =>
+        Assert.Equal(expected, InstallStrings.VersionNotAvailable("1.0.0", vietnamese));
+
+    private static async Task<string> InstallNamedAsync(string root, byte[] zip, string offered, string asked)
+    {
+        ReleasePackage package = new(offered, "stable", false, string.Empty, new ReleaseArtifactEntry
+        {
+            Url = "https://releases.example.com/app.zip",
+            Sha256 = Convert.ToHexStringLower(SHA256.HashData(zip)),
+            SizeBytes = zip.Length,
+            FileName = "app.zip",
+        });
+        using ArtifactServer handler = new(zip);
+        using HttpClient httpClient = new(handler);
+        FakeProcessController processController = new();
+        FileSystemDirectorySwapper swapper = new();
+        InstallFromChannelUseCase useCase = new(
+            new FixedCatalog(package),
+            httpClient,
+            processController,
+            swapper,
+            new PackageDeploymentService(
+                new ZipArchiveExtractor(),
+                swapper,
+                processController,
+                new FakeUninstallRegistry(),
+                NoOpOsIntegration.Instance,
+                NoOpOsIntegration.Instance));
+
+        return await useCase.ExecuteAsync(
+            BrandInstallProfile.FromCurrentBrand(),
+            new InstallCommand(InstallOperation.Install, Silent: true, Path.Combine(root, "Programs"), StagedZipPath: null, WaitPid: 0, asked, LaunchAfter: false),
+            progress: null,
+            CancellationToken.None).ConfigureAwait(false);
+    }
+
     [Fact]
     public async Task GitHubReleasesApiCatalog_DoesNotOfferAReleaseWithoutADigest()
     {

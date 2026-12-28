@@ -58,6 +58,19 @@ public sealed class VerifiedArtifactDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task CompletePartFile_IsNotAskedForARange()
+    {
+        // A crash before the rename leaves this; a real server answers 416 to a range that starts at the end.
+        await File.WriteAllBytesAsync(this.PartPath, s_payload).ConfigureAwait(true);
+        using ArtifactServer server = new(s_payload);
+
+        await this.DownloadAsync(server, Artifact()).ConfigureAwait(true);
+
+        Assert.Equal([null], server.RangeStarts);
+        Assert.Equal(s_payload, await File.ReadAllBytesAsync(this.Destination).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task ServerThatIgnoresTheRange_StartsTheFileAgain()
     {
         await File.WriteAllBytesAsync(this.PartPath, s_payload[..1500]).ConfigureAwait(true);

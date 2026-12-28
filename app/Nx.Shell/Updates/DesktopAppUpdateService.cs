@@ -100,7 +100,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             return;
         }
 
-        this.Publish(this.Current with
+        this.Publish(current => current with
         {
             Status = AppUpdateStatus.Downloading,
             DownloadProgress = 0d,
@@ -124,7 +124,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
                 _stagedZipPath = destinationPath;
             }
 
-            this.Publish(this.Current with
+            this.Publish(current => current with
             {
                 Status = AppUpdateStatus.ReadyToInstall,
                 DownloadProgress = 1d,
@@ -137,7 +137,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         }
         catch (Exception ex)
         {
-            this.Publish(this.Current with
+            this.Publish(current => current with
             {
                 Status = AppUpdateStatus.Failed,
                 ErrorMessage = ex.Message,
@@ -180,7 +180,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
                 bool recoveredInStaging = await this.TryDownloadSetupExecutableAsync(manifest, stagedSetupExe, cancellationToken).ConfigureAwait(false);
                 if (!recoveredInStaging)
                 {
-                    this.Publish(this.Current with
+                    this.Publish(current => current with
                     {
                         Status = AppUpdateStatus.Failed,
                         ErrorMessage = $"Installer '{ClientBrand.InstallerExecutableFileName}' was not found.",
@@ -210,7 +210,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         return started;
     }
 
-    private async Task<bool> TryDownloadSetupExecutableAsync(
+    internal async Task<bool> TryDownloadSetupExecutableAsync(
         ReleaseChannelManifest? manifest,
         string setupExePath,
         CancellationToken cancellationToken)
@@ -245,7 +245,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
     }
 
     private void PublishProgress(ArtifactDownloadProgress progress) =>
-        this.Publish(this.Current with
+        this.Publish(current => current with
         {
             Status = AppUpdateStatus.Downloading,
             DownloadProgress = Math.Clamp((double)progress.DownloadedBytes / progress.TotalBytes, 0d, 1d),

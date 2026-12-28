@@ -157,7 +157,203 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         Assert.True(found.IsMandatory);
     }
 
+    [Fact]
+    public async Task CheckDuringADownload_DoesNothingSoThatNoSecondDownloadStarts()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _snapshots.Clear();
+        Task? check = null;
+        _service.SnapshotChanged += snapshot =>
+        {
+            if (snapshot.Status == AppUpdateStatus.Downloading)
+            {
+                check ??= this.CheckAsync(userInitiated: true);
+            }
+        };
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        await check!.ConfigureAwait(true);
+
+        Assert.Equal(1, _channel.ManifestRequests);
+        Assert.DoesNotContain(_snapshots, static s => s.Status == AppUpdateStatus.Checking);
+    }
+
+    [Fact]
+    public async Task AnotherWireVersionWithAReleaseReadyToInstall_MakesItMandatoryWithoutAskingTheChannel()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        _channel.ManifestJson = null;
+
+        _service.NotifyProtocolVersionMismatch();
+
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+        Assert.True(_service.Current.IsMandatory);
+        Assert.Equal(1, _channel.ManifestRequests);
+    }
+
+    [Fact]
+    public async Task CancelledCheck_IsNotReportedAsAFailure()
+    {
+        using CancellationTokenSource cancelled = new();
+        await cancelled.CancelAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _service.CheckForUpdatesAsync(userInitiated: true, cancelled.Token)).ConfigureAwait(true);
+
+        Assert.NotEqual(AppUpdateStatus.Failed, _service.Current.Status);
+    }
+
+    [Fact]
+    public async Task CancelledDownload_IsNotReportedAsAFailure()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        using CancellationTokenSource cancelled = new();
+        await cancelled.CancelAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _service.DownloadUpdateAsync(cancelled.Token)).ConfigureAwait(true);
+
+        Assert.NotEqual(AppUpdateStatus.Failed, _service.Current.Status);
+    }
+
+    [Fact]
+    public async Task MissingSetupProgram_IsRecoveredFromTheInstallerArtifactNotTheArchive()
+    {
+        byte[] setup = Encoding.UTF8.GetBytes("setup program");
+        ReleaseChannelManifest manifest = new() { SchemaVersion = 1, Brand = ClientBrand.Slug, Version = "99.0.0" };
+        foreach ((string key, byte[] bytes) in new[] { ("win-x64", "archive"u8.ToArray()), ("win-x64-install", setup) })
+        {
+            manifest.Artifacts[key] = new ReleaseArtifactEntry
+            {
+                Url = "https://releases.example.com/" + key,
+                Sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
+                SizeBytes = bytes.Length,
+            };
+        }
+
+        manifest.Artifacts["win-arm64"] = manifest.Artifacts["win-x64"];
+        manifest.Artifacts["win-arm64-install"] = manifest.Artifacts["win-x64-install"];
+        using ArtifactServer server = new(setup);
+        using HttpClient client = new(server);
+        DesktopAppUpdateService service = new(httpClient: client);
+        string root = Path.Combine(Path.GetTempPath(), "nx-setup-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string path = Path.Combine(root, "setup.exe");
+
+            Assert.True(await service.TryDownloadSetupExecutableAsync(manifest, path, CancellationToken.None).ConfigureAwait(true));
+
+            Assert.Equal(setup, await File.ReadAllBytesAsync(path).ConfigureAwait(true));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task SnapshotPublishedByASubscriber_ReachesEveryOtherSubscriberAfterTheOneItAnswers()
+    {
+        _channel.Publish("99.0.0");
+        List<bool> mandatory = [];
+        _service.SnapshotChanged += snapshot =>
+        {
+            if (snapshot is { Status: AppUpdateStatus.Available, IsMandatory: false })
+            {
+                _service.NotifyProtocolVersionMismatch();
+            }
+        };
+        _service.SnapshotChanged += snapshot =>
+        {
+            if (snapshot.Status == AppUpdateStatus.Available)
+            {
+                mandatory.Add(snapshot.IsMandatory);
+            }
+        };
+
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+
+        Assert.Equal([false, true], mandatory);
+    }
+
+    [Fact]
+    public async Task Subscribers_AreCalledOutsideTheLock()
+    {
+        _channel.Publish("99.0.0");
+        List<bool> answered = [];
+        _service.SnapshotChanged += _ =>
+        {
+            Thread reader = new(() => _ = _service.Current) { IsBackground = true };
+            reader.Start();
+            answered.Add(reader.Join(TimeSpan.FromSeconds(30)));
+        };
+
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+
+        Assert.DoesNotContain(false, answered);
+        Assert.NotEmpty(answered);
+    }
+
+    [Fact]
+    public async Task SubscriberThatThrows_DoesNotSilenceLaterSnapshots()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _service.SnapshotChanged += Throw;
+        _ = Assert.Throws<InvalidOperationException>(_service.NotifyProtocolVersionMismatch);
+        _service.SnapshotChanged -= Throw;
+        _snapshots.Clear();
+
+        _service.NotifyProtocolVersionMismatch();
+
+        Assert.True(Assert.Single(_snapshots).IsMandatory);
+
+        static void Throw(AppUpdateSnapshot snapshot) => throw new InvalidOperationException("subscriber");
+    }
+
+    [Fact]
+    public void Change_RunsUnderTheLockSoThatNothingComesBetweenReadingAndSetting()
+    {
+        ProbeService service = new(_client);
+        Thread other = new(() => service.Change(static s => s with { IsMandatory = true })) { IsBackground = true };
+
+        service.Change(current =>
+        {
+            other.Start();
+            Assert.False(other.Join(TimeSpan.FromMilliseconds(200)));
+            return current with { Status = AppUpdateStatus.Downloading };
+        });
+
+        Assert.True(other.Join(TimeSpan.FromSeconds(30)));
+        Assert.Equal(AppUpdateStatus.Downloading, service.Current.Status);
+        Assert.True(service.Current.IsMandatory);
+    }
+
     private Task CheckAsync(bool userInitiated) => _service.CheckForUpdatesAsync(userInitiated, CancellationToken.None);
+
+    private sealed class ProbeService(HttpClient client) : ManifestUpdateService(client)
+    {
+        public void Change(Func<AppUpdateSnapshot, AppUpdateSnapshot> change) => this.Publish(change);
+
+        public override Task DownloadUpdateAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public override Task<bool> ApplyUpdateAndRestartAsync(CancellationToken cancellationToken) => Task.FromResult(false);
+
+        protected override ReleaseArtifactEntry? SelectArtifact(ReleaseChannelManifest manifest) => null;
+
+        protected override AppUpdateSnapshot Adopt(
+            ReleaseChannelManifest manifest,
+            ReleaseArtifactEntry artifact,
+            AppUpdateSnapshot previous,
+            AppUpdateSnapshot available) => available;
+    }
 
     private sealed class ReleaseChannel : HttpMessageHandler
     {
@@ -166,6 +362,8 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         public string? ManifestJson { get; set; }
 
         public List<string> FileNames { get; } = [];
+
+        public int ManifestRequests { get; private set; }
 
         public void Publish(string version, string? sha256 = null)
         {
@@ -198,6 +396,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
                 return invoker.SendAsync(request, cancellationToken);
             }
 
+            this.ManifestRequests++;
             return Task.FromResult(this.ManifestJson is null
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(this.ManifestJson) });

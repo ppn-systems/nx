@@ -226,7 +226,9 @@ public sealed class AppUpdateViewModelTests
                 Assert.True(applied);
                 Assert.True(shutdownRequested);
                 Assert.NotNull(launched);
-                Assert.True(File.Exists(Path.Combine(installDir, ClientBrand.InstallerExecutableFileName)));
+                Assert.Equal(
+                    setupPayload,
+                    await File.ReadAllBytesAsync(Path.Combine(installDir, ClientBrand.InstallerExecutableFileName)).ConfigureAwait(true));
                 Assert.Contains("--apply-staged", launched.Arguments, StringComparison.Ordinal);
             }
         }
