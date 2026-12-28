@@ -4,6 +4,7 @@
 using System;
 using System.Security.Cryptography;
 using System.Threading;
+using Android.Runtime;
 using Android.Security.Keystore;
 using Java.Security;
 using Javax.Crypto;
@@ -135,9 +136,27 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
         lock (_gate)
         {
             using KeyStore store = OpenKeyStore();
-            return store.ContainsAlias(KeyAlias) ? store.GetKey(KeyAlias, null) as ISecretKey : null;
+            if (!store.ContainsAlias(KeyAlias))
+            {
+                return null;
+            }
+
+            // The binding declares IKey, and the Java class of a Keystore key has no binding of its own, so the object here
+            // wraps IKey alone: a C# cast to ISecretKey gives null for the key that is there. JavaCast asks Java.
+            try
+            {
+                return store.GetKey(KeyAlias, null)?.JavaCast<ISecretKey>() ?? throw NotASecretKey(null);
+            }
+            catch (InvalidCastException ex)
+            {
+                throw NotASecretKey(ex);
+            }
         }
     }
+
+    // Something else under the alias is not an absent key: no new key goes over it, and nothing stored is touched.
+    private static Exception NotASecretKey(Exception? inner)
+        => KeystoreFailureMapper.Map(KeystoreFailureKind.Transient, "not a secret key", inner);
 
     // An invalidated key can encrypt nothing again. It is replaced only when nothing it protected is left under its own name.
     private Cipher InitForEncryption()
