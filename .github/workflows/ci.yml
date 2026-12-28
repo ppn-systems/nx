@@ -463,12 +463,12 @@ jobs:
       - name: Measure the variants (temporary)
         if: always()
         shell: bash
-        timeout-minutes: 30
+        timeout-minutes: 40
         env:
           NX_CHECK_EXPECT_FIREBASE: 1
           NX_CHECK_COLD_STARTS: 11
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           suppress="--link-attributes \"$PWD/app/Nx.Android/Linker/TrimSuppressions.xml\""
           printf '<linker><assembly fullname="Nx.Shell"><type fullname="Nx.Shell.ShellApplication"><method signature="System.Void OnFrameworkInitializationCompleted()" body="stub" /></type></assembly></linker>' > "$RUNNER_TEMP/blank.xml"
           printf '<linker><assembly fullname="Nx.UI.Core"><resource name="Nx.UI.Core.Resources.Strings.resources" action="remove" /></assembly></linker>' > "$RUNNER_TEMP/strings.xml"
@@ -478,12 +478,17 @@ jobs:
             SECONDS=0
             dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-x64 -o "$RUNNER_TEMP/$label" -p:AndroidPackageFormat=apk "$@" > "$RUNNER_TEMP/$label.log" 2>&1 || { tail -n 30 "$RUNNER_TEMP/$label.log"; return; }
             echo "MEASURE $label build=${SECONDS}s size=$(stat -c %s "$RUNNER_TEMP/$label/com.ppnsys.nx-Signed.apk")"
-            NX_CHECK_OUT="$RUNNER_TEMP/check/$label" bash scripts/android-emulator-check.sh "$RUNNER_TEMP/$label/com.ppnsys.nx-Signed.apk" 2>&1 | tail -n 40
-            echo "MEASURE $label check exit=${PIPESTATUS[0]}"
+            NX_CHECK_OUT="$RUNNER_TEMP/check/$label" bash scripts/android-emulator-check.sh "$RUNNER_TEMP/$label/com.ppnsys.nx-Signed.apk" > "$RUNNER_TEMP/$label-check.log" 2>&1
+            echo "MEASURE $label check exit=$?"
+            grep -E "^ok |cold start|::error|On the screen|^\"|did not|recorded|FATAL|Exception" "$RUNNER_TEMP/$label-check.log" | head -n 40
+            echo "MEASURE $label first start: $(grep TotalTime "$RUNNER_TEMP/check/$label/am-start.txt")"
           }
           measure today -p:PublishTrimmed=false -p:RunAOTCompilation=false
           measure profiled -p:AndroidEnableProfiledAot=true
           measure full
+          measure today-again -p:PublishTrimmed=false -p:RunAOTCompilation=false
+          measure profiled-again -p:AndroidEnableProfiledAot=true
+          measure full-again
           measure broken-blank "-p:_ExtraTrimmerArgs=$suppress --substitutions \"$RUNNER_TEMP/blank.xml\""
           measure broken-strings "-p:_ExtraTrimmerArgs=$suppress --substitutions \"$RUNNER_TEMP/strings.xml\""
 
