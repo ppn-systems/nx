@@ -11,14 +11,19 @@ using Nx.UI.Core.Updates;
 namespace Nx.Shell.Updates;
 
 /// <summary>Fetches and cryptographically verifies the brand's static release channel manifest.</summary>
-internal sealed class ReleaseManifestClient
+public sealed class ReleaseManifestClient
 {
     private readonly HttpClient _httpClient;
 
-    internal ReleaseManifestClient(HttpClient? httpClient = null) =>
+    /// <summary>Creates the client.</summary>
+    /// <param name="httpClient">The client to use; a new one with a limit of 20 seconds when null.</param>
+    public ReleaseManifestClient(HttpClient? httpClient = null) =>
         _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
-    internal async Task<(ReleaseChannelManifest? Manifest, string? Error)> FetchVerifiedManifestAsync(CancellationToken cancellationToken)
+    /// <summary>Reads the manifest of this brand and checks it.</summary>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The manifest, or the reason it was refused.</returns>
+    public async Task<(ReleaseChannelManifest? Manifest, string? Error)> FetchVerifiedManifestAsync(CancellationToken cancellationToken)
     {
         string baseUrl = ClientBrand.ReleaseBaseUrl.TrimEnd('/');
         if (!ReleaseManifestVerifier.IsHttpsUrl(baseUrl))

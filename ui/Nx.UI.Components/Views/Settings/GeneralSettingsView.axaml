@@ -94,7 +94,7 @@
                    FontWeight="SemiBold"
                    Foreground="{DynamicResource Nx.TextPrimary}"
                    Margin="0,12,0,0" />
-        <Border Background="{DynamicResource Nx.SurfaceCard}"
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 CornerRadius="{DynamicResource Nx.RadiusMedium}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
