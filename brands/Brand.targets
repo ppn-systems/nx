@@ -4,6 +4,11 @@
         <Product>$(BrandDisplayName)</Product>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nx.Setup' and '$(BrandSlug)' != 'nx'">
+        <AssemblyName>$(BrandSetupAssemblyName)</AssemblyName>
+        <Product>$(BrandDisplayName) Setup</Product>
+    </PropertyGroup>
+
     <Target Name="ValidateClientBrand" BeforeTargets="BeforeBuild;BeforeRebuild;CoreCompile">
         <Error Condition="'$(BrandSlug)' != 'nx' and !Exists('$(MSBuildThisFileDirectory)$(BrandSlug)\brand.props')"
                Text="Unknown Brand '$(Brand)'. Expected brands/$(BrandSlug)/brand.props (run python scripts/generate-brand-assets.py)." />
@@ -14,18 +19,27 @@
             BeforeTargets="CoreCompile;GenerateMSBuildEditorConfigFileShouldRun">
         <PropertyGroup>
             <_ClientBrandGeneratedFile>$(IntermediateOutputPath)ClientBrand.g.cs</_ClientBrandGeneratedFile>
+            <_ClientBrandBuildVersion>$(Version)</_ClientBrandBuildVersion>
+            <_ClientBrandBuildVersion Condition="'$(_ClientBrandBuildVersion)' == ''">1.0.0</_ClientBrandBuildVersion>
             <_EscSlug>$([System.String]::Copy('$(BrandSlug)').Replace('\', '\\').Replace('"', '\"'))</_EscSlug>
             <_EscDisplayName>$([System.String]::Copy('$(BrandDisplayName)').Replace('\', '\\').Replace('"', '\"'))</_EscDisplayName>
             <_EscWorkspaceTitle>$([System.String]::Copy('$(BrandWorkspaceTitle)').Replace('\', '\\').Replace('"', '\"'))</_EscWorkspaceTitle>
+            <_EscAssemblyName>$([System.String]::Copy('$(BrandAssemblyName)').Replace('\', '\\').Replace('"', '\"'))</_EscAssemblyName>
+            <_EscExecutableFileName>$([System.String]::Copy('$(BrandExecutableFileName)').Replace('\', '\\').Replace('"', '\"'))</_EscExecutableFileName>
+            <_EscSetupExecutableFileName>$([System.String]::Copy('$(BrandSetupExecutableFileName)').Replace('\', '\\').Replace('"', '\"'))</_EscSetupExecutableFileName>
             <_EscApplicationId>$([System.String]::Copy('$(BrandApplicationId)').Replace('\', '\\').Replace('"', '\"'))</_EscApplicationId>
             <_EscStorageCompany>$([System.String]::Copy('$(BrandStorageCompany)').Replace('\', '\\').Replace('"', '\"'))</_EscStorageCompany>
             <_EscStorageProduct>$([System.String]::Copy('$(BrandStorageProduct)').Replace('\', '\\').Replace('"', '\"'))</_EscStorageProduct>
             <_EscStartupWindows>$([System.String]::Copy('$(BrandStartupWindowsFile)').Replace('\', '\\').Replace('"', '\"'))</_EscStartupWindows>
             <_EscStartupMac>$([System.String]::Copy('$(BrandStartupMacLabel)').Replace('\', '\\').Replace('"', '\"'))</_EscStartupMac>
             <_EscStartupLinux>$([System.String]::Copy('$(BrandStartupLinuxFile)').Replace('\', '\\').Replace('"', '\"'))</_EscStartupLinux>
+            <_EscThemeColor>$([System.String]::Copy('$(BrandThemeColor)').Replace('\', '\\').Replace('"', '\"'))</_EscThemeColor>
             <_EscTileColor>$([System.String]::Copy('$(BrandTileColor)').Replace('\', '\\').Replace('"', '\"'))</_EscTileColor>
             <_EscDefaultServer>$([System.String]::Copy('$(BrandDefaultServerHost)').Replace('\', '\\').Replace('"', '\"'))</_EscDefaultServer>
             <_EscDefaultOrganization>$([System.String]::Copy('$(BrandDefaultOrganizationSlug)').Replace('\', '\\').Replace('"', '\"'))</_EscDefaultOrganization>
+            <_EscReleaseBaseUrl>$([System.String]::Copy('$(BrandReleaseBaseUrl)').Replace('\', '\\').Replace('"', '\"'))</_EscReleaseBaseUrl>
+            <_EscReleasePublicKey>$([System.String]::Copy('$(BrandReleasePublicKeySpkiBase64)').Replace('\', '\\').Replace('"', '\"'))</_EscReleasePublicKey>
+            <_EscBuildVersion>$([System.String]::Copy('$(_ClientBrandBuildVersion)').Replace('\', '\\').Replace('"', '\"'))</_EscBuildVersion>
         </PropertyGroup>
         <ItemGroup>
             <_ClientBrandLine Include="// Copyright (c) 2026 PPN Systems. All rights reserved." />
@@ -36,15 +50,22 @@
             <_ClientBrandLine Include="    internal const string Slug = &quot;$(_EscSlug)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string DisplayName = &quot;$(_EscDisplayName)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string WorkspaceTitle = &quot;$(_EscWorkspaceTitle)&quot;%3B" />
+            <_ClientBrandLine Include="    internal const string AssemblyName = &quot;$(_EscAssemblyName)&quot;%3B" />
+            <_ClientBrandLine Include="    internal const string ExecutableFileName = &quot;$(_EscExecutableFileName)&quot;%3B" />
+            <_ClientBrandLine Include="    internal const string SetupExecutableFileName = &quot;$(_EscSetupExecutableFileName)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string ApplicationId = &quot;$(_EscApplicationId)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string StorageCompany = &quot;$(_EscStorageCompany)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string StorageProduct = &quot;$(_EscStorageProduct)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string StartupWindowsFile = &quot;$(_EscStartupWindows)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string StartupMacLabel = &quot;$(_EscStartupMac)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string StartupLinuxFile = &quot;$(_EscStartupLinux)&quot;%3B" />
+            <_ClientBrandLine Include="    internal const string ThemeColorHex = &quot;$(_EscThemeColor)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string TileColorHex = &quot;$(_EscTileColor)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string DefaultServerHost = &quot;$(_EscDefaultServer)&quot;%3B" />
             <_ClientBrandLine Include="    internal const string DefaultOrganizationSlug = &quot;$(_EscDefaultOrganization)&quot;%3B" />
+            <_ClientBrandLine Include="    internal const string ReleaseBaseUrl = &quot;$(_EscReleaseBaseUrl)&quot;%3B" />
+            <_ClientBrandLine Include="    internal const string ReleasePublicKeySpkiBase64 = &quot;$(_EscReleasePublicKey)&quot;%3B" />
+            <_ClientBrandLine Include="    internal const string BuildVersion = &quot;$(_EscBuildVersion)&quot;%3B" />
             <_ClientBrandLine Include="}" />
         </ItemGroup>
         <MakeDir Directories="$(IntermediateOutputPath)" />

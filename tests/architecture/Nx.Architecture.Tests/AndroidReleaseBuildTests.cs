@@ -88,7 +88,8 @@ public sealed partial class AndroidReleaseBuildTests
     {
         string job = Job(Workflow("packages.yml"), key);
 
-        Assert.Contains("BRAND: ${{ needs.plan.outputs.brand }}\n", job, StringComparison.Ordinal);
+        Assert.Contains("brand: ${{ fromJson(needs.plan.outputs.brands_matrix) }}\n", job, StringComparison.Ordinal);
+        Assert.Contains("BRAND: ${{ matrix.brand }}\n", job, StringComparison.Ordinal);
         Assert.Contains("brand_args+=(\"-p:Brand=$BRAND\")", job, StringComparison.Ordinal);
         Assert.Contains("\"${brand_args[@]}\"", job, StringComparison.Ordinal);
     }

@@ -20,6 +20,15 @@ public static class ClientBrand
     /// <summary>Title shown beside the brand mark on the choose-server screen.</summary>
     public static string WorkspaceTitle => ClientBrandValues.WorkspaceTitle;
 
+    /// <summary>Base assembly name without extension (for example <c>Nx</c> or <c>STO</c>).</summary>
+    public static string AssemblyName => ClientBrandValues.AssemblyName;
+
+    /// <summary>Desktop executable filename (for example <c>Nx.exe</c> or <c>STO.exe</c>).</summary>
+    public static string ExecutableFileName => ClientBrandValues.ExecutableFileName;
+
+    /// <summary>Windows setup executable filename (for example <c>Nx-Setup.exe</c> or <c>STO-Setup.exe</c>).</summary>
+    public static string SetupExecutableFileName => ClientBrandValues.SetupExecutableFileName;
+
     /// <summary>Mobile application identifier (<c>com.ppnsys.nx</c> for default Nx).</summary>
     public static string ApplicationId => ClientBrandValues.ApplicationId;
 
@@ -38,6 +47,9 @@ public static class ClientBrand
     /// <summary>Linux XDG autostart <c>.desktop</c> filename.</summary>
     public static string StartupLinuxFile => ClientBrandValues.StartupLinuxFile;
 
+    /// <summary>Primary brand theme color hex.</summary>
+    public static string ThemeColorHex => ClientBrandValues.ThemeColorHex;
+
     /// <summary>Hex tile background behind the logo mark.</summary>
     public static string TileColorHex => ClientBrandValues.TileColorHex;
 
@@ -46,4 +58,13 @@ public static class ClientBrand
 
     /// <summary>Optional prefilled organization slug for whitelabel builds.</summary>
     public static string DefaultOrganizationSlug => ClientBrandValues.DefaultOrganizationSlug;
+
+    /// <summary>Base HTTPS URL for the brand's stable release channel manifest and assets.</summary>
+    public static string ReleaseBaseUrl => ClientBrandValues.ReleaseBaseUrl;
+
+    /// <summary>Optional base64-encoded SubjectPublicKeyInfo ECDSA P-256 public key for manifest verification.</summary>
+    public static string ReleasePublicKeySpkiBase64 => ClientBrandValues.ReleasePublicKeySpkiBase64;
+
+    /// <summary>Compile-time semantic version string for the packaged client.</summary>
+    public static string BuildVersion => ClientBrandValues.BuildVersion;
 }

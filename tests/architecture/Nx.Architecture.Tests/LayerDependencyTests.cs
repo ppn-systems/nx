@@ -62,6 +62,7 @@ public sealed partial class LayerDependencyTests
         ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
         ["Nx.Shell"] = ["Nx.Socket", "Nx.Socket.Sessions", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
         ["Nx.Desktop"] = ["Nx.Shell", "Nx.UI.Showcase"],
+        ["Nx.Setup"] = ["Nx.UI.Core"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
         ["Nx.Web.ViewModels"] = ["Nx.Socket"],

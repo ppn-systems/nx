@@ -294,6 +294,8 @@ def write_brand_props(brand: dict[str, Any], out_path: Path) -> None:
         f"        <BrandTileColor>{xml_escape(brand['tileColor'])}</BrandTileColor>",
         f"        <BrandDefaultServerHost>{xml_escape(brand.get('defaultServerHost', ''))}</BrandDefaultServerHost>",
         f"        <BrandDefaultOrganizationSlug>{xml_escape(brand.get('defaultOrganizationSlug', ''))}</BrandDefaultOrganizationSlug>",
+        f"        <BrandReleaseBaseUrl>{xml_escape(brand.get('releaseBaseUrl', 'https://github.com/ppn-systems/nx/releases/download/channel-stable'))}</BrandReleaseBaseUrl>",
+        f"        <BrandReleasePublicKeySpkiBase64>{xml_escape(brand.get('releasePublicKeySpkiBase64', ''))}</BrandReleasePublicKeySpkiBase64>",
         "    </PropertyGroup>",
         "</Project>",
     ]

@@ -1,0 +1,191 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Updates;
+
+namespace Nx.UI.ViewModels.Settings;
+
+/// <summary>ViewModel exposing release update state, progress, and actions to Settings and the shell banner.</summary>
+public sealed partial class AppUpdateViewModel : ObservableObject
+{
+    private readonly LocalizationService _loc;
+    private readonly IAppUpdateService _updateService;
+    private readonly IUIDispatcher? _dispatcher;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentVersionLabel))]
+    [NotifyPropertyChangedFor(nameof(StatusMessage))]
+    [NotifyPropertyChangedFor(nameof(BannerMessage))]
+    [NotifyPropertyChangedFor(nameof(IsCheckVisible))]
+    [NotifyPropertyChangedFor(nameof(IsChecking))]
+    [NotifyPropertyChangedFor(nameof(IsDownloadVisible))]
+    [NotifyPropertyChangedFor(nameof(IsOpenDownloadVisible))]
+    [NotifyPropertyChangedFor(nameof(IsDownloading))]
+    [NotifyPropertyChangedFor(nameof(IsRestartVisible))]
+    [NotifyPropertyChangedFor(nameof(IsBannerVisible))]
+    [NotifyPropertyChangedFor(nameof(BannerActionLabel))]
+    public partial AppUpdateSnapshot Snapshot { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBannerVisible))]
+    public partial bool IsBannerDismissed { get; set; }
+
+    /// <summary>Initializes a new <see cref="AppUpdateViewModel"/>.</summary>
+    public AppUpdateViewModel(
+        LocalizationService localization,
+        IAppUpdateService? updateService = null,
+        IUIDispatcher? dispatcher = null)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        _loc = localization;
+        _updateService = updateService ?? NullAppUpdateService.Instance;
+        _dispatcher = dispatcher;
+        this.Snapshot = _updateService.Current;
+
+        _updateService.SnapshotChanged += this.OnServiceSnapshotChanged;
+        _loc.LocaleChanged += this.OnLocaleChanged;
+    }
+
+    /// <summary>Localized label showing the installed client version.</summary>
+    public string CurrentVersionLabel => string.Format(
+        CultureInfo.CurrentCulture,
+        _loc.SettingsUpdateCurrentVersionFormat,
+        this.Snapshot.CurrentVersion);
+
+    /// <summary>Localized status description for the Settings update card.</summary>
+    public string StatusMessage => this.Snapshot.Status switch
+    {
+        AppUpdateStatus.Checking => _loc.SettingsUpdateChecking,
+        AppUpdateStatus.UpToDate => _loc.SettingsUpdateUpToDate,
+        AppUpdateStatus.Available => string.Format(
+            CultureInfo.CurrentCulture,
+            _loc.SettingsUpdateAvailableFormat,
+            this.Snapshot.AvailableVersion ?? string.Empty),
+        AppUpdateStatus.Downloading => string.Format(
+            CultureInfo.CurrentCulture,
+            _loc.SettingsUpdateDownloadingFormat,
+            (int)Math.Round(this.Snapshot.DownloadProgress * 100d)),
+        AppUpdateStatus.ReadyToInstall => _loc.UpdateBannerReady,
+        AppUpdateStatus.Failed => string.Format(
+            CultureInfo.CurrentCulture,
+            _loc.SettingsUpdateFailedFormat,
+            this.Snapshot.ErrorMessage ?? string.Empty),
+        AppUpdateStatus.Idle => string.Empty,
+        _ => string.Empty,
+    };
+
+    /// <summary>Text shown in the non-intrusive top shell update banner.</summary>
+    public string BannerMessage => this.Snapshot.Status switch
+    {
+        AppUpdateStatus.ReadyToInstall => _loc.UpdateBannerReady,
+        AppUpdateStatus.Available when this.Snapshot.IsMandatory => _loc.UpdateBannerMandatory,
+        AppUpdateStatus.Available => string.Format(
+            CultureInfo.CurrentCulture,
+            _loc.UpdateBannerAvailableFormat,
+            this.Snapshot.AvailableVersion ?? string.Empty),
+        AppUpdateStatus.Idle or AppUpdateStatus.Checking or AppUpdateStatus.UpToDate or AppUpdateStatus.Downloading or AppUpdateStatus.Failed => string.Empty,
+        _ => string.Empty,
+    };
+
+    /// <summary>Primary action button text on the shell banner.</summary>
+    public string BannerActionLabel => this.Snapshot.Status switch
+    {
+        AppUpdateStatus.ReadyToInstall => _loc.SettingsUpdateRestartButton,
+        AppUpdateStatus.Available when this.Snapshot.CanAutoInstall => _loc.SettingsUpdateDownloadButton,
+        AppUpdateStatus.Available => _loc.SettingsUpdateOpenDownloadButton,
+        AppUpdateStatus.Idle or AppUpdateStatus.Checking or AppUpdateStatus.UpToDate or AppUpdateStatus.Downloading or AppUpdateStatus.Failed => _loc.SettingsUpdateCheckButton,
+        _ => _loc.SettingsUpdateCheckButton,
+    };
+
+    /// <summary>Whether the "Check for updates" button is visible.</summary>
+    public bool IsCheckVisible => this.Snapshot.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
+
+    /// <summary>Whether a check is currently in flight.</summary>
+    public bool IsChecking => this.Snapshot.Status == AppUpdateStatus.Checking;
+
+    /// <summary>Whether the in-app download button is visible (Windows desktop).</summary>
+    public bool IsDownloadVisible => this.Snapshot.Status == AppUpdateStatus.Available && this.Snapshot.CanAutoInstall;
+
+    /// <summary>Whether the browser download button is visible (Android).</summary>
+    public bool IsOpenDownloadVisible => this.Snapshot.Status == AppUpdateStatus.Available && !this.Snapshot.CanAutoInstall;
+
+    /// <summary>Whether a download is in progress.</summary>
+    public bool IsDownloading => this.Snapshot.Status == AppUpdateStatus.Downloading;
+
+    /// <summary>Whether the staged update is verified and ready to install on restart.</summary>
+    public bool IsRestartVisible => this.Snapshot.Status == AppUpdateStatus.ReadyToInstall && this.Snapshot.CanAutoInstall;
+
+    /// <summary>Whether the shell update banner should be displayed.</summary>
+    public bool IsBannerVisible =>
+        (!this.IsBannerDismissed || this.Snapshot.IsMandatory)
+        && (this.Snapshot.Status is AppUpdateStatus.Available or AppUpdateStatus.ReadyToInstall);
+
+    /// <summary>Checks the release channel manifest.</summary>
+    [RelayCommand]
+    public Task CheckForUpdatesAsync() => _updateService.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None);
+
+    /// <summary>Downloads the update package (or opens the verified browser link on Android).</summary>
+    [RelayCommand]
+    public Task DownloadUpdateAsync() => _updateService.DownloadUpdateAsync(CancellationToken.None);
+
+    /// <summary>Applies the staged update and restarts the client.</summary>
+    [RelayCommand]
+    public Task<bool> ApplyUpdateAndRestartAsync() => _updateService.ApplyUpdateAndRestartAsync(CancellationToken.None);
+
+    /// <summary>Executes the appropriate primary action from the shell banner.</summary>
+    [RelayCommand]
+    public Task ExecuteBannerActionAsync()
+    {
+        return this.Snapshot.Status == AppUpdateStatus.ReadyToInstall
+            ? this.ApplyUpdateAndRestartAsync()
+            : this.DownloadUpdateAsync();
+    }
+
+    /// <summary>Dismisses the non-mandatory shell update banner for the current session.</summary>
+    [RelayCommand]
+    public void DismissBanner()
+    {
+        if (!this.Snapshot.IsMandatory)
+        {
+            this.IsBannerDismissed = true;
+        }
+    }
+
+    private void OnServiceSnapshotChanged(AppUpdateSnapshot snapshot)
+    {
+        if (_dispatcher is not null)
+        {
+            _dispatcher.Post(() => this.ApplySnapshot(snapshot));
+        }
+        else
+        {
+            this.ApplySnapshot(snapshot);
+        }
+    }
+
+    private void ApplySnapshot(AppUpdateSnapshot snapshot)
+    {
+        if (snapshot.Status is AppUpdateStatus.Available or AppUpdateStatus.ReadyToInstall && snapshot.IsMandatory)
+        {
+            this.IsBannerDismissed = false;
+        }
+
+        this.Snapshot = snapshot;
+    }
+
+    private void OnLocaleChanged()
+    {
+        this.OnPropertyChanged(nameof(this.CurrentVersionLabel));
+        this.OnPropertyChanged(nameof(this.StatusMessage));
+        this.OnPropertyChanged(nameof(this.BannerMessage));
+        this.OnPropertyChanged(nameof(this.BannerActionLabel));
+    }
+}
