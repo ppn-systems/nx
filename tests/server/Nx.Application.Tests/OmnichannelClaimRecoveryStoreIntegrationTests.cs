@@ -119,6 +119,41 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Assert.Equal("send_outcome_unknown", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
     }
 
+    /// <summary>
+    /// The job store's part of one text message: claim 2, dispatch read 2, send fence 2 and completion 3 round trips.
+    /// </summary>
+    [Fact]
+    public async Task SentTextMessage_TakesNineRoundTrips_FromClaimToCompletion()
+    {
+        Seeded s = await this.SeedConversationAsync("sendtrips").ConfigureAwait(true);
+        _ = Assert.NotNull(await _stores!.OutboundMessages.AppendOutboundMessageAsync(
+            s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "x", null, null, false, []).ConfigureAwait(true));
+        NpgsqlConnectionStringBuilder relayed = new(_runtimeConnectionString);
+        PgTurnCountingRelay relay = new(relayed.Host!, relayed.Port);
+        await using (relay.ConfigureAwait(true))
+        {
+            relay.Start();
+            relayed.Host = "127.0.0.1";
+            relayed.Port = relay.Port;
+            relayed.SslMode = SslMode.Disable;
+            relayed.MaxPoolSize = 1;
+            relayed.MinPoolSize = 1;
+            using NpgsqlDataSource data = PostgresDataSourceFactory.Create(relayed.ConnectionString);
+            PostgresOmnichannelTestStores stores = new(data);
+            _ = await stores.OutboundJobs.GetOutboundDispatchAsync(s.Organization, Guid.CreateVersion7()).ConfigureAwait(true);
+
+            relay.Reset();
+            OutboundJobRecord job = Assert.Single(await stores.OutboundJobs
+                .ClaimOutboundJobsAsync(s.Organization, s.AccountId, new OutboundTakeBack(s_lease, s_lease, 4), 10)
+                .ConfigureAwait(true));
+            Assert.NotNull(await stores.OutboundJobs.GetOutboundDispatchAsync(s.Organization, job.Id).ConfigureAwait(true));
+            Assert.True(await stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, job.Id).ConfigureAwait(true));
+            await stores.OutboundJobs.CompleteOutboundJobAsync(s.Organization, job.Id, "provider-id", "cli-id").ConfigureAwait(true);
+
+            Assert.Equal(9, relay.Turns);
+        }
+    }
+
     /// <summary>A pass is one round trip for the pinned batch and one for the commit, idle or claiming.</summary>
     [Theory]
     [InlineData(null)]

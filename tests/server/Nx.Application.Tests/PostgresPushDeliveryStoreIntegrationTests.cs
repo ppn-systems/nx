@@ -97,6 +97,22 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task RowPastItsMaximumAge_IsExpiredBeforeTheClaimOfTheSamePass_AndNeverHandedOut()
+    {
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("expirefirst").ConfigureAwait(true);
+        Guid old = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE notification_outbox SET due_at = now() - interval '2 hours' WHERE id = '{old}';").ConfigureAwait(true);
+        Guid fresh = await this.InsertOutboxAsync(organization, member, room, seq: 2).ConfigureAwait(true);
+
+        PushClaim claim = await _store!.ClaimPushJobsAsync(organization, TimeSpan.FromMinutes(5), TimeSpan.FromHours(1), 10).ConfigureAwait(true);
+
+        Assert.Equal(fresh, Assert.Single(claim.Jobs).Entry.Id);
+        Assert.Equal(1, claim.Recovery.Expired);
+        Assert.Equal(1, await this.ScalarAsync<long>(
+            $"SELECT count(*) FROM notification_outbox WHERE id = '{old}' AND state = {(short)PushDeliveryState.Failed} AND last_error = 'expired';").ConfigureAwait(true));
+    }
+
     /// <summary>
     /// An idle pass is one round trip for the pinned batch and one for the commit; a pass that claims adds one for the devices.
     /// </summary>
