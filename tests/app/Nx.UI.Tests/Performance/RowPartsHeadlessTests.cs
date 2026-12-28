@@ -6,9 +6,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.Contracts.Common;
@@ -16,6 +18,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Channels;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
@@ -37,6 +40,7 @@ public sealed class RowPartsHeadlessTests
             Assert.All(row.GetVisualDescendants().OfType<TextBlock>(), static text => Assert.True(text.IsEffectivelyVisible));
             Assert.Empty(row.GetVisualDescendants().OfType<LabelTagIconControl>());
 
+            item.PreviewText = "xem trước";
             item.DraftPreviewText = "nháp";
             item.UnreadCount = 3;
             item.MentionCount = 1;
@@ -46,6 +50,7 @@ public sealed class RowPartsHeadlessTests
             Pump();
 
             Assert.Contains(Texts(row), static text => text.EndsWith("nháp", StringComparison.Ordinal));
+            Assert.DoesNotContain(Texts(row), static text => text.EndsWith("xem trước", StringComparison.Ordinal));
             Assert.Contains("3", Texts(row));
             Assert.Contains("@", Texts(row));
             _ = Assert.Single(row.GetVisualDescendants().OfType<PathIcon>(), static icon => "đã tắt tiếng".Equals(ToolTip.GetTip(icon)));
@@ -66,7 +71,8 @@ public sealed class RowPartsHeadlessTests
             Assert.Contains(Texts(row), static text => text.EndsWith("chào", StringComparison.Ordinal));
             Assert.Empty(row.GetVisualDescendants().OfType<PathIcon>());
             Assert.Empty(row.GetVisualDescendants().OfType<LabelTagIconControl>());
-            _ = Assert.Single(row.GetVisualDescendants().OfType<Border>(), static dot => dot.Width == 8 && dot.Height == 8 && dot.IsEffectivelyVisible);
+            Border unreadDot = Assert.Single(row.GetVisualDescendants().OfType<Border>(), static dot => dot.Width == 8 && dot.Height == 8 && dot.IsEffectivelyVisible);
+            Assert.Equal(new LocalizationService().ConversationUnreadDotAutomationName, AutomationProperties.GetName(unreadDot));
         });
 
     [Fact]
@@ -94,7 +100,10 @@ public sealed class RowPartsHeadlessTests
                     Assert.Null(Part(avatar, "ChannelBadgeHost"));
                     Assert.Null(Part(avatar, "AdminKeyBadge"));
 
-                    string zalo = ChannelPresentationTable.For(ChannelKind.ZaloPersonal).BadgeText;
+                    ChannelPresentation channel = ChannelPresentationTable.For(ChannelKind.ZaloPersonal);
+                    SolidColorBrush brush = new(Colors.Blue);
+                    window.Resources[channel.BadgeBrushKey] = brush;
+                    string zalo = channel.BadgeText;
                     avatar.ChannelBadgeText = zalo;
                     avatar.ShowAdminKey = true;
                     Pump();
@@ -107,6 +116,22 @@ public sealed class RowPartsHeadlessTests
                     Assert.Equal(avatar.HasChannelBadgeImage, logo.IsEffectivelyVisible);
                     Assert.Same(avatar.ChannelBadgeBitmap, logo.Source);
                     Assert.Equal(avatar.ChannelBadgeCornerRadius, ((Border)host).CornerRadius);
+
+                    // With a logo the lettered badge is not drawn over it.
+                    Assert.True(avatar.HasChannelBadgeImage);
+                    Assert.True(Assert.IsType<Border>(Part(avatar, "ChannelImageBorder")).IsVisible);
+                    Border lettered = Assert.IsType<Border>(Part(avatar, "ChannelTextBorder"));
+                    Assert.False(lettered.IsVisible);
+                    Assert.Same(brush, lettered.Background);
+
+                    // A badge no platform owns has no logo: its letters show instead.
+                    avatar.ChannelBadgeText = "?";
+                    Pump();
+                    Assert.False(Assert.IsType<Border>(Part(avatar, "ChannelImageBorder")).IsVisible);
+                    Assert.True(Assert.IsType<Border>(Part(avatar, "ChannelTextBorder")).IsVisible);
+                    Assert.Equal("?", Assert.IsType<TextBlock>(Part(avatar, "ChannelBadgeLabel")).Text);
+                    avatar.ChannelBadgeText = zalo;
+                    Pump();
 
                     avatar.AvatarSize = 64;
                     Pump();

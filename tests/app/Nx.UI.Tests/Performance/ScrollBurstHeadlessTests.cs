@@ -63,6 +63,39 @@ public sealed class ScrollBurstHeadlessTests
         }).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task AnImportedRowAndANewMessageThatArriveTogether_LeaveAReaderAtTheEndThere()
+    {
+        ChannelRecallMenuTimelineTests.Harness harness = await ChannelRecallMenuTimelineTests.Harness
+            .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
+        for (int seq = 2; seq <= 40; seq++)
+        {
+            harness.Raise(Peer(seq));
+        }
+
+        await ConversationViewHost.RunAsync(harness.Vm, host =>
+        {
+            ListBox list = host.Find<ListBox>("TimelineListBox");
+            ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            for (int i = 0; i < 4; i++)
+            {
+                scroll.Offset = new Vector(0, scroll.Extent.Height);
+                host.Pump();
+            }
+
+            Assert.True(host.Workspace.MessageTimeline.IsAtBottom);
+
+            // The imported row goes above and asks to keep the message that was first; the new one then asks for the end.
+            harness.Raise(Peer(-5) with { CreatedAtUtc = ChannelRecallMenuTimelineTests.Own().CreatedAtUtc.AddDays(-1) });
+            harness.Raise(Peer(41));
+            host.Pump();
+
+            Assert.InRange(scroll.Extent.Height - scroll.Viewport.Height - scroll.Offset.Y, -1, 24);
+            Assert.True(host.Workspace.MessageTimeline.IsAtBottom);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
+    }
+
     private static ChatMessageItem Peer(int seq)
         => ChannelRecallMenuTimelineTests.Own() with { MessageId = Guid.CreateVersion7(), RoomSeq = seq, IsMine = false, Body = "Tin " + seq };
 }

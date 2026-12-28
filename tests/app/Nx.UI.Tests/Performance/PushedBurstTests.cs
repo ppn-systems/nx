@@ -52,8 +52,42 @@ public sealed class PushedBurstTests
 
             Assert.Equal(2, refreshes);
             Assert.Equal(SectionScene.InternalId(1), workspace.ConversationList.Conversations[0].RoomId);
+
+            // What is not a pushed message refreshes at once again: two rooms read elsewhere are two refreshes.
+            Read(scene, SectionScene.InternalId(2), 11);
+            Read(scene, SectionScene.InternalId(1), 2);
+            ui.RunAll();
+
+            Assert.Equal(4, refreshes);
         }
     }
+
+    [Fact]
+    public async Task ARefreshStillPendingWhenTheWorkspaceCloses_DoesNothing()
+    {
+        QueuedUIDispatcher ui = new();
+        SectionScene scene = new(2, 0, 5, ui);
+        await using (scene.ConfigureAwait(true))
+        {
+            await scene.Workspace.InitializeAsync().ConfigureAwait(true);
+            ui.RunAll();
+            int refreshes = 0;
+            scene.Workspace.MessageTimeline.ListInvalidated += () => refreshes++;
+            Task closing = Task.CompletedTask;
+
+            // Closed after the message is taken in and before the refresh it asked for has its turn.
+            Push(scene, SectionScene.InternalId(1), 2, 1);
+            ui.Post(() => closing = scene.DisposeAsync().AsTask());
+            ui.RunAll();
+            await closing.ConfigureAwait(true);
+            ui.RunAll();
+
+            Assert.Equal(0, refreshes);
+        }
+    }
+
+    private static void Read(SectionScene scene, Guid room, long upTo)
+        => scene.Session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(room, upTo, 0);
 
     private static void Push(SectionScene scene, Guid room, long seq, int second)
         => scene.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(new ChatMessageItem

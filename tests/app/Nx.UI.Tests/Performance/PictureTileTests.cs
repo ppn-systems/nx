@@ -3,6 +3,7 @@
 
 using System.Collections.Specialized;
 using System.Threading.Tasks;
+using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
@@ -22,7 +23,8 @@ public sealed class PictureTileTests
             TaskCompletionSource<byte[]?> download = new();
             scene.Download = _ => download.Task;
             scene.Push(scene.Next(body: "xem https://example.test/a"));
-            scene.Push(scene.Next(PictureScene.Picture()));
+            ChatMessageItem picture = scene.Next(PictureScene.Picture());
+            scene.Push(picture);
             SharedMediaEntryViewModel tile = Assert.Single(panel.PhotosVideos);
             SharedMediaEntryViewModel link = Assert.Single(panel.Links);
             Assert.False(tile.HasThumbnail);
@@ -40,6 +42,14 @@ public sealed class PictureTileTests
             Assert.Same(tile, Assert.Single(panel.PhotosVideosPreview));
             Assert.Same(link, Assert.Single(panel.Links));
             Assert.Equal([4, 2], tile.ThumbnailBytes!);
+
+            // An edit brings the message without its bytes: the tile follows the message until they are read again.
+            TaskCompletionSource<byte[]?> again = new();
+            scene.Download = _ => again.Task;
+            scene.Push(picture with { Body = "chú thích", ModSeq = 9 });
+            Assert.False(tile.HasThumbnail);
+            again.SetResult([7]);
+            await PictureScene.UntilAsync(() => tile.HasThumbnail).ConfigureAwait(true);
 
             // A new file of the room still builds them.
             scene.Push(scene.Next(PictureScene.Picture("hai.png")));

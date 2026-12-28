@@ -284,9 +284,13 @@ public sealed partial class MessageListView : UserControl
     }
 
     private void OnScrollToEntryRequested(TimelineEntryViewModel entry)
-        => Dispatcher.UIThread.Post(() =>
+    {
+        // A later "go to the end" has to run after this one, not count as the one already pending.
+        _scrollToEndPending = false;
+        Dispatcher.UIThread.Post(() =>
         {
             _smoothScroll?.Cancel();
             TimelineListBox.ScrollIntoView(entry);
         }, DispatcherPriority.Background);
+    }
 }
