@@ -101,7 +101,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _attachments = attachments;
         _forwarder = new MessageForwarder(_session, _cache, _room, labels, _loc, _time, (roomId, message) => this.Intake!.AppendOrReplaceMessage(roomId, message), actionBanner, dispatcher);
         _arrivals.PropertyChanged += this.OnArrivalsChanged;
-        this.ReadMarker = new RoomReadMarker(_session, _cache, _dispatcher, navigation, _room, _arrivals, () => this.ListInvalidated?.Invoke(), _time);
+        this.ReadMarker = new RoomReadMarker(_session, _cache, _dispatcher, navigation, _room, _arrivals, this.InvalidateList, _time);
 
         this.History = new ConversationHistoryViewModel(
             _session.ConversationHistoryClient,
@@ -155,7 +155,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _cache.IsOver);
         this.PhotoViewer = _photoViewer.Viewer;
         this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.RebuildTimeline, this.KeepPlace,
-            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, () => this.ListInvalidated?.Invoke(), onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate, this.RemoveRecalledFromSearches);
+            entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, this.InvalidateList, onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate, this.RemoveRecalledFromSearches);
         _operations = new MessageOperations(_session, _cache, _room, _loc, _time, actionBanner, clipboardTextWriter, _photoViewer, this.SharedMedia, this.Intake, this.RebuildTimeline,
             () => this.ListInvalidated?.Invoke(), this.RemoveFromSearches);
         _rowActions = new MessageRowActions(this, _operations, _attachments, _forwarder, onOpenMemberProfile);
@@ -340,6 +340,49 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         {
             this.KeepPlace(Guid.Empty, () => this.RebuildTimeline(open));
         }
+    }
+
+    // While a pushed message is taken in; the list is then refreshed once for all that arrived together.
+    private bool _takingPushed;
+    private bool _listRefreshPending;
+
+    /// <summary>Takes in a message the server pushed.</summary>
+    internal void TakePushed(ChatMessageItem message)
+    {
+        _takingPushed = true;
+        try
+        {
+            this.Intake.AppendOrReplaceMessage(message.RoomId, message);
+        }
+        finally
+        {
+            _takingPushed = false;
+        }
+    }
+
+    // A refresh reads and orders every conversation, and builds the rows that moved.
+    private void InvalidateList()
+    {
+        if (!_takingPushed)
+        {
+            this.ListInvalidated?.Invoke();
+            return;
+        }
+
+        if (_listRefreshPending)
+        {
+            return;
+        }
+
+        _listRefreshPending = true;
+        _dispatcher.Post(() =>
+        {
+            _listRefreshPending = false;
+            if (!_disposed)
+            {
+                this.ListInvalidated?.Invoke();
+            }
+        });
     }
 
     internal void RebuildTimeline(ConversationRoomItem room)

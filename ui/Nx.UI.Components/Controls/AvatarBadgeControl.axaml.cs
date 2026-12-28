@@ -240,7 +240,7 @@ public sealed partial class AvatarBadgeControl : UserControl
         }
         else if (change.Property == ShowAdminKeyProperty)
         {
-            AdminKeyBadge.IsVisible = this.ShowAdminKey;
+            AdminKeyPart.IsShown = this.ShowAdminKey;
         }
         else if (change.Property == ColorIndexProperty)
         {
@@ -345,10 +345,6 @@ public sealed partial class AvatarBadgeControl : UserControl
         double outerSize = this.AvatarSize >= 56.0 ? 24.0 : 19.0;
         this.HasChannelBadge = hasBadge;
         this.ChannelBadgeOuterSize = outerSize;
-        ChannelBadgeHost.IsVisible = hasBadge;
-        ChannelBadgeHost.Width = outerSize;
-        ChannelBadgeHost.Height = outerSize;
-        ChannelBadgeLabel.Text = text;
 
         ChannelPresentation channel = ChannelPresentationTable.ForBadge(text);
         Bitmap? logo = ChannelLogoAssets.TryGet(channel.LogoAsset);
@@ -361,11 +357,6 @@ public sealed partial class AvatarBadgeControl : UserControl
         this.ChannelBadgeBitmap = logo;
         this.HasChannelBadgeImage = hasLogo;
         this.ChannelBadgeCornerRadius = cornerRadius;
-        ChannelBadgeHost.CornerRadius = cornerRadius;
-        ChannelImageBorder.CornerRadius = cornerRadius;
-        ChannelLogoImage.Source = logo;
-        ChannelImageBorder.IsVisible = hasLogo;
-        ChannelTextBorder.IsVisible = !hasLogo;
 
         // A recycled row can change channel, so a row without a brush must clear the previous one.
         IBrush? brush = channel.BadgeBrushKey.Length > 0
@@ -373,6 +364,8 @@ public sealed partial class AvatarBadgeControl : UserControl
                 ? resource as IBrush
                 : null;
         this.ChannelBadgeBrush = brush;
-        ChannelTextBorder.Background = brush;
+
+        // Last: what the badge binds to is set when it is built.
+        ChannelBadgePart.IsShown = hasBadge;
     }
 }
