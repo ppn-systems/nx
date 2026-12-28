@@ -78,9 +78,6 @@ public sealed class ServerTrust
     /// <summary>Gets a value indicating whether the key comes from configuration.</summary>
     public bool UsesConfiguredKey { get; private set; }
 
-    /// <summary>Gets a value indicating whether the portal runs without a configured key (the UI shows a warning).</summary>
-    public bool WarnsAboutMissingKey { get; private set; }
-
     /// <summary>Gets a value indicating whether browser storage refused the confirmed key (pinned for this page load only).</summary>
     public bool NotRemembered { get; private set; }
 
@@ -96,14 +93,12 @@ public sealed class ServerTrust
         if (_options.HasConfiguredKey && _selection.IsConfiguredServer)
         {
             this.UsesConfiguredKey = true;
-            this.WarnsAboutMissingKey = false;
             this.EffectiveKeyHex = _options.PublicKeyHex.Trim();
             this.State = ServerTrustState.Pinned;
             return;
         }
 
         this.UsesConfiguredKey = false;
-        this.WarnsAboutMissingKey = true;
 
         Uri uri = _selection.WebSocketUri;
         string serverKey = _selection.HostKey;
@@ -196,7 +191,6 @@ public sealed class ServerTrust
         this.PendingKeyHex = string.Empty;
         this.NotRemembered = false;
         this.UsesConfiguredKey = false;
-        this.WarnsAboutMissingKey = false;
         _hasStoredKey = false;
         this.State = ServerTrustState.Unreachable;
         return Task.CompletedTask;

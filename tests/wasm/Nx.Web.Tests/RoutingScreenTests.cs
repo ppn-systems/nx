@@ -196,7 +196,7 @@ public sealed class RoutingScreenTests
 
         Assert.True(screen.MembersUnavailable);
         Assert.Equal(2, screen.Agents.Count);
-        Assert.Empty(screen.AvailableMembers);
+        Assert.Empty(screen.Search.Results);
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public sealed class RoutingScreenTests
         Assert.Equal("Mai", screen.DisplayNameOf(s_m1));
         Assert.Equal(AgentBlocker.Inactive, screen.BlockerOf(s_m1));
         await screen.Search.OpenAsync();
-        Assert.Equal([s_m2], screen.AvailableMembers.Select(static m => m.MemberId));
+        Assert.Equal([s_m2], screen.Search.Results.Select(static m => m.MemberId));
     }
 
     [Fact]

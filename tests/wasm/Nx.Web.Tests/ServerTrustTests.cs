@@ -53,13 +53,12 @@ public sealed class ServerTrustTests : IAsyncLifetime
         Assert.Equal(ServerTrustState.Pinned, trust.State);
         Assert.Equal(s_configured, trust.EffectiveKeyHex);
         Assert.True(trust.UsesConfiguredKey);
-        Assert.False(trust.WarnsAboutMissingKey);
         _ = this._probe.DidNotReceiveWithAnyArgs().ProbeAsync(default!, default, default);
         Assert.Equal(0, this._store.GetCount);
     }
 
     [Fact]
-    public async Task MissingKey_WarnsAndRequiresConfirmation()
+    public async Task MissingKey_RequiresConfirmation()
     {
         this.ProbeReturns(ServerProbeStatus.TofuConfirmationRequired, s_observed);
         AdminSession admin = this.Session(string.Empty);
@@ -68,7 +67,6 @@ public sealed class ServerTrustTests : IAsyncLifetime
 
         Assert.Equal(AdminState.ServerTrustRequired, admin.State);
         Assert.Equal(ServerTrustState.ConfirmationRequired, admin.Trust.State);
-        Assert.True(admin.Trust.WarnsAboutMissingKey);
         Assert.Equal(ServerKeyFingerprint.Format(s_observed), admin.Trust.Fingerprint);
         Assert.Equal("A1B2-C3D4-E5F6-0718-293A-4B5C", admin.Trust.Fingerprint);
         Assert.Equal("nx.example.com", admin.Trust.DisplayHost);

@@ -68,9 +68,6 @@ public sealed partial class QuickRepliesScreen : IDisposable
     /// <summary>Raised after a change from somebody else was loaded.</summary>
     public event Action? Changed;
 
-    /// <summary>Gets the placeholder names the server accepts in a text. No client fills them in yet.</summary>
-    public static IReadOnlyList<string> Placeholders => s_placeholders;
-
     /// <summary>Gets each placeholder with the text key that says what it stands for.</summary>
     public static IReadOnlyList<(string Token, string TextKey)> PlaceholderTexts => s_placeholderTexts;
 

@@ -297,6 +297,36 @@ public sealed class AvailabilityScreenTests
     }
 
     [Fact]
+    public async Task IsLoading_CoversTheWholeFirstReading_AlsoWhenAskedAgainMeanwhile_AndNoLaterOne()
+    {
+        Fixture f = new();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> first = new();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> second = new();
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> later = new();
+        _ = f.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(first.Task, second.Task, later.Task);
+
+        Task load = f.Screen.LoadAsync();
+        Task again = f.Screen.LoadAsync();
+
+        Assert.True(f.Screen.IsLoaded);
+        Assert.True(f.Screen.IsLoading);
+
+        first.SetResult((OpStatus.Ok, []));
+        await load.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(f.Screen.IsLoading);
+
+        second.SetResult((OpStatus.Ok, []));
+        await again.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(f.Screen.IsLoading);
+
+        // What was read stays on screen while it is read again.
+        Task refresh = f.Screen.LoadAsync();
+        Assert.False(f.Screen.IsLoading);
+        later.SetResult((OpStatus.Ok, []));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
     public async Task Load_Refused_ShowsTheReason()
     {
         Fixture f = new();

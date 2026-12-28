@@ -90,6 +90,7 @@ public sealed class AvailabilityScreen : IDisposable
     private bool _namesRefused;
     private MemberReading? _directory;
     private bool _listsRead;
+    private bool _firstReadingDone;
 
     /// <summary>Initializes the screen.</summary>
     public AvailabilityScreen(
@@ -117,7 +118,7 @@ public sealed class AvailabilityScreen : IDisposable
     /// <summary>Raised after any observable state change.</summary>
     public event Action? Changed;
 
-    /// <summary>Gets a value indicating whether the first reading is running.</summary>
+    /// <summary>Gets a value indicating whether the first reading of the agents, their names or the agent lists is running.</summary>
     public bool IsLoading { get; private set; }
 
     /// <summary>Gets a value indicating whether the agents were read at least once.</summary>
@@ -179,7 +180,7 @@ public sealed class AvailabilityScreen : IDisposable
     public int ReadyOnlineCount => this.Counted().Count(static r => r.Blocker == AgentBlocker.None && r.IsOnline);
 
     /// <summary>Gets a value indicating whether the reading is current and nobody can receive customers.</summary>
-    public bool NobodyReady => this.IsLoaded && !this.IsStale && this.ReadyCount == 0;
+    public bool NobodyReady => this.IsLoaded && !this.IsLoading && !this.IsStale && this.ReadyCount == 0;
 
     /// <summary>Gets every agent, those who need attention first.</summary>
     public IReadOnlyList<AvailabilityRow> Rows
@@ -251,7 +252,7 @@ public sealed class AvailabilityScreen : IDisposable
 
         this.Attach(routing);
         int generation = ++_generation;
-        this.IsLoading = !this.IsLoaded;
+        this.IsLoading = !_firstReadingDone;
         this.ErrorKey = null;
         this.Pending = null;
         this.RaiseChanged();
@@ -261,17 +262,25 @@ public sealed class AvailabilityScreen : IDisposable
             return;
         }
 
-        this.IsLoading = false;
-        this.RaiseChanged();
         if (read)
         {
+            this.RaiseChanged();
             // What was read before stays on screen, but every list counts as unread until it is read again.
             _freshLists.Clear();
             _listsRead = false;
             _askedNames.Clear();
             _lookedUp.Clear();
             await this.ReadRestAsync(true, generation, ct).ConfigureAwait(false);
+            if (generation != _generation)
+            {
+                return;
+            }
+
+            _firstReadingDone = true;
         }
+
+        this.IsLoading = false;
+        this.RaiseChanged();
     }
 
     /// <summary>Reads again only what is missing.</summary>
