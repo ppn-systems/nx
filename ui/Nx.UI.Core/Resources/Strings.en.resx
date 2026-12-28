@@ -214,7 +214,7 @@
     <value>Secure connection required</value>
   </data>
   <data name="ErrorTlsRequiredMessage" xml:space="preserve">
-    <value>This server requires a secure connection. Please enter the server name directly (for example: chat.company.com) or contact your administrator.</value>
+    <value>This server requires a secure connection. Enter the server name, for example chat.company.com, or contact your administrator.</value>
   </data>
   <data name="ErrorHostKeyChangedTitle" xml:space="preserve">
     <value>Server security verification failed</value>
@@ -226,7 +226,7 @@
     <value>App update required</value>
   </data>
   <data name="ErrorUpgradeRequiredMessageFormat" xml:space="preserve">
-    <value>Your current app version is no longer compatible with this server (release {0}). Please update the app to the latest version.</value>
+    <value>The server runs release {0} and no longer works with this app. Please update the app.</value>
   </data>
   <data name="ErrorNetworkTitle" xml:space="preserve">
     <value>Unable to connect to server</value>
@@ -274,7 +274,7 @@
     <value>Internal chat</value>
   </data>
   <data name="RailOmnichannelTooltip" xml:space="preserve">
-    <value>Zalo / Facebook omnichannel inbox</value>
+    <value>Omnichannel inbox</value>
   </data>
   <data name="RailSignOutTooltip" xml:space="preserve">
     <value>Sign out</value>
@@ -379,7 +379,7 @@
     <value>@, Message {0}</value>
   </data>
   <data name="ComposerNotePlaceholder" xml:space="preserve">
-    <value>Write an internal note (staff only, never sent to customer)...</value>
+    <value>Internal note</value>
   </data>
   <data name="SendActionLabel" xml:space="preserve">
     <value>Send</value>
@@ -439,7 +439,7 @@
     <value>{0} channel accounts need to be connected again. Connect them on the admin portal.</value>
   </data>
   <data name="OverseeBannerText" xml:space="preserve">
-    <value>Read-only review mode — viewing activity is recorded according to organization policy.</value>
+    <value>Read-only review. Views are recorded.</value>
   </data>
   <data name="CreateChannelModalTitle" xml:space="preserve">
     <value>Create new group</value>
@@ -541,7 +541,7 @@
     <value>{0} member</value>
   </data>
   <data name="ComposerOmnichannelReplyPlaceholder" xml:space="preserve">
-    <value>Reply to customer... (type / for quick replies)</value>
+    <value>Reply to customer</value>
   </data>
   <data name="UnreadMessagesDivider" xml:space="preserve">
     <value>Unread messages</value>
@@ -682,7 +682,7 @@
     <value>Change language</value>
   </data>
   <data name="LanguageOptionVietnamese" xml:space="preserve">
-    <value>Vietnamese (Tiếng Việt)</value>
+    <value>Tiếng Việt</value>
   </data>
   <data name="LanguageOptionEnglish" xml:space="preserve">
     <value>English</value>
@@ -1324,7 +1324,7 @@
     <value>Contacts</value>
   </data>
   <data name="ForwardSourceGoneNotice" xml:space="preserve">
-    <value>Not forwarded: the message was recalled, removed or has expired, or it can no longer be checked. Any note you added was not sent either.</value>
+    <value>Not forwarded: the message is no longer available. Any note you added was not sent either.</value>
   </data>
   <data name="ForwardPlaceholderStopped" xml:space="preserve">
     <value>Not forwarded: this message has nothing that can be sent on.</value>
@@ -1360,7 +1360,7 @@
     <value>Choose File</value>
   </data>
   <data name="ComposerChooseFolderMenu" xml:space="preserve">
-    <value>Choose Folder (.zip)</value>
+    <value>Choose folder</value>
   </data>
   <data name="ComposerSendContactTooltip" xml:space="preserve">
     <value>Send contact card</value>
@@ -1375,7 +1375,7 @@
     <value>Screenshot with Nx window (Ctrl + Alt + S)</value>
   </data>
   <data name="ComposerScreenshotWithoutWindowMenu" xml:space="preserve">
-    <value>Screenshot WITHOUT Nx window (Ctrl + Alt + A)</value>
+    <value>Screenshot without Nx window (Ctrl + Alt + A)</value>
   </data>
   <data name="ComposerFormatTextTooltip" xml:space="preserve">
     <value>Text formatting (Ctrl + Shift + X)</value>
@@ -1399,10 +1399,10 @@
     <value>Create note</value>
   </data>
   <data name="ComposerPendingPhotosCountFormat" xml:space="preserve">
-    <value>{0} photo(s)</value>
+    <value>Photos: {0}</value>
   </data>
   <data name="ComposerPendingFilesCountFormat" xml:space="preserve">
-    <value>{0} attachment(s)</value>
+    <value>Attachments: {0}</value>
   </data>
   <data name="ComposerRemoveAllAttachments" xml:space="preserve">
     <value>Remove all</value>
@@ -1705,7 +1705,7 @@
     <value>Reply to customer</value>
   </data>
   <data name="InternalNoteModeTooltip" xml:space="preserve">
-    <value>Internal note (hidden from customer)</value>
+    <value>Internal note</value>
   </data>
   <data name="InternalNoteActiveChip" xml:space="preserve">
     <value>Internal note</value>
@@ -1744,7 +1744,7 @@
     <value>Delete quick reply</value>
   </data>
   <data name="OmnichannelQuickReplyShortcutPlaceholder" xml:space="preserve">
-    <value>/shortcut (e.g. /schedule)</value>
+    <value>For example: /schedule</value>
   </data>
   <data name="OmnichannelQuickReplyTitlePlaceholder" xml:space="preserve">
     <value>Short title</value>
@@ -1774,7 +1774,7 @@
     <value>Remove assignee</value>
   </data>
   <data name="QuickReplyFlyoutTitle" xml:space="preserve">
-    <value>Quick replies (/)</value>
+    <value>Quick replies</value>
   </data>
   <data name="QuickReplySearchPlaceholder" xml:space="preserve">
     <value>Search shortcut or content...</value>
@@ -2113,10 +2113,10 @@
     <value>One of the selected customers was not found.</value>
   </data>
   <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
-    <value>There is no valid customer to merge (at most 10 customers). A customer with a group chat can't be merged.</value>
+    <value>No customer can be merged. Merge at most 10 at a time, without customers who have a group chat.</value>
   </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
-    <value>Oversee (read-only)</value>
+    <value>Oversee</value>
   </data>
   <data name="OverseeRoomListEmpty" xml:space="preserve">
     <value>No rooms to review.</value>
@@ -2206,7 +2206,7 @@
     <value>Only mentions and replies</value>
   </data>
   <data name="NotifyLevelOptionNone" xml:space="preserve">
-    <value>Off (except direct @mentions)</value>
+    <value>Off, except when you are mentioned by name</value>
   </data>
   <data name="MessageActionEdit" xml:space="preserve">
     <value>Edit</value>
@@ -2485,7 +2485,7 @@
     <value>User found. Send a friend request?</value>
   </data>
   <data name="FriendRequestGreetingLabel" xml:space="preserve">
-    <value>Greeting (optional)</value>
+    <value>Greeting</value>
   </data>
   <data name="FriendRequestGreetingWatermark" xml:space="preserve">
     <value>Hello, I would like to be friends</value>
