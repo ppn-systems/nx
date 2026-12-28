@@ -157,30 +157,6 @@ internal static partial class WindowsElevation
         }
     }
 
-    /// <summary>Serializes a wizard <see cref="SetupInstallPlan"/> into command-line arguments for an elevated relaunch.</summary>
-    internal static string BuildResumePlanArguments(SetupInstallPlan plan, SetupLanguage language)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-        string lang = language == SetupLanguage.Vietnamese ? "vi" : "en";
-        return string.Join(
-            ' ',
-            "--resume-plan",
-            "--install-dir",
-            QuoteArgument(plan.InstallDir),
-            "--version",
-            QuoteArgument(plan.SelectedRelease.Version),
-            "--lang",
-            lang,
-            "--machine-scope",
-            plan.MachineScope ? "1" : "0",
-            "--desktop-shortcut",
-            plan.CreateDesktopShortcut ? "1" : "0",
-            "--start-menu-shortcut",
-            plan.CreateStartMenuShortcut ? "1" : "0",
-            "--startup",
-            plan.RegisterWindowsStartup ? "1" : "0");
-    }
-
     /// <summary>Quotes a command-line argument safely for Windows CreateProcess parsing.</summary>
     internal static string QuoteArgument(string value)
     {

@@ -25,11 +25,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <EmbeddedResource Include="Legal\terms-and-privacy.vi.txt" LogicalName="Nx.Setup.Legal.terms-and-privacy.vi.txt" WithCulture="false" />
-        <EmbeddedResource Include="Legal\terms-and-privacy.en.txt" LogicalName="Nx.Setup.Legal.terms-and-privacy.en.txt" WithCulture="false" />
-    </ItemGroup>
-
-    <ItemGroup>
         <ProjectReference Include="..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
     </ItemGroup>
 

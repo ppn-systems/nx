@@ -8,15 +8,13 @@ using Nx.UI.Core.Branding;
 
 namespace Nx.Setup;
 
-/// <summary>Entry point for the standalone per-brand Windows installer, updater, and uninstaller.</summary>
+/// <summary>Entry point for the standalone per-brand Windows quick web-installer, updater, and uninstaller.</summary>
 internal static class Program
 {
     [STAThread]
     private static int Main(string[] args)
     {
-        string defaultInstallDir = OperatingSystem.IsWindows() && WindowsElevation.IsProcessElevated()
-            ? InstallLayout.GetMachineInstallDirectory(ClientBrand.AssemblyName)
-            : InstallLayout.GetDefaultInstallDirectory(ClientBrand.AssemblyName);
+        string defaultInstallDir = InstallLayout.GetDefaultInstallDirectory(ClientBrand.AssemblyName);
         SetupCommandOptions options = SetupCommandOptions.Parse(args, defaultInstallDir);
 
         if (OperatingSystem.IsWindows() && options.Mode == SetupMode.Uninstall && !options.Silent && !options.Confirmed)
@@ -28,8 +26,6 @@ internal static class Program
         }
 
         if (OperatingSystem.IsWindows()
-            && (options.Mode is SetupMode.ApplyStaged or SetupMode.Uninstall
-                || (options.Mode == SetupMode.Install && options.Silent))
             && !WindowsElevation.IsProcessElevated()
             && (options.MachineScope || WindowsElevation.RequiresElevation(options.InstallDir)))
         {
@@ -41,7 +37,7 @@ internal static class Program
         bool acquired = false;
         try
         {
-            TimeSpan wait = options.Mode is SetupMode.Install or SetupMode.ResumePlan ? TimeSpan.Zero : TimeSpan.FromSeconds(10);
+            TimeSpan wait = options.Mode == SetupMode.Install ? TimeSpan.Zero : TimeSpan.FromSeconds(10);
             try
             {
                 acquired = singleInstance.WaitOne(wait);
@@ -65,11 +61,6 @@ internal static class Program
             if (options.Silent || !OperatingSystem.IsWindows())
             {
                 return RunHeadlessAsync(engine, options).GetAwaiter().GetResult();
-            }
-
-            if (options.Mode is SetupMode.Install or SetupMode.ResumePlan)
-            {
-                return WindowsSetupWizardWindow.Run(engine, options);
             }
 
             return WindowsSetupWindow.Run((progress, ct) => ExecuteAsync(engine, options, progress, ct));
@@ -117,7 +108,6 @@ internal static class Program
         switch (options.Mode)
         {
             case SetupMode.Install:
-            case SetupMode.ResumePlan:
                 _ = await engine.InstallFromManifestAsync(options, progress, cancellationToken).ConfigureAwait(false);
                 break;
 

@@ -78,6 +78,24 @@ internal static partial class WindowsSystemIntegration
         return key is not null;
     }
 
+    internal static bool HasAnyCustomUninstallEntry(string brandSlug)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        string keyPath = InstallLayout.GetUninstallRegistryKeyPath(brandSlug);
+        using RegistryKey? hkcu = Registry.CurrentUser.OpenSubKey(keyPath, writable: false);
+        if (hkcu is not null)
+        {
+            return true;
+        }
+
+        using RegistryKey? hklm = Registry.LocalMachine.OpenSubKey(keyPath, writable: false);
+        return hklm is not null;
+    }
+
     internal static void RemoveUninstallEntry(string brandSlug)
     {
         if (!OperatingSystem.IsWindows())

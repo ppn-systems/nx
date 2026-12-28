@@ -147,6 +147,7 @@ public sealed class SetupInstallerEngine
             plan.CreateDesktopShortcut,
             plan.RegisterWindowsStartup,
             machineScope,
+            registerUninstallEntry: true,
             verifyHealthyLaunch: false,
             launchAfter,
             progress,
@@ -155,17 +156,6 @@ public sealed class SetupInstallerEngine
         TryDeleteDirectory(stagingDir);
         progress?.Report(new SetupProgressReport(SetupStrings.InstallCompleted, 1.0));
         return plan.SelectedRelease.Version;
-    }
-
-    /// <summary>Launches the installed brand executable from <paramref name="installDir"/> if present.</summary>
-    public static void LaunchBrandExecutable(string installDir)
-    {
-        string appExePath = Path.Combine(installDir, ClientBrand.ExecutableFileName);
-        if (File.Exists(appExePath))
-        {
-            (Process? launched, bool _) = LaunchApplication(appExePath);
-            launched?.Dispose();
-        }
     }
 
     /// <summary>Resolves the brand release manifest, downloads and verifies the archive, and atomically installs it.</summary>
@@ -223,6 +213,7 @@ public sealed class SetupInstallerEngine
         string version = string.IsNullOrWhiteSpace(options.TargetVersion) ? ClientBrand.BuildVersion : options.TargetVersion;
         bool machineScope = (OperatingSystem.IsWindows() && WindowsSystemIntegration.HasMachineUninstallEntry(ClientBrand.Slug))
             || InstallLayout.IsUnderProgramFiles(options.InstallDir);
+        bool registerUninstall = OperatingSystem.IsWindows() && WindowsSystemIntegration.HasAnyCustomUninstallEntry(ClientBrand.Slug);
 
         await this.SwapArchiveIntoInstallDirectoryAsync(
             options.StagedZipPath,
@@ -232,6 +223,7 @@ public sealed class SetupInstallerEngine
             createDesktopShortcut: false,
             registerWindowsStartup: false,
             machineScope,
+            registerUninstallEntry: registerUninstall,
             verifyHealthyLaunch: true,
             options.LaunchAfter,
             progress,
@@ -326,6 +318,7 @@ public sealed class SetupInstallerEngine
         bool createDesktopShortcut,
         bool registerWindowsStartup,
         bool machineScope,
+        bool registerUninstallEntry,
         bool verifyHealthyLaunch,
         bool launchAfter,
         IProgress<SetupProgressReport>? progress,
@@ -353,16 +346,19 @@ public sealed class SetupInstallerEngine
             string appExePath = Path.Combine(installDir, ClientBrand.ExecutableFileName);
             if (_registerOsIntegration)
             {
-                WindowsSystemIntegration.RegisterUninstallEntry(
-                    ClientBrand.Slug,
-                    ClientBrand.DisplayName,
-                    ClientBrand.StorageCompany,
-                    version,
-                    installDir,
-                    appExePath,
-                    installedSetupExe,
-                    ClientBrand.DefaultServerHost,
-                    machineScope);
+                if (registerUninstallEntry)
+                {
+                    WindowsSystemIntegration.RegisterUninstallEntry(
+                        ClientBrand.Slug,
+                        ClientBrand.DisplayName,
+                        ClientBrand.StorageCompany,
+                        version,
+                        installDir,
+                        appExePath,
+                        installedSetupExe,
+                        ClientBrand.DefaultServerHost,
+                        machineScope);
+                }
                 if (registerWindowsStartup)
                 {
                     WindowsSystemIntegration.SetStartupEntry(ClientBrand.StartupWindowsFile, appExePath);

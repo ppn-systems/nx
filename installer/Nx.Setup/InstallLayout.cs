@@ -36,6 +36,15 @@ public static class InstallLayout
             return false;
         }
 
+        string trimmed = installDir.Trim();
+        if (trimmed.StartsWith(@"C:\Program Files\", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed.TrimEnd('\\'), @"C:\Program Files", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith(@"C:\Program Files (x86)\", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed.TrimEnd('\\'), @"C:\Program Files (x86)", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         string normalizedInstall;
         try
         {

@@ -45,57 +45,24 @@ public sealed class SetupEngineTests
         Assert.Equal("2.0.0", staged.TargetVersion);
 
         SetupCommandOptions uninstall = SetupCommandOptions.Parse(
-            ["--uninstall", "--confirmed"],
+            ["--uninstall", "--confirmed", "--machine-scope", "1"],
             "C:\\Default");
         Assert.Equal(SetupMode.Uninstall, uninstall.Mode);
         Assert.False(uninstall.LaunchAfter);
         Assert.True(uninstall.Confirmed);
+        Assert.True(uninstall.MachineScope);
 
         string machineDir = InstallLayout.GetMachineInstallDirectory("Nx");
         Assert.EndsWith("Nx", machineDir, StringComparison.Ordinal);
         Assert.True(InstallLayout.IsUnderProgramFiles(machineDir));
+        Assert.True(InstallLayout.IsUnderProgramFiles(@"C:\Program Files\STO"));
         Assert.False(InstallLayout.IsUnderProgramFiles(InstallLayout.GetDefaultInstallDirectory("Nx")));
-        Assert.NotEqual(
-            InstallLayout.GetStartMenuShortcutPath("Nx", allUsers: false),
-            InstallLayout.GetStartMenuShortcutPath("Nx", allUsers: true));
-
-        SetupInstallPlan machinePlan = new(
-            machineDir,
-            new AvailableReleaseOption("1.2.3", "stable", IsPrerelease: false, "https://example.invalid", new ReleaseArtifactEntry()),
-            CreateDesktopShortcut: true,
-            CreateStartMenuShortcut: false,
-            RegisterWindowsStartup: true,
-            MachineScope: true);
-        string resumeArgs = WindowsElevation.BuildResumePlanArguments(machinePlan, SetupLanguage.English);
-        SetupCommandOptions resumed = SetupCommandOptions.Parse(
-            [
-                "--resume-plan",
-                "--install-dir",
-                machineDir,
-                "--version",
-                "1.2.3",
-                "--lang",
-                "en",
-                "--machine-scope",
-                "1",
-                "--desktop-shortcut",
-                "1",
-                "--start-menu-shortcut",
-                "0",
-                "--startup",
-                "1",
-            ],
-            "C:\\Default");
-        Assert.Contains("--resume-plan", resumeArgs, StringComparison.Ordinal);
-        Assert.Equal(SetupMode.ResumePlan, resumed.Mode);
-        Assert.Equal(machineDir, resumed.InstallDir);
-        Assert.Equal("1.2.3", resumed.TargetVersion);
-        Assert.Equal(SetupLanguage.English, resumed.Language);
-        Assert.True(resumed.MachineScope);
-        Assert.True(resumed.CreateDesktopShortcut);
-        Assert.False(resumed.CreateStartMenuShortcut);
-        Assert.True(resumed.RegisterWindowsStartup);
-        Assert.True(resumed.InstallDirExplicit);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.NotEqual(
+                InstallLayout.GetStartMenuShortcutPath("Nx", allUsers: false),
+                InstallLayout.GetStartMenuShortcutPath("Nx", allUsers: true));
+        }
     }
 
     [Fact]
@@ -120,50 +87,38 @@ public sealed class SetupEngineTests
 
         string formattedMissingBrand = SetupStrings.FormatError(new BrandPackageNotFoundException("missing"), "STO");
         Assert.Contains("STO", formattedMissingBrand, StringComparison.Ordinal);
-
-        Assert.True(SetupInstallPlan.TryValidateInstallDirectory(
-            "D:\\Apps\\STO",
-            "C:\\Users\\Test\\AppData\\Local\\STO\\Chat",
-            SetupLanguage.Vietnamese,
-            out string normalizedDir,
-            out _));
-        Assert.Equal("D:\\Apps\\STO", normalizedDir);
-
-        Assert.False(SetupInstallPlan.TryValidateInstallDirectory(
-            "C:\\",
-            "C:\\Users\\Test\\AppData\\Local\\STO\\Chat",
-            SetupLanguage.Vietnamese,
-            out _,
-            out _));
-
-        Assert.False(SetupInstallPlan.TryValidateInstallDirectory(
-            "C:\\Users\\Test\\AppData\\Local\\STO\\Chat",
-            "C:\\Users\\Test\\AppData\\Local\\STO\\Chat",
-            SetupLanguage.English,
-            out _,
-            out _));
-
-        string termsVi = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.Vietnamese, "Chat");
-        Assert.Contains("STO", termsVi, StringComparison.Ordinal);
-        Assert.Contains("\r\n", termsVi, StringComparison.Ordinal);
-        string termsEn = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.English, "Chat");
-        Assert.Contains("SOFTWARE LICENSE, TERMS OF USE & PERSONAL DATA PRIVACY POLICY", termsEn, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void TermsAndPrivacyDocuments_LoadComprehensiveBilingualPoliciesWithBrandSubstitutionAndGuardCompliance()
+    public void CanonicalLegalDocuments_ExistWithCompleteBilingualClausesAndGuardCompliance()
     {
-        string nxVi = SetupStrings.GetTermsAndPrivacyText("Nx", "PPNSystems", SetupLanguage.Vietnamese, "Nx");
-        string nxEn = SetupStrings.GetTermsAndPrivacyText("Nx", "PPNSystems", SetupLanguage.English, "Nx");
-        string stoVi = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.Vietnamese, "Chat");
-        string stoEn = SetupStrings.GetTermsAndPrivacyText("STO", "STO", SetupLanguage.English, "Chat");
+        string repoRoot = FindRepoRoot();
+        string viPath = Path.Combine(repoRoot, "installer", "legal", "terms-and-privacy.vi.txt");
+        string enPath = Path.Combine(repoRoot, "installer", "legal", "terms-and-privacy.en.txt");
+        Assert.True(File.Exists(viPath), $"Missing Vietnamese legal policy at {viPath}");
+        Assert.True(File.Exists(enPath), $"Missing English legal policy at {enPath}");
 
-        foreach (string document in new[] { nxVi, nxEn, stoVi, stoEn })
+        string vi = File.ReadAllText(viPath, Encoding.UTF8);
+        string en = File.ReadAllText(enPath, Encoding.UTF8);
+
+        string[] requiredTokens =
+        [
+            "{{PRODUCT_NAME}}",
+            "{{PUBLISHER_NAME}}",
+            "{{INSTALL_BIN_PATH}}",
+            "{{MACHINE_INSTALL_BIN_PATH}}",
+            "{{LOCAL_DATA_PATH}}",
+            "{{LICENSE_CONTACT_EMAIL}}",
+        ];
+
+        foreach (string document in new[] { vi, en })
         {
             Assert.True(document.Length > 6000, $"Expected comprehensive legal document, got {document.Length} chars.");
-            Assert.DoesNotContain("{{", document, StringComparison.Ordinal);
-            Assert.DoesNotContain("}}", document, StringComparison.Ordinal);
-            Assert.DoesNotMatch(@"(?<!\r)\n", document);
+            foreach (string token in requiredTokens)
+            {
+                Assert.Contains(token, document, StringComparison.Ordinal);
+            }
+
             Assert.DoesNotMatch(
                 "(?<![A-Za-z])" + "or" + "gs?(?![a-z])|" + "Or" + "gs?(?![a-z])|(?<![A-Za-z])" + "OR" + "GS?(?![A-Za-z])",
                 document);
@@ -179,26 +134,10 @@ public sealed class SetupEngineTests
             Assert.Contains("APNs", document, StringComparison.Ordinal);
             Assert.Contains("WNS", document, StringComparison.Ordinal);
             Assert.Contains("Zalo", document, StringComparison.Ordinal);
-            Assert.Contains("ppn.system@gmail.com", document, StringComparison.Ordinal);
         }
 
-        Assert.Contains("PPN Systems", nxVi, StringComparison.Ordinal);
-        Assert.Contains("15 phút", nxVi, StringComparison.Ordinal);
-        Assert.Contains(@"%LocalAppData%\PPNSystems\Nx", nxVi, StringComparison.Ordinal);
-
-        Assert.Contains("PPN Systems", nxEn, StringComparison.Ordinal);
-        Assert.Contains("15 minutes", nxEn, StringComparison.Ordinal);
-        Assert.Contains(@"%LocalAppData%\PPNSystems\Nx", nxEn, StringComparison.Ordinal);
-
-        Assert.Contains("STO", stoVi, StringComparison.Ordinal);
-        Assert.Contains(@"%LocalAppData%\Programs\STO", stoVi, StringComparison.Ordinal);
-        Assert.Contains(@"%ProgramFiles%\STO", stoVi, StringComparison.Ordinal);
-        Assert.Contains(@"%LocalAppData%\STO\Chat", stoVi, StringComparison.Ordinal);
-
-        Assert.Contains("STO", stoEn, StringComparison.Ordinal);
-        Assert.Contains(@"%LocalAppData%\Programs\STO", stoEn, StringComparison.Ordinal);
-        Assert.Contains(@"%ProgramFiles%\STO", stoEn, StringComparison.Ordinal);
-        Assert.Contains(@"%LocalAppData%\STO\Chat", stoEn, StringComparison.Ordinal);
+        Assert.Contains("15 phút", vi, StringComparison.Ordinal);
+        Assert.Contains("15 minutes", en, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -271,7 +210,6 @@ public sealed class SetupEngineTests
             Assert.Equal(2, options.Count);
             Assert.Equal("0.0.7", options[0].Version);
             Assert.Equal("0.0.6", options[1].Version);
-            Assert.Contains("0.0.6", options[1].FormatLabel(SetupLanguage.English, isRecommended: false), StringComparison.Ordinal);
 
             SetupInstallPlan plan = new(
                 customInstallDir,
@@ -319,7 +257,7 @@ public sealed class SetupEngineTests
     }
 
     [Fact]
-    public void WixMsiPackageDefinition_ConfiguresPerUserMajorUpgradeAndAppUserModelId()
+    public void WixMsiPackageDefinition_ConfiguresPerMachineWixUiLicenseAndAppUserModelId()
     {
         string repoRoot = FindRepoRoot();
         string wxsPath = Path.Combine(repoRoot, "installer", "msi", "Package.wxs");
@@ -327,12 +265,23 @@ public sealed class SetupEngineTests
 
         XDocument doc = XDocument.Load(wxsPath);
         XNamespace ns = "http://wixtoolset.org/schemas/v4/wxs";
+        XNamespace uiNs = "http://wixtoolset.org/schemas/v4/wxs/ui";
 
         XElement? package = doc.Root?.Element(ns + "Package");
         Assert.NotNull(package);
-        Assert.Equal("perUser", package.Attribute("Scope")?.Value);
+        Assert.Equal("perMachine", package.Attribute("Scope")?.Value);
         Assert.NotNull(package.Element(ns + "MajorUpgrade"));
+        Assert.Contains(doc.Descendants(ns + "StandardDirectory"), d => d.Attribute("Id")?.Value == "ProgramFiles6432Folder");
         Assert.Contains(doc.Descendants(ns + "Directory"), d => d.Attribute("Id")?.Value == "INSTALLFOLDER");
+        Assert.Contains(
+            doc.Descendants(ns + "WixVariable"),
+            v => v.Attribute("Id")?.Value == "WixUILicenseRtf");
+        Assert.Contains(
+            doc.Descendants(uiNs + "WixUI"),
+            u => u.Attribute("Id")?.Value == "WixUI_InstallDir" && u.Attribute("InstallDirectory")?.Value == "INSTALLFOLDER");
+        Assert.Contains(
+            doc.Descendants(ns + "CustomAction"),
+            c => c.Attribute("Id")?.Value == "LaunchInstalledApp");
         Assert.Contains(
             doc.Descendants(ns + "ShortcutProperty"),
             p => p.Attribute("Key")?.Value == "System.AppUserModel.ID");

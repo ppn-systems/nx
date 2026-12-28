@@ -17,9 +17,6 @@ public enum SetupMode
 
     /// <summary>Uninstall the application while preserving encrypted local user data.</summary>
     Uninstall = 2,
-
-    /// <summary>Resume a user-confirmed wizard installation plan after UAC elevation.</summary>
-    ResumePlan = 3,
 }
 
 /// <summary>Parsed command-line options for the standalone installer.</summary>
@@ -32,12 +29,7 @@ public sealed record SetupCommandOptions(
     string? TargetVersion,
     bool LaunchAfter,
     bool Confirmed = false,
-    SetupLanguage? Language = null,
-    bool MachineScope = false,
-    bool CreateDesktopShortcut = true,
-    bool CreateStartMenuShortcut = true,
-    bool RegisterWindowsStartup = false,
-    bool InstallDirExplicit = false)
+    bool MachineScope = false)
 {
     /// <summary>Parses command-line arguments into <see cref="SetupCommandOptions"/>.</summary>
     public static SetupCommandOptions Parse(string[] args, string defaultInstallDir)
@@ -51,12 +43,7 @@ public sealed record SetupCommandOptions(
         string? targetVersion = null;
         bool launchAfter = true;
         bool confirmed = false;
-        SetupLanguage? language = null;
         bool machineScope = false;
-        bool createDesktopShortcut = true;
-        bool createStartMenuShortcut = true;
-        bool registerWindowsStartup = false;
-        bool installDirExplicit = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -74,10 +61,6 @@ public sealed record SetupCommandOptions(
                 mode = SetupMode.Uninstall;
                 launchAfter = false;
             }
-            else if (string.Equals(arg, "--resume-plan", StringComparison.OrdinalIgnoreCase))
-            {
-                mode = SetupMode.ResumePlan;
-            }
             else if (string.Equals(arg, "--silent", StringComparison.OrdinalIgnoreCase)
                      || string.Equals(arg, "/S", StringComparison.OrdinalIgnoreCase))
             {
@@ -90,7 +73,6 @@ public sealed record SetupCommandOptions(
             else if (string.Equals(arg, "--install-dir", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
             {
                 installDir = args[++i];
-                installDirExplicit = true;
             }
             else if (string.Equals(arg, "--staged-zip", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
             {
@@ -108,28 +90,11 @@ public sealed record SetupCommandOptions(
             {
                 confirmed = true;
             }
-            else if (string.Equals(arg, "--lang", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                string langArg = args[++i];
-                language = string.Equals(langArg, "en", StringComparison.OrdinalIgnoreCase)
-                    ? SetupLanguage.English
-                    : SetupLanguage.Vietnamese;
-            }
             else if (string.Equals(arg, "--machine-scope", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
             {
-                machineScope = ParseBoolFlag(args[++i]);
-            }
-            else if (string.Equals(arg, "--desktop-shortcut", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                createDesktopShortcut = ParseBoolFlag(args[++i]);
-            }
-            else if (string.Equals(arg, "--start-menu-shortcut", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                createStartMenuShortcut = ParseBoolFlag(args[++i]);
-            }
-            else if (string.Equals(arg, "--startup", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                registerWindowsStartup = ParseBoolFlag(args[++i]);
+                string value = args[++i];
+                machineScope = string.Equals(value, "1", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
             }
         }
 
@@ -138,24 +103,6 @@ public sealed record SetupCommandOptions(
             machineScope = true;
         }
 
-        return new SetupCommandOptions(
-            mode,
-            silent,
-            installDir,
-            stagedZipPath,
-            waitPid,
-            targetVersion,
-            launchAfter,
-            confirmed,
-            language,
-            machineScope,
-            createDesktopShortcut,
-            createStartMenuShortcut,
-            registerWindowsStartup,
-            installDirExplicit);
+        return new SetupCommandOptions(mode, silent, installDir, stagedZipPath, waitPid, targetVersion, launchAfter, confirmed, machineScope);
     }
-
-    private static bool ParseBoolFlag(string value) =>
-        string.Equals(value, "1", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 }
