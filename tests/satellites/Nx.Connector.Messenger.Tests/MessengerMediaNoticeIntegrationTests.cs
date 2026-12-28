@@ -170,7 +170,8 @@ public sealed class MessengerMediaNoticeIntegrationTests : IAsyncLifetime, IDisp
             new MessengerGraphClient(http, "v21.0", NullLogger.Instance),
             TestData.Options(),
             TimeProvider.System,
-            NullLogger.Instance);
+            NullLogger.Instance,
+            TestData.MediaGate);
         RecordingSignal signal = new(pump);
         MessengerConnectorSupervisor supervisor = new(
             new PostgresChannelRegistryStore(_runtimeDataSource!),

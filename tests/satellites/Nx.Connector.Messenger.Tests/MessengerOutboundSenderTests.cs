@@ -41,7 +41,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, _protector);
+        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, TestData.MediaGate, _protector);
         TestData.SeedToken(_accounts, _protector, _organization, _account);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
@@ -88,7 +88,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     public async Task NoProtector_FailsPageTokenUnreadable_AndNeverReadsTheStore()
     {
         MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
-        MessengerOutboundSender sender = new(_jobs, _accounts, graph, _options, _time, NullLogger.Instance);
+        MessengerOutboundSender sender = new(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, TestData.MediaGate);
         _accounts.ClearReceivedCalls();
         OutboundJobRecord job = this.Queue(1);
 
@@ -158,7 +158,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord first = TestData.Job(_organization, _account);
         OutboundJobRecord second = TestData.Job(_organization, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(first));
         _handler.EnqueueError(HttpStatusCode.BadRequest, 190);
 
@@ -173,7 +173,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     public async Task TokenReplacedTwiceInOneBatch_ReadsOnce_AndLeavesTheRestForALaterPass()
     {
         OutboundJobRecord[] jobs = [TestData.Job(_organization, _account), TestData.Job(_organization, _account), TestData.Job(_organization, _account)];
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(jobs);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(jobs);
         foreach (OutboundJobRecord job in jobs)
         {
             _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job));
@@ -390,7 +390,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord first = TestData.Job(_organization, _account);
         OutboundJobRecord second = TestData.Job(_organization, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
         using CancellationTokenSource cts = new();
         _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns<OutboundDispatch?>(_ =>
         {
@@ -411,7 +411,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord first = TestData.Job(_organization, _account);
         OutboundJobRecord second = TestData.Job(_organization, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
 
         await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -427,7 +427,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     [Fact]
     public async Task FailPending_WithNoClaimedJobs_MakesNoFailCall()
     {
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -440,7 +440,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord first = TestData.Job(_organization, _account);
         OutboundJobRecord second = TestData.Job(_organization, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(first, "one"));
         _ = _jobs.GetOutboundDispatchAsync(_organization, second.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(second, "two"));
         _handler.EnqueueSuccess("m_1");
@@ -459,7 +459,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     {
         OutboundJobRecord first = TestData.Job(_organization, _account);
         OutboundJobRecord second = TestData.Job(_organization, _account);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns<OutboundDispatch?>(_ => throw new InvalidOperationException("boom"));
         _ = _jobs.GetOutboundDispatchAsync(_organization, second.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(second));
         _handler.EnqueueSuccess("m_2");
@@ -478,7 +478,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         Guid? attachment = null)
     {
         OutboundJobRecord job = TestData.Job(_organization, _account, attempts, kind);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, body, psid, attachment));
         return job;
     }

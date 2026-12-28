@@ -13,6 +13,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Zalo.Net.Contracts;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Runtime;
 

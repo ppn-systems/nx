@@ -40,7 +40,7 @@ public sealed class MessengerThrottleTests : IDisposable
     {
         _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", _logger);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, TestData.Options(), _time, _logger, _protector);
+        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, TestData.Options(), _time, _logger, TestData.MediaGate, _protector);
         TestData.SeedToken(_accounts, _protector, _organization, _account);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         this.ArrangeQueue();
@@ -281,7 +281,7 @@ public sealed class MessengerThrottleTests : IDisposable
     // Claim, settle, defer and release as the store does them, for jobs of separate conversations.
     private void ArrangeQueue()
     {
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             List<OutboundJobRecord> claimed = [];
             foreach (Queued queued in _queue.Where(q => q.State == State.Pending && q.DueAt <= _time.GetUtcNow())

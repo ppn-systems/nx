@@ -9,6 +9,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Commands;
 

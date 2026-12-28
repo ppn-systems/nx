@@ -10,6 +10,22 @@ using Nx.Domain.Omnichannel;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
+/// <summary>Which claimed jobs of an account count as abandoned, and what becomes of them.</summary>
+/// <param name="ClaimLease">Age at which a claim whose send never started is stale.</param>
+/// <param name="SendLease">Age at which a started send is stale.</param>
+/// <param name="MaxAttempts">Attempts a job may use before a stale claim fails it instead of requeueing it.</param>
+public sealed record OutboundTakeBack(TimeSpan ClaimLease, TimeSpan SendLease, int MaxAttempts)
+{
+    /// <summary>
+    /// Set for an account that is not active: every stale claim is failed and none is requeued, a job whose send never started
+    /// with this reason.
+    /// </summary>
+    public string? InactiveReason { get; init; }
+
+    /// <summary>Told how many jobs were taken back, after the transaction committed.</summary>
+    public Action<OutboundReclaimResult>? TakenBack { get; init; }
+}
+
 /// <summary>
 /// Persistence port for the outbound delivery job queue of the connectors.
 /// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
@@ -17,13 +33,23 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 public interface IOutboundJobStore
 {
     /// <summary>
-    /// Claims due outbound jobs of one channel account and returns them in the order to send them. The send jobs of one
-    /// conversation come in the order their messages were written; on an active account a job waits while an earlier one of its
-    /// conversation is claimed, waits for a retry, or is a text part behind its unsent attachment. Reactions neither wait nor hold.
+    /// Takes back the stale claimed jobs of one channel account and then claims its due jobs, in one transaction and one round
+    /// trip when nothing has to be settled, and returns the claimed jobs in the order to send them.
+    /// <para>
+    /// Taking back: never-started claims and idempotent reaction jobs are requeued up to <see cref="OutboundTakeBack.MaxAttempts"/>;
+    /// a user-visible send that had started is failed as <c>send_outcome_unknown</c> (at-most-once across a crash) and the
+    /// messages of failed send jobs are marked failed. With <see cref="OutboundTakeBack.InactiveReason"/> nothing is requeued.
+    /// </para>
+    /// <para>
+    /// Claiming: the send jobs of one conversation come in the order their messages were written; on an active account a job
+    /// waits while an earlier one of its conversation is claimed, waits for a retry, or is a text part behind its unsent
+    /// attachment. Reactions neither wait nor hold. A <paramref name="limit"/> of 0 claims nothing.
+    /// </para>
     /// </summary>
     Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
+        OutboundTakeBack takeBack,
         int limit,
         CancellationToken ct = default);
 
@@ -69,30 +95,4 @@ public interface IOutboundJobStore
 
     /// <summary>Returns claimed jobs whose send never started to pending and refunds the attempt. Started jobs are untouched.</summary>
     Task ReleaseUnstartedOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default);
-
-    /// <summary>
-    /// Recovers stale sending jobs of one account. Never-started claims and idempotent reaction jobs are requeued up to
-    /// <paramref name="maxAttempts"/>; a user-visible send that had started is failed as <c>send_outcome_unknown</c>
-    /// (at-most-once across a crash) and its message is marked failed.
-    /// </summary>
-    Task<OutboundReclaimResult> ReclaimStaleOutboundJobsAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        TimeSpan claimLease,
-        TimeSpan sendLease,
-        int maxAttempts,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// For an account that is not active: fails every stale claimed job and requeues none. A job whose send had started is
-    /// failed as <c>send_outcome_unknown</c>, any other with <paramref name="errorMessage"/>; the messages of failed send jobs
-    /// are marked failed. Returns the number of jobs failed.
-    /// </summary>
-    Task<int> FailStaleOutboundJobsAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        TimeSpan claimLease,
-        TimeSpan sendLease,
-        string errorMessage,
-        CancellationToken ct = default);
 }

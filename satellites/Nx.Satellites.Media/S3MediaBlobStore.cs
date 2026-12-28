@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Nx.Satellites.Http;
 
 namespace Nx.Satellites.Media;
 
@@ -123,30 +124,9 @@ public sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
             using GetObjectResponse response = await _client
                 .GetObjectAsync(new GetObjectRequest { BucketName = _bucket, Key = key }, ct)
                 .ConfigureAwait(false);
-            if (response.ContentLength > maxBytes)
-            {
-                throw new MediaStorageException("Media object is too large.");
-            }
-
-            using MemoryStream buffer = new();
-            byte[] chunk = new byte[16 * 1024];
-            while (true)
-            {
-                int read = await response.ResponseStream.ReadAsync(chunk, ct).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    break;
-                }
-
-                if (buffer.Length + read > maxBytes)
-                {
-                    throw new MediaStorageException("Media object is too large.");
-                }
-
-                await buffer.WriteAsync(chunk.AsMemory(0, read), ct).ConfigureAwait(false);
-            }
-
-            return buffer.ToArray();
+            long? declared = response.ContentLength > 0 ? response.ContentLength : null;
+            return await BoundedBody.ReadAsync(response.ResponseStream, declared, maxBytes, ct).ConfigureAwait(false)
+                ?? throw new MediaStorageException("Media object is too large.");
         }
         catch (AmazonServiceException ex)
         {
@@ -154,6 +134,12 @@ public sealed class S3MediaBlobStore : IMediaBlobStore, IDisposable
         }
         catch (AmazonClientException ex)
         {
+            throw new MediaStorageException("Media download failed.", ex);
+        }
+        catch (Exception ex) when (ex is (HttpRequestException or IOException or TimeoutException) and not MediaStorageException)
+        {
+            // As for an upload: a refused or dropped connection comes through as it is.
+            ct.ThrowIfCancellationRequested();
             throw new MediaStorageException("Media download failed.", ex);
         }
     }

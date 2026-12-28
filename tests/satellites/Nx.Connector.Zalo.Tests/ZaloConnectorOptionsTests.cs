@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Nx.Connector.Zalo.Configuration;
 using Nx.Connector.Zalo.Media;
 using Xunit;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -106,7 +107,7 @@ public sealed class ZaloConnectorOptionsTests
     [InlineData("abc")]
     public void CallTimeout_ZeroOrNonNumeric_ThrowsNamingTheVariable(string value)
     {
-        ZaloConfigurationException ex = Assert.Throws<ZaloConfigurationException>(() => ZaloConnectorOptions.Load(Env(value)));
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => ZaloConnectorOptions.Load(Env(value)));
 
         Assert.Contains(Variable, ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(value, ex.Message.Replace(Variable, string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
@@ -115,7 +116,7 @@ public sealed class ZaloConnectorOptionsTests
     [Fact]
     public void CallTimeout_Above40Seconds_ThrowsNamingTheVariable()
     {
-        ZaloConfigurationException ex = Assert.Throws<ZaloConfigurationException>(() => ZaloConnectorOptions.Load(Env("41")));
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => ZaloConnectorOptions.Load(Env("41")));
 
         Assert.Contains(Variable, ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("41", ex.Message, StringComparison.Ordinal);
@@ -142,7 +143,7 @@ public sealed class ZaloConnectorOptionsTests
     [InlineData("abc")]
     public void SweepInterval_OutsideTheRange_ThrowsNamingTheVariableAndBothLimits(string value)
     {
-        ZaloConfigurationException ex = Assert.Throws<ZaloConfigurationException>(() => ZaloConnectorOptions.Load(SweepEnv(value)));
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => ZaloConnectorOptions.Load(SweepEnv(value)));
 
         Assert.Equal("Environment variable NX_ZALO_SWEEP_SECONDS must be an integer between 1 and 120.", ex.Message);
     }
@@ -160,7 +161,7 @@ public sealed class ZaloConnectorOptionsTests
     [Fact]
     public void MediaOptions_MaxBytesAbove50MiB_Throws()
     {
-        ZaloConfigurationException ex = Assert.Throws<ZaloConfigurationException>(() => Media("52428801"));
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => Media("52428801"));
 
         Assert.Equal("NX_ZALO_MEDIA_MAX_BYTES must be at most 52428800.", ex.Message);
         Assert.Equal(52428800, Media("52428800").MaxBytes);

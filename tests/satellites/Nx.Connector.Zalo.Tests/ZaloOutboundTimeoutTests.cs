@@ -112,7 +112,7 @@ public sealed class ZaloOutboundTimeoutTests
                 break;
             default:
                 OutboundJobRecord action = job with { Kind = OutboundJobKind.React };
-                _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([action]);
+                _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([action]);
                 _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
                     .Returns(new ActionDispatch(job.Id, job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
                 _ = _api.AddReactionAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ZaloReactionType>(), Arg.Any<CancellationToken>())
@@ -136,7 +136,7 @@ public sealed class ZaloOutboundTimeoutTests
         ZaloOutboundSender sender = this.NewSender(NullLogger.Instance);
         OutboundJobRecord first = this.QueueTextJob(attempts: 1);
         OutboundJobRecord second = first with { Id = Guid.CreateVersion7() };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, second.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(second.Id, _account, second.ConversationId, second.MessageId, "thread-10", "hai", null));
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -184,7 +184,7 @@ public sealed class ZaloOutboundTimeoutTests
         ZaloOutboundSender sender = this.NewSender(NullLogger.Instance);
         OutboundJobRecord ok = this.QueueTextJob(attempts: 1);
         OutboundJobRecord bad = ok with { Id = Guid.CreateVersion7() };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([ok, bad]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([ok, bad]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, bad.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(bad.Id, _account, bad.ConversationId, bad.MessageId, "thread-10", "hai", null));
         CancellationToken providerToken = default;
@@ -246,7 +246,7 @@ public sealed class ZaloOutboundTimeoutTests
             State = OutboundJobState.Sending,
             Attempts = attempts,
         };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", null));
         return job;

@@ -3,8 +3,6 @@
 
 using System;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Internal;
@@ -21,6 +19,8 @@ using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Security;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
+using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.Connector.Zalo;
 
@@ -40,7 +40,7 @@ public static class Program
         {
             options = ZaloConnectorOptions.Load(static name => Environment.GetEnvironmentVariable(name));
         }
-        catch (ZaloConfigurationException ex)
+        catch (ConnectorConfigurationException ex)
         {
             await Console.Error.WriteLineAsync(ex.Message).ConfigureAwait(false);
             return 1;
@@ -49,32 +49,17 @@ public static class Program
         using ILoggerFactory loggerFactory = LoggerFactory.Create(static builder => builder.AddSimpleConsole());
         ILogger logger = loggerFactory.CreateLogger("Nx.Connector.Zalo");
 
-        using CancellationTokenSource shutdown = new();
-        using PosixSignalRegistration term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
-        {
-            context.Cancel = true;
-            shutdown.Cancel();
-        });
-        Console.CancelKeyPress += (_, e) =>
-        {
-            e.Cancel = true;
-            shutdown.Cancel();
-        };
+        using StopSignals shutdown = new();
 
         NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.ConnectionString);
         await using (dataSource.ConfigureAwait(false))
         {
             PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
                 await PostgresRuntimeRoleGuard.InspectAsync(dataSource, shutdown.Token).ConfigureAwait(false);
-            if (roleStatus.IsPrivileged)
+            if (!PrivilegedRoleGate.Admits(
+                    logger, PostgresRuntimeRoleGuard.IsDevelopment(options.Environment), roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity))
             {
-                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.Environment))
-                {
-                    logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
-                    return 78;
-                }
-
-                logger.PrivilegedRoleAllowedInDevelopment(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+                return PrivilegedRoleGate.RefusedExitCode;
             }
 
             PostgresChannelRegistryStore channelRegistry = new(dataSource);

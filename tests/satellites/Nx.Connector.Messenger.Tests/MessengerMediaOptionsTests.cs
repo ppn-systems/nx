@@ -3,9 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Connector.Messenger.Configuration;
 using Nx.Connector.Messenger.Media;
 using Xunit;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Tests;
 
@@ -55,7 +55,7 @@ public sealed class MessengerMediaOptionsTests
     [InlineData("NX_MESSENGER_MEDIA_HOST_SUFFIXES", " , ; ")]
     public void Load_OutOfRangeValues_ThrowNamingOnlyTheVariable(string name, string value)
     {
-        MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load((name, value)));
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => Load((name, value)));
 
         Assert.Contains(name, ex.Message, StringComparison.Ordinal);
     }

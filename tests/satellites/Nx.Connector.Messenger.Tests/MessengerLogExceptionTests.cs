@@ -16,11 +16,11 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Inbound;
-using Nx.Connector.Messenger.Internal;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Connector.Messenger.Runtime;
 using Nx.Contracts.Omnichannel;
 using Xunit;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Tests;
 
@@ -42,7 +42,7 @@ public sealed class MessengerLogExceptionTests
         IChannelAccountStore accounts = Substitute.For<IChannelAccountStore>();
         FakeTimeProvider time = new();
         RecordingLogger logger = new();
-        MessengerOutboundSender sender = new(Substitute.For<IOutboundJobStore>(), accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance);
+        MessengerOutboundSender sender = new(Substitute.For<IOutboundJobStore>(), accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
         MessengerConnectorSupervisor supervisor = new(
             registry,
             accounts,
