@@ -15,77 +15,89 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
-using Nx.Install;
-using Nx.UI.Core.Branding;
+using Nx.Install.Abstractions;
+using Nx.Install.Application;
+using Nx.Install.Domain;
+using Nx.Install.Infrastructure.Releases;
+using Nx.Install.Infrastructure.Storage;
+using Nx.Install.Infrastructure.Windows;
+using Nx.Install.Presentation;
 using Nx.UI.Core.Updates;
 using Xunit;
 
 namespace Nx.UI.Tests.Updates;
 
-public sealed class SetupEngineTests
+public sealed class InstallUseCaseTests
 {
     [Fact]
-    public void SetupCommandOptions_ParsesInstallApplyStagedAndUninstallFlags()
+    public void InstallCommandAndLayoutPolicy_EnforceScopeAndSafetyInvariants()
     {
-        SetupCommandOptions install = SetupCommandOptions.Parse(
-            ["--install", "--silent", "--no-launch", "--install-dir", "C:\\Apps\\STO"],
-            "C:\\Default");
-        Assert.Equal(SetupMode.Install, install.Mode);
+        InstallCommand install = InstallCommand.Parse(
+            ["--install", "--silent", "--no-launch", "--install-dir", @"C:\Apps\STO"],
+            @"C:\Default");
+        Assert.Equal(InstallOperation.Install, install.Operation);
         Assert.True(install.Silent);
         Assert.False(install.LaunchAfter);
-        Assert.Equal("C:\\Apps\\STO", install.InstallDir);
+        Assert.Equal(@"C:\Apps\STO", install.InstallDir);
         Assert.False(install.Confirmed);
 
-        SetupCommandOptions staged = SetupCommandOptions.Parse(
-            ["--apply-staged", "--staged-zip", "C:\\tmp\\u.zip", "--wait-pid", "4321", "--version", "2.0.0"],
-            "C:\\Default");
-        Assert.Equal(SetupMode.ApplyStaged, staged.Mode);
-        Assert.Equal("C:\\tmp\\u.zip", staged.StagedZipPath);
+        InstallCommand staged = InstallCommand.Parse(
+            ["--apply-staged", "--staged-zip", @"C:\tmp\u.zip", "--wait-pid", "4321", "--version", "2.0.0"],
+            @"C:\Default");
+        Assert.Equal(InstallOperation.ApplyStaged, staged.Operation);
+        Assert.Equal(@"C:\tmp\u.zip", staged.StagedZipPath);
         Assert.Equal(4321, staged.WaitPid);
         Assert.Equal("2.0.0", staged.TargetVersion);
 
-        SetupCommandOptions uninstall = SetupCommandOptions.Parse(
+        InstallCommand uninstall = InstallCommand.Parse(
             ["--uninstall", "--confirmed", "--machine-scope", "1"],
-            "C:\\Default");
-        Assert.Equal(SetupMode.Uninstall, uninstall.Mode);
+            @"C:\Default");
+        Assert.Equal(InstallOperation.Uninstall, uninstall.Operation);
         Assert.False(uninstall.LaunchAfter);
         Assert.True(uninstall.Confirmed);
         Assert.True(uninstall.MachineScope);
 
-        string machineDir = InstallLayout.GetMachineInstallDirectory("Nx");
+        string machineDir = InstallLayoutPolicy.GetMachineInstallDirectory("Nx");
         Assert.EndsWith("Nx", machineDir, StringComparison.Ordinal);
-        Assert.True(InstallLayout.IsUnderProgramFiles(machineDir));
-        Assert.True(InstallLayout.IsUnderProgramFiles(@"C:\Program Files\STO"));
-        Assert.False(InstallLayout.IsUnderProgramFiles(InstallLayout.GetDefaultInstallDirectory("Nx")));
+        Assert.True(InstallLayoutPolicy.IsUnderProgramFiles(machineDir));
+        Assert.True(InstallLayoutPolicy.IsUnderProgramFiles(@"C:\Program Files\STO"));
+        Assert.False(InstallLayoutPolicy.IsUnderProgramFiles(InstallLayoutPolicy.GetDefaultInstallDirectory("Nx")));
+
         if (OperatingSystem.IsWindows())
         {
             Assert.NotEqual(
-                InstallLayout.GetStartMenuShortcutPath("Nx", allUsers: false),
-                InstallLayout.GetStartMenuShortcutPath("Nx", allUsers: true));
+                InstallLayoutPolicy.GetStartMenuShortcutPath("Nx", allUsers: false),
+                InstallLayoutPolicy.GetStartMenuShortcutPath("Nx", allUsers: true));
         }
+
+        string userDataRoot = Path.Combine(Path.GetTempPath(), "nx-userdata-" + Guid.NewGuid().ToString("N"));
+        _ = Assert.Throws<InvalidOperationException>(() =>
+            InstallLayoutPolicy.EnsureSafeUninstallTarget(userDataRoot, userDataRoot));
+
+        InstallLayoutPolicy.EnsureSafeUninstallTarget(
+            Path.Combine(Path.GetTempPath(), "nx-programs-" + Guid.NewGuid().ToString("N")),
+            userDataRoot);
     }
 
     [Fact]
-    public void InstallLayoutColorParserAndSetupStrings_ProduceDeterministicValues()
+    public void PresentationParsersAndStrings_ProduceDeterministicValues()
     {
-        string defaultDir = InstallLayout.GetDefaultInstallDirectory("STO");
+        string defaultDir = InstallLayoutPolicy.GetDefaultInstallDirectory("STO");
         Assert.EndsWith(Path.Combine("Programs", "STO"), defaultDir, StringComparison.Ordinal);
-        Assert.Equal("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PPNSystems.sto", InstallLayout.GetUninstallRegistryKeyPath("sto"));
-        Assert.Equal("Local\\PPNSystems.Install.sto", InstallLayout.GetInstallerMutexName("sto"));
-        Assert.EndsWith(".extract", InstallLayout.GetExtractDirectory(defaultDir), StringComparison.Ordinal);
-        Assert.EndsWith("STO.Chat.cmd", InstallLayout.GetWindowsStartupFilePath("STO.Chat.cmd"), StringComparison.Ordinal);
+        Assert.Equal(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PPNSystems.sto", InstallLayoutPolicy.GetUninstallRegistryKeyPath("sto"));
+        Assert.Equal(@"Local\PPNSystems.Install.sto", InstallLayoutPolicy.GetInstallerMutexName("sto"));
+        Assert.EndsWith(".extract", InstallLayoutPolicy.GetExtractDirectory(defaultDir), StringComparison.Ordinal);
+        Assert.EndsWith("STO.Chat.cmd", InstallLayoutPolicy.GetWindowsStartupFilePath("STO.Chat.cmd"), StringComparison.Ordinal);
 
-        uint parsed = Win32ColorParser.ParseColorRef("#255d52", fallbackColorRef: 0);
-        Assert.Equal(0x00525D25u, parsed);
+        Assert.Equal(0x00525D25u, Win32ColorParser.ParseColorRef("#255d52", fallbackColorRef: 0));
+        Assert.True(InstallStrings.IsVietnameseLanguage(0x042A));
+        Assert.False(InstallStrings.IsVietnameseLanguage(0x0409));
 
-        Assert.True(SetupStrings.IsVietnameseLanguage(0x042A));
-        Assert.False(SetupStrings.IsVietnameseLanguage(0x0409));
-
-        string formattedNotFound = SetupStrings.FormatError(new HttpRequestException("raw", inner: null, HttpStatusCode.NotFound), "Nx");
+        string formattedNotFound = InstallStrings.FormatError(new HttpRequestException("raw", inner: null, HttpStatusCode.NotFound), "Nx");
         Assert.DoesNotContain("net_http_message_", formattedNotFound, StringComparison.Ordinal);
         Assert.Contains("404", formattedNotFound, StringComparison.Ordinal);
 
-        string formattedMissingBrand = SetupStrings.FormatError(new BrandPackageNotFoundException("missing"), "STO");
+        string formattedMissingBrand = InstallStrings.FormatError(new BrandPackageNotFoundException("missing"), "STO");
         Assert.Contains("STO", formattedMissingBrand, StringComparison.Ordinal);
     }
 
@@ -141,122 +153,6 @@ public sealed class SetupEngineTests
     }
 
     [Fact]
-    public async Task ListAvailableReleasesAsync_CombinesStableAndPrereleaseOptionsAndInstallsSelectedVersion()
-    {
-        string root = Path.Combine(Path.GetTempPath(), "nx-multiversion-" + Guid.NewGuid().ToString("N"));
-        string customInstallDir = Path.Combine(root, "CustomDir");
-        _ = Directory.CreateDirectory(root);
-
-        try
-        {
-            byte[] zip006 = CreateZipBytes("marker.txt", "version-0.0.6");
-            string sha006 = Convert.ToHexStringLower(SHA256.HashData(zip006));
-            string url006 = "https://github.com/ppn-systems/nx/releases/download/v0.0.6/Nx-0.0.6-windows-x64.zip";
-
-            byte[] zip007 = CreateZipBytes("marker.txt", "version-0.0.7");
-            string sha007 = Convert.ToHexStringLower(SHA256.HashData(zip007));
-            string url007 = "https://github.com/ppn-systems/nx/releases/download/v0.0.7/Nx-0.0.7-windows-x64.zip";
-
-            string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
-            Assert.True(GitHubReleaseFallback.TryBuildReleasesApiUrl(ClientBrand.ReleaseBaseUrl, out string apiUrl));
-
-            string suffix = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "windows-arm64.zip" : "windows-x64.zip";
-            string apiJson = JsonSerializer.Serialize(new[]
-            {
-                new GitHubReleaseItem
-                {
-                    TagName = "v0.0.7",
-                    Draft = false,
-                    Prerelease = true,
-                    HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.7",
-                    Assets =
-                    [
-                        new GitHubReleaseAsset
-                        {
-                            Name = $"{ClientBrand.AssemblyName}-0.0.7-{suffix}",
-                            BrowserDownloadUrl = url007,
-                            Size = zip007.Length,
-                            Digest = $"sha256:{sha007}",
-                        },
-                    ],
-                },
-                new GitHubReleaseItem
-                {
-                    TagName = "v0.0.6",
-                    Draft = false,
-                    Prerelease = true,
-                    HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.6",
-                    Assets =
-                    [
-                        new GitHubReleaseAsset
-                        {
-                            Name = $"{ClientBrand.AssemblyName}-0.0.6-{suffix}",
-                            BrowserDownloadUrl = url006,
-                            Size = zip006.Length,
-                            Digest = $"sha256:{sha006}",
-                        },
-                    ],
-                },
-            });
-
-            using MultiVersionHandler handler = new(manifestUrl, apiUrl, apiJson, url006, zip006, url007, zip007);
-            using HttpClient httpClient = new(handler);
-            SetupInstallerEngine engine = new(httpClient, registerOsIntegration: false);
-
-            IReadOnlyList<AvailableReleaseOption> options = await engine
-                .ListAvailableReleasesAsync(CancellationToken.None)
-                .ConfigureAwait(true);
-
-            Assert.Equal(2, options.Count);
-            Assert.Equal("0.0.7", options[0].Version);
-            Assert.Equal("0.0.6", options[1].Version);
-
-            SetupInstallPlan plan = new(
-                customInstallDir,
-                options[1],
-                CreateDesktopShortcut: false,
-                CreateStartMenuShortcut: false,
-                RegisterWindowsStartup: false);
-            string installed = await engine.ExecuteInstallPlanAsync(plan, launchAfter: false, progress: null, CancellationToken.None).ConfigureAwait(true);
-
-            Assert.Equal("0.0.6", installed);
-            Assert.Equal("version-0.0.6", await File.ReadAllTextAsync(Path.Combine(customInstallDir, "marker.txt")).ConfigureAwait(true));
-        }
-        finally
-        {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
-        }
-    }
-
-    [Fact]
-    public void ExtractArchiveSafely_RejectsZipSlipTraversal()
-    {
-        string root = Path.Combine(Path.GetTempPath(), "nx-zipslip-" + Guid.NewGuid().ToString("N"));
-        string zipPath = Path.Combine(root, "evil.zip");
-        string extractDir = Path.Combine(root, "out");
-        _ = Directory.CreateDirectory(root);
-
-        try
-        {
-            byte[] evilBytes = CreateZipBytes("../escaped.txt", "pwn");
-            File.WriteAllBytes(zipPath, evilBytes);
-
-            _ = Assert.Throws<InvalidDataException>(() => SetupInstallerEngine.ExtractArchiveSafely(zipPath, extractDir));
-            Assert.False(File.Exists(Path.Combine(root, "escaped.txt")));
-        }
-        finally
-        {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
-        }
-    }
-
-    [Fact]
     public void WixMsiPackageDefinition_ConfiguresPerMachineWixUiLicenseAndAppUserModelId()
     {
         string repoRoot = FindRepoRoot();
@@ -273,69 +169,95 @@ public sealed class SetupEngineTests
         Assert.NotNull(package.Element(ns + "MajorUpgrade"));
         Assert.Contains(doc.Descendants(ns + "StandardDirectory"), d => d.Attribute("Id")?.Value == "ProgramFiles6432Folder");
         Assert.Contains(doc.Descendants(ns + "Directory"), d => d.Attribute("Id")?.Value == "INSTALLFOLDER");
-        Assert.Contains(
-            doc.Descendants(ns + "WixVariable"),
-            v => v.Attribute("Id")?.Value == "WixUILicenseRtf");
+        Assert.Contains(doc.Descendants(ns + "WixVariable"), v => v.Attribute("Id")?.Value == "WixUILicenseRtf");
         Assert.Contains(
             doc.Descendants(uiNs + "WixUI"),
             u => u.Attribute("Id")?.Value == "WixUI_InstallDir" && u.Attribute("InstallDirectory")?.Value == "INSTALLFOLDER");
-        Assert.Contains(
-            doc.Descendants(ns + "CustomAction"),
-            c => c.Attribute("Id")?.Value == "LaunchInstalledApp");
-        Assert.Contains(
-            doc.Descendants(ns + "ShortcutProperty"),
-            p => p.Attribute("Key")?.Value == "System.AppUserModel.ID");
+        Assert.Contains(doc.Descendants(ns + "CustomAction"), c => c.Attribute("Id")?.Value == "LaunchInstalledApp");
+        Assert.Contains(doc.Descendants(ns + "ShortcutProperty"), p => p.Attribute("Key")?.Value == "System.AppUserModel.ID");
     }
 
     [Fact]
-    public async Task InstallFromManifestAsync_FallsBackToGitHubReleasesApiWhenChannelStableReturns404()
+    public async Task FallbackReleaseCatalog_CombinesManifest404FallbackAndDeduplicatesVersions()
     {
-        string root = Path.Combine(Path.GetTempPath(), "nx-fallback-" + Guid.NewGuid().ToString("N"));
-        string installDir = Path.Combine(root, "Programs");
+        BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand() with { ReleasePublicKeySpkiBase64 = string.Empty };
+        byte[] zip006 = CreateZipBytes("marker.txt", "version-0.0.6");
+        string sha006 = Convert.ToHexStringLower(SHA256.HashData(zip006));
+        string url006 = "https://github.com/ppn-systems/nx/releases/download/v0.0.6/Nx-0.0.6-windows-x64.zip";
+
+        byte[] zip007 = CreateZipBytes("marker.txt", "version-0.0.7");
+        string sha007 = Convert.ToHexStringLower(SHA256.HashData(zip007));
+        string url007 = "https://github.com/ppn-systems/nx/releases/download/v0.0.7/Nx-0.0.7-windows-x64.zip";
+
+        string manifestUrl = $"{brand.ReleaseBaseUrl.TrimEnd('/')}/{brand.Slug}-latest.json";
+        Assert.True(GitHubReleasesApiCatalog.TryBuildReleasesApiUrl(brand.ReleaseBaseUrl, out string apiUrl));
+
+        string suffix = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "windows-arm64.zip" : "windows-x64.zip";
+        string apiJson = JsonSerializer.Serialize(new[]
+        {
+            new GitHubReleaseItem
+            {
+                TagName = "v0.0.7",
+                Draft = false,
+                Prerelease = true,
+                HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.7",
+                Assets =
+                [
+                    new GitHubReleaseAsset
+                    {
+                        Name = $"{brand.AssemblyName}-0.0.7-{suffix}",
+                        BrowserDownloadUrl = url007,
+                        Size = zip007.Length,
+                        Digest = $"sha256:{sha007}",
+                    },
+                ],
+            },
+            new GitHubReleaseItem
+            {
+                TagName = "v0.0.6",
+                Draft = false,
+                Prerelease = true,
+                HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.6",
+                Assets =
+                [
+                    new GitHubReleaseAsset
+                    {
+                        Name = $"{brand.AssemblyName}-0.0.6-{suffix}",
+                        BrowserDownloadUrl = url006,
+                        Size = zip006.Length,
+                        Digest = $"sha256:{sha006}",
+                    },
+                ],
+            },
+        });
+
+        using MultiVersionHandler handler = new(manifestUrl, apiUrl, apiJson, url006, zip006, url007, zip007);
+        using HttpClient httpClient = new(handler);
+        FallbackReleaseCatalog catalog = new(new ManifestReleaseCatalog(httpClient), new GitHubReleasesApiCatalog(httpClient));
+
+        IReadOnlyList<ReleasePackage> options = await catalog.ListAvailableAsync(brand, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(2, options.Count);
+        Assert.Equal("0.0.7", options[0].Version);
+        Assert.Equal("0.0.6", options[1].Version);
+    }
+
+    [Fact]
+    public void ZipArchiveExtractor_RejectsZipSlipTraversal()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-zipslip-" + Guid.NewGuid().ToString("N"));
+        string zipPath = Path.Combine(root, "evil.zip");
+        string extractDir = Path.Combine(root, "out");
         _ = Directory.CreateDirectory(root);
 
         try
         {
-            byte[] zipBytes = CreateZipBytes("marker.txt", "from-v0.0.7");
-            string zipSha = Convert.ToHexStringLower(SHA256.HashData(zipBytes));
-            string zipUrl = "https://github.com/ppn-systems/nx/releases/download/v0.0.7/Nx-0.0.7-windows-x64.zip";
-            string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
+            byte[] evilBytes = CreateZipBytes("../escaped.txt", "pwn");
+            File.WriteAllBytes(zipPath, evilBytes);
 
-            Assert.True(GitHubReleaseFallback.TryBuildReleasesApiUrl(ClientBrand.ReleaseBaseUrl, out string apiUrl));
-            string archAssetName = RuntimeInformation.OSArchitecture == Architecture.Arm64
-                ? $"{ClientBrand.AssemblyName}-0.0.7-windows-arm64.zip"
-                : $"{ClientBrand.AssemblyName}-0.0.7-windows-x64.zip";
-
-            string apiJson = JsonSerializer.Serialize(new[]
-            {
-                new GitHubReleaseItem
-                {
-                    TagName = "v0.0.7",
-                    Draft = false,
-                    Prerelease = true,
-                    HtmlUrl = "https://github.com/ppn-systems/nx/releases/tag/v0.0.7",
-                    Assets =
-                    [
-                        new GitHubReleaseAsset
-                        {
-                            Name = archAssetName,
-                            BrowserDownloadUrl = zipUrl,
-                            Size = zipBytes.Length,
-                            Digest = $"sha256:{zipSha}",
-                        },
-                    ],
-                },
-            });
-
-            using FallbackReleaseHandler handler = new(manifestUrl, apiUrl, apiJson, zipUrl, zipBytes);
-            using HttpClient httpClient = new(handler);
-            SetupInstallerEngine engine = new(httpClient, registerOsIntegration: false);
-
-            SetupCommandOptions opts = new(SetupMode.Install, Silent: true, installDir, StagedZipPath: null, WaitPid: 0, TargetVersion: null, LaunchAfter: false);
-            string installedVersion = await engine.InstallFromManifestAsync(opts, progress: null, CancellationToken.None).ConfigureAwait(true);
-
-            Assert.Equal("0.0.7", installedVersion);
-            Assert.Equal("from-v0.0.7", await File.ReadAllTextAsync(Path.Combine(installDir, "marker.txt")).ConfigureAwait(true));
+            ZipArchiveExtractor extractor = new();
+            _ = Assert.Throws<InvalidDataException>(() => extractor.ExtractSafely(zipPath, extractDir));
+            Assert.False(File.Exists(Path.Combine(root, "escaped.txt")));
         }
         finally
         {
@@ -347,9 +269,9 @@ public sealed class SetupEngineTests
     }
 
     [Fact]
-    public async Task InstallApplyStagedAndUninstall_CleanOrphansResumeRangeAndPreserveUserData()
+    public async Task InstallApplyStagedAndUninstallUseCases_CleanOrphansResumeRangeAndPreserveUserData()
     {
-        string root = Path.Combine(Path.GetTempPath(), "nx-setup-tests-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "nx-usecases-" + Guid.NewGuid().ToString("N"));
         string installDir = Path.Combine(root, "Programs");
         string userDataDir = Path.Combine(root, "UserData");
         _ = Directory.CreateDirectory(userDataDir);
@@ -361,6 +283,7 @@ public sealed class SetupEngineTests
 
         try
         {
+            BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
             byte[] v1Zip = CreateZipBytes("marker.txt", new string('A', 2048));
             string v1Sha = Convert.ToHexStringLower(SHA256.HashData(v1Zip));
             string zipUrl = "https://releases.example.com/app-v1.zip";
@@ -368,7 +291,7 @@ public sealed class SetupEngineTests
             ReleaseChannelManifest manifest = new()
             {
                 SchemaVersion = 1,
-                Brand = ClientBrand.Slug,
+                Brand = brand.Slug,
                 Channel = "stable",
                 Version = "1.2.3",
                 Artifacts = new Dictionary<string, ReleaseArtifactEntry>(StringComparer.OrdinalIgnoreCase)
@@ -390,17 +313,35 @@ public sealed class SetupEngineTests
                 },
             };
 
-            string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
+            string manifestUrl = $"{brand.ReleaseBaseUrl.TrimEnd('/')}/{brand.Slug}-latest.json";
             string manifestJson = JsonSerializer.Serialize(manifest, ReleaseChannelManifestJsonContext.Default.ReleaseChannelManifest);
 
             using ResumingReleaseHandler handler = new(manifestUrl, manifestJson, zipUrl, v1Zip);
             using HttpClient httpClient = new(handler);
-            SetupInstallerEngine engine = new(httpClient, registerOsIntegration: false);
 
-            SetupCommandOptions installOpts = new(SetupMode.Install, Silent: true, installDir, StagedZipPath: null, WaitPid: 0, TargetVersion: null, LaunchAfter: false);
-            string installedVersion = await engine.InstallFromManifestAsync(installOpts, progress: null, CancellationToken.None).ConfigureAwait(true);
+            FakeProcessController processController = new();
+            FakeUninstallRegistry uninstallRegistry = new();
+            FileSystemDirectorySwapper swapper = new();
+            PackageDeploymentService deployment = new(
+                new ZipArchiveExtractor(),
+                swapper,
+                processController,
+                uninstallRegistry,
+                NoOpOsIntegration.Instance,
+                NoOpOsIntegration.Instance);
+
+            InstallFromChannelUseCase installUseCase = new(
+                new ManifestReleaseCatalog(httpClient),
+                new ResumableArtifactDownloader(httpClient),
+                processController,
+                swapper,
+                deployment);
+
+            InstallCommand installCmd = new(InstallOperation.Install, Silent: true, installDir, StagedZipPath: null, WaitPid: 0, TargetVersion: null, LaunchAfter: false);
+            string installedVersion = await installUseCase.ExecuteAsync(brand, installCmd, progress: null, CancellationToken.None).ConfigureAwait(true);
             Assert.Equal("1.2.3", installedVersion);
             Assert.True(handler.UsedRangeResume);
+            Assert.Equal(1, uninstallRegistry.RegisterCount);
             Assert.False(File.Exists(Path.Combine(installDir, "orphan-old.dll")));
             Assert.Equal(new string('A', 2048), await File.ReadAllTextAsync(Path.Combine(installDir, "marker.txt")).ConfigureAwait(true));
 
@@ -408,14 +349,68 @@ public sealed class SetupEngineTests
             string stagedZipPath = Path.Combine(root, "staged-v2.zip");
             await File.WriteAllBytesAsync(stagedZipPath, v2Zip).ConfigureAwait(true);
 
-            SetupCommandOptions updateOpts = new(SetupMode.ApplyStaged, Silent: true, installDir, stagedZipPath, WaitPid: 0, TargetVersion: "1.2.4", LaunchAfter: false);
-            await engine.ApplyStagedUpdateAsync(updateOpts, progress: null, CancellationToken.None).ConfigureAwait(true);
+            ApplyStagedUpdateUseCase updateUseCase = new(processController, uninstallRegistry, swapper, deployment);
+            InstallCommand updateCmd = new(InstallOperation.ApplyStaged, Silent: true, installDir, stagedZipPath, WaitPid: 0, TargetVersion: "1.2.4", LaunchAfter: false);
+            await updateUseCase.ExecuteAsync(brand, updateCmd, progress: null, CancellationToken.None).ConfigureAwait(true);
             Assert.Equal("v2", await File.ReadAllTextAsync(Path.Combine(installDir, "marker.txt")).ConfigureAwait(true));
 
-            SetupCommandOptions uninstallOpts = new(SetupMode.Uninstall, Silent: true, installDir, StagedZipPath: null, WaitPid: 0, TargetVersion: null, LaunchAfter: false);
-            await engine.UninstallAsync(uninstallOpts, progress: null, CancellationToken.None).ConfigureAwait(true);
+            UninstallUseCase uninstallUseCase = new(
+                processController,
+                uninstallRegistry,
+                NoOpOsIntegration.Instance,
+                NoOpOsIntegration.Instance);
+            InstallCommand uninstallCmd = new(InstallOperation.Uninstall, Silent: true, installDir, StagedZipPath: null, WaitPid: 0, TargetVersion: null, LaunchAfter: false);
+            await uninstallUseCase.ExecuteAsync(brand, uninstallCmd, progress: null, CancellationToken.None).ConfigureAwait(true);
             Assert.False(Directory.Exists(installDir));
+            Assert.Equal(1, uninstallRegistry.RemoveCount);
             Assert.True(File.Exists(userVaultFile));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ApplyStagedUpdateUseCase_RollsBackPreviousVersionWhenUpdatedBinaryCrashesImmediately()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-rollback-" + Guid.NewGuid().ToString("N"));
+        string installDir = Path.Combine(root, "Programs");
+        _ = Directory.CreateDirectory(installDir);
+
+        try
+        {
+            BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
+            await File.WriteAllTextAsync(Path.Combine(installDir, brand.ExecutableFileName), "v1-exe").ConfigureAwait(true);
+            await File.WriteAllTextAsync(Path.Combine(installDir, "marker.txt"), "v1-stable").ConfigureAwait(true);
+
+            byte[] v2Zip = CreateZipBytes(
+                (brand.ExecutableFileName, "v2-broken-exe"),
+                ("marker.txt", "v2-broken"));
+            string stagedZipPath = Path.Combine(root, "staged-broken.zip");
+            await File.WriteAllBytesAsync(stagedZipPath, v2Zip).ConfigureAwait(true);
+
+            FakeProcessController processController = new() { FailVerifiedLaunch = true };
+            FileSystemDirectorySwapper swapper = new();
+            PackageDeploymentService deployment = new(
+                new ZipArchiveExtractor(),
+                swapper,
+                processController,
+                NoOpOsIntegration.Instance,
+                NoOpOsIntegration.Instance,
+                NoOpOsIntegration.Instance);
+
+            ApplyStagedUpdateUseCase updateUseCase = new(processController, NoOpOsIntegration.Instance, swapper, deployment);
+            InstallCommand updateCmd = new(InstallOperation.ApplyStaged, Silent: true, installDir, stagedZipPath, WaitPid: 0, TargetVersion: "2.0.0", LaunchAfter: true);
+
+            _ = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                updateUseCase.ExecuteAsync(brand, updateCmd, progress: null, CancellationToken.None)).ConfigureAwait(true);
+
+            Assert.Equal("v1-stable", await File.ReadAllTextAsync(Path.Combine(installDir, "marker.txt")).ConfigureAwait(true));
+            Assert.Equal(1, processController.UnverifiedLaunchCount);
         }
         finally
         {
@@ -443,17 +438,74 @@ public sealed class SetupEngineTests
     }
 
     private static byte[] CreateZipBytes(string entryName, string content)
+        => CreateZipBytes((entryName, content));
+
+    private static byte[] CreateZipBytes(params (string EntryName, string Content)[] entries)
     {
         using MemoryStream ms = new();
         using (ZipArchive archive = new(ms, ZipArchiveMode.Create, leaveOpen: true))
         {
-            ZipArchiveEntry entry = archive.CreateEntry(entryName);
-            using Stream s = entry.Open();
-            byte[] bytes = Encoding.UTF8.GetBytes(content);
-            s.Write(bytes, 0, bytes.Length);
+            foreach ((string entryName, string content) in entries)
+            {
+                ZipArchiveEntry entry = archive.CreateEntry(entryName);
+                using Stream s = entry.Open();
+                byte[] bytes = Encoding.UTF8.GetBytes(content);
+                s.Write(bytes, 0, bytes.Length);
+            }
         }
 
         return ms.ToArray();
+    }
+
+    private sealed class FakeProcessController : IProcessController
+    {
+        public bool FailVerifiedLaunch { get; set; }
+        public int UnverifiedLaunchCount { get; private set; }
+
+        public Task WaitForExitAsync(int pid, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public void StopProcessesInDirectory(string installDir)
+        {
+        }
+
+        public Task LaunchAndVerifyAsync(string executablePath, bool verifyHealthyStartup, CancellationToken cancellationToken)
+        {
+            if (verifyHealthyStartup && this.FailVerifiedLaunch)
+            {
+                throw new InvalidOperationException("Simulated crash on startup.");
+            }
+
+            if (!verifyHealthyStartup)
+            {
+                this.UnverifiedLaunchCount++;
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeUninstallRegistry : IUninstallRegistry
+    {
+        public int RegisterCount { get; private set; }
+        public int RemoveCount { get; private set; }
+
+        public bool HasMachineEntry(string brandSlug) => false;
+
+        public bool HasAnyEntry(string brandSlug) => this.RegisterCount > 0;
+
+        public void Register(
+            string brandSlug,
+            string displayName,
+            string storageCompany,
+            string version,
+            string installDir,
+            string exePath,
+            string installerExePath,
+            string? defaultServerHost,
+            bool machineScope)
+            => this.RegisterCount++;
+
+        public void Remove(string brandSlug) => this.RemoveCount++;
     }
 
     private sealed class MultiVersionHandler(
@@ -495,37 +547,6 @@ public sealed class SetupEngineTests
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new ByteArrayContent(zip007),
-                });
-            }
-
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-        }
-    }
-
-    private sealed class FallbackReleaseHandler(string manifestUrl, string apiUrl, string apiJson, string zipUrl, byte[] zipBytes)
-        : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            string url = request.RequestUri?.ToString() ?? string.Empty;
-            if (string.Equals(url, manifestUrl, StringComparison.OrdinalIgnoreCase))
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-            }
-
-            if (string.Equals(url, apiUrl, StringComparison.OrdinalIgnoreCase))
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new StringContent(apiJson, Encoding.UTF8, "application/json"),
-                });
-            }
-
-            if (string.Equals(url, zipUrl, StringComparison.OrdinalIgnoreCase))
-            {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new ByteArrayContent(zipBytes),
                 });
             }
 

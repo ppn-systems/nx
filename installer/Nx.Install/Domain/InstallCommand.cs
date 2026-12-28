@@ -4,10 +4,10 @@
 using System;
 using System.Globalization;
 
-namespace Nx.Install;
+namespace Nx.Install.Domain;
 
-/// <summary>Execution mode for <c>Nx.Install</c>.</summary>
-public enum SetupMode
+/// <summary>Operation requested from the standalone installer binary.</summary>
+public enum InstallOperation
 {
     /// <summary>Download and install the latest release from the brand channel.</summary>
     Install = 0,
@@ -19,9 +19,9 @@ public enum SetupMode
     Uninstall = 2,
 }
 
-/// <summary>Parsed command-line options for the standalone installer.</summary>
-public sealed record SetupCommandOptions(
-    SetupMode Mode,
+/// <summary>Parsed command-line options for <c>Nx.Install</c>.</summary>
+public sealed record InstallCommand(
+    InstallOperation Operation,
     bool Silent,
     string InstallDir,
     string? StagedZipPath,
@@ -31,11 +31,11 @@ public sealed record SetupCommandOptions(
     bool Confirmed = false,
     bool MachineScope = false)
 {
-    /// <summary>Parses command-line arguments into <see cref="SetupCommandOptions"/>.</summary>
-    public static SetupCommandOptions Parse(string[] args, string defaultInstallDir)
+    /// <summary>Parses command-line arguments into an <see cref="InstallCommand"/> value object.</summary>
+    public static InstallCommand Parse(string[] args, string defaultInstallDir)
     {
         ArgumentNullException.ThrowIfNull(args);
-        SetupMode mode = SetupMode.Install;
+        InstallOperation operation = InstallOperation.Install;
         bool silent = false;
         string installDir = defaultInstallDir;
         string? stagedZipPath = null;
@@ -50,15 +50,15 @@ public sealed record SetupCommandOptions(
             string arg = args[i];
             if (string.Equals(arg, "--install", StringComparison.OrdinalIgnoreCase))
             {
-                mode = SetupMode.Install;
+                operation = InstallOperation.Install;
             }
             else if (string.Equals(arg, "--apply-staged", StringComparison.OrdinalIgnoreCase))
             {
-                mode = SetupMode.ApplyStaged;
+                operation = InstallOperation.ApplyStaged;
             }
             else if (string.Equals(arg, "--uninstall", StringComparison.OrdinalIgnoreCase))
             {
-                mode = SetupMode.Uninstall;
+                operation = InstallOperation.Uninstall;
                 launchAfter = false;
             }
             else if (string.Equals(arg, "--silent", StringComparison.OrdinalIgnoreCase)
@@ -98,11 +98,11 @@ public sealed record SetupCommandOptions(
             }
         }
 
-        if (InstallLayout.IsUnderProgramFiles(installDir))
+        if (InstallLayoutPolicy.IsUnderProgramFiles(installDir))
         {
             machineScope = true;
         }
 
-        return new SetupCommandOptions(mode, silent, installDir, stagedZipPath, waitPid, targetVersion, launchAfter, confirmed, machineScope);
+        return new InstallCommand(operation, silent, installDir, stagedZipPath, waitPid, targetVersion, launchAfter, confirmed, machineScope);
     }
 }

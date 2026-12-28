@@ -6,15 +6,17 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using Nx.Install.Domain;
 
-namespace Nx.Install;
+namespace Nx.Install.Infrastructure.Windows;
 
-/// <summary>Native AOT-safe Windows UAC elevation detection, directory permission probing, and relaunch helpers.</summary>
-internal static partial class WindowsElevation
+/// <summary>Native AOT-safe Windows UAC elevation detection, directory permission probing, relaunch, and reboot-delete helper.</summary>
+internal static partial class WindowsElevationService
 {
     private const uint TokenQuery = 0x0008;
     private const int TokenElevationClass = 20;
     private const int ErrorCancelled = 1223;
+    private const uint MoveFileDelayUntilReboot = 0x00000004;
 
     /// <summary>Returns <see langword="true"/> when the current process already holds an elevated Administrator token.</summary>
     internal static unsafe bool IsProcessElevated()
@@ -54,7 +56,7 @@ internal static partial class WindowsElevation
             return false;
         }
 
-        if (InstallLayout.IsUnderProgramFiles(installDir))
+        if (InstallLayoutPolicy.IsUnderProgramFiles(installDir))
         {
             return true;
         }
@@ -123,7 +125,7 @@ internal static partial class WindowsElevation
         }
     }
 
-    /// <summary>Launches a new elevated instance of the current setup executable via Windows UAC (<c>runas</c>).</summary>
+    /// <summary>Launches a new elevated instance of the current installer executable via Windows UAC (<c>runas</c>).</summary>
     internal static bool TryStartElevated(string arguments, out bool cancelledByUser)
     {
         cancelledByUser = false;
@@ -155,6 +157,17 @@ internal static partial class WindowsElevation
             cancelledByUser = true;
             return false;
         }
+    }
+
+    /// <summary>Schedules deletion of a locked file or directory on next Windows reboot.</summary>
+    internal static void ScheduleDeleteOnReboot(string filePath)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(filePath))
+        {
+            return;
+        }
+
+        _ = MoveFileExW(filePath, null, MoveFileDelayUntilReboot);
     }
 
     /// <summary>Quotes a command-line argument safely for Windows CreateProcess parsing.</summary>
@@ -196,4 +209,10 @@ internal static partial class WindowsElevation
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial int CloseHandle(nint handle);
+
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial int MoveFileExW(
+        string lpExistingFileName,
+        string? lpNewFileName,
+        uint dwFlags);
 }

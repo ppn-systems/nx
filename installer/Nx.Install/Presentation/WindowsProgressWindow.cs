@@ -8,13 +8,14 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Install.Domain;
 using Nx.UI.Core.Branding;
 
-namespace Nx.Install;
+namespace Nx.Install.Presentation;
 
-/// <summary>Double-buffered, Per-Monitor DPI-aware Windows 11 Win32 progress window with taskbar progress.</summary>
+/// <summary>Double-buffered, Per-Monitor DPI-aware Windows 11 Win32 progress window.</summary>
 [SupportedOSPlatform("windows")]
-internal static partial class WindowsSetupWindow
+internal static partial class WindowsProgressWindow
 {
     private const uint WsOverlapped = 0x00000000;
     private const uint WsCaption = 0x00C00000;
@@ -43,24 +44,17 @@ internal static partial class WindowsSetupWindow
     private const uint MbIconWarning = 0x00000030;
     private const uint MbDefButton2 = 0x00000100;
     private const int IdYes = 6;
-    private const int TbpfNoProgress = 0;
-    private const int TbpfNormal = 2;
-    private const int TbpfError = 4;
     private const uint CoinitApartmentThreaded = 2;
-    private const uint ClsctxInprocServer = 1;
 
-    private const uint AccentFallbackColorRef = 0x00FF6800; // BGR for default blue
+    private const uint AccentFallbackColorRef = 0x00FF6800;
     private const uint SurfaceColorRef = 0x00FFFFFF;
     private const uint TrackColorRef = 0x00EAEAEA;
     private const uint TextColorRef = 0x00222222;
     private const uint MutedTextColorRef = 0x00666666;
     private const uint SubtleTextColorRef = 0x00888888;
 
-    private static readonly Guid s_clsidTaskbarList = new("56FDF344-FD6D-11d0-958A-006097C9A090");
-    private static readonly Guid s_iidTaskbarList3 = new("EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF");
-
     private static readonly Lock s_stateLock = new();
-    private static string s_statusText = SetupStrings.Preparing;
+    private static string s_statusText = InstallStrings.Preparing;
     private static string s_detailText = string.Empty;
     private static double s_progress;
     private static string? s_errorMessage;
@@ -70,10 +64,10 @@ internal static partial class WindowsSetupWindow
     private static nint s_brandIcon;
     private static uint s_brandAccentColorRef = AccentFallbackColorRef;
     private static CancellationTokenSource? s_cts;
-    private static unsafe void*** s_taskbarList;
+    private static Win32TaskbarProgress? s_taskbar;
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Background setup worker exceptions are surfaced in the Win32 setup dialog.")]
-    internal static int Run(Func<IProgress<SetupProgressReport>, CancellationToken, Task> work)
+    internal static int Run(Func<IProgress<InstallProgress>, CancellationToken, Task> work)
     {
         _ = CoInitializeEx(0, CoinitApartmentThreaded);
         try
@@ -82,7 +76,7 @@ internal static partial class WindowsSetupWindow
             s_exitCode = 0;
             s_errorMessage = null;
             s_progress = 0d;
-            s_statusText = SetupStrings.Preparing;
+            s_statusText = InstallStrings.Preparing;
             s_detailText = string.Empty;
             s_workCompleted = false;
 
@@ -92,11 +86,12 @@ internal static partial class WindowsSetupWindow
                 return 1;
             }
 
-            TryInitializeTaskbarList();
+            using Win32TaskbarProgress taskbar = new();
+            s_taskbar = taskbar;
 
             using CancellationTokenSource cts = new();
             s_cts = cts;
-            Progress<SetupProgressReport> progress = new(static update =>
+            Progress<InstallProgress> progress = new(static update =>
             {
                 lock (s_stateLock)
                 {
@@ -124,7 +119,7 @@ internal static partial class WindowsSetupWindow
                 catch (Exception ex)
                 {
                     s_exitCode = 1;
-                    string friendly = SetupStrings.FormatError(ex, ClientBrand.DisplayName);
+                    string friendly = InstallStrings.FormatError(ex, ClientBrand.DisplayName);
                     lock (s_stateLock)
                     {
                         s_errorMessage = friendly;
@@ -145,7 +140,7 @@ internal static partial class WindowsSetupWindow
             RunMessageLoop();
             cts.Cancel();
             s_cts = null;
-            ReleaseTaskbarList();
+            s_taskbar = null;
             return s_exitCode;
         }
         finally
@@ -168,7 +163,7 @@ internal static partial class WindowsSetupWindow
     {
         int result = MessageBoxW(
             0,
-            SetupStrings.UninstallConfirmMessage(ClientBrand.DisplayName),
+            InstallStrings.UninstallConfirmMessage(ClientBrand.DisplayName),
             $"{ClientBrand.DisplayName} Installer",
             MbYesNo | MbIconQuestion | MbDefButton2);
         return result == IdYes;
@@ -290,7 +285,13 @@ internal static partial class WindowsSetupWindow
                 return 0;
 
             case WmAppUpdate:
-                UpdateTaskbarProgress(hwnd);
+                double progress;
+                lock (s_stateLock)
+                {
+                    progress = s_progress;
+                }
+
+                s_taskbar?.SetProgress(hwnd, progress);
                 _ = InvalidateRect(hwnd, null, bErase: 0);
                 return 0;
 
@@ -304,12 +305,12 @@ internal static partial class WindowsSetupWindow
 
                 if (!string.IsNullOrEmpty(error))
                 {
-                    SetTaskbarState(hwnd, TbpfError);
+                    s_taskbar?.SetError(hwnd);
                     _ = MessageBoxW(hwnd, error, $"{ClientBrand.DisplayName} Installer", MbIconError);
                 }
                 else
                 {
-                    SetTaskbarState(hwnd, TbpfNoProgress);
+                    s_taskbar?.Clear(hwnd);
                 }
 
                 _ = DestroyWindow(hwnd);
@@ -320,7 +321,7 @@ internal static partial class WindowsSetupWindow
                 {
                     int choice = MessageBoxW(
                         hwnd,
-                        SetupStrings.CancelConfirmMessage,
+                        InstallStrings.CancelConfirmMessage,
                         $"{ClientBrand.DisplayName} Installer",
                         MbYesNo | MbIconWarning | MbDefButton2);
                     if (choice != IdYes)
@@ -461,61 +462,6 @@ internal static partial class WindowsSetupWindow
         _ = EndPaint(hwnd, &ps);
     }
 
-    private static unsafe void TryInitializeTaskbarList()
-    {
-        Guid clsid = s_clsidTaskbarList;
-        Guid iid = s_iidTaskbarList3;
-        if (CoCreateInstance(in clsid, 0, ClsctxInprocServer, in iid, out nint ptr) == 0 && ptr != 0)
-        {
-            s_taskbarList = (void***)ptr;
-            delegate* unmanaged[Stdcall]<void*, int> hrInit =
-                (delegate* unmanaged[Stdcall]<void*, int>)(*s_taskbarList)[3];
-            _ = hrInit(s_taskbarList);
-        }
-    }
-
-    private static unsafe void UpdateTaskbarProgress(nint hwnd)
-    {
-        if (s_taskbarList == null)
-        {
-            return;
-        }
-
-        double progress;
-        lock (s_stateLock)
-        {
-            progress = s_progress;
-        }
-
-        SetTaskbarState(hwnd, TbpfNormal);
-        delegate* unmanaged[Stdcall]<void*, nint, ulong, ulong, int> setProgressValue =
-            (delegate* unmanaged[Stdcall]<void*, nint, ulong, ulong, int>)(*s_taskbarList)[9];
-        _ = setProgressValue(s_taskbarList, hwnd, (ulong)Math.Round(progress * 1000d), 1000UL);
-    }
-
-    private static unsafe void SetTaskbarState(nint hwnd, int flags)
-    {
-        if (s_taskbarList == null)
-        {
-            return;
-        }
-
-        delegate* unmanaged[Stdcall]<void*, nint, int, int> setProgressState =
-            (delegate* unmanaged[Stdcall]<void*, nint, int, int>)(*s_taskbarList)[10];
-        _ = setProgressState(s_taskbarList, hwnd, flags);
-    }
-
-    private static unsafe void ReleaseTaskbarList()
-    {
-        if (s_taskbarList != null)
-        {
-            delegate* unmanaged[Stdcall]<void*, uint> release =
-                (delegate* unmanaged[Stdcall]<void*, uint>)(*s_taskbarList)[2];
-            _ = release(s_taskbarList);
-            s_taskbarList = null;
-        }
-    }
-
     private static int Scale(int logical, uint dpi) => (int)Math.Round(logical * (dpi / 96.0));
 
     [StructLayout(LayoutKind.Sequential)]
@@ -575,9 +521,6 @@ internal static partial class WindowsSetupWindow
 
     [LibraryImport("ole32.dll")]
     private static partial void CoUninitialize();
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoCreateInstance(in Guid rclsid, nint pUnkOuter, uint dwClsContext, in Guid riid, out nint ppv);
 
     [LibraryImport("user32.dll")]
     private static partial nint LoadCursorW(nint hInstance, nint lpCursorName);

@@ -4,10 +4,10 @@
 using System;
 using System.IO;
 
-namespace Nx.Install;
+namespace Nx.Install.Domain;
 
-/// <summary>Deterministic filesystem and registry paths for per-user brand installation.</summary>
-public static class InstallLayout
+/// <summary>Pure domain policies governing installation paths, OS scopes, and encrypted user-data preservation.</summary>
+public static class InstallLayoutPolicy
 {
     /// <summary>Per-user installation root under <c>%LocalAppData%\Programs\&lt;AssemblyName&gt;</c>.</summary>
     public static string GetDefaultInstallDirectory(string assemblyName)
@@ -28,7 +28,7 @@ public static class InstallLayout
         return Path.Combine(programFiles, assemblyName);
     }
 
-    /// <summary>Returns <see langword="true"/> when <paramref name="installDir"/> is inside Program Files.</summary>
+    /// <summary>Returns <see langword="true"/> when <paramref name="installDir"/> targets Windows Program Files.</summary>
     public static bool IsUnderProgramFiles(string? installDir)
     {
         if (string.IsNullOrWhiteSpace(installDir))
@@ -36,11 +36,12 @@ public static class InstallLayout
             return false;
         }
 
-        string trimmed = installDir.Trim();
-        if (trimmed.StartsWith(@"C:\Program Files\", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(trimmed.TrimEnd('\\'), @"C:\Program Files", StringComparison.OrdinalIgnoreCase)
-            || trimmed.StartsWith(@"C:\Program Files (x86)\", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(trimmed.TrimEnd('\\'), @"C:\Program Files (x86)", StringComparison.OrdinalIgnoreCase))
+        // Normalize slashes before Path.GetFullPath so Windows-style paths evaluate deterministically on Linux test hosts.
+        string winNormalized = installDir.Trim().Replace('/', '\\');
+        if (winNormalized.StartsWith(@"C:\Program Files\", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(winNormalized.TrimEnd('\\'), @"C:\Program Files", StringComparison.OrdinalIgnoreCase)
+            || winNormalized.StartsWith(@"C:\Program Files (x86)\", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(winNormalized.TrimEnd('\\'), @"C:\Program Files (x86)", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -99,7 +100,7 @@ public static class InstallLayout
     /// <summary>Single-instance named mutex for the brand's installer.</summary>
     public static string GetInstallerMutexName(string brandSlug) => $@"Local\PPNSystems.Install.{brandSlug}";
 
-    /// <summary>HKCU Uninstall subkey path for Add/Remove Programs.</summary>
+    /// <summary>Uninstall registry subkey path under HKCU or HKLM for Add/Remove Programs.</summary>
     public static string GetUninstallRegistryKeyPath(string brandSlug) =>
         $@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PPNSystems.{brandSlug}";
 
@@ -124,5 +125,18 @@ public static class InstallLayout
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(localAppData, storageCompany, storageProduct);
+    }
+
+    /// <summary>Enforces the domain invariant that uninstall never deletes the encrypted local user data directory.</summary>
+    public static void EnsureSafeUninstallTarget(string installDir, string userDataDir)
+    {
+        string fullInstallDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installDir));
+        string fullUserDataDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(userDataDir));
+
+        if (string.Equals(fullInstallDir, fullUserDataDir, StringComparison.OrdinalIgnoreCase)
+            || fullInstallDir.StartsWith(fullUserDataDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Refusing to delete the local encrypted user data directory.");
+        }
     }
 }

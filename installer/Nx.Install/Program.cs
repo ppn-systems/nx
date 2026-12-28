@@ -2,42 +2,49 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Branding;
+using Nx.Install.Application;
+using Nx.Install.Domain;
+using Nx.Install.Infrastructure.Releases;
+using Nx.Install.Infrastructure.Storage;
+using Nx.Install.Infrastructure.Windows;
+using Nx.Install.Presentation;
 
 namespace Nx.Install;
 
-/// <summary>Entry point for the standalone per-brand Windows quick web-installer, updater, and uninstaller.</summary>
+/// <summary>Composition Root for the standalone per-brand Windows quick installer, updater, and uninstaller.</summary>
 internal static class Program
 {
     [STAThread]
     private static int Main(string[] args)
     {
-        string defaultInstallDir = InstallLayout.GetDefaultInstallDirectory(ClientBrand.AssemblyName);
-        SetupCommandOptions options = SetupCommandOptions.Parse(args, defaultInstallDir);
+        BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
+        string defaultInstallDir = InstallLayoutPolicy.GetDefaultInstallDirectory(brand.AssemblyName);
+        InstallCommand command = InstallCommand.Parse(args, defaultInstallDir);
 
-        if (OperatingSystem.IsWindows() && options.Mode == SetupMode.Uninstall && !options.Silent && !options.Confirmed)
+        if (OperatingSystem.IsWindows() && command.Operation == InstallOperation.Uninstall && !command.Silent && !command.Confirmed)
         {
-            if (!WindowsSetupWindow.ConfirmUninstall())
+            if (!WindowsProgressWindow.ConfirmUninstall())
             {
                 return 0;
             }
         }
 
         if (OperatingSystem.IsWindows()
-            && !WindowsElevation.IsProcessElevated()
-            && (options.MachineScope || WindowsElevation.RequiresElevation(options.InstallDir)))
+            && !WindowsElevationService.IsProcessElevated()
+            && (command.MachineScope || WindowsElevationService.RequiresElevation(command.InstallDir)))
         {
-            string forwardedArgs = BuildForwardedArguments(args, appendConfirmed: options.Mode == SetupMode.Uninstall && !options.Confirmed);
-            return WindowsElevation.TryStartElevated(forwardedArgs, out _) ? 0 : 1;
+            string forwardedArgs = BuildForwardedArguments(args, appendConfirmed: command.Operation == InstallOperation.Uninstall && !command.Confirmed);
+            return WindowsElevationService.TryStartElevated(forwardedArgs, out _) ? 0 : 1;
         }
 
-        using Mutex singleInstance = new(initiallyOwned: false, InstallLayout.GetInstallerMutexName(ClientBrand.Slug));
+        using Mutex singleInstance = new(initiallyOwned: false, InstallLayoutPolicy.GetInstallerMutexName(brand.Slug));
         bool acquired = false;
         try
         {
-            TimeSpan wait = options.Mode == SetupMode.Install ? TimeSpan.Zero : TimeSpan.FromSeconds(10);
+            TimeSpan wait = command.Operation == InstallOperation.Install ? TimeSpan.Zero : TimeSpan.FromSeconds(10);
             try
             {
                 acquired = singleInstance.WaitOne(wait);
@@ -49,21 +56,23 @@ internal static class Program
 
             if (!acquired)
             {
-                if (OperatingSystem.IsWindows() && !options.Silent)
+                if (OperatingSystem.IsWindows() && !command.Silent)
                 {
-                    WindowsSetupWindow.FocusExistingWindow();
+                    WindowsProgressWindow.FocusExistingWindow();
                 }
 
                 return 0;
             }
 
-            SetupInstallerEngine engine = new();
-            if (options.Silent || !OperatingSystem.IsWindows())
+            using HttpClient httpClient = new() { Timeout = TimeSpan.FromMinutes(10) };
+            InstallCoordinator coordinator = ComposeCoordinator(httpClient);
+
+            if (command.Silent || !OperatingSystem.IsWindows())
             {
-                return RunHeadlessAsync(engine, options).GetAwaiter().GetResult();
+                return RunHeadlessAsync(coordinator, brand, command).GetAwaiter().GetResult();
             }
 
-            return WindowsSetupWindow.Run((progress, ct) => ExecuteAsync(engine, options, progress, ct));
+            return WindowsProgressWindow.Run((progress, ct) => coordinator.ExecuteAsync(brand, command, progress, ct));
         }
         finally
         {
@@ -74,9 +83,53 @@ internal static class Program
         }
     }
 
+    private static InstallCoordinator ComposeCoordinator(HttpClient httpClient)
+    {
+        FallbackReleaseCatalog releaseCatalog = new(
+            new ManifestReleaseCatalog(httpClient),
+            new GitHubReleasesApiCatalog(httpClient));
+        ResumableArtifactDownloader downloader = new(httpClient);
+        ZipArchiveExtractor extractor = new();
+        FileSystemDirectorySwapper swapper = new();
+        RestartManagerProcessController processController = new();
+        WindowsUninstallRegistry uninstallRegistry = new();
+        WindowsShellShortcutManager shortcutManager = new();
+        WindowsStartupRegistrar startupRegistrar = new();
+
+        PackageDeploymentService deploymentService = new(
+            extractor,
+            swapper,
+            processController,
+            uninstallRegistry,
+            shortcutManager,
+            startupRegistrar);
+
+        InstallFromChannelUseCase installUseCase = new(
+            releaseCatalog,
+            downloader,
+            processController,
+            swapper,
+            deploymentService);
+
+        ApplyStagedUpdateUseCase updateUseCase = new(
+            processController,
+            uninstallRegistry,
+            swapper,
+            deploymentService);
+
+        UninstallUseCase uninstallUseCase = new(
+            processController,
+            uninstallRegistry,
+            shortcutManager,
+            startupRegistrar,
+            WindowsElevationService.ScheduleDeleteOnReboot);
+
+        return new InstallCoordinator(installUseCase, updateUseCase, uninstallUseCase);
+    }
+
     private static string BuildForwardedArguments(string[] args, bool appendConfirmed)
     {
-        string joined = string.Join(' ', Array.ConvertAll(args, WindowsElevation.QuoteArgument));
+        string joined = string.Join(' ', Array.ConvertAll(args, WindowsElevationService.QuoteArgument));
         if (!appendConfirmed)
         {
             return joined;
@@ -85,42 +138,20 @@ internal static class Program
         return string.IsNullOrEmpty(joined) ? "--confirmed" : $"{joined} --confirmed";
     }
 
-    private static async Task<int> RunHeadlessAsync(SetupInstallerEngine engine, SetupCommandOptions options)
+    private static async Task<int> RunHeadlessAsync(
+        InstallCoordinator coordinator,
+        BrandInstallProfile brand,
+        InstallCommand command)
     {
         try
         {
-            await ExecuteAsync(engine, options, progress: null, CancellationToken.None).ConfigureAwait(false);
+            await coordinator.ExecuteAsync(brand, command, progress: null, CancellationToken.None).ConfigureAwait(false);
             return 0;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await Console.Error.WriteLineAsync(SetupStrings.FormatError(ex, ClientBrand.DisplayName)).ConfigureAwait(false);
+            await Console.Error.WriteLineAsync(InstallStrings.FormatError(ex, brand.DisplayName)).ConfigureAwait(false);
             return 1;
-        }
-    }
-
-    private static async Task ExecuteAsync(
-        SetupInstallerEngine engine,
-        SetupCommandOptions options,
-        IProgress<SetupProgressReport>? progress,
-        CancellationToken cancellationToken)
-    {
-        switch (options.Mode)
-        {
-            case SetupMode.Install:
-                _ = await engine.InstallFromManifestAsync(options, progress, cancellationToken).ConfigureAwait(false);
-                break;
-
-            case SetupMode.ApplyStaged:
-                await engine.ApplyStagedUpdateAsync(options, progress, cancellationToken).ConfigureAwait(false);
-                break;
-
-            case SetupMode.Uninstall:
-                await engine.UninstallAsync(options, progress, cancellationToken).ConfigureAwait(false);
-                break;
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(options));
         }
     }
 }

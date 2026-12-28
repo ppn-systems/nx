@@ -6,14 +6,12 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
+using Nx.Install.Domain;
 
-namespace Nx.Install;
-
-/// <summary>Indicates no compatible Windows installation package exists on GitHub Releases for the requested brand.</summary>
-internal sealed class BrandPackageNotFoundException(string message) : InvalidOperationException(message);
+namespace Nx.Install.Presentation;
 
 /// <summary>Bilingual (Vietnamese / English) UI strings for the standalone quick installer, updater, and uninstaller.</summary>
-internal static partial class SetupStrings
+internal static partial class InstallStrings
 {
     private const ushort PrimaryLangVietnamese = 0x002A;
 

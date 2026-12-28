@@ -10,9 +10,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Install.Abstractions;
+using Nx.Install.Domain;
 using Nx.UI.Core.Updates;
 
-namespace Nx.Install;
+namespace Nx.Install.Infrastructure.Releases;
 
 /// <summary>GitHub release item returned by the public releases API.</summary>
 public sealed class GitHubReleaseItem
@@ -65,10 +67,20 @@ internal partial class GitHubReleaseJsonContext : JsonSerializerContext
 {
 }
 
-/// <summary>Resolves installable Windows packages from GitHub Releases.</summary>
-internal static class GitHubReleaseFallback
+/// <summary>Fallback <see cref="IReleaseCatalog"/> querying GitHub Releases when no static manifest is present.</summary>
+public sealed class GitHubReleasesApiCatalog : IReleaseCatalog
 {
-    internal static bool TryBuildReleasesApiUrl(string? releaseBaseUrl, out string apiUrl)
+    private readonly HttpClient _httpClient;
+
+    /// <summary>Initializes a new <see cref="GitHubReleasesApiCatalog"/>.</summary>
+    public GitHubReleasesApiCatalog(HttpClient httpClient)
+    {
+        ArgumentNullException.ThrowIfNull(httpClient);
+        _httpClient = httpClient;
+    }
+
+    /// <summary>Builds the GitHub Releases API URL from a <c>github.com</c> release download base URL.</summary>
+    public static bool TryBuildReleasesApiUrl(string? releaseBaseUrl, out string apiUrl)
     {
         apiUrl = string.Empty;
         if (!Uri.TryCreate(releaseBaseUrl, UriKind.Absolute, out Uri? uri)
@@ -88,14 +100,12 @@ internal static class GitHubReleaseFallback
         return true;
     }
 
-    internal static async Task<IReadOnlyList<AvailableReleaseOption>> FetchAvailableReleaseOptionsAsync(
-        HttpClient httpClient,
-        string releaseBaseUrl,
-        string assemblyName,
-        Architecture architecture,
-        CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReleasePackage>> ListAvailableAsync(BrandInstallProfile brand, CancellationToken cancellationToken)
     {
-        if (!TryBuildReleasesApiUrl(releaseBaseUrl, out string apiUrl))
+        ArgumentNullException.ThrowIfNull(brand);
+        if (!string.IsNullOrWhiteSpace(brand.ReleasePublicKeySpkiBase64)
+            || !TryBuildReleasesApiUrl(brand.ReleaseBaseUrl, out string apiUrl))
         {
             return [];
         }
@@ -104,13 +114,13 @@ internal static class GitHubReleaseFallback
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Nx-Install", "1.0"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
-        using HttpResponseMessage response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         _ = response.EnsureSuccessStatusCode();
         string json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return ParseAvailableReleaseOptions(json, assemblyName, architecture);
+        return ParseAvailableReleases(json, brand.AssemblyName, RuntimeInformation.OSArchitecture);
     }
 
-    internal static List<AvailableReleaseOption> ParseAvailableReleaseOptions(
+    private static List<ReleasePackage> ParseAvailableReleases(
         string json,
         string assemblyName,
         Architecture architecture)
@@ -119,8 +129,8 @@ internal static class GitHubReleaseFallback
             ?? [];
 
         string primarySuffix = architecture == Architecture.Arm64 ? "-windows-arm64.zip" : "-windows-x64.zip";
-        List<AvailableReleaseOption> stable = [];
-        List<AvailableReleaseOption> prereleases = [];
+        List<ReleasePackage> stable = [];
+        List<ReleasePackage> prereleases = [];
 
         foreach (GitHubReleaseItem release in releases)
         {
@@ -158,7 +168,7 @@ internal static class GitHubReleaseFallback
                 }
             }
 
-            AvailableReleaseOption option = new(
+            ReleasePackage option = new(
                 Version: versionText,
                 Channel: release.Prerelease ? "prerelease" : "stable",
                 IsPrerelease: release.Prerelease,
@@ -181,7 +191,7 @@ internal static class GitHubReleaseFallback
             }
         }
 
-        List<AvailableReleaseOption> ordered = new(stable.Count + prereleases.Count);
+        List<ReleasePackage> ordered = new(stable.Count + prereleases.Count);
         ordered.AddRange(stable);
         ordered.AddRange(prereleases);
         return ordered;
