@@ -91,7 +91,7 @@ Những phần cần máy chủ hoặc điện thoại thật nên lần kiểm 
 
 CI chạy cùng việc kiểm tra này khi `app/Nx.Android`, `app/Nx.Shell/Platform`, `socket/Nx.Socket.Sessions`, hai script, `ci.yml`, `packages.yml` hoặc `Directory.Packages.props` thay đổi.
 
-Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm tra mất khoảng 6 phút (cài workload dưới 1 phút, dựng khoảng 3 phút, máy ảo và kiểm tra khoảng 2 phút). Job ký APK chạy sau đó, ước chừng thêm 4–5 phút. Mỗi job bị giới hạn 40 phút.
+Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm tra mất khoảng 6 phút (cài workload dưới 1 phút, dựng khoảng 3 phút, máy ảo và kiểm tra khoảng 2 phút). Job ký APK chạy sau đó, ước chừng thêm 4–5 phút. Mỗi job này bị giới hạn 40 phút. Job của CI có thêm bước đăng nhập: khoảng 10 phút, giới hạn 25 phút.
 
 ## Tên image và tag
 

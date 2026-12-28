@@ -432,7 +432,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.android_apk == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
