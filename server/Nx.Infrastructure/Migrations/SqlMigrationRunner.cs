@@ -189,8 +189,15 @@ public static class SqlMigrationRunner
     private static async Task<string?> WatchAsync(NpgsqlDataSource dataSource, int processId, Task attempt, TimeSpan interval)
     {
         string? waitedFor = null;
-        while (await Task.WhenAny(attempt, Task.Delay(interval)).ConfigureAwait(false) != attempt)
+        while (!attempt.IsCompleted)
         {
+            // Ends with the attempt or after the interval. The caller awaits the attempt and sees its failure.
+            await attempt.WaitAsync(interval).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (attempt.IsCompleted)
+            {
+                break;
+            }
+
             try
             {
                 using NpgsqlCommand cmd = dataSource.CreateCommand(WaitedForSql);
