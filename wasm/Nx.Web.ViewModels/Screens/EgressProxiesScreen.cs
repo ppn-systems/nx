@@ -40,7 +40,7 @@ public sealed class EgressProxiesScreen : IDisposable
         TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(25),
     ];
 
-    private readonly LoadSequence _loads = new();
+    private readonly ListLoad _list = new();
     private readonly ScreenCommand _command = new();
     private readonly Dictionary<Guid, Watch> _watches = [];
     private readonly Func<IChannelAccountSocketClient?> _client;
@@ -73,13 +73,13 @@ public sealed class EgressProxiesScreen : IDisposable
     public bool CanStoreCredentials { get; private set; }
 
     /// <summary>Gets a value indicating whether the list arrived at least once.</summary>
-    public bool IsLoaded { get; private set; }
+    public bool IsLoaded => _list.IsLoaded;
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
-    public bool IsLoading { get; private set; }
+    public bool IsLoading => _list.IsLoading;
 
     /// <summary>Gets the localization key of the last list error, or null.</summary>
-    public string? ListErrorKey { get; private set; }
+    public string? ListErrorKey => _list.ErrorKey;
 
     /// <summary>Gets a value indicating whether the organization holds the most proxies it may.</summary>
     public bool IsFull => this.Rows.Count >= MaxProxies;
@@ -140,26 +140,10 @@ public sealed class EgressProxiesScreen : IDisposable
             return;
         }
 
-        await _loads.RunAsync(
-            v => this.IsLoading = v,
-            k => this.ListErrorKey = k,
-            async ticket =>
-            {
-                ListEgressProxiesOutcome outcome = await client.ListEgressProxiesAsync(CancellationToken.None).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
-                {
-                    return;
-                }
-
-                if (outcome.IsOk)
-                {
-                    this.Apply(outcome);
-                }
-                else
-                {
-                    this.ListErrorKey = ScreenErrors.ForStatus(outcome.Status);
-                }
-            },
+        await _list.RunAsync(
+            () => client.ListEgressProxiesAsync(CancellationToken.None),
+            static outcome => outcome.Status,
+            this.Apply,
             CancellationToken.None).ConfigureAwait(false);
     }
 
@@ -408,7 +392,6 @@ public sealed class EgressProxiesScreen : IDisposable
     {
         this.Rows = outcome.Proxies;
         this.CanStoreCredentials = outcome.CanStoreCredentials;
-        this.IsLoaded = true;
         foreach (Guid id in _watches.Keys.ToArray())
         {
             EgressProxySnapshot? row = this.Rows.FirstOrDefault(p => p.ProxyId == id);

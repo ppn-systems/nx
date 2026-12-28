@@ -1,8 +1,6 @@
 @page "/channels/{AccountIdText}/routing"
-@implements IDisposable
-@inject AdminSession Session
+@inherits ReconnectingPage
 @inject ChannelAccountsScreen Channels
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Omnichannel.Routing
@@ -241,8 +239,9 @@ else if (_screen is not null)
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("routing", _screen is { IsBusy: true } or { IsChanged: true });
+    protected override string BusyKey => "routing";
+
+    protected override bool HasUnfinishedWork => _screen is { IsBusy: true } or { IsChanged: true };
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -280,9 +279,12 @@ else if (_screen is not null)
         }
     }
 
-    private Task ReloadAsync() => _screen!.LoadAsync();
+    protected override Task ReloadAsync() => _screen!.LoadAsync();
 
-    public void Dispose()
+    // A reload would replace what is being typed; a new connection says that something changed instead.
+    protected override bool CanReload => false;
+
+    protected override void Dispose(bool disposing)
     {
         if (_screen is not null)
         {
@@ -292,6 +294,6 @@ else if (_screen is not null)
             _screen.Dispose();
         }
 
-        _ = Updates.SetBusyAsync("routing", false);
+        base.Dispose(disposing);
     }
 }
