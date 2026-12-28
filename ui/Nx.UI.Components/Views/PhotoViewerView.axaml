@@ -3,7 +3,6 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Views.PhotoViewerView"
              x:DataType="media:PhotoViewerViewModel"
              Focusable="True"
@@ -127,7 +126,6 @@
                         <LayoutTransformControl x:Name="ImageTransformHost">
                             <Grid>
                                 <Image x:Name="ViewerImage"
-                                       Source="{Binding SelectedPhoto.ImageBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}, FallbackValue={x:Null}}"
                                        IsVisible="{Binding SelectedPhoto.HasImageBytes, FallbackValue=False}"
                                        Stretch="Uniform"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />

@@ -3,6 +3,8 @@
 
 using System;
 using System.Globalization;
+using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -213,9 +215,24 @@ public sealed partial class AvatarBadgeControl : UserControl
 
     /// <inheritdoc />
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-        => base.OnAttachedToVisualTree(e);
+    {
+        base.OnAttachedToVisualTree(e);
+
+        // Before attach the render scale is unknown; decode again where it asks for another width.
+        if (this.ImageBytes is { Length: > 0 } && _avatarPixelWidth != this.CurrentPixelWidth())
+        {
+            this.UpdateAvatarBitmap();
+        }
+    }
 
     private CancellationTokenSource? _avatarDecodeCts;
+    private int _avatarPixelWidth;
+
+    // The cache is keyed by object id, which this control is not given: one id per byte array stands in for it.
+    private static readonly ConditionalWeakTable<byte[], StrongBox<Guid>> s_pictureKeys = new();
+
+    /// <summary>Replaces the platform codec of <see cref="ThumbnailDecoder"/>, so that decodes can be counted.</summary>
+    public Func<Stream, int?, Bitmap>? Codec { get; set; }
 
     /// <inheritdoc />
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -265,28 +282,46 @@ public sealed partial class AvatarBadgeControl : UserControl
             previous.Dispose();
         }
 
-        // Never show the previous source's photo while the new one decodes (recycled rows).
-        this.ApplyAvatarBitmap(null);
         byte[]? bytes = this.ImageBytes;
         if (bytes is null || bytes.Length == 0)
         {
+            this.ApplyAvatarBitmap(null);
             return;
         }
 
-        // Initials stay visible until the decoded bitmap arrives.
-        int pixelWidth = (int)Math.Ceiling(this.AvatarSize * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0));
+        int pixelWidth = this.CurrentPixelWidth();
+        _avatarPixelWidth = pixelWidth;
+        ThumbnailKey key = new(s_pictureKeys.GetValue(bytes, static _ => new StrongBox<Guid>(Guid.NewGuid())).Value, pixelWidth);
+        if (ThumbnailCache.Shared.TryGet(key, out Bitmap? cached))
+        {
+            this.ApplyAvatarBitmap(cached);
+            return;
+        }
+
+        // Never show the previous source's photo while the new one decodes (recycled rows): initials until then.
+        this.ApplyAvatarBitmap(null);
         CancellationTokenSource cts = new();
         _avatarDecodeCts = cts;
-        _ = this.DecodeAvatarAsync(bytes, pixelWidth, cts.Token);
+        _ = this.DecodeAvatarAsync(bytes, key, cts.Token);
     }
 
-    private async Task DecodeAvatarAsync(byte[] bytes, int pixelWidth, CancellationToken token)
+    private int CurrentPixelWidth()
+        => (int)Math.Ceiling(this.AvatarSize * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0));
+
+    private async Task DecodeAvatarAsync(byte[] bytes, ThumbnailKey key, CancellationToken token)
     {
         // Taken here, on the UI thread: read on the pool thread it can make a dispatcher that thread then owns.
         Dispatcher ui = Dispatcher.UIThread;
         try
         {
-            Bitmap? decoded = await Task.Run(() => ThumbnailDecoder.TryDecodeToWidth(bytes, pixelWidth), token).ConfigureAwait(false);
+            Func<Stream, int?, Bitmap>? codec = this.Codec;
+            Bitmap? decoded = await Task.Run(() => ThumbnailDecoder.TryDecodeToWidth(bytes, key.Width, out _, codec), token).ConfigureAwait(false);
+            // Kept also when this control has moved on: the next to show the picture has it at once.
+            if (decoded is not null)
+            {
+                ThumbnailCache.Shared.Add(key, decoded);
+            }
+
             if (token.IsCancellationRequested)
             {
                 return;

@@ -44,6 +44,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly PrivacyGateCoordinator _privacyGate;
     private readonly ShellPreferencesApplier _preferences;
     private readonly WorkspaceFactory _workspaceFactory;
+    private readonly PictureBudget _pictures = new();
     private readonly ShellToastRouter _toasts;
     private readonly EndedSessionNotice _endedSessions;
     private readonly IServerConnectionGateway _gateway;
@@ -223,7 +224,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _toasts.NotifyIncomingMessage,
             memberId => this.Profile.OpenMemberProfileAsync(memberId),
             this.CaptureScreenAsync,
-            _toasts.NotifyDueReminder);
+            _toasts.NotifyDueReminder,
+            _pictures);
     }
 
     // Nothing once the shown account's scope was removed (a sign-out still waiting) or another one took its place. While
@@ -604,6 +606,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         this.IsAppInFront = isInFront;
         this.TellWhoIsInView();
+        if (!isInFront)
+        {
+            _pictures.DropOffScreen();
+        }
+
         if (isInFront)
         {
             _alerts?.Clear();

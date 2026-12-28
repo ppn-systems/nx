@@ -94,4 +94,7 @@ public interface IMessageRowActions
 
     /// <summary>Loads the picture of the row and shows it; a failure is told and the row keeps asking.</summary>
     Task LoadPreviewAsync(MessageEntryViewModel row);
+
+    /// <summary>The picture of the row came on screen, or left it.</summary>
+    void PictureOnScreen(MessageEntryViewModel row, bool onScreen);
 }

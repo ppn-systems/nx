@@ -2,13 +2,17 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Nx.UI.Components.Media;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 
 namespace Nx.UI.Components.Views;
@@ -20,11 +24,17 @@ namespace Nx.UI.Components.Views;
 public sealed partial class PhotoViewerView : UserControl
 {
     private readonly RotateTransform _rotateTransform = new(0.0);
+    // The decoded pictures of the one shown and its neighbours, and nothing else.
+    private readonly Dictionary<byte[], Bitmap?> _decoded = [];
+    private readonly HashSet<byte[]> _decoding = [];
     private PhotoViewerViewModel? _viewModel;
     private PhotoFilmstripItemViewModel? _observedPhoto;
     private bool _isPanning;
     private Point _panStartPoint;
     private Vector _panStartOffset;
+
+    /// <summary>Replaces the decoder, so that a test can count the decodes and hold one back.</summary>
+    public Func<byte[], Bitmap?> Decoder { get; set; } = ThumbnailDecoder.TryDecodeFull;
 
     /// <summary>Initializes a new <see cref="PhotoViewerView"/>.</summary>
     public PhotoViewerView()
@@ -34,6 +44,7 @@ public sealed partial class PhotoViewerView : UserControl
 
         this.DataContextChanged += this.OnDataContextChanged;
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
+        this.AttachedToVisualTree += this.OnAttachedToVisualTree;
         StageViewportHost.SizeChanged += this.OnStageViewportSizeChanged;
         this.KeyDown += this.OnViewerKeyDown;
     }
@@ -47,13 +58,86 @@ public sealed partial class PhotoViewerView : UserControl
         _viewModel?.PropertyChanged += this.OnViewModelPropertyChanged;
 
         this.HookSelectedPhoto(_viewModel?.SelectedPhoto);
-        this.SyncImagePresentation();
+        this.ShowSelected();
+    }
+
+    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (_viewModel is null)
+        {
+            return;
+        }
+
+        // Once, whether or not it was detached before.
+        _viewModel.PropertyChanged -= this.OnViewModelPropertyChanged;
+        _viewModel.PropertyChanged += this.OnViewModelPropertyChanged;
+        this.HookSelectedPhoto(_viewModel.SelectedPhoto);
+        this.ShowSelected();
     }
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _viewModel?.PropertyChanged -= this.OnViewModelPropertyChanged;
         _observedPhoto?.PropertyChanged -= this.OnSelectedPhotoPropertyChanged;
+        _decoded.Clear();
+        _decoding.Clear();
+        ViewerImage.Source = null;
+    }
+
+    // Shows the selected picture once it is decoded, and decodes it and its neighbours off the UI thread.
+    private void ShowSelected()
+    {
+        List<byte[]> wanted = [];
+        if (_viewModel is { SelectedPhoto: { } selected })
+        {
+            IReadOnlyList<PhotoFilmstripItemViewModel> photos = _viewModel.AllPhotos;
+            int index = 0;
+            while (index < photos.Count && !ReferenceEquals(photos[index], selected))
+            {
+                index++;
+            }
+
+            // The one shown first, so that it is the first to be ready.
+            foreach (int i in new[] { index, index + 1, index - 1 })
+            {
+                if (i >= 0 && i < photos.Count && photos[i].ImageBytes is { Length: > 0 } bytes)
+                {
+                    wanted.Add(bytes);
+                }
+            }
+        }
+
+        foreach (byte[] stale in _decoded.Keys.Where(bytes => !wanted.Contains(bytes)).ToList())
+        {
+            _ = _decoded.Remove(stale);
+        }
+
+        _ = _decoding.RemoveWhere(bytes => !wanted.Contains(bytes));
+        byte[]? shown = _viewModel?.SelectedPhoto?.ImageBytes;
+        ViewerImage.Source = shown is not null ? _decoded.GetValueOrDefault(shown) : null;
+        this.SyncImagePresentation();
+
+        foreach (byte[] bytes in wanted)
+        {
+            if (!_decoded.ContainsKey(bytes) && _decoding.Add(bytes))
+            {
+                _ = this.DecodeAsync(bytes);
+            }
+        }
+    }
+
+    private async Task DecodeAsync(byte[] bytes)
+    {
+        Func<byte[], Bitmap?> decoder = this.Decoder;
+        // Continues on the UI thread.
+        Bitmap? bitmap = await Task.Run(() => decoder(bytes)).ConfigureAwait(true);
+
+        // An answer for a picture that is no longer wanted is dropped.
+        if (_decoding.Remove(bytes))
+        {
+            _decoded[bytes] = bitmap;
+            this.ShowSelected();
+        }
     }
 
     private void OnStageViewportSizeChanged(object? sender, SizeChangedEventArgs e)
@@ -64,7 +148,7 @@ public sealed partial class PhotoViewerView : UserControl
         if (string.Equals(e.PropertyName, nameof(PhotoViewerViewModel.SelectedPhoto), StringComparison.Ordinal))
         {
             this.HookSelectedPhoto(_viewModel?.SelectedPhoto);
-            this.SyncImagePresentation();
+            this.ShowSelected();
         }
         else if (string.Equals(e.PropertyName, nameof(PhotoViewerViewModel.ZoomScale), StringComparison.Ordinal)
                  || string.Equals(e.PropertyName, nameof(PhotoViewerViewModel.RotationDegrees), StringComparison.Ordinal))
@@ -84,7 +168,7 @@ public sealed partial class PhotoViewerView : UserControl
     {
         if (string.Equals(e.PropertyName, nameof(PhotoFilmstripItemViewModel.ImageBytes), StringComparison.Ordinal))
         {
-            this.SyncImagePresentation();
+            this.ShowSelected();
         }
     }
 

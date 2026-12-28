@@ -65,6 +65,7 @@ public sealed class PictureBitmapHeadlessTests
             PhotoViewerViewModel viewer = new(
                 new LocalizationService(),
                 photo => Task.FromResult(photo.ImageBytes),
+                photo => Task.FromResult(photo.ImageBytes),
                 _ => Task.FromResult<(int Count, bool LikedByMe)?>(null),
                 _ => { },
                 _ => Task.CompletedTask,
@@ -101,6 +102,7 @@ public sealed class PictureBitmapHeadlessTests
             TaskCompletionSource<byte[]?> load = new();
             PhotoViewerViewModel viewer = new(
                 new LocalizationService(),
+                _ => load.Task,
                 _ => load.Task,
                 _ => Task.FromResult<(int Count, bool LikedByMe)?>(null),
                 _ => { },

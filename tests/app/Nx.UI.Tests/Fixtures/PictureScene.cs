@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -34,7 +35,9 @@ internal sealed class PictureScene : IAsyncDisposable
 
     private long _seq;
 
-    private PictureScene(FakeTimeProvider time)
+    public static readonly Guid ThirdRoomId = Guid.Parse("01930000-0000-7000-8000-00000000f617");
+
+    private PictureScene(FakeTimeProvider time, PictureBudget? pictures)
     {
         this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
         ConversationRoomItem room = new()
@@ -46,7 +49,11 @@ internal sealed class PictureScene : IAsyncDisposable
             LastSeq = 1,
             LastActivityAtUtc = Now,
         };
-        IReadOnlyList<ConversationRoomItem> rooms = [room, room with { RoomId = OtherRoomId, Title = "khác", LastActivityAtUtc = Now.AddMinutes(-5) }];
+        List<ConversationRoomItem> rooms = [room, room with { RoomId = OtherRoomId, Title = "khác", LastActivityAtUtc = Now.AddMinutes(-5) }];
+        if (pictures is not null)
+        {
+            rooms.Add(room with { RoomId = ThirdRoomId, Title = "nữa", LastActivityAtUtc = Now.AddMinutes(-10) });
+        }
         IWorkspaceSession session = this.Session;
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
@@ -63,12 +70,12 @@ internal sealed class PictureScene : IAsyncDisposable
             DisplayName = "Tôi",
         });
         _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
-        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(rooms));
         _ = session.LoadCachedMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult<IReadOnlyList<ChatMessageItem>>(call.Arg<Guid>() == RoomId ? [.. this.Page] : []));
+            .Returns(call => Task.FromResult<IReadOnlyList<ChatMessageItem>>(call.Arg<Guid>() == RoomId ? [.. this.Page] : [.. this.Elsewhere.GetValueOrDefault(call.Arg<Guid>()) ?? []]));
         _ = session.SyncedChanges(Arg.Any<Guid>()).Returns(_ => this.Changes);
         _ = session.LoadCachedMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
@@ -85,7 +92,11 @@ internal sealed class PictureScene : IAsyncDisposable
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(call => this.Cached.ContainsKey(call.Arg<Guid>()));
         _ = session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult(this.Cached.GetValueOrDefault(call.Arg<Guid>())));
+            .Returns(async call =>
+            {
+                await this.DiskReady.ConfigureAwait(false);
+                return this.Read(call.Arg<Guid>());
+            });
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             _requested.Enqueue(call.Arg<Guid>());
@@ -102,10 +113,78 @@ internal sealed class PictureScene : IAsyncDisposable
             {
                 this.Copied.Add(bytes);
                 return Task.CompletedTask;
-            });
+            },
+            pictures: pictures);
     }
 
     private readonly ConcurrentQueue<Guid> _requested = new();
+    private readonly ConcurrentQueue<(Guid ObjectId, WeakReference<byte[]> Bytes)> _read = new();
+
+    // Each read is a new array, as from a disk, so that a test can see which of them are still held.
+    private byte[]? Read(Guid objectId)
+    {
+        if (!this.Cached.TryGetValue(objectId, out byte[]? stored))
+        {
+            return null;
+        }
+
+        byte[] bytes = [.. stored];
+        _read.Enqueue((objectId, new WeakReference<byte[]>(bytes)));
+        return bytes;
+    }
+
+    /// <summary>Completes when the disk may answer.</summary>
+    public Task DiskReady { get; set; } = Task.CompletedTask;
+
+    /// <summary>The pages of the other rooms.</summary>
+    public Dictionary<Guid, List<ChatMessageItem>> Elsewhere { get; } = [];
+
+    public int DiskReadsOf(ChatMessageItem message) => _read.Count(r => r.ObjectId == message.Attachment!.ObjectId);
+
+    /// <summary>The bytes read from the disk cache that something still holds, after a collection.</summary>
+    public long HeldBytesOf(params ChatMessageItem[] messages)
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long held = 0;
+        foreach ((Guid objectId, WeakReference<byte[]> read) in _read)
+        {
+            if (messages.Any(m => m.Attachment!.ObjectId == objectId) && read.TryGetTarget(out byte[]? bytes))
+            {
+                held += bytes.Length;
+            }
+        }
+
+        return held;
+    }
+
+    /// <summary>A picture on this device: a PNG header of the given size, padded to <paramref name="length"/> bytes.</summary>
+    public ChatMessageItem Stored(long seq, Guid roomId, int length = 1000, int width = 40, int height = 30)
+    {
+        ChatMessageItem message = Message(seq, Picture()) with { RoomId = roomId };
+        byte[] bytes = new byte[length];
+        ReadOnlySpan<byte> magic = [0x89, 0x50, 0x4E, 0x47];
+        magic.CopyTo(bytes);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(16), width);
+        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), height);
+        this.Cached[message.Attachment!.ObjectId] = bytes;
+        if (roomId == RoomId)
+        {
+            this.Page.Add(message);
+            _seq = Math.Max(_seq, seq);
+        }
+        else if (this.Elsewhere.TryGetValue(roomId, out List<ChatMessageItem>? page))
+        {
+            page.Add(message);
+        }
+        else
+        {
+            this.Elsewhere[roomId] = [message];
+        }
+
+        return message;
+    }
 
     public IWorkspaceSession Session { get; }
 
@@ -141,10 +220,25 @@ internal sealed class PictureScene : IAsyncDisposable
 
     public static async Task<PictureScene> OpenAsync(bool autoPreload, FakeTimeProvider time, params ChatMessageItem[] page)
     {
-        PictureScene scene = new(time);
+        PictureScene scene = new(time, pictures: null);
         scene.Page.AddRange(page);
         scene._seq = page.Length == 0 ? 0 : page.Max(static m => m.RoomSeq);
         scene.Workspace.ApplyPreferences(new UserPreferences { AutoPreloadMediaOnSync = autoPreload });
+        await scene.Workspace.InitializeAsync().ConfigureAwait(true);
+        Assert.Equal(RoomId, scene.Workspace.Room.ActiveRoomId);
+        return scene;
+    }
+
+    /// <summary>
+    /// A third room, a limit on the picture bytes and the details panel closed. <paramref name="fill"/> stores the
+    /// pictures before the first room is opened.
+    /// </summary>
+    public static async Task<PictureScene> OpenLimitedAsync(PictureBudget pictures, Action<PictureScene> fill)
+    {
+        PictureScene scene = new(new FakeTimeProvider(Now), pictures);
+        fill(scene);
+        scene.Workspace.ApplyPreferences(new UserPreferences { AutoPreloadMediaOnSync = true });
+        scene.Workspace.Navigation.IsDetailsPaneOpen = false;
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
         Assert.Equal(RoomId, scene.Workspace.Room.ActiveRoomId);
         return scene;

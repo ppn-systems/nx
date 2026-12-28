@@ -122,10 +122,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
             ? ReactionBarBuilder.BuildChoices(message, palette, model.Labels.ReactionChoiceNames[palette], emoji => actions.ToggleReactionAsync(this, emoji))
             : [];
         _loadPreview = () => actions.LoadPreviewAsync(this);
+        _pictureOnScreen = onScreen => actions.PictureOnScreen(this, onScreen);
         _isHandoffBlocked = () => actions.IsHandoffBlocked(this);
     }
 
     private readonly Func<Task> _loadPreview;
+    private readonly Action<bool> _pictureOnScreen;
     private readonly Func<bool> _isHandoffBlocked;
 
     /// <summary>The poll card; <see langword="null"/> when the message asks none.</summary>
@@ -467,11 +469,20 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Inline decoded image bytes when loaded.</summary>
     public byte[]? AttachmentImageBytes => this.Attachment?.ImageBytes;
 
+    /// <summary>Pixel width of the picture, or 0 while it is not known.</summary>
+    public int AttachmentImageWidth => this.Attachment?.ImageWidth ?? 0;
+
+    /// <summary>Pixel height of the picture, or 0 while it is not known.</summary>
+    public int AttachmentImageHeight => this.Attachment?.ImageHeight ?? 0;
+
     /// <summary>Gets the size of the attached file, or -1 without an attachment.</summary>
     public long AttachmentSizeBytes => this.Attachment?.SizeBytes ?? -1;
 
     /// <summary>True when the attachment is an image.</summary>
     public bool IsImageAttachment => this.Attachment is { IsImage: true };
+
+    /// <summary>Told by the view when the picture of this row comes on screen and when it leaves.</summary>
+    public void ShowPictureOnScreen(bool onScreen) => _pictureOnScreen(onScreen);
 
     /// <summary>True when the attachment is a video; it renders as a play card and opens in the OS player.</summary>
     public bool IsVideoAttachment => this.Attachment is { IsVideo: true };
@@ -488,8 +499,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>True when the image bytes cannot be decoded; the row then behaves as a file.</summary>
     public bool IsImageUndecodable => this.IsImageAttachment && UndecodableImages.Contains(this.AttachmentImageBytes);
 
-    /// <summary>True when an image attachment has loaded bytes ready for visual preview.</summary>
-    public bool ShowRenderedImagePreview => this.IsImageAttachment && this.IsAttachmentPreviewLoaded && this.AttachmentImageBytes is { Length: > 0 } && !this.IsImageUndecodable;
+    /// <summary>True when an image attachment has its place on screen: with its bytes, or waiting for them at its known size.</summary>
+    public bool ShowRenderedImagePreview => this.IsImageAttachment && this.IsAttachmentPreviewLoaded && !this.IsImageUndecodable
+        && (this.AttachmentImageBytes is { Length: > 0 } || this.AttachmentImageWidth > 0);
 
     /// <summary>True when the rounded preview area (loaded thumbnail or video card) renders; documents have no preview area.</summary>
     public bool ShowAttachmentPreviewArea => this.ShowRenderedImagePreview || this.ShowVideoCard;

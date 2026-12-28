@@ -20,6 +20,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
     private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _downloadBytesAsync;
+    private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _readHeldBytesAsync;
     private readonly Func<PhotoFilmstripItemViewModel, Task<(int Count, bool LikedByMe)?>> _toggleLikeAsync;
     private readonly Action<PhotoFilmstripItemViewModel> _sharePhoto;
     private readonly Func<PhotoFilmstripItemViewModel, Task> _copyImageAsync;
@@ -30,6 +31,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     public PhotoViewerViewModel(
         LocalizationService localization,
         Func<PhotoFilmstripItemViewModel, Task<byte[]?>> downloadBytesAsync,
+        Func<PhotoFilmstripItemViewModel, Task<byte[]?>> readHeldBytesAsync,
         Func<PhotoFilmstripItemViewModel, Task<(int Count, bool LikedByMe)?>> toggleLikeAsync,
         Action<PhotoFilmstripItemViewModel> sharePhoto,
         Func<PhotoFilmstripItemViewModel, Task> copyImageAsync,
@@ -37,6 +39,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(downloadBytesAsync);
+        ArgumentNullException.ThrowIfNull(readHeldBytesAsync);
         ArgumentNullException.ThrowIfNull(toggleLikeAsync);
         ArgumentNullException.ThrowIfNull(sharePhoto);
         ArgumentNullException.ThrowIfNull(copyImageAsync);
@@ -44,6 +47,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
 
         _loc = localization;
         _downloadBytesAsync = downloadBytesAsync;
+        _readHeldBytesAsync = readHeldBytesAsync;
         _toggleLikeAsync = toggleLikeAsync;
         _sharePhoto = sharePhoto;
         _copyImageAsync = copyImageAsync;
@@ -193,7 +197,27 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
 
         if (!target.HasImageBytes && target.ObjectId != Guid.Empty)
         {
-            _ = this.EnsurePhotoLoadedAsync(target);
+            _ = LoadAsync(target, _downloadBytesAsync);
+        }
+
+        // The neighbours are made ready from what the device has; nothing is fetched for a picture nobody asked for.
+        for (int i = Math.Max(0, foundIndex - 1); i <= Math.Min(_photos.Count - 1, foundIndex + 1); i++)
+        {
+            if (i != foundIndex && !_photos[i].HasImageBytes && _photos[i].ObjectId != Guid.Empty)
+            {
+                _ = LoadAsync(_photos[i], _readHeldBytesAsync);
+            }
+        }
+    }
+
+    // A closed viewer keeps no picture: the next opening builds its list again.
+    partial void OnIsOpenChanged(bool value)
+    {
+        if (!value)
+        {
+            _photos.Clear();
+            this.DateGroups.ReplaceAll([]);
+            this.SelectedPhoto = null;
         }
     }
 
@@ -349,9 +373,9 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         await _saveImageAsync(photo).ConfigureAwait(true);
     }
 
-    private async Task EnsurePhotoLoadedAsync(PhotoFilmstripItemViewModel photo)
+    private static async Task LoadAsync(PhotoFilmstripItemViewModel photo, Func<PhotoFilmstripItemViewModel, Task<byte[]?>> load)
     {
-        byte[]? bytes = await _downloadBytesAsync(photo).ConfigureAwait(true);
+        byte[]? bytes = await load(photo).ConfigureAwait(true);
         if (bytes is { Length: > 0 })
         {
             photo.ImageBytes = bytes;

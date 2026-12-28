@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Nx.UI.Components.Media;
+using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.Components.Controls;
@@ -38,6 +39,14 @@ public sealed class ThumbnailImage : Image
     public static readonly StyledProperty<ICommand?> DecodeFailedCommandProperty =
         AvaloniaProperty.Register<ThumbnailImage, ICommand?>(nameof(DecodeFailedCommand));
 
+    /// <summary>Identifies the <see cref="SourceWidth"/> styled property.</summary>
+    public static readonly StyledProperty<int> SourceWidthProperty =
+        AvaloniaProperty.Register<ThumbnailImage, int>(nameof(SourceWidth));
+
+    /// <summary>Identifies the <see cref="SourceHeight"/> styled property.</summary>
+    public static readonly StyledProperty<int> SourceHeightProperty =
+        AvaloniaProperty.Register<ThumbnailImage, int>(nameof(SourceHeight));
+
     private CancellationTokenSource? _cts;
     private Size _placeholder;
     private int _decodedPixelWidth;
@@ -63,6 +72,20 @@ public sealed class ThumbnailImage : Image
         set => this.SetValue(DecodeWidthProperty, value);
     }
 
+    /// <summary>Pixel width of the picture while its <see cref="Bytes"/> are not held; keeps its place.</summary>
+    public int SourceWidth
+    {
+        get => this.GetValue(SourceWidthProperty);
+        set => this.SetValue(SourceWidthProperty, value);
+    }
+
+    /// <summary>Pixel height of the picture while its <see cref="Bytes"/> are not held.</summary>
+    public int SourceHeight
+    {
+        get => this.GetValue(SourceHeightProperty);
+        set => this.SetValue(SourceHeightProperty, value);
+    }
+
     /// <summary>Replaces the platform codec of <see cref="ThumbnailDecoder"/>, so that a failing decode can be produced.</summary>
     public Func<Stream, int?, Bitmap>? Codec { get; set; }
 
@@ -79,7 +102,7 @@ public sealed class ThumbnailImage : Image
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
         if (change.Property == BytesProperty || change.Property == ObjectIdProperty || change.Property == DecodeWidthProperty
-            || change.Property == StretchProperty)
+            || change.Property == SourceWidthProperty || change.Property == SourceHeightProperty || change.Property == StretchProperty)
         {
             this.Refresh();
         }
@@ -139,20 +162,27 @@ public sealed class ThumbnailImage : Image
         Size previous = _placeholder;
 
         // Reserve the final footprint from the header so decoding later does not shift the layout.
-        _placeholder = ThumbnailDecoder.TryReadDimensions(bytes, out int w, out int h) ? new Size(w, h) : default;
+        bool held = bytes is { Length: > 0 };
+        if (!ImageHeader.TryReadDimensions(bytes, out int w, out int h) && !held)
+        {
+            (w, h) = (this.SourceWidth, this.SourceHeight);
+        }
+
+        _placeholder = w > 0 && h > 0 ? new Size(w, h) : default;
         if (previous != _placeholder)
         {
             this.InvalidateMeasure();
         }
 
-        if (bytes is null || bytes.Length == 0)
+        // Neither a picture nor the place of one.
+        if (!held && _placeholder == default)
         {
             this.Source = null;
             return;
         }
 
         int pixelWidth = this.CurrentPixelWidth();
-        _decodedPixelWidth = pixelWidth;
+        _decodedPixelWidth = held ? pixelWidth : 0;
 
         // A filling stretch scales by the tighter direction, so a wide picture needs more than the tile's width.
         if (this.Stretch is Stretch.UniformToFill or Stretch.Fill && _placeholder.Width > 0)
@@ -166,6 +196,12 @@ public sealed class ThumbnailImage : Image
         if (objectId != Guid.Empty && ThumbnailCache.Shared.TryGet(key, out Bitmap? cached))
         {
             this.Source = cached;
+            return;
+        }
+
+        if (bytes is null || bytes.Length == 0)
+        {
+            this.Source = null;
             return;
         }
 

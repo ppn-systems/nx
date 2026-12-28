@@ -248,7 +248,7 @@ public sealed class RoomPhotoViewerAdapterTests
     }
 
     [Fact]
-    public async Task Download_ReadsTheDiskCacheThenTheNetwork_AndStoresTheBytesInTheMessageList()
+    public async Task Download_ReadsTheDiskCacheThenTheNetwork()
     {
         Harness h = new();
         Guid cachedObject = Guid.NewGuid();
@@ -267,8 +267,6 @@ public sealed class RoomPhotoViewerAdapterTests
         await h.Adapter.Viewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.Equal([diskBytes, netBytes], h.Copied);
-        Assert.Equal(diskBytes, h.Messages[0].Attachment!.ImageBytes);
-        Assert.Equal(netBytes, h.Messages[1].Attachment!.ImageBytes);
         _ = await h.Session.DidNotReceive().DownloadObjectBytesAsync(cachedObject, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
