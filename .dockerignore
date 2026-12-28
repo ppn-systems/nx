@@ -6,6 +6,7 @@ artifacts
 .agents
 tests/
 app/
+installer/
 ui/
 docs/
 deploy/

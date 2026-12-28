@@ -27,6 +27,7 @@ public sealed partial class LayerDependencyTests
         ["socket"] = ["contracts", "socket"],
         ["ui"] = ["contracts", "socket", "ui"],
         ["app"] = ["contracts", "socket", "ui", "app"],
+        ["installer"] = ["contracts", "ui", "installer"],
         ["wasm"] = ["contracts", "socket", "wasm"],
     };
 
@@ -270,7 +271,7 @@ public sealed partial class LayerDependencyTests
 
         List<string> violations = [];
 
-        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer is "socket" or "ui" or "app" or "wasm"))
+        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer is "socket" or "ui" or "app" or "installer" or "wasm"))
         {
             if (!s_allowedClientReferences.TryGetValue(project.ProjectName, out string[]? allowed))
             {
@@ -336,7 +337,7 @@ public sealed partial class LayerDependencyTests
         const string line1 = "// Copyright (c) 2026 PPN Systems. All rights reserved.";
         const string line2 = "// Licensed under the Business Source License 1.1. See LICENSE in the repository root.";
 
-        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "wasm", "tests"];
+        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "installer", "wasm", "tests"];
         List<string> violations = [];
 
         foreach (string root in roots)
@@ -376,7 +377,7 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void ShowcaseNamespace_IsNamedOnlyByDesktopEntryPoint()
     {
-        string[] roots = ["socket", "ui", "app"];
+        string[] roots = ["socket", "ui", "app", "installer"];
         List<string> offenders = [];
 
         foreach (string root in roots)
@@ -457,7 +458,7 @@ public sealed partial class LayerDependencyTests
             $@"(?<![A-Za-z])(?:{token.ToUpperInvariant()}|{char.ToUpperInvariant(token[0])}{token[1..]}(?=[A-Z0-9_]|$)|{token}(?=[A-Z0-9_\-]|$))",
             RegexOptions.CultureInvariant);
 
-        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "wasm", "tests"];
+        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "installer", "wasm", "tests"];
         List<string> violations = [];
 
         foreach (string root in roots)
@@ -564,7 +565,7 @@ public sealed partial class LayerDependencyTests
 
         foreach ((ProductionProject project, Assembly assembly) in RepositoryLayout.Assemblies)
         {
-            if (project.Layer is not ("socket" or "ui" or "app" or "wasm"))
+            if (project.Layer is not ("socket" or "ui" or "app" or "installer" or "wasm"))
             {
                 continue;
             }
@@ -684,7 +685,7 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void AllLoggerMessageDeclarations_LiveStrictlyInCentralizedInternalLoggingFiles()
     {
-        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "wasm"];
+        string[] roots = ["contracts", "server", "satellites", "socket", "ui", "app", "installer", "wasm"];
         List<string> locationViolations = [];
         List<string> eventIdViolations = [];
         Dictionary<int, string> seenEventIds = [];
