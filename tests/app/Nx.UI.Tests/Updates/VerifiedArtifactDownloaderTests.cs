@@ -58,6 +58,94 @@ public sealed class VerifiedArtifactDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task CompletePartFile_IsNotAskedForARange()
+    {
+        // A crash before the rename leaves this; a real server answers 416 to a range that starts at the end.
+        await File.WriteAllBytesAsync(this.PartPath, s_payload).ConfigureAwait(true);
+        using ArtifactServer server = new(s_payload);
+
+        await this.DownloadAsync(server, Artifact()).ConfigureAwait(true);
+
+        Assert.Equal([null], server.RangeStarts);
+        Assert.Equal(s_payload, await File.ReadAllBytesAsync(this.Destination).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ServerThatTimesOut_IsRetriedAndThenReportedAsAFailedRequest()
+    {
+        using TimingOutHandler server = new();
+
+        _ = await Assert.ThrowsAsync<HttpRequestException>(() => this.DownloadAsync(server, Artifact())).ConfigureAwait(true);
+
+        Assert.Equal(3, server.Requests);
+    }
+
+    [Fact]
+    public async Task BodyThatStopsSending_IsResumedFromThePartFile()
+    {
+        ManualTimeProvider clock = new();
+        using StallingServer server = new(s_payload, clock) { StallsLeft = 1 };
+
+        await this.DownloadAsync(server, Artifact(), timeProvider: clock).ConfigureAwait(true);
+
+        Assert.Equal([null, 1000L], server.RangeStarts);
+        Assert.Equal(s_payload, await File.ReadAllBytesAsync(this.Destination).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SlowBodyThatKeepsSending_Finishes()
+    {
+        ManualTimeProvider clock = new();
+        using StallingServer server = new(s_payload, clock) { Gap = TimeSpan.FromSeconds(29) };
+
+        await this.DownloadAsync(server, Artifact(), timeProvider: clock).ConfigureAwait(true);
+
+        Assert.Equal([null], server.RangeStarts);
+    }
+
+    [Fact]
+    public async Task CancellationDuringASilentRead_StaysACancellation()
+    {
+        ManualTimeProvider clock = new();
+        using CancellationTokenSource cts = new();
+        int silences = 0;
+        using StallingServer server = new(s_payload, clock)
+        {
+            StallsLeft = 3,
+            OnSilence = () =>
+            {
+                // The caller gives up during the last attempt.
+                if (++silences == 3)
+                {
+                    cts.Cancel();
+                }
+            },
+        };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => this.DownloadAsync(server, Artifact(), timeProvider: clock, cancellationToken: cts.Token)).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task CancellationWhileWaitingForTheLastAnswer_StaysACancellation()
+    {
+        using CancellationTokenSource cts = new();
+        using TimingOutHandler server = new()
+        {
+            OnRequest = requests =>
+            {
+                if (requests == 3)
+                {
+                    cts.Cancel();
+                }
+            },
+        };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => this.DownloadAsync(server, Artifact(), cancellationToken: cts.Token)).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task ServerThatIgnoresTheRange_StartsTheFileAgain()
     {
         await File.WriteAllBytesAsync(this.PartPath, s_payload[..1500]).ConfigureAwait(true);
@@ -177,11 +265,12 @@ public sealed class VerifiedArtifactDownloaderTests : IDisposable
         ReleaseArtifactEntry artifact,
         Action<ArtifactDownloadProgress>? onProgress = null,
         Action<int, int>? onRetry = null,
+        TimeProvider? timeProvider = null,
         CancellationToken cancellationToken = default)
     {
         using HttpClient client = new(server, disposeHandler: false);
         await VerifiedArtifactDownloader
-            .DownloadAsync(client, artifact, this.Destination, onProgress, onRetry, cancellationToken)
+            .DownloadAsync(client, artifact, this.Destination, onProgress, onRetry, timeProvider, cancellationToken)
             .ConfigureAwait(true);
     }
 }

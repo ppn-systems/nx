@@ -21,6 +21,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
     private readonly string _installDir;
     private readonly string _stagingDir;
     private readonly Func<ProcessStartInfo, bool> _processLauncher;
+    private readonly TimeProvider? _timeProvider;
     private readonly Lock _gate = new();
 
     private ReleaseChannelManifest? _latestManifest;
@@ -32,9 +33,11 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         Action? requestShutdown = null,
         HttpClient? httpClient = null,
         string? installDirOverride = null,
-        Func<ProcessStartInfo, bool>? processLauncher = null)
+        Func<ProcessStartInfo, bool>? processLauncher = null,
+        TimeProvider? timeProvider = null)
         : base(httpClient)
     {
+        _timeProvider = timeProvider;
         _requestShutdown = requestShutdown;
         _installDir = string.IsNullOrWhiteSpace(installDirOverride)
             ? AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
@@ -100,7 +103,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             return;
         }
 
-        this.Publish(this.Current with
+        this.Publish(current => current with
         {
             Status = AppUpdateStatus.Downloading,
             DownloadProgress = 0d,
@@ -116,7 +119,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             string destinationPath = Path.Combine(_stagingDir, fileName);
 
             await VerifiedArtifactDownloader
-                .DownloadAsync(this.HttpClient, artifact, destinationPath, this.PublishProgress, onRetry: null, cancellationToken)
+                .DownloadAsync(this.HttpClient, artifact, destinationPath, this.PublishProgress, onRetry: null, _timeProvider, cancellationToken)
                 .ConfigureAwait(false);
 
             lock (_gate)
@@ -124,7 +127,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
                 _stagedZipPath = destinationPath;
             }
 
-            this.Publish(this.Current with
+            this.Publish(current => current with
             {
                 Status = AppUpdateStatus.ReadyToInstall,
                 DownloadProgress = 1d,
@@ -133,11 +136,12 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         }
         catch (OperationCanceledException)
         {
+            this.Publish(current => current with { Status = AppUpdateStatus.Available, DownloadProgress = 0d });
             throw;
         }
         catch (Exception ex)
         {
-            this.Publish(this.Current with
+            this.Publish(current => current with
             {
                 Status = AppUpdateStatus.Failed,
                 ErrorMessage = ex.Message,
@@ -180,7 +184,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
                 bool recoveredInStaging = await this.TryDownloadSetupExecutableAsync(manifest, stagedSetupExe, cancellationToken).ConfigureAwait(false);
                 if (!recoveredInStaging)
                 {
-                    this.Publish(this.Current with
+                    this.Publish(current => current with
                     {
                         Status = AppUpdateStatus.Failed,
                         ErrorMessage = $"Installer '{ClientBrand.InstallerExecutableFileName}' was not found.",
@@ -210,7 +214,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         return started;
     }
 
-    private async Task<bool> TryDownloadSetupExecutableAsync(
+    internal async Task<bool> TryDownloadSetupExecutableAsync(
         ReleaseChannelManifest? manifest,
         string setupExePath,
         CancellationToken cancellationToken)
@@ -230,7 +234,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             }
 
             await VerifiedArtifactDownloader
-                .DownloadAsync(this.HttpClient, setupArtifact, setupExePath, onProgress: null, onRetry: null, cancellationToken)
+                .DownloadAsync(this.HttpClient, setupArtifact, setupExePath, onProgress: null, onRetry: null, timeProvider: null, cancellationToken)
                 .ConfigureAwait(false);
             return File.Exists(setupExePath);
         }
@@ -245,7 +249,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
     }
 
     private void PublishProgress(ArtifactDownloadProgress progress) =>
-        this.Publish(this.Current with
+        this.Publish(current => current with
         {
             Status = AppUpdateStatus.Downloading,
             DownloadProgress = Math.Clamp((double)progress.DownloadedBytes / progress.TotalBytes, 0d, 1d),
