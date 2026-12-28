@@ -133,6 +133,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         }
         catch (OperationCanceledException)
         {
+            this.Publish(current => current with { Status = AppUpdateStatus.Available, DownloadProgress = 0d });
             throw;
         }
         catch (Exception ex)

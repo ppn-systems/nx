@@ -71,6 +71,16 @@ public sealed class VerifiedArtifactDownloaderTests : IDisposable
     }
 
     [Fact]
+    public async Task ServerThatTimesOut_IsRetriedAndThenReportedAsAFailedRequest()
+    {
+        using TimingOutHandler server = new();
+
+        _ = await Assert.ThrowsAsync<HttpRequestException>(() => this.DownloadAsync(server, Artifact())).ConfigureAwait(true);
+
+        Assert.Equal(3, server.Requests);
+    }
+
+    [Fact]
     public async Task ServerThatIgnoresTheRange_StartsTheFileAgain()
     {
         await File.WriteAllBytesAsync(this.PartPath, s_payload[..1500]).ConfigureAwait(true);

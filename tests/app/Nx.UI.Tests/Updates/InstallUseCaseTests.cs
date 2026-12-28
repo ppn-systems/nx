@@ -509,6 +509,25 @@ public sealed class InstallUseCaseTests
     }
 
     [Fact]
+    public async Task ReleaseCatalogsThatTimeOut_FailAsRequestsButACancelledOneStaysCancelled()
+    {
+        BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand() with { ReleasePublicKeySpkiBase64 = string.Empty };
+        using TimingOutHandler handler = new();
+        using HttpClient httpClient = new(handler);
+        IReleaseCatalog[] catalogs = [new ManifestReleaseCatalog(httpClient), new GitHubReleasesApiCatalog(httpClient)];
+        using CancellationTokenSource cancelled = new();
+        await cancelled.CancelAsync().ConfigureAwait(true);
+
+        foreach (IReleaseCatalog catalog in catalogs)
+        {
+            _ = await Assert.ThrowsAsync<HttpRequestException>(
+                () => catalog.ListAvailableAsync(brand, CancellationToken.None)).ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => catalog.ListAvailableAsync(brand, cancelled.Token)).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task GitHubReleasesApiCatalog_DoesNotOfferAReleaseWithoutADigest()
     {
         BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand() with { ReleasePublicKeySpkiBase64 = string.Empty };

@@ -98,9 +98,19 @@ public static class VerifiedArtifactDownloader
             request.Headers.Range = new RangeHeaderValue(existingBytes, to: null);
         }
 
-        using HttpResponseMessage response = await httpClient
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        HttpResponseMessage answer;
+        try
+        {
+            answer = await httpClient
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new HttpRequestException("The download server did not answer in time.", ex);
+        }
+
+        using HttpResponseMessage response = answer;
         _ = response.EnsureSuccessStatusCode();
 
         bool append = response.StatusCode == HttpStatusCode.PartialContent && existingBytes > 0;

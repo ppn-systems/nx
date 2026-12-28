@@ -217,7 +217,134 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _service.DownloadUpdateAsync(cancelled.Token)).ConfigureAwait(true);
 
-        Assert.NotEqual(AppUpdateStatus.Failed, _service.Current.Status);
+        Assert.Equal(AppUpdateStatus.Available, _service.Current.Status);
+    }
+
+    [Theory]
+    [InlineData(true, AppUpdateStatus.Failed)]
+    [InlineData(false, AppUpdateStatus.Idle)]
+    public async Task ChannelThatTimesOut_EndsLikeAnyFailedCheck(bool userInitiated, AppUpdateStatus expected)
+    {
+        _channel.BeforeManifest = static () => Task.FromException(new TaskCanceledException("The request timed out."));
+
+        await this.CheckAsync(userInitiated).ConfigureAwait(true);
+
+        Assert.Equal(expected, _service.Current.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelledCheck_PutsTheEarlierStateBack(bool mismatchWhileChecking)
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        AppUpdateSnapshot offered = _service.Current;
+        using CancellationTokenSource cancelled = new();
+        _channel.BeforeManifest = async () =>
+        {
+            if (mismatchWhileChecking)
+            {
+                _service.NotifyProtocolVersionMismatch();
+            }
+
+            await cancelled.CancelAsync().ConfigureAwait(false);
+            cancelled.Token.ThrowIfCancellationRequested();
+        };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _service.CheckForUpdatesAsync(userInitiated: true, cancelled.Token)).ConfigureAwait(true);
+
+        Assert.Equal(offered with { IsMandatory = mismatchWhileChecking }, _service.Current);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CheckThatFinishesAfterADownload_LeavesItReadyToInstall(bool nowBelowMinimum)
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _channel.BeforeManifest = async () =>
+        {
+            await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(false);
+            _channel.Publish("99.0.0", minimum: nowBelowMinimum ? "99.0.0" : null);
+        };
+
+        await this.CheckAsync(userInitiated: false).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+        Assert.Equal(nowBelowMinimum, _service.Current.IsMandatory);
+    }
+
+    [Fact]
+    public async Task CheckThatFinishesDuringADownload_LeavesItDownloading()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        TaskCompletionSource archive = new();
+        _channel.ArchiveHeld = archive.Task;
+        Task? download = null;
+        _channel.BeforeManifest = () =>
+        {
+            download = _service.DownloadUpdateAsync(CancellationToken.None);
+            return Task.CompletedTask;
+        };
+
+        await this.CheckAsync(userInitiated: false).ConfigureAwait(true);
+        AppUpdateStatus afterCheck = _service.Current.Status;
+        archive.SetResult();
+        await download!.ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.Downloading, afterCheck);
+    }
+
+    [Fact]
+    public async Task BackgroundCheckWithAStagedRelease_StillOffersANewerOne()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        _channel.Publish("100.0.0");
+
+        await this.CheckAsync(userInitiated: false).ConfigureAwait(true);
+
+        Assert.Equal("100.0.0", _service.Current.AvailableVersion);
+        Assert.Equal(AppUpdateStatus.Available, _service.Current.Status);
+    }
+
+    [Fact]
+    public async Task WireMismatchDuringACheck_MakesTheOfferItFindsMandatory()
+    {
+        _channel.Publish("99.0.0");
+        _channel.BeforeManifest = () =>
+        {
+            _service.NotifyProtocolVersionMismatch();
+            return Task.CompletedTask;
+        };
+
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+
+        Assert.True(_service.Current.IsMandatory);
+    }
+
+    [Fact]
+    public async Task WireMismatchDuringADownload_LeavesTheDownloadedReleaseMandatory()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _service.SnapshotChanged += snapshot =>
+        {
+            if (snapshot is { Status: AppUpdateStatus.Downloading, IsMandatory: false })
+            {
+                _service.NotifyProtocolVersionMismatch();
+            }
+        };
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+        Assert.True(_service.Current.IsMandatory);
     }
 
     [Fact]
@@ -365,7 +492,11 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
 
         public int ManifestRequests { get; private set; }
 
-        public void Publish(string version, string? sha256 = null)
+        public Func<Task>? BeforeManifest { get; set; }
+
+        public Task ArchiveHeld { get; set; } = Task.CompletedTask;
+
+        public void Publish(string version, string? sha256 = null, string? minimum = null)
         {
             string fileName = $"service-test-{Guid.NewGuid():N}.zip";
             this.FileNames.Add(fileName);
@@ -381,25 +512,33 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
                 SchemaVersion = 1,
                 Brand = ClientBrand.Slug,
                 Version = version,
+                MinimumSupportedVersion = minimum ?? string.Empty,
             };
             manifest.Artifacts["win-x64"] = artifact;
             manifest.Artifacts["win-arm64"] = artifact;
             this.ManifestJson = JsonSerializer.Serialize(manifest, ReleaseChannelManifestJsonContext.Default.ReleaseChannelManifest);
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri!.AbsolutePath.EndsWith(".zip", StringComparison.Ordinal))
             {
+                await this.ArchiveHeld.ConfigureAwait(false);
                 using ArtifactServer server = new(s_archive);
                 using HttpMessageInvoker invoker = new(server, disposeHandler: false);
-                return invoker.SendAsync(request, cancellationToken);
+                return await invoker.SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
 
             this.ManifestRequests++;
-            return Task.FromResult(this.ManifestJson is null
+            if (this.BeforeManifest is { } before)
+            {
+                this.BeforeManifest = null;
+                await before().ConfigureAwait(false);
+            }
+
+            return this.ManifestJson is null
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(this.ManifestJson) });
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(this.ManifestJson) };
         }
     }
 }
