@@ -3,7 +3,6 @@
 
 using System;
 using Nx.Contracts.Identity.Announcements;
-using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;
 
@@ -25,7 +24,6 @@ public sealed record MemberAnnouncement(Guid Id, AnnouncementDraft Content, bool
 /// <param name="Id">Announcement identifier.</param>
 /// <param name="Content">Title, text, level and times.</param>
 /// <param name="WithdrawnAt">When it was withdrawn, or <see langword="null"/>.</param>
-/// <param name="AuthorMemberId">Who wrote it.</param>
 /// <param name="AuthorName">The author's display name; empty when erased.</param>
 /// <param name="AuthorErased">Whether the author's personal data was erased.</param>
 /// <param name="ConfirmedCount">Members who closed or confirmed it.</param>
@@ -34,7 +32,6 @@ public sealed record ManagedAnnouncement(
     Guid Id,
     AnnouncementDraft Content,
     DateTimeOffset? WithdrawnAt,
-    MemberId AuthorMemberId,
     string AuthorName,
     bool AuthorErased,
     int ConfirmedCount,

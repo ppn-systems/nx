@@ -60,8 +60,4 @@ public sealed partial class AdministeredRoomWire
     /// <summary>Whether the channel is under legal hold.</summary>
     [SerializeOrder(10)]
     public bool HasLegalHold { get; set; }
-
-    /// <summary>Whether the caller is a member of the channel.</summary>
-    [SerializeOrder(11)]
-    public bool IsCallerMember { get; set; }
 }

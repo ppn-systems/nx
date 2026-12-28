@@ -405,7 +405,7 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
-    public Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
+    public Task<(bool Joined, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -417,12 +417,12 @@ public sealed partial class InMemoryChatStore :
         {
             if (!_rooms.TryGetValue((organizationId, roomId), out RoomRecord? room))
             {
-                return Task.FromResult((false, 0, RoomInvitationId.Empty));
+                return Task.FromResult((false, RoomInvitationId.Empty));
             }
 
             if (room.ClosedAt is not null || room.ArchivedAt is not null || _members.ContainsKey((organizationId, roomId, memberId)))
             {
-                return Task.FromResult((false, room.MetadataVersion, RoomInvitationId.Empty));
+                return Task.FromResult((false, RoomInvitationId.Empty));
             }
 
             _members[(organizationId, roomId, memberId)] = new RoomMemberRecord
@@ -437,7 +437,7 @@ public sealed partial class InMemoryChatStore :
             };
             _rooms[(organizationId, roomId)] = room with { MemberCount = room.MemberCount + 1 };
             RoomInvitationId settled = this.ClosePendingInvitation(organizationId, roomId, memberId, RoomInvitationStatus.Accepted);
-            return Task.FromResult((true, room.MetadataVersion, settled));
+            return Task.FromResult((true, settled));
         }
     }
 
@@ -833,7 +833,6 @@ public sealed partial class InMemoryChatStore :
                     Topic = room.Topic ?? string.Empty,
                     PeerMemberId = peerId,
                     LastSeq = room.LastSeq,
-                    MetadataVersion = room.MetadataVersion,
                     MemberCount = room.MemberCount,
                     MyRole = membership.Role,
                     LastReadSeq = membership.LastReadSeq,

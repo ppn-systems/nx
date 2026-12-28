@@ -112,7 +112,7 @@ public sealed class ZaloOutboundAtMostOnceTests
     {
         OutboundJobRecord job = this.QueueJob("message");
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", Guid.CreateVersion7()));
+            .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "xin chào", Guid.CreateVersion7()));
         _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment("k", "a.png", "image/png", MediaBytes.Png.Length));
         int reads = 0;
@@ -214,9 +214,9 @@ public sealed class ZaloOutboundAtMostOnceTests
         };
         _queued = job;
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", null));
+            .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "xin chào", null));
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
+            .Returns(new ActionDispatch(job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
         return job;
     }
 }

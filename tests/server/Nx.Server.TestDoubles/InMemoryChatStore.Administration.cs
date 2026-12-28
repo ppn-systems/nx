@@ -23,12 +23,11 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
 {
     public async Task<IReadOnlyList<AdministeredRoomRecord>> ListRoomsAsync(
         OrganizationId organizationId,
-        MemberId callerId,
         AdministeredRoomQuery query,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        List<(RoomRecord Room, List<MemberId> Owners, DateTimeOffset LastActivity, bool IsCallerMember)> found = [];
+        List<(RoomRecord Room, List<MemberId> Owners, DateTimeOffset LastActivity)> found = [];
         lock (_gate)
         {
             foreach (RoomRecord room in _rooms.Values.Where(r => r.OrganizationId == organizationId))
@@ -45,13 +44,12 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
                 found.Add((
                     room,
                     [.. _members.Values.Where(m => m.OrganizationId == organizationId && m.RoomId == room.Id && m.Role == RoomMemberRole.Owner).Select(static m => m.MemberId)],
-                    latest?.CreatedAt ?? room.CreatedAt,
-                    _members.ContainsKey((organizationId, room.Id, callerId))));
+                    latest?.CreatedAt ?? room.CreatedAt));
             }
         }
 
         List<AdministeredRoomRecord> rooms = [];
-        foreach ((RoomRecord room, List<MemberId> owners, DateTimeOffset lastActivity, bool isCallerMember) in found
+        foreach ((RoomRecord room, List<MemberId> owners, DateTimeOffset lastActivity) in found
             .OrderBy(static r => r.Room.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(static r => r.Room.Id.Value))
         {
@@ -84,7 +82,6 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
                 CreatedAt = room.CreatedAt,
                 IsClosed = room.ClosedAt is not null,
                 IsManaged = room.ManagedSource is not null,
-                IsCallerMember = isCallerMember,
             });
         }
 
@@ -163,7 +160,7 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
 
             if (!RoomAdministrationPolicy.ChangesRole(target!.Role, role))
             {
-                return Task.FromResult(new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room!.MetadataVersion });
+                return Task.FromResult(new AdministeredRoomChange { Status = OpStatus.Ok });
             }
 
             if (role == RoomMemberRole.Owner && RoomAdministrationPolicy.RaisesHistoryFloor(room!))
@@ -178,7 +175,6 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
             return Task.FromResult(new AdministeredRoomChange
             {
                 Status = OpStatus.Ok,
-                MetadataVersion = room!.MetadataVersion,
                 Affected = [targetId],
                 Event = this.AppendEventLocked(organizationId, roomId, actorId, code, nowUtc),
             });
@@ -219,13 +215,12 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
         {
             if (added.Count == 0)
             {
-                return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room!.MetadataVersion };
+                return new AdministeredRoomChange { Status = OpStatus.Ok };
             }
 
             return new AdministeredRoomChange
             {
                 Status = OpStatus.Ok,
-                MetadataVersion = room!.MetadataVersion,
                 Affected = added,
                 Event = this.AppendEventLocked(organizationId, roomId, actorId, RoomSystemEventCodes.AdministratorAddedMembers, nowUtc),
                 SettledInvitations = settled,
@@ -263,7 +258,6 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
             return new AdministeredRoomChange
             {
                 Status = OpStatus.Ok,
-                MetadataVersion = room!.MetadataVersion,
                 Affected = [targetId],
                 Event = this.AppendEventLocked(organizationId, roomId, actorId, RoomSystemEventCodes.AdministratorRemovedMember, nowUtc),
                 CancelledInvitationId = cancelled,
@@ -290,19 +284,17 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
 
             if ((room!.ClosedAt is not null) == isClosed)
             {
-                return Task.FromResult(new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room.MetadataVersion });
+                return Task.FromResult(new AdministeredRoomChange { Status = OpStatus.Ok });
             }
 
             _rooms[(organizationId, roomId)] = room with
             {
                 ClosedAt = isClosed ? nowUtc : null,
-                MetadataVersion = room.MetadataVersion + 1,
             };
             string code = isClosed ? RoomSystemEventCodes.AdministratorClosedRoom : RoomSystemEventCodes.AdministratorReopenedRoom;
             return Task.FromResult(new AdministeredRoomChange
             {
                 Status = OpStatus.Ok,
-                MetadataVersion = room.MetadataVersion + 1,
                 Event = this.AppendEventLocked(organizationId, roomId, actorId, code, nowUtc),
             });
         }

@@ -147,7 +147,7 @@ public sealed class ZaloOutboundRecoveryTests
             Attempts = 1,
         };
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, thread, "xin chào", null));
+            .Returns(new OutboundDispatch(_account, job.MessageId, thread, "xin chào", null));
         return job;
     }
 }

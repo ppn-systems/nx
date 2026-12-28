@@ -72,7 +72,6 @@ public static class ServerProbeClient
                         Status = ServerProbeStatus.NetworkError,
                         WebSocketUri = normalized.WebSocketUri,
                         HostKey = normalized.HostKey,
-                        Detail = "Server did not provide a valid X25519 identity key.",
                     };
                 }
 
@@ -93,7 +92,6 @@ public static class ServerProbeClient
                     Status = ServerProbeStatus.HostKeyMismatch,
                     WebSocketUri = normalized.WebSocketUri,
                     HostKey = normalized.HostKey,
-                    Detail = ex.Message,
                 };
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -103,7 +101,6 @@ public static class ServerProbeClient
                     Status = ServerProbeStatus.NetworkError,
                     WebSocketUri = normalized.WebSocketUri,
                     HostKey = normalized.HostKey,
-                    Detail = ex.Message,
                 };
             }
         }

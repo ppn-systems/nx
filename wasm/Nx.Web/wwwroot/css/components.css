@@ -398,7 +398,6 @@ table.grid td.cell-select .field__help { display: block; white-space: nowrap; }
 .toast { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); box-shadow: var(--shadow-float); font-weight: 500; pointer-events: auto; animation: pop 200ms ease-out; }
 .toast::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--info); }
 .toast--success::before { background: var(--success); }
-.toast--error::before { background: var(--danger); }
 .toast__text { flex: 1 1 auto; margin: 0; }
 /* A dialog keeps its buttons at the bottom: while one is open only the newest message shows, at the top of the
    window, in the room the backdrop keeps above the dialog. */

@@ -14,5 +14,4 @@ public sealed record ServerConnectionOutcome(
     ServerProbeStatus Status,
     PinnedServerEndpoint? PinnedServer,
     PinnedServerEndpoint? PendingTofuServer,
-    ushort RequiredProtocolVersion = 0,
-    string Detail = "");
+    ushort RequiredProtocolVersion = 0);

@@ -26,6 +26,4 @@ public sealed record ServerProbeOutcome
     /// <summary>Required protocol version when <see cref="Status"/> is <see cref="ServerProbeStatus.ProtocolVersionMismatch"/>.</summary>
     public ushort RequiredProtocolVersion { get; init; }
 
-    /// <summary>Diagnostic detail on failure.</summary>
-    public string Detail { get; init; } = string.Empty;
 }

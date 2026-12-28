@@ -176,7 +176,7 @@ public sealed class ZaloOutboundSenderTests
 
         // A whole message that still holds a PDF and a caption stays refused; the server splits such a caption before it reaches the sender.
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", Guid.CreateVersion7(), null, OutboundPart.Whole));
+            .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "xin chào", Guid.CreateVersion7(), null, OutboundPart.Whole));
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -399,7 +399,7 @@ public sealed class ZaloOutboundSenderTests
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", body, attachment));
+            .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", body, attachment));
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-msg-1", "cli-1"));
         return job;

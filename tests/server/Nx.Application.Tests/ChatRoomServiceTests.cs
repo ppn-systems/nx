@@ -516,7 +516,6 @@ public sealed class ChatRoomServiceTests
             RoomListChangeKind changeKind,
             long lastReadSeq = 0,
             int mentionCount = 0,
-            int metadataVersion = 0,
             CancellationToken ct = default)
         {
             this.ListEvents.Add((organizationId, memberId, roomId, changeKind, lastReadSeq, mentionCount));
@@ -535,7 +534,6 @@ public sealed class ChatRoomServiceTests
             OrganizationId organizationId,
             MemberId memberId,
             ContactsChangeKind changeKind,
-            Guid subjectId,
             CancellationToken ct = default)
             => Task.CompletedTask;
 

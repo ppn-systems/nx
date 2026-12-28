@@ -294,7 +294,7 @@ internal sealed class SessionHarness : IAsyncDisposable
 
     public static string RandomScope() => Guid.NewGuid().ToString("N")[..16];
 
-    public void PushContacts() => _contacts!(new ContactsChangedPush(ContactsChangeKind.SnapshotChanged, Guid.Empty));
+    public void PushContacts() => _contacts!(new ContactsChangedPush(ContactsChangeKind.SnapshotChanged));
 
     public void PushQuickReplies(QuickReplyScope scope) => _quickReplies!(scope);
 

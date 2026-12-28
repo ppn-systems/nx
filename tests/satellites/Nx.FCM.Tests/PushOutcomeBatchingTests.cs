@@ -156,7 +156,7 @@ public sealed class PushOutcomeBatchingTests
     private static PushWorker NewWorker(FakePushStore store, IPushSender sender, TimeSpan? timeout = null)
     {
         PushDispatcher dispatcher = new(
-            new Dictionary<PushProvider, IPushSender> { [sender.Provider] = sender },
+            new Dictionary<PushProvider, IPushSender> { [PushProvider.Fcm] = sender },
             new SemaphoreSlim(8, 8),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch),
             NullLogger.Instance);
@@ -165,8 +165,6 @@ public sealed class PushOutcomeBatchingTests
 
     private sealed class HangingSender : IPushSender
     {
-        public PushProvider Provider => PushProvider.Fcm;
-
         public async Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct)
         {
             await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);

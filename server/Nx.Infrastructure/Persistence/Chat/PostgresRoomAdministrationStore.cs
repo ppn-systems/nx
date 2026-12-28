@@ -35,7 +35,6 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
     /// <inheritdoc />
     public async Task<IReadOnlyList<AdministeredRoomRecord>> ListRoomsAsync(
         OrganizationId organizationId,
-        MemberId callerId,
         AdministeredRoomQuery query,
         CancellationToken ct = default)
     {
@@ -48,7 +47,6 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(RoomAdministrationSql.ListRooms);
             _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.AddWithValue(callerId.Value);
             // NULL asks for both channel kinds.
             _ = first.Parameters.Add(new NpgsqlParameter
             {
@@ -94,7 +92,6 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                         IsClosed = reader.GetBoolean(8),
                         IsManaged = reader.GetBoolean(9),
                         HasLegalHold = reader.GetBoolean(10),
-                        IsCallerMember = reader.GetBoolean(11),
                     });
                 }
             }
@@ -197,7 +194,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
 
             if (!RoomAdministrationPolicy.ChangesRole(target!.Role, role))
             {
-                return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room!.MetadataVersion };
+                return new AdministeredRoomChange { Status = OpStatus.Ok };
             }
 
             if (role == RoomMemberRole.Owner && RoomAdministrationPolicy.RaisesHistoryFloor(room!))
@@ -225,7 +222,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             await AuditAsync(session, organizationId, actorId, AuditAction.RoomRoleChangedByAdministrator, roomId, targetId, nowUtc, ct, RoleDetail(role))
                 .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room!.MetadataVersion, Affected = [targetId], Event = message };
+            return new AdministeredRoomChange { Status = OpStatus.Ok, Affected = [targetId], Event = message };
         }
     }
 
@@ -280,7 +277,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 .ConfigureAwait(false);
             if (added.Count == 0)
             {
-                return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room!.MetadataVersion };
+                return new AdministeredRoomChange { Status = OpStatus.Ok };
             }
 
             using (NpgsqlCommand cmd = new(RoomMembershipSql.IncrementRoomMemberCount, session.Connection, session.Transaction))
@@ -303,7 +300,6 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             return new AdministeredRoomChange
             {
                 Status = OpStatus.Ok,
-                MetadataVersion = room!.MetadataVersion,
                 Affected = added,
                 Event = message,
                 SettledInvitations = settled,
@@ -348,7 +344,6 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             return new AdministeredRoomChange
             {
                 Status = OpStatus.Ok,
-                MetadataVersion = room!.MetadataVersion,
                 Affected = [targetId],
                 Event = message,
                 CancelledInvitationId = cancelled,
@@ -379,7 +374,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
 
             if ((room!.ClosedAt is not null) == isClosed)
             {
-                return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room.MetadataVersion };
+                return new AdministeredRoomChange { Status = OpStatus.Ok };
             }
 
             using (NpgsqlCommand cmd = new(RoomAdministrationSql.SetClosed, session.Connection, session.Transaction))
@@ -401,7 +396,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             await AuditAsync(session, organizationId, actorId, AuditAction.RoomClosedStateChanged, roomId, null, nowUtc, ct, ClosedDetail(isClosed))
                 .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new AdministeredRoomChange { Status = OpStatus.Ok, MetadataVersion = room.MetadataVersion + 1, Event = message };
+            return new AdministeredRoomChange { Status = OpStatus.Ok, Event = message };
         }
     }
 

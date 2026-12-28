@@ -188,7 +188,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
                 ["*"])));
         // The server moved to version 2 while this member only acknowledged version 1.
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1, DateTimeOffset.UnixEpoch)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1)));
         this._factory.Enqueue(session);
 
         AdminSession admin = this.Create();
@@ -235,7 +235,7 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
                 mustChange,
                 string.Empty)));
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, acknowledged, acknowledged == 0 ? null : DateTimeOffset.UnixEpoch)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, acknowledged)));
         _ = session.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         this._factory.Enqueue(session);
         return session;

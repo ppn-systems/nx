@@ -157,7 +157,7 @@
     {
         if (await _screen.SaveAsync())
         {
-            Toasts.Show(ToastKind.Success, _screen.SavedToastKey);
+            Toasts.Show(_screen.SavedToastKey);
         }
     }
 
@@ -165,7 +165,7 @@
     {
         if (await _screen.ConfirmArchiveAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_TagArchived");
+            Toasts.Show("Toast_TagArchived");
         }
     }
 
@@ -173,7 +173,7 @@
     {
         if (await _screen.RestoreAsync(tag))
         {
-            Toasts.Show(ToastKind.Success, "Toast_TagRestored");
+            Toasts.Show("Toast_TagRestored");
         }
     }
 

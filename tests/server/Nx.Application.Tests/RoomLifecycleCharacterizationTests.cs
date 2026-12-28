@@ -110,12 +110,11 @@ public sealed class RoomLifecycleCharacterizationTests
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.True(result.Created);
         Assert.Equal(0, result.LastSeq);
-        Assert.Equal(1, result.MetadataVersion);
         string[] expected =
         [
-            $"join:{s_creator.Value:N}", $"joined:{s_creator.Value:N}:1",
-            $"join:{s_b.Value:N}", $"joined:{s_b.Value:N}:1",
-            $"join:{s_c.Value:N}", $"joined:{s_c.Value:N}:1",
+            $"join:{s_creator.Value:N}", $"joined:{s_creator.Value:N}",
+            $"join:{s_b.Value:N}", $"joined:{s_b.Value:N}",
+            $"join:{s_c.Value:N}", $"joined:{s_c.Value:N}",
         ];
         Assert.Equal(expected, f.Realtime.Calls);
     }
@@ -133,8 +132,8 @@ public sealed class RoomLifecycleCharacterizationTests
         Assert.Equal(4, (await f.Store.GetRoomAsync(s_organization, room).ConfigureAwait(true))!.MemberCount);
         string[] expected =
         [
-            $"join:{s_b.Value:N}", $"joined:{s_b.Value:N}:3",
-            $"join:{s_c.Value:N}", $"joined:{s_c.Value:N}:3",
+            $"join:{s_b.Value:N}", $"joined:{s_b.Value:N}",
+            $"join:{s_c.Value:N}", $"joined:{s_c.Value:N}",
         ];
         Assert.Equal(expected, f.Realtime.Calls);
         foreach (MemberId id in new[] { s_b, s_c })
@@ -250,16 +249,15 @@ public sealed class RoomLifecycleCharacterizationTests
             RoomListChangeKind changeKind,
             long lastReadSeq = 0,
             int mentionCount = 0,
-            int metadataVersion = 0,
             CancellationToken ct = default)
         {
-            this.Calls.Add($"{changeKind.ToString().ToLowerInvariant()}:{memberId.Value:N}:{metadataVersion}");
+            this.Calls.Add($"{changeKind.ToString().ToLowerInvariant()}:{memberId.Value:N}");
             return Task.CompletedTask;
         }
 
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class Fixture

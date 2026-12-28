@@ -96,7 +96,6 @@ public sealed class ConversationListReconcileTests
 
             Assert.NotNull(h.Vm.ConversationList.SelectedConversation);
             Assert.Equal(active, h.Vm.ConversationList.SelectedConversation!.RoomId);
-            Assert.True(h.Vm.ConversationList.SelectedConversation.IsSelected);
         }
     }
 }

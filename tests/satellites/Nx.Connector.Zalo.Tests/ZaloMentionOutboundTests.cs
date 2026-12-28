@@ -232,7 +232,7 @@ public sealed class ZaloMentionOutboundTests
         };
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, thread, Body, withAttachment ? Guid.CreateVersion7() : null, quoted ? Guid.CreateVersion7() : null, Kind: kind));
+            .Returns(new OutboundDispatch(_account, job.MessageId, thread, Body, withAttachment ? Guid.CreateVersion7() : null, quoted ? Guid.CreateVersion7() : null, Kind: kind));
         if (withAttachment)
         {
             _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
@@ -242,7 +242,7 @@ public sealed class ZaloMentionOutboundTests
         if (quoted)
         {
             _ = _jobs.GetQuoteDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-                .Returns(new QuoteDispatch(job.Id, thread, "msg-q", "cli-q", "uid-member", "câu hỏi gốc", 1_766_000_000_000));
+                .Returns(new QuoteDispatch(thread, "msg-q", "cli-q", "uid-member", "câu hỏi gốc", 1_766_000_000_000));
         }
 
         return job;

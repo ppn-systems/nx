@@ -139,7 +139,7 @@ public sealed class RoomInvitationClosedPushServiceTests
         [
             .. _notifier.ReceivedCalls()
                 .Where(static c => c.GetMethodInfo().Name == nameof(IChatRealtimeNotifier.PublishContactsChangedAsync))
-                .Select(static c => c.GetArguments()[..4]),
+                .Select(static c => c.GetArguments()[..3]),
         ];
 
         if (invitation.IsEmpty)
@@ -148,6 +148,6 @@ public sealed class RoomInvitationClosedPushServiceTests
             return;
         }
 
-        Assert.Equal([s_organization, s_member, ContactsChangeKind.RoomInvitationUpdated, invitation.Value], Assert.Single(pushes));
+        Assert.Equal([s_organization, s_member, ContactsChangeKind.RoomInvitationUpdated], Assert.Single(pushes));
     }
 }

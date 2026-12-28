@@ -9,7 +9,7 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Identity.Privacy.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.GetPrivacyNoticeStatus"/>. Carries versions and a timestamp only (no notice text).
+/// Reply to <see cref="C2S.GetPrivacyNoticeStatus"/>. Carries versions only (no notice text).
 /// </summary>
 [Packet]
 [GenerateFormatter]
@@ -30,8 +30,4 @@ public sealed partial class GetPrivacyNoticeStatusReply : PacketBase<GetPrivacyN
     /// <summary>The caller's latest acknowledged version; <c>0</c> when never acknowledged.</summary>
     [SerializeOrder(2)]
     public int AcknowledgedVersion { get; set; }
-
-    /// <summary>When the latest acknowledgement was recorded (Unix milliseconds); <c>0</c> when never.</summary>
-    [SerializeOrder(3)]
-    public long AcknowledgedAtUnixMs { get; set; }
 }

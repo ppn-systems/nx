@@ -26,7 +26,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(StatusMessage))]
     [NotifyPropertyChangedFor(nameof(BannerMessage))]
     [NotifyPropertyChangedFor(nameof(IsCheckVisible))]
-    [NotifyPropertyChangedFor(nameof(IsChecking))]
     [NotifyPropertyChangedFor(nameof(IsDownloadVisible))]
     [NotifyPropertyChangedFor(nameof(IsOpenDownloadVisible))]
     [NotifyPropertyChangedFor(nameof(IsDownloading))]
@@ -108,9 +107,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
 
     /// <summary>Whether the "Check for updates" button is visible.</summary>
     public bool IsCheckVisible => this.Snapshot.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
-
-    /// <summary>Whether a check is currently in flight.</summary>
-    public bool IsChecking => this.Snapshot.Status == AppUpdateStatus.Checking;
 
     /// <summary>Whether the in-app download button is visible (Windows desktop).</summary>
     public bool IsDownloadVisible => this.Snapshot.Status == AppUpdateStatus.Available && this.Snapshot.CanAutoInstall;

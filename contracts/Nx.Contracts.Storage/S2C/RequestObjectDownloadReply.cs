@@ -36,19 +36,15 @@ public sealed partial class RequestObjectDownloadReply : PacketBase<RequestObjec
     [SerializeOrder(3)]
     public string PresignTicket { get; set; } = string.Empty;
 
-    /// <summary>Original client file name.</summary>
-    [SerializeOrder(4)]
-    public string OriginalFileName { get; set; } = string.Empty;
-
     /// <summary>Declared MIME content type.</summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(4)]
     public string ContentType { get; set; } = string.Empty;
 
     /// <summary>Object size in bytes.</summary>
-    [SerializeOrder(6)]
+    [SerializeOrder(5)]
     public long SizeBytes { get; set; }
 
     /// <summary>Ticket expiration timestamp in UTC Unix milliseconds.</summary>
-    [SerializeOrder(7)]
+    [SerializeOrder(6)]
     public long ExpiresAtUnixMs { get; set; }
 }

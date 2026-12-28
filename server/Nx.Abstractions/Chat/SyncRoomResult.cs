@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
-using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat;
 
@@ -16,9 +15,6 @@ public sealed record SyncRoomResult
 {
     /// <summary>Operation status.</summary>
     public required OpStatus Status { get; init; }
-
-    /// <summary>Target room identifier.</summary>
-    public RoomId RoomId { get; init; }
 
     /// <summary>Whether more changes than the requested limit existed: <see cref="Messages"/> is the newest page and the client replaces its local copy.</summary>
     public bool HasMore { get; init; }

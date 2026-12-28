@@ -313,7 +313,7 @@ public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
             [nameof(IChatRealtimeNotifier.PublishRoomListChangedAsync), nameof(IChatRealtimeNotifier.PublishRoomMembersChangedAsync)],
             notifier.ReceivedCalls().Select(static call => call.GetMethodInfo().Name));
         await notifier.Received(1).PublishRoomListChangedAsync(
-            a.Organization, a.Outsider, a.Deleted, RoomListChangeKind.Joined, metadataVersion: Arg.Any<int>(), ct: Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            a.Organization, a.Outsider, a.Deleted, RoomListChangeKind.Joined, ct: Arg.Any<CancellationToken>()).ConfigureAwait(true);
         await notifier.Received(1).PublishRoomMembersChangedAsync(a.Organization, a.Deleted, context.ConnectionKey, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 

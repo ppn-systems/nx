@@ -32,7 +32,4 @@ public sealed partial class FriendContactWire
     [SerializeOrder(3)]
     public Guid AvatarObjectId { get; set; }
 
-    /// <summary>UTC Unix milliseconds when the friendship was established.</summary>
-    [SerializeOrder(4)]
-    public long FriendedAtUnixMs { get; set; }
 }

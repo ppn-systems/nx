@@ -23,8 +23,7 @@ internal static class FriendshipSql
             CASE WHEN f.member_low_id = $2 THEN f.member_high_id ELSE f.member_low_id END AS peer_id,
             m.display_name,
             COALESCE(m.email_normalized, '') AS email,
-            m.avatar_object_id,
-            f.created_at
+            m.avatar_object_id
         FROM friendship f
         JOIN member m
           ON m.organization_id = f.organization_id

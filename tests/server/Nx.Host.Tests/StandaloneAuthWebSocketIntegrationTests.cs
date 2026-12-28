@@ -297,7 +297,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             Assert.True((await resumeSession.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             Nx.Socket.Identity.SessionAuthOutcome resumed = await resumeSession.DeviceSessions.AuthenticateSessionAsync(signIn.SessionToken, deviceId).ConfigureAwait(true);
 
-            Assert.True(resumed.IsOk);
+            Assert.Equal(OpStatus.Ok, resumed.Status);
             Assert.NotNull(resumed.RoleSlugs);
             Assert.NotNull(resumed.EffectivePermissions);
             Assert.Contains("role-viewer", resumed.RoleSlugs);
@@ -323,7 +323,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 .DeviceSessions.AuthenticateSessionAsync("nxs_not-a-real-token", Guid.NewGuid())
                 .ConfigureAwait(true);
 
-            Assert.False(outcome.IsOk);
+            Assert.NotEqual(OpStatus.Ok, outcome.Status);
             Assert.Empty(outcome.RoleSlugs ?? []);
             Assert.Empty(outcome.EffectivePermissions ?? []);
             Assert.Equal(Guid.Empty, outcome.OrganizationId);

@@ -100,7 +100,6 @@ public sealed class ChatOverseeServiceTests
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
-        Assert.Equal(room, result.RoomId);
         Assert.True(result.HasMore);
         Assert.Equal([2L, 3L], [.. result.Messages.Select(static m => m.RoomSeq)]);
 
@@ -490,11 +489,11 @@ public sealed class ChatOverseeServiceTests
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => this.Hit();
 
 
-        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, int metadataVersion = 0, CancellationToken ct = default) => this.Hit();
+        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, CancellationToken ct = default) => this.Hit();
 
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => this.Hit();
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default) => this.Hit();
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, CancellationToken ct = default) => this.Hit();
 
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default) => this.Hit();
 

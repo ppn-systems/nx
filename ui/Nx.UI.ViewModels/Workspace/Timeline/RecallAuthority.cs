@@ -6,8 +6,4 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// <summary>What the caller may do when recalling a channel message; the server stays authoritative.</summary>
 /// <param name="CanHandle">The caller may handle omnichannel conversations (what the recall packet needs).</param>
 /// <param name="CanAssign">The caller has the assign permission and may recall another agent's message.</param>
-internal readonly record struct RecallAuthority(bool CanHandle, bool CanAssign)
-{
-    /// <summary>Gets an authority that offers nothing.</summary>
-    public static RecallAuthority None => default;
-}
+internal readonly record struct RecallAuthority(bool CanHandle, bool CanAssign);

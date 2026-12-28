@@ -26,7 +26,7 @@ internal static class AnnouncementSql
 
     // $2/$3 the last row of the previous page (NULL for the first), $4 limit.
     internal const string List = """
-        SELECT a.id, a.title, a.body, a.level, a.starts_at, a.ends_at, a.withdrawn_at, a.author_member_id,
+        SELECT a.id, a.title, a.body, a.level, a.starts_at, a.ends_at, a.withdrawn_at,
                m.display_name, m.erased_at IS NOT NULL,
                (SELECT count(*)::integer FROM announcement_receipt r
                 WHERE r.organization_id = $1 AND r.announcement_id = a.id),

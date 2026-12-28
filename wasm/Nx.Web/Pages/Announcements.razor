@@ -221,7 +221,7 @@
         }
         else if (await _screen.SendAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_AnnouncementSaved");
+            Toasts.Show("Toast_AnnouncementSaved");
         }
     }
 
@@ -230,7 +230,7 @@
         bool withdraw = _screen.PendingWithdraw;
         if (await _screen.ConfirmPendingAsync())
         {
-            Toasts.Show(ToastKind.Success, withdraw ? "Toast_AnnouncementWithdrawn" : "Toast_AnnouncementEnded");
+            Toasts.Show(withdraw ? "Toast_AnnouncementWithdrawn" : "Toast_AnnouncementEnded");
         }
     }
 

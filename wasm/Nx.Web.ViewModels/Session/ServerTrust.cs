@@ -211,7 +211,7 @@ public sealed class ServerTrust
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return new ServerKeyProbeResult(ServerProbeStatus.NetworkError, string.Empty, _selection.HostKey);
+            return new ServerKeyProbeResult(ServerProbeStatus.NetworkError, string.Empty);
         }
     }
 

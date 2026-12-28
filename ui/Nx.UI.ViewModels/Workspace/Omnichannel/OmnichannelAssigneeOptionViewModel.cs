@@ -23,7 +23,6 @@ public sealed partial class OmnichannelAssigneeOptionViewModel : ObservableObjec
         string roleLabel,
         int colorIndex,
         bool isSelected,
-        bool isSelf,
         Func<Guid, Task> onToggle)
     {
         this.MemberId = memberId;
@@ -32,7 +31,6 @@ public sealed partial class OmnichannelAssigneeOptionViewModel : ObservableObjec
         this.Initials = VietnameseTextFolder.ExtractInitials(displayName);
         this.ColorIndex = colorIndex;
         this.IsSelected = isSelected;
-        this.IsSelf = isSelf;
         _onToggle = onToggle;
         this.SelectCommand = new AsyncRelayCommand(() => _onToggle(this.MemberId));
     }
@@ -55,9 +53,6 @@ public sealed partial class OmnichannelAssigneeOptionViewModel : ObservableObjec
     /// <summary>True when this colleague is currently assigned to the active conversation.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
-
-    /// <summary>True when this option represents the signed-in agent.</summary>
-    public bool IsSelf { get; }
 
     /// <summary>Toggles assignment of this colleague on the active omnichannel conversation.</summary>
     public IAsyncRelayCommand SelectCommand { get; }

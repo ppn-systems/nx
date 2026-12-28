@@ -352,7 +352,7 @@ public sealed class ClosedDataShellTests : IDisposable
                         PhotoViewerViewModel viewer = shell.ActiveWorkspace!.MessageTimeline.PhotoViewer;
                         viewer.UseExternalWindow = true;
                         Guid messageId = Guid.CreateVersion7();
-                        viewer.Open("phòng", [new PhotoFilmstripItemViewModel(messageId, Guid.Empty, "a.png", "Anna", "A", 0, default, "d", "d", "t", null, 0, false, static _ => { })], messageId);
+                        viewer.Open("phòng", [new PhotoFilmstripItemViewModel(messageId, Guid.Empty, "a.png", "Anna", "A", 0, "d", "d", "t", null, 0, false, static _ => { })], messageId);
                         Dispatcher.UIThread.RunJobs();
                         _ = Assert.Single(window.OwnedWindows.OfType<PhotoViewerWindow>());
                         DangerConfirmViewModel confirmation = shell.ActiveWorkspace.Room.RoomActions.Confirmation;

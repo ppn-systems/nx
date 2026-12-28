@@ -48,9 +48,6 @@ public sealed class CareReportScreen
     /// <summary>Raised after any observable state change.</summary>
     public event Action? Changed;
 
-    /// <summary>Gets a value indicating whether figures are being read.</summary>
-    public bool IsLoading { get; private set; }
-
     /// <summary>Gets the text key of the last failure.</summary>
     public string? ErrorKey { get; private set; }
 
@@ -122,7 +119,7 @@ public sealed class CareReportScreen
     public async Task LoadAsync(CancellationToken ct = default)
     {
         await _sequence.RunAsync(
-            loading => this.IsLoading = loading,
+            static _ => { },
             error => this.ErrorKey = error,
             async ticket =>
             {

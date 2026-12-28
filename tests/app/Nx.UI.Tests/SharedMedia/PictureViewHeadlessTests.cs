@@ -514,7 +514,6 @@ public sealed class PictureViewHeadlessTests
             "An",
             "A",
             0,
-            new DateTimeOffset(2026, 12, 18, 4, 0, 0, TimeSpan.Zero),
             "2026-12-18",
             "18/12",
             "04:00",

@@ -17,21 +17,16 @@ public sealed partial class ShareLabelFilterOptionViewModel : ObservableObject
 
     /// <summary>Initializes a new <see cref="ShareLabelFilterOptionViewModel"/>.</summary>
     public ShareLabelFilterOptionViewModel(
-        Guid labelId,
         string name,
         byte colorIndex,
         IReadOnlyList<Guid> roomIds,
         Action onChanged)
     {
-        this.LabelId = labelId;
         this.Name = name;
         this.ColorIndex = colorIndex;
         this.RoomIds = roomIds;
         _onChanged = onChanged;
     }
-
-    /// <summary>Label identifier.</summary>
-    public Guid LabelId { get; }
 
     /// <summary>Label display name.</summary>
     public string Name { get; }

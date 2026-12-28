@@ -68,7 +68,6 @@ internal sealed class StorageSocketClient : IStorageSocketClient
                 reply.ObjectId,
                 reply.SidecarBaseUrl ?? string.Empty,
                 reply.PresignTicket ?? string.Empty,
-                reply.OriginalFileName ?? string.Empty,
                 reply.ContentType ?? string.Empty,
                 reply.SizeBytes,
                 reply.ExpiresAtUnixMs),

@@ -23,7 +23,7 @@ public sealed class RoomCacheEvictionTests
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000e001");
     private static readonly Guid s_other = Guid.Parse("01930000-0000-7000-8000-00000000e002");
 
-    private static ChatRoomListPush Push(RoomListChangeKind kind, Guid? room = null) => new(room ?? s_room, kind, 5, 2, 1);
+    private static ChatRoomListPush Push(RoomListChangeKind kind, Guid? room = null) => new(room ?? s_room, kind, 5, 2);
 
     private static async Task SeedAsync(InMemoryLocalWorkspaceStore store, Guid roomId)
     {

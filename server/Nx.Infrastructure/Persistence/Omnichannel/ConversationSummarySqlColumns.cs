@@ -8,9 +8,8 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <summary>
 /// The projection of a conversation summary that the conversation and inbox statements select, in the column order of
 /// <c>OmnichannelDataReaderMapper.ReadSummaryAsync</c>: <see cref="Head"/>, then the two read-state columns (14 = last
-/// read sequence, 15 = unread count), then <see cref="Tail"/> (16 = preview, 21 = has phone, 22 = last outbound time,
-/// 23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind, 29 =
-/// change cursor). Every fragment reads a source aliased <c>c</c> that holds <c>omni_conversation</c> rows.
+/// read sequence, 15 = unread count), then <see cref="Tail"/> (16 = preview, 21 = kind, 22 = group member count,
+/// 23 = pinned, 24 = muted until, 25 = manual unread, 26 = channel kind, 27 = change cursor). Every fragment reads a source aliased <c>c</c> that holds <c>omni_conversation</c> rows.
 /// </summary>
 internal static class ConversationSummarySqlColumns
 {
@@ -43,7 +42,7 @@ internal static class ConversationSummarySqlColumns
                          ORDER BY pm.seq DESC
                          LIMIT 1), ''),
                c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
-               tg.tag_ids, ct.phone_digits <> '', c.last_outbound_at, c.kind, c.group_member_count,
+               tg.tag_ids, c.kind, c.group_member_count,
                COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false),
                a.channel_kind,
                (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message_change AS mm

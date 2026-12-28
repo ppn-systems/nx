@@ -44,8 +44,7 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
 
         return new PrivacyNoticeStatusSnapshot(
             reply.CurrentVersion,
-            reply.AcknowledgedVersion,
-            reply.AcknowledgedAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(reply.AcknowledgedAtUnixMs) : null);
+            reply.AcknowledgedVersion);
     }
 
     /// <inheritdoc />

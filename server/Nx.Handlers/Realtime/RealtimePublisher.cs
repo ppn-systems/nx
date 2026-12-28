@@ -96,9 +96,8 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         RoomListChangeKind changeKind,
         long lastReadSeq = 0,
         int mentionCount = 0,
-        int metadataVersion = 0,
         CancellationToken ct = default)
-        => _chat.PublishRoomListChangedAsync(organizationId, memberId, roomId, changeKind, lastReadSeq, mentionCount, metadataVersion, ct);
+        => _chat.PublishRoomListChangedAsync(organizationId, memberId, roomId, changeKind, lastReadSeq, mentionCount, ct);
 
     public Task PublishRoomMembersChangedAsync(
         OrganizationId organizationId,
@@ -146,9 +145,8 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         OrganizationId organizationId,
         MemberId memberId,
         ContactsChangeKind changeKind,
-        Guid subjectId,
         CancellationToken ct = default)
-        => _chat.PublishContactsChangedAsync(organizationId, memberId, changeKind, subjectId, ct);
+        => _chat.PublishContactsChangedAsync(organizationId, memberId, changeKind, ct);
 
     public Task DisconnectDeviceSessionAsync(
         OrganizationId organizationId,

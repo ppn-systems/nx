@@ -75,16 +75,16 @@ internal static class OutboundJobSql
             WHERE j.organization_id = $1
               AND j.id = ANY(ARRAY(SELECT t.id FROM taken AS t WHERE t.kind <> {OutboundJobKindSend} OR t.place = t.taken_place))
             RETURNING j.organization_id, j.id, j.channel_account_id, j.conversation_id, j.message_id, j.state, j.attempts,
-                      j.due_at, j.last_error, j.provider_message_id, j.kind, j.reaction)
+                      j.due_at, j.provider_message_id, j.kind, j.reaction)
         SELECT u.organization_id, u.id, u.channel_account_id, u.conversation_id, u.message_id, u.state, u.attempts,
-               u.due_at, u.last_error, u.provider_message_id, u.kind, u.reaction
+               u.due_at, u.provider_message_id, u.kind, u.reaction
         FROM claimed AS u
         JOIN taken AS d ON d.id = u.id
         ORDER BY d.turn_at, d.conversation_id, d.seq, d.part, d.id;
         """;
 
     internal const string GetOutboundDispatch = """
-        SELECT j.id, j.channel_account_id, j.conversation_id, j.message_id, c.provider_thread_id, m.body, m.attachment_object_id,
+        SELECT j.channel_account_id, j.message_id, c.provider_thread_id, m.body, m.attachment_object_id,
                m.quoted_message_id, j.part, c.kind
         FROM omni_outbound_job AS j
         JOIN omni_conversation AS c
@@ -106,7 +106,7 @@ internal static class OutboundJobSql
         """;
 
     internal const string GetQuoteDispatch = $"""
-        SELECT j.id, c.provider_thread_id, q.provider_message_id, q.provider_cli_message_id,
+        SELECT c.provider_thread_id, q.provider_message_id, q.provider_cli_message_id,
                CASE WHEN q.direction = {MessageDirectionInbound} THEN COALESCE(q.sender_provider_user_id, c.provider_thread_id) ELSE COALESCE(a.external_account_uid, '') END,
                left(q.body, 200),
                (extract(epoch FROM q.created_at) * 1000)::bigint

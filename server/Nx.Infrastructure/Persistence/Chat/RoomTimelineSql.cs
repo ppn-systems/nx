@@ -78,7 +78,6 @@ internal static class RoomTimelineSql
                coalesce(r.topic, '') AS room_topic,
                CASE WHEN r.kind = {RoomKindDirect} THEN CASE WHEN r.dm_low = $2 THEN r.dm_high ELSE r.dm_low END ELSE NULL END AS peer_member_id,
                r.last_seq,
-               r.meta_ver,
                r.member_count,
                rm.role,
                rm.last_read_seq,

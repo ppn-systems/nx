@@ -381,7 +381,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
 
         _ = Push(session, push, time, s_room);
         await asked.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-        push(new ChatRoomListPush(s_room, RoomListChangeKind.HistoryHidden, 0, 0, 0));
+        push(new ChatRoomListPush(s_room, RoomListChangeKind.HistoryHidden, 0, 0));
         int timers = time.TimersCreated;
         first.SetException(new IOException("timeout"));
         await time.WaitForTimersAsync(timers + 1).ConfigureAwait(true);
@@ -407,7 +407,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
         _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         _ = await session.LoadMessagesAsync(s_other).ConfigureAwait(true);
 
-        push(new ChatRoomListPush(s_room, RoomListChangeKind.HistoryHidden, 0, 0, 0));
+        push(new ChatRoomListPush(s_room, RoomListChangeKind.HistoryHidden, 0, 0));
         TaskCompletionSource idle = Push(session, push, time, s_other);
         await idle.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
@@ -543,7 +543,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         TaskCompletionSource idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
         session.HiddenHistory.Idle += () => idle.TrySetResult();
-        push(new ChatRoomListPush(room, RoomListChangeKind.HistoryHidden, 0, 0, 0));
+        push(new ChatRoomListPush(room, RoomListChangeKind.HistoryHidden, 0, 0));
         time.Advance(RoomListPushService.CoalesceDelay);
         return idle;
     }

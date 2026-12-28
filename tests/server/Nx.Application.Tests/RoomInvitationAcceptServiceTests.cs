@@ -55,18 +55,18 @@ public sealed class RoomInvitationAcceptServiceTests
     }
 
     [Fact]
-    public async Task Accept_Accepted_ReturnsOk_JoinsGroupOnce_PublishesJoinedWithLockTimeMetadataVersion_ThenUpdatedToCallerThenInviter()
+    public async Task Accept_Accepted_ReturnsOk_JoinsGroupOnce_PublishesJoined_ThenUpdatedToCallerThenInviter()
     {
-        Fixture f = Fixture.Create(Fixture.Accepted(metaVer: 9));
+        Fixture f = Fixture.Create(Fixture.Accepted());
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
         await f.Groups.Received(1).AddMemberToRoomGroupAsync(s_organization, s_invitee, s_room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(
             [
-                $"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}:9",
-                $"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}:{s_invitation.Value}",
-                $"contacts:{s_inviter.Value}:{ContactsChangeKind.RoomInvitationUpdated}:{s_invitation.Value}",
+                $"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}",
+                $"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}",
+                $"contacts:{s_inviter.Value}:{ContactsChangeKind.RoomInvitationUpdated}",
             ],
             f.Notifier.Events);
     }
@@ -74,7 +74,7 @@ public sealed class RoomInvitationAcceptServiceTests
     [Fact]
     public async Task Accept_Accepted_NeverCallsRoomStoreGetRoomOrAddRoomMembers()
     {
-        Fixture f = Fixture.Create(Fixture.Accepted(metaVer: 1));
+        Fixture f = Fixture.Create(Fixture.Accepted());
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
@@ -83,26 +83,26 @@ public sealed class RoomInvitationAcceptServiceTests
     }
 
     [Fact]
-    public async Task Accept_Accepted_JoinsGroupAndPublishesTheLockTimeMetadataVersion()
+    public async Task Accept_Accepted_JoinsGroupAndPublishesJoined()
     {
-        Fixture f = Fixture.Create(Fixture.Accepted(metaVer: 3));
+        Fixture f = Fixture.Create(Fixture.Accepted());
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
         await f.Groups.Received(1).AddMemberToRoomGroupAsync(s_organization, s_invitee, s_room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Contains($"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}:3", f.Notifier.Events);
+        Assert.Contains($"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}", f.Notifier.Events);
     }
 
     [Fact]
     public async Task Accept_InviterEmpty_PublishesUpdatedToCallerOnly()
     {
-        RoomInvitationAcceptResult result = Fixture.Accepted(metaVer: 1) with { InviterId = MemberId.Empty };
+        RoomInvitationAcceptResult result = Fixture.Accepted() with { InviterId = MemberId.Empty };
         Fixture f = Fixture.Create(result);
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
         _ = Assert.Single(f.Notifier.Events, static e => e.StartsWith("contacts:", StringComparison.Ordinal));
-        Assert.Contains($"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}:{s_invitation.Value}", f.Notifier.Events);
+        Assert.Contains($"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}", f.Notifier.Events);
     }
 
     [Fact]
@@ -159,8 +159,8 @@ public sealed class RoomInvitationAcceptServiceTests
         await f.Groups.DidNotReceiveWithAnyArgs().AddMemberToRoomGroupAsync(default, default, default, default).ConfigureAwait(true);
         Assert.Equal(
             [
-                $"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}:{s_invitation.Value}",
-                $"contacts:{s_inviter.Value}:{ContactsChangeKind.RoomInvitationUpdated}:{s_invitation.Value}",
+                $"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}",
+                $"contacts:{s_inviter.Value}:{ContactsChangeKind.RoomInvitationUpdated}",
             ],
             f.Notifier.Events);
     }
@@ -215,13 +215,12 @@ public sealed class RoomInvitationAcceptServiceTests
         public static RequestContext Ctx()
             => new() { OrganizationId = s_organization, MemberId = s_invitee, Permissions = EffectivePermissionSet.FromDefinitions([]), ConnectionKey = 1 };
 
-        public static RoomInvitationAcceptResult Accepted(int metaVer)
+        public static RoomInvitationAcceptResult Accepted()
             => new()
             {
                 Status = RoomInvitationAcceptStatus.Accepted,
                 RoomId = s_room,
                 InviterId = s_inviter,
-                RoomMetadataVersion = metaVer,
             };
 
         public static IMemberDirectoryReader ActiveDirectory(MemberStatus status = MemberStatus.Active)
@@ -335,10 +334,9 @@ public sealed class RoomInvitationAcceptServiceTests
             RoomListChangeKind changeKind,
             long lastReadSeq = 0,
             int mentionCount = 0,
-            int metadataVersion = 0,
             CancellationToken ct = default)
         {
-            this.Events.Add($"room:{memberId.Value}:{roomId.Value}:{changeKind}:{metadataVersion}");
+            this.Events.Add($"room:{memberId.Value}:{roomId.Value}:{changeKind}");
             return Task.CompletedTask;
         }
 
@@ -354,10 +352,9 @@ public sealed class RoomInvitationAcceptServiceTests
             OrganizationId organizationId,
             MemberId memberId,
             ContactsChangeKind changeKind,
-            Guid subjectId,
             CancellationToken ct = default)
         {
-            this.Events.Add($"contacts:{memberId.Value}:{changeKind}:{subjectId}");
+            this.Events.Add($"contacts:{memberId.Value}:{changeKind}");
             return Task.CompletedTask;
         }
     }

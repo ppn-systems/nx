@@ -574,7 +574,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         foreach (OutboundJobRecord job in jobs)
         {
             _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-                .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "9", "x", null));
+                .Returns(new OutboundDispatch(_account, job.MessageId, "9", "x", null));
         }
     }
 

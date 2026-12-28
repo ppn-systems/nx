@@ -12,7 +12,6 @@ namespace Nx.Domain.Omnichannel;
 /// Handed to the connector only; <see cref="QuoteContent"/> is at most <see cref="MaxQuoteContentLength"/> characters and never logged.
 /// </summary>
 public sealed record QuoteDispatch(
-    Guid JobId,
     string ProviderThreadId,
     string QuotedProviderMessageId,
     string QuotedProviderCliMessageId,
@@ -26,7 +25,6 @@ public sealed record QuoteDispatch(
 
 /// <summary>What a connector needs to react to a message; the job is always a react job.</summary>
 public sealed record ActionDispatch(
-    Guid JobId,
     Guid MessageId,
     string ProviderThreadId,
     string ProviderMessageId,

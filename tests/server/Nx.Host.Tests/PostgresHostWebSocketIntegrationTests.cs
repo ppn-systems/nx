@@ -276,7 +276,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await c2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             SessionAuthOutcome auth = await c2.DeviceSessions.AuthenticateSessionAsync(token1, deviceId).ConfigureAwait(true);
-            Assert.True(auth.IsOk);
+            Assert.Equal(OpStatus.Ok, auth.Status);
             Assert.NotEqual(token1, auth.RotatedSessionToken);
         }
         finally

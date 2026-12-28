@@ -36,7 +36,7 @@ internal sealed class SessionFactoryFake : ISocketSessionFactory
         _ = session.IsNegotiated.Returns(true);
         // By default the current privacy notice is already acknowledged; the gate tests override this.
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<System.Threading.CancellationToken>())
-            .Returns(System.Threading.Tasks.Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, 1, DateTimeOffset.UnixEpoch)));
+            .Returns(System.Threading.Tasks.Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(1, 1)));
         _ = session.Compliance.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<System.Threading.CancellationToken>())
             .Returns(System.Threading.Tasks.Task.FromResult(OpStatus.Ok));
         _ = session.DeviceSessions.SubscribeSessionRevoked(Arg.Any<Action<SessionRevokeReason>>()).Returns(Substitute.For<IDisposable>());

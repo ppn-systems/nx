@@ -110,11 +110,11 @@ public sealed class ContactRelationshipLifecycleTests
         Assert.Equal(OpStatus.Ok, second.Status);
         Assert.True(second.AutoAccepted);
         Assert.Equal(first.RequestId, second.RequestId);
-        List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> accepted =
+        List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind)> accepted =
             [.. f.Realtime.ContactEvents.Where(e => e.Kind == ContactsChangeKind.FriendRequestAccepted)];
         Assert.Equal(2, accepted.Count);
-        Assert.Contains(accepted, e => e.MemberId == s_bob && e.SubjectId == s_alice.Value);
-        Assert.Contains(accepted, e => e.MemberId == s_alice && e.SubjectId == s_bob.Value);
+        Assert.Contains(accepted, e => e.MemberId == s_bob);
+        Assert.Contains(accepted, e => e.MemberId == s_alice);
     }
 
     [Fact]
@@ -161,8 +161,8 @@ public sealed class ContactRelationshipLifecycleTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.RemoveFriendAsync(f.Alice, s_bob).ConfigureAwait(true));
 
-        Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_alice && e.Kind == ContactsChangeKind.FriendRemoved && e.SubjectId == s_bob.Value);
-        Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_bob && e.Kind == ContactsChangeKind.FriendRemoved && e.SubjectId == s_alice.Value);
+        Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_alice && e.Kind == ContactsChangeKind.FriendRemoved);
+        Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_bob && e.Kind == ContactsChangeKind.FriendRemoved);
         Assert.Equal(OpStatus.NotFound, await f.Service.RemoveFriendAsync(f.Alice, s_bob).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await f.Service.RemoveFriendAsync(f.Alice, s_alice).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await f.Service.RemoveFriendAsync(f.Alice, default).ConfigureAwait(true));
@@ -175,7 +175,7 @@ public sealed class ContactRelationshipLifecycleTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.SetStrangerMessagingPrivacyAsync(f.Alice, false).ConfigureAwait(true));
 
-        (OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId) evt = Assert.Single(f.Realtime.ContactEvents);
+        (OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind) evt = Assert.Single(f.Realtime.ContactEvents);
         Assert.Equal(s_alice, evt.MemberId);
         Assert.Equal(ContactsChangeKind.PrivacyUpdated, evt.Kind);
         Assert.False((await f.Service.SyncContactsAsync(f.Alice).ConfigureAwait(true)).AllowStrangerMessages);
@@ -313,7 +313,7 @@ public sealed class ContactRelationshipLifecycleTests
 
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
-        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind)> ContactEvents { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
         public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;
@@ -322,13 +322,13 @@ public sealed class ContactRelationshipLifecycleTests
         public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
-        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, int metadataVersion = 0, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, CancellationToken ct = default) => Task.CompletedTask;
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default)
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, CancellationToken ct = default)
         {
             _ = ct;
-            this.ContactEvents.Add((organizationId, memberId, changeKind, subjectId));
+            this.ContactEvents.Add((organizationId, memberId, changeKind));
             return Task.CompletedTask;
         }
 

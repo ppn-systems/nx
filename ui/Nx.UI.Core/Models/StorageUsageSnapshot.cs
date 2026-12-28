@@ -25,9 +25,6 @@ public sealed record StorageUsageSnapshot
     /// <summary>Total capacity of the host drive in bytes; 0 when the drive cannot be read.</summary>
     public required long DriveCapacityBytes { get; init; }
 
-    /// <summary>Bytes used on the host drive by other applications.</summary>
-    public required long DriveOtherAppsBytes { get; init; }
-
     /// <summary>Available free space on the host drive in bytes.</summary>
     public required long DriveFreeBytes { get; init; }
 

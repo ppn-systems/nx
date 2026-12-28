@@ -71,8 +71,8 @@ internal static class RoomMembershipSql
         """;
 
     internal const string LockRoomForMembershipChange = """
-        -- The third column: the room takes no newcomer. A deletion that held this lock first is seen here.
-        SELECT last_seq, meta_ver, closed_at IS NOT NULL OR archived_at IS NOT NULL
+        -- The second column: the room takes no newcomer. A deletion that held this lock first is seen here.
+        SELECT last_seq, closed_at IS NOT NULL OR archived_at IS NOT NULL
         FROM room
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;

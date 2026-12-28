@@ -34,9 +34,6 @@ public sealed record OutboundJobRecord
     /// <summary>UTC time the job becomes claimable.</summary>
     public DateTimeOffset DueAt { get; init; }
 
-    /// <summary>Last delivery error.</summary>
-    public string LastError { get; init; } = string.Empty;
-
     /// <summary>Provider message identifier after delivery.</summary>
     public string? ProviderMessageId { get; init; }
 

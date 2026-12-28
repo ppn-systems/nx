@@ -169,13 +169,11 @@ public sealed class InboxServiceTests
         ContactProfile edited = _inbox.Peek(s_organization, contact)!;
         Assert.Equal("Chị Lan", edited.DisplayName);
         Assert.Equal("0912345678", edited.Phone);
-        Assert.Equal(2, edited.PhoneSource);
 
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, contact, "", "").ConfigureAwait(true));
         ContactProfile cleared = _inbox.Peek(s_organization, contact)!;
         Assert.Equal("Khách Zalo", cleared.DisplayName);
         Assert.Equal(string.Empty, cleared.Phone);
-        Assert.Equal(0, cleared.PhoneSource);
     }
 
     [Fact]
@@ -356,7 +354,7 @@ public sealed class InboxServiceTests
         InboxService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid mine) = this.Seed([s_a1.Value]);
         Guid foreign = Guid.CreateVersion7();
-        _inbox.SeedContact(new OrganizationId(Guid.CreateVersion7()), new ContactProfile { Id = foreign, DisplayName = "B", ProviderDisplayName = "B" });
+        _inbox.SeedContact(new OrganizationId(Guid.CreateVersion7()), new ContactProfile { Id = foreign, DisplayName = "B" });
 
         foreach (RequestContext caller in new[] { AgentCtx(s_a1), AdminCtx })
         {
@@ -441,7 +439,6 @@ public sealed class InboxServiceTests
             {
                 Id = contact,
                 DisplayName = "Khách Zalo",
-                ProviderDisplayName = "Khách Zalo",
                 UpdatedAt = _time.GetUtcNow(),
             });
         return (id, contact);

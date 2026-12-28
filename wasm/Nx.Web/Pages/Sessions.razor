@@ -53,7 +53,7 @@
         bool current = _screen.PendingRevoke?.IsCurrent == true;
         if (await _screen.ConfirmRevokeAsync() && !current)
         {
-            Toasts.Show(ToastKind.Success, "Toast_SessionRevoked");
+            Toasts.Show("Toast_SessionRevoked");
         }
     }
 }

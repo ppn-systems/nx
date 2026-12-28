@@ -140,8 +140,7 @@ public sealed class ChooseServerViewModelTests
                     false,
                     ServerProbeStatus.NetworkError,
                     null,
-                    null,
-                    Detail: "System.Net.WebSockets.WebSocketException: Unable to connect");
+                    null);
             }
 
             if (this.ForceMismatch)

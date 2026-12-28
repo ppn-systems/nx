@@ -9,7 +9,6 @@ internal readonly record struct WorkspaceUnreadSnapshot(
     int InternalUnreadTotal,
     int OmnichannelUnreadTotal,
     int ScopePriorityBadgeCount,
-    bool ScopeHasPlainUnread,
     int StrangerRoomCount = 0,
     int StrangerUnreadTotal = 0,
     DateTimeOffset? LatestStrangerActivityAtUtc = null);

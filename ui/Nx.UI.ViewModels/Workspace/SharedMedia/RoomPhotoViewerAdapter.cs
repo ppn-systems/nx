@@ -153,7 +153,6 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
                 msg.SenderName,
                 VietnameseTextFolder.ExtractInitials(msg.SenderName),
                 msg.SenderColorIndex,
-                msg.CreatedAtUtc,
                 dateKey,
                 dateHeader,
                 sentText,

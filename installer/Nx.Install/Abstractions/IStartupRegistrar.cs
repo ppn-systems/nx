@@ -6,9 +6,6 @@ namespace Nx.Install.Abstractions;
 /// <summary>Manages Windows Startup registration for an installed brand.</summary>
 public interface IStartupRegistrar
 {
-    /// <summary>Creates or updates the Windows Startup entry.</summary>
-    void SetEntry(string startupWindowsFile, string targetExePath);
-
     /// <summary>Updates an existing Windows Startup entry without creating a new one.</summary>
     void SyncEntryIfPresent(string startupWindowsFile, string targetExePath);
 

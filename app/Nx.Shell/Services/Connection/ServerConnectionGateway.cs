@@ -129,8 +129,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 false,
                 ServerProbeStatus.HostKeyMismatch,
                 null,
-                null,
-                Detail: probe.Detail),
+                null),
             ServerProbeStatus.ProtocolVersionMismatch => new ServerConnectionOutcome(
                 false,
                 ServerProbeStatus.ProtocolVersionMismatch,
@@ -143,8 +142,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 false,
                 ServerProbeStatus.NetworkError,
                 null,
-                null,
-                Detail: probe.Detail),
+                null),
         };
     }
 
@@ -207,7 +205,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 IdentityAuthFailure failure = result.Failure != IdentityAuthFailure.None
                     ? result.Failure
                     : IdentityAuthFailure.InvalidRequest;
-                return new PasswordSignInOutcome(false, failure, null, result.MustChangePassword);
+                return new PasswordSignInOutcome(false, failure, null);
             }
 
             SessionPrincipal? principal = lifecycle.Principal;
@@ -251,7 +249,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
             session = null;
             lifecycle = null;
-            return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, result.MustChangePassword);
+            return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession);
         }
         catch (Exception ex) when (ex is not OperationCanceledException
             && (lifecycle?.Principal is not null || ex is not (IOException or UnauthorizedAccessException)))

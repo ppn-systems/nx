@@ -83,7 +83,7 @@ public sealed class HeadlessSearchOfferedTests
             Assert.True(vm.Room.DetailsDrawer.IsSearchInChat);
 
             await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await vm.Oversee.OpenOverseeRoomCommand.ExecuteAsync(vm.Oversee.Rooms.Single().RoomId).ConfigureAwait(true);
+            await vm.SelectRoomAsync(vm.Oversee.Rooms.Single().RoomId).ConfigureAwait(true);
 
             Assert.True(vm.Room.IsOverseeReadOnly);
             Assert.False(vm.Room.DetailsDrawer.IsSearchInChat);

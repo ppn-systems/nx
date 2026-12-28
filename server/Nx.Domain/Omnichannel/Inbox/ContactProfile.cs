@@ -18,14 +18,8 @@ public sealed record ContactProfile
     /// <summary>Gets the effective display name (agent override, else provider name).</summary>
     public required string DisplayName { get; init; }
 
-    /// <summary>Gets the name reported by the provider.</summary>
-    public string ProviderDisplayName { get; init; } = string.Empty;
-
     /// <summary>Gets the phone, or empty.</summary>
     public string Phone { get; init; } = string.Empty;
-
-    /// <summary>Gets how the phone was set, as a <see cref="ContactPhoneSource"/> value.</summary>
-    public short PhoneSource { get; init; }
 
     /// <summary>Gets the avatar storage object, when present.</summary>
     public Guid? AvatarObjectId { get; init; }

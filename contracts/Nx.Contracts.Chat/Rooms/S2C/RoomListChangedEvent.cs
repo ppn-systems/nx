@@ -34,8 +34,4 @@ public sealed partial class RoomListChangedEvent : PacketBase<RoomListChangedEve
     /// <summary>Updated direct mention count when <see cref="ChangeKind"/> is <see cref="RoomListChangeKind.ReadStateUpdated"/>.</summary>
     [SerializeOrder(3)]
     public int MentionCount { get; set; }
-
-    /// <summary>Room metadata version associated with the change.</summary>
-    [SerializeOrder(4)]
-    public int MetadataVersion { get; set; }
 }

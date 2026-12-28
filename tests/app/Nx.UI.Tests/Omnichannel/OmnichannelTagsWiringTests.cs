@@ -229,7 +229,7 @@ public sealed class OmnichannelTagsWiringTests
             Assert.Equal("Lan Anh", (await StoredAsync().ConfigureAwait(true)).ContactName);
 
             // As after an erasure: the title stays, the name is gone.
-            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, string.Empty, string.Empty, Guid.Empty, [room], 1));
+            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, string.Empty, string.Empty, Guid.Empty, 1));
             string title = (await StoredAsync().ConfigureAwait(true)).Title;
             Assert.Equal(OpStatus.Ok, await f.Session.UpdateOmnichannelCustomerInfoAsync(room, string.Empty, "0901234567").ConfigureAwait(true));
             Assert.Equal(title, (await StoredAsync().ConfigureAwait(true)).Title);
@@ -611,7 +611,6 @@ public sealed class OmnichannelTagsWiringTests
         {
             Assert.False(vm.CustomerInfo.CanHandleOmnichannel);
             Assert.False(vm.CustomerInfo.CanAssignOmnichannel);
-            Assert.False(vm.CustomerInfo.CanManageSharedQuickReplies);
             Assert.False(vm.CustomerInfo.CanEditCustomerInfo);
             Assert.False(vm.ConversationList.OmnichannelLabels.CanManage);
         }

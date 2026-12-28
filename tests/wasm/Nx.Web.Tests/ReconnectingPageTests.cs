@@ -26,6 +26,7 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Units;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.Components;
 using Nx.Web.Pages;
 using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
@@ -164,6 +165,40 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         _ = await second.ChannelAccounts.DidNotReceive().ListChannelAccountsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task Dispose_OfAPageThatReleasesMore_StillUnsubscribesItFromTheSession()
+    {
+        _ = this.Enqueue();
+        AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
+        (HtmlRenderer renderer, ChannelRouting page, _) = await RenderAsync<ChannelRouting>(admin, nameof(ChannelRouting.AccountIdText), s_unit.ToString()).ConfigureAwait(true);
+        Assert.Contains(page, SessionListeners(admin));
+
+        await renderer.DisposeAsync().ConfigureAwait(true);
+
+        Assert.DoesNotContain(page, SessionListeners(admin));
+    }
+
+    [Fact]
+    public async Task Dispose_ThatFails_StillTakesTheBusyReportBack()
+    {
+        _ = this.Enqueue();
+        AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
+        IJSRuntime js = Substitute.For<IJSRuntime>();
+        (HtmlRenderer renderer, FailingPage page, _) = await RenderAsync<FailingPage>(admin, js: js).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
+
+        _ = Assert.Throws<InvalidOperationException>(page.Dispose);
+
+        object?[] call = Assert.Single(js.ReceivedCalls()).GetArguments();
+        Assert.Equal("nxUpdate.setBusy", call[0]);
+        Assert.Equal(["failing", false], (object?[])call[1]!);
+        page.Fails = false;
+    }
+
+    private static List<object?> SessionListeners(AdminSession admin)
+        => [.. ((Delegate?)typeof(AdminSession).GetField(nameof(AdminSession.Changed), BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(admin))?
+            .GetInvocationList().Select(static d => d.Target) ?? []];
+
     private static OrganizationUnitMembersScreen ScreenOf(UnitMembers page)
         => Assert.IsType<OrganizationUnitMembersScreen>(
             typeof(UnitMembers).GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page));
@@ -178,17 +213,17 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         => RenderAsync<UnitMembers>(admin, nameof(UnitMembers.UnitId), s_unit);
 
     private static async Task<(HtmlRenderer Renderer, TPage Page, HtmlRootComponent Root)> RenderAsync<TPage>(
-        AdminSession admin, string? parameter = null, object? value = null)
-        where TPage : IComponent
+        AdminSession admin, string? parameter = null, object? value = null, IJSRuntime? js = null)
+        where TPage : IComponent, new()
     {
         CapturingActivator activator = new();
-        Assembly portal = typeof(TPage).Assembly;
+        Assembly portal = typeof(UnitMembers).Assembly;
         ServiceCollection services = new();
         _ = services.AddLogging();
         _ = services.AddLocalization(static options => options.ResourcesPath = "Resources");
         _ = services.AddSingleton(admin);
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
-        _ = services.AddSingleton(Substitute.For<IJSRuntime>());
+        _ = services.AddSingleton(js ?? Substitute.For<IJSRuntime>());
         _ = services.AddSingleton<IComponentActivator>(activator);
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider()));
@@ -260,6 +295,24 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         if (renderer is not null)
         {
             await renderer.Dispatcher.InvokeAsync(static () => { }).ConfigureAwait(true);
+        }
+    }
+
+    private sealed class FailingPage : ReconnectingPage
+    {
+        public bool Fails { get; set; } = true;
+
+        protected override string BusyKey => "failing";
+
+        protected override Task ReloadAsync() => Task.CompletedTask;
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (this.Fails)
+            {
+                throw new InvalidOperationException("The release failed.");
+            }
         }
     }
 

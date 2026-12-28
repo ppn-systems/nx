@@ -46,7 +46,6 @@ internal static class AnnouncementWireMapper
                 StartsAtUnixMs = row.Content.StartsAt.ToUnixTimeMilliseconds(),
                 EndsAtUnixMs = row.Content.EndsAt.ToUnixTimeMilliseconds(),
                 State = row.StateAt(page.ReadAt),
-                AuthorMemberId = row.AuthorMemberId.Value,
                 AuthorName = row.AuthorName,
                 AuthorErased = row.AuthorErased,
                 ConfirmedCount = row.ConfirmedCount,

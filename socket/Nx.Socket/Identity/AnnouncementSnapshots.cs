@@ -25,7 +25,6 @@ public sealed record ManagedAnnouncementSnapshot(
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
     AnnouncementState State,
-    Guid AuthorMemberId,
     string AuthorName,
     bool AuthorErased,
     int ConfirmedCount,

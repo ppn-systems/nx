@@ -58,11 +58,6 @@ public sealed class NoOpOsIntegration : IUninstallRegistry, IShortcutManager, IS
     }
 
     /// <inheritdoc />
-    public void SetEntry(string startupWindowsFile, string targetExePath)
-    {
-    }
-
-    /// <inheritdoc />
     public void SyncEntryIfPresent(string startupWindowsFile, string targetExePath)
     {
     }

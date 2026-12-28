@@ -48,7 +48,7 @@
     {
         if (await Screen.RoleAssignment.SubmitAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_MemberRolesSaved");
+            Toasts.Show("Toast_MemberRolesSaved");
             await OnChanged.InvokeAsync();
         }
     }
@@ -58,7 +58,7 @@
         bool unlock = Screen.Lock.Target?.Status == MemberStatus.Disabled;
         if (await Screen.Lock.ConfirmAsync())
         {
-            Toasts.Show(ToastKind.Success, unlock ? "Toast_MemberUnlocked" : "Toast_MemberLocked");
+            Toasts.Show(unlock ? "Toast_MemberUnlocked" : "Toast_MemberLocked");
             await OnChanged.InvokeAsync();
         }
     }
@@ -67,7 +67,7 @@
     {
         if (await Screen.Edit.SubmitAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_MemberSaved");
+            Toasts.Show("Toast_MemberSaved");
             await OnChanged.InvokeAsync();
         }
     }
@@ -76,7 +76,7 @@
     {
         if (await Screen.Reset.SubmitAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_PasswordReset");
+            Toasts.Show("Toast_PasswordReset");
             await OnChanged.InvokeAsync();
         }
     }
@@ -85,7 +85,7 @@
     {
         if (await Screen.Export.ConfirmAsync())
         {
-            Toasts.Show(ToastKind.Success, "Dsr_Toast_ExportQueued");
+            Toasts.Show("Dsr_Toast_ExportQueued");
             await OnChanged.InvokeAsync();
         }
     }
@@ -94,7 +94,7 @@
     {
         if (await Screen.Erase.ConfirmAsync())
         {
-            Toasts.Show(ToastKind.Success, "Dsr_Toast_EraseQueued");
+            Toasts.Show("Dsr_Toast_EraseQueued");
             await OnErased.InvokeAsync();
             await OnChanged.InvokeAsync();
         }

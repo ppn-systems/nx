@@ -45,31 +45,26 @@ public sealed class PrivacyNoticeHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetPrivacyNoticeStatus, GetPrivacyNoticeStatusReply, IPrivacyNoticeService, (OpStatus Status, int Acknowledged, long AtMs)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<GetPrivacyNoticeStatus, GetPrivacyNoticeStatusReply, IPrivacyNoticeService, (OpStatus Status, int Acknowledged)>(
             context,
             this._registry,
             this._service,
             static async (rc, service, ct) =>
             {
                 (OpStatus status, PrivacyAckRecord? latest) = await service.GetStatusAsync(rc, ct).ConfigureAwait(false);
-                return (
-                    status,
-                    latest?.Version ?? 0,
-                    latest is null ? 0 : latest.AcknowledgedAt.ToUnixTimeMilliseconds());
+                return (status, latest?.Version ?? 0);
             },
             static (reply, res) =>
             {
                 reply.Status = res.Status;
                 reply.CurrentVersion = res.Status == OpStatus.Ok ? PrivacyNoticePolicy.CurrentVersion : 0;
                 reply.AcknowledgedVersion = res.Acknowledged;
-                reply.AcknowledgedAtUnixMs = res.AtMs;
             },
             static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
                 reply.CurrentVersion = 0;
                 reply.AcknowledgedVersion = 0;
-                reply.AcknowledgedAtUnixMs = 0;
             });
     }
 

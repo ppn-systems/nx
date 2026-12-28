@@ -260,7 +260,7 @@
         bool provisioned = await _screen.Provision.SubmitAsync();
         if (provisioned)
         {
-            Toasts.Show(ToastKind.Success, "Toast_MemberProvisioned");
+            Toasts.Show("Toast_MemberProvisioned");
         }
     }
 

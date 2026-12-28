@@ -115,7 +115,7 @@ internal sealed class ContactSocketClient : IContactSocketClient
     {
         ArgumentNullException.ThrowIfNull(handler);
         return _channel.Subscribe<ContactsChangedEvent>(
-            packet => handler(new ContactsChangedPush(packet.ChangeKind, packet.SubjectId)));
+            packet => handler(new ContactsChangedPush(packet.ChangeKind)));
     }
 
     private static FriendContactSnapshot[] MapFriendContacts(FriendContactWire[]? wires)
@@ -133,8 +133,7 @@ internal sealed class ContactSocketClient : IContactSocketClient
                 w.MemberId,
                 w.DisplayName ?? string.Empty,
                 w.Email ?? string.Empty,
-                w.AvatarObjectId,
-                w.FriendedAtUnixMs);
+                w.AvatarObjectId);
         }
 
         return result;

@@ -92,7 +92,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
             size,
             _time.GetUtcNow().AddDays(-RoomAdministrationPolicy.InactiveAfterDays));
         IReadOnlyList<AdministeredRoomRecord> rooms = await _store
-            .ListRoomsAsync(context.OrganizationId, context.MemberId, page, ct)
+            .ListRoomsAsync(context.OrganizationId, page, ct)
             .ConfigureAwait(false);
 
         return rooms.Count > size ? (OpStatus.Ok, [.. rooms.Take(size)], true) : (OpStatus.Ok, rooms, false);
@@ -215,7 +215,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
                 await _realtimeGroups
                     .AddMemberAndSettleAsync(watches[addedId], _roomStore, context.OrganizationId, addedId, roomId, CancellationToken.None)
                     .ConfigureAwait(false);
-                await this.NotifyAsync(context.OrganizationId, addedId, roomId, RoomListChangeKind.Joined, change.MetadataVersion).ConfigureAwait(false);
+                await this.NotifyAsync(context.OrganizationId, addedId, roomId, RoomListChangeKind.Joined).ConfigureAwait(false);
             }
 
             foreach (ClosedRoomInvitation invitation in change.SettledInvitations)
@@ -224,7 +224,6 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
                     context.OrganizationId,
                     invitation.InviteeId,
                     ContactsChangeKind.RoomInvitationUpdated,
-                    invitation.InvitationId.Value,
                     CancellationToken.None).ConfigureAwait(false);
             }
 
@@ -264,14 +263,13 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
 
         // Out of the group before the system message goes out: what follows is not for the removed member.
         await _realtimeGroups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, roomId, CancellationToken.None).ConfigureAwait(false);
-        await this.NotifyAsync(context.OrganizationId, memberId, roomId, RoomListChangeKind.Left, change.MetadataVersion).ConfigureAwait(false);
+        await this.NotifyAsync(context.OrganizationId, memberId, roomId, RoomListChangeKind.Left).ConfigureAwait(false);
         if (!change.CancelledInvitationId.IsEmpty)
         {
             await _chatNotifier.PublishContactsChangedAsync(
                 context.OrganizationId,
                 memberId,
                 ContactsChangeKind.RoomInvitationUpdated,
-                change.CancelledInvitationId.Value,
                 CancellationToken.None).ConfigureAwait(false);
         }
 
@@ -319,16 +317,15 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
         IReadOnlyList<RoomMemberRecord> members = await _roomStore.ListRoomMembersAsync(organizationId, roomId, CancellationToken.None).ConfigureAwait(false);
         foreach (RoomMemberRecord member in members)
         {
-            await this.NotifyAsync(organizationId, member.MemberId, roomId, RoomListChangeKind.MetadataUpdated, change.MetadataVersion).ConfigureAwait(false);
+            await this.NotifyAsync(organizationId, member.MemberId, roomId, RoomListChangeKind.MetadataUpdated).ConfigureAwait(false);
         }
     }
 
-    private Task NotifyAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind kind, int metadataVersion)
+    private Task NotifyAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind kind)
         => _chatNotifier.PublishRoomListChangedAsync(
             organizationId,
             memberId,
             roomId,
             kind,
-            metadataVersion: metadataVersion,
             ct: CancellationToken.None);
 }

@@ -451,10 +451,10 @@ public sealed class MemberAdminServiceTests
         IReadOnlyList<PushDeviceRecord> rows = push.Inner.Rows;
         for (int i = 0; i < ids.Length; i++)
         {
-            _ = Assert.NotNull(FindRow(rows, ids[i]).InvalidatedAt);
+            Assert.False(push.Inner.IsActive(FindRow(rows, ids[i]).Id));
         }
 
-        Assert.Null(FindRow(rows, otherId).InvalidatedAt);
+        Assert.True(push.Inner.IsActive(FindRow(rows, otherId).Id));
     }
 
     private static PushDeviceRecord FindRow(IReadOnlyList<PushDeviceRecord> rows, Guid id)

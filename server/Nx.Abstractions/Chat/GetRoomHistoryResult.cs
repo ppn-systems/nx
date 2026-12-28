@@ -4,7 +4,6 @@
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
-using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat;
 
@@ -15,9 +14,6 @@ public sealed record GetRoomHistoryResult
 {
     /// <summary>Operation status.</summary>
     public required OpStatus Status { get; init; }
-
-    /// <summary>Target room identifier.</summary>
-    public RoomId RoomId { get; init; }
 
     /// <summary>Whether older messages exist before the earliest returned item.</summary>
     public bool HasMore { get; init; }

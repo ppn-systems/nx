@@ -64,8 +64,6 @@ public static class ScreenErrors
             IdentityAuthFailure.SessionExpired => "Login_Error_SessionExpired",
             IdentityAuthFailure.SessionRevoked => "Login_Error_SessionRevoked",
             IdentityAuthFailure.RateLimited => "Login_Error_RateLimited",
-            IdentityAuthFailure.PasswordChangeRequired => "Login_Error_PasswordChangeRequired",
-            IdentityAuthFailure.InsufficientRolePriority => "Login_Error_InsufficientRolePriority",
             _ => "Login_Error_Generic",
         };
 

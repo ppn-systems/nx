@@ -11,9 +11,6 @@ namespace Nx.FCM.Providers;
 /// <summary>Delivers one <see cref="PushMessage"/> to one device through one provider.</summary>
 internal interface IPushSender
 {
-    /// <summary>Provider this sender serves.</summary>
-    PushProvider Provider { get; }
-
     /// <summary>Sends <paramref name="message"/> to <paramref name="device"/>.</summary>
     Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct);
 }

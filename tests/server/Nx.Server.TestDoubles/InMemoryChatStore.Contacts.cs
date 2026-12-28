@@ -96,7 +96,6 @@ public sealed partial class InMemoryChatStore
                     MemberId = peerId,
                     DisplayName = peerId.Value.ToString("N")[..6],
                     Email = string.Empty,
-                    FriendedAt = kv.Value,
                 });
             }
 
@@ -489,7 +488,6 @@ public sealed partial class InMemoryChatStore
                 Status = RoomInvitationAcceptStatus.Accepted,
                 RoomId = existing.RoomId,
                 InviterId = existing.InviterId,
-                RoomMetadataVersion = room.MetadataVersion,
             });
         }
     }

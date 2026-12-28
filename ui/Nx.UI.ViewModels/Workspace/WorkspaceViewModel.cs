@@ -662,7 +662,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
-    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id), this.ActionBanner);
+    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, this.ActionBanner);
 
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
     public void SetCompactLayout(bool isCompact) => _sections.SetCompactLayout(isCompact);

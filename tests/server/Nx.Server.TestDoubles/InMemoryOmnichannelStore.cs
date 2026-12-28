@@ -1055,6 +1055,15 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    /// <summary>Gets the contact's phone, or <see langword="null"/> when none was detected or set.</summary>
+    public string? PhoneOf(OrganizationId organizationId, Guid contactId)
+    {
+        lock (_gate)
+        {
+            return _contactPhones.TryGetValue((organizationId, contactId), out (string Phone, bool AgentSet) found) ? found.Phone : null;
+        }
+    }
+
     /// <summary>Records the agent-typed name of a contact, which wins over the provider's; <see langword="null"/> clears it.</summary>
     public void SetContactNameOverride(OrganizationId organizationId, Guid contactId, string? name)
     {
@@ -1387,7 +1396,7 @@ public sealed class InMemoryOmnichannelStore :
                 return Task.CompletedTask;
             }
 
-            OutboundJobRecord job = _jobs[index] with { State = OutboundJobState.Sent, ProviderMessageId = providerMessageId, LastError = string.Empty };
+            OutboundJobRecord job = _jobs[index] with { State = OutboundJobState.Sent, ProviderMessageId = providerMessageId };
             _jobs[index] = job;
             OutboundPart part = this.PartOf(jobId);
             bool allSent = _jobs.All(j => j.MessageId != job.MessageId || j.Kind != OutboundJobKind.Send || j.State == OutboundJobState.Sent);
@@ -1420,7 +1429,7 @@ public sealed class InMemoryOmnichannelStore :
             if (index >= 0)
             {
                 OutboundJobRecord job = _jobs[index];
-                _jobs[index] = job with { State = OutboundJobState.Pending, LastError = errorMessage, DueAt = retryAt, Attempts = Math.Max(job.Attempts - 1, 0) };
+                _jobs[index] = job with { State = OutboundJobState.Pending, DueAt = retryAt, Attempts = Math.Max(job.Attempts - 1, 0) };
                 _ = _sendStarted.Remove(jobId);
             }
 
@@ -1452,7 +1461,7 @@ public sealed class InMemoryOmnichannelStore :
 
         OutboundJobRecord job = _jobs[index];
         bool permanent = retryAt is null;
-        _jobs[index] = job with { State = permanent ? OutboundJobState.Failed : OutboundJobState.Pending, LastError = errorMessage, DueAt = retryAt ?? job.DueAt };
+        _jobs[index] = job with { State = permanent ? OutboundJobState.Failed : OutboundJobState.Pending, DueAt = retryAt ?? job.DueAt };
         _ = _sendStarted.Remove(jobId);
         if (permanent && job.Kind == OutboundJobKind.Send)
         {
@@ -1469,7 +1478,7 @@ public sealed class InMemoryOmnichannelStore :
                     OutboundJobRecord text = _jobs[i];
                     if (text.MessageId == job.MessageId && text.Kind == OutboundJobKind.Send && text.State == OutboundJobState.Pending && this.PartOf(text.Id) == OutboundPart.Text)
                     {
-                        _jobs[i] = text with { State = OutboundJobState.Failed, LastError = "previous_part_failed" };
+                        _jobs[i] = text with { State = OutboundJobState.Failed };
                     }
                 }
             }
@@ -1794,7 +1803,6 @@ public sealed class InMemoryOmnichannelStore :
             // As the SQL does: a group event (empty member) has no read state, and a member's count is capped at 100.
             UnreadCount = memberId.IsEmpty ? 0 : Math.Min(100, messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead)),
             LastMessagePreview = last is null || last.RecalledAt is not null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
-            HasPhone = _contactPhones.ContainsKey((conversation.OrganizationId, conversation.ContactId)),
             ChannelKind = _accounts.TryGetValue((conversation.OrganizationId, conversation.ChannelAccountId), out ChannelAccountRecord? account) ? account.Kind : default,
         };
     }

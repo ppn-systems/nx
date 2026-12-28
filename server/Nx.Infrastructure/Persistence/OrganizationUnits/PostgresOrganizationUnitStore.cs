@@ -253,7 +253,7 @@ public sealed class PostgresOrganizationUnitStore : IOrganizationUnitStore
             }
 
             RoomId roomId = unit.Value.RoomId;
-            (long lastSeq, int metadataVersion, bool isClosed)? lockedRoom = await ChatSessionQueries
+            (long lastSeq, bool isClosed)? lockedRoom = await ChatSessionQueries
                 .LockRoomForMembershipChangeAsync(db, organizationId, roomId, ct)
                 .ConfigureAwait(false);
             if (lockedRoom is null)

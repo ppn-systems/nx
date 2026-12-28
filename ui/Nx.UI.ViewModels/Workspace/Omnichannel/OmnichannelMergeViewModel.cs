@@ -278,9 +278,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
                 .Select(g => new OmnichannelMergeCandidateViewModel(
                     g.Key,
                     g.First().Title,
-                    g.First().ExternalChannel,
                     this.ChannelName(g.First().ExternalChannel),
-                    g.Count(),
                     current is not null && g.Any(r => r.ChannelAccountId == current.ChannelAccountId),
                     string.Format(System.Globalization.CultureInfo.CurrentCulture, _loc.OmnichannelMergeConversationCount, g.Count()))
                 {

@@ -579,7 +579,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Messages = x,
             OutboundMessages = x,
             MessageActions = x,
-            MessageStates = x,
             Media = x,
             Proxies = x,
             Markers = _markers = new InMemoryConversationMarkerStore(x, x),

@@ -19,5 +19,4 @@ public sealed record AdministeredRoomSnapshot(
     long CreatedAtUnixMs,
     bool IsClosed,
     bool IsManaged,
-    bool HasLegalHold,
-    bool IsCallerMember);
+    bool HasLegalHold);

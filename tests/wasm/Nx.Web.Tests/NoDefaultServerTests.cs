@@ -17,7 +17,6 @@ namespace Nx.Web.Tests;
 
 public sealed class NoDefaultServerTests : IAsyncLifetime
 {
-    private const string TypedHostKey = "chat.example.com:443";
     private static readonly string s_observed = new('a', 64);
 
     private readonly InMemoryServerKeyStore _keys = new();
@@ -114,7 +113,7 @@ public sealed class NoDefaultServerTests : IAsyncLifetime
         ServerSelection selection = new(options, store, "admin.example.com");
         ScopedInMemoryVault vault = new(selection);
         _ = this._probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, s_observed, TypedHostKey)));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, s_observed)));
         ServerTrust trust = new(options, selection, this._keys, this._probe, this._time);
         AdminSession admin = new(options, "admin.example.com", this._factory, vault, this._lock, this._time, trust);
         this._created.Add(admin);

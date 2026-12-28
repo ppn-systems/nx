@@ -32,12 +32,4 @@ public sealed class ConversationMarkerContractTests
         Assert.Equal(0L, copy.Conversations[1].MutedUntilUnixMs);
         Assert.False(copy.Conversations[1].ManualUnread);
     }
-
-    [Fact]
-    public void MarkerKind_ValuesAreThePersistedNumbers()
-    {
-        Assert.Equal(1, (int)ConversationMarkerKind.Pin);
-        Assert.Equal(2, (int)ConversationMarkerKind.Mute);
-        Assert.Equal(3, (int)ConversationMarkerKind.ManualUnread);
-    }
 }

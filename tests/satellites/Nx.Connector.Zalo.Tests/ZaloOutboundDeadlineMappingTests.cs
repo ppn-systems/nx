@@ -160,7 +160,7 @@ public sealed class ZaloOutboundDeadlineMappingTests
         };
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", null));
+            .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "xin chào", null));
         return job;
     }
 }

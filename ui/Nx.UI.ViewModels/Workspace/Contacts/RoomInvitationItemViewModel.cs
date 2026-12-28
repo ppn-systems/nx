@@ -20,7 +20,6 @@ public sealed partial class RoomInvitationItemViewModel : ObservableObject
     /// <summary>Initializes a new <see cref="RoomInvitationItemViewModel"/>.</summary>
     public RoomInvitationItemViewModel(
         Guid invitationId,
-        Guid roomId,
         string roomName,
         string invitedBySubtitle,
         int colorIndex,
@@ -31,7 +30,6 @@ public sealed partial class RoomInvitationItemViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(onRespond);
 
         this.InvitationId = invitationId;
-        this.RoomId = roomId;
         this.RoomName = roomName;
         this.InvitedBySubtitle = invitedBySubtitle;
         this.Initials = VietnameseTextFolder.ExtractInitials(roomName);
@@ -45,9 +43,6 @@ public sealed partial class RoomInvitationItemViewModel : ObservableObject
 
     /// <summary>Invitation identifier.</summary>
     public Guid InvitationId { get; }
-
-    /// <summary>Target group or channel identifier.</summary>
-    public Guid RoomId { get; }
 
     /// <summary>Target group or channel name.</summary>
     public string RoomName { get; }

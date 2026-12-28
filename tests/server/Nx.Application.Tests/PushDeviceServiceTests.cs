@@ -91,7 +91,7 @@ public sealed class PushDeviceServiceTests
         Assert.Equal(member, row.MemberId);
         Assert.Equal(s_organization, row.OrganizationId);
         Assert.Equal(ctx.DeviceSessionId.Value, row.DeviceSessionId);
-        Assert.Null(row.InvalidatedAt);
+        Assert.True(_registry.IsActive(row.Id));
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class PushDeviceServiceTests
         Assert.Equal(20, _registry.Active(s_organization, member).Count);
         Assert.DoesNotContain(_registry.Active(s_organization, member), r => r.Id == oldest);
         Assert.Contains(_registry.Active(s_organization, member), r => r.Id == newest.DeviceId);
-        _ = Assert.NotNull(Assert.Single(_registry.Rows, r => r.Id == oldest).InvalidatedAt);
+        Assert.False(_registry.IsActive(Assert.Single(_registry.Rows, r => r.Id == oldest).Id));
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class PushDeviceServiceTests
 
         Assert.Equal(OpStatus.Ok, await _service.UnregisterAsync(Context(owner), reg.DeviceId));
         Assert.Empty(_registry.Active(s_organization, owner));
-        _ = Assert.NotNull(Assert.Single(_registry.Rows).InvalidatedAt);
+        Assert.False(_registry.IsActive(Assert.Single(_registry.Rows).Id));
     }
 
     [Fact]

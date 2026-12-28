@@ -21,5 +21,4 @@ public interface IServerKeyProbe
 /// <summary>Outcome of <see cref="IServerKeyProbe.ProbeAsync"/>.</summary>
 /// <param name="Status">Probe status.</param>
 /// <param name="ServerPublicKeyHex">Observed server key (TOFU confirmation or trusted pinned), else empty.</param>
-/// <param name="HostKey">Normalized <c>host:port</c> key reported by the probe.</param>
-public sealed record ServerKeyProbeResult(ServerProbeStatus Status, string ServerPublicKeyHex, string HostKey);
+public sealed record ServerKeyProbeResult(ServerProbeStatus Status, string ServerPublicKeyHex);

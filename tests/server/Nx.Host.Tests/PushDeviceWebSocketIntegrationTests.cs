@@ -149,7 +149,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(PushProvider.Fcm, row.Provider);
             Assert.Equal(PushPlatform.Android, row.Platform);
             Assert.Equal("en-US", row.Locale);
-            Assert.Null(row.InvalidatedAt);
+            Assert.True(_devices.IsActive(row.Id));
 
             // A refused combination surfaces as Invalid and stores nothing.
             (OpStatus bad, Guid badId) = await client
@@ -160,14 +160,14 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
             _ = Assert.Single(_devices.Rows);
 
             Assert.Equal(OpStatus.Ok, await client.UnregisterPushDeviceAsync(deviceId).ConfigureAwait(true));
-            _ = Assert.NotNull(Assert.Single(_devices.Rows).InvalidatedAt);
+            Assert.False(_devices.IsActive(Assert.Single(_devices.Rows).Id));
 
             // Re-registering the same token revives the row, then sign-out of the session invalidates it.
             (_, Guid again) = await client
                 .RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-1", "com.nx.chat", "vi-VN")
                 .ConfigureAwait(true);
             Assert.Equal(deviceId, again);
-            Assert.Null(Assert.Single(_devices.Rows).InvalidatedAt);
+            Assert.True(_devices.IsActive(Assert.Single(_devices.Rows).Id));
 
             using PacketScope<SignOutSession> signOut = PacketFactory<SignOutSession>.Acquire();
             signOut.Value.AllDevices = false;
@@ -181,7 +181,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
                 // The server disconnects the signed-out session, which can race the reply.
             }
 
-            _ = Assert.NotNull(Assert.Single(_devices.Rows).InvalidatedAt);
+            Assert.False(_devices.IsActive(Assert.Single(_devices.Rows).Id));
         }
         finally
         {

@@ -417,7 +417,7 @@ public sealed class RoomsScreenTests
     }
 
     private static AdministeredRoomSnapshot Room(string name)
-        => new(Guid.CreateVersion7(), RoomKind.PrivateChannel, name, 2, 0, [], 1_700_000_000_000, 1_690_000_000_000, false, false, false, false);
+        => new(Guid.CreateVersion7(), RoomKind.PrivateChannel, name, 2, 0, [], 1_700_000_000_000, 1_690_000_000_000, false, false, false);
 
     private static RoomMemberSnapshot Member(Guid id, string name, RoomMemberRole role = RoomMemberRole.Member)
         => new(id, name, role, Guid.Empty);

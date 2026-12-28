@@ -35,8 +35,6 @@ internal sealed class ApnsSender : IPushSender
         _host = useSandbox ? "api.sandbox.push.apple.com" : "api.push.apple.com";
     }
 
-    public PushProvider Provider => PushProvider.Apns;
-
     public async Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct)
     {
         if (!IsHexToken(device.Token))

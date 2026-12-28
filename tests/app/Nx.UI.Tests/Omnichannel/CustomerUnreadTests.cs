@@ -252,7 +252,7 @@ public sealed class CustomerUnreadTests
 
             if (contact)
             {
-                w.Harness.PushChannelContact(new ChannelContactSnapshot(s_contact, "Lan", string.Empty, Guid.Empty, [], 1));
+                w.Harness.PushChannelContact(new ChannelContactSnapshot(s_contact, "Lan", string.Empty, Guid.Empty, 1));
             }
             else
             {

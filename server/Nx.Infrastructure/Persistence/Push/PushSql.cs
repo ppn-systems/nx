@@ -15,7 +15,7 @@ internal static class PushSql
 {
     private const string DeviceColumns = """
         organization_id, id, member_id, device_session_id, provider, platform, token, app_id, locale,
-               created_at, updated_at, invalidated_at
+               created_at, updated_at
         """;
 
     // ---- Global (no RLS) registry read: allowlisted in SqlTenantIsolationGuardTests ----

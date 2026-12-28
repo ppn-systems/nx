@@ -204,7 +204,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             Assert.True((await session2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
 
             SessionAuthOutcome auth = await session2.DeviceSessions.AuthenticateSessionAsync(sessionToken, deviceId).ConfigureAwait(true);
-            Assert.True(auth.IsOk);
+            Assert.Equal(OpStatus.Ok, auth.Status);
             Assert.True(session2.IsAuthenticated);
             Assert.NotEqual(sessionToken, auth.RotatedSessionToken);
 

@@ -51,7 +51,6 @@ public sealed class UnavailableStorageServiceTests
         Assert.Equal(Guid.Empty, outcome.ObjectId.Value);
         Assert.Empty(outcome.SidecarBaseUrl);
         Assert.Empty(outcome.PresignTicket);
-        Assert.Empty(outcome.OriginalFileName);
         Assert.Empty(outcome.ContentType);
         Assert.Equal(0L, outcome.SizeBytes);
         Assert.Equal(0L, outcome.ExpiresAtUnixMs);

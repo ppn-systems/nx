@@ -301,7 +301,7 @@ public sealed class RoomAccessLookupCountTests
         public Task<IReadOnlyList<PublicChannelRecord>> ListPublicChannelsAsync(OrganizationId organizationId, MemberId callerId, string nameQuery, RoomId afterRoomId, int limit, CancellationToken ct = default)
             => _inner.ListPublicChannelsAsync(organizationId, callerId, nameQuery, afterRoomId, limit, ct);
 
-        public Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+        public Task<(bool Joined, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
             => _inner.JoinPublicChannelAsync(organizationId, roomId, memberId, nowUtc, ct);
 
         public Task<(IReadOnlyList<MemberId> Added, IReadOnlyList<ClosedRoomInvitation> Settled)> AddRoomMembersAsync(OrganizationId organizationId, RoomId roomId, IReadOnlyList<MemberId> memberIds, DateTimeOffset nowUtc, CancellationToken ct = default)
@@ -343,11 +343,11 @@ public sealed class RoomAccessLookupCountTests
 
         public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, int metadataVersion = 0, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default) => Task.CompletedTask;
 

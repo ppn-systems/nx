@@ -98,11 +98,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
 
     /// <summary>Currently displayed photo entry.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedPhoto))]
     public partial PhotoFilmstripItemViewModel? SelectedPhoto { get; set; }
-
-    /// <summary>True when a photo is selected.</summary>
-    public bool HasSelectedPhoto => this.SelectedPhoto is not null;
 
     /// <summary>Current image zoom factor (<c>0.25..4.0</c>).</summary>
     [ObservableProperty]

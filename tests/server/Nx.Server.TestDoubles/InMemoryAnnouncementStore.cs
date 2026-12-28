@@ -46,7 +46,7 @@ public sealed class InMemoryAnnouncementStore : IAnnouncementStore
                     .OrderByDescending(static r => r.Content.EndsAt).ThenByDescending(static r => r.Id)
                     .Take(limit)
                     .Select(r => new ManagedAnnouncement(
-                        r.Id, r.Content, r.WithdrawnAt, r.Author, "Author", false,
+                        r.Id, r.Content, r.WithdrawnAt, "Author", false,
                         _receipts.Count(c => c.OrganizationId == organizationId && c.Id == r.Id),
                         r.UpdatedAt)),
             ]);

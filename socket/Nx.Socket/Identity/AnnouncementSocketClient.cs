@@ -142,7 +142,6 @@ internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient
                     DateTimeOffset.FromUnixTimeMilliseconds(item.StartsAtUnixMs),
                     DateTimeOffset.FromUnixTimeMilliseconds(item.EndsAtUnixMs),
                     item.State,
-                    item.AuthorMemberId,
                     item.AuthorName ?? string.Empty,
                     item.AuthorErased,
                     item.ConfirmedCount,

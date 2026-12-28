@@ -394,7 +394,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = string.Empty };
         IServerKeyProbe probe = Substitute.For<IServerKeyProbe>();
         _ = probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64), "nx.example.com:443")));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64))));
         AdminSession admin = new(
             options,
             "admin.example.com",
@@ -718,7 +718,7 @@ public sealed class AdminSessionTests : IAsyncLifetime
     {
         ISocketSession session = this.QueueSignIn(["*"], mustChange: false);
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1, DateTimeOffset.UnixEpoch)));
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(2, 1)));
         _ = session.Compliance.AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(Refusal(ProtocolReason.RATE_LIMITED));
         AdminSession admin = this.Create();

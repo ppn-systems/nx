@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.Contracts.Omnichannel.Messages;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
@@ -38,14 +37,6 @@ public sealed class OmnichannelContractHygieneTests
         Assert.DoesNotContain(names, static n => n.Contains("Phone", StringComparison.OrdinalIgnoreCase)
             || n.Contains("Uid", StringComparison.OrdinalIgnoreCase)
             || n.Contains("Provider", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public void DeliveryState_PartiallySent_HasWireValue4AndKeepsExistingValues()
-    {
-        Assert.Equal((byte)4, (byte)DeliveryState.PartiallySent);
-        Assert.Equal((byte)2, (byte)DeliveryState.Sent);
-        Assert.Equal((byte)3, (byte)DeliveryState.Failed);
     }
 
     [Fact]

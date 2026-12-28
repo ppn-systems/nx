@@ -25,8 +25,7 @@ public sealed class ShowcaseServerConnectionGateway : IServerConnectionGateway
             false,
             ServerProbeStatus.NetworkError,
             null,
-            null,
-            Detail: "Live socket gateway is not configured in showcase mode."));
+            null));
     }
 
     /// <inheritdoc />

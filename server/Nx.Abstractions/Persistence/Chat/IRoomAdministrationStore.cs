@@ -21,7 +21,6 @@ public interface IRoomAdministrationStore
     /// <summary>Returns up to <c>query.Limit + 1</c> public and private channels ordered by folded name.</summary>
     Task<IReadOnlyList<AdministeredRoomRecord>> ListRoomsAsync(
         OrganizationId organizationId,
-        MemberId callerId,
         AdministeredRoomQuery query,
         CancellationToken ct = default);
 

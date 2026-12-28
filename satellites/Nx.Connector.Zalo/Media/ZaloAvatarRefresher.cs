@@ -352,7 +352,7 @@ internal sealed class ZaloAvatarRefresher
                 MediaDownloadFailure.InvalidUrl or MediaDownloadFailure.SchemeNotAllowed
                     or MediaDownloadFailure.HostNotAllowed or MediaDownloadFailure.PrivateAddress => "failed (host refused)",
                 MediaDownloadFailure.TooLarge => "failed (too large)",
-                MediaDownloadFailure.TypeMismatch or MediaDownloadFailure.UnsupportedType => "failed (type refused)",
+                MediaDownloadFailure.TypeMismatch => "failed (type refused)",
                 MediaDownloadFailure.None or MediaDownloadFailure.HttpStatus or MediaDownloadFailure.TooManyRedirects
                     or MediaDownloadFailure.Timeout or MediaDownloadFailure.Transport or MediaDownloadFailure.EmptyBody => FailedDownload,
                 _ => FailedDownload,

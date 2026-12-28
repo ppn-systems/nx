@@ -320,7 +320,7 @@ public sealed class DirectRoomNameTests
 
         // The timer of the disappearing messages shows that the pushed row was applied.
         scene.Serves(Direct(s_room, s_lan) with { DisappearingSeconds = 60 });
-        scene.Harness.PushRoomList(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 1, 0, 2));
+        scene.Harness.PushRoomList(new ChatRoomListPush(s_room, RoomListChangeKind.MetadataUpdated, 1, 0));
         await scene.UntilAsync(() => scene.Vm.Room.RoomActions.DisappearingSeconds == 60).ConfigureAwait(true);
         scene.AssertOpen("Lan");
         Assert.Equal("Lan", scene.Title(s_room));
@@ -384,7 +384,7 @@ public sealed class DirectRoomNameTests
         => new(room, RoomKind.Direct, string.Empty, string.Empty, peer, 1, 2, RoomMemberRole.Member, 1, 0, 0, 0);
 
     // Friends, so the chats are in the main list and not in the strangers folder.
-    private static FriendContactSnapshot Friend(Guid id) => new(id, string.Empty, string.Empty, Guid.Empty, 0);
+    private static FriendContactSnapshot Friend(Guid id) => new(id, string.Empty, string.Empty, Guid.Empty);
 
     private static OrganizationMemberSnapshot Member(string name, Guid id) => new(id, name, "member@example.test");
 

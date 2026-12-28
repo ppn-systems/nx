@@ -21,17 +21,14 @@ internal sealed class WindowsStartupRegistrar : IStartupRegistrar
     // As DesktopHost.TrayArgument of the app: the window stays hidden.
     private const string TrayArgument = "--tray";
 
-    public void SetEntry(string startupWindowsFile, string targetExePath)
-        => Apply(startupWindowsFile, targetExePath, onlyIfPresent: false);
-
     public void SyncEntryIfPresent(string startupWindowsFile, string targetExePath)
-        => Apply(startupWindowsFile, targetExePath, onlyIfPresent: true);
+        => Apply(startupWindowsFile, targetExePath);
 
     public void RemoveEntry(string startupWindowsFile)
-        => Apply(startupWindowsFile, targetExePath: null, onlyIfPresent: true);
+        => Apply(startupWindowsFile, targetExePath: null);
 
-    // Without a target the entry is removed.
-    private static void Apply(string startupWindowsFile, string? targetExePath, bool onlyIfPresent)
+    // Changes only an entry that exists; without a target it is removed.
+    private static void Apply(string startupWindowsFile, string? targetExePath)
     {
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(startupWindowsFile))
         {
@@ -43,7 +40,7 @@ internal sealed class WindowsStartupRegistrar : IStartupRegistrar
         try
         {
             using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (onlyIfPresent && key.GetValue(name) is null && !File.Exists(earlierFile))
+            if (key.GetValue(name) is null && !File.Exists(earlierFile))
             {
                 return;
             }

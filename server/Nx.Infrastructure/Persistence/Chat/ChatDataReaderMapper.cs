@@ -149,14 +149,14 @@ internal static class ChatDataReaderMapper
     public static async Task<RoomSummaryRecord> ReadRoomSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
         Guid? peerGuid = await reader.ReadNullableGuidAsync(4, ct).ConfigureAwait(false);
-        Guid? avatarGuid = await reader.ReadNullableGuidAsync(13, ct).ConfigureAwait(false);
-        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(15, ct).ConfigureAwait(false);
-        Guid? pinnedMsgGuid = await reader.ReadNullableGuidAsync(21, ct).ConfigureAwait(false);
-        Guid? lastSenderGuid = await reader.ReadNullableGuidAsync(27, ct).ConfigureAwait(false);
-        string? lastContentType = await reader.ReadNullableStringAsync(30, ct).ConfigureAwait(false);
-        string? lastFileName = await reader.ReadNullableStringAsync(31, ct).ConfigureAwait(false);
-        DateTimeOffset lastActivityAt = await reader.GetFieldValueAsync<DateTimeOffset>(33, ct).ConfigureAwait(false);
-        DateTimeOffset? lastExpiresAt = await reader.ReadNullableDateTimeOffsetAsync(34, ct).ConfigureAwait(false);
+        Guid? avatarGuid = await reader.ReadNullableGuidAsync(12, ct).ConfigureAwait(false);
+        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(14, ct).ConfigureAwait(false);
+        Guid? pinnedMsgGuid = await reader.ReadNullableGuidAsync(20, ct).ConfigureAwait(false);
+        Guid? lastSenderGuid = await reader.ReadNullableGuidAsync(26, ct).ConfigureAwait(false);
+        string? lastContentType = await reader.ReadNullableStringAsync(29, ct).ConfigureAwait(false);
+        string? lastFileName = await reader.ReadNullableStringAsync(30, ct).ConfigureAwait(false);
+        DateTimeOffset lastActivityAt = await reader.GetFieldValueAsync<DateTimeOffset>(32, ct).ConfigureAwait(false);
+        DateTimeOffset? lastExpiresAt = await reader.ReadNullableDateTimeOffsetAsync(33, ct).ConfigureAwait(false);
 
         return new RoomSummaryRecord
         {
@@ -166,37 +166,36 @@ internal static class ChatDataReaderMapper
             Topic = reader.GetString(3),
             PeerMemberId = peerGuid is { } peer ? new MemberId(peer) : null,
             LastSeq = reader.GetInt64(5),
-            MetadataVersion = reader.GetInt32(6),
-            MemberCount = reader.GetInt32(7),
-            MyRole = (RoomMemberRole)reader.GetInt16(8),
-            LastReadSeq = reader.GetInt64(9),
-            MentionCount = reader.GetInt32(10),
-            UnreadCountCapped = reader.GetInt32(11),
-            AllMentionCountCapped = reader.GetInt32(12),
+            MemberCount = reader.GetInt32(6),
+            MyRole = (RoomMemberRole)reader.GetInt16(7),
+            LastReadSeq = reader.GetInt64(8),
+            MentionCount = reader.GetInt32(9),
+            UnreadCountCapped = reader.GetInt32(10),
+            AllMentionCountCapped = reader.GetInt32(11),
             AvatarObjectId = avatarGuid is { } av ? new StorageObjectId(av) : null,
-            IsPinned = reader.GetBoolean(14),
+            IsPinned = reader.GetBoolean(13),
             MutedUntilUnixMs = ChatDomainPolicy.ToWireMutedUntilUnixMs(mutedUntil),
-            IsHidden = reader.GetBoolean(16),
-            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(17),
-            HighlightAdminMessages = reader.GetBoolean(18),
-            AllowNewMemberHistory = reader.GetBoolean(19),
-            DisappearingSeconds = reader.GetInt32(20),
+            IsHidden = reader.GetBoolean(15),
+            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(16),
+            HighlightAdminMessages = reader.GetBoolean(17),
+            AllowNewMemberHistory = reader.GetBoolean(18),
+            DisappearingSeconds = reader.GetInt32(19),
             PinnedMessageId = pinnedMsgGuid is { } pm ? new MessageId(pm) : null,
-            PinnedMessagePreview = reader.GetString(22),
-            ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(reader.GetString(23)),
-            NotifyLevel = (NotifyLevel)reader.GetInt16(24),
-            IsSharingBlocked = reader.GetBoolean(25),
-            LastMessageSeq = reader.GetInt64(26),
+            PinnedMessagePreview = reader.GetString(21),
+            ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(reader.GetString(22)),
+            NotifyLevel = (NotifyLevel)reader.GetInt16(23),
+            IsSharingBlocked = reader.GetBoolean(24),
+            LastMessageSeq = reader.GetInt64(25),
             LastMessageSenderId = lastSenderGuid is { } sender ? new MemberId(sender) : null,
-            IsLastMessageSenderErased = reader.GetBoolean(28),
-            LastMessagePreview = reader.GetString(29),
+            IsLastMessageSenderErased = reader.GetBoolean(27),
+            LastMessagePreview = reader.GetString(28),
             LastMessageAttachment = lastContentType is null
                 ? LastMessageAttachmentKind.None
                 : RoomPreviewRules.KindOfAttachment(lastContentType, lastFileName),
-            IsLastMessageRecalled = reader.GetBoolean(32),
+            IsLastMessageRecalled = reader.GetBoolean(31),
             LastActivityAt = lastActivityAt,
             LastMessageExpiresAt = lastExpiresAt,
-            IsClosed = reader.GetBoolean(35),
+            IsClosed = reader.GetBoolean(34),
         };
     }
 
@@ -205,8 +204,8 @@ internal static class ChatDataReaderMapper
 
     public static async Task<RoomSummaryRecord> ReadMutualGroupSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
-        Guid? avatarGuid = await reader.ReadNullableGuidAsync(10, ct).ConfigureAwait(false);
-        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(12, ct).ConfigureAwait(false);
+        Guid? avatarGuid = await reader.ReadNullableGuidAsync(9, ct).ConfigureAwait(false);
+        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false);
 
         return new RoomSummaryRecord
         {
@@ -215,21 +214,20 @@ internal static class ChatDataReaderMapper
             Name = reader.GetString(2),
             Topic = reader.GetString(3),
             LastSeq = reader.GetInt64(4),
-            MetadataVersion = reader.GetInt32(5),
-            MemberCount = reader.GetInt32(6),
-            MyRole = (RoomMemberRole)reader.GetInt16(7),
-            LastReadSeq = reader.GetInt64(8),
-            MentionCount = reader.GetInt32(9),
+            MemberCount = reader.GetInt32(5),
+            MyRole = (RoomMemberRole)reader.GetInt16(6),
+            LastReadSeq = reader.GetInt64(7),
+            MentionCount = reader.GetInt32(8),
             AvatarObjectId = avatarGuid is { } av ? new StorageObjectId(av) : null,
-            IsPinned = reader.GetBoolean(11),
+            IsPinned = reader.GetBoolean(10),
             MutedUntilUnixMs = ChatDomainPolicy.ToWireMutedUntilUnixMs(mutedUntil),
-            IsHidden = reader.GetBoolean(13),
-            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(14),
-            HighlightAdminMessages = reader.GetBoolean(15),
-            AllowNewMemberHistory = reader.GetBoolean(16),
-            DisappearingSeconds = reader.GetInt32(17),
-            NotifyLevel = (NotifyLevel)reader.GetInt16(18),
-            IsSharingBlocked = reader.GetBoolean(19),
+            IsHidden = reader.GetBoolean(12),
+            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(13),
+            HighlightAdminMessages = reader.GetBoolean(14),
+            AllowNewMemberHistory = reader.GetBoolean(15),
+            DisappearingSeconds = reader.GetInt32(16),
+            NotifyLevel = (NotifyLevel)reader.GetInt16(17),
+            IsSharingBlocked = reader.GetBoolean(18),
         };
     }
 

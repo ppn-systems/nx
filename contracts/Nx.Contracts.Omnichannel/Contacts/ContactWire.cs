@@ -32,11 +32,7 @@ public sealed partial class ContactWire
     [SerializeOrder(3)]
     public Guid AvatarObjectId { get; set; }
 
-    /// <summary>Conversations of this contact.</summary>
-    [SerializeOrder(4)]
-    public Guid[] ConversationIds { get; set; } = [];
-
     /// <summary>Last update time in Unix milliseconds.</summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(4)]
     public long UpdatedAtUnixMs { get; set; }
 }

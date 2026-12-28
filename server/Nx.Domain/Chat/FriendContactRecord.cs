@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Chat;
@@ -25,7 +24,4 @@ public sealed record FriendContactRecord
 
     /// <summary>Friend's S3 avatar object identifier, if set.</summary>
     public StorageObjectId? AvatarObjectId { get; init; }
-
-    /// <summary>UTC timestamp when the friendship was created.</summary>
-    public DateTimeOffset FriendedAt { get; init; }
 }

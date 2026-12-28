@@ -88,7 +88,6 @@ public sealed class InstallFromChannelUseCase
             selected.Version,
             createStartMenuShortcut: true,
             createDesktopShortcut: true,
-            registerWindowsStartup: false,
             machineScope,
             registerUninstallEntry: true,
             verifyHealthyStartup: false,

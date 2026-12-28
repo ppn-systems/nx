@@ -117,7 +117,6 @@ public sealed class RoomCreationService : IRoomCreationService
                 context.MemberId,
                 room.Id,
                 RoomListChangeKind.Joined,
-                metadataVersion: room.MetadataVersion,
                 ct: ct).ConfigureAwait(false);
 
             await _chatNotifier.PublishRoomListChangedAsync(
@@ -125,7 +124,6 @@ public sealed class RoomCreationService : IRoomCreationService
                 peerMemberId,
                 room.Id,
                 RoomListChangeKind.Joined,
-                metadataVersion: room.MetadataVersion,
                 ct: ct).ConfigureAwait(false);
 
             _logger.RoomCreated(context.OrganizationId.Value, room.Id.Value, (short)room.Kind);
@@ -138,7 +136,6 @@ public sealed class RoomCreationService : IRoomCreationService
             Kind = room.Kind,
             Created = created,
             LastSeq = room.LastSeq,
-            MetadataVersion = room.MetadataVersion,
         };
     }
 
@@ -248,7 +245,6 @@ public sealed class RoomCreationService : IRoomCreationService
                 memberId,
                 created.Id,
                 RoomListChangeKind.Joined,
-                metadataVersion: created.MetadataVersion,
                 ct: ct).ConfigureAwait(false);
         }
 
@@ -261,7 +257,6 @@ public sealed class RoomCreationService : IRoomCreationService
             Kind = created.Kind,
             Created = true,
             LastSeq = created.LastSeq,
-            MetadataVersion = created.MetadataVersion,
         };
     }
 }

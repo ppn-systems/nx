@@ -24,6 +24,7 @@ public sealed partial class DeadCodeGuardTests
     [
         "tests/architecture/Nx.Architecture.Tests/DeadCodeGuardTests.cs",
         "tests/architecture/Nx.Architecture.Tests/DeadDeclarationScanner.cs",
+        "tests/architecture/Nx.Architecture.Tests/DeadMemberAllowList.cs",
     ];
 
     // Every entry needs a concrete reason.

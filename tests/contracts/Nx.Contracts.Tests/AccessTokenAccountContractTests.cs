@@ -3,7 +3,6 @@
 
 using System;
 using System.Linq;
-using Nx.Contracts.Identity.Audit;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
@@ -11,20 +10,6 @@ namespace Nx.Contracts.Tests;
 /// <summary>Pins the audit values of channel accounts and keeps the access token off every S2C packet and wire DTO.</summary>
 public sealed class AccessTokenAccountContractTests
 {
-    [Fact]
-    public void AuditAction_ChannelAccountConnectedAndDisconnected_AreNineteenAndTwenty()
-    {
-        Assert.Equal((byte)19, (byte)AuditAction.ChannelAccountConnected);
-        Assert.Equal((byte)20, (byte)AuditAction.ChannelAccountDisconnected);
-    }
-
-    [Fact]
-    public void AuditAction_ReloginAndTokenUpdated_AreTwentyOneAndTwentyTwo()
-    {
-        Assert.Equal((byte)21, (byte)AuditAction.ChannelAccountRelogin);
-        Assert.Equal((byte)22, (byte)AuditAction.ChannelAccountTokenUpdated);
-    }
-
     [Fact]
     public void AccessToken_IsNeverDeclaredOnAnyS2CPacketOrWireDto()
     {

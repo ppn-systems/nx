@@ -27,7 +27,6 @@ public sealed partial class OverseeViewModel : ObservableObject
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Action<IReadOnlyList<ConversationRoomItem>> _apply;
-    private readonly Func<Guid, Task> _openRoom;
     private readonly ActionNotice _notice;
 
     /// <summary>Creates the oversee entry over the session and the workspace hooks.</summary>
@@ -35,19 +34,16 @@ public sealed partial class OverseeViewModel : ObservableObject
         IWorkspaceSession session,
         LocalizationService localization,
         Action<IReadOnlyList<ConversationRoomItem>> apply,
-        Func<Guid, Task> openRoom,
         ActionNotice notice)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(apply);
-        ArgumentNullException.ThrowIfNull(openRoom);
         ArgumentNullException.ThrowIfNull(notice);
         _notice = notice;
         _session = session;
         _loc = localization;
         _apply = apply;
-        _openRoom = openRoom;
     }
 
     /// <summary>True when the signed-in account holds the oversee permission.</summary>
@@ -124,8 +120,4 @@ public sealed partial class OverseeViewModel : ObservableObject
             OpStatus.RateLimited => _loc.RateLimitedNotice,
             OpStatus.Ok or OpStatus.NotFound or OpStatus.Invalid or OpStatus.Conflict or OpStatus.Unavailable or OpStatus.Fault or OpStatus.Stale or _ => _loc.ActionFailedNotice,
         };
-
-    /// <summary>Opens one oversee room; the session performs exactly one audited read.</summary>
-    [RelayCommand]
-    public Task OpenOverseeRoomAsync(Guid roomId) => _openRoom(roomId);
 }

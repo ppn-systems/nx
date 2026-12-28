@@ -13,5 +13,4 @@ public sealed record ChatRoomListPush(
     Guid RoomId,
     RoomListChangeKind ChangeKind,
     long LastReadSeq,
-    int MentionCount,
-    int MetadataVersion);
+    int MentionCount);

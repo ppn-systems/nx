@@ -136,7 +136,6 @@ public sealed class StorageUsageTests : IDisposable
             MediaBytes = 0,
             SystemDataBytes = 10,
             DriveCapacityBytes = capacity,
-            DriveOtherAppsBytes = 0,
             DriveFreeBytes = capacity / 2,
             MeasuredAtUtc = DateTimeOffset.UnixEpoch,
         });

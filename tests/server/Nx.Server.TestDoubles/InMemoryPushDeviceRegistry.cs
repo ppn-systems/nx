@@ -17,6 +17,7 @@ public sealed class InMemoryPushDeviceRegistry : IPushDeviceRegistry
 {
     private readonly Lock _gate = new();
     private readonly List<PushDeviceRecord> _rows = [];
+    private readonly HashSet<Guid> _invalidated = [];
     private long _tick;
 
     /// <summary>Snapshot of every stored row (active and invalidated).</summary>
@@ -31,12 +32,21 @@ public sealed class InMemoryPushDeviceRegistry : IPushDeviceRegistry
         }
     }
 
+    /// <summary>Whether the row is still delivered to.</summary>
+    public bool IsActive(Guid deviceId)
+    {
+        lock (_gate)
+        {
+            return !_invalidated.Contains(deviceId);
+        }
+    }
+
     /// <summary>Snapshot of active rows for one member.</summary>
     public IReadOnlyList<PushDeviceRecord> Active(OrganizationId organizationId, MemberId memberId)
     {
         lock (_gate)
         {
-            return [.. _rows.Where(r => r.OrganizationId == organizationId && r.MemberId == memberId && r.InvalidatedAt is null)];
+            return [.. _rows.Where(r => r.OrganizationId == organizationId && r.MemberId == memberId && !_invalidated.Contains(r.Id))];
         }
     }
 
@@ -64,13 +74,13 @@ public sealed class InMemoryPushDeviceRegistry : IPushDeviceRegistry
                     AppId = device.AppId,
                     Locale = device.Locale,
                     UpdatedAt = now,
-                    InvalidatedAt = null,
                 };
                 _rows[index] = saved;
+                _ = _invalidated.Remove(saved.Id);
             }
             else
             {
-                saved = device with { CreatedAt = now, UpdatedAt = now, InvalidatedAt = null };
+                saved = device with { CreatedAt = now, UpdatedAt = now };
                 _rows.Add(saved);
             }
 
@@ -111,7 +121,7 @@ public sealed class InMemoryPushDeviceRegistry : IPushDeviceRegistry
             HashSet<Guid> excess =
             [
                 .. _rows
-                    .Where(r => r.OrganizationId == organizationId && r.MemberId == memberId && r.InvalidatedAt is null)
+                    .Where(r => r.OrganizationId == organizationId && r.MemberId == memberId && !_invalidated.Contains(r.Id))
                     .OrderByDescending(r => r.UpdatedAt)
                     .Skip(maxActive)
                     .Select(r => r.Id),
@@ -128,9 +138,10 @@ public sealed class InMemoryPushDeviceRegistry : IPushDeviceRegistry
             DateTimeOffset now = this.Now();
             for (int i = 0; i < _rows.Count; i++)
             {
-                if (_rows[i].InvalidatedAt is null && match(_rows[i]))
+                if (!_invalidated.Contains(_rows[i].Id) && match(_rows[i]))
                 {
-                    _rows[i] = _rows[i] with { InvalidatedAt = now, UpdatedAt = now };
+                    _ = _invalidated.Add(_rows[i].Id);
+                    _rows[i] = _rows[i] with { UpdatedAt = now };
                     count++;
                 }
             }

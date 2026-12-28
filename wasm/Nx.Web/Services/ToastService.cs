@@ -8,19 +8,9 @@ using System.Threading.Tasks;
 namespace Nx.Web.Services;
 
 /// <summary>
-/// Visual kind of a toast; maps to the <c>toast--*</c> CSS classes.
-/// </summary>
-internal enum ToastKind
-{
-    Success,
-    Error,
-    Info,
-}
-
-/// <summary>
 /// One transient message. <see cref="Key"/> is a localization key resolved by <c>ToastHost</c>.
 /// </summary>
-internal sealed record ToastMessage(Guid Id, ToastKind Kind, string Key);
+internal sealed record ToastMessage(Guid Id, string Key);
 
 /// <summary>
 /// Holds the transient messages shown by <c>ToastHost</c>. Messages dismiss themselves after <see cref="Lifetime"/>.
@@ -46,10 +36,10 @@ internal sealed class ToastService
     public IReadOnlyList<ToastMessage> Items => _items;
 
     /// <summary>Shows a toast for <see cref="Lifetime"/>. <paramref name="key"/> is a <c>Toast_*</c> resource key.</summary>
-    public void Show(ToastKind kind, string key)
+    public void Show(string key)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
-        ToastMessage message = new(Guid.NewGuid(), kind, key);
+        ToastMessage message = new(Guid.NewGuid(), key);
         _items.Add(message);
         this.Changed?.Invoke();
         _ = this.DismissLaterAsync(message.Id);

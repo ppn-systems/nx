@@ -43,7 +43,4 @@ public sealed record AdministeredRoomRecord
 
     /// <summary>Whether the channel is under legal hold.</summary>
     public bool HasLegalHold { get; init; }
-
-    /// <summary>Whether the caller is a member of the channel.</summary>
-    public bool IsCallerMember { get; init; }
 }

@@ -158,7 +158,7 @@
     {
         if (await _screen.SaveAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_QuickReplySaved");
+            Toasts.Show("Toast_QuickReplySaved");
         }
     }
 
@@ -166,7 +166,7 @@
     {
         if (await _screen.ConfirmDeleteAsync())
         {
-            Toasts.Show(ToastKind.Success, "Toast_QuickReplyDeleted");
+            Toasts.Show("Toast_QuickReplyDeleted");
         }
     }
 

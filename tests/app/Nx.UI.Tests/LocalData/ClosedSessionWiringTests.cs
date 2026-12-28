@@ -81,7 +81,7 @@ public sealed class ClosedSessionWiringTests : IDisposable
         SocketWorkspaceSession session = await this.SessionAsync((_, _) => Task.FromResult(new OpenedLocalData(stored, null))).ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
-            push!(new ChatRoomListPush(room, RoomListChangeKind.HistoryHidden, 0, 0, 0));
+            push!(new ChatRoomListPush(room, RoomListChangeKind.HistoryHidden, 0, 0));
             Assert.Equal(3, (await stored.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Count);
 
             Assert.True(await session.OpenLocalDataAsync().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));

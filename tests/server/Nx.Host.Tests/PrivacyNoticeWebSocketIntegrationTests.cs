@@ -177,12 +177,11 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, reply.Status);
             Assert.Equal(1, reply.CurrentVersion);
             Assert.Equal(0, reply.AcknowledgedVersion);
-            Assert.Equal(0L, reply.AcknowledgedAtUnixMs);
         }
     }
 
     [Fact]
-    public async Task Acknowledge_Current_ThenGetStatus_ReturnsAcknowledgedVersionOneAndTimestamp()
+    public async Task Acknowledge_Current_ThenGetStatus_ReturnsAcknowledgedVersionOne()
     {
         SocketSession session = await this.SignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
@@ -194,7 +193,6 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
             Assert.NotNull(status);
             Assert.Equal(1, status.CurrentVersion);
             Assert.Equal(1, status.AcknowledgedVersion);
-            Assert.Equal(_time.GetUtcNow(), status.AcknowledgedAt);
             Assert.False(status.NeedsAcknowledgement);
         }
     }

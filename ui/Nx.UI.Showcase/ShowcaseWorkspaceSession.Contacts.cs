@@ -274,12 +274,12 @@ public sealed partial class ShowcaseWorkspaceSession
         _colleagueEmails[_doThiToiId] = "thitoi.do@ppnsystems.vn";
         _colleagueEmails[_thanhHungId] = "thanhhung@ppnsystems.vn";
 
-        this.AddSeedFriend(_anhTuanId, "Anh Tuấn Lê", now.AddDays(-60));
-        this.AddSeedFriend(_buiTruongId, "Bùi Trường", now.AddDays(-45));
-        this.AddSeedFriend(_thaoVyId, "Lê Thảo Vy", now.AddDays(-30));
-        this.AddSeedFriend(_minhAnhId, "Nguyễn Minh Anh", now.AddDays(-25));
-        this.AddSeedFriend(_hoangNamId, "Phạm Hoàng Nam", now.AddDays(-20));
-        this.AddSeedFriend(_quocBaoId, "Trần Quốc Bảo", now.AddDays(-14));
+        this.AddSeedFriend(_anhTuanId, "Anh Tuấn Lê");
+        this.AddSeedFriend(_buiTruongId, "Bùi Trường");
+        this.AddSeedFriend(_thaoVyId, "Lê Thảo Vy");
+        this.AddSeedFriend(_minhAnhId, "Nguyễn Minh Anh");
+        this.AddSeedFriend(_hoangNamId, "Phạm Hoàng Nam");
+        this.AddSeedFriend(_quocBaoId, "Trần Quốc Bảo");
 
         _incomingRequests.Add(new FriendRequestItem
         {
@@ -329,14 +329,13 @@ public sealed partial class ShowcaseWorkspaceSession
         });
     }
 
-    private void AddSeedFriend(Guid memberId, string displayName, DateTimeOffset friendedAtUtc)
+    private void AddSeedFriend(Guid memberId, string displayName)
         => _friends[memberId] = new FriendContactItem
         {
             MemberId = memberId,
             DisplayName = displayName,
             Email = _colleagueEmails.GetValueOrDefault(memberId, string.Empty),
             AvatarColorIndex = AvatarPalette.FromId(memberId),
-            FriendedAtUtc = friendedAtUtc,
         };
 
     private void PromoteToFriend(Guid memberId, string displayName, string email)
@@ -347,7 +346,6 @@ public sealed partial class ShowcaseWorkspaceSession
             DisplayName = displayName,
             Email = email,
             AvatarColorIndex = AvatarPalette.FromId(memberId),
-            FriendedAtUtc = _time.GetUtcNow(),
         };
 
         this.SyncDirectRoomStrangerFlags();

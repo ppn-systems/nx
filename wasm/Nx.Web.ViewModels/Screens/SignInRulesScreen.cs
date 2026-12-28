@@ -70,9 +70,6 @@ public sealed class SignInRulesScreen
     /// <summary>Gets a value indicating whether the server values have been loaded.</summary>
     public bool IsLoaded { get; private set; }
 
-    /// <summary>Gets a value indicating whether the rules are loading.</summary>
-    public bool IsLoading { get; private set; }
-
     /// <summary>Gets a value indicating whether a save request is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
@@ -103,7 +100,7 @@ public sealed class SignInRulesScreen
         }
 
         await _loads.RunAsync(
-            v => this.IsLoading = v,
+            static _ => { },
             k => this.LoadErrorKey = k,
             async ticket =>
             {

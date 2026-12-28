@@ -38,12 +38,18 @@ public abstract class ReconnectingPage : ComponentBase, IDisposable
     [SuppressMessage("Design", "CA1063", Justification = "Taking the busy report back must not depend on an override calling base.Dispose(bool).")]
     public void Dispose()
     {
-        this.Dispose(true);
-
-        // Here and not in Dispose(bool): a page cannot forget what it did not have to write.
-        if (this.BusyKey is { } key)
+        try
         {
-            _ = this.Updates.SetBusyAsync(key, false);
+            this.Dispose(true);
+        }
+        finally
+        {
+            // Here and not in Dispose(bool): a page cannot forget what it did not have to write, and a release that
+            // fails must not leave the update held back.
+            if (this.BusyKey is { } key)
+            {
+                _ = this.Updates.SetBusyAsync(key, false);
+            }
         }
 
         GC.SuppressFinalize(this);

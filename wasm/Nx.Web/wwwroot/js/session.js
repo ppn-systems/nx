@@ -4,7 +4,6 @@
     'use strict';
 
     var ENTRY_PREFIX = 'nx.admin.session:';
-    var LEGACY_ENTRY_KEY = 'nx.admin.session';
     var SERVER_CHOICE_KEY = 'nx.admin.server';
     var SCOPE_PATTERN = /^[a-z0-9.\-\[\]:]+$/;
     var SERVER_URL_PATTERN = /^wss?:\/\/[^\s]{1,512}$/;
@@ -44,16 +43,9 @@
         return typeof scope === 'string' && SCOPE_PATTERN.test(scope) ? ENTRY_PREFIX + scope : null;
     }
 
-    // A pre-per-server token must never linger or be reused for another server.
-    function purgeLegacy() {
-        remove(local(), LEGACY_ENTRY_KEY);
-        remove(session(), LEGACY_ENTRY_KEY);
-    }
-
     window.nxSession = {
         // "L" + json when remembered (localStorage), "S" + json for the tab only (sessionStorage), null when absent.
         read: function (scope) {
-            purgeLegacy();
             var key = entryKey(scope);
             if (!key) { return null; }
             var value = get(local(), key);
@@ -72,7 +64,6 @@
         },
 
         clear: function (scope) {
-            purgeLegacy();
             var key = entryKey(scope);
             if (!key) { return; }
             remove(local(), key);

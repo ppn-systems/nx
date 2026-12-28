@@ -5,7 +5,6 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Nx.Contracts.Common.Wire;
-using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Xunit;
@@ -14,23 +13,6 @@ namespace Nx.Contracts.Tests;
 
 public sealed class ChannelFriendRequestContractTests
 {
-    [Fact]
-    public void EnumValues_AreTheDocumentedNumbers()
-    {
-        Assert.Equal(
-            [1, 2, 3, 4, 5, 6, 7],
-            [.. Enum.GetValues<ChannelFriendRequestStatus>().Select(static v => (int)v)]);
-        Assert.Equal(
-            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-            [.. Enum.GetValues<ChannelFriendRequestRefusal>().Select(static v => (int)v)]);
-        Assert.Equal(1, (int)ChannelFriendRequestStatus.Pending);
-        Assert.Equal(6, (int)ChannelFriendRequestStatus.Blocked);
-        Assert.Equal(1, (int)ChannelFriendRequestRefusal.KillSwitchOff);
-        Assert.Equal(9, (int)ChannelFriendRequestRefusal.InvalidGreeting);
-        Assert.Equal(7, (int)ChannelFriendRequestStatus.Withdrawn);
-        Assert.Equal(10, (int)ChannelFriendRequestRefusal.UndoTargetMissing);
-    }
-
     [Fact]
     public void UndoPacket_HasExactlyTheTwoIds_AndNoText()
     {

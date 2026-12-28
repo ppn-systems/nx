@@ -83,15 +83,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
     public event Action? Refreshed;
 
     /// <summary>Selects the row of <paramref name="roomId"/> without reporting a user pick.</summary>
-    internal void Select(Guid roomId)
-    {
-        foreach (ConversationListItemViewModel conv in this.Conversations)
-        {
-            conv.IsSelected = conv.RoomId == roomId;
-        }
-
-        this.SetSelectedSilently(this.FindConversationItem(roomId));
-    }
+    internal void Select(Guid roomId) => this.SetSelectedSilently(this.FindConversationItem(roomId));
 
     /// <summary>Clears the selected row without reporting a user pick.</summary>
     internal void ClearSelection() => this.SetSelectedSilently(null);
@@ -381,7 +373,6 @@ public sealed partial class ConversationListViewModel : ObservableObject
         this.InternalUnreadTotal = unread.InternalUnreadTotal;
         this.OmnichannelUnreadTotal = unread.OmnichannelUnreadTotal;
         this.ScopePriorityBadgeCount = unread.ScopePriorityBadgeCount;
-        this.ScopeHasPlainUnread = unread.ScopeHasPlainUnread;
         this.HasStrangerConversations = unread.StrangerRoomCount > 0;
         this.StrangersSummaryUnreadCount = unread.StrangerUnreadTotal;
         this.StrangersSummaryTimestampText = unread.LatestStrangerActivityAtUtc is { } latestStranger
@@ -419,7 +410,6 @@ public sealed partial class ConversationListViewModel : ObservableObject
                     draftSnippet,
                     r.UnreadCount,
                     r.MentionCount,
-                    r.RoomId == _room.ActiveRoomId,
                     hasLabel,
                     labelColor,
                     RoomMuteState.IsActive(r, now),
@@ -451,7 +441,6 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 r.UnreadCount,
                 r.MentionCount)
             {
-                IsSelected = r.RoomId == _room.ActiveRoomId,
                 HasPrimaryLabel = hasLabel,
                 PrimaryLabelColorIndex = labelColor,
                 AvatarObjectId = r.AvatarObjectId,
@@ -551,9 +540,6 @@ public sealed partial class ConversationListViewModel : ObservableObject
 
     /// <summary>Total mention + DM unread count for server rail badge.</summary>
     public int ScopePriorityBadgeCount { get; private set; }
-
-    /// <summary>True when plain channel unreads exist in this scope.</summary>
-    public bool ScopeHasPlainUnread { get; private set; }
 
     /// <summary>Formatted badge text for Internal Chat unread messages.</summary>
     public string InternalUnreadBadgeText

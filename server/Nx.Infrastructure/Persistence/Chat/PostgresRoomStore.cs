@@ -403,7 +403,7 @@ public sealed class PostgresRoomStore : IRoomStore
     }
 
     /// <inheritdoc />
-    public async Task<(bool Joined, int MetadataVersion, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
+    public async Task<(bool Joined, RoomInvitationId SettledInvitationId)> JoinPublicChannelAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -415,17 +415,17 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            (long lastSeq, int metaVer, bool takesNoNewcomer)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
+            (long lastSeq, bool takesNoNewcomer)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
                 .ConfigureAwait(false);
             if (locked is null)
             {
-                return (false, 0, RoomInvitationId.Empty);
+                return (false, RoomInvitationId.Empty);
             }
 
             // Read under the lock: a close or deletion that committed after the service looked still keeps the newcomer out.
             if (locked.Value.takesNoNewcomer)
             {
-                return (false, locked.Value.metaVer, RoomInvitationId.Empty);
+                return (false, RoomInvitationId.Empty);
             }
 
             List<ClosedRoomInvitation> settled = [];
@@ -458,7 +458,7 @@ public sealed class PostgresRoomStore : IRoomStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return (inserted, locked.Value.metaVer, settled.Count > 0 ? settled[0].InvitationId : RoomInvitationId.Empty);
+            return (inserted, settled.Count > 0 ? settled[0].InvitationId : RoomInvitationId.Empty);
         }
     }
 
@@ -477,7 +477,7 @@ public sealed class PostgresRoomStore : IRoomStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            (long lastSeq, int _, bool takesNoNewcomer)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
+            (long lastSeq, bool takesNoNewcomer)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
                 .ConfigureAwait(false);
             if (locked is null)
             {

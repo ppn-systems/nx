@@ -132,7 +132,7 @@ public sealed class RoomMembershipService : IRoomMembershipService
 
         using IRoomGroupWatch watch = _realtimeGroups.WatchMemberRooms(context.OrganizationId, context.MemberId);
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool joined, int metadataVersion, RoomInvitationId settledInvitationId) = await _roomStore
+        (bool joined, RoomInvitationId settledInvitationId) = await _roomStore
             .JoinPublicChannelAsync(context.OrganizationId, roomId, context.MemberId, nowUtc, ct)
             .ConfigureAwait(false);
 
@@ -154,7 +154,6 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 context.MemberId,
                 roomId,
                 RoomListChangeKind.Joined,
-                metadataVersion: metadataVersion,
                 ct: ct).ConfigureAwait(false);
             await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
         }
@@ -165,7 +164,6 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 context.OrganizationId,
                 context.MemberId,
                 ContactsChangeKind.RoomInvitationUpdated,
-                settledInvitationId.Value,
                 ct).ConfigureAwait(false);
         }
 
@@ -250,7 +248,6 @@ public sealed class RoomMembershipService : IRoomMembershipService
                     addedId,
                     roomId,
                     RoomListChangeKind.Joined,
-                    metadataVersion: room.MetadataVersion,
                     ct: ct).ConfigureAwait(false);
             }
 
@@ -265,7 +262,6 @@ public sealed class RoomMembershipService : IRoomMembershipService
                     context.OrganizationId,
                     invitation.InviteeId,
                     ContactsChangeKind.RoomInvitationUpdated,
-                    invitation.InvitationId.Value,
                     ct).ConfigureAwait(false);
             }
         }
@@ -338,7 +334,6 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 context.MemberId,
                 roomId,
                 RoomListChangeKind.Left,
-                metadataVersion: room.MetadataVersion,
                 ct: ct).ConfigureAwait(false);
             await _chatNotifier.PublishRoomMembersChangedAsync(context.OrganizationId, roomId, context.ConnectionKey, ct).ConfigureAwait(false);
         }
@@ -349,7 +344,6 @@ public sealed class RoomMembershipService : IRoomMembershipService
                 context.OrganizationId,
                 context.MemberId,
                 ContactsChangeKind.RoomInvitationUpdated,
-                cancelledInvitationId.Value,
                 ct).ConfigureAwait(false);
         }
 

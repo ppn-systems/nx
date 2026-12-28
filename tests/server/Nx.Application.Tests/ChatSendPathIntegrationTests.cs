@@ -374,7 +374,6 @@ internal sealed class SendPathHarness : IAsyncDisposable
             RoomListChangeKind changeKind,
             long lastReadSeq = 0,
             int mentionCount = 0,
-            int metadataVersion = 0,
             CancellationToken ct = default)
             => Task.CompletedTask;
 
@@ -390,7 +389,6 @@ internal sealed class SendPathHarness : IAsyncDisposable
             OrganizationId organizationId,
             MemberId memberId,
             ContactsChangeKind changeKind,
-            Guid subjectId,
             CancellationToken ct = default)
             => Task.CompletedTask;
     }

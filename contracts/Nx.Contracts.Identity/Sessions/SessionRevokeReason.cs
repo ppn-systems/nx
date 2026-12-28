@@ -17,14 +17,12 @@ public enum SessionRevokeReason : byte
     /// <summary>The member account was disabled or deprovisioned.</summary>
     AccountDisabled = 3,
 
-    /// <summary>The organization was suspended.</summary>
-    OrganizationSuspended = 4,
+    // 4 (OrganizationSuspended) is retired and is not given to something else.
 
     /// <summary>A retired session token was presented after rotation (possible theft).</summary>
     TokenReuseDetected = 5,
 
-    /// <summary>Privileged role downgrade requires re-authentication.</summary>
-    RoleChanged = 6,
+    // 6 (RoleChanged) is retired and is not given to something else.
 
     /// <summary>The member's personal data was erased.</summary>
     MemberErased = 7,

@@ -48,7 +48,6 @@ public sealed class SimulatedStorageUsageService(TimeProvider? time = null) : IS
             MediaBytes = mediaBytes,
             SystemDataBytes = systemBytes,
             DriveCapacityBytes = capacity,
-            DriveOtherAppsBytes = Math.Max(0L, capacity - free - appTotal),
             DriveFreeBytes = free,
             MeasuredAtUtc = _time.GetUtcNow(),
         };
