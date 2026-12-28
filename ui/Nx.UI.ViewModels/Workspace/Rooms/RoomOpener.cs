@@ -222,7 +222,16 @@ internal sealed class RoomOpener : IDisposable
 
         _cache.SetActiveMembers(members);
 
-        _timeline.RebuildTimeline(room);
+        // Opening the room shown already is a way to have it built again.
+        if (isAlreadyOpen)
+        {
+            _timeline.RebuildTimeline(room);
+        }
+        else
+        {
+            _timeline.RebuildIfBehind(room);
+        }
+
         _ = _timeline.RefreshShownPollsAsync();
         // Once for an opening: a member who has scrolled up since is not taken back down.
         if (!scrolled)

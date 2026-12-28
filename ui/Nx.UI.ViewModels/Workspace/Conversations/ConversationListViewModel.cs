@@ -343,6 +343,8 @@ public sealed partial class ConversationListViewModel : ObservableObject
         this.RefreshConversationList();
     }
 
+    private readonly FoldedTextCache _foldedText = new();
+
     private int? _contactsInputSignature;
 
     private void RefreshContactsIfInputsChanged(DateTimeOffset now)
@@ -371,6 +373,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
             now,
             _loc,
             visibleRooms,
+            _foldedText,
             this.ActiveLabels.GetActiveFilterRoomSet(),
             this.ShowHiddenConversations,
             this.IsStrangersFilterActive);

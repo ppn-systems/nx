@@ -81,6 +81,31 @@ public sealed class RoomSharedMediaViewModelTests
         };
 
     [Fact]
+    public void ABodyReadOnce_IsNotReadForLinksAgain_AndANewOneIsNotReadWhileNothingShowsLinks()
+    {
+        bool shows = true;
+        List<ChatMessageItem> messages = [Msg(1, "xem https://vi-du.test/a")];
+        RoomSharedMediaViewModel media = new(
+            new LocalizationService(),
+            new FakeTimeProvider(s_now),
+            _ => messages,
+            NoOpJump,
+            NoOpDownload,
+            static _ => { },
+            static _ => { },
+            showsLinks: () => shows);
+        media.Rebuild(s_roomId);
+        string first = Assert.Single(media.Links).FileName;
+
+        shows = false;
+        messages.Add(Msg(2, "và https://vi-du.test/b"));
+        media.Rebuild(s_roomId);
+
+        // The link found before is the very same text, not one read again.
+        Assert.Same(first, Assert.Single(media.Links).FileName);
+    }
+
+    [Fact]
     public void Rebuild_WithNoMessages_EmptiesEverything()
     {
         Harness h = new() { Messages = [Msg(1, att: Att("a.png", true))] };

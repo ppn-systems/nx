@@ -32,6 +32,7 @@ internal sealed class TimelineRowIntake(
     MessageForwarder forwarder,
     IReadOnlyList<TimelineEntryViewModel> entries,
     Action<ConversationRoomItem> rebuild,
+    Action showStaleRows,
     Action<Guid, Action> keepPlace,
     Action<TimelineEntryViewModel> scrollToEntry,
     Action scrollToBottom,
@@ -135,6 +136,8 @@ internal sealed class TimelineRowIntake(
             return false;
         }
 
+        // What was pushed just before is on screen already, not brought by this page.
+        showStaleRows();
         HashSet<object> shown = [.. entries.Select(static e => e.RowKey)];
         this.ShowKeepingPlace(roomId, anchor);
         return entries.Any(e => e is MessageEntryViewModel or SystemEventEntryViewModel && !shown.Contains(e.RowKey));
@@ -170,6 +173,7 @@ internal sealed class TimelineRowIntake(
         }
 
         rebuild(room);
+        showStaleRows();
         MessageEntryViewModel? anchor = previousFirstMessageId == Guid.Empty
             ? null
             : entries.OfType<MessageEntryViewModel>().FirstOrDefault(m => m.MessageId == previousFirstMessageId);
