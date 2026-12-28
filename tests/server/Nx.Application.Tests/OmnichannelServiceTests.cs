@@ -1163,6 +1163,67 @@ public sealed class OmnichannelServiceTests
     }
 
     [Fact]
+    public async Task EveryConversationPath_RefusesAHiddenConversation_AndAnotherOrganization()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid others = Guid.CreateVersion7();
+        _store.SeedConversation(this.Conversation(s_organizationA, others, s_accountId, [s_otherAgent.Value]), "Khách khác");
+        _ = _store.SeedInboundMessage(s_organizationA, others, "hidden", _time.GetUtcNow());
+        Guid message = (await _store.GetMessageBySeqAsync(s_organizationA, others, 1).ConfigureAwait(true))!.Id;
+        string[] handle = [Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelNoteWrite];
+        RequestContext agent = Ctx(s_agent, handle);
+
+        // An account without a settings row shows every conversation to every agent.
+        Assert.Equal(OpStatus.Ok, (await service.SyncConversationAsync(agent, others, 0, 10).ConfigureAwait(true)).Status);
+
+        await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
+
+        Assert.All(await this.StatusesAsync(service, agent, others, message).ConfigureAwait(true), static status => Assert.Equal(OpStatus.NotFound, status));
+        Assert.All(
+            await this.StatusesAsync(service, Ctx(s_outsider, [.. handle, Permissions.OmnichannelConversationAssign]), others, message).ConfigureAwait(true),
+            static status => Assert.Equal(OpStatus.NotFound, status));
+        Assert.Empty(_store.OutboundJobs);
+        Assert.Empty(_store.Commands);
+
+        // The same calls reach the conversation for a caller who may see it.
+        Assert.All(
+            await this.StatusesAsync(service, Ctx(s_admin, [.. handle, Permissions.OmnichannelConversationAssign]), others, message).ConfigureAwait(true),
+            static status => Assert.NotEqual(OpStatus.NotFound, status));
+    }
+
+    private async Task<OpStatus[]> StatusesAsync(OmnichannelService service, RequestContext context, Guid conversationId, Guid messageId)
+        =>
+        [
+            (await service.SyncConversationAsync(context, conversationId, 0, 10).ConfigureAwait(false)).Status,
+            (await service.GetGroupParticipantsAsync(context, conversationId).ConfigureAwait(false)).Status,
+            (await service.LoadOlderHistoryAsync(context, conversationId, long.MaxValue, 10, default).ConfigureAwait(false)).Status,
+            await service.ReactMessageAsync(context, conversationId, messageId, Reaction.Like).ConfigureAwait(false),
+            await service.RecallMessageAsync(context, conversationId, messageId).ConfigureAwait(false),
+            await service.MarkReadAsync(context, conversationId, 1).ConfigureAwait(false),
+            (await service.SendChannelMessageAsync(context, new SendChannelMessageCommand(conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, [])).ConfigureAwait(false)).Status,
+            (await service.AddInternalNoteAsync(context, conversationId, Guid.CreateVersion7(), "note").ConfigureAwait(false)).Status,
+        ];
+
+    [Theory]
+    [InlineData(RoutingMode.SelfClaim, true, OpStatus.Ok)]
+    [InlineData(RoutingMode.SelfClaim, false, OpStatus.Forbidden)]
+    [InlineData(RoutingMode.Manual, true, OpStatus.Forbidden)]
+    public async Task SendReply_UnassignedConversation_IsClaimedOnlyWhenTheAccountSaysSo(RoutingMode mode, bool claimsOnReply, OpStatus expected)
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RoutingSettings settings = RoutingSettings.CreateDefault(s_accountId) with { Mode = mode, AutoAssignFirstReplier = claimsOnReply };
+        _ = await _routing.SaveSettingsAsync(s_organizationA, settings, [], false, s_admin).ConfigureAwait(true);
+        Guid unassigned = Guid.CreateVersion7();
+        _store.SeedConversation(this.Conversation(s_organizationA, unassigned, s_accountId, []), "Khách mới");
+
+        AppendMessageResult result = await service
+            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(unassigned, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
+            .ConfigureAwait(true);
+
+        Assert.Equal(expected, result.Status);
+    }
+
+    [Fact]
     public async Task Construction_NullRoutingDependencies_Throw()
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
