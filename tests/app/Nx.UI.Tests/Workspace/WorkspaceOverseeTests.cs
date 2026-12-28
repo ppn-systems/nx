@@ -42,7 +42,7 @@ public sealed class WorkspaceOverseeTests
         {
             await ws.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             ConversationRoomItem room = Assert.Single(ws.Oversee.Rooms);
-            await ws.Oversee.OpenOverseeRoomCommand.ExecuteAsync(room.RoomId).ConfigureAwait(true);
+            await ws.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
             Assert.True(ws.Room.IsOverseeReadOnly);
             Assert.False(ws.MessageComposer.IsComposerVisible);
         }).ConfigureAwait(true);
@@ -55,7 +55,7 @@ public sealed class WorkspaceOverseeTests
         {
             await ws.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             Guid roomId = ws.Oversee.Rooms.Single().RoomId;
-            await ws.Oversee.OpenOverseeRoomCommand.ExecuteAsync(roomId).ConfigureAwait(true);
+            await ws.SelectRoomAsync(roomId).ConfigureAwait(true);
             Assert.DoesNotContain(session.MarkReadHistory, h => h.RoomId == roomId);
         }).ConfigureAwait(true);
     }
@@ -80,7 +80,7 @@ public sealed class WorkspaceOverseeTests
         await WithWorkspaceAsync(true, culture, async (_, ws) =>
         {
             await ws.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await ws.Oversee.OpenOverseeRoomCommand.ExecuteAsync(ws.Oversee.Rooms.Single().RoomId).ConfigureAwait(true);
+            await ws.SelectRoomAsync(ws.Oversee.Rooms.Single().RoomId).ConfigureAwait(true);
             Assert.True(ws.Room.IsOverseeReadOnly);
             Assert.False(string.IsNullOrWhiteSpace(ws.Room.OverseeBannerText));
             Assert.NotEqual("OverseeBannerText", ws.Room.OverseeBannerText);

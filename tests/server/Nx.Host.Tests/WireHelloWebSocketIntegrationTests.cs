@@ -560,7 +560,17 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
 
         public Task Closed => _closed.Task;
 
-        public void Dispose() => _listener.Close();
+        public void Dispose()
+        {
+            try
+            {
+                _listener.Close();
+            }
+            catch (ObjectDisposedException)
+            {
+                // HttpListener writes to a connection it closes, and fails when the connection is closing itself just then.
+            }
+        }
 
         private async Task ServeAsync()
         {

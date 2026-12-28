@@ -166,7 +166,7 @@ public sealed class ComposerDropHeadlessTests : IDisposable
             WorkspaceViewModel workspace = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
             await workspace.InitializeAsync().ConfigureAwait(true);
             await workspace.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await workspace.Oversee.OpenOverseeRoomCommand.ExecuteAsync(workspace.Oversee.Rooms[0].RoomId).ConfigureAwait(true);
+            await workspace.SelectRoomAsync(workspace.Oversee.Rooms[0].RoomId).ConfigureAwait(true);
             Assert.True(workspace.Room.IsOverseeReadOnly);
 
             await this.AssertRefusedAsync(workspace).ConfigureAwait(true);

@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Media;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.UI.Components.Views;
@@ -56,6 +57,7 @@ public sealed partial class AppShellView : UserControl
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         _shell = this.DataContext as AppShellViewModel;
+        _shell?.ForgetDecodedPictures = ThumbnailCache.Shared.Clear;
         this.SyncCompactLayout();
     }
 
@@ -78,6 +80,7 @@ public sealed partial class AppShellView : UserControl
         }
 
         _shell.SetCompactLayout(this.Bounds.Width < CompactBreakpointWidth);
+        Workspace.OnShellMeasured();
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)

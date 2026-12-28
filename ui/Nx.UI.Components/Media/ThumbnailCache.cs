@@ -26,6 +26,8 @@ public sealed class ThumbnailCache
     private readonly LinkedList<Entry> _lru = new();
     private readonly long _maxBytes;
     private long _bytes;
+    private int _generation;
+    private bool _refusing;
 
     /// <summary>Initializes a cache with the given decoded-byte budget.</summary>
     /// <param name="maxBytes">Budget in decoded bytes (width * height * 4).</param>
@@ -42,6 +44,18 @@ public sealed class ThumbnailCache
             lock (_gate)
             {
                 return _map.Count;
+            }
+        }
+    }
+
+    /// <summary>Advanced by <see cref="Clear"/>. A decode takes it before it starts and gives it to <see cref="Add"/>.</summary>
+    public int Generation
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _generation;
             }
         }
     }
@@ -70,7 +84,8 @@ public sealed class ThumbnailCache
     /// <summary>Adds an entry, evicting least recently used ones until under budget. An entry larger than the whole budget is not cached.</summary>
     /// <param name="key">Cache key.</param>
     /// <param name="bitmap">Decoded bitmap.</param>
-    public void Add(ThumbnailKey key, Bitmap bitmap)
+    /// <param name="generation">The <see cref="Generation"/> the decode started under; an older one is not stored.</param>
+    public void Add(ThumbnailKey key, Bitmap bitmap, int generation)
     {
         ArgumentNullException.ThrowIfNull(bitmap);
         long size = (long)bitmap.PixelSize.Width * bitmap.PixelSize.Height * 4;
@@ -81,6 +96,11 @@ public sealed class ThumbnailCache
 
         lock (_gate)
         {
+            if (_refusing || generation != _generation)
+            {
+                return;
+            }
+
             if (_map.Remove(key, out LinkedListNode<Entry>? existing))
             {
                 _lru.Remove(existing);
@@ -98,11 +118,14 @@ public sealed class ThumbnailCache
         }
     }
 
-    /// <summary>Drops every entry.</summary>
-    public void Clear()
+    /// <summary>Drops every entry, and what is being decoded will not be stored.</summary>
+    /// <param name="refuseUntilNextClear">Stores nothing more until this is called again: the app is locked.</param>
+    public void Clear(bool refuseUntilNextClear = false)
     {
         lock (_gate)
         {
+            _generation++;
+            _refusing = refuseUntilNextClear;
             _map.Clear();
             _lru.Clear();
             _bytes = 0;

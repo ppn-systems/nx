@@ -23,7 +23,7 @@ Thank you for contributing to **Nx**. Please read [AGENTS.md](AGENTS.md) and [AR
 
 ## Build & Test
 
-Requires **.NET 10 SDK** (or newer with `net10.0` targeting).
+Requires a **.NET 10 SDK** (`global.json` accepts no other major version)
 
 ```bash
 dotnet build server/Nx.Host/Nx.Host.csproj

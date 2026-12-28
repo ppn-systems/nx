@@ -336,10 +336,14 @@ public sealed class RefusedActionTests
     public async Task OpeningARoom_WhoseMarkReadIsRefusedOrUnanswered_KeepsTheUnreadCountAndSaysNothing(bool timesOut)
     {
         ConversationRoomItem room = Room() with { UnreadCount = 2, LastSeq = 2 };
-        WorkspaceViewModel vm = await OpenWorkspaceAsync(
-            session => _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(_ => Failing(timesOut)),
-            room).ConfigureAwait(true);
+        // Refused from the start: the first load already shows the room and tries to mark it read.
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        _ = session.MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(_ => Failing(timesOut));
+        WorkspaceViewModel vm = NewWorkspace(session);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        await vm.InitializeAsync().ConfigureAwait(true);
 
         await vm.SelectRoomAsync(s_roomId).ConfigureAwait(true);
 

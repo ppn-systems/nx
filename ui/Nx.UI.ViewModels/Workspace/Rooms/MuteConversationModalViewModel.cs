@@ -15,14 +15,10 @@ using Nx.UI.ViewModels.Abstractions;
 namespace Nx.UI.ViewModels.Workspace.Rooms;
 
 /// <summary>Mute Conversation duration modal of the room it was opened for, and the unmute shortcut of the active room.</summary>
-public sealed partial class MuteConversationModalViewModel : ObservableObject
+public sealed partial class MuteConversationModalViewModel : RoomDialogViewModel
 {
     private readonly IWorkspaceSession _session;
-    private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
-    private readonly IActiveRoomContext _room;
-    private readonly Func<Guid, ConversationRoomItem?> _findRoom;
-    private Guid _roomId;
     private readonly Action<ConversationRoomItem> _applyMuteChange;
 
     /// <summary>Initializes a new <see cref="MuteConversationModalViewModel"/>.</summary>
@@ -39,34 +35,15 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
         IActiveRoomContext room,
         Func<Guid, ConversationRoomItem?> findRoom,
         Action<ConversationRoomItem> applyMuteChange)
+        : base(localization, room, findRoom)
     {
         ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(applyMuteChange);
         _session = session;
-        _loc = localization;
         _time = time;
-        ArgumentNullException.ThrowIfNull(findRoom);
-        _room = room;
-        _findRoom = findRoom;
         _applyMuteChange = applyMuteChange;
     }
-
-    /// <summary>Localized resource accessor.</summary>
-    public LocalizationService L => _loc;
-
-    /// <summary>True when the Mute Conversation duration modal is visible.</summary>
-    [ObservableProperty]
-    public partial bool IsOpen { get; set; }
-
-    /// <summary>True after the last mute or unmute was not saved.</summary>
-    [ObservableProperty]
-    public partial bool SaveFailed { get; set; }
-
-    // Changes on every open and close, so a late answer never closes a later dialog.
-    private int _dialog;
 
     /// <summary>Selected mute duration index (<c>0</c>=1h, <c>1</c>=4h, <c>2</c>=8AM, <c>3</c>=Until on).</summary>
     [ObservableProperty]
@@ -75,7 +52,7 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenOrUnmuteAsync()
     {
-        ConversationRoomItem? room = _room.ActiveRoom;
+        ConversationRoomItem? room = this.Room.ActiveRoom;
         if (room is null)
         {
             return;
@@ -83,16 +60,15 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
 
         if (RoomMuteState.IsActive(room, _time.GetUtcNow()))
         {
-            this.SaveFailed = false;
-            OpStatus status = await SaveCall
-                .RunAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, room.IsPinned, 0L, room.IsHidden), OpStatus.Unavailable)
+            OpStatus status = await this
+                .SaveAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, room.IsPinned, 0L, room.IsHidden), OpStatus.Unavailable)
                 .ConfigureAwait(true);
 
             if (status != OpStatus.Ok)
             {
-                this.SaveFailed = _room.ActiveRoom?.RoomId == room.RoomId;
+                this.SaveFailed = this.IsOnScreen(room.RoomId);
             }
-            else if (_findRoom(room.RoomId) is { } unmuted)
+            else if (this.FindRoom(room.RoomId) is { } unmuted)
             {
                 _applyMuteChange(unmuted with { MutedUntilUtc = null, IsMuted = false });
             }
@@ -102,22 +78,7 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
 
         this.SaveFailed = false;
         this.SelectedOptionIndex = 0;
-        _roomId = room.RoomId;
-        _dialog++;
-        this.IsOpen = true;
-    }
-
-    [RelayCommand]
-    private void Close()
-    {
-        _dialog++;
-        this.IsOpen = false;
-
-        // A failure of another room's dialog must not stay behind on the room that is shown.
-        if (_room.ActiveRoom?.RoomId != _roomId)
-        {
-            this.SaveFailed = false;
-        }
+        this.Show(room.RoomId);
     }
 
     [RelayCommand]
@@ -126,11 +87,10 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync()
     {
-        Guid roomId = _roomId;
-        ConversationRoomItem? room = _findRoom(roomId);
+        Guid roomId = this.RoomId;
+        ConversationRoomItem? room = this.RoomToSave();
         if (room is null)
         {
-            this.SaveFailed = true;
             return;
         }
 
@@ -144,27 +104,26 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
         };
         long mutedUntilMs = this.SelectedOptionIndex == 3 ? -1L : mutedUntilUtc.ToUnixTimeMilliseconds();
 
-        int dialog = _dialog;
-        this.SaveFailed = false;
-        OpStatus status = await SaveCall
-            .RunAsync(() => _session.SetRoomPreferenceAsync(roomId, room.IsPinned, mutedUntilMs, room.IsHidden), OpStatus.Unavailable)
+        int opening = this.Opening;
+        OpStatus status = await this
+            .SaveAsync(() => _session.SetRoomPreferenceAsync(roomId, room.IsPinned, mutedUntilMs, room.IsHidden), OpStatus.Unavailable)
             .ConfigureAwait(true);
 
         if (status == OpStatus.Ok)
         {
-            if (_findRoom(roomId) is { } muted)
+            if (this.FindRoom(roomId) is { } muted)
             {
                 _applyMuteChange(muted with { MutedUntilUtc = mutedUntilUtc, IsMuted = true });
             }
 
-            if (dialog == _dialog)
+            if (opening == this.Opening)
             {
                 this.IsOpen = false;
             }
         }
         else
         {
-            this.SaveFailed = dialog == _dialog || _room.ActiveRoom?.RoomId == roomId;
+            this.SaveFailed = opening == this.Opening || this.IsOnScreen(roomId);
         }
     }
 

@@ -63,7 +63,7 @@ One home per rule. Elsewhere, point to it by decision number or skill name; do n
 2. The naming guard, because CI does not run for a change that touches only these files:
 
    ```bash
-   dotnet build tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+   dotnet build tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release
    dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --no-build --verbosity minimal --filter "FullyQualifiedName~NamingTests"
    ```
 

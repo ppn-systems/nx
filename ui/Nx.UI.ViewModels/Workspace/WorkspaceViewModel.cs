@@ -79,7 +79,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         Func<bool, Task>? captureScreenRequested = null,
         Func<byte[], Task>? clipboardImageWriter = null,
         IVideoPlaybackService? videoPlayback = null,
-        Action<Guid, string>? onDueReminderCandidate = null)
+        Action<Guid, string>? onDueReminderCandidate = null,
+        PictureBudget? pictures = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dispatcher);
@@ -188,7 +189,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             id => this.SelectRoomAsync(id),
             url => this.OpenExternalUriRequested?.Invoke(url),
             this.ActionBanner,
-            onDueReminderCandidate);
+            onDueReminderCandidate,
+            pictures ?? new PictureBudget());
         this.MessageTimeline.ListInvalidated += this.RefreshConversationList;
         SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.Intake.LoadMessageWindowAsync) { BeginJump = this.MessageTimeline.BeginJump, WatchJump = this.MessageTimeline.WatchJump, Shown = () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } } }, _cache.FindRoom, () => this.Navigation.ActiveSection);
         this.ConversationList = new ConversationListViewModel(
@@ -660,7 +662,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Audited read-only oversee entry (inert unless the account holds the permission).</summary>
-    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id), this.ActionBanner);
+    public OverseeViewModel Oversee => field ??= new(_session, _loc, this.ApplyOverseeRooms, this.ActionBanner);
 
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
     public void SetCompactLayout(bool isCompact) => _sections.SetCompactLayout(isCompact);

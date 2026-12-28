@@ -6,7 +6,7 @@
              x:Class="Nx.UI.Components.Views.RoomNotifyLevelModalView"
              x:DataType="rooms:RoomNotifyLevelViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
-            PointerPressed="OnBackdropPointerPressed">
+            behaviors:DialogBehavior.CloseOnTapBeside="True">
         <Border MaxWidth="380"
                 Margin="16"
                 HorizontalAlignment="Stretch"

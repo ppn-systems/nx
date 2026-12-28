@@ -25,6 +25,7 @@ public sealed class WorkspaceFactory
     private readonly Func<Guid, Task> _openMemberProfile;
     private readonly Func<bool, Task> _captureScreen;
     private readonly Action<string, Guid, string> _dueReminder;
+    private readonly PictureBudget _pictures;
 
     /// <summary>Initializes a new <see cref="WorkspaceFactory"/>.</summary>
     /// <param name="dispatcher">The UI dispatcher.</param>
@@ -38,6 +39,7 @@ public sealed class WorkspaceFactory
     /// <param name="openMemberProfile">Opens the profile of a member.</param>
     /// <param name="captureScreen">Captures the screen, with or without the app window.</param>
     /// <param name="dueReminder">Invoked with scope key, room id and room title when a reminder's time came.</param>
+    /// <param name="pictures">The limit on picture bytes that every workspace shares.</param>
     public WorkspaceFactory(
         IUIDispatcher dispatcher,
         LocalizationService localization,
@@ -49,7 +51,8 @@ public sealed class WorkspaceFactory
         Action<string, ArrivedMessage> incomingMessage,
         Func<Guid, Task> openMemberProfile,
         Func<bool, Task> captureScreen,
-        Action<string, Guid, string> dueReminder)
+        Action<string, Guid, string> dueReminder,
+        PictureBudget pictures)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(localization);
@@ -61,6 +64,7 @@ public sealed class WorkspaceFactory
         ArgumentNullException.ThrowIfNull(openMemberProfile);
         ArgumentNullException.ThrowIfNull(captureScreen);
         ArgumentNullException.ThrowIfNull(dueReminder);
+        ArgumentNullException.ThrowIfNull(pictures);
 
         _dispatcher = dispatcher;
         _loc = localization;
@@ -73,6 +77,7 @@ public sealed class WorkspaceFactory
         _openMemberProfile = openMemberProfile;
         _captureScreen = captureScreen;
         _dueReminder = dueReminder;
+        _pictures = pictures;
     }
 
     /// <summary>Creates the workspace of <paramref name="session"/>; the caller initializes and disposes it.</summary>
@@ -101,7 +106,8 @@ public sealed class WorkspaceFactory
             _captureScreen,
             bytes => _clipboard.SetImageAsync(bytes),
             _videoPlayback?.ForScope(scopeKey),
-            (roomId, roomTitle) => _dueReminder(scopeKey, roomId, roomTitle));
+            (roomId, roomTitle) => _dueReminder(scopeKey, roomId, roomTitle),
+            _pictures);
         workspace.ApplyPreferences(preferences);
         workspace.SetCompactLayout(isCompactLayout);
         return workspace;

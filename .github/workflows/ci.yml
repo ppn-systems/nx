@@ -71,8 +71,8 @@ jobs:
           aot_re="^(contracts/|server/|satellites/|tests/deploy/aot-guard\.test\.sh$|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           and_re="^(app/|brands/|socket/|ui/|contracts/|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           # The emulator check publishes the whole app, so only for what can break the publish or the start of it: the head,
-          # the check, the workflows and the setup action that run it, the package versions and the shared build settings.
-          apk_re='^(app/Nx\.Android/|app/Nx\.Shell/Platform/|socket/Nx\.Socket\.Sessions/|brands/|scripts/android-emulator-(check\.sh|signin\.py)$|Directory\.(Build|Packages)\.(props|targets)$|\.github/actions/|\.github/workflows/(ci|packages)\.yml$)'
+          # the check, the workflows and the setup action that run it, the SDK, the package versions and the shared build settings.
+          apk_re='^(app/Nx\.Android/|app/Nx\.Shell/Platform/|socket/Nx\.Socket\.Sessions/|brands/|scripts/android-emulator-(check\.sh|signin\.py)$|Directory\.(Build|Packages)\.(props|targets)$|global\.json$|\.github/actions/|\.github/workflows/(ci|packages)\.yml$)'
           smoke_re="^(contracts/|server/|deploy/docker-compose\.yml$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$"
           # Both compose smoke tests share a file; the satellite one also runs migrate-init, so what changes the Host image counts.
           smoke_lib_re='^tests/deploy/smoke-lib\.sh$'
@@ -424,17 +424,6 @@ jobs:
 
       - uses: ./.github/actions/setup-dotnet
 
-      - name: Pin the .NET 10 SDK (iOS)
-        if: matrix.name == 'ios'
-        # Runner images also ship a newer SDK that would win SDK resolution and pull workloads that need a newer Xcode.
-        # The file is generated on the runner only and is not committed.
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $ErrorActionPreference = 'Stop'
-          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature --force
-          dotnet --version
-
       - name: Install Android workload
         if: matrix.name == 'android'
         run: dotnet workload install android
@@ -455,10 +444,9 @@ jobs:
 
       - name: Build iOS head (simulator, unsigned)
         if: matrix.name == 'ios'
-        # SourceLink in SDK 10.0.405 rejects this repository's 64-character commit ids; it is irrelevant for a build-only check.
         # MtouchLink=None and UseInterpreter are the iOS forms of the two switches at the Android build above, for the same
         # reason. Without the interpreter every untrimmed assembly is AOT compiled, which does not end within the time limit.
-        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true
 
   # The APK as released, for the emulator's x86_64, has to start. Packages runs the same check before it signs a file.
   android-emulator:

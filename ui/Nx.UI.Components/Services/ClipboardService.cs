@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -66,6 +67,7 @@ public sealed class ClipboardService : IClipboardService
     }
 
     /// <inheritdoc />
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The platform can read the bitmap after this returns.")]
     public async Task SetImageAsync(byte[] imageBytes, CancellationToken ct = default)
     {
         _ = ct;
@@ -81,8 +83,8 @@ public sealed class ClipboardService : IClipboardService
             return;
         }
 
-        // The clipboard may read it after this call returns, so it is not disposed here.
-        Bitmap? bmp = Media.BitmapDecoder.TryDecode(imageBytes);
+        // Not disposed: the platform can read it after this returns.
+        Bitmap? bmp = Media.ThumbnailDecoder.TryDecodeFull(imageBytes);
         if (bmp is null)
         {
             return;

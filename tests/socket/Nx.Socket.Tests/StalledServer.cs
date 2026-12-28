@@ -60,7 +60,17 @@ internal sealed class StalledServer : IDisposable
 
     public void Refuse(int status) => _ = _answer.TrySetResult(status);
 
-    public void Dispose() => _listener.Close();
+    public void Dispose()
+    {
+        try
+        {
+            _listener.Close();
+        }
+        catch (ObjectDisposedException)
+        {
+            // HttpListener writes to a connection it closes, and fails when the connection is closing itself just then.
+        }
+    }
 
     private async Task AcceptAsync()
     {

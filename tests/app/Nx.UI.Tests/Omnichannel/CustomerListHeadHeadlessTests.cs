@@ -297,9 +297,10 @@ public sealed class CustomerListHeadHeadlessTests
                     new SynchronousUIDispatcher(),
                     startInWorkspace: false,
                     localization: new LocalizationService { Locale = AppLocale.Vietnamese });
+                // The shell hears the width first, as in the app: it tells the workspace.
+                shell.SetCompactLayout(compact);
                 await shell.AttachSessionAsync(server.Session).ConfigureAwait(true);
                 WorkspaceViewModel workspace = shell.ActiveWorkspace!;
-                workspace.SetCompactLayout(compact);
                 WorkspaceView view = new() { DataContext = shell };
                 Window window = HeadlessWindows.Track(new Window { Width = compact ? 390 : 1200, Height = 844, Content = view });
                 window.Show();

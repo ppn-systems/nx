@@ -57,16 +57,32 @@
             <!-- Tab Content Area -->
             <Grid Grid.Row="2">
                 <!-- 1. Friends List -->
-                <parts:FriendsTabView IsVisible="{Binding Contacts.IsFriendsTab}" />
+                <controls:KeptPart IsShown="{Binding Contacts.IsFriendsTab}">
+                    <DataTemplate>
+                        <parts:FriendsTabView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 2. Joined Groups & Communities -->
-                <parts:GroupsTabView IsVisible="{Binding Contacts.IsGroupsTab}" />
+                <controls:KeptPart IsShown="{Binding Contacts.IsGroupsTab}">
+                    <DataTemplate>
+                        <parts:GroupsTabView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 3. Friend Requests (Received & Sent Cards) -->
-                <parts:FriendRequestsTabView IsVisible="{Binding Contacts.IsFriendRequestsTab}" />
+                <controls:KeptPart IsShown="{Binding Contacts.IsFriendRequestsTab}">
+                    <DataTemplate>
+                        <parts:FriendRequestsTabView />
+                    </DataTemplate>
+                </controls:KeptPart>
 
                 <!-- 4. Group & Community Invitations -->
-                <parts:GroupInvitationsTabView IsVisible="{Binding Contacts.IsGroupInvitationsTab}" />
+                <controls:KeptPart IsShown="{Binding Contacts.IsGroupInvitationsTab}">
+                    <DataTemplate>
+                        <parts:GroupInvitationsTabView />
+                    </DataTemplate>
+                </controls:KeptPart>
             </Grid>
         </Grid>
     </Grid>
