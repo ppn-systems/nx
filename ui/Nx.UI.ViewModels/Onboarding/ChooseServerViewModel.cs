@@ -27,6 +27,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     private readonly Func<IWorkspaceSession, Task> _onSessionSignedIn;
     private readonly Func<Task>? _onShowcaseRequested;
     private readonly Action _onCancelRequested;
+    private readonly Action? _onProtocolVersionMismatch;
     private readonly string _brandWorkspaceTitle = ClientBrand.WorkspaceTitle;
 
     // Counts the times the form was cleared: what still runs for an earlier form changes nothing on the screen.
@@ -38,7 +39,8 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         LocalizationService localization,
         Func<IWorkspaceSession, Task> onSessionSignedIn,
         Func<Task>? onShowcaseRequested,
-        Action onCancelRequested)
+        Action onCancelRequested,
+        Action? onProtocolVersionMismatch = null)
     {
         ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(localization);
@@ -50,6 +52,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         _onSessionSignedIn = onSessionSignedIn;
         _onShowcaseRequested = onShowcaseRequested;
         _onCancelRequested = onCancelRequested;
+        _onProtocolVersionMismatch = onProtocolVersionMismatch;
 
         _loc.LocaleChanged += this.OnLocaleChanged;
     }
@@ -202,6 +205,11 @@ public sealed partial class ChooseServerViewModel : ObservableObject
                 return;
             }
 
+            if (outcome.Status == ServerProbeStatus.ProtocolVersionMismatch)
+            {
+                _onProtocolVersionMismatch?.Invoke();
+            }
+
             this.HasError = true;
             (this.ErrorTitle, this.ErrorMessage) =
                 ConnectionErrorLocalizer.DescribeConnectionFailure(_loc, outcome, this.ServerUrlInput);
@@ -296,6 +304,11 @@ public sealed partial class ChooseServerViewModel : ObservableObject
             if (form != _form)
             {
                 return;
+            }
+
+            if (outcome.Connection == ServerProbeStatus.ProtocolVersionMismatch)
+            {
+                _onProtocolVersionMismatch?.Invoke();
             }
 
             this.HasError = true;

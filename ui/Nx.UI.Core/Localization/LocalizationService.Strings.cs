@@ -2374,4 +2374,46 @@ public sealed partial class LocalizationService
 
     /// <summary>The server has said that no channel account is connected.</summary>
     public string ConversationListNoChannelAccount => this.Get(nameof(this.ConversationListNoChannelAccount));
+
+    /// <summary>Section header for application updates in general settings.</summary>
+    public string SettingsUpdateSectionTitle => this.Get(nameof(this.SettingsUpdateSectionTitle));
+
+    /// <summary>Format string displaying the current application version.</summary>
+    public string SettingsUpdateCurrentVersionFormat => this.Get(nameof(this.SettingsUpdateCurrentVersionFormat));
+
+    /// <summary>Button label to check for updates.</summary>
+    public string SettingsUpdateCheckButton => this.Get(nameof(this.SettingsUpdateCheckButton));
+
+    /// <summary>Status text while checking for updates.</summary>
+    public string SettingsUpdateChecking => this.Get(nameof(this.SettingsUpdateChecking));
+
+    /// <summary>Status text when no newer version is available.</summary>
+    public string SettingsUpdateUpToDate => this.Get(nameof(this.SettingsUpdateUpToDate));
+
+    /// <summary>Format string displaying an available update version.</summary>
+    public string SettingsUpdateAvailableFormat => this.Get(nameof(this.SettingsUpdateAvailableFormat));
+
+    /// <summary>Button label to download an available update.</summary>
+    public string SettingsUpdateDownloadButton => this.Get(nameof(this.SettingsUpdateDownloadButton));
+
+    /// <summary>Format string displaying download progress percentage.</summary>
+    public string SettingsUpdateDownloadingFormat => this.Get(nameof(this.SettingsUpdateDownloadingFormat));
+
+    /// <summary>Button label to install a downloaded update and restart.</summary>
+    public string SettingsUpdateRestartButton => this.Get(nameof(this.SettingsUpdateRestartButton));
+
+    /// <summary>Button label to open the verified download URL in the browser.</summary>
+    public string SettingsUpdateOpenDownloadButton => this.Get(nameof(this.SettingsUpdateOpenDownloadButton));
+
+    /// <summary>Format string displaying an update failure reason.</summary>
+    public string SettingsUpdateFailedFormat => this.Get(nameof(this.SettingsUpdateFailedFormat));
+
+    /// <summary>Format string for the shell update banner when a new version is available.</summary>
+    public string UpdateBannerAvailableFormat => this.Get(nameof(this.UpdateBannerAvailableFormat));
+
+    /// <summary>Shell update banner text when the update is mandatory.</summary>
+    public string UpdateBannerMandatory => this.Get(nameof(this.UpdateBannerMandatory));
+
+    /// <summary>Shell update banner text when a downloaded update is ready to install.</summary>
+    public string UpdateBannerReady => this.Get(nameof(this.UpdateBannerReady));
 }

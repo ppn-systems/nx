@@ -53,7 +53,14 @@ jobs:
       android: ${{ steps.plan.outputs.android }}
       windows: ${{ steps.plan.outputs.windows }}
       brand: ${{ steps.plan.outputs.brand }}
+      brands_matrix: ${{ steps.plan.outputs.brands_matrix }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            brands
+
       - id: plan
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -96,11 +103,23 @@ jobs:
           if [ "$windows" = true ] && [[ ! "$version" =~ ^[0-9]{1,4}(\.[0-9]{1,4}){1,3}(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
             echo "::error::The Windows app needs a version like 1.2.3 or 1.2.3-rc.1, not '$version'"; exit 1
           fi
+          if [ -n "$brand" ]; then
+            brands_matrix="$(jq -cn --arg b "$brand" '[$b]')"
+          else
+            brands_list=("nx")
+            for bjson in brands/*/brand.json; do
+              [ -f "$bjson" ] || continue
+              bslug="$(basename "$(dirname "$bjson")")"
+              [ "$bslug" = "nx" ] || brands_list+=("$bslug")
+            done
+            brands_matrix="$(printf '%s\n' "${brands_list[@]}" | jq -R . | jq -cs .)"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "android=$android" >> "$GITHUB_OUTPUT"
           echo "windows=$windows" >> "$GITHUB_OUTPUT"
           echo "brand=$brand" >> "$GITHUB_OUTPUT"
+          echo "brands_matrix=$brands_matrix" >> "$GITHUB_OUTPUT"
 
   build:
     name: Image ${{ matrix.service }}
@@ -166,11 +185,15 @@ jobs:
   # The APK is released only if it starts: the same publish for the emulator's x86_64, started before anything is signed.
   # It holds no environment and no secret.
   android-check:
-    name: Android APK starts
+    name: Android APK starts (${{ matrix.brand }})
     needs: plan
     if: needs.plan.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        brand: ${{ fromJson(needs.plan.outputs.brands_matrix) }}
     permissions:
       contents: read
     steps:
@@ -189,7 +212,7 @@ jobs:
       - name: Publish the APK
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-          BRAND: ${{ needs.plan.outputs.brand }}
+          BRAND: ${{ matrix.brand }}
         run: |
           set -euo pipefail
           # The same brand as the signed file, or the check says nothing about what is released.
@@ -217,18 +240,22 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: android-emulator-check
+          name: android-emulator-check-${{ matrix.brand }}
           path: ${{ runner.temp }}/check
           if-no-files-found: ignore
           retention-days: 3
 
   # The Android app, signed. Restored packages run code in this job, so it holds no right to write to the repository.
   android:
-    name: Android APK
+    name: Android APK (${{ matrix.brand }})
     needs: [plan, android-check]
     if: needs.plan.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        brand: ${{ fromJson(needs.plan.outputs.brands_matrix) }}
     # Holds the signing key, for runs of master and of release tags only (docs/deploy/packages.md).
     environment:
       name: release
@@ -273,7 +300,7 @@ jobs:
         if: steps.key.outputs.present == 'true'
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-          BRAND: ${{ needs.plan.outputs.brand }}
+          BRAND: ${{ matrix.brand }}
           # Android refuses an update whose number is not higher. Moving this job to another workflow file starts the
           # count again.
           VERSION_CODE: ${{ github.run_number }}
@@ -286,12 +313,6 @@ jobs:
           keystore="$RUNNER_TEMP/release.keystore"
           trap 'rm -f "$keystore" app/Nx.Android/google-services.json' EXIT
           base64 -d <<<"$ANDROID_KEYSTORE_B64" > "$keystore"
-          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
-            base64 -d <<<"$GOOGLE_SERVICES_JSON_B64" > app/Nx.Android/google-services.json
-          else
-            echo "::warning::GOOGLE_SERVICES_JSON_B64 is not set: this APK gets no push notifications"
-          fi
-          unset ANDROID_KEYSTORE_B64 GOOGLE_SERVICES_JSON_B64
           brand_args=()
           app_id="com.ppnsys.nx"
           artifact_prefix="Nx"
@@ -302,6 +323,19 @@ jobs:
             artifact_prefix="$(grep -oP '(?<=<BrandAssemblyName>)[^<]+' "$props")"
             brand_args+=("-p:Brand=$BRAND")
           fi
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            gs_tmp="$RUNNER_TEMP/google-services.json"
+            base64 -d <<<"$GOOGLE_SERVICES_JSON_B64" > "$gs_tmp"
+            if jq -e --arg id "$app_id" '.client[]? | select(.client_info.android_client_info.package_name == $id)' "$gs_tmp" > /dev/null; then
+              cp "$gs_tmp" app/Nx.Android/google-services.json
+            else
+              echo "::notice::google-services.json has no entry for $app_id ($BRAND); building without FCM config"
+            fi
+            rm -f "$gs_tmp"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_B64 is not set: this APK gets no push notifications"
+          fi
+          unset ANDROID_KEYSTORE_B64 GOOGLE_SERVICES_JSON_B64
           # Trimming and AOT come from the Release settings of the project, as in the check above.
           dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-arm64 -o "$RUNNER_TEMP/apk" \
             "${brand_args[@]}" \
@@ -314,18 +348,22 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: steps.key.outputs.present == 'true'
         with:
-          name: release-android
+          name: release-android-${{ matrix.brand }}
           path: ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-android.apk
           if-no-files-found: error
           retention-days: 1
 
-  # The Windows app: a zip that needs no .NET and no installation. It is not signed.
+  # The Windows app + standalone installer: a zip and <Brand>-Setup.exe that need no .NET.
   windows:
-    name: Windows app
+    name: Windows app (${{ matrix.brand }})
     needs: plan
     if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        brand: ${{ fromJson(needs.plan.outputs.brands_matrix) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -336,11 +374,11 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Publish, start once and pack
+      - name: Publish app, setup and pack
         shell: pwsh
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-          BRAND: ${{ needs.plan.outputs.brand }}
+          BRAND: ${{ matrix.brand }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $ErrorActionPreference = 'Stop'
@@ -354,8 +392,12 @@ jobs:
             $brandArgs += "-p:Brand=$($env:BRAND)"
           }
           $app = "$env:RUNNER_TEMP/$appName"
+          $setupOut = "$env:RUNNER_TEMP/$appName-Setup"
           dotnet publish app/Nx.Desktop/Nx.Desktop.csproj -c Release -r win-x64 -o $app -p:Version="$env:VERSION" @brandArgs
+          dotnet publish app/Nx.Setup/Nx.Setup.csproj -c Release -r win-x64 -o $setupOut -p:Version="$env:VERSION" @brandArgs
           Remove-Item "$app/*" -Include *.pdb, *.xml
+          Copy-Item "$setupOut/$appName-Setup.exe" "$app/$appName-Setup.exe" -Force
+          Copy-Item "$setupOut/$appName-Setup.exe" "$env:RUNNER_TEMP/$appName-$env:VERSION-Setup.exe" -Force
 
           # What only the published program can show: a library that is missing, or a type that was trimmed away.
           $run = Start-Process "$app/$appName.exe" -PassThru
@@ -369,14 +411,14 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: release-windows
-          path: ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-windows-x64.zip
+          name: release-windows-${{ matrix.brand }}
+          path: |
+            ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-windows-x64.zip
+            ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-Setup.exe
           if-no-files-found: error
           retention-days: 1
 
-  # One job for both apps, so that two of them never create the same release. An app that failed does not hold the other
-  # one back. A run by hand puts the files on the release of its version and makes a prerelease where there is none, but
-  # only from master or a tag: the files of another branch stay in its run.
+  # One job for all brands and both apps, so that two of them never create the same release.
   app-release:
     name: Apps on the release
     needs: [plan, android, windows]
@@ -388,21 +430,29 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           merge-multiple: true
           path: ${{ runner.temp }}/files
 
-      - name: Put them on the release
+      - name: Put them on the release and update channel-stable manifests
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          BRANDS_MATRIX: ${{ needs.plan.outputs.brands_matrix }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
           TAG: ${{ github.event.release.tag_name || format('v{0}', needs.plan.outputs.version) }}
+          RELEASE_MANIFEST_SIGNING_KEY_PEM: ${{ secrets.RELEASE_MANIFEST_SIGNING_KEY_PEM }}
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=("$RUNNER_TEMP"/files/*.apk "$RUNNER_TEMP"/files/*.zip)
+          files=("$RUNNER_TEMP"/files/*.apk "$RUNNER_TEMP"/files/*.zip "$RUNNER_TEMP"/files/*-Setup.exe)
           [ "${#files[@]}" -gt 0 ] || { echo "::error::No release files found in $RUNNER_TEMP/files"; exit 1; }
           if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)"; then
             gh release upload "$TAG" "${files[@]}" --clobber
@@ -411,6 +461,55 @@ jobs:
             fi
           else
             gh release create "$TAG" "${files[@]}" --title "$TAG" --prerelease --target "$GITHUB_SHA" --generate-notes
+          fi
+
+          if [ "$PRERELEASE" != "true" ] && [[ "$VERSION" != *-* ]]; then
+            python3 -m pip install --quiet cryptography
+            channel_dir="$RUNNER_TEMP/channel-stable"
+            mkdir -p "$channel_dir"
+            channel_files=()
+            for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
+              app_name="Nx"
+              if [ "$brand" != "nx" ]; then
+                app_name="$(grep -oP '(?<=<BrandAssemblyName>)[^<]+' "brands/$brand/brand.props")"
+              fi
+              artifact_args=()
+              win_zip="$RUNNER_TEMP/files/${app_name}-${VERSION}-windows-x64.zip"
+              win_setup="$RUNNER_TEMP/files/${app_name}-${VERSION}-Setup.exe"
+              apk_file="$RUNNER_TEMP/files/${app_name}-${VERSION}-android.apk"
+              if [ -f "$win_zip" ]; then
+                artifact_args+=(--artifact "win-x64=${win_zip}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$win_zip")")
+              fi
+              if [ -f "$win_setup" ]; then
+                artifact_args+=(--artifact "win-x64-setup=${win_setup}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$win_setup")")
+                evergreen_setup="$channel_dir/${app_name}-Setup.exe"
+                cp "$win_setup" "$evergreen_setup"
+                channel_files+=("$evergreen_setup")
+              fi
+              if [ -f "$apk_file" ]; then
+                artifact_args+=(--artifact "android-apk=${apk_file}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$apk_file")")
+                evergreen_apk="$channel_dir/${app_name}-android.apk"
+                cp "$apk_file" "$evergreen_apk"
+                channel_files+=("$evergreen_apk")
+              fi
+              if [ "${#artifact_args[@]}" -gt 0 ]; then
+                manifest_out="$channel_dir/${brand}-latest.json"
+                python3 scripts/build-release-manifest.py --generate \
+                  --brand "$brand" \
+                  --version "$VERSION" \
+                  --release-notes-url "https://github.com/${GH_REPO}/releases/tag/${TAG}" \
+                  "${artifact_args[@]}" \
+                  --output "$manifest_out"
+                channel_files+=("$manifest_out")
+              fi
+            done
+            if [ "${#channel_files[@]}" -gt 0 ]; then
+              if gh release view channel-stable > /dev/null 2>&1; then
+                gh release upload channel-stable "${channel_files[@]}" --clobber
+              else
+                gh release create channel-stable "${channel_files[@]}" --title "Stable release channel" --notes "Automated release channel manifests and evergreen installers." --target "$GITHUB_SHA"
+              fi
+            fi
           fi
 
   deploy-staging:

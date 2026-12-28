@@ -50,7 +50,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         Action? onTestNotificationRequested = null,
         Func<string, string, bool, Task<(OpStatus Status, int MinPasswordLength)>>? onChangePasswordRequested = null,
         Action? onSwitchAccountRequested = null,
-        Func<Task>? onSignOutRequested = null)
+        Func<Task>? onSignOutRequested = null,
+        IAppUpdateService? appUpdateService = null,
+        IUIDispatcher? dispatcher = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(preferencesStore);
@@ -66,6 +68,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _onSyncNowRequested = onSyncNowRequested;
         this.Storage = new SettingsStorageViewModel(localization, storageService);
         this.Password = new PasswordChangeViewModel(localization, onChangePasswordRequested);
+        this.Updates = new AppUpdateViewModel(localization, appUpdateService, dispatcher);
         _onLockNowRequested = onLockNowRequested;
         _onTestNotificationRequested = onTestNotificationRequested;
         _onSwitchAccountRequested = onSwitchAccountRequested;
@@ -129,6 +132,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Change Password card state and command.</summary>
     public PasswordChangeViewModel Password { get; }
+
+    /// <summary>Application update status and commands.</summary>
+    public AppUpdateViewModel Updates { get; }
 
     /// <summary>True when the Settings modal overlay is visible.</summary>
     [ObservableProperty]

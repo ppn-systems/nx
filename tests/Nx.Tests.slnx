@@ -32,6 +32,7 @@
   </Folder>
   <Folder Name="/app/">
     <Project Path="../app/Nx.Desktop/Nx.Desktop.csproj" />
+    <Project Path="../app/Nx.Setup/Nx.Setup.csproj" />
     <Project Path="../app/Nx.Shell/Nx.Shell.csproj" />
   </Folder>
   <Folder Name="/wasm/">

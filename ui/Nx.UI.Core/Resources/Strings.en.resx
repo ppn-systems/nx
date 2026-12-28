@@ -3075,4 +3075,46 @@
   <data name="DangerBusyNotice" xml:space="preserve">
     <value>Working…</value>
   </data>
+  <data name="SettingsUpdateSectionTitle" xml:space="preserve">
+    <value>Application updates</value>
+  </data>
+  <data name="SettingsUpdateCurrentVersionFormat" xml:space="preserve">
+    <value>Current version: {0}</value>
+  </data>
+  <data name="SettingsUpdateCheckButton" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="SettingsUpdateChecking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="SettingsUpdateUpToDate" xml:space="preserve">
+    <value>You are on the latest version</value>
+  </data>
+  <data name="SettingsUpdateAvailableFormat" xml:space="preserve">
+    <value>Update available: {0}</value>
+  </data>
+  <data name="SettingsUpdateDownloadButton" xml:space="preserve">
+    <value>Download update</value>
+  </data>
+  <data name="SettingsUpdateDownloadingFormat" xml:space="preserve">
+    <value>Downloading ({0}%)…</value>
+  </data>
+  <data name="SettingsUpdateRestartButton" xml:space="preserve">
+    <value>Install &amp; restart</value>
+  </data>
+  <data name="SettingsUpdateOpenDownloadButton" xml:space="preserve">
+    <value>Open download</value>
+  </data>
+  <data name="SettingsUpdateFailedFormat" xml:space="preserve">
+    <value>Update failed: {0}</value>
+  </data>
+  <data name="UpdateBannerAvailableFormat" xml:space="preserve">
+    <value>Version {0} is available</value>
+  </data>
+  <data name="UpdateBannerMandatory" xml:space="preserve">
+    <value>An update is required to stay compatible with the server</value>
+  </data>
+  <data name="UpdateBannerReady" xml:space="preserve">
+    <value>Update is ready to install</value>
+  </data>
 </root>
