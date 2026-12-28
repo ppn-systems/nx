@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -165,6 +166,7 @@ public sealed partial class ComposerInputView : UserControl
             _attachedVm.MessageComposer.TextInsertionStarting -= this.CommitComposition;
             _attachedVm.MessageComposer.TextInsertionRequested -= this.OnTextInsertionRequested;
             _attachedVm.MessageComposer.ConversationRestored -= this.OnConversationRestored;
+            _attachedVm.MessageComposer.Panels.PropertyChanged -= this.OnPanelsChanged;
         }
 
         _attachedPicker?.IsComposing = false;
@@ -182,6 +184,7 @@ public sealed partial class ComposerInputView : UserControl
             _attachedVm.MessageComposer.TextInsertionStarting += this.CommitComposition;
             _attachedVm.MessageComposer.TextInsertionRequested += this.OnTextInsertionRequested;
             _attachedVm.MessageComposer.ConversationRestored += this.OnConversationRestored;
+            _attachedVm.MessageComposer.Panels.PropertyChanged += this.OnPanelsChanged;
         }
     }
 
@@ -227,12 +230,29 @@ public sealed partial class ComposerInputView : UserControl
         _ = ComposerInput.Focus();
     }
 
-    // Pressing Send must leave focus (and with it the composition and the on-screen keyboard) in the composer.
-    // Only pointer presses are cancelled, so the buttons stay reachable with Tab.
+    // A drawer and the on-screen keyboard never stand on top of each other: opening a drawer leaves the text box, which
+    // closes the keyboard. The word being composed is made part of the text first.
+    private void OnPanelsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (ComposerInput.IsFocused && IsDrawerOpen((ComposerPanelsViewModel)sender!))
+        {
+            this.CommitComposition();
+            _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
+        }
+    }
+
+    private static bool IsDrawerOpen(ComposerPanelsViewModel panels)
+        => panels.IsMobileStickerPanelVisible || panels.IsMobileToolsPanelVisible || panels.IsMobileQuickRepliesPanelVisible;
+
+    // Pressing Send, or a drawer button, must leave focus (and with it the composition) in the composer until what the
+    // button does has run. Only pointer presses are cancelled, so the buttons stay reachable with Tab.
     private void OnComposerLosingFocus(object? sender, FocusChangingEventArgs e)
     {
         if (e.NavigationMethod == NavigationMethod.Pointer
-            && (ReferenceEquals(e.NewFocusedElement, DesktopSendButton) || ReferenceEquals(e.NewFocusedElement, CompactSendButton)))
+            && (ReferenceEquals(e.NewFocusedElement, DesktopSendButton)
+                || ReferenceEquals(e.NewFocusedElement, CompactSendButton)
+                || ReferenceEquals(e.NewFocusedElement, MobileStickerButton)
+                || ReferenceEquals(e.NewFocusedElement, MobileMoreToolsButton)))
         {
             _ = e.TryCancel();
         }
@@ -261,6 +281,8 @@ public sealed partial class ComposerInputView : UserControl
     {
         if (_attachedVm is not null && !_committingComposition)
         {
+            // A tap into the text: the keyboard comes, so the drawer goes.
+            _attachedVm.MessageComposer.Panels.CloseAll();
             _ = _attachedVm.MessageComposer.ClipboardLink.RefreshClipboardSuggestionAsync();
         }
     }

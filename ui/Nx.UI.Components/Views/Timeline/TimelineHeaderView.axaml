@@ -65,8 +65,10 @@
                                   Foreground="{DynamicResource Nx.TextMuted}" />
                     </controls:RoomInfoButton>
                 </Grid>
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto" HorizontalAlignment="Left" ColumnSpacing="5">
-                    <controls:ChannelLogoControl Grid.Column="0"
+                <!-- Docked, so that what is not shown leaves no spacing behind: each part brings its own, after itself. -->
+                <DockPanel HorizontalAlignment="Left">
+                    <controls:ChannelLogoControl DockPanel.Dock="Left"
+                                                 Margin="0,0,5,0"
                                                  BadgeText="{Binding Room.ActiveRoomChannelBadge}"
                                                  Width="15"
                                                  Height="15"
@@ -74,7 +76,8 @@
                                                  VerticalAlignment="Center" />
                     <!-- Permanent account-risk badge: no close action; a tap or click shows the sentence. -->
                     <Button x:Name="UnofficialChannelBadge"
-                            Grid.Column="1"
+                            DockPanel.Dock="Left"
+                            Margin="0,0,5,0"
                             IsVisible="{Binding Room.ShowsUnofficialChannelBadge}"
                             AutomationProperties.Name="{Binding L.UnofficialChannelRisk}"
                             ToolTip.Tip="{Binding L.UnofficialChannelRisk}"
@@ -99,29 +102,7 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                    <Button Grid.Column="2"
-                            Command="{Binding Room.DetailsDrawer.OpenMembersCommand}"
-                            IsVisible="{Binding Room.IsGroupOrChannel}"
-                            Padding="0"
-                            Background="Transparent">
-                        <TextBlock Text="{Binding Room.RoomMembers.CountText}"
-                                   FontSize="12"
-                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                    </Button>
-                    <TextBlock Grid.Column="2"
-                               Text="{Binding Room.ActiveRoomSubtitle}"
-                               FontSize="12"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource Nx.TextMuted}">
-                        <TextBlock.IsVisible>
-                            <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                <Binding Path="!Room.IsGroupOrChannel" />
-                                <Binding Path="Room.ActiveRoomSubtitle" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
-                            </MultiBinding>
-                        </TextBlock.IsVisible>
-                    </TextBlock>
-                    <Button AutomationProperties.Name="{Binding L.HeaderLabelTagTooltip}" Grid.Column="3"
+                    <Button AutomationProperties.Name="{Binding L.HeaderLabelTagTooltip}" DockPanel.Dock="Right"
                             ToolTip.Tip="{Binding L.HeaderLabelTagTooltip}"
                             Width="22"
                             Height="20"
@@ -188,7 +169,31 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                </Grid>
+                    <Panel>
+                        <Button Margin="0,0,5,0"
+                                Command="{Binding Room.DetailsDrawer.OpenMembersCommand}"
+                                IsVisible="{Binding Room.IsGroupOrChannel}"
+                                Padding="0"
+                                Background="Transparent">
+                            <TextBlock Text="{Binding Room.RoomMembers.CountText}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        </Button>
+                        <TextBlock Margin="0,0,5,0"
+                                   Text="{Binding Room.ActiveRoomSubtitle}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextMuted}">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="!Room.IsGroupOrChannel" />
+                                    <Binding Path="Room.ActiveRoomSubtitle" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                        </TextBlock>
+                    </Panel>
+                </DockPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Room.HasSelectedRoom}">

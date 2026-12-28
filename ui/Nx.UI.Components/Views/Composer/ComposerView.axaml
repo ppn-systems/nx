@@ -10,58 +10,68 @@
                 Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,1,0,0">
-            <StackPanel>
-                <dock:ComposerContextView x:Name="Context" />
-                <dock:ComposerToolbarView />
+            <dock:ComposerStackPanel>
+                <ScrollViewer x:Name="AboveInput">
+                    <StackPanel>
+                        <dock:ComposerContextView x:Name="Context" />
+                        <dock:ComposerToolbarView />
 
-                <!-- Neutral line when replies cannot be sent; names no state and no reason -->
-                <Border IsVisible="{Binding MessageComposer.IsSendBlocked}"
-                        Background="{DynamicResource Nx.OverseeBannerBg}"
-                        BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
-                        BorderThickness="0,1,0,0"
-                        Padding="16,8">
-                    <TextBlock Text="{Binding MessageComposer.SendUnavailableText}"
-                               FontSize="12.5"
-                               FontWeight="SemiBold"
-                               TextWrapping="Wrap"
-                               Foreground="{DynamicResource Nx.OverseeText}" />
-                </Border>
+                        <!-- Neutral line when replies cannot be sent; names no state and no reason -->
+                        <Border IsVisible="{Binding MessageComposer.IsSendBlocked}"
+                                Background="{DynamicResource Nx.OverseeBannerBg}"
+                                BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                                BorderThickness="0,1,0,0"
+                                Padding="16,8">
+                            <TextBlock Text="{Binding MessageComposer.SendUnavailableText}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Nx.OverseeText}" />
+                        </Border>
 
-                <!-- Quick-reply placeholders the agent has to fill in, or why they stopped a send -->
-                <TextBlock Text="{Binding MessageComposer.PlaceholderNoticeText}"
-                           IsVisible="{Binding MessageComposer.HasPlaceholderNotice}"
-                           AutomationProperties.LiveSetting="Polite"
-                           Margin="16,6"
-                           FontSize="12"
-                           FontWeight="SemiBold"
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource Nx.Danger}" />
+                        <!-- Quick-reply placeholders the agent has to fill in, or why they stopped a send -->
+                        <TextBlock Text="{Binding MessageComposer.PlaceholderNoticeText}"
+                                   IsVisible="{Binding MessageComposer.HasPlaceholderNotice}"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Margin="16,6"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Nx.Danger}" />
 
-                <!-- Refusal notice: the draft resolves to more mentions than one message may carry -->
-                <TextBlock Text="{Binding MessageComposer.Autocomplete.MentionLimitText}"
-                           IsVisible="{Binding MessageComposer.Autocomplete.MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                           Margin="16,4,16,0"
-                           FontSize="12"
-                           TextWrapping="Wrap"
-                           AutomationProperties.LiveSetting="Polite"
-                           Foreground="{DynamicResource Nx.Warning}" />
+                        <!-- Refusal notice: the draft resolves to more mentions than one message may carry -->
+                        <TextBlock Text="{Binding MessageComposer.Autocomplete.MentionLimitText}"
+                                   IsVisible="{Binding MessageComposer.Autocomplete.MentionLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Margin="16,4,16,0"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Foreground="{DynamicResource Nx.Warning}" />
 
-                <!-- Refusal notice: the text is longer than one message of this customer conversation may be -->
-                <TextBlock x:Name="TextLimitNotice"
-                           Text="{Binding MessageComposer.TextLimitText}"
-                           IsVisible="{Binding MessageComposer.TextLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                           Margin="16,4,16,0"
-                           FontSize="12"
-                           TextWrapping="Wrap"
-                           AutomationProperties.LiveSetting="Polite"
-                           Foreground="{DynamicResource Nx.Warning}" />
+                        <!-- Refusal notice: the text is longer than one message of this customer conversation may be -->
+                        <TextBlock x:Name="TextLimitNotice"
+                                   Text="{Binding MessageComposer.TextLimitText}"
+                                   IsVisible="{Binding MessageComposer.TextLimitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Margin="16,4,16,0"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Foreground="{DynamicResource Nx.Warning}" />
+
+                    </StackPanel>
+                </ScrollViewer>
 
                 <dock:ComposerInputView x:Name="Input" />
-                <dock:ComposerMobileToolsView />
-                <dock:ComposerMobileDrawersView />
-                <dock:ComposerFormattingToolbarView />
-                <dock:ComposerAttachmentsView />
-            </StackPanel>
+
+                <ScrollViewer x:Name="BelowInput">
+                    <StackPanel>
+                        <dock:ComposerMobileToolsView />
+                        <dock:ComposerMobileDrawersView />
+                        <dock:ComposerFormattingToolbarView />
+                        <dock:ComposerAttachmentsView />
+                    </StackPanel>
+                </ScrollViewer>
+            </dock:ComposerStackPanel>
         </Border>
 
         <!-- In the composer's place when only the room's administrators may post -->
