@@ -4,7 +4,7 @@
 name: nx
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: nx
       POSTGRES_PASSWORD: nx_dev_password
@@ -20,7 +20,7 @@ services:
       retries: 10
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.58
+    image: chrislusf/seaweedfs:4.59
     command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
     ports:
       - "8333:8333"
@@ -29,7 +29,7 @@ services:
       - ./seaweedfs/s3.dev.json:/etc/seaweedfs/s3.json:ro
 
   seaweedfs-init:
-    image: chrislusf/seaweedfs:4.58
+    image: chrislusf/seaweedfs:4.59
     depends_on:
       - seaweedfs
     restart: "no"
