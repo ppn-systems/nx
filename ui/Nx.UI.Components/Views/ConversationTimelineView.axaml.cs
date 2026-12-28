@@ -30,8 +30,16 @@ public sealed partial class ConversationTimelineView : UserControl
         SectionEntrance entrance = new(this, showsConversation: true);
         this.DataContextChanged += (_, _) => entrance.Follow(this.DataContext as WorkspaceViewModel);
         this.DataContextChanged += this.OnWorkspaceChanged;
-        this.SizeChanged += (_, _) => this.BoundComposer();
-        Header.SizeChanged += (_, _) => this.BoundComposer();
+        this.SizeChanged += (_, e) =>
+        {
+            // Not the first layout: the list places itself then.
+            if (e.HeightChanged && e.PreviousSize.Height > 0)
+            {
+                this.HoldTheEnd();
+            }
+
+            this.BoundComposer();
+        };
 
         this.AddHandler(DragDrop.DragEnterEvent, this.OnDragOverConversation);
         this.AddHandler(DragDrop.DragOverEvent, this.OnDragOverConversation);
@@ -43,8 +51,8 @@ public sealed partial class ConversationTimelineView : UserControl
     public void SetCompactMode(bool isCompact) => Header.SetCompactMode(isCompact);
 
     /// <summary>
-    /// Keeps a reader who is at the newest message there while the keyboard or a drawer takes room from the list or
-    /// gives it back. Called before the change; a reader further up keeps their place without any help.
+    /// Keeps a reader who is at the newest message there while the keyboard, a drawer or the window itself takes room
+    /// from the list or gives it back. A reader further up keeps their place without any help.
     /// </summary>
     internal void HoldTheEnd()
     {

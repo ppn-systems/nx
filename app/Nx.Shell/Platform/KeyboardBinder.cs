@@ -13,10 +13,12 @@ namespace Nx.Shell.Platform;
 internal static class KeyboardBinder
 {
     /// <summary>Makes <paramref name="root"/> follow the keyboard until the result is disposed.</summary>
-    public static IDisposable Bind(AppShellView root)
+    /// <param name="root">The root view of the application.</param>
+    /// <param name="paneOf">Where the input pane of a window is found; the window's own unless given.</param>
+    public static IDisposable Bind(AppShellView root, Func<TopLevel, IInputPane?>? paneOf = null)
     {
         ArgumentNullException.ThrowIfNull(root);
-        Binding binding = new(root);
+        Binding binding = new(root, paneOf ?? (static window => window.InputPane));
         KeyboardHost.AreaChanged += root.CoverWithKeyboard;
         root.CoverWithKeyboard(KeyboardHost.Area);
         root.AttachedToVisualTree += binding.OnAttached;
@@ -35,7 +37,7 @@ internal static class KeyboardBinder
             => cover(e.NewState == InputPaneState.Open ? e.EndRect : default);
     }
 
-    private sealed class Binding(AppShellView root) : IDisposable
+    private sealed class Binding(AppShellView root, Func<TopLevel, IInputPane?> paneOf) : IDisposable
     {
         private IDisposable? _pane;
 
@@ -43,7 +45,7 @@ internal static class KeyboardBinder
         public void OnAttached(object? sender, VisualTreeAttachmentEventArgs e)
         {
             _pane?.Dispose();
-            _pane = !KeyboardHost.IsReportedByHead && TopLevel.GetTopLevel(root)?.InputPane is { } pane
+            _pane = !KeyboardHost.IsReportedByHead && TopLevel.GetTopLevel(root) is { } window && paneOf(window) is { } pane
                 ? Follow(pane, root.CoverWithKeyboard)
                 : null;
         }

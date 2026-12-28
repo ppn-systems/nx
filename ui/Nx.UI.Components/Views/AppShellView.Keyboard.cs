@@ -49,10 +49,13 @@ public sealed partial class AppShellView
         ShellContent.Margin = new Thickness(0, 0, 0, lift);
         if (lift > 0)
         {
-            // Once laid out: a field in a scrolling page can now be below the part that is left.
-            Dispatcher.UIThread.Post(this.ShowFocusedField, DispatcherPriority.Background);
+            this.ShowFocusedFieldOnceLaidOut();
         }
     }
+
+    // A field in a scrolling page can now be below the part that is left.
+    private void ShowFocusedFieldOnceLaidOut()
+        => Dispatcher.UIThread.Post(this.ShowFocusedField, DispatcherPriority.Background);
 
     private void ShowFocusedField()
     {

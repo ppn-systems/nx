@@ -51,6 +51,31 @@ public sealed class KeyboardWiringHeadlessTests
             return Task.CompletedTask;
         });
 
+    // As on iOS, where no head reports: the view follows the input pane of the window it is put in.
+    [Fact]
+    public Task ARootViewPutInAWindow_FollowsTheInputPaneOfThatWindow()
+        => PhoneKeyboardScene.RunAsync(s =>
+        {
+            IInputPane pane = Substitute.For<IInputPane>();
+            AppShellView root = new() { DataContext = s.Shell };
+            using (KeyboardBinder.Bind(root, window => window == s.Window ? pane : null))
+            {
+                s.Window.Content = root;
+                s.Pump();
+                Panel content = root.GetVisualDescendants().OfType<Panel>().First(static p => p.Name == "ShellContent");
+
+                pane.StateChanged += Raise.EventWith(pane, new InputPaneStateEventArgs(InputPaneState.Open, null, new Rect(0, 460, 380, 300)));
+                s.Pump();
+                Assert.Equal(460, content.Bounds.Bottom);
+
+                pane.StateChanged += Raise.EventWith(pane, new InputPaneStateEventArgs(InputPaneState.Closed, null, default));
+                s.Pump();
+                Assert.Equal(760, content.Bounds.Bottom);
+            }
+
+            return Task.CompletedTask;
+        });
+
     [Fact]
     public Task AnInputPane_CoversWhileItIsOpen_UntilItIsNoLongerFollowed()
         => SharedHeadlessSession.Instance.Dispatch(

@@ -63,6 +63,11 @@ public sealed partial class AppShellView : UserControl
     {
         this.SyncCompactLayout();
         this.ApplyKeyboardLift();
+        if (e.HeightChanged && e.NewSize.Height < e.PreviousSize.Height)
+        {
+            // Some systems make the window itself lower for the keyboard, and then there is nothing to lift.
+            this.ShowFocusedFieldOnceLaidOut();
+        }
     }
 
     private void SyncCompactLayout()

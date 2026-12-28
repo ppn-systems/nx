@@ -11,6 +11,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Controls;
+using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Xunit;
 
@@ -154,6 +155,91 @@ public sealed class PhoneKeyboardHeadlessTests
             Assert.Equal(before, TopRow(s, list));
             s.Keyboard(0);
             Assert.Equal(before, TopRow(s, list));
+            return Task.CompletedTask;
+        });
+
+    [Theory]
+    [InlineData(PhoneKeyboardScene.Width)]
+    [InlineData(1280)]
+    public Task ReaderAtTheEnd_StaysAtTheEnd_AsTheWindowItselfGetsLowerAndTallerAgain(int width)
+        => PhoneKeyboardScene.RunAsync(
+            s =>
+            {
+                LongConversation(s);
+                ScrollViewer list = List(s);
+                AssertAtEnd(s, list, "start");
+
+                s.WindowHeight(460);
+                AssertAtEnd(s, list, "window lower");
+                s.WindowHeight(420);
+                AssertAtEnd(s, list, "window lower still");
+                s.WindowHeight(760);
+                AssertAtEnd(s, list, "window as before");
+                return Task.CompletedTask;
+            },
+            width: width);
+
+    [Fact]
+    public Task ReaderFurtherUp_KeepsTheirPlace_AsTheWindowItselfGetsLower()
+        => PhoneKeyboardScene.RunAsync(s =>
+        {
+            LongConversation(s);
+            ScrollViewer list = List(s);
+            list.Offset = list.Offset.WithY((list.Extent.Height - list.Viewport.Height) / 2);
+            s.Pump();
+            (object? Message, double Top) before = TopRow(s, list);
+
+            s.WindowHeight(460);
+            Assert.Equal(before, TopRow(s, list));
+            s.WindowHeight(760);
+            Assert.Equal(before, TopRow(s, list));
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task SignIn_TheFocusedFieldStaysInView_WhenTheWindowItselfGetsLower()
+        => PhoneKeyboardScene.RunAsync(
+            s =>
+            {
+                s.Shell.ChooseServer.PinnedServer = new PinnedServerEndpoint
+                {
+                    HostKey = "chat.example.test:443",
+                    WebSocketUrl = "wss://chat.example.test/ws/",
+                    ServerPublicKeyHex = new string('a', 64),
+                };
+                s.Pump();
+                TextBox password = s.View.GetVisualDescendants().OfType<TextBox>()
+                    .Last(static box => box.IsEffectivelyVisible);
+                _ = password.Focus();
+                s.Pump();
+                Assert.True(s.InView(password).Bottom > 300, "The field must start below where the window will end.");
+
+                s.WindowHeight(300);
+
+                Rect field = s.InView(password);
+                Assert.True(field.Top >= 0 && field.Bottom <= 300, $"field {field.Top}-{field.Bottom}");
+                return Task.CompletedTask;
+            },
+            height: 640,
+            workspace: false);
+
+    [Fact]
+    public Task ADialog_TheFocusedFieldStaysInView_WhenTheWindowItselfGetsLower()
+        => PhoneKeyboardScene.RunAsync(s =>
+        {
+            s.Shell.Profile.IsOpen = true;
+            s.Shell.Profile.IsEditing = true;
+            s.Pump();
+            TextBox last = s.View.GetVisualDescendants().OfType<ProfileModalView>().Single()
+                .GetVisualDescendants().OfType<TextBox>().Last(static box => box.IsEffectivelyVisible);
+            _ = last.Focus();
+            s.Pump();
+            Assert.True(s.InView(last).Bottom > 380, "The field must start below where the window will end.");
+
+            s.WindowHeight(380);
+
+            Rect field = s.InView(last);
+            Assert.True(field.Top >= 0 && field.Bottom <= 380, $"field {field.Top}-{field.Bottom}");
             return Task.CompletedTask;
         });
 

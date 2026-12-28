@@ -91,6 +91,13 @@ internal sealed class PhoneKeyboardScene(Window window, AppShellView view, AppSh
         this.Pump();
     }
 
+    /// <summary>The system makes the window itself lower or taller, as some do for the keyboard.</summary>
+    public void WindowHeight(double height)
+    {
+        window.Height = height;
+        this.Pump();
+    }
+
     public T Named<T>(string name)
         where T : Control
         => view.GetVisualDescendants().OfType<T>().First(c => c.Name == name && c.IsEffectivelyVisible);
