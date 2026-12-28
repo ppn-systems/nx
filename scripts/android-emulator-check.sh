@@ -83,12 +83,16 @@ boot_emulator() {
   "$tools/sdkmanager" "platform-tools" "emulator" "$image" > "$out/sdkmanager.log" 2>&1 \
     || { tail -n 30 "$out/sdkmanager.log" >&2; echo "sdkmanager failed" >&2; exit 1; }
   adb="$sdk/platform-tools/adb"
+  # Said to both tools: avdmanager and the emulator do not agree on where a virtual device lives on every machine.
+  export ANDROID_AVD_HOME="$out/avd"
+  mkdir -p "$ANDROID_AVD_HOME"
   echo no | "$tools/avdmanager" create avd -n nx-check -k "$image" -d pixel_5 --force > /dev/null
   nohup "$sdk/emulator/emulator" -avd nx-check -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader_indirect > "$out/emulator.log" 2>&1 &
+  local emulator_pid=$!
   local deadline=$((SECONDS + 600))
   until [ "$(sh_ getprop sys.boot_completed 2> /dev/null || true)" = 1 ]; do
-    [ "$SECONDS" -lt "$deadline" ] || { tail -n 30 "$out/emulator.log" >&2; echo "The emulator did not boot" >&2; exit 1; }
+    { [ "$SECONDS" -lt "$deadline" ] && kill -0 "$emulator_pid" 2> /dev/null; } || { tail -n 30 "$out/emulator.log" >&2; echo "The emulator did not boot" >&2; exit 1; }
     sleep 5
   done
 }
