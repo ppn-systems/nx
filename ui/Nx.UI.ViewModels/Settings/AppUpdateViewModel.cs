@@ -19,6 +19,7 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly IAppUpdateService _updateService;
     private readonly IUIDispatcher? _dispatcher;
+    private string? _dismissedVersion;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentVersionLabel))]
@@ -155,6 +156,7 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     {
         if (!this.Snapshot.IsMandatory)
         {
+            _dismissedVersion = this.Snapshot.AvailableVersion;
             this.IsBannerDismissed = true;
         }
     }
@@ -173,7 +175,10 @@ public sealed partial class AppUpdateViewModel : ObservableObject
 
     private void ApplySnapshot(AppUpdateSnapshot snapshot)
     {
-        if (snapshot.Status is AppUpdateStatus.Available or AppUpdateStatus.ReadyToInstall && snapshot.IsMandatory)
+        if (snapshot.IsMandatory
+            || snapshot.Status == AppUpdateStatus.ReadyToInstall
+            || (snapshot.Status == AppUpdateStatus.Available
+                && !string.Equals(snapshot.AvailableVersion, _dismissedVersion, StringComparison.OrdinalIgnoreCase)))
         {
             this.IsBannerDismissed = false;
         }

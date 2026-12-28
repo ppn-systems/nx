@@ -12,12 +12,15 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Nx.Shell.Updates;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Updates;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Settings;
+using Nx.UI.ViewModels.Shell;
 using Xunit;
 
 namespace Nx.UI.Tests.Updates;
@@ -49,9 +52,83 @@ public sealed class AppUpdateViewModelTests
         vm.DismissBannerCommand.Execute(null);
         Assert.False(vm.IsBannerVisible);
 
+        // Polling the same version keeps the banner dismissed, while a newer version surfaces it again.
+        service.Publish(new AppUpdateSnapshot(
+            AppUpdateStatus.Available,
+            "1.0.0",
+            "1.1.0",
+            "https://github.com/ppn-systems/nx/releases/tag/v1.1.0",
+            0d,
+            IsMandatory: false,
+            CanAutoInstall: true,
+            ErrorMessage: null));
+        Assert.False(vm.IsBannerVisible);
+
+        service.Publish(new AppUpdateSnapshot(
+            AppUpdateStatus.Available,
+            "1.0.0",
+            "1.2.0",
+            "https://github.com/ppn-systems/nx/releases/tag/v1.2.0",
+            0d,
+            IsMandatory: false,
+            CanAutoInstall: true,
+            ErrorMessage: null));
+        Assert.True(vm.IsBannerVisible);
+
+        vm.DismissBannerCommand.Execute(null);
+        Assert.False(vm.IsBannerVisible);
+
         service.NotifyProtocolVersionMismatch();
         Assert.True(vm.Snapshot.IsMandatory);
         Assert.True(vm.IsBannerVisible);
+    }
+
+    [Fact]
+    public async Task AppShellViewModel_ShowsBannerOnChooseServerAndPollsPeriodically()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+        FakeAppUpdateService service = new();
+        ImmediateDispatcher dispatcher = new();
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
+            dispatcher,
+            time: time,
+            startInWorkspace: false,
+            appUpdateService: service);
+
+        try
+        {
+            Assert.True(shell.IsShowingChooseServer);
+            Assert.False(shell.IsUpdateBannerVisible);
+
+            service.Publish(new AppUpdateSnapshot(
+                AppUpdateStatus.Available,
+                "1.0.0",
+                "1.3.0",
+                "https://github.com/ppn-systems/nx/releases/tag/v1.3.0",
+                0d,
+                IsMandatory: false,
+                CanAutoInstall: true,
+                ErrorMessage: null));
+            Assert.True(shell.IsUpdateBannerVisible);
+
+            shell.Settings.IsOpen = true;
+            Assert.False(shell.IsUpdateBannerVisible);
+
+            shell.Settings.IsOpen = false;
+            Assert.True(shell.IsUpdateBannerVisible);
+
+            Assert.Equal(0, service.BackgroundCheckCount);
+            time.Advance(AppShellViewModel.PeriodicUpdateCheckInterval);
+            Assert.Equal(1, service.BackgroundCheckCount);
+
+            // Advancing time while bringing the window back to the front also triggers a catch-up check.
+            time.Advance(AppShellViewModel.PeriodicUpdateCheckInterval);
+            Assert.Equal(2, service.BackgroundCheckCount);
+        }
+        finally
+        {
+            await shell.DisposeAsync().ConfigureAwait(true);
+        }
     }
 
     [Fact]
@@ -138,6 +215,11 @@ public sealed class AppUpdateViewModelTests
             Assert.Equal(AppUpdateStatus.ReadyToInstall, service.Current.Status);
             Assert.Equal(1d, service.Current.DownloadProgress);
 
+            // A subsequent periodic background check for the same version must not reset ReadyToInstall.
+            await service.CheckForUpdatesAsync(userInitiated: false, CancellationToken.None).ConfigureAwait(true);
+            Assert.Equal(AppUpdateStatus.ReadyToInstall, service.Current.Status);
+            Assert.Equal(1d, service.Current.DownloadProgress);
+
             if (OperatingSystem.IsWindows())
             {
                 bool applied = await service.ApplyUpdateAndRestartAsync(CancellationToken.None).ConfigureAwait(true);
@@ -159,11 +241,21 @@ public sealed class AppUpdateViewModelTests
 
     private sealed class FakeAppUpdateService : IAppUpdateService
     {
+        public int BackgroundCheckCount { get; private set; }
+
         public AppUpdateSnapshot Current { get; private set; } = AppUpdateSnapshot.Initial("1.0.0");
 
         public event Action<AppUpdateSnapshot>? SnapshotChanged;
 
-        public Task CheckForUpdatesAsync(bool userInitiated, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task CheckForUpdatesAsync(bool userInitiated, CancellationToken cancellationToken)
+        {
+            if (!userInitiated)
+            {
+                this.BackgroundCheckCount++;
+            }
+
+            return Task.CompletedTask;
+        }
 
         public Task DownloadUpdateAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -176,6 +268,11 @@ public sealed class AppUpdateViewModelTests
             this.Current = snapshot;
             this.SnapshotChanged?.Invoke(snapshot);
         }
+    }
+
+    private sealed class ImmediateDispatcher : IUIDispatcher
+    {
+        public void Post(Action action) => action();
     }
 
     private sealed class StubHttpHandler(
