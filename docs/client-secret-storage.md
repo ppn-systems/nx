@@ -100,10 +100,16 @@ A single `db.key` that alone can never be read is set aside the same way at a si
 A locked or unreachable store (locked keyring, no session bus, Keychain interaction not allowed) is **transient**: "try again later", never "signed out", and nothing is written.
 
 **Android Keystore failures** (`KeystoreSorting`). A failure that the platform calls transient, and a provider or key problem at `Cipher.Init`, are transient. A wrong
-authentication tag means damaged data. A key or a cipher operation that fails without the platform saying whether it passes is **unclear**: transient three times in a
-running app, then treated as lost, so the account reads as signed out. Its Keystore entry stays: nothing is renamed, no new key is made over it, and a sign-in with a
-password is kept in memory only, so the member signs in again at each start while the failure lasts. The stored files are as they were, so a later start with a working
-Keystore reads them again. Before Android 12 a Keystore that does not answer looks like one without the key: with protected data present, "no key" is asked for three
+authentication tag means damaged data. A key or a cipher operation that fails without the platform saying whether it passes is **unclear**: transient for three calls in
+a running app (one load of the vault can spend all three), then treated as lost, so the account reads as signed out. A start changes no file, the Keystore entry stays
+and no new key is made over it.
+
+While the Keystore cannot encrypt with that key either, a sign-in with a password also renames nothing and is kept in memory only, so the member signs in again at
+each start while the failure lasts; the stored files are as they were, and a later start with a working Keystore reads them again. Where only decryption fails and
+encryption works, a sign-in with a password sets the unreadable files aside and saves with the same key. A second such round overwrites the earlier `.lost-key` files,
+so what the first one set aside is gone.
+
+Before Android 12 a Keystore that does not answer looks like one without the key: with protected data present, "no key" is asked for three
 times before it counts as absent. There the sign-in by hand does set aside and makes a new key, as long as the Keystore makes one.
 
 With libsecret, a lookup returns nothing and no error when the member closes the unlock prompt. The client therefore also searches for the item without unlocking it

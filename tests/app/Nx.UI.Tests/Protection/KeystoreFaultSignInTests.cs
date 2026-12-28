@@ -176,6 +176,51 @@ public sealed class KeystoreFaultSignInTests : IDisposable
         await this.AssertRestoresAsync(scope, expectOldDraft: true).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task AKeyThatIsNotASecretKey_IsTransient_AndNothingIsMadeOrRenamed()
+    {
+        _ = await this.SeedAsync().ConfigureAwait(true);
+        Dictionary<string, byte[]> before = this.Snapshot();
+        byte[] entry = _keystore.Entry!;
+        _keystore.NotASecretKey = true;
+
+        ServerConnectionGateway start = this.Gateway();
+        for (int i = 0; i < 2; i++)
+        {
+            SessionVaultUnavailableException unavailable = await Assert.ThrowsAsync<SessionVaultUnavailableException>(() => start.ListStoredAccountsAsync()).ConfigureAwait(true);
+            Assert.False(unavailable.IsPermanent);
+            _ = Assert.IsType<SecretStoreUnavailableException>(unavailable.InnerException);
+        }
+
+        this.AssertUnchanged(before);
+        Assert.Same(entry, _keystore.Entry);
+        Assert.Equal(1, _keystore.Generated);
+        Assert.Equal(0, _keystore.Deleted);
+    }
+
+    [Fact]
+    public async Task DecryptionThatAloneFails_SetsTheFilesAsideAtTheSignInByHand_UnderTheSameKey()
+    {
+        _ = await this.SeedAsync().ConfigureAwait(true);
+        Dictionary<string, byte[]> before = this.Snapshot();
+        byte[] entry = _keystore.Entry!;
+        _keystore.DecryptFails = new KeystoreFault(KeystoreError.FailedOperation, HasCause: true);
+
+        ServerConnectionGateway start = this.Gateway();
+        _ = await Assert.ThrowsAsync<SessionVaultUnavailableException>(() => start.ListStoredAccountsAsync()).ConfigureAwait(true);
+        this.AssertUnchanged(before);
+
+        _ = await this.SignInAsync(start).ConfigureAwait(true);
+
+        foreach (string name in before.Keys.Where(static name => name.StartsWith("sessions.bin", StringComparison.Ordinal) || name.EndsWith("db.key", StringComparison.Ordinal)))
+        {
+            Assert.Equal(before[name], await File.ReadAllBytesAsync(Path.Combine(_root, name + ".lost-key")).ConfigureAwait(true));
+        }
+
+        Assert.Same(entry, _keystore.Entry);
+        Assert.Equal(1, _keystore.Generated);
+    }
+
     private void Fail(string fault)
     {
         KeystoreFault unclear = new(KeystoreError.UnrecoverableKey, HasCause: true);

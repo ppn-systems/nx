@@ -13,8 +13,9 @@ namespace Nx.Shell.Platform.Protection;
 /// <summary>
 /// <see cref="SecretScheme.AndroidKeystore"/>: AES-256-GCM under a Keystore key, payload <c>iv(12) | ciphertext+tag</c>.
 /// A key is made only while no Keystore-protected data exists, and an entry is replaced only when the platform says that its key
-/// is gone for good. A failure that the platform does not explain is transient <see cref="UnclearTries"/> times and then a lost
-/// key that keeps its entry, so that a start never changes a file and a sign-in by hand still gets the member in.
+/// is gone for good. A failure that the platform does not explain is transient for <see cref="UnclearTries"/> calls (one load of
+/// the vault can spend them all) and then a lost key that keeps its entry, so that a start never changes a file and a sign-in by
+/// hand still gets the member in.
 /// Legacy plaintext (JSON or 32 raw key bytes) is read and reported for upgrade. Nothing is logged.
 /// </summary>
 /// <typeparam name="TKey">The platform's key.</typeparam>
@@ -25,7 +26,8 @@ public sealed class KeystoreSecretProtector<TKey>(IKeystoreAccess<TKey> access, 
 {
     private const int IvLength = 12;
 
-    // The vault reads three times before it gives up: its first load stays "try again later".
+    // Calls, not loads or time: the vault reads three times before it gives up, so its first load stays "try again later" and
+    // the next call in the same process already gets the final answer.
     private const int UnclearTries = 3;
 
     private readonly Lock _gate = new();

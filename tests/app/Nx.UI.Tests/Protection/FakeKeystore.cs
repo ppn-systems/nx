@@ -31,6 +31,9 @@ internal sealed class FakeKeystore : IKeystoreAccess<byte[]>
     /// <summary>Gets or sets a value indicating whether something that is not a secret key is under the alias.</summary>
     public bool CertificateOnly { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the key under the alias is not a secret key to the platform.</summary>
+    public bool NotASecretKey { get; set; }
+
     /// <summary>Gets or sets what <see cref="GetKey"/> throws.</summary>
     public KeystoreFault? GetKeyFails { get; set; }
 
@@ -49,6 +52,11 @@ internal sealed class FakeKeystore : IKeystoreAccess<byte[]>
 
     public byte[]? GetKey()
     {
+        if (this.NotASecretKey)
+        {
+            throw new InvalidCastException("secret-inner-text");
+        }
+
         if (this.Silent)
         {
             // Android 7 to 11: getKey asks "is it there" first, and that answers no.
