@@ -26,7 +26,7 @@ public sealed class ChatOverseeStoreIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _db = await SendPathHarness.StartAsync(withDevices: true).ConfigureAwait(false);
         _store = new PostgresRoomOverseeStore(_db.Runtime);
     }
 

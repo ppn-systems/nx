@@ -16,7 +16,7 @@ public interface IRoomTimelineStore
 {
     /// <summary>
     /// Atomically checks idempotency, allocates the next gapless <c>room_seq</c>, inserts the message + mentions +
-    /// privacy-preserving <c>notification_outbox</c> rows, and commits.
+    /// privacy-preserving <c>notification_outbox</c> rows (only for recipients with an active push device), and commits.
     /// </summary>
     Task<ChatStoreAppendResult> AppendMessageAsync(
         OrganizationId organizationId,

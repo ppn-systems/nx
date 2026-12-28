@@ -111,6 +111,11 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         await SeedActiveMemberAsync(identityStore, organizationA, "pg-chat-a", aliceA, "Alice A", now).ConfigureAwait(true);
         await SeedActiveMemberAsync(identityStore, organizationA, "pg-chat-a", bobA, "Bob A", now).ConfigureAwait(true);
         await SeedActiveMemberAsync(identityStore, organizationB, "pg-chat-b", malloryB, "Mallory B", now).ConfigureAwait(true);
+        using (NpgsqlCommand devices = _adminDataSource!.CreateCommand(
+            "INSERT INTO push_device (organization_id, id, member_id, provider, platform, token) SELECT organization_id, gen_random_uuid(), id, 1, 1, 'tok-' || id FROM member;"))
+        {
+            _ = await devices.ExecuteNonQueryAsync().ConfigureAwait(true);
+        }
 
         // Concurrent DM open converges to 1 canonical room.
         (MemberId low, MemberId high) = OrderCanonical(aliceA, bobA);

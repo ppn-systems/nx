@@ -23,7 +23,7 @@ public sealed class RoomNotifyLevelIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _db = await SendPathHarness.StartAsync(withDevices: true).ConfigureAwait(false);
         _prefs = new PostgresRoomPreferenceStore(_db.Runtime);
     }
 

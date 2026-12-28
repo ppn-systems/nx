@@ -25,7 +25,7 @@ public sealed class PostgresReminderStoreIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _db = await SendPathHarness.StartAsync(withDevices: true).ConfigureAwait(false);
         _store = new PostgresRoomBoardStore(_db.Runtime);
     }
 

@@ -25,7 +25,7 @@ public sealed class ChatSendPathStatementCountIntegrationTests : IAsyncLifetime
 
     private SendPathHarness _db = null!;
 
-    public async Task InitializeAsync() => _db = await SendPathHarness.StartAsync(withStatements: true).ConfigureAwait(false);
+    public async Task InitializeAsync() => _db = await SendPathHarness.StartAsync(withStatements: true, withDevices: true).ConfigureAwait(false);
 
     public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
 
