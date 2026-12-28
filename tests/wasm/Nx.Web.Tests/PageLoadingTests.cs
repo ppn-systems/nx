@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -116,6 +117,125 @@ public sealed class PageLoadingTests : IAsyncLifetime
         Assert.Contains("Error_Forbidden", html, StringComparison.Ordinal);
         Assert.DoesNotContain(Loading, html, StringComparison.Ordinal);
         Assert.DoesNotContain("availability-ready", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Availability_Retry_TurnsTheErrorIntoLoading()
+    {
+        TaskCompletionSource<ListAgentAvailabilityOutcome> retry = new();
+        _ = this._session.Routing.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListAgentAvailabilityOutcome(OpStatus.Unavailable, [])), retry.Task);
+
+        await this.RetryShowsLoadingAsync<Availability>().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Settings_ChatRetry_TurnsTheErrorIntoLoading_AndKeepsTheUnsavedRules()
+    {
+        TaskCompletionSource<(OpStatus, bool)> retry = new();
+        _ = this._session.Settings.GetOrganizationChatSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Unavailable, false)), retry.Task);
+        _ = this._session.Settings.GetSignInRulesAsync(Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, new SignInRulesSnapshot(12, 7, 30, 0), 1));
+        ComponentCapture components = new();
+        (HtmlRenderer renderer, HtmlRootComponent root) = await this.RenderAsync<Settings>(ParameterView.Empty, components).ConfigureAwait(true);
+        _ = await UntilAsync(renderer, root, "sr-password").ConfigureAwait(true);
+        SignInRulesScreen rules = (SignInRulesScreen)typeof(Settings)
+            .GetField("_rules", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(components.Single<Settings>())!;
+        rules.MinPasswordLength = 20;
+
+        Task retried = await RetryAsync(renderer, components).ConfigureAwait(true);
+        string html = await HtmlAsync(renderer, root).ConfigureAwait(true);
+        Assert.Contains(Loading, html, StringComparison.Ordinal);
+        Assert.DoesNotContain(Failed, html, StringComparison.Ordinal);
+
+        retry.SetResult((OpStatus.Ok, true));
+        await retried.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(20, rules.MinPasswordLength);
+        _ = await this._session.Settings.Received(1).GetSignInRulesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task SignInRules_Retry_TurnsTheErrorIntoLoading()
+    {
+        TaskCompletionSource<(OpStatus, SignInRulesSnapshot, int)> retry = new();
+        _ = this._session.Settings.GetOrganizationChatSettingsAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, true));
+        _ = this._session.Settings.GetSignInRulesAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Unavailable, default(SignInRulesSnapshot), 0)), retry.Task);
+
+        await this.RetryShowsLoadingAsync<Settings>().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Statistics_Retry_TurnsTheErrorIntoLoading()
+    {
+        TaskCompletionSource<CareReportOutcome> retry = new();
+        this.AccountsAnswer();
+        _ = this._session.CareReports
+            .GetCareReportAsync(Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new CareReportOutcome(OpStatus.Unavailable, null)), retry.Task);
+
+        await this.RetryShowsLoadingAsync<Statistics>().ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Statistics_NeverShowsOlderFigures_ForAnotherChoiceOrAfterAFailure()
+    {
+        TaskCompletionSource<CareReportOutcome> another = new();
+        CareFiguresSnapshot figures = new(1, 2, 3, 4, 90_000, 7_200_000, 1, 2, 3);
+        CareReportOutcome answer = new(OpStatus.Ok, new CareReportSnapshot(5, 2, 1, 0, figures, [], [], false));
+        this.AccountsAnswer();
+        _ = this._session.CareReports
+            .GetCareReportAsync(Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(answer), another.Task, Task.FromResult(answer), Task.FromException<CareReportOutcome>(new TimeoutException()));
+        ComponentCapture components = new();
+        (HtmlRenderer renderer, HtmlRootComponent root) = await this.RenderAsync<Statistics>(ParameterView.Empty, components).ConfigureAwait(true);
+        _ = await UntilAsync(renderer, root, "stats-now").ConfigureAwait(true);
+        CareReportScreen screen = (CareReportScreen)typeof(Statistics)
+            .GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(components.Single<Statistics>())!;
+
+        Task chosen = await renderer.Dispatcher.InvokeAsync(() => Task.FromResult(screen.SetPeriodAsync(CarePeriodChoice.Month))).ConfigureAwait(true);
+        string html = await UntilAsync(renderer, root, Loading).ConfigureAwait(true);
+        Assert.DoesNotContain("stats-now", html, StringComparison.Ordinal);
+        another.SetResult(answer);
+        await chosen.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        _ = await UntilAsync(renderer, root, "stats-now").ConfigureAwait(true);
+
+        await renderer.Dispatcher.InvokeAsync(() => screen.LoadAsync()).ConfigureAwait(true);
+        await renderer.Dispatcher.InvokeAsync(() => screen.LoadAsync()).ConfigureAwait(true);
+        html = await UntilAsync(renderer, root, Failed).ConfigureAwait(true);
+        Assert.DoesNotContain("stats-now", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Statistics_ARangeThatIsNotOne_ShowsNoFigures_NotEvenALateAnswer()
+    {
+        TaskCompletionSource<CareReportOutcome> late = new();
+        CareFiguresSnapshot figures = new(1, 2, 3, 4, 90_000, 7_200_000, 1, 2, 3);
+        CareReportOutcome answer = new(OpStatus.Ok, new CareReportSnapshot(5, 2, 1, 0, figures, [], [], false));
+        this.AccountsAnswer();
+        _ = this._session.CareReports
+            .GetCareReportAsync(Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(answer), late.Task);
+        ComponentCapture components = new();
+        (HtmlRenderer renderer, HtmlRootComponent root) = await this.RenderAsync<Statistics>(ParameterView.Empty, components).ConfigureAwait(true);
+        _ = await UntilAsync(renderer, root, "stats-now").ConfigureAwait(true);
+        CareReportScreen screen = (CareReportScreen)typeof(Statistics)
+            .GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(components.Single<Statistics>())!;
+
+        Task own = await renderer.Dispatcher.InvokeAsync(() => Task.FromResult(screen.SetPeriodAsync(CarePeriodChoice.Own))).ConfigureAwait(true);
+        await renderer.Dispatcher.InvokeAsync(() => screen.SetOwnRangeAsync(new DateOnly(2026, 12, 20), new DateOnly(2026, 12, 19))).ConfigureAwait(true);
+        late.SetResult(answer);
+        await own.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        await renderer.Dispatcher.InvokeAsync(() => screen.LoadAsync()).ConfigureAwait(true);
+        string html = await UntilAsync(renderer, root, "Stats_RangeInvalid").ConfigureAwait(true);
+
+        Assert.DoesNotContain("stats-now", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(Loading, html, StringComparison.Ordinal);
+        _ = await this._session.CareReports.Received(2)
+            .GetCareReportAsync(Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .ConfigureAwait(true);
     }
 
     [Fact]
@@ -232,7 +352,44 @@ public sealed class PageLoadingTests : IAsyncLifetime
         string html = await this.PickerAsync(proxies).ConfigureAwait(true);
 
         Assert.Contains("Error_Unavailable", html, StringComparison.Ordinal);
+        Assert.Contains("State_Retry", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<select", html, StringComparison.Ordinal);
         Assert.DoesNotContain(Loading, html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ProxyPicker_Retry_TurnsTheErrorIntoLoading()
+    {
+        TaskCompletionSource<ListEgressProxiesOutcome> retry = new();
+        IChannelAccountSocketClient client = Substitute.For<IChannelAccountSocketClient>();
+        _ = client.ListEgressProxiesAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListEgressProxiesOutcome(OpStatus.Unavailable, [], true)), retry.Task);
+        ProxyDirectory proxies = new(() => client);
+        await proxies.LoadAsync().ConfigureAwait(true);
+        ComponentCapture components = new();
+        ServiceCollection services = new();
+        _ = services.AddLogging();
+        _ = services.AddLocalization();
+        _ = services.AddSingleton<IComponentActivator>(components);
+        ServiceProvider provider = services.BuildServiceProvider();
+        this._scopes.Add(provider);
+        HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        this._scopes.Add(renderer);
+        HtmlRootComponent root = await renderer.Dispatcher.InvokeAsync(() => renderer.BeginRenderingComponent<ProxyPicker>(
+            ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(ProxyPicker.Id)] = "proxy",
+                [nameof(ProxyPicker.Proxies)] = proxies,
+            }))).ConfigureAwait(true);
+
+        Task retried = await RetryAsync(renderer, components).ConfigureAwait(true);
+        string html = await HtmlAsync(renderer, root).ConfigureAwait(true);
+
+        Assert.Contains(Loading, html, StringComparison.Ordinal);
+        Assert.DoesNotContain(Failed, html, StringComparison.Ordinal);
+        retry.SetResult(new ListEgressProxiesOutcome(OpStatus.Ok, [], true));
+        await retried.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        Assert.Contains("<select", await HtmlAsync(renderer, root).ConfigureAwait(true), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -247,8 +404,8 @@ public sealed class PageLoadingTests : IAsyncLifetime
         _ = this._session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
         AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
-        PageCapture activator = new();
-        ServiceProvider provider = this.Services(admin, activator);
+        ComponentCapture components = new();
+        ServiceProvider provider = this.Services(admin, components);
         HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         this._scopes.Add(renderer);
         ParameterView parameters = ParameterView.FromDictionary(
@@ -257,7 +414,7 @@ public sealed class PageLoadingTests : IAsyncLifetime
             .ConfigureAwait(true);
         _ = await UntilAsync(renderer, root, "routing-pool").ConfigureAwait(true);
         RoutingScreen screen = (RoutingScreen)typeof(ChannelRouting)
-            .GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(activator.Page)!;
+            .GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(components.Single<ChannelRouting>())!;
 
         await renderer.Dispatcher.InvokeAsync(() => screen.Search.OpenAsync()).ConfigureAwait(true);
         string html = await UntilAsync(renderer, root, "person-results").ConfigureAwait(true);
@@ -266,6 +423,24 @@ public sealed class PageLoadingTests : IAsyncLifetime
         offered = offered[..offered.IndexOf("</ul>", StringComparison.Ordinal)];
         Assert.Contains("Binh", offered, StringComparison.Ordinal);
         Assert.DoesNotContain(">An<", offered, StringComparison.Ordinal);
+    }
+
+    /// <summary>Presses the Retry button of the state box that failed, and returns without waiting for the answer.</summary>
+    private static Task<Task> RetryAsync(HtmlRenderer renderer, ComponentCapture components)
+        => renderer.Dispatcher.InvokeAsync(() => Task.FromResult(components.Failed().OnRetry.InvokeAsync()));
+
+    private async Task RetryShowsLoadingAsync<TPage>()
+        where TPage : IComponent
+    {
+        ComponentCapture components = new();
+        (HtmlRenderer renderer, HtmlRootComponent root) = await this.RenderAsync<TPage>(ParameterView.Empty, components).ConfigureAwait(true);
+        _ = await UntilAsync(renderer, root, Failed).ConfigureAwait(true);
+
+        _ = await RetryAsync(renderer, components).ConfigureAwait(true);
+        string html = await HtmlAsync(renderer, root).ConfigureAwait(true);
+
+        Assert.Contains(Loading, html, StringComparison.Ordinal);
+        Assert.DoesNotContain(Failed, html, StringComparison.Ordinal);
     }
 
     private static int Count(string html, string part) => html.Split(part).Length - 1;
@@ -318,11 +493,12 @@ public sealed class PageLoadingTests : IAsyncLifetime
     }
 
     /// <summary>Renders a page without waiting for the answers it asks for.</summary>
-    private async Task<(HtmlRenderer Renderer, HtmlRootComponent Root)> RenderAsync<TPage>(ParameterView parameters)
+    private async Task<(HtmlRenderer Renderer, HtmlRootComponent Root)> RenderAsync<TPage>(
+        ParameterView parameters, IComponentActivator? activator = null)
         where TPage : IComponent
     {
         AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
-        ServiceProvider provider = this.Services(admin);
+        ServiceProvider provider = this.Services(admin, activator);
         HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
         this._scopes.Add(renderer);
         HtmlRootComponent root = await renderer.Dispatcher.InvokeAsync(() => renderer.BeginRenderingComponent<TPage>(parameters)).ConfigureAwait(true);
@@ -368,14 +544,19 @@ public sealed class PageLoadingTests : IAsyncLifetime
         return admin;
     }
 
-    private sealed class PageCapture : IComponentActivator
+    private sealed class ComponentCapture : IComponentActivator
     {
-        public ChannelRouting? Page { get; private set; }
+        private readonly List<IComponent> _made = [];
+
+        public T Single<T>() => Assert.Single(this._made.OfType<T>());
+
+        /// <summary>The newest state box that shows a failure, and so has the Retry button.</summary>
+        public ListState Failed() => this._made.OfType<ListState>().Last(static s => s.ErrorKey is not null);
 
         public IComponent CreateInstance(Type componentType)
         {
             IComponent component = (IComponent)Activator.CreateInstance(componentType)!;
-            this.Page = component as ChannelRouting ?? this.Page;
+            this._made.Add(component);
             return component;
         }
     }

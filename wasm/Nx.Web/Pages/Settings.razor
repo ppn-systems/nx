@@ -38,7 +38,7 @@
     }
     else
     {
-        <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="1" ErrorKey="@_screen.LoadErrorKey" OnRetry="ReloadAsync" />
+        <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="1" ErrorKey="@_screen.LoadErrorKey" OnRetry="() => _screen.LoadAsync()" />
     }
 </div>
 </div>
@@ -86,7 +86,7 @@
     }
     else
     {
-        <ListState IsLoading="_rules.LoadErrorKey is null" SkeletonRows="3" ErrorKey="@_rules.LoadErrorKey" OnRetry="ReloadAsync" />
+        <ListState IsLoading="_rules.LoadErrorKey is null" SkeletonRows="3" ErrorKey="@_rules.LoadErrorKey" OnRetry="() => _rules.LoadAsync()" />
     }
 </section>
 </div>

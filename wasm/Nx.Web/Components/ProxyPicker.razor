@@ -3,10 +3,10 @@
 
 <div class="field">
     <label class="field__label" for="@Id">@L["Channels_Proxy_Label"]</label>
-    @if (Proxies.IsLoading && !Proxies.IsLoaded)
+    @if (!Proxies.IsLoaded)
     {
         @* Until the list is read, "no proxy" would look like the account's answer. *@
-        <ListState IsLoading="true" SkeletonRows="1" />
+        <ListState IsLoading="Proxies.ErrorKey is null" SkeletonRows="1" ErrorKey="@Proxies.ErrorKey" OnRetry="Proxies.LoadAsync" />
     }
     else
     {
@@ -21,15 +21,15 @@
                 <option value="@proxy.ProxyId.ToString("D")">@proxy.Name (@EgressProxiesScreen.Address(proxy))</option>
             }
         </select>
-    }
-    @if (Proxies.ErrorKey is not null)
-    {
-        <p class="error" role="alert">@L[Proxies.ErrorKey]</p>
-        <button type="button" class="btn btn--link btn--sm" @onclick="Proxies.LoadAsync">@L["State_Retry"]</button>
-    }
-    else if (Proxies.IsLoaded && Proxies.Items.Count == 0)
-    {
-        <p class="field__help"><a href="proxies">@L["Channels_Proxy_AddFirst"]</a></p>
+        @if (Proxies.ErrorKey is not null)
+        {
+            <p class="error" role="alert">@L[Proxies.ErrorKey]</p>
+            <button type="button" class="btn btn--link btn--sm" @onclick="Proxies.LoadAsync">@L["State_Retry"]</button>
+        }
+        else if (Proxies.Items.Count == 0)
+        {
+            <p class="field__help"><a href="proxies">@L["Channels_Proxy_AddFirst"]</a></p>
+        }
     }
 </div>
 

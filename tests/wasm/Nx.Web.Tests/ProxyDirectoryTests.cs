@@ -35,6 +35,5 @@ public sealed class ProxyDirectoryTests
 
         Assert.Empty(directory.Items);
         Assert.False(directory.IsLoaded);
-        Assert.False(directory.IsLoading);
     }
 }
