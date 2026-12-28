@@ -327,7 +327,7 @@ public sealed class EgressProxyServiceTests : IDisposable
 
         this.SeedAccount(s_zalo, ChannelKind.ZaloPersonal);
         this.SeedAccount(s_page, ChannelKind.FacebookPage);
-        return new EgressProxyService(_store, _store, protector, new CallerAccessGuard(_identity, _store, new InMemoryRoutingStore(_store, _time)), _time);
+        return new EgressProxyService(_store, _store, protector, new CallerAccessGuard(_identity, _store), _time);
     }
 
     private void SeedAccount(Guid id, ChannelKind kind)

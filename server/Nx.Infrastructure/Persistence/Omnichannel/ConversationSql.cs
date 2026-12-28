@@ -69,6 +69,20 @@ internal static class ConversationSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    // The columns of GetConversation, then the account's visibility (18), mode (19) and first-replier claim (20); all
+    // three are null together for an account without a settings row.
+    internal const string GetRoutedConversation = $"""
+        SELECT {ConversationColumns},
+               rs.visibility, rs.mode, rs.auto_assign_first_replier
+        FROM omni_conversation
+        LEFT JOIN LATERAL (
+            SELECT s.visibility, s.mode, s.auto_assign_first_replier
+            FROM omni_routing_settings AS s
+            WHERE s.organization_id = omni_conversation.organization_id AND s.channel_account_id = omni_conversation.channel_account_id
+        ) AS rs ON true
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
     // $4 = apply the inbox visibility mode (callers without the assign permission). The page is chosen first, along
     // ix_omni_conversation_inbox, so tags, preview and counts are read only for the rows of the page.
     internal const string ListConversationsForMember = $"""

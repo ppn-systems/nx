@@ -1166,11 +1166,10 @@ public sealed class OmnichannelServiceTests
     public async Task Construction_NullRoutingDependencies_Throw()
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
-        CallerAccessGuard guard = new(_identity, _store, _routing);
+        CallerAccessGuard guard = new(_identity, _store);
         ConversationEventPublisher publisher = new(_store, _realtime, Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance);
         Nx.Application.Storage.MediaAccess mediaAccess = new(_store, _routing);
 
-        _ = Assert.Throws<ArgumentNullException>(() => new CallerAccessGuard(_identity, _store, null!));
         _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
             _store, _store, _store, _store, _store, null!, mediaAccess, guard, publisher,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
