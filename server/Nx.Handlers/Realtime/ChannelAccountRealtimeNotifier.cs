@@ -21,12 +21,12 @@ namespace Nx.Handlers.Realtime;
 
 internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNotifier
 {
-    private readonly OmnichannelSender _sender;
+    private readonly RealtimeSender _sender;
     private readonly IConnectionBroadcaster _broadcaster;
     private readonly IConnectionGroupRegistry _groups;
     private readonly RealtimeFailureLog _failures;
 
-    public ChannelAccountRealtimeNotifier(OmnichannelSender sender, IConnectionBroadcaster broadcaster, IConnectionGroupRegistry groups, RealtimeFailureLog failures)
+    public ChannelAccountRealtimeNotifier(RealtimeSender sender, IConnectionBroadcaster broadcaster, IConnectionGroupRegistry groups, RealtimeFailureLog failures)
     {
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(broadcaster);
@@ -102,6 +102,7 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
                 packet.DisplayName = value.DisplayName ?? string.Empty;
                 packet.ProxyUnavailable = value.ProxyUnavailable;
             },
+            null,
             ct).ConfigureAwait(false);
     }
 
@@ -123,5 +124,6 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
                 packet.CommandId = result.CommandId;
                 packet.Outcome = result.Outcome;
             },
+            null,
             ct);
 }
