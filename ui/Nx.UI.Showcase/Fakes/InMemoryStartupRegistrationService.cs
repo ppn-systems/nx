@@ -16,6 +16,9 @@ public sealed class InMemoryStartupRegistrationService : IStartupRegistrationSer
     public bool IsRegistered { get; private set; }
 
     /// <inheritdoc />
+    public bool IsOnByDefault { get; init; }
+
+    /// <inheritdoc />
     public Task<bool> IsRegisteredAsync(CancellationToken ct = default)
     {
         _ = ct;

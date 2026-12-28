@@ -1046,7 +1046,7 @@ public sealed class ChannelFriendRequestServiceTests
 
     private ChannelFriendRequestService Build(IChannelFriendRequestStore friends, bool enabled, int dailyCap = 30)
     {
-        CallerAccessGuard guard = new(_identity, _store, new InMemoryRoutingStore(_store, _time));
+        CallerAccessGuard guard = new(_identity, _store);
         return new ChannelFriendRequestService(
             _store,
             friends,

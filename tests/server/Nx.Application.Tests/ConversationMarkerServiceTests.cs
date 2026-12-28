@@ -300,7 +300,7 @@ public sealed class ConversationMarkerServiceTests
 
     private ConversationMarkerService Create(IConversationRealtimeNotifier? realtime = null)
     {
-        CallerAccessGuard guard = new(_identity, _store, new InMemoryRoutingStore(_store, _time));
+        CallerAccessGuard guard = new(_identity, _store);
         return new ConversationMarkerService(_markers, _store, _store, guard, realtime ?? _realtime, NullLogger.Instance, _time);
     }
 

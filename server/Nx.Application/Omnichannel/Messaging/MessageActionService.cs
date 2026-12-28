@@ -88,8 +88,8 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.Invalid;
         }
 
-        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        ConversationRecord? conversation = (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false))?.Conversation;
+        if (conversation is null)
         {
             return OpStatus.NotFound;
         }
@@ -146,8 +146,8 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.Invalid;
         }
 
-        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        ConversationRecord? conversation = (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false))?.Conversation;
+        if (conversation is null)
         {
             return OpStatus.NotFound;
         }

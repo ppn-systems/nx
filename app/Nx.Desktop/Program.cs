@@ -33,6 +33,7 @@ internal static class Program
         using (instance)
         {
             DesktopHost.Instance = instance;
+            DesktopHost.StartsInTray = OperatingSystem.IsWindows() && !isShowcase && Array.IndexOf(args, DesktopHost.TrayArgument) >= 0;
             int? windowsBuild = OperatingSystem.IsWindows() ? Environment.OSVersion.Version.Build : null;
             AppBuilder builder = BuildAvaloniaApp(args, windowsBuild);
 

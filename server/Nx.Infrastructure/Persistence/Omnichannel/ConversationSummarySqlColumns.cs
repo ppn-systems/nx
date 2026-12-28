@@ -1,0 +1,72 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
+namespace Nx.Infrastructure.Persistence.Omnichannel;
+
+/// <summary>
+/// The projection of a conversation summary that the conversation and inbox statements select, in the column order of
+/// <c>OmnichannelDataReaderMapper.ReadSummaryAsync</c>: <see cref="Head"/>, then the two read-state columns (14 = last
+/// read sequence, 15 = unread count), then <see cref="Tail"/> (16 = preview, 21 = has phone, 22 = last outbound time,
+/// 23 = kind, 24 = group member count, 25 = pinned, 26 = muted until, 27 = manual unread, 28 = channel kind, 29 =
+/// change cursor). Every fragment reads a source aliased <c>c</c> that holds <c>omni_conversation</c> rows.
+/// </summary>
+internal static class ConversationSummarySqlColumns
+{
+    internal const string Head = """
+        c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
+               c.last_message_at, c.last_inbound_at, c.assignee_member_ids, c.created_at, c.updated_at,
+               ct.display_name, ct.avatar_object_id,
+        """;
+
+    // The read state of the member joined by ReadJoin. The unread count is capped at 100 like SyncRooms: clients show
+    // anything above 99 as "99+".
+    internal const string MemberReadState = $"""
+               COALESCE(r.last_read_seq, 0),
+               (SELECT COUNT(*)::int
+                FROM (SELECT 1
+                      FROM omni_message AS um
+                      WHERE um.organization_id = c.organization_id
+                        AND um.conversation_id = c.id
+                        AND um.direction = {MessageDirectionInbound}
+                        AND um.seq > COALESCE(r.last_read_seq, 0)
+                      LIMIT 100) AS unread_sub),
+        """;
+
+    internal const string Tail = $"""
+               COALESCE((SELECT CASE WHEN pm.recalled_at IS NULL THEN left(pm.body, 120) ELSE '' END
+                         FROM omni_message AS pm
+                         WHERE pm.organization_id = c.organization_id
+                           AND pm.conversation_id = c.id
+                           AND pm.direction <> {MessageDirectionInternalNote}
+                         ORDER BY pm.seq DESC
+                         LIMIT 1), ''),
+               c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
+               tg.tag_ids, ct.phone_digits <> '', c.last_outbound_at, c.kind, c.group_member_count,
+               COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false),
+               a.channel_kind,
+               (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message_change AS mm
+                 WHERE mm.organization_id = c.organization_id AND mm.conversation_id = c.id)
+        """;
+
+    internal const string Joins = """
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(array_agg(t.tag_id ORDER BY t.tag_id), ARRAY[]::uuid[]) AS tag_ids
+            FROM omni_conversation_tag AS t
+            WHERE t.organization_id = c.organization_id AND t.conversation_id = c.id
+        ) AS tg
+        JOIN omni_contact AS ct
+          ON ct.organization_id = c.organization_id AND ct.id = c.contact_id
+        JOIN omni_channel_account AS a
+          ON a.organization_id = c.organization_id AND a.id = c.channel_account_id
+        LEFT JOIN omni_conversation_marker AS mk
+          ON mk.organization_id = c.organization_id AND mk.conversation_id = c.id
+        """;
+
+    // $2 = the member whose read state is selected.
+    internal const string ReadJoin = """
+        LEFT JOIN omni_conversation_read AS r
+          ON r.organization_id = c.organization_id AND r.conversation_id = c.id AND r.member_id = $2
+        """;
+}

@@ -11,6 +11,12 @@ public static class DesktopHost
     /// <summary>The lock of this run and its signal; <see langword="null"/> where only one start is not enforced.</summary>
     public static SingleInstance? Instance { get; set; }
 
+    /// <summary>The argument of a start with the system: the window stays hidden and only the tray icon shows.</summary>
+    public const string TrayArgument = "--tray";
+
+    /// <summary>Whether this run was started with <see cref="TrayArgument"/> where there is a tray.</summary>
+    public static bool StartsInTray { get; set; }
+
     /// <summary>The platform's notifications; <see langword="null"/> (the default) where there are none.</summary>
     public static IDesktopNotifier? Notifier { get; set; }
 }

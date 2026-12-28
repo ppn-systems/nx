@@ -7,8 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
@@ -50,6 +52,38 @@ public sealed class PostgresConversationStore : IConversationStore
                 return await reader.ReadAsync(ct).ConfigureAwait(false)
                     ? await OmnichannelDataReaderMapper.ReadConversationAsync(reader, ct).ConfigureAwait(false)
                     : null;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<RoutedConversation?> GetRoutedConversationAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.GetRoutedConversation);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                ConversationRecord conversation = await OmnichannelDataReaderMapper.ReadConversationAsync(reader, ct).ConfigureAwait(false);
+                RoutingSettings fallback = RoutingSettings.CreateDefault(conversation.ChannelAccountId);
+                return await reader.IsDBNullAsync(18, ct).ConfigureAwait(false)
+                    ? new RoutedConversation(conversation, fallback.Visibility, fallback.Mode, fallback.AutoAssignFirstReplier)
+                    : new RoutedConversation(conversation, (VisibilityMode)(byte)reader.GetInt16(18), (RoutingMode)(byte)reader.GetInt16(19), reader.GetBoolean(20));
             }
         }
     }
