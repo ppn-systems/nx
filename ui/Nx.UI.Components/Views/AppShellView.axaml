@@ -16,7 +16,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid x:Name="ShellContent">
-        <views:WorkspaceView IsVisible="{Binding IsShowingWorkspace}" />
+        <views:WorkspaceView x:Name="Workspace" IsVisible="{Binding IsShowingWorkspace}" />
         <views:ClosedAccountView IsVisible="{Binding IsShowingClosedData}" />
         <views:ChooseServerView DataContext="{Binding ChooseServer}"
                                 IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsShowingChooseServer}" />

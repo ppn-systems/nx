@@ -116,10 +116,75 @@ public sealed class WorkspaceRefreshOrderTests
         Assert.Equal(s_room, vm.Room.ActiveRoomId);
     }
 
+    // With nothing stored, only the contacts say which conversation is a stranger's.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithNothingStored_TheListIsFirstDrawn_WhenTheContactsReadEnded(bool fails)
+    {
+        IWorkspaceSession session = Session(cached: false, stranger: true);
+        TaskCompletionSource<ContactsSnapshot> contacts = new();
+        TaskCompletionSource<IReadOnlyList<ConversationLabelItem>> labels = new();
+        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(contacts.Task);
+        _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(labels.Task);
+        WorkspaceViewModel vm = New(session);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+
+        Task load = vm.InitializeAsync();
+        Assert.Empty(vm.ConversationList.Conversations);
+        Assert.Equal(0, vm.ConversationList.StrangersSummaryUnreadCount);
+
+        if (fails)
+        {
+            contacts.SetException(new TimeoutException());
+        }
+        else
+        {
+            contacts.SetResult(ContactsSnapshot.Empty);
+        }
+
+        // Slow labels do not hold the list once the contacts have ended.
+        if (fails)
+        {
+            Assert.Equal(2, vm.ConversationList.Conversations.Count + (vm.ConversationList.ShowStrangersSummaryRow ? 1 : 0));
+        }
+        else
+        {
+            Assert.Equal(s_room, Assert.Single(vm.ConversationList.Conversations).RoomId);
+            Assert.Equal(3, vm.ConversationList.StrangersSummaryUnreadCount);
+        }
+
+        labels.SetResult([]);
+        if (fails)
+        {
+            _ = await Assert.ThrowsAsync<TimeoutException>(() => load).ConfigureAwait(true);
+        }
+        else
+        {
+            await load.ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task WithStoredRooms_TheListIsDrawn_WithoutWaitingForTheContacts()
+    {
+        IWorkspaceSession session = Session(cached: true);
+        TaskCompletionSource<ContactsSnapshot> contacts = new();
+        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(contacts.Task);
+        WorkspaceViewModel vm = New(session);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+
+        Task load = vm.InitializeAsync();
+
+        Assert.Equal(s_room, Assert.Single(vm.ConversationList.Conversations).RoomId);
+        contacts.SetResult(ContactsSnapshot.Empty);
+        await load.ConfigureAwait(true);
+    }
+
     private static WorkspaceViewModel New(IWorkspaceSession session)
         => new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(), static () => { });
 
-    private static IWorkspaceSession Session(bool cached)
+    private static IWorkspaceSession Session(bool cached, bool stranger = false)
     {
         ConversationRoomItem room = new()
         {
@@ -142,7 +207,16 @@ public sealed class WorkspaceRefreshOrderTests
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(cached ? [room] : []));
-        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        ConversationRoomItem direct = room with
+        {
+            RoomId = Guid.CreateVersion7(),
+            Kind = ConversationKind.Direct,
+            PeerMemberId = Guid.CreateVersion7(),
+            UnreadCount = 3,
+            Title = "Unknown",
+        };
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(stranger ? [room, direct] : [room]));
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([message]));
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         return session;

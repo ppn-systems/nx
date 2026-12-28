@@ -175,18 +175,18 @@ internal sealed class WorkspaceLoader
     {
         _customerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _room.NotifySharingBlockedChanged();
-        _list.RebuildFilterTabs();
-        _list.RefreshConversationList();
-
         if (renderedFromCache)
         {
+            _list.RebuildFilterTabs();
+            _list.RefreshConversationList();
+
             // Persist the composer text, then make every other room load its changes when it is opened.
             _composer.Drafts.SaveActive();
             _cache.ClearMessages(_room.ActiveRoomId);
         }
 
         Task openRoom = this.RefreshOpenRoomAsync(openBefore, ct);
-        await Task.WhenAll(openRoom, this.ShowListsAsync(ct)).ConfigureAwait(true);
+        await Task.WhenAll(openRoom, this.ShowListsAsync(renderedFromCache, ct)).ConfigureAwait(true);
 
         // Chosen only now: which conversation is a stranger's is known once the contacts are in.
         if (_room.ActiveRoomId == Guid.Empty)
@@ -218,13 +218,22 @@ internal sealed class WorkspaceLoader
     // None of these reads needs another, so they run together and are applied in the order written here. The contacts apply
     // themselves when their read answers and are drawn again when the labels they show are applied. A failure of theirs
     // does not keep the other lists out.
-    private async Task ShowListsAsync(CancellationToken ct)
+    private async Task ShowListsAsync(bool renderedFromCache, CancellationToken ct)
     {
         Task<LoadQuickRepliesResult> repliesRead = _session.LoadQuickRepliesAsync(ct);
         Task<IReadOnlyList<ConversationLabelItem>> labelsRead = _session.LoadLabelsAsync(ct);
         Task<IReadOnlyList<ConversationLabelItem>> omnichannelLabelsRead = _session.LoadOmnichannelLabelsAsync(ct);
         Task<IReadOnlyList<ChannelAccountNoticeItem>> noticesRead = _session.LoadChannelAccountNoticesAsync(ct);
         Task contactsRead = _contacts.RefreshAsync(ct);
+        if (!renderedFromCache)
+        {
+            // Which conversation is a stranger's comes with the contacts: with nothing stored, the list is first drawn when
+            // that read has ended, also when it failed.
+            _ = await Task.WhenAny(contactsRead).ConfigureAwait(true);
+            _list.RebuildFilterTabs();
+            _list.RefreshConversationList();
+        }
+
         await Task.WhenAll(repliesRead, labelsRead, omnichannelLabelsRead, noticesRead).ConfigureAwait(true);
 
         LoadQuickRepliesResult repliesResult = await repliesRead.ConfigureAwait(true);

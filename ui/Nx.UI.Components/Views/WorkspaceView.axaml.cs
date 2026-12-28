@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Windows;
@@ -245,6 +246,9 @@ public sealed partial class WorkspaceView : UserControl
 
     private void OnSizeChanged(object? sender, SizeChangedEventArgs e) => this.UpdateResponsiveLayout();
 
+    // The shell has a width only after what it holds was laid out, and says nothing when its answer stays "wide".
+    internal void OnShellMeasured() => this.UpdateResponsiveLayout();
+
     private void UpdateResponsiveLayout()
     {
         bool isCompact = _shell?.IsCompactLayout
@@ -290,9 +294,9 @@ public sealed partial class WorkspaceView : UserControl
             Grid.SetColumnSpan(DetailsPaneHost, 1);
             DetailsPaneHost.IsVisible = _workspace?.Navigation.IsDetailsPaneOpen ?? false;
 
-            // Before the first layout, and until the shell has heard that a narrow window is one, the wide layout is only
-            // assumed: a phone would build a pane it does not show.
-            DetailsPart.IsShown = DetailsPaneHost.IsVisible && this.Bounds.Width >= CompactBreakpointWidth;
+            // Wide or compact is the shell's answer, and until the shell's view has a width it is only the default: a
+            // phone would build a pane it does not show.
+            DetailsPart.IsShown = DetailsPaneHost.IsVisible && (this.FindAncestorOfType<AppShellView>() ?? (Control)this).Bounds.Width > 0;
             return;
         }
 

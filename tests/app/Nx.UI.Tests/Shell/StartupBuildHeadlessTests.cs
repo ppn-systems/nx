@@ -68,6 +68,22 @@ public sealed class StartupBuildHeadlessTests
             },
             signedIn: false);
 
+    // The shell measures itself with its safe area, the workspace inside it: the two widths differ by the sides.
+    [Theory]
+    [InlineData(844, 47)]
+    [InlineData(800, 24)]
+    public Task WithSafeAreasAtTheSides_TheOpenDetailsPane_IsBuilt(int width, int side)
+        => RunAsync(
+            width,
+            (view, shell) =>
+            {
+                Assert.False(shell.IsCompactLayout);
+                Assert.True(shell.ActiveWorkspace!.Navigation.IsDetailsPaneOpen);
+                Assert.True(view.GetVisualDescendants().OfType<ConversationDetailsView>().Single().IsEffectivelyVisible);
+            },
+            height: 390,
+            sides: side);
+
     // Started in the tray, the window is made and bound but has no size until the member asks for it.
     [Theory]
     [InlineData(Wide)]
@@ -203,7 +219,7 @@ public sealed class StartupBuildHeadlessTests
         }
     }
 
-    private static async Task RunAsync(int width, Action<AppShellView, AppShellViewModel> body, bool signedIn = true, bool shownLate = false)
+    private static async Task RunAsync(int width, Action<AppShellView, AppShellViewModel> body, bool signedIn = true, bool shownLate = false, int height = 840, int sides = 0)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
@@ -211,8 +227,8 @@ public sealed class StartupBuildHeadlessTests
                 AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: signedIn);
                 await using (shell.ConfigureAwait(true))
                 {
-                    AppShellView view = new() { DataContext = shell };
-                    Window window = HeadlessWindows.Track(new Window { Width = width, Height = 840, Content = view });
+                    AppShellView view = new() { DataContext = shell, Padding = new Thickness(sides, 0) };
+                    Window window = HeadlessWindows.Track(new Window { Width = width, Height = height, Content = view });
                     if (shownLate)
                     {
                         Pump();
