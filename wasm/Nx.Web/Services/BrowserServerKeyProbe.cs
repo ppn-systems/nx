@@ -22,6 +22,6 @@ internal sealed class BrowserServerKeyProbe(BuildInfo build) : IServerKeyProbe
         ServerProbeOutcome outcome = await ServerProbeClient
             .ProbeAsync(webSocketUri.ToString(), pinnedPublicKeyHex, ClientPlatform.Web, build.Id, ct)
             .ConfigureAwait(false);
-        return new ServerKeyProbeResult(outcome.Status, outcome.ServerPublicKeyHex, outcome.HostKey);
+        return new ServerKeyProbeResult(outcome.Status, outcome.ServerPublicKeyHex);
     }
 }

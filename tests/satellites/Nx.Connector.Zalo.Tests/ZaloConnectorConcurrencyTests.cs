@@ -493,7 +493,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
             Attempts = 1,
         };
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, account, job.ConversationId, job.MessageId, "thread-" + account, "xin chào", null));
+            .Returns(new OutboundDispatch(account, job.MessageId, "thread-" + account, "xin chào", null));
         return job;
     }
 

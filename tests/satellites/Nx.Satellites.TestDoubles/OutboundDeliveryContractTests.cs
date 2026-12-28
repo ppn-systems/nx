@@ -290,7 +290,7 @@ public abstract class OutboundDeliveryContractTests : IDisposable
         {
             OutboundJobRecord next = rig.Store.Jobs[0] with { Id = Guid.CreateVersion7() };
             OutboundDispatch? first = await rig.Store.GetOutboundDispatchAsync(rig.Store.Organization, rig.Store.Jobs[0].Id).ConfigureAwait(false);
-            rig.Store.Seed(next, first! with { JobId = next.Id });
+            rig.Store.Seed(next, first!);
         }
 
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);

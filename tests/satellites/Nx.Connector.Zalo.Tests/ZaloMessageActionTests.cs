@@ -61,8 +61,8 @@ public sealed class ZaloMessageActionTests : IDisposable
         Guid quotedId = Guid.CreateVersion7();
         OutboundJobRecord job = this.Queue(OutboundJobKind.Send, Reaction.None);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "trả lời", null, quotedId));
-        QuoteDispatch quote = new(job.Id, "thread-9", "msg-q", "cli-q", "uid-customer", "câu hỏi gốc", 1_766_000_000_000);
+            .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "trả lời", null, quotedId));
+        QuoteDispatch quote = new("thread-9", "msg-q", "cli-q", "uid-customer", "câu hỏi gốc", 1_766_000_000_000);
         _ = _jobs.GetQuoteDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(quote);
         _ = _api.SendQuoteAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<QuoteDispatch>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-out-1", "cli-out-1"));
@@ -85,7 +85,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.Send, Reaction.None);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "trả lời", null, Guid.CreateVersion7()));
+            .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "trả lời", null, Guid.CreateVersion7()));
         _ = _jobs.GetQuoteDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns((QuoteDispatch?)null);
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -105,7 +105,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, reaction);
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
+            .Returns(new ActionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -118,7 +118,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, Reaction.None);
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
+            .Returns(new ActionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 

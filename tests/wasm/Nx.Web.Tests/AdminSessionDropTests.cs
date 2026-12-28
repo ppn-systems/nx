@@ -237,7 +237,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", OrganizationSlug = "acme" };
         IServerKeyProbe probe = Substitute.For<IServerKeyProbe>();
         _ = probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64), "nx.example.com:443")));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64))));
         ServerTrust trust = new(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), probe, this._time);
         this._factory.Enqueue(Dropping("resume"));
         this._factory.Enqueue(Resuming());
@@ -485,7 +485,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         ServerOptions options = new() { OrganizationSlug = "acme" };
         IServerKeyProbe probe = Substitute.For<IServerKeyProbe>();
         _ = probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64), "one.example.com:443")));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64))));
         ServerTrust trust = new(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), probe, this._time);
         this._factory.Enqueue(Dropping("hello"));
         this._factory.Enqueue(Resuming());
@@ -514,7 +514,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         ServerOptions options = new() { OrganizationSlug = "acme" };
         IServerKeyProbe probe = Substitute.For<IServerKeyProbe>();
         _ = probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64), "one.example.com:443")));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, new string('b', 64))));
         ServerTrust trust = new(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), probe, this._time);
         this._factory.Enqueue(Dropping("notice"));
         AdminSession admin = new(options, "admin.example.com", this._factory, this._vault, this._lock, this._time, trust);

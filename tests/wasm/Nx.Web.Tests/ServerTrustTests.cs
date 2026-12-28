@@ -202,9 +202,9 @@ public sealed class ServerTrustTests : IAsyncLifetime
     {
         _ = await this._store.SaveAsync(ServerKey, s_observed);
         _ = this._probe.ProbeAsync(Arg.Any<Uri>(), s_observed, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.HostKeyMismatch, string.Empty, ServerKey)));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.HostKeyMismatch, string.Empty)));
         _ = this._probe.ProbeAsync(Arg.Any<Uri>(), null, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, s_other, ServerKey)));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, s_other)));
         AdminSession admin = this.Session(string.Empty);
         await admin.StartAsync();
         Assert.Equal(ServerTrustState.Mismatch, admin.Trust.State);
@@ -363,7 +363,7 @@ public sealed class ServerTrustTests : IAsyncLifetime
 
     private void ProbeReturns(ServerProbeStatus status, string key)
         => this._probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(status, key, ServerKey)));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(status, key)));
 
     private ServerOptions Options(string key)
         => new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = key, OrganizationSlug = "acme" };

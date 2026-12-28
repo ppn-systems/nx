@@ -9,13 +9,32 @@ namespace Nx.Architecture.Tests;
 /// <summary>The members <see cref="DeadMemberGuardTests"/> lets stay, each one with the reason.</summary>
 internal static class DeadMemberAllowList
 {
+    /// <summary>Whether a property may stay unread for what it is, without an entry of its own.</summary>
+    public static bool AllowsByRule(Type type, string property)
+    {
+        string space = type.Namespace ?? string.Empty;
+
+        // Every request carries its whole context, filled from the authenticated connection.
+        if (type.FullName == "Nx.Abstractions.Context.RequestContext")
+        {
+            return true;
+        }
+
+        // Every typed identifier has the same shape.
+        if (space == "Nx.Domain.Identifiers")
+        {
+            return property is "Empty" or "IsEmpty";
+        }
+
+        // Tenant of the row (D9): a domain record says which organization it belongs to.
+        return property == "OrganizationId"
+            && (space == "Nx.Domain" || space.StartsWith("Nx.Domain.", StringComparison.Ordinal))
+            && type.GetMethod("PrintMembers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic) is not null;
+    }
+
     public static readonly Dictionary<string, string> Properties = new(StringComparer.Ordinal)
     {
         ["Nx.Abstractions.Chat.OpenRoomResult.Created"] = "Result of the use case: the tests of the service tell creating a room from opening it by this.",
-        ["Nx.Abstractions.Context.RequestContext.CancellationToken"] = "Filled from the authenticated connection; every request carries its whole context, whether this request reads it or not.",
-        ["Nx.Abstractions.Context.RequestContext.Capabilities"] = "Filled from the authenticated connection; every request carries its whole context, whether this request reads it or not.",
-        ["Nx.Abstractions.Context.RequestContext.DeviceId"] = "Filled from the authenticated connection; every request carries its whole context, whether this request reads it or not.",
-        ["Nx.Abstractions.Context.RequestContext.RevocationEpoch"] = "Filled from the authenticated connection; every request carries its whole context, whether this request reads it or not.",
         ["Nx.Abstractions.Omnichannel.BulkTagOutcome.Updated"] = "Number of conversations the bulk tag changed; the service tests read it. Follow-up.",
         ["Nx.Abstractions.Persistence.OrganizationUnits.OrganizationUnitMutationOutcome.MetadataVersion"] = "Version the store wrote; its tests read it. Follow-up.",
         ["Nx.Application.Chat.RoomCaller.Id"] = "Part of the caller of a room use case; no rule reads it by name today. Follow-up.",
@@ -27,16 +46,11 @@ internal static class DeadMemberAllowList
         ["Nx.Connector.Zalo.Runtime.ZaloBackfillCoordinator.PendingDelay"] = "Tests wait for or watch the backfill to reach its wait through it.",
         ["Nx.Connector.Zalo.Runtime.ZaloConnectorSupervisor.Dispatcher"] = "Tests wait for or watch the supervisor's dispatcher and its work through it.",
         ["Nx.Connector.Zalo.Runtime.ZaloConnectorSupervisor.MarkerPump"] = "Tests wait for or watch the marker pump the supervisor runs through it.",
-        ["Nx.Domain.Chat.FriendContactRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
-        ["Nx.Domain.Chat.FriendRequestRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Chat.FriendRequestRecord.SenderId"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Chat.FriendRequestRecord.Status"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Chat.FriendRequestTransition.Allowed"] = "Verdict of a domain rule; its tests check the rule through it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Chat.FriendRequestTransition.NewStatus"] = "Verdict of a domain rule; its tests check the rule through it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Chat.FriendRequestTransition.Rejection"] = "Verdict of a domain rule; its tests check the rule through it. Not deleted by prompt 660; follow-up.",
-        ["Nx.Domain.Chat.MessageRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
-        ["Nx.Domain.Chat.RoomBoardItemRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
-        ["Nx.Domain.Chat.RoomInvitationRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Chat.RoomInvitationRecord.Status"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Chat.RoomInvitationTransition.Allowed"] = "Verdict of a domain rule; its tests check the rule through it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Chat.RoomInvitationTransition.NewStatus"] = "Verdict of a domain rule; its tests check the rule through it. Not deleted by prompt 660; follow-up.",
@@ -50,53 +64,33 @@ internal static class DeadMemberAllowList
         ["Nx.Domain.Chat.RoomRecord.AvatarObjectId"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Chat.RoomRecord.DisappearingSeconds"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Chat.RoomRecord.HighlightAdminMessages"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
-        ["Nx.Domain.Chat.RoomRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
-        ["Nx.Domain.Identifiers.BoardItemId.Empty"] = "Every typed identifier has the same shape; its Empty is part of it.",
-        ["Nx.Domain.Identifiers.LabelId.Empty"] = "Every typed identifier has the same shape; its Empty is part of it.",
-        ["Nx.Domain.Identifiers.MessageId.Empty"] = "Every typed identifier has the same shape; its Empty is part of it.",
-        ["Nx.Domain.Identifiers.OrganizationId.Empty"] = "Every typed identifier has the same shape; its Empty is part of it.",
-        ["Nx.Domain.Identifiers.RoleId.Empty"] = "Every typed identifier has the same shape; its Empty is part of it.",
-        ["Nx.Domain.Identifiers.RoleId.IsEmpty"] = "Every typed identifier has the same shape; IsEmpty is part of it.",
-        ["Nx.Domain.Identifiers.StorageObjectId.Empty"] = "Every typed identifier has the same shape; its Empty is part of it.",
-        ["Nx.Domain.Identity.AuditLogEntry.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Identity.CompiledRole.Id"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
-        ["Nx.Domain.Identity.DeviceSessionRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Identity.DeviceSessionRecord.RevokeReason"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Identity.MemberRecord.LastSeenAt"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
-        ["Nx.Domain.Identity.OrganizationRoleDefinition.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
-        ["Nx.Domain.Identity.OrganizationUnitRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Identity.PrivacyAckRecord.AcknowledgedAt"] = "Consent evidence (PDP Law 91/2025): the time a member acknowledged stays with the record.",
         ["Nx.Domain.Identity.RoleCatalogStamp.Count"] = "Part of a key: record equality compares it, no code reads it by name.",
         ["Nx.Domain.Identity.RoleCatalogStamp.HighestRevision"] = "Part of a key: record equality compares it, no code reads it by name.",
-        ["Nx.Domain.Omnichannel.ActionDispatch.JobId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.AppendOutboundResult.JobId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.AppendOutboundResult.MessageId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.ApplyInboundResult.MessageId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.ChannelAccountRecord.UpdatedAt"] = "Audit column of the row, which prompt 660 leaves alone.",
-        ["Nx.Domain.Omnichannel.ChannelMessageRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Omnichannel.ConnectorCommandRecord.UpdatedAt"] = "Audit column of the row, which prompt 660 leaves alone.",
         ["Nx.Domain.Omnichannel.ConversationRecord.CreatedAt"] = "Audit column of the row, which prompt 660 leaves alone.",
         ["Nx.Domain.Omnichannel.ConversationRecord.EscalationCount"] = "Setting of customer routing and state of a conversation, which prompt 660 leaves alone.",
-        ["Nx.Domain.Omnichannel.ConversationRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Omnichannel.ConversationRecord.UpdatedAt"] = "Audit column of the row, which prompt 660 leaves alone.",
         ["Nx.Domain.Omnichannel.ConversationRecord.WaitingSince"] = "Setting of customer routing and state of a conversation, which prompt 660 leaves alone.",
         ["Nx.Domain.Omnichannel.EgressProxyBinding.ProxyId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.EgressProxyBinding.Revision"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.EnqueueActionResult.Created"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.EnqueueActionResult.JobId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
-        ["Nx.Domain.Omnichannel.InboundEventRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Omnichannel.InboundEventRecord.ProviderEventKey"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Omnichannel.OutboundDispatch.ChannelAccountId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
-        ["Nx.Domain.Omnichannel.OutboundDispatch.ConversationId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
-        ["Nx.Domain.Omnichannel.OutboundDispatch.JobId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.OutboundDispatch.MessageId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.OutboundFailureReasons.Codes"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.OutboundJobRecord.DueAt"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
-        ["Nx.Domain.Omnichannel.OutboundJobRecord.OrganizationId"] = "Tenant of the row (D9): the record says which organization it belongs to.",
         ["Nx.Domain.Omnichannel.OutboundJobRecord.ProviderMessageId"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Omnichannel.OutboundJobRecord.Reaction"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
         ["Nx.Domain.Omnichannel.OutboundJobRecord.State"] = "Stored state of the row: the store fills it and the store doubles and tests of the store compare it.",
-        ["Nx.Domain.Omnichannel.QuoteDispatch.JobId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.QuoteDispatch.ProviderThreadId"] = "Says what the store did or what was dispatched; the store tests read it. Not deleted by prompt 660; follow-up.",
         ["Nx.Domain.Omnichannel.Routing.EscalationCandidate.EscalationCount"] = "Setting of customer routing and state of a conversation, which prompt 660 leaves alone.",
         ["Nx.Domain.Omnichannel.Routing.QueuedConversation.ChannelAccountId"] = "Setting of customer routing and state of a conversation, which prompt 660 leaves alone.",
@@ -121,7 +115,6 @@ internal static class DeadMemberAllowList
         ["Nx.Install.Domain.BrandInstallProfile.ThemeColorHex"] = "Field of the brand profile file, part of its format. Follow-up.",
         ["Nx.Install.Domain.ReleasePackage.Channel"] = "Field of the release manifest, part of its format. Follow-up.",
         ["Nx.Install.Domain.ReleasePackage.ReleaseNotesUrl"] = "Field of the release manifest, part of its format. Follow-up.",
-        ["Nx.Satellites.Http.GuardedMediaDownloader.MaxBytes"] = "Tests check the download limit in force through it.",
         ["Nx.Shell.Platform.DesktopStartupRegistrationService.EntryPath"] = "Tests wait for or watch where the start-up entry is written through it.",
         ["Nx.Shell.Platform.Protection.SecretProtectorSelection.FallbackReason"] = "Why the platform store was not used; the protection tests read it. Follow-up.",
         ["Nx.Shell.Platform.Protection.SecretProtectorSelection.Scheme"] = "Which protection was chosen; the protection tests read it.",
@@ -167,13 +160,11 @@ internal static class DeadMemberAllowList
         ["Nx.Socket.Storage.ObjectUploadTicketOutcome.ExpiresAtUnixMs"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",
         ["Nx.Socket.Storage.StorageHolderSnapshot.Id"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",
         ["Nx.UI.Components.Media.ThumbnailCache.Count"] = "Tests watch the cache staying bounded through it.",
-        ["Nx.UI.Components.Views.Timeline.MessageActionsBar.MenuPlacement"] = "Set by XAML, which writes the property; the control reads the styled value.",
+        ["Nx.UI.Components.Views.Timeline.MessageActionsBar.MenuPlacement"] = "XAML sets it; only the setter is used.",
         ["Nx.UI.Core.Models.ChannelAccountNoticeItem.ChannelAccountId"] = "Which account the notice is about; tests tell notices apart by it. Follow-up.",
         ["Nx.UI.Core.Models.FriendRequestItem.PeerAvatarObjectId"] = "Picture of the other person; no view draws it yet. Follow-up.",
         ["Nx.UI.Core.Models.QuickReplyTemplate.IsMine"] = "Whether the reply is the member's own; no view uses it yet. Follow-up.",
         ["Nx.UI.Core.Models.RoomInvitationItem.RoomAvatarObjectId"] = "Picture of the room; no view draws it yet. Follow-up.",
-        ["Nx.UI.Core.Services.PasswordSignInOutcome.MustChangePassword"] = "Answer of the server at sign-in; the sign-in tests read it. Follow-up: no screen acts on it.",
-        ["Nx.UI.Core.Services.ServerConnectionOutcome.Detail"] = "Why a connection failed; tests read it. Follow-up: no screen shows it.",
         ["Nx.UI.Core.Text.QuickReplyFill.Missing"] = "Placeholders that could not be filled; its tests read it. Follow-up: no screen shows them.",
         ["Nx.UI.Core.Updates.AppUpdateSnapshot.ReleaseNotesUrl"] = "Link to the release notes; no view shows it yet. Follow-up.",
         ["Nx.UI.Showcase.ShowcaseWorkspaceSession.AllowStrangerMessages"] = "Tests wait for or watch what the showcase was told through it.",
@@ -196,17 +187,14 @@ internal static class DeadMemberAllowList
         ["Nx.UI.ViewModels.Workspace.RoomStateCache.Time"] = "The workspace sets the clock; the getter pairs with KeptMessages.Time.",
         ["Nx.UI.ViewModels.Workspace.SharedMedia.SharedMediaSenderOption.IsMine"] = "Marks the member's own entry of the sender filter; tests read it. Follow-up.",
         ["Nx.UI.ViewModels.Workspace.Timeline.ReactionChoiceViewModel.IsSelected"] = "The member's own reaction, checked by the Zalo picker tests; the picker does not draw it yet. Follow-up.",
-        ["Nx.Web.ViewModels.Abstractions.ServerKeyProbeResult.HostKey"] = "Which server answered the probe (D2); tests read it.",
         ["Nx.Web.ViewModels.Configuration.ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
         ["Nx.Web.ViewModels.Screens.AvailabilityScreen.IsLoading"] = "Loading state of the screen; its page does not draw it yet, tests read it. Follow-up.",
-        ["Nx.Web.ViewModels.Screens.CareReportScreen.IsLoading"] = "Loading state of the screen; its page does not draw it yet, tests read it. Follow-up.",
         ["Nx.Web.ViewModels.Screens.MembersScreen.Check"] = "The page writes it from the address; the screen filters on its own field.",
         ["Nx.Web.ViewModels.Screens.OrganizationSettingsScreen.IsLoading"] = "Loading state of the screen; its page does not draw it yet, tests read it. Follow-up.",
         ["Nx.Web.ViewModels.Screens.OrganizationUnitRow.RoomId"] = "Room of the unit; no page links to it yet. Follow-up.",
         ["Nx.Web.ViewModels.Screens.ProxyDirectory.IsLoading"] = "Loading state of the list; its page does not draw it yet, tests read it. Follow-up.",
         ["Nx.Web.ViewModels.Screens.QuickRepliesScreen.Placeholders"] = "The placeholders a reply may hold; its tests read them. Follow-up.",
         ["Nx.Web.ViewModels.Screens.RoutingScreen.AvailableMembers"] = "Search results without the pool; tests of the member search read it. Follow-up: the page lists every result.",
-        ["Nx.Web.ViewModels.Screens.SignInRulesScreen.IsLoading"] = "Loading state of the screen; its page does not draw it yet, tests read it. Follow-up.",
         ["Nx.Web.ViewModels.Session.ServerTrust.WarnsAboutMissingKey"] = "Says the portal runs without a configured key (D12); its tests pin that rule. Follow-up: the start-up log warns, no page reads this.",
     };
 
@@ -222,9 +210,9 @@ internal static class DeadMemberAllowList
         ["Nx.Contracts.Omnichannel.Proxies.EgressProxyKind.Unspecified"] = "Zero value of a wire enum; a packet without a kind reads as this and is refused.",
         ["Nx.Contracts.Omnichannel.Routing.OffHoursPolicy.AssignAnyway"] = "Setting of customer routing, which prompt 660 leaves alone.",
         ["Nx.Domain.Chat.RoomInvitationStatus.Cancelled"] = "Value of a stored column that the database constraint allows; nothing cancels an invitation yet.",
-        ["Nx.Domain.Omnichannel.Inbox.ContactPhoneSource.Agent"] = "Value of a stored column, read back as a number.",
-        ["Nx.Domain.Omnichannel.Inbox.ContactPhoneSource.Detected"] = "Value of a stored column, read back as a number.",
-        ["Nx.Domain.Omnichannel.Inbox.ContactPhoneSource.None"] = "Value of a stored column, read back as a number.",
+        ["Nx.Domain.Omnichannel.Inbox.ContactPhoneSource.Agent"] = "Value of a stored column, written by SQL as a number.",
+        ["Nx.Domain.Omnichannel.Inbox.ContactPhoneSource.Detected"] = "Value of a stored column, written by SQL as a number.",
+        ["Nx.Domain.Omnichannel.Inbox.ContactPhoneSource.None"] = "Value of a stored column, written by SQL as a number.",
         ["Nx.Domain.Omnichannel.OutboundJobKind.React"] = "Value of a stored column, written by SQL and read back as a number.",
         ["Nx.Domain.Omnichannel.OutboundJobState.Pending"] = "Value of a stored column, written and matched by SQL as a number.",
         ["Nx.Domain.Omnichannel.OutboundJobState.Sending"] = "Value of a stored column, written and matched by SQL as a number.",

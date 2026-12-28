@@ -719,7 +719,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         ServerProbeOutcome unknown = await ServerProbeClient.ProbeAsync(_wsUri.ToString()).ConfigureAwait(true);
         Assert.True(
             unknown.Status == ServerProbeStatus.TofuConfirmationRequired,
-            $"Expected TofuConfirmationRequired, got {unknown.Status}: {unknown.Detail}");
+            $"Expected TofuConfirmationRequired, got {unknown.Status}");
         Assert.Equal(_serverPublicKeyHex, unknown.ServerPublicKeyHex, ignoreCase: true);
 
         ServerProbeOutcome pinned = await ServerProbeClient.ProbeAsync(

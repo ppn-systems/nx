@@ -204,7 +204,7 @@ public sealed class ChangeServerTests : IAsyncLifetime
         ServerSelection selection = ServerSelectionFixture.Create(options, store, "admin.example.com");
         ScopedInMemoryVault vault = new(selection);
         _ = this._probe.ProbeAsync(Arg.Any<Uri>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, s_observed, TypedHostKey)));
+            .Returns(Task.FromResult(new ServerKeyProbeResult(ServerProbeStatus.TofuConfirmationRequired, s_observed)));
         ServerTrust trust = new(options, selection, this._keys, this._probe, this._time);
         AdminSession admin = new(options, "admin.example.com", this._factory, vault, this._lock, this._time, trust);
         this._created.Add(admin);

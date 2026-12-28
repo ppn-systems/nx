@@ -231,7 +231,7 @@ public sealed class ZaloEgressProxyTests
         ZaloSessionMaterial material = TestData.Material(secret: Convert.ToBase64String(TestData.NewKey()));
         ZaloSession session = TestData.Session(material) with { ServiceMap = new EveryService(), Proxy = proxy };
         ZaloSessionApi api = new();
-        QuoteDispatch quote = new(Guid.CreateVersion7(), "1", "2", "3", "4", "quoted", 1_700_000_000_000);
+        QuoteDispatch quote = new("1", "2", "3", "4", "quoted", 1_700_000_000_000);
         using CancellationTokenSource limit = new(TimeSpan.FromSeconds(60));
         CancellationToken ct = limit.Token;
         (string Name, Func<Task> Call)[] calls =

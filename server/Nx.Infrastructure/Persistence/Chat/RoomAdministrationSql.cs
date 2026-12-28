@@ -56,7 +56,7 @@ internal static class RoomAdministrationSql
         LIMIT $9;
         """;
 
-    // $1 organization, $2 room, $2 name part, $3 cursor member (null = first page), $4 cursor role, $5 limit. Owner is the
+    // $1 organization, $2 room, $3 name part, $4 cursor member (null = first page), $5 cursor role, $6 limit. Owner is the
     // highest role, so the role is negated to compare the whole key one way. The cursor's name is read from member, which keeps
     // a person who has left the room; the role left with the membership, so the caller says which one it was shown.
     internal const string ListMembers = """

@@ -121,7 +121,7 @@ public sealed class ZaloGroupOutboundTests
         };
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, job.MessageId, thread, "msg-1", "cli-1", Reaction.Heart, kind));
+            .Returns(new ActionDispatch(job.MessageId, thread, "msg-1", "cli-1", Reaction.Heart, kind));
         ZaloThreadType expected = ZaloThreadTypes.ForConversation(kind == ChannelConversationKind.Group);
         ZaloThreadType other = ZaloThreadTypes.ForConversation(kind != ChannelConversationKind.Group);
 
@@ -151,7 +151,7 @@ public sealed class ZaloGroupOutboundTests
         OutboundJobRecord job = NewJob(_organization, _account) with { Kind = OutboundJobKind.React, Reaction = Reaction.Heart };
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, job.MessageId, GroupThread, "msg-1", "cli-1", Reaction.Heart, (ChannelConversationKind)9));
+            .Returns(new ActionDispatch(job.MessageId, GroupThread, "msg-1", "cli-1", Reaction.Heart, (ChannelConversationKind)9));
 
         await this.Sender().ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -168,9 +168,9 @@ public sealed class ZaloGroupOutboundTests
         OutboundJobRecord direct = NewJob(_organization, _account);
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([group, direct]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, group.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(group.Id, _account, group.ConversationId, group.MessageId, GroupThread, "nhóm", null, Kind: ChannelConversationKind.Group));
+            .Returns(new OutboundDispatch(_account, group.MessageId, GroupThread, "nhóm", null, Kind: ChannelConversationKind.Group));
         _ = _jobs.GetOutboundDispatchAsync(_organization, direct.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundDispatch(direct.Id, _account, direct.ConversationId, direct.MessageId, DirectThread, "riêng", null, Kind: ChannelConversationKind.Direct));
+            .Returns(new OutboundDispatch(_account, direct.MessageId, DirectThread, "riêng", null, Kind: ChannelConversationKind.Direct));
         List<DateTimeOffset> sentAt = [];
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
@@ -227,9 +227,7 @@ public sealed class ZaloGroupOutboundTests
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(
-                job.Id,
                 _account,
-                job.ConversationId,
                 job.MessageId,
                 thread,
                 "xin chào",
@@ -245,7 +243,7 @@ public sealed class ZaloGroupOutboundTests
         if (quoted)
         {
             _ = _jobs.GetQuoteDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-                .Returns(new QuoteDispatch(job.Id, thread, "msg-q", "cli-q", "uid-member", "câu hỏi gốc", 1_766_000_000_000));
+                .Returns(new QuoteDispatch(thread, "msg-q", "cli-q", "uid-member", "câu hỏi gốc", 1_766_000_000_000));
         }
 
         return job;

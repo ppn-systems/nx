@@ -204,6 +204,19 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     }
 
     [Fact]
+    public async Task ClaimedReactionJob_CarriesItsKindAndItsReaction()
+    {
+        Seeded s = await this.SeedConversationAsync("claimreact").ConfigureAwait(true);
+        EnqueueActionResult queued = (await _stores!.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, s.InboundMessageId, MemberId.NewVersion7(), Reaction.Wow, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true);
+
+        OutboundJobRecord job = Assert.Single(claimed, j => j.Id == queued.JobId);
+        Assert.Equal(OutboundJobKind.React, job.Kind);
+        Assert.Equal(Reaction.Wow, job.Reaction);
+    }
+
+    [Fact]
     public async Task ReactionUpdate_FiresDeliveryNotify_AndANoOpDoesNot()
     {
         Seeded s = await this.SeedConversationAsync("react").ConfigureAwait(true);

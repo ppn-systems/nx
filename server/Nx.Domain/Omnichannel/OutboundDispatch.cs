@@ -7,9 +7,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 namespace Nx.Domain.Omnichannel;
 
 /// <summary>Everything a connector needs to deliver one outbound job to the provider.</summary>
-/// <param name="JobId">Outbound job identifier.</param>
 /// <param name="ChannelAccountId">Channel account that sends the message.</param>
-/// <param name="ConversationId">Conversation the message belongs to.</param>
 /// <param name="MessageId">Message to deliver.</param>
 /// <param name="ProviderThreadId">Provider-side thread (recipient) identifier.</param>
 /// <param name="Body">Message text.</param>
@@ -18,9 +16,7 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="Part">Which part of the message this job delivers; <see cref="OutboundPart.Whole"/> for every message that is not split.</param>
 /// <param name="Kind">Kind of the conversation the job belongs to; an agent outbound only leaves for a kind that <see cref="ConversationOutboundPolicy"/> accepts.</param>
 public sealed record OutboundDispatch(
-    Guid JobId,
     Guid ChannelAccountId,
-    Guid ConversationId,
     Guid MessageId,
     string ProviderThreadId,
     string Body,

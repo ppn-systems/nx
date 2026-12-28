@@ -127,7 +127,7 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
                 State = OutboundJobState.Sending,
                 Attempts = OutboundDeliveryPolicy.MaxAttempts,
             };
-            _store.Seed(job, new OutboundDispatch(job.Id, _store.AccountId, job.ConversationId, job.MessageId, "thread-9", Marker, null));
+            _store.Seed(job, new OutboundDispatch(_store.AccountId, job.MessageId, "thread-9", Marker, null));
             return Task.CompletedTask;
         }
     }

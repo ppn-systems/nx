@@ -140,18 +140,16 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                     return null;
                 }
 
-                Guid? attachment = await reader.IsDBNullAsync(6, ct).ConfigureAwait(false) ? null : reader.GetGuid(6);
+                Guid? attachment = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false) ? null : reader.GetGuid(4);
                 return new OutboundDispatch(
                     reader.GetGuid(0),
                     reader.GetGuid(1),
-                    reader.GetGuid(2),
-                    reader.GetGuid(3),
-                    reader.GetString(4),
-                    reader.GetString(5),
+                    reader.GetString(2),
+                    reader.GetString(3),
                     attachment,
-                    await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
-                    (OutboundPart)reader.GetInt16(8),
-                    (ChannelConversationKind)(byte)reader.GetInt16(9));
+                    await reader.ReadNullableGuidAsync(5, ct).ConfigureAwait(false),
+                    (OutboundPart)reader.GetInt16(6),
+                    (ChannelConversationKind)(byte)reader.GetInt16(7));
             }
         }
     }
@@ -177,13 +175,12 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
                 }
 
                 return new QuoteDispatch(
-                    reader.GetGuid(0),
+                    reader.GetString(0),
                     reader.GetString(1),
                     reader.GetString(2),
                     reader.GetString(3),
                     reader.GetString(4),
-                    reader.GetString(5),
-                    reader.GetInt64(6));
+                    reader.GetInt64(5));
             }
         }
     }

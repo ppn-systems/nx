@@ -56,9 +56,6 @@ public sealed class GuardedMediaDownloader : IDisposable
 #pragma warning restore CA2000
     }
 
-    /// <summary>Gets the maximum body size accepted.</summary>
-    public long MaxBytes => _maxBytes;
-
     /// <summary>Downloads <paramref name="url"/> within the guard; never throws for provider-side failures.</summary>
     /// <param name="url">The absolute HTTPS URL.</param>
     /// <param name="ct">Cancellation token.</param>

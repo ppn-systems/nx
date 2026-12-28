@@ -37,7 +37,7 @@ internal static class PropertyReadScanner
         .ToDictionary(static code => code.Value);
 
     /// <summary>Returns <c>Namespace.Type.Property</c> for each property of <paramref name="types"/> whose getter nothing in <paramref name="types"/> calls.</summary>
-    public static IReadOnlyList<string> FindUnread(IReadOnlyCollection<Type> types, IReadOnlyDictionary<string, string> allowList)
+    public static IReadOnlyList<string> FindUnread(IReadOnlyCollection<Type> types, IReadOnlyDictionary<string, string> allowList, Func<Type, string, bool>? allowsByRule = null)
     {
         foreach (KeyValuePair<string, string> entry in allowList)
         {
@@ -94,7 +94,8 @@ internal static class PropertyReadScanner
                     && !IsStyledProperty(type, property)
                     && !read.Contains(Key(getter))
                     && !(type.Name == "LocalizationService" && literals.Contains(property.Name))
-                    && !allowList.ContainsKey(name))
+                    && !allowList.ContainsKey(name)
+                    && allowsByRule?.Invoke(type, property.Name) != true)
                 {
                     unread.Add(name);
                 }

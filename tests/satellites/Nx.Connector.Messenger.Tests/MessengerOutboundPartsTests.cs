@@ -139,7 +139,7 @@ public sealed class MessengerOutboundPartsTests : IDisposable
     {
         OutboundJobRecord job = TestData.Job(_organizationId, _account, 1);
         Guid attachmentId = Guid.CreateVersion7();
-        OutboundDispatch dispatch = new(job.Id, job.ChannelAccountId, job.ConversationId, job.MessageId, TestData.Psid, body, attachmentId, null, part);
+        OutboundDispatch dispatch = new(job.ChannelAccountId, job.MessageId, TestData.Psid, body, attachmentId, null, part);
         _ = _jobs.ClaimOutboundJobsAsync(_organizationId, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organizationId, job.Id, Arg.Any<CancellationToken>()).Returns(dispatch);
         _ = _media.GetOutboundAttachmentAsync(_organizationId, job.Id, Arg.Any<CancellationToken>())

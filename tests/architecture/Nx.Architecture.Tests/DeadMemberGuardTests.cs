@@ -20,7 +20,7 @@ public sealed class DeadMemberGuardTests
             RepositoryLayout.Projects.Count(static p => !RepositoryLayout.NonReferencedProjects.Contains(p.ProjectName)),
             RepositoryLayout.Assemblies.Count);
 
-        IReadOnlyList<string> unread = PropertyReadScanner.FindUnread(ProductionTypes(), DeadMemberAllowList.Properties);
+        IReadOnlyList<string> unread = PropertyReadScanner.FindUnread(ProductionTypes(), DeadMemberAllowList.Properties, DeadMemberAllowList.AllowsByRule);
 
         Assert.True(unread.Count == 0, $"Properties production never reads ({unread.Count}); delete them or name each in DeadMemberAllowList with a reason:\n" + string.Join('\n', unread));
     }
@@ -37,7 +37,7 @@ public sealed class DeadMemberGuardTests
     public void AllowList_HoldsNoEntryThatIsNoLongerNeeded()
     {
         Dictionary<string, string> none = [];
-        HashSet<string> unread = new(PropertyReadScanner.FindUnread(ProductionTypes(), none), StringComparer.Ordinal);
+        HashSet<string> unread = new(PropertyReadScanner.FindUnread(ProductionTypes(), none, DeadMemberAllowList.AllowsByRule), StringComparer.Ordinal);
         HashSet<string> unnamed = new(EnumMemberScanner.FindUnnamed(ProductionEnums(), ProductionSources(), none), StringComparer.Ordinal);
 
         Assert.DoesNotContain(DeadMemberAllowList.Properties.Keys, key => !unread.Contains(key));
@@ -61,6 +61,20 @@ public sealed class DeadMemberGuardTests
 
         Dictionary<string, string> blank = new(StringComparer.Ordinal) { [prefix + "Planted.WrittenOnly"] = " " };
         _ = Assert.Throws<ArgumentException>(() => PropertyReadScanner.FindUnread(planted, blank));
+    }
+
+    [Theory]
+    [InlineData(typeof(Domain.Identity.AuditLogEntry), "OrganizationId", true)]
+    [InlineData(typeof(Domain.Identity.AuditLogEntry), "ActorMemberId", false)]
+    [InlineData(typeof(PlantedRecord), "OrganizationId", false)]
+    [InlineData(typeof(Domain.Identifiers.RoleId), "IsEmpty", true)]
+    [InlineData(typeof(Domain.Identifiers.RoleId), "Value", false)]
+    [InlineData(typeof(Abstractions.Context.RequestContext), "DeviceId", true)]
+    public void AllowList_RulesCoverOnlyWhatTheyName(Type type, string property, bool allowed)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+
+        Assert.Equal(allowed, DeadMemberAllowList.AllowsByRule(type, property));
     }
 
     [Fact]

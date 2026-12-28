@@ -84,7 +84,7 @@ internal static class OutboundJobSql
         """;
 
     internal const string GetOutboundDispatch = """
-        SELECT j.id, j.channel_account_id, j.conversation_id, j.message_id, c.provider_thread_id, m.body, m.attachment_object_id,
+        SELECT j.channel_account_id, j.message_id, c.provider_thread_id, m.body, m.attachment_object_id,
                m.quoted_message_id, j.part, c.kind
         FROM omni_outbound_job AS j
         JOIN omni_conversation AS c
@@ -106,7 +106,7 @@ internal static class OutboundJobSql
         """;
 
     internal const string GetQuoteDispatch = $"""
-        SELECT j.id, c.provider_thread_id, q.provider_message_id, q.provider_cli_message_id,
+        SELECT c.provider_thread_id, q.provider_message_id, q.provider_cli_message_id,
                CASE WHEN q.direction = {MessageDirectionInbound} THEN COALESCE(q.sender_provider_user_id, c.provider_thread_id) ELSE COALESCE(a.external_account_uid, '') END,
                left(q.body, 200),
                (extract(epoch FROM q.created_at) * 1000)::bigint

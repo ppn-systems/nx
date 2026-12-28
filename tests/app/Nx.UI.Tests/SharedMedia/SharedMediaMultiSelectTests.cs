@@ -99,7 +99,6 @@ public sealed class SharedMediaMultiSelectTests
 
         Assert.True(f.Vm.IsSelecting);
         Assert.Equal(2, f.Vm.SelectedCount);
-        Assert.NotEqual(0, f.Vm.SelectedCount);
         Assert.Equal("Đã chọn 2", f.Vm.SelectedCountText);
 
         a.ToggleSelectionCommand.Execute(null);
