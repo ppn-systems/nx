@@ -18,6 +18,7 @@ using Nx.Shell.Push;
 using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Storage;
 using Nx.Shell.Theme;
+using Nx.Shell.Updates;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
@@ -97,6 +98,11 @@ public sealed class ShellApplication : Application
         DesktopScreenCaptureService screenCaptureService = new(() => _mainWindow, localization);
         ClipboardService clipboardService = new(() => (Visual?)_rootView ?? _mainWindow);
 
+        IAppUpdateService appUpdateService = AppUpdateHost.Service
+            ?? (OperatingSystem.IsWindows() && ShowcaseHost.SessionFactory is null
+                ? new DesktopAppUpdateService(() => Dispatcher.UIThread.Post(() => _shellViewModel?.QuitRequested?.Invoke()))
+                : Nx.UI.Core.Updates.NullAppUpdateService.Instance);
+
         _shellViewModel = new AppShellViewModel(
             dispatcher,
             gateway,
@@ -112,7 +118,13 @@ public sealed class ShellApplication : Application
             videoPlayback: videoPlayback,
             privacyAckStore: privacyAckStore,
             privacyNoticeClients: gateway,
-            desktopNotifier: DesktopHost.Notifier);
+            desktopNotifier: DesktopHost.Notifier,
+            appUpdateService: appUpdateService);
+
+        if (ShowcaseHost.SessionFactory is null)
+        {
+            _ = appUpdateService.CheckForUpdatesAsync(userInitiated: false, System.Threading.CancellationToken.None);
+        }
 
         if (ShowcaseHost.SessionFactory is { } createShowcase)
         {

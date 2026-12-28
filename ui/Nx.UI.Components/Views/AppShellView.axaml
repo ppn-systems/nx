@@ -23,6 +23,40 @@
         <views:SettingsModalView DataContext="{Binding Settings}"
                                  IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).Settings.IsOpen}" />
 
+        <!-- Release Update Banner -->
+        <Border IsVisible="{Binding Updates.IsBannerVisible}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="16,14,16,0"
+                MaxWidth="520"
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                Padding="14,8"
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Updates.BannerMessage}"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <Button Grid.Column="1"
+                        Classes="primary"
+                        AutomationProperties.Name="{Binding Updates.BannerActionLabel}"
+                        Content="{Binding Updates.BannerActionLabel}"
+                        Command="{Binding Updates.ExecuteBannerActionCommand}" />
+                <Button Grid.Column="2"
+                        Classes="ghost"
+                        AutomationProperties.Name="{Binding L.CloseButton}"
+                        Content="{Binding L.CloseButton}"
+                        Command="{Binding Updates.DismissBannerCommand}"
+                        IsVisible="{Binding !Updates.Snapshot.IsMandatory}" />
+            </Grid>
+        </Border>
+
         <!-- In-App Notification & Screen Capture Toast -->
         <Border IsVisible="{Binding Toast.IsVisible}"
                 HorizontalAlignment="Right"

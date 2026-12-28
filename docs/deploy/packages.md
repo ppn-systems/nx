@@ -20,15 +20,15 @@ Actions → **Packages** → Run workflow: `version` (không có `v`), và chọ
 
 Server và mọi app phải cùng một phiên bản. Các image của một phiên bản phải có đủ thì mới deploy được phiên bản đó.
 
-## App Windows
+## App Windows & Bộ cài đặt theo brand
 
-Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, file `Nx-<version>-windows-x64.zip` được đưa lên trang Release `v<version>`, theo cùng quy tắc với file APK bên dưới. Người dùng giải nén rồi chạy `Nx.exe`, không cần cài .NET.
+Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
 
-- Lần đầu: giải nén vào một thư mục cố định rồi giữ nguyên chỗ đó, vì lối tắt và mục tự khởi động trỏ tới nó.
-- Cập nhật: thoát app (cả ở khay hệ thống), chọn *Extract All*, đổi nơi giải nén thành **chính thư mục đang chứa `Nx.exe`**, rồi chọn thay thế các file cũ. Dữ liệu nằm ở `%LocalAppData%\PPNSystems\Nx`, không nằm trong thư mục này.
-- Phiên bản phải có dạng `1.2.3` hoặc `1.2.3-rc.1`.
-- File chỉ được đưa lên Release khi chạy từ nhánh `master` hoặc từ một tag. Chạy từ nhánh khác thì file chỉ nằm trong lần chạy đó.
-- File chưa có chữ ký số, nên lần đầu mở Windows có thể cảnh báo: chọn *More info → Run anyway*.
+- `<Brand>-Setup.exe` (Native AOT web installer, tải bản mới nhất từ kênh `channel-stable`, tạo lối tắt Start Menu/Desktop, đăng ký Uninstall và hỗ trợ `--silent`, `--uninstall`).
+- `<Brand>-<version>-windows-x64.zip` (gói portable kèm sẵn `<Brand>-Setup.exe` để tự cập nhật trong app với cơ chế rollback tự động).
+- Khi gỡ cài đặt (`--uninstall`), dữ liệu chat đã mã hóa của người dùng tại `%LocalAppData%\<Company>\<Product>` luôn được giữ nguyên.
+- Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và cập nhật lên release cố định `channel-stable` để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
+- Để ký manifest bằng ECDSA P-256: chạy `python scripts/build-release-manifest.py --keygen`, lưu private key PEM vào secret `RELEASE_MANIFEST_SIGNING_KEY_PEM` và public key SPKI base64 vào `releasePublicKeySpkiBase64` trong `brands/<slug>/brand.json`.
 
 ## File APK cho Android
 
