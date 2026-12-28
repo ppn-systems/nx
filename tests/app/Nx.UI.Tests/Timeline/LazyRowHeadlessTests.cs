@@ -44,9 +44,9 @@ public sealed class LazyRowHeadlessTests
     [InlineData(true)]
     public async Task APlainTextRow_CreatesOnlyWhatItShows(bool mine)
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine)]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             Border row = Row(host);
 
@@ -64,9 +64,9 @@ public sealed class LazyRowHeadlessTests
     public async Task OpeningARoom_CreatesRowsForWhatIsNearTheScreenOnly()
     {
         ChatMessageItem[] messages = [.. Enumerable.Range(1, 200).Select(static i => Message(mine: i % 2 == 0) with { RoomSeq = i })];
-        (WorkspaceViewModel vm, _) = await OpenAsync(messages).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room(messages);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             Assert.InRange(Rows(host).Length, 1, 60);
             Assert.Empty(host.View.GetVisualDescendants().OfType<MessageActionsBar>());
@@ -93,9 +93,9 @@ public sealed class LazyRowHeadlessTests
     public async Task APart_ComesWithTheChangeThatBringsIt_AndGoesWithTheOneThatTakesItBack(string part, bool mine)
     {
         ChatMessageItem plain = Message(mine);
-        (WorkspaceViewModel vm, IWorkspaceSession session) = await OpenAsync([plain]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, IWorkspaceSession session) = Room([plain]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
@@ -131,9 +131,9 @@ public sealed class LazyRowHeadlessTests
     public async Task APoll_ComesWithTheChangeThatBringsIt(bool mine)
     {
         ChatMessageItem plain = Message(mine);
-        (WorkspaceViewModel vm, IWorkspaceSession session) = await OpenAsync([plain]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, IWorkspaceSession session) = Room([plain]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             Assert.False(Shows(host, "poll"));
 
@@ -151,9 +151,9 @@ public sealed class LazyRowHeadlessTests
     public async Task ARecall_PutsItsLineWhereTheWordsWere(bool mine)
     {
         ChatMessageItem plain = Message(mine);
-        (WorkspaceViewModel vm, IWorkspaceSession session) = await OpenAsync([plain]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, IWorkspaceSession session) = Room([plain]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             Raise(session, plain with { IsRecalled = true, Body = string.Empty });
             host.Pump();
@@ -170,9 +170,9 @@ public sealed class LazyRowHeadlessTests
     public async Task AConnectorsPlaceholder_IsShownAsItsLine(bool mine)
     {
         ChatMessageItem message = Message(mine) with { Body = "[chat.photo]" };
-        (WorkspaceViewModel vm, _) = await OpenAsync([message], static room => room with { ExternalChannel = ChannelKind.ZaloPersonal }).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([message], static room => room with { ExternalChannel = ChannelKind.ZaloPersonal });
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             MessageEntryViewModel entry = (MessageEntryViewModel)Row(host).DataContext!;
             Assert.True(entry.IsPlaceholderBody);
@@ -185,9 +185,9 @@ public sealed class LazyRowHeadlessTests
     public async Task ThePill_MovesToTheNewestMessageOfOnesOwn()
     {
         ChatMessageItem first = Message(mine: true);
-        (WorkspaceViewModel vm, IWorkspaceSession session) = await OpenAsync([first]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, IWorkspaceSession session) = Room([first]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             // The pill itself: its tick hides on its own when there is none, which would leave an empty pill unseen.
             static int Pills(Control row) => row.GetVisualDescendants().OfType<Border>().Count(static b => b.IsEffectivelyVisible
@@ -206,9 +206,9 @@ public sealed class LazyRowHeadlessTests
     public async Task TheSendersPicture_StandsUnderTheLastMessageOfTheirRun()
     {
         ChatMessageItem first = Message(mine: false);
-        (WorkspaceViewModel vm, IWorkspaceSession session) = await OpenAsync([first]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, IWorkspaceSession session) = Room([first]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             static int Pictures(Control row) => row.GetVisualDescendants().OfType<SenderAvatarView>().Count(static a => a.IsEffectivelyVisible);
             Assert.Equal(1, Pictures(Rows(host)[0]));
@@ -231,10 +231,11 @@ public sealed class LazyRowHeadlessTests
         message = kind == "note"
             ? message with { IsInternalNote = true }
             : message with { IsKept = true, IsRefusalTransient = true };
-        (WorkspaceViewModel vm, _) = await OpenAsync([message]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([message]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
+            WorkspaceViewModel vm = host.Workspace;
             MessageEntryViewModel entry = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
             Assert.True(entry.HasSendStatus);
             Assert.Contains(Texts(host), t => t == entry.SendStatusText);
@@ -252,11 +253,11 @@ public sealed class LazyRowHeadlessTests
     public async Task ThePointer_BringsTheButtons_IntoTheRoomHeldForThem(bool mine, bool sharingBlocked, bool messengerRoom)
     {
         // In a customer room only what the customer wrote stands on the other side.
-        (WorkspaceViewModel vm, _) = await OpenAsync(
+        (Func<Task<WorkspaceViewModel>> open, _) = Room(
             [Message(mine) with { IsFromCustomer = messengerRoom && !mine }],
-            room => room with { IsSharingBlocked = sharingBlocked, ExternalChannel = messengerRoom ? ChannelKind.FacebookPage : null, Section = messengerRoom ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat }).ConfigureAwait(true);
+            room => room with { IsSharingBlocked = sharingBlocked, ExternalChannel = messengerRoom ? ChannelKind.FacebookPage : null, Section = messengerRoom ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat });
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             Border row = Row(host);
             Assert.Equal(mine ? typeof(OutgoingMessageRow) : typeof(IncomingMessageRow), row.GetType());
@@ -287,10 +288,11 @@ public sealed class LazyRowHeadlessTests
     [InlineData(true)]
     public async Task TheFirstClick_OnAButtonThePointerBrought_Works(bool mine)
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine)]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
+            WorkspaceViewModel vm = host.Workspace;
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
             Border row = Row(host);
@@ -315,9 +317,9 @@ public sealed class LazyRowHeadlessTests
     [InlineData(true)]
     public async Task ARoomWithAPicker_GetsItFromThePointer_AndItOpensOnTheFirstClick(bool mine)
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine)]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
@@ -346,9 +348,9 @@ public sealed class LazyRowHeadlessTests
     [InlineData(true)]
     public async Task FocusOnTheWords_BringsTheButtonsOfTheRow(bool mine)
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine)]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             Border row = Row(host);
 
@@ -366,9 +368,9 @@ public sealed class LazyRowHeadlessTests
     [InlineData(KeyModifiers.Shift, 2)]
     public async Task FocusThatArrivesWhereTheButtonsBelong_GoesOnIntoThem(KeyModifiers keys, int landsOn)
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine: true)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine: true)]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             PointerPart slot = Row(host).GetVisualDescendants().OfType<PointerPart>().Single(static p => p.Name == "ActionsSlot");
 
@@ -387,9 +389,9 @@ public sealed class LazyRowHeadlessTests
     [Fact]
     public async Task FocusThatArrivesWhereThePickerBelongs_GoesOnIntoIt()
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine: true)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine: true)]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             PointerPart slot = Row(host).GetVisualDescendants().OfType<PointerPart>().Single(static p => p.Name == "PickerSlot");
 
@@ -404,9 +406,9 @@ public sealed class LazyRowHeadlessTests
     [Fact]
     public async Task FocusThatMovesBetweenBuiltButtons_StaysWhereItWasPut()
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine: true)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine: true)]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             PointerPart slot = Row(host).GetVisualDescendants().OfType<PointerPart>().Single(static p => p.Name == "ActionsSlot");
             _ = slot.Focus(NavigationMethod.Tab);
@@ -431,9 +433,9 @@ public sealed class LazyRowHeadlessTests
     public async Task APartThatArrivesAboveWhatIsRead_LeavesItWhereItIs(string part, bool mine)
     {
         ChatMessageItem[] messages = [.. Enumerable.Range(1, 60).Select(seq => Message(mine) with { RoomSeq = seq })];
-        (WorkspaceViewModel vm, IWorkspaceSession session) = await OpenAsync(messages).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, IWorkspaceSession session) = Room(messages);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
@@ -469,9 +471,9 @@ public sealed class LazyRowHeadlessTests
     [InlineData(true)]
     public async Task AScreenReader_FindsTheButtonsOfAMessageNobodyPointedAt(bool mine)
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine)]);
 
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(open, host =>
         {
             Border row = Row(host);
             MessageEntryViewModel entry = (MessageEntryViewModel)row.DataContext!;
@@ -503,10 +505,11 @@ public sealed class LazyRowHeadlessTests
     [InlineData(true, true)]
     public async Task ARowWithAFlyoutOpen_GoesAwayCleanly_WhenTheSectionIsSwitched(bool mine, bool picker)
     {
-        (WorkspaceViewModel vm, _) = await OpenAsync([Message(mine)]).ConfigureAwait(true);
+        (Func<Task<WorkspaceViewModel>> open, _) = Room([Message(mine)]);
 
-        await ConversationViewHost.RunAsync(vm, async host =>
+        await ConversationViewHost.RunAsync(open, async host =>
         {
+            WorkspaceViewModel vm = host.Workspace;
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
             Border row = Row(host);
@@ -641,11 +644,10 @@ public sealed class LazyRowHeadlessTests
     private static void Raise(IWorkspaceSession session, ChatMessageItem message)
         => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(message);
 
-    private static async Task<(WorkspaceViewModel Vm, IWorkspaceSession Session)> OpenAsync(
+    private static (Func<Task<WorkspaceViewModel>> Open, IWorkspaceSession Session) Room(
         IReadOnlyList<ChatMessageItem> messages, Func<ConversationRoomItem, ConversationRoomItem>? shape = null)
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(messages, compact: false, session, shape).ConfigureAwait(true);
-        return (vm, session);
+        return (() => PhoneRoom.OpenAsync(messages, compact: false, session, shape), session);
     }
 }

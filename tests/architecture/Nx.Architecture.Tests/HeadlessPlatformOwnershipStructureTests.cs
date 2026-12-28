@@ -55,6 +55,8 @@ public sealed partial class HeadlessPlatformOwnershipStructureTests
         "Headless" + "Windows",
     ];
 
+    private static readonly string[] s_dispatcherFolders = ["app", "ui", Path.Combine("tests", "app")];
+
     private static string UiTestsFolder
         => Path.Combine(RepositoryLayout.Root, "tests", "app", "Nx.UI.Tests");
 
@@ -133,6 +135,28 @@ public sealed partial class HeadlessPlatformOwnershipStructureTests
     }
 
     [Fact]
+    public void NoUiDispatcher_CallsThroughTheStaticDispatcher()
+    {
+        List<string> hits = [];
+        int scanned = 0;
+        foreach (string folder in s_dispatcherFolders)
+        {
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, folder), "*.cs", SearchOption.AllDirectories))
+            {
+                string text = File.ReadAllText(file);
+                scanned += UiDispatcherClass().Count(text);
+                hits.AddRange(StaticCallsInDispatchers(RepositoryLayout.Relative(file), text));
+            }
+        }
+
+        Assert.True(scanned > 5, $"Expected to find more than 5 IUIDispatcher implementations, found {scanned}.");
+        Assert.True(
+            hits.Count == 0,
+            "An IUIDispatcher is posted to from pool threads. Take Dispatcher." + "UIThread into a field on the UI thread and use that:"
+            + Environment.NewLine + string.Join(Environment.NewLine, hits));
+    }
+
+    [Fact]
     public void Scanner_FlagsSyntheticOffenders()
     {
         string dispatcher = "using Ava" + "lonia.Threading;\npublic sealed class A\n{\n    [Fact]\n    public void T() => Dispatcher." + "UIThread.Post(() => { });\n}\n";
@@ -154,6 +178,35 @@ public sealed partial class HeadlessPlatformOwnershipStructureTests
         string sanctioned = "[Collection(\"Headless\")]\npublic sealed class E\n{\n    [Fact]\n    public void T() => _ = SharedHeadless" + "Session.Instance;\n}\n";
         Assert.Empty(UnsynchronisedTestClasses("tests/app/Nx.UI.Tests/E.cs", sanctioned));
         Assert.Empty(ForeignCollections("tests/app/Nx.UI.Tests/E.cs", sanctioned));
+
+        string posting = "class F : IUIDispatcher\n{\n    public void Post(Action a)\n    {\n        Dispatcher." + "UIThread.Post(a);\n    }\n}\n";
+        Assert.NotEmpty(StaticCallsInDispatchers("tests/app/Nx.UI.Tests/F.cs", posting));
+
+        string held = "class G : IUIDispatcher\n{\n    private readonly Dispatcher _ui = Dispatcher." + "UIThread;\n}\nclass H\n{\n    void T() => Dispatcher." + "UIThread.RunJobs();\n}\n";
+        Assert.Empty(StaticCallsInDispatchers("tests/app/Nx.UI.Tests/G.cs", held));
+    }
+
+    private static List<string> StaticCallsInDispatchers(string relative, string text)
+    {
+        List<string> hits = [];
+        foreach (Match declaration in UiDispatcherClass().Matches(text))
+        {
+            // The body of the class, by its braces.
+            int depth = 1;
+            int end = declaration.Index + declaration.Length;
+            while (end < text.Length && depth > 0)
+            {
+                depth += text[end] == '{' ? 1 : text[end] == '}' ? -1 : 0;
+                end++;
+            }
+
+            foreach (Match call in StaticDispatcherCall().Matches(text[declaration.Index..end]))
+            {
+                hits.Add($"{relative}:{LineOf(text, declaration.Index + call.Index)}");
+            }
+        }
+
+        return hits;
     }
 
     private static List<string> StartOutsideOwner(string relative, string text)
@@ -309,6 +362,13 @@ public sealed partial class HeadlessPlatformOwnershipStructureTests
     // classes that merely share a file with a headless class are not racing the platform.
     [GeneratedRegex(@"\b(?:Window|Dispatcher|Application|Control|TopLevel|SharedHeadlessSession|HeadlessWindows|AvaloniaHeadlessPlatform)\b", RegexOptions.CultureInvariant)]
     private static partial Regex UsesAvaloniaTypes();
+
+    [GeneratedRegex(@"\bclass\s+\w+(?:\([^)]*\))?\s*:[^{;]*\bIUIDispatcher\b[^{;]*\{", RegexOptions.CultureInvariant)]
+    private static partial Regex UiDispatcherClass();
+
+    // A call or a member read on the static property; keeping it in a field or a local is the remedy.
+    [GeneratedRegex(@"\bDispatcher\.UIThread\s*\.", RegexOptions.CultureInvariant)]
+    private static partial Regex StaticDispatcherCall();
 
     [GeneratedRegex(@"\[(?:Fact|Theory)\b", RegexOptions.CultureInvariant)]
     private static partial Regex TestAttribute();

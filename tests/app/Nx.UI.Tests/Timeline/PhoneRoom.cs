@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.Styling;
@@ -16,6 +17,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using SkiaSharp;
 
 namespace Nx.UI.Tests.Timeline;
@@ -79,22 +81,35 @@ internal static class PhoneRoom
 
     /// <summary>A workspace that shows the room in the phone layout when <paramref name="compact"/> is set.</summary>
     /// <remarks>
-    /// It is opened and lives on one thread, as in the app: the test's own thread under
-    /// <see cref="SingleThreadFactAttribute"/>, and the headless UI thread, where its views are shown, otherwise.
-    /// A picture read in the background is then never put into the lists while another thread walks them.
+    /// Called on the thread the workspace lives on, as in the app: the test's own thread under
+    /// <see cref="SingleThreadFactAttribute"/>, and otherwise the headless UI thread, in the same dispatch that shows its
+    /// views (<see cref="ConversationViewHost.RunAsync(Func{Task{WorkspaceViewModel}}, Func{ConversationViewHost, Task}, int)"/>).
+    /// A later dispatch has a new dispatcher, so what is read in the background for this one would never arrive there.
+    /// The task ends when the pictures of the messages are in the rows. A test that decides when a download ends
+    /// passes <paramref name="download"/>.
     /// </remarks>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The caller disposes the view model.")]
     public static Task<WorkspaceViewModel> OpenAsync(
         IReadOnlyList<ChatMessageItem> messages,
         bool compact = true,
         IWorkspaceSession? session = null,
         Func<ConversationRoomItem, ConversationRoomItem>? shape = null,
-        FakeTimeProvider? time = null)
-        => SingleThreadContext.OfCurrentThread is null
-            ? SharedHeadlessSession.Instance.Dispatch(
-                () => OpenOnThisThreadAsync(new HeadlessUIDispatcher(), messages, compact, session, shape, time),
-                System.Threading.CancellationToken.None)
-            : OpenOnThisThreadAsync(new SingleThreadUIDispatcher(), messages, compact, session, shape, time);
+        FakeTimeProvider? time = null,
+        Task<byte[]?>? download = null)
+        => OpenOnThisThreadAsync(UIThreadDispatcher(), messages, compact, session, shape, time, download);
+
+    /// <summary>The dispatcher of the thread this is called on, which must be the UI thread of the test.</summary>
+    public static IUIDispatcher UIThreadDispatcher()
+    {
+        if (SingleThreadContext.OfCurrentThread is not null)
+        {
+            return new SingleThreadUIDispatcher();
+        }
+
+        // Asked of the synchronization context: reading Dispatcher.UIThread elsewhere is what this has to prevent.
+        return SynchronizationContext.Current is AvaloniaSynchronizationContext
+            ? new HeadlessUIDispatcher()
+            : throw new InvalidOperationException("Call this in a dispatch of the headless session, or under [SingleThreadFact].");
+    }
 
     private static async Task<WorkspaceViewModel> OpenOnThisThreadAsync(
         IUIDispatcher dispatcher,
@@ -102,7 +117,8 @@ internal static class PhoneRoom
         bool compact,
         IWorkspaceSession? session,
         Func<ConversationRoomItem, ConversationRoomItem>? shape,
-        FakeTimeProvider? time)
+        FakeTimeProvider? time,
+        Task<byte[]?>? download)
     {
         session ??= Substitute.For<IWorkspaceSession>();
         _ = session.Account.Returns(new ServerAccountDescriptor
@@ -132,20 +148,29 @@ internal static class PhoneRoom
         };
         room = shape?.Invoke(room) ?? room;
         byte[] picture = Picture();
-        _ = session.LoadCachedRoomsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-        _ = session.LoadRoomsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
-        _ = session.LoadMessagesAsync(s_room, Arg.Any<System.Threading.CancellationToken>())
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([.. messages.Where(static m => !m.IsKept)]));
         // A message that was not sent is held on the device, not in the history.
-        _ = session.LoadKeptMessagesAsync(Arg.Any<System.Threading.CancellationToken>())
+        _ = session.LoadKeptMessagesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<KeptMessage>>(
                 [.. messages.Where(static m => m.IsKept).Select(static m => new KeptMessage(new OutgoingMessage(s_room, m.ClientMessageId, m.Body), m, 1))]));
-        _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-        _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<System.Threading.CancellationToken>()).Returns(Task.FromResult<byte[]?>(picture));
+        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+        _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(download ?? Task.FromResult<byte[]?>(picture));
         WorkspaceViewModel vm = new(session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), time ?? new FakeTimeProvider(s_now));
         await vm.InitializeAsync().ConfigureAwait(true);
         vm.Navigation.IsCompactLayout = compact;
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
+
+        // They are read on the pool and posted back; a view shown before that has no picture to lay out.
+        using CancellationTokenSource bound = new(TimeSpan.FromSeconds(30));
+        while (vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()
+                   .Any(static e => e.Message.Attachment is { IsImage: true, ImageBytes: null }))
+        {
+            await Task.Delay(5, bound.Token).ConfigureAwait(true);
+        }
+
         return vm;
     }
 
@@ -159,18 +184,22 @@ internal static class PhoneRoom
         }
     }
 
-    // The headless UI thread: a post from it runs at once, a post from background work waits for that thread.
+    // The headless UI thread: a post from it runs at once, a post from background work waits for that thread. The
+    // dispatcher is taken where this is made, on that thread: a pool thread that reads Dispatcher.UIThread between two
+    // dispatches of the session makes itself the UI thread.
     private sealed class HeadlessUIDispatcher : IUIDispatcher
     {
+        private readonly Dispatcher _ui = Dispatcher.UIThread;
+
         public void Post(Action action)
         {
-            if (Dispatcher.UIThread.CheckAccess())
+            if (_ui.CheckAccess())
             {
                 action();
             }
             else
             {
-                Dispatcher.UIThread.Post(action);
+                _ui.Post(action);
             }
         }
     }

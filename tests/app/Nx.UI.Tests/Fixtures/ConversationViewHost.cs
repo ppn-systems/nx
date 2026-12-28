@@ -26,10 +26,19 @@ internal sealed class ConversationViewHost(Window window, ConversationTimelineVi
 
     public WorkspaceViewModel Workspace => workspace;
 
-    public static async Task RunAsync(WorkspaceViewModel workspace, Func<ConversationViewHost, Task> body, int width = 900)
+    public static Task RunAsync(WorkspaceViewModel workspace, Func<ConversationViewHost, Task> body, int width = 900)
+        => RunAsync(() => Task.FromResult(workspace), body, width);
+
+    /// <summary>
+    /// Opens the workspace and shows it in one dispatch: the next dispatch has a new dispatcher, and what the first one
+    /// still has to deliver never arrives there.
+    /// </summary>
+    public static async Task RunAsync(Func<Task<WorkspaceViewModel>> open, Func<ConversationViewHost, Task> body, int width = 900)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
+                WorkspaceViewModel workspace = await open().ConfigureAwait(true);
+
                 // Disposed here: the views still listen to the view model, and they belong to this thread.
                 await using (workspace.ConfigureAwait(true))
                 {
