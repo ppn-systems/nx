@@ -100,6 +100,9 @@ internal sealed class MessageRowActions(
 
     public Task LoadPreviewAsync(MessageEntryViewModel row) => timeline.LoadPreviewAsync(row.Model.Rights.RoomId, row.MessageId);
 
+    public void PictureOnScreen(MessageEntryViewModel row, bool onScreen)
+        => timeline.PictureOnScreen(row.Model.Rights.RoomId, row.MessageId, onScreen);
+
     private static void Remember(MessageEntryViewModel row, string? savedPath)
     {
         if (!string.IsNullOrWhiteSpace(savedPath) && row.Card is { } card)

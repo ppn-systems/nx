@@ -49,13 +49,15 @@ public sealed class MessageMediaHydrator
 
     /// <summary>
     /// Starts background loads for image messages lacking bytes. <paramref name="onBytesReady"/> receives
-    /// <c>(roomId, messageId, bytes, loadedFromDisk)</c> on the UI dispatcher.
+    /// <c>(roomId, messageId, bytes, loadedFromDisk)</c> on the UI dispatcher. A message in <paramref name="skip"/> is
+    /// left without them.
     /// </summary>
     public void Hydrate(
         Guid roomId,
         List<ChatMessageItem> messages,
         bool allowNetworkDownload,
-        Action<Guid, Guid, byte[], bool> onBytesReady)
+        Action<Guid, Guid, byte[], bool> onBytesReady,
+        HashSet<Guid>? skip = null)
     {
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(onBytesReady);
@@ -63,7 +65,7 @@ public sealed class MessageMediaHydrator
         for (int i = 0; i < messages.Count; i++)
         {
             ChatMessageItem msg = messages[i];
-            if (msg.IsRecalled || msg.Attachment is not { IsImage: true, ImageBytes: null } att || att.ObjectId == Guid.Empty)
+            if (msg.IsRecalled || msg.Attachment is not { IsImage: true, ImageBytes: null } att || att.ObjectId == Guid.Empty || skip?.Contains(msg.MessageId) == true)
             {
                 continue;
             }
@@ -100,6 +102,7 @@ public sealed class MessageMediaHydrator
         int connection,
         Action<Guid, Guid, byte[], bool> onBytesReady)
     {
+        bool handedOver = false;
         try
         {
             await _gate.WaitAsync().ConfigureAwait(false);
@@ -124,7 +127,13 @@ public sealed class MessageMediaHydrator
                 if (bytes is { Length: > 0 })
                 {
                     bool loadedFromDisk = fromDisk;
-                    _dispatcher.Post(() => onBytesReady(roomId, messageId, bytes, loadedFromDisk));
+                    handedOver = true;
+                    // Taken until the row has them: a rebuild in between would read the same picture again.
+                    _dispatcher.Post(() =>
+                    {
+                        _ = _pending.TryRemove(messageId, out _);
+                        onBytesReady(roomId, messageId, bytes, loadedFromDisk);
+                    });
                 }
                 else if (!fromDisk)
                 {
@@ -151,7 +160,10 @@ public sealed class MessageMediaHydrator
         }
         finally
         {
-            _ = _pending.TryRemove(messageId, out _);
+            if (!handedOver)
+            {
+                _ = _pending.TryRemove(messageId, out _);
+            }
         }
     }
 

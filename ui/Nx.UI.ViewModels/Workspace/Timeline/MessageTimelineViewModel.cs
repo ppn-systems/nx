@@ -77,7 +77,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         Func<Guid, Task> selectRoom,
         Action<string> openExternalUri,
         ActionNotice actionBanner,
-        Action<Guid, string>? onDueReminderCandidate)
+        Action<Guid, string>? onDueReminderCandidate,
+        PictureBudget pictures)
     {
         _session = session;
         _cache = cache;
@@ -86,6 +87,10 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         _time = time;
         _navigation = navigation;
         _room = room;
+        _pictures = pictures;
+        pictures.Attach(this);
+        navigation.PropertyChanged += this.OnPanelChanged;
+        room.DetailsDrawer.PropertyChanged += this.OnPanelChanged;
         _preferences = preferences;
         _omnichannel = omnichannel;
         _actionBanner = actionBanner;
@@ -240,6 +245,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     public void Dispose()
     {
         _disposed = true;
+        _pictures.Detach(this);
         _session.PollChanged -= this.OnPollChanged;
         _expiry.Dispose();
         _pollEnds.Dispose();
@@ -435,6 +441,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _rowActions.DropPollVoters();
             // A picture that did not load is asked for again when a room is opened.
             _picturesAsked.Clear();
+            // So is one that was let go.
+            _letGo.ExceptWith(messages.Select(static m => m.MessageId));
+            _pictures.Shown(this, room.RoomId);
         }
 
         TimelineProjectionContext context = this.CreateProjectionContext(room);
@@ -461,8 +470,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         this.SharedMedia.Follow(room.RoomId);
 
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
-        _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
+        _mediaHydrator.Hydrate(room.RoomId, messages, _preferences.Current.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady, _letGo);
         this.RowsBuilt?.Invoke();
+        this.ScheduleTrim();
     }
 
     private TimelineProjectionContext CreateProjectionContext(ConversationRoomItem room)
@@ -532,6 +542,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         {
             return;
         }
+
+        _ = _letGo.Remove(messageId);
+        this.ScheduleTrim();
 
         if (loadedFromDisk)
         {

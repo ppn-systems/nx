@@ -88,6 +88,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         this.Viewer = new PhotoViewerViewModel(
             localization,
             this.LoadPhotoAsync,
+            this.ReadHeldPhotoAsync,
             this.ToggleLikeAsync,
             this.ShareFromViewer,
             this.CopyFromViewerAsync,
@@ -338,6 +339,17 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         return bytes;
     }
 
+    // From the device only, and silently: a picture that cannot be read now is loaded when it is selected.
+    private async Task<byte[]?> ReadHeldPhotoAsync(PhotoFilmstripItemViewModel photo)
+    {
+        Guid roomId = this.ViewerRoomId;
+        byte[]? bytes = null;
+        _ = await this
+            .HoldingAsync(roomId, photo, () => TryAsync(async () => bytes = await Task.Run(() => _session.TryReadCachedObjectBytesAsync(photo.ObjectId)).ConfigureAwait(true)))
+            .ConfigureAwait(true);
+        return this.IsGone(photo, roomId) ? null : bytes;
+    }
+
     private async Task<byte[]?> ObjectBytesAsync(Guid objectId)
         => await _session.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
             ?? await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
@@ -367,13 +379,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
                 return null;
             }
 
-            byte[]? downloaded = await this.ObjectBytesAsync(att.ObjectId).ConfigureAwait(true);
-            if (downloaded is { Length: > 0 })
-            {
-                messages[i] = msg with { Attachment = att with { ImageBytes = downloaded } };
-            }
-
-            return downloaded;
+            return await this.ObjectBytesAsync(att.ObjectId).ConfigureAwait(true);
         }
 
         return null;
