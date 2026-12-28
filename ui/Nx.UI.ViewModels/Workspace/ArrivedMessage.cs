@@ -10,6 +10,7 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <param name="MessageId">The message.</param>
 /// <param name="RoomSeq">Its place in the room.</param>
 /// <param name="RoomTitle">The room title.</param>
-/// <param name="SenderName">The sender; the room title in a conversation of two.</param>
+/// <param name="SenderName">The sender.</param>
+/// <param name="IsDirect">Whether it is a conversation of two, whose title is the name the member knows the sender by.</param>
 /// <param name="Preview">Its text cut short, or a label for its attachment; empty when it must not leave the app.</param>
-public sealed record ArrivedMessage(Guid RoomId, Guid MessageId, long RoomSeq, string RoomTitle, string SenderName, string Preview);
+public sealed record ArrivedMessage(Guid RoomId, Guid MessageId, long RoomSeq, string RoomTitle, string SenderName, bool IsDirect, string Preview);

@@ -136,9 +136,8 @@ internal sealed class DesktopAlerts
         return (alert, subject);
     }
 
-    // In a conversation of two the sender and the room have one name.
     private static string TitleOf(ArrivedMessage message)
-        => string.IsNullOrWhiteSpace(message.SenderName) || string.Equals(message.SenderName, message.RoomTitle, StringComparison.Ordinal)
+        => message.IsDirect || string.IsNullOrWhiteSpace(message.SenderName) || string.Equals(message.SenderName, message.RoomTitle, StringComparison.Ordinal)
             ? NameOrBrand(message.RoomTitle)
             : string.IsNullOrWhiteSpace(message.RoomTitle) ? message.SenderName : message.SenderName + " · " + message.RoomTitle;
 

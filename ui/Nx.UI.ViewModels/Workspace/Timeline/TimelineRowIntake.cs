@@ -272,8 +272,7 @@ internal sealed class TimelineRowIntake(
     private ArrivedMessage Announce(Guid roomId, string roomTitle, ChatMessageItem message)
     {
         ConversationRoomItem? room = cache.FindRoom(roomId);
-        string sender = room is { Kind: ConversationKind.Direct } ? roomTitle : message.SenderName;
-        return new ArrivedMessage(roomId, message.MessageId, message.RoomSeq, roomTitle, sender, this.PreviewOf(room, message));
+        return new ArrivedMessage(roomId, message.MessageId, message.RoomSeq, roomTitle, message.SenderName, room is { Kind: ConversationKind.Direct }, this.PreviewOf(room, message));
     }
 
     // A message that disappears leaves no copy with the operating system, which keeps what it was shown.
