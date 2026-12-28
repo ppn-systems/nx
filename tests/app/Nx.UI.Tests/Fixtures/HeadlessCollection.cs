@@ -87,7 +87,26 @@ internal sealed class HeadlessTestApp : Application
 {
     public override void Initialize() => this.Styles.Add(new FluentTheme());
 
+    /// <summary>
+    /// Runs once, on the session's thread, in the setup of the next dispatch: the dispatcher was just reset and nothing
+    /// has read it again, the moment at which another thread's read makes that thread the UI thread.
+    /// </summary>
+    public static Action? DuringNextSetup;
+
     public static AppBuilder BuildAvaloniaApp()
+    {
+        AppBuilder builder = Configure();
+        Action rendering = builder.RenderingSubsystemInitializer!;
+        return builder.UseRenderingSubsystem(
+            () =>
+            {
+                Interlocked.Exchange(ref DuringNextSetup, null)?.Invoke();
+                rendering();
+            },
+            builder.RenderingSubsystemName!);
+    }
+
+    private static AppBuilder Configure()
         => AppBuilder.Configure<HeadlessTestApp>()
             .UseSkia()
             .WithInterFont()

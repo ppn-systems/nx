@@ -8,7 +8,6 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;
@@ -25,9 +24,7 @@ public sealed class FailedSendColourHeadlessTests
     public async Task TheSendLines_AreInTheErrorColour_OnlyWhenTheSendFailed(MessageDeliveryState state, MessageFailureReason reason, bool failed)
     {
         ChatMessageItem message = PhoneRoom.Messages("failed").Single() with { DeliveryState = state, FailureReason = reason };
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync([message]).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync([message]), host =>
         {
             PhoneRoom.AddTheme(host.Window);
             host.Pump();

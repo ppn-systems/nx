@@ -11,7 +11,6 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;
@@ -48,13 +47,10 @@ public sealed class PhoneMessageLayoutHeadlessTests
     [InlineData("failed", 320)]
     [InlineData("failed", 360)]
     [InlineData("failed", 390)]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
     public async Task EveryPartOfAMessage_StaysInsideTheList(string kind, int width)
     {
         IReadOnlyList<ChatMessageItem> messages = PhoneRoom.Messages(kind);
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(messages).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(messages), host =>
         {
             host.Window.Height = 2000;
             host.Pump();

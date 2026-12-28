@@ -14,7 +14,6 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
@@ -30,9 +29,7 @@ public sealed class PhoneMessageTouchHeadlessTests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
     public async Task HoldingABubble_OpensTheMessageMenu_WithWhatAPointerGetsOnHover(int row)
     {
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, async host =>
+        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")), async host =>
         {
             // The bubble is hit only when it is painted, as the application paints it.
             PhoneRoom.AddTheme(host.Window);
@@ -80,9 +77,7 @@ public sealed class PhoneMessageTouchHeadlessTests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
     public async Task HoldingAFile_OpensTheMenu_AndNotTheFile()
     {
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("file")).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, async host =>
+        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(PhoneRoom.Messages("file")), async host =>
         {
             // The bubble is hit only when it is painted, as the application paints it.
             PhoneRoom.AddTheme(host.Window);
@@ -105,9 +100,7 @@ public sealed class PhoneMessageTouchHeadlessTests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
     public async Task OnADesktop_ThePointerEnteringAMessage_MovesAndResizesNothing()
     {
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("prose"), compact: false).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(PhoneRoom.Messages("prose"), compact: false), host =>
         {
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
@@ -140,9 +133,7 @@ public sealed class PhoneMessageTouchHeadlessTests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
     public async Task InANarrowWindow_ARightClickOnABubble_OpensTheMessageMenu(int row)
     {
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")), host =>
         {
             PhoneRoom.AddTheme(host.Window);
             host.Pump();
@@ -174,9 +165,7 @@ public sealed class PhoneMessageTouchHeadlessTests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
     public async Task EveryItemOfTheMenu_ClosesIt(int row, bool fromBubble)
     {
-        WorkspaceViewModel vm = await PhoneRoom.OpenAsync(PhoneRoom.Messages("prose"), compact: fromBubble).ConfigureAwait(true);
-
-        await ConversationViewHost.RunAsync(vm, host =>
+        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(PhoneRoom.Messages("prose"), compact: fromBubble), host =>
         {
             PhoneRoom.AddTheme(host.Window);
             host.Pump();

@@ -38,6 +38,7 @@ Without Docker, an existing PostgreSQL 17 can stand in for most database tests: 
 - **It asserts exact values**: the ids that must and must not be visible, the exact status. Not "count greater than zero". A refusal must be distinguishable from an empty result.
 - **It is deterministic.** Time from `FakeTimeProvider`; wait on a signal with a bounded timeout, never a bare sleep; for "nothing arrives" use a positive control, a later message that must arrive first. No fixed ports, no dependence on test order, no real external service.
 - **It uses synthetic data.** No real phone number, name, token or customer content.
+- **A headless test opens and shows a view model in one dispatch.** The next dispatch has a new dispatcher, so what the first still has to deliver never arrives; no pool thread reads `Dispatcher.UIThread`.
 
 ## Required cases
 
