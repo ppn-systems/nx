@@ -20,12 +20,14 @@ public sealed partial class BrandingTests
     {
         string html = PortalAssets.ReadWwwroot("index.html");
 
-        foreach (string id in new[] { "boot", "boot-bar", "boot-fill", "boot-text", "boot-retry" })
+        foreach (string id in new[] { "boot", "boot-bar", "boot-fill", "boot-text", "boot-retry", "boot-logo-img" })
         {
             Assert.Contains($"id=\"{id}\"", html, StringComparison.Ordinal);
         }
 
         Assert.Contains("name=\"nx-build\" content=\"dev\"", html, StringComparison.Ordinal);
+        Assert.Contains("<script src=\"js/brand.js\"></script>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<link rel=\"manifest\"", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -71,10 +73,60 @@ public sealed partial class BrandingTests
         AssertImage("img/favicon-32.png", "32x32");
     }
 
+    [Fact]
+    public void BrandFolders_HaveMatchingManifestsBrandJsEntriesAndValidIcons()
+    {
+        string brandsRoot = PortalAssets.WwwrootPath("brands");
+        Assert.True(Directory.Exists(brandsRoot), "Missing wwwroot/brands directory");
+        string[] domainDirs = Directory.GetDirectories(brandsRoot);
+        Assert.NotEmpty(domainDirs);
+
+        string brandJs = PortalAssets.ReadWwwroot("js/brand.js");
+        foreach (string dir in domainDirs)
+        {
+            string domain = Path.GetFileName(dir);
+            Assert.Contains($"\"{domain}\":", brandJs, StringComparison.Ordinal);
+
+            string brandJsonPath = Path.Combine(dir, "brand.json");
+            string manifestPath = Path.Combine(dir, "manifest.webmanifest");
+            Assert.True(File.Exists(brandJsonPath), $"{domain}: missing brand.json");
+            Assert.True(File.Exists(manifestPath), $"{domain}: missing manifest.webmanifest");
+
+            using JsonDocument brand = JsonDocument.Parse(File.ReadAllText(brandJsonPath));
+            using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+
+            Assert.Equal(brand.RootElement.GetProperty("adminTitleVi").GetString(), manifest.RootElement.GetProperty("name").GetString());
+            Assert.Equal(brand.RootElement.GetProperty("shortName").GetString(), manifest.RootElement.GetProperty("short_name").GetString());
+            Assert.Equal(brand.RootElement.GetProperty("themeColor").GetString(), manifest.RootElement.GetProperty("theme_color").GetString());
+            Assert.Equal(brand.RootElement.GetProperty("tileColor").GetString(), manifest.RootElement.GetProperty("background_color").GetString());
+
+            foreach (JsonElement icon in manifest.RootElement.GetProperty("icons").EnumerateArray())
+            {
+                string src = icon.GetProperty("src").GetString()!;
+                Assert.StartsWith($"/brands/{domain}/", src, StringComparison.Ordinal);
+                string relative = src.TrimStart('/');
+                string type = icon.GetProperty("type").GetString()!;
+                if (type == "image/svg+xml")
+                {
+                    Assert.True(File.Exists(PortalAssets.WwwrootPath(relative)), $"missing SVG: {relative}");
+                }
+                else
+                {
+                    AssertImage(relative, type == "image/png" ? icon.GetProperty("sizes").GetString() : null);
+                }
+            }
+
+            AssertImage($"brands/{domain}/logo.png", "256x256");
+            AssertImage($"brands/{domain}/favicon-16.png", "16x16");
+            AssertImage($"brands/{domain}/favicon-32.png", "32x32");
+            AssertImage($"brands/{domain}/apple-touch-icon.png", "180x180", requireOpaqueRgb: true);
+        }
+    }
+
     [GeneratedRegex(@"(?:href|src)=""(img/[^""]+)""")]
     private static partial Regex ImgReference();
 
-    private static void AssertImage(string src, string? sizes)
+    private static void AssertImage(string src, string? sizes, bool requireOpaqueRgb = false)
     {
         string path = PortalAssets.WwwrootPath(src);
         Assert.True(File.Exists(path), "missing file: " + src);
@@ -85,12 +137,17 @@ public sealed partial class BrandingTests
             return;
         }
 
-        Assert.True(bytes.Length > 24 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47, src + " is not a PNG file");
+        Assert.True(bytes.Length > 25 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47, src + " is not a PNG file");
         int width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
         int height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
         if (sizes is not null)
         {
             Assert.Equal(sizes, $"{width}x{height}");
+        }
+
+        if (requireOpaqueRgb)
+        {
+            Assert.Equal(2, bytes[25]);
         }
 
         Assert.True(bytes.Length < 40 * 1024, src + " is larger than 40 KB");

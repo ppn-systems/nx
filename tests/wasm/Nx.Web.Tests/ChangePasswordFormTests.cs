@@ -46,6 +46,7 @@ public sealed class ChangePasswordFormTests
         _ = services.AddLogging();
         _ = services.AddLocalization();
         _ = services.AddSingleton(admin);
+        _ = services.AddSingleton(new Nx.Web.Services.PortalBrand());
         ServiceProvider provider = services.BuildServiceProvider();
         await using ConfiguredAsyncDisposable providerScope = provider.ConfigureAwait(true);
         using ButtonRenderer renderer = new(provider, NullLoggerFactory.Instance, "cp-sign-out");

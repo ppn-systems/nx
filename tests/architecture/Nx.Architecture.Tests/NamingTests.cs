@@ -47,6 +47,8 @@ public sealed partial class NamingTests
         ("deploy/docker/", "org.opencontainers"),
         ("ui/Nx.UI.Core/Resources/", "w3.org"),
         ("wasm/Nx.Web/wwwroot/img/", "w3.org"),
+        ("wasm/Nx.Web/wwwroot/brands/", "w3.org"),
+        ("brands/", "w3.org"),
         // Tests that must name the frozen migration file and its baseline policy names.
         ("tests/server/Nx.Application.Tests/BaselineSchemaMigrationTests.cs", "0007_org_unit_auto_groups"),
         ("tests/server/Nx.Application.Tests/BaselineSchemaMigrationTests.cs", "nx_{table}_org_isolation"),

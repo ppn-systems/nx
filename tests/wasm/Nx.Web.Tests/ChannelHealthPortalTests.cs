@@ -190,6 +190,7 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
+        _ = services.AddSingleton(portal.GetType("Nx.Web.Services.PortalBrand", throwOnError: true)!);
         ServiceProvider provider = services.BuildServiceProvider();
         await using ConfiguredAsyncDisposable providerScope = provider.ConfigureAwait(true);
         HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());

@@ -7,6 +7,7 @@ using Avalonia.Labs.Notifications;
 using Nx.Desktop.Notifications;
 using Nx.Shell;
 using Nx.Shell.Platform;
+using Nx.UI.Core.Branding;
 using Nx.UI.Core.Storage;
 using Nx.UI.Showcase;
 
@@ -39,7 +40,7 @@ internal static class Program
             // Linux either, where the package registers a manager too and the app keeps its in-app toast.
             if (!isShowcase && (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
             {
-                builder = builder.WithAppNotifications(new AppNotificationOptions { AppName = "Nx", ClearOnAppClose = true });
+                builder = builder.WithAppNotifications(new AppNotificationOptions { AppName = ClientBrand.DisplayName, ClearOnAppClose = true });
             }
 
             if (NativeNotificationManager.Current is { } manager)

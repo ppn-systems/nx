@@ -8,11 +8,11 @@
     <meta name="theme-color" content="#0b0d0e" media="(prefers-color-scheme: dark)" />
     <title>Nx Admin</title>
     <base href="/" />
-    <link rel="icon" href="img/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png" />
-    <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
-    <link rel="manifest" href="manifest.webmanifest" />
+    <link id="nx-icon-ico" rel="icon" href="img/favicon.ico" sizes="any" />
+    <link id="nx-icon-32" rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png" />
+    <link id="nx-icon-16" rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png" />
+    <link id="nx-icon-apple" rel="apple-touch-icon" href="img/apple-touch-icon.png" />
+    <script src="js/brand.js"></script>
     <link rel="stylesheet" href="css/fonts.css" />
     <link rel="stylesheet" href="css/boot.css" />
     <link rel="stylesheet" href="css/tokens.css" />
@@ -22,7 +22,7 @@
 <body>
     <div id="app">
         <div id="boot" class="boot" role="status" aria-live="polite">
-            <div class="boot-logo" aria-hidden="true"><img src="img/logo.png" alt="" width="64" height="64" /></div>
+            <div class="boot-logo" aria-hidden="true"><img id="boot-logo-img" src="img/logo.png" alt="" width="64" height="64" /></div>
             <div class="boot-bar" id="boot-bar"><span id="boot-fill"></span></div>
             <p id="boot-text" class="boot-text"></p>
             <button id="boot-retry" class="boot-retry" type="button" hidden>Tải lại</button>

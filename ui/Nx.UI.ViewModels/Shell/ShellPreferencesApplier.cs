@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.UI.Core.Branding;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.ViewModels.Onboarding;
@@ -62,7 +63,8 @@ internal sealed class ShellPreferencesApplier
         if (prefs.RememberLastSignIn)
         {
             if (!string.IsNullOrWhiteSpace(prefs.LastServerHost)
-                && string.IsNullOrWhiteSpace(_chooseServer.ServerUrlInput))
+                && (string.IsNullOrWhiteSpace(_chooseServer.ServerUrlInput)
+                    || string.Equals(_chooseServer.ServerUrlInput, ClientBrand.DefaultServerHost, StringComparison.Ordinal)))
             {
                 _chooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
             }

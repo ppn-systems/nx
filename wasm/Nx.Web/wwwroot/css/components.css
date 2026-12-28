@@ -61,6 +61,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .brand-mark { display: block; flex: none; background: var(--brand-tile); border-radius: var(--radius); object-fit: contain; }
 .brand-mark--sm { width: 40px; height: 40px; }
 .brand-mark--lg { width: 72px; height: 72px; border-radius: var(--radius-lg); }
+.is-branded .brand-mark { padding: 4px; box-shadow: inset 0 0 0 1px var(--border-subtle); }
 
 /* Buttons: pills. */
 .btn {

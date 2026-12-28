@@ -17,6 +17,11 @@
 
     root.lang = language();
 
+    if (window.nxBrand && window.nxBrand.domain()) {
+        var bootLogo = document.getElementById('boot-logo-img');
+        if (bootLogo) { bootLogo.setAttribute('src', window.nxBrand.logo()); }
+    }
+
     // Reveal the splash only after 300 ms so a boot served from cache never flashes it.
     window.setTimeout(function () { root.classList.add('boot-visible'); }, 300);
 

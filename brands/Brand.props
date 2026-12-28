@@ -1,0 +1,38 @@
+<Project>
+    <PropertyGroup>
+        <_NormalizedBrand Condition="'$(Brand)' != ''">$(Brand.Trim().ToLowerInvariant())</_NormalizedBrand>
+        <_NormalizedBrand Condition="'$(_NormalizedBrand)' == ''">nx</_NormalizedBrand>
+        <_NormalizedBrand Condition="'$(_NormalizedBrand)' == 'sto-phuong-dong'">sto</_NormalizedBrand>
+        <BrandSlug>$(_NormalizedBrand)</BrandSlug>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(BrandSlug)' == 'nx'">
+        <BrandDisplayName>Nx</BrandDisplayName>
+        <BrandShortName>Nx</BrandShortName>
+        <BrandWorkspaceTitle>Nx Workspace</BrandWorkspaceTitle>
+        <BrandAssemblyName>Nx</BrandAssemblyName>
+        <BrandApplicationId>com.ppnsys.nx</BrandApplicationId>
+        <BrandStorageCompany>PPNSystems</BrandStorageCompany>
+        <BrandStorageProduct>Nx</BrandStorageProduct>
+        <BrandStartupWindowsFile>PPNSystems.Nx.cmd</BrandStartupWindowsFile>
+        <BrandStartupMacLabel>vn.ppnsystems.nx</BrandStartupMacLabel>
+        <BrandStartupLinuxFile>vn.ppnsystems.nx.desktop</BrandStartupLinuxFile>
+        <BrandThemeColor>#0068FF</BrandThemeColor>
+        <BrandTileColor>#000000</BrandTileColor>
+        <BrandDefaultServerHost></BrandDefaultServerHost>
+        <BrandDefaultOrganizationSlug></BrandDefaultOrganizationSlug>
+        <BrandDesktopLogoIco>$(MSBuildThisFileDirectory)..\docs\assets\logo.ico</BrandDesktopLogoIco>
+        <BrandDesktopLogoPng>$(MSBuildThisFileDirectory)..\docs\assets\logo.png</BrandDesktopLogoPng>
+        <BrandIosAppIconDir>$(MSBuildThisFileDirectory)nx\ios\AppIcon.appiconset\</BrandIosAppIconDir>
+    </PropertyGroup>
+
+    <Import Project="$(MSBuildThisFileDirectory)$(BrandSlug)\brand.props"
+            Condition="'$(BrandSlug)' != 'nx' and Exists('$(MSBuildThisFileDirectory)$(BrandSlug)\brand.props')" />
+
+    <PropertyGroup Condition="'$(BrandSlug)' != 'nx'">
+        <BrandDesktopLogoIco>$(MSBuildThisFileDirectory)$(BrandSlug)\desktop\logo.ico</BrandDesktopLogoIco>
+        <BrandDesktopLogoPng>$(MSBuildThisFileDirectory)$(BrandSlug)\desktop\logo.png</BrandDesktopLogoPng>
+        <BrandAndroidDir>$(MSBuildThisFileDirectory)$(BrandSlug)\android\</BrandAndroidDir>
+        <BrandIosAppIconDir>$(MSBuildThisFileDirectory)$(BrandSlug)\ios\AppIcon.appiconset\</BrandIosAppIconDir>
+    </PropertyGroup>
+</Project>

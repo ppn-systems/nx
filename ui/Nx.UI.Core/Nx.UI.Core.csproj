@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\..\brands\Brand.props" />
+
     <PropertyGroup>
         <NeutralResourcesLanguage>vi-VN</NeutralResourcesLanguage>
         <!-- For the source-generated P/Invoke of SuspendAwareClock. -->
@@ -13,5 +15,7 @@
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Identity\Nx.Contracts.Identity.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Omnichannel\Nx.Contracts.Omnichannel.csproj" />
     </ItemGroup>
+
+    <Import Project="..\..\brands\Brand.targets" />
 
 </Project>

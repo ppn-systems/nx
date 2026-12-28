@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Nx.UI.Core.Branding;
 
 namespace Nx.Shell.Theme;
 
@@ -18,6 +19,11 @@ internal static class ClientTheme
     public static void Install(Application application)
     {
         ClientStyles styles = new();
+        if (!ClientBrand.IsDefault && Color.TryParse(ClientBrand.TileColorHex, out Color tileColor))
+        {
+            styles.Resources["Nx.BrandTile"] = new SolidColorBrush(tileColor);
+        }
+
         FluentTheme fluent = new();
         fluent.Palettes[ThemeVariant.Light] = PaletteOf(styles, ThemeVariant.Light);
         fluent.Palettes[ThemeVariant.Dark] = PaletteOf(styles, ThemeVariant.Dark);
