@@ -394,7 +394,7 @@ jobs:
           $app = "$env:RUNNER_TEMP/$appName"
           $setupOut = "$env:RUNNER_TEMP/$appName-Setup"
           dotnet publish app/Nx.Desktop/Nx.Desktop.csproj -c Release -r win-x64 -o $app -p:Version="$env:VERSION" @brandArgs
-          dotnet publish app/Nx.Setup/Nx.Setup.csproj -c Release -r win-x64 -o $setupOut -p:Version="$env:VERSION" @brandArgs
+          dotnet publish installer/Nx.Setup/Nx.Setup.csproj -c Release -r win-x64 -o $setupOut -p:Version="$env:VERSION" @brandArgs
           Remove-Item "$app/*" -Include *.pdb, *.xml
           Copy-Item "$setupOut/$appName-Setup.exe" "$app/$appName-Setup.exe" -Force
           Copy-Item "$setupOut/$appName-Setup.exe" "$env:RUNNER_TEMP/$appName-$env:VERSION-Setup.exe" -Force
