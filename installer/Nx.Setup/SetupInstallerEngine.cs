@@ -5,7 +5,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,10 +16,14 @@ using Nx.UI.Core.Updates;
 
 namespace Nx.Setup;
 
+/// <summary>Structured progress update emitted by <see cref="SetupInstallerEngine"/>.</summary>
+public readonly record struct SetupProgressReport(string StatusText, double Progress, string DetailText = "");
+
 /// <summary>Executes web installation, atomic staged updates with crash rollback, and clean uninstalls.</summary>
 public sealed class SetupInstallerEngine
 {
     private const int HealthyStartupWindowMs = 4000;
+    private const int MaxDownloadAttempts = 3;
     private readonly HttpClient _httpClient;
     private readonly bool _registerOsIntegration;
 
@@ -28,14 +34,53 @@ public sealed class SetupInstallerEngine
         _registerOsIntegration = registerOsIntegration;
     }
 
-    /// <summary>Resolves the brand release manifest, downloads and verifies the archive, and installs it.</summary>
+    /// <summary>When uninstalling from inside <c>installDir</c>, copies the uninstaller to <c>%TEMP%</c> and relaunches it.</summary>
+    public static bool TryRelocateUninstaller(SetupCommandOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (!OperatingSystem.IsWindows() || options.Mode != SetupMode.Uninstall || options.Relocated)
+        {
+            return false;
+        }
+
+        string? currentPath = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(currentPath) || !File.Exists(currentPath))
+        {
+            return false;
+        }
+
+        string fullInstallDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.InstallDir)) + Path.DirectorySeparatorChar;
+        string fullCurrentPath = Path.GetFullPath(currentPath);
+        if (!fullCurrentPath.StartsWith(fullInstallDir, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string tempExe = Path.Combine(
+            Path.GetTempPath(),
+            $"{ClientBrand.AssemblyName}-Uninstall-{Guid.NewGuid():N}.exe");
+        File.Copy(fullCurrentPath, tempExe, overwrite: true);
+
+        string silentFlag = options.Silent ? " --silent" : string.Empty;
+        string args = $"--uninstall --relocated --confirmed{silentFlag} --install-dir \"{options.InstallDir}\"";
+        using Process? _ = Process.Start(new ProcessStartInfo
+        {
+            FileName = tempExe,
+            Arguments = args,
+            WorkingDirectory = Path.GetTempPath(),
+            UseShellExecute = true,
+        });
+        return true;
+    }
+
+    /// <summary>Resolves the brand release manifest, downloads and verifies the archive, and atomically installs it.</summary>
     public async Task<string> InstallFromManifestAsync(
         SetupCommandOptions options,
-        IProgress<(string Message, double Progress)>? progress,
+        IProgress<SetupProgressReport>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
-        progress?.Report(("Checking latest release...", 0.05));
+        progress?.Report(new SetupProgressReport(SetupStrings.CheckingRelease, 0.05));
         string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
         string manifestJson = await _httpClient.GetStringAsync(manifestUrl, cancellationToken).ConfigureAwait(false);
 
@@ -61,44 +106,35 @@ public sealed class SetupInstallerEngine
 
         string stagingDir = InstallLayout.GetStagingDirectory(options.InstallDir);
         _ = Directory.CreateDirectory(stagingDir);
-        string stagedZipPath = Path.Combine(stagingDir, string.IsNullOrWhiteSpace(artifact.FileName) ? $"{ClientBrand.AssemblyName}-{manifest.Version}.zip" : artifact.FileName);
+        string stagedZipPath = Path.Combine(
+            stagingDir,
+            string.IsNullOrWhiteSpace(artifact.FileName) ? $"{ClientBrand.AssemblyName}-{manifest.Version}.zip" : artifact.FileName);
 
-        progress?.Report(($"Downloading {ClientBrand.DisplayName} {manifest.Version}...", 0.15));
+        progress?.Report(new SetupProgressReport(SetupStrings.Downloading(ClientBrand.DisplayName, manifest.Version), 0.15));
         await this.DownloadAndVerifyArtifactAsync(artifact, stagedZipPath, progress, cancellationToken).ConfigureAwait(false);
 
-        progress?.Report(("Installing files...", 0.85));
-        ExtractZipToInstallDir(stagedZipPath, options.InstallDir);
-        string installedSetupExe = CopyCurrentSetupExecutable(options.InstallDir);
+        progress?.Report(new SetupProgressReport(SetupStrings.StoppingRunningApp, 0.80));
+        await RunningProcessCloser.StopProcessesInDirectoryAsync(options.InstallDir, cancellationToken).ConfigureAwait(false);
 
-        string appExePath = Path.Combine(options.InstallDir, ClientBrand.ExecutableFileName);
-        if (_registerOsIntegration)
-        {
-            WindowsSystemIntegration.RegisterUninstallEntry(
-                ClientBrand.Slug,
-                ClientBrand.DisplayName,
-                ClientBrand.StorageCompany,
-                manifest.Version,
-                options.InstallDir,
-                appExePath,
-                installedSetupExe);
-            WindowsSystemIntegration.CreateShortcuts(ClientBrand.DisplayName, appExePath, options.InstallDir);
-        }
+        await this.SwapArchiveIntoInstallDirectoryAsync(
+            stagedZipPath,
+            options.InstallDir,
+            manifest.Version,
+            createShortcuts: true,
+            verifyHealthyLaunch: false,
+            options.LaunchAfter,
+            progress,
+            cancellationToken).ConfigureAwait(false);
 
         TryDeleteDirectory(stagingDir);
-        progress?.Report(("Installation complete.", 1.0));
-
-        if (options.LaunchAfter && File.Exists(appExePath))
-        {
-            using Process? _ = LaunchApplication(appExePath);
-        }
-
+        progress?.Report(new SetupProgressReport(SetupStrings.InstallCompleted, 1.0));
         return manifest.Version;
     }
 
     /// <summary>Applies an already verified staged zip archive with automatic rollback if the updated app crashes quickly.</summary>
     public async Task ApplyStagedUpdateAsync(
         SetupCommandOptions options,
-        IProgress<(string Message, double Progress)>? progress,
+        IProgress<SetupProgressReport>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -109,26 +145,109 @@ public sealed class SetupInstallerEngine
 
         if (options.WaitPid > 0)
         {
-            progress?.Report(("Waiting for application to close...", 0.1));
+            progress?.Report(new SetupProgressReport(SetupStrings.StoppingRunningApp, 0.1));
             await WaitForProcessExitAsync(options.WaitPid, cancellationToken).ConfigureAwait(false);
         }
 
-        string backupDir = InstallLayout.GetBackupDirectory(options.InstallDir);
-        TryDeleteDirectory(backupDir);
-        _ = Directory.CreateDirectory(backupDir);
-        _ = Directory.CreateDirectory(options.InstallDir);
+        await RunningProcessCloser.StopProcessesInDirectoryAsync(options.InstallDir, cancellationToken).ConfigureAwait(false);
+        string version = string.IsNullOrWhiteSpace(options.TargetVersion) ? ClientBrand.BuildVersion : options.TargetVersion;
 
-        progress?.Report(("Backing up current version...", 0.3));
-        MoveCurrentFilesToBackup(options.InstallDir, backupDir);
+        await this.SwapArchiveIntoInstallDirectoryAsync(
+            options.StagedZipPath,
+            options.InstallDir,
+            version,
+            createShortcuts: false,
+            verifyHealthyLaunch: true,
+            options.LaunchAfter,
+            progress,
+            cancellationToken).ConfigureAwait(false);
+
+        TryDeleteFile(options.StagedZipPath);
+        progress?.Report(new SetupProgressReport(SetupStrings.UpdateApplied, 1.0));
+    }
+
+    /// <summary>Removes installed binaries, shortcuts, Startup registration, and Uninstall key while preserving encrypted user data.</summary>
+    public async Task UninstallAsync(
+        SetupCommandOptions options,
+        IProgress<SetupProgressReport>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string userDataDir = Path.GetFullPath(InstallLayout.GetUserDataDirectory(ClientBrand.StorageCompany, ClientBrand.StorageProduct));
+        string fullInstallDir = Path.GetFullPath(options.InstallDir);
+        if (string.Equals(fullInstallDir, userDataDir, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Refusing to delete the local encrypted user data directory.");
+        }
+
+        progress?.Report(new SetupProgressReport(SetupStrings.StoppingRunningApp, 0.15));
+        await RunningProcessCloser.StopProcessesInDirectoryAsync(options.InstallDir, cancellationToken).ConfigureAwait(false);
+
+        progress?.Report(new SetupProgressReport(SetupStrings.RemovingShortcuts, 0.40));
+        if (_registerOsIntegration)
+        {
+            WindowsSystemIntegration.RemoveShortcuts(ClientBrand.DisplayName);
+            WindowsSystemIntegration.RemoveStartupEntry(ClientBrand.StartupWindowsFile);
+            WindowsSystemIntegration.RemoveUninstallEntry(ClientBrand.Slug);
+        }
+
+        progress?.Report(new SetupProgressReport(SetupStrings.RemovingFiles, 0.70));
+        if (Directory.Exists(options.InstallDir))
+        {
+            RunningProcessCloser.RetryIo(() =>
+            {
+                if (Directory.Exists(options.InstallDir))
+                {
+                    Directory.Delete(options.InstallDir, recursive: true);
+                }
+            });
+        }
+
+        if (options.Relocated)
+        {
+            string? currentPath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(currentPath)
+                && currentPath.StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
+            {
+                WindowsSystemIntegration.ScheduleDeleteOnReboot(currentPath);
+            }
+        }
+
+        progress?.Report(new SetupProgressReport(SetupStrings.UninstallCompleted, 1.0));
+    }
+
+    private async Task SwapArchiveIntoInstallDirectoryAsync(
+        string zipPath,
+        string installDir,
+        string version,
+        bool createShortcuts,
+        bool verifyHealthyLaunch,
+        bool launchAfter,
+        IProgress<SetupProgressReport>? progress,
+        CancellationToken cancellationToken)
+    {
+        string extractDir = InstallLayout.GetExtractDirectory(installDir);
+        string backupDir = InstallLayout.GetBackupDirectory(installDir);
+        TryDeleteDirectory(extractDir);
+        TryDeleteDirectory(backupDir);
+        _ = Directory.CreateDirectory(installDir);
+
+        progress?.Report(new SetupProgressReport(SetupStrings.ExtractingFiles, 0.84));
+        ExtractArchiveSafely(zipPath, extractDir);
+
+        progress?.Report(new SetupProgressReport(SetupStrings.BackingUp, 0.90));
+        _ = Directory.CreateDirectory(backupDir);
+        RunningProcessCloser.RetryIo(() => MoveCurrentFilesToBackup(installDir, backupDir));
 
         try
         {
-            progress?.Report(("Extracting update...", 0.6));
-            ExtractZipToInstallDir(options.StagedZipPath, options.InstallDir);
-            string installedSetupExe = CopyCurrentSetupExecutable(options.InstallDir);
+            RunningProcessCloser.RetryIo(() => MoveExtractedFilesIntoInstallDir(extractDir, installDir));
+            TryDeleteDirectory(extractDir);
 
-            string appExePath = Path.Combine(options.InstallDir, ClientBrand.ExecutableFileName);
-            string version = string.IsNullOrWhiteSpace(options.TargetVersion) ? ClientBrand.BuildVersion : options.TargetVersion;
+            string installedSetupExe = CopyCurrentSetupExecutable(installDir);
+            string appExePath = Path.Combine(installDir, ClientBrand.ExecutableFileName);
             if (_registerOsIntegration)
             {
                 WindowsSystemIntegration.RegisterUninstallEntry(
@@ -136,16 +255,22 @@ public sealed class SetupInstallerEngine
                     ClientBrand.DisplayName,
                     ClientBrand.StorageCompany,
                     version,
-                    options.InstallDir,
+                    installDir,
                     appExePath,
-                    installedSetupExe);
+                    installedSetupExe,
+                    ClientBrand.DefaultServerHost);
+                WindowsSystemIntegration.SyncStartupEntryIfPresent(ClientBrand.StartupWindowsFile, appExePath);
+                if (createShortcuts)
+                {
+                    WindowsSystemIntegration.CreateShortcuts(ClientBrand.DisplayName, appExePath, installDir, ClientBrand.ApplicationId);
+                }
             }
 
-            if (options.LaunchAfter && File.Exists(appExePath))
+            if (launchAfter && File.Exists(appExePath))
             {
-                progress?.Report(("Starting updated application...", 0.85));
-                Process? launched = LaunchApplication(appExePath);
-                if (launched is not null)
+                progress?.Report(new SetupProgressReport(SetupStrings.StartingApp, 0.96));
+                using Process? launched = LaunchApplication(appExePath);
+                if (verifyHealthyLaunch && launched is not null)
                 {
                     await Task.Delay(HealthyStartupWindowMs, cancellationToken).ConfigureAwait(false);
                     if (launched.HasExited && launched.ExitCode != 0)
@@ -156,123 +281,168 @@ public sealed class SetupInstallerEngine
             }
 
             TryDeleteDirectory(backupDir);
-            TryDeleteFile(options.StagedZipPath);
-            progress?.Report(("Update applied.", 1.0));
         }
         catch
         {
-            RestoreBackup(options.InstallDir, backupDir);
-            string fallbackExe = Path.Combine(options.InstallDir, ClientBrand.ExecutableFileName);
-            if (options.LaunchAfter && File.Exists(fallbackExe))
+            TryDeleteDirectory(extractDir);
+            RunningProcessCloser.RetryIo(() => RestoreBackup(installDir, backupDir));
+            if (verifyHealthyLaunch)
             {
-                using Process? _ = LaunchApplication(fallbackExe);
+                string fallbackExe = Path.Combine(installDir, ClientBrand.ExecutableFileName);
+                if (launchAfter && File.Exists(fallbackExe))
+                {
+                    using Process? _ = LaunchApplication(fallbackExe);
+                }
             }
 
             throw;
         }
     }
 
-    /// <summary>Removes installed binaries, shortcuts, and uninstall registration while preserving local encrypted user data.</summary>
-    public Task UninstallAsync(
-        SetupCommandOptions options,
-        IProgress<(string Message, double Progress)>? progress,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        cancellationToken.ThrowIfCancellationRequested();
-        progress?.Report(("Removing shortcuts and registration...", 0.25));
-
-        if (_registerOsIntegration)
-        {
-            WindowsSystemIntegration.RemoveShortcuts(ClientBrand.DisplayName);
-            WindowsSystemIntegration.RemoveUninstallEntry(ClientBrand.Slug);
-        }
-
-        progress?.Report(("Removing application files (preserving user data)...", 0.65));
-        string userDataDir = Path.GetFullPath(InstallLayout.GetUserDataDirectory(ClientBrand.StorageCompany, ClientBrand.StorageProduct));
-        string fullInstallDir = Path.GetFullPath(options.InstallDir);
-        if (string.Equals(fullInstallDir, userDataDir, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("Refusing to delete the local encrypted user data directory.");
-        }
-
-        string currentProcessPath = Environment.ProcessPath ?? string.Empty;
-        bool runningFromInstallDir = !string.IsNullOrEmpty(currentProcessPath)
-            && currentProcessPath.StartsWith(Path.GetFullPath(options.InstallDir), StringComparison.OrdinalIgnoreCase);
-
-        if (Directory.Exists(options.InstallDir))
-        {
-            if (runningFromInstallDir && OperatingSystem.IsWindows())
-            {
-                ScheduleDirectoryDeletionAfterExit(options.InstallDir);
-            }
-            else
-            {
-                TryDeleteDirectory(options.InstallDir);
-            }
-        }
-
-        progress?.Report(("Uninstall complete.", 1.0));
-        return Task.CompletedTask;
-    }
-
     private async Task DownloadAndVerifyArtifactAsync(
         ReleaseArtifactEntry artifact,
         string destinationPath,
-        IProgress<(string Message, double Progress)>? progress,
+        IProgress<SetupProgressReport>? progress,
         CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await _httpClient
-            .GetAsync(artifact.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
-        _ = response.EnsureSuccessStatusCode();
+        string partPath = destinationPath + ".part";
+        Exception? lastFailure = null;
 
-        long totalBytes = response.Content.Headers.ContentLength ?? artifact.SizeBytes;
-        Stream remote = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await using (remote.ConfigureAwait(false))
+        for (int attempt = 1; attempt <= MaxDownloadAttempts; attempt++)
         {
-            FileStream local = new(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            await using (local.ConfigureAwait(false))
+            try
             {
-                byte[] buffer = new byte[81920];
-                long downloaded = 0;
-                int read;
-                while ((read = await remote.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-                {
-                    await local.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                    downloaded += read;
-                    if (totalBytes > 0)
-                    {
-                        double fraction = 0.15 + (0.65 * Math.Clamp((double)downloaded / totalBytes, 0d, 1d));
-                        progress?.Report(($"Downloading... {(int)(fraction * 100)}%", fraction));
-                    }
-                }
+                await this.DownloadAttemptAsync(artifact, partPath, progress, cancellationToken).ConfigureAwait(false);
+                lastFailure = null;
+                break;
+            }
+            catch (Exception ex) when (attempt < MaxDownloadAttempts && (ex is HttpRequestException or IOException))
+            {
+                lastFailure = ex;
+                progress?.Report(new SetupProgressReport(SetupStrings.RetryingDownload(attempt + 1, MaxDownloadAttempts), 0.15));
+                await Task.Delay(400 * attempt, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        FileInfo info = new(destinationPath);
+        if (lastFailure is not null)
+        {
+            throw lastFailure;
+        }
+
+        FileInfo info = new(partPath);
         if (info.Length != artifact.SizeBytes)
         {
-            TryDeleteFile(destinationPath);
+            TryDeleteFile(partPath);
             throw new InvalidOperationException($"Downloaded archive size ({info.Length}) does not match expected size ({artifact.SizeBytes}).");
         }
 
-        FileStream verifyStream = new(destinationPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+        FileStream verifyStream = new(partPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
         await using (verifyStream.ConfigureAwait(false))
         {
             string actualSha = await ReleaseManifestVerifier.ComputeSha256HexAsync(verifyStream, cancellationToken).ConfigureAwait(false);
             if (!string.Equals(actualSha, artifact.Sha256, StringComparison.OrdinalIgnoreCase))
             {
-                TryDeleteFile(destinationPath);
+                TryDeleteFile(partPath);
                 throw new InvalidOperationException("Downloaded archive SHA-256 verification failed.");
+            }
+        }
+
+        File.Move(partPath, destinationPath, overwrite: true);
+    }
+
+    private async Task DownloadAttemptAsync(
+        ReleaseArtifactEntry artifact,
+        string partPath,
+        IProgress<SetupProgressReport>? progress,
+        CancellationToken cancellationToken)
+    {
+        long existingBytes = File.Exists(partPath) ? new FileInfo(partPath).Length : 0;
+        if (existingBytes > artifact.SizeBytes)
+        {
+            TryDeleteFile(partPath);
+            existingBytes = 0;
+        }
+
+        using HttpRequestMessage request = new(HttpMethod.Get, artifact.Url);
+        if (existingBytes > 0 && existingBytes < artifact.SizeBytes)
+        {
+            request.Headers.Range = new RangeHeaderValue(existingBytes, to: null);
+        }
+
+        using HttpResponseMessage response = await _httpClient
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        _ = response.EnsureSuccessStatusCode();
+
+        bool append = response.StatusCode == HttpStatusCode.PartialContent && existingBytes > 0;
+        long downloaded = append ? existingBytes : 0;
+        long totalBytes = artifact.SizeBytes > 0
+            ? artifact.SizeBytes
+            : (response.Content.Headers.ContentLength ?? 0) + downloaded;
+
+        Stream remote = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using (remote.ConfigureAwait(false))
+        {
+            FileMode mode = append ? FileMode.Append : FileMode.Create;
+            FileStream local = new(partPath, mode, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+            await using (local.ConfigureAwait(false))
+            {
+                byte[] buffer = new byte[81920];
+                long startTimestamp = Stopwatch.GetTimestamp();
+                long sessionBytes = 0;
+                int read;
+                while ((read = await remote.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    await local.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    downloaded += read;
+                    sessionBytes += read;
+                    if (totalBytes > 0)
+                    {
+                        double elapsedSec = Math.Max(Stopwatch.GetElapsedTime(startTimestamp).TotalSeconds, 0.05d);
+                        double speedMb = sessionBytes / (1024d * 1024d) / elapsedSec;
+                        double fraction = 0.15 + (0.65 * Math.Clamp((double)downloaded / totalBytes, 0d, 1d));
+                        string detail = SetupStrings.DownloadDetail(
+                            downloaded / (1024d * 1024d),
+                            totalBytes / (1024d * 1024d),
+                            speedMb);
+                        progress?.Report(new SetupProgressReport(
+                            SetupStrings.Downloading(ClientBrand.DisplayName, string.Empty).Trim(),
+                            fraction,
+                            detail));
+                    }
+                }
             }
         }
     }
 
-    private static void ExtractZipToInstallDir(string zipPath, string installDir)
+    internal static void ExtractArchiveSafely(string zipPath, string extractDir)
     {
-        _ = Directory.CreateDirectory(installDir);
-        ZipFile.ExtractToDirectory(zipPath, installDir, overwriteFiles: true);
+        _ = Directory.CreateDirectory(extractDir);
+        string extractRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(extractDir)) + Path.DirectorySeparatorChar;
+
+        using ZipArchive archive = ZipFile.OpenRead(zipPath);
+        foreach (ZipArchiveEntry entry in archive.Entries)
+        {
+            string destinationPath = Path.GetFullPath(Path.Combine(extractDir, entry.FullName));
+            if (!destinationPath.StartsWith(extractRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"Archive entry '{entry.FullName}' escapes target directory.");
+            }
+
+            if (string.IsNullOrEmpty(entry.Name))
+            {
+                _ = Directory.CreateDirectory(destinationPath);
+                continue;
+            }
+
+            string? parentDir = Path.GetDirectoryName(destinationPath);
+            if (!string.IsNullOrEmpty(parentDir))
+            {
+                _ = Directory.CreateDirectory(parentDir);
+            }
+
+            entry.ExtractToFile(destinationPath, overwrite: true);
+        }
     }
 
     private static string CopyCurrentSetupExecutable(string installDir)
@@ -292,6 +462,7 @@ public sealed class SetupInstallerEngine
     private static void MoveCurrentFilesToBackup(string installDir, string backupDir)
     {
         string stagingDir = Path.GetFullPath(InstallLayout.GetStagingDirectory(installDir));
+        string extractDir = Path.GetFullPath(InstallLayout.GetExtractDirectory(installDir));
         string fullBackupDir = Path.GetFullPath(backupDir);
         string? currentProcessPath = Environment.ProcessPath is { Length: > 0 } p ? Path.GetFullPath(p) : null;
 
@@ -299,6 +470,7 @@ public sealed class SetupInstallerEngine
         {
             string fullEntry = Path.GetFullPath(entry);
             if (string.Equals(fullEntry, stagingDir, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(fullEntry, extractDir, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(fullEntry, fullBackupDir, StringComparison.OrdinalIgnoreCase)
                 || (currentProcessPath is not null && string.Equals(fullEntry, currentProcessPath, StringComparison.OrdinalIgnoreCase)))
             {
@@ -318,6 +490,28 @@ public sealed class SetupInstallerEngine
         }
     }
 
+    private static void MoveExtractedFilesIntoInstallDir(string extractDir, string installDir)
+    {
+        foreach (string entry in Directory.GetFileSystemEntries(extractDir))
+        {
+            string name = Path.GetFileName(entry);
+            string dest = Path.Combine(installDir, name);
+            if (Directory.Exists(entry))
+            {
+                if (Directory.Exists(dest))
+                {
+                    Directory.Delete(dest, recursive: true);
+                }
+
+                Directory.Move(entry, dest);
+            }
+            else
+            {
+                File.Move(entry, dest, overwrite: true);
+            }
+        }
+    }
+
     private static void RestoreBackup(string installDir, string backupDir)
     {
         if (!Directory.Exists(backupDir))
@@ -326,12 +520,16 @@ public sealed class SetupInstallerEngine
         }
 
         string stagingDir = Path.GetFullPath(InstallLayout.GetStagingDirectory(installDir));
+        string extractDir = Path.GetFullPath(InstallLayout.GetExtractDirectory(installDir));
         string fullBackupDir = Path.GetFullPath(backupDir);
+        string? currentProcessPath = Environment.ProcessPath is { Length: > 0 } p ? Path.GetFullPath(p) : null;
         foreach (string entry in Directory.GetFileSystemEntries(installDir))
         {
             string fullEntry = Path.GetFullPath(entry);
             if (string.Equals(fullEntry, stagingDir, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(fullEntry, fullBackupDir, StringComparison.OrdinalIgnoreCase))
+                || string.Equals(fullEntry, extractDir, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(fullEntry, fullBackupDir, StringComparison.OrdinalIgnoreCase)
+                || (currentProcessPath is not null && string.Equals(fullEntry, currentProcessPath, StringComparison.OrdinalIgnoreCase)))
             {
                 continue;
             }
@@ -387,19 +585,6 @@ public sealed class SetupInstallerEngine
             FileName = exePath,
             WorkingDirectory = Path.GetDirectoryName(exePath) ?? string.Empty,
             UseShellExecute = true,
-        });
-    }
-
-    private static void ScheduleDirectoryDeletionAfterExit(string installDir)
-    {
-        string escaped = installDir.Replace("\"", string.Empty, StringComparison.Ordinal);
-        using Process? _ = Process.Start(new ProcessStartInfo
-        {
-            FileName = "cmd.exe",
-            Arguments = $"/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{escaped}\"",
-            CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden,
-            UseShellExecute = false,
         });
     }
 

@@ -29,6 +29,7 @@ Mỗi lần **Packages** chạy với `all`, `apps` hoặc `windows`, CI dựng 
 - Khi gỡ cài đặt (`--uninstall`), dữ liệu chat đã mã hóa của người dùng tại `%LocalAppData%\<Company>\<Product>` luôn được giữ nguyên.
 - Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và cập nhật lên release cố định `channel-stable` để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
 - Để ký manifest bằng ECDSA P-256: chạy `python scripts/build-release-manifest.py --keygen`, lưu private key PEM vào secret `RELEASE_MANIFEST_SIGNING_KEY_PEM` và public key SPKI base64 vào `releasePublicKeySpkiBase64` trong `brands/<slug>/brand.json`.
+- Để ký số Authenticode cho file Windows `.exe`: thêm cặp secret tùy chọn `WINDOWS_PFX_B64` (file `.pfx` dạng base64) và `WINDOWS_PFX_PASSWORD`.
 
 ## File APK cho Android
 

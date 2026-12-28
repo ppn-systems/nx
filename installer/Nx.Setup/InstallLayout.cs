@@ -19,8 +19,21 @@ public static class InstallLayout
     /// <summary>Staging directory for downloaded update archives.</summary>
     public static string GetStagingDirectory(string installDir) => Path.Combine(installDir, ".staging");
 
+    /// <summary>Temporary extraction directory used before atomic swap.</summary>
+    public static string GetExtractDirectory(string installDir) => Path.Combine(installDir, ".extract");
+
     /// <summary>Temporary rollback backup directory used during atomic update swaps.</summary>
     public static string GetBackupDirectory(string installDir) => Path.Combine(installDir, ".backup");
+
+    /// <summary>Windows Startup folder batch file path for the installed brand.</summary>
+    public static string GetWindowsStartupFilePath(string startupWindowsFile)
+    {
+        string startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+        return Path.Combine(startup, startupWindowsFile);
+    }
+
+    /// <summary>Single-instance named mutex for the brand's installer.</summary>
+    public static string GetSetupMutexName(string brandSlug) => $@"Local\PPNSystems.Setup.{brandSlug}";
 
     /// <summary>HKCU Uninstall subkey path for Add/Remove Programs.</summary>
     public static string GetUninstallRegistryKeyPath(string brandSlug) =>

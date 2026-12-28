@@ -2,11 +2,15 @@
     <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nx.Desktop' and '$(BrandSlug)' != 'nx'">
         <AssemblyName>$(BrandAssemblyName)</AssemblyName>
         <Product>$(BrandDisplayName)</Product>
+        <FileDescription>$(BrandDisplayName)</FileDescription>
+        <Company>$(BrandStorageCompany)</Company>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nx.Setup' and '$(BrandSlug)' != 'nx'">
         <AssemblyName>$(BrandSetupAssemblyName)</AssemblyName>
         <Product>$(BrandDisplayName) Setup</Product>
+        <FileDescription>$(BrandDisplayName) Setup</FileDescription>
+        <Company>$(BrandStorageCompany)</Company>
     </PropertyGroup>
 
     <Target Name="ValidateClientBrand" BeforeTargets="BeforeBuild;BeforeRebuild;CoreCompile">

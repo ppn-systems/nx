@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -53,53 +55,106 @@ public sealed class AppUpdateViewModelTests
     }
 
     [Fact]
-    public async Task DesktopAppUpdateService_DetectsNewerVersionAndStagesVerifiedZip()
+    public async Task DesktopAppUpdateService_StagesVerifiedZipAndSelfHealsMissingSetupExe()
     {
-        byte[] payload = Encoding.UTF8.GetBytes("fake-desktop-zip");
-        string sha = Convert.ToHexStringLower(SHA256.HashData(payload));
-        string zipUrl = "https://releases.example.com/desktop-99.0.0.zip";
-        string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
+        string installDir = Path.Combine(Path.GetTempPath(), "nx-selfheal-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(installDir);
 
-        ReleaseChannelManifest manifest = new()
+        try
         {
-            SchemaVersion = 1,
-            Brand = ClientBrand.Slug,
-            Channel = "stable",
-            Version = "99.0.0",
-            MinimumSupportedVersion = "99.0.0",
-            Artifacts = new Dictionary<string, ReleaseArtifactEntry>(StringComparer.OrdinalIgnoreCase)
+            byte[] payload = Encoding.UTF8.GetBytes("fake-desktop-zip");
+            string sha = Convert.ToHexStringLower(SHA256.HashData(payload));
+            string zipUrl = "https://releases.example.com/desktop-99.0.0.zip";
+
+            byte[] setupPayload = Encoding.UTF8.GetBytes("fake-setup-exe");
+            string setupSha = Convert.ToHexStringLower(SHA256.HashData(setupPayload));
+            string setupUrl = "https://releases.example.com/Nx-99.0.0-Setup.exe";
+
+            string manifestUrl = $"{ClientBrand.ReleaseBaseUrl.TrimEnd('/')}/{ClientBrand.Slug}-latest.json";
+
+            ReleaseChannelManifest manifest = new()
             {
-                ["win-x64"] = new ReleaseArtifactEntry
+                SchemaVersion = 1,
+                Brand = ClientBrand.Slug,
+                Channel = "stable",
+                Version = "99.0.0",
+                MinimumSupportedVersion = "99.0.0",
+                Artifacts = new Dictionary<string, ReleaseArtifactEntry>(StringComparer.OrdinalIgnoreCase)
                 {
-                    Url = zipUrl,
-                    Sha256 = sha,
-                    SizeBytes = payload.Length,
-                    FileName = "desktop-99.0.0.zip",
+                    ["win-x64"] = new ReleaseArtifactEntry
+                    {
+                        Url = zipUrl,
+                        Sha256 = sha,
+                        SizeBytes = payload.Length,
+                        FileName = "desktop-99.0.0.zip",
+                    },
+                    ["win-arm64"] = new ReleaseArtifactEntry
+                    {
+                        Url = zipUrl,
+                        Sha256 = sha,
+                        SizeBytes = payload.Length,
+                        FileName = "desktop-99.0.0.zip",
+                    },
+                    ["win-x64-setup"] = new ReleaseArtifactEntry
+                    {
+                        Url = setupUrl,
+                        Sha256 = setupSha,
+                        SizeBytes = setupPayload.Length,
+                        FileName = ClientBrand.SetupExecutableFileName,
+                    },
+                    ["win-arm64-setup"] = new ReleaseArtifactEntry
+                    {
+                        Url = setupUrl,
+                        Sha256 = setupSha,
+                        SizeBytes = setupPayload.Length,
+                        FileName = ClientBrand.SetupExecutableFileName,
+                    },
                 },
-                ["win-arm64"] = new ReleaseArtifactEntry
+            };
+
+            string manifestJson = JsonSerializer.Serialize(manifest, ReleaseChannelManifestJsonContext.Default.ReleaseChannelManifest);
+            using StubHttpHandler handler = new(manifestUrl, manifestJson, zipUrl, payload, setupUrl, setupPayload);
+            using HttpClient httpClient = new(handler);
+
+            ProcessStartInfo? launched = null;
+            bool shutdownRequested = false;
+            DesktopAppUpdateService service = new(
+                requestShutdown: () => shutdownRequested = true,
+                httpClient,
+                installDirOverride: installDir,
+                processLauncher: info =>
                 {
-                    Url = zipUrl,
-                    Sha256 = sha,
-                    SizeBytes = payload.Length,
-                    FileName = "desktop-99.0.0.zip",
-                },
-            },
-        };
+                    launched = info;
+                    return true;
+                });
 
-        string manifestJson = JsonSerializer.Serialize(manifest, ReleaseChannelManifestJsonContext.Default.ReleaseChannelManifest);
-        using StubHttpHandler handler = new(manifestUrl, manifestJson, zipUrl, payload);
-        using HttpClient httpClient = new(handler);
+            await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
 
-        DesktopAppUpdateService service = new(requestShutdown: null, httpClient);
-        await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
+            Assert.Equal(AppUpdateStatus.Available, service.Current.Status);
+            Assert.Equal("99.0.0", service.Current.AvailableVersion);
+            Assert.True(service.Current.IsMandatory);
 
-        Assert.Equal(AppUpdateStatus.Available, service.Current.Status);
-        Assert.Equal("99.0.0", service.Current.AvailableVersion);
-        Assert.True(service.Current.IsMandatory);
+            await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+            Assert.Equal(AppUpdateStatus.ReadyToInstall, service.Current.Status);
+            Assert.Equal(1d, service.Current.DownloadProgress);
 
-        await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
-        Assert.Equal(AppUpdateStatus.ReadyToInstall, service.Current.Status);
-        Assert.Equal(1d, service.Current.DownloadProgress);
+            if (OperatingSystem.IsWindows())
+            {
+                bool applied = await service.ApplyUpdateAndRestartAsync(CancellationToken.None).ConfigureAwait(true);
+                Assert.True(applied);
+                Assert.True(shutdownRequested);
+                Assert.NotNull(launched);
+                Assert.True(File.Exists(Path.Combine(installDir, ClientBrand.SetupExecutableFileName)));
+                Assert.Contains("--apply-staged", launched.Arguments, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(installDir))
+            {
+                Directory.Delete(installDir, recursive: true);
+            }
+        }
     }
 
     private sealed class FakeAppUpdateService : IAppUpdateService
@@ -123,7 +178,13 @@ public sealed class AppUpdateViewModelTests
         }
     }
 
-    private sealed class StubHttpHandler(string manifestUrl, string manifestJson, string zipUrl, byte[] zipBytes)
+    private sealed class StubHttpHandler(
+        string manifestUrl,
+        string manifestJson,
+        string zipUrl,
+        byte[] zipBytes,
+        string setupUrl,
+        byte[] setupBytes)
         : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -142,6 +203,14 @@ public sealed class AppUpdateViewModelTests
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new ByteArrayContent(zipBytes),
+                });
+            }
+
+            if (string.Equals(url, setupUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(setupBytes),
                 });
             }
 

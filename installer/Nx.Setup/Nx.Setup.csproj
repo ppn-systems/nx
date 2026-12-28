@@ -9,6 +9,14 @@
         <AssemblyName>Nx-Setup</AssemblyName>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+        <OptimizationPreference>Size</OptimizationPreference>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <EventSourceSupport>false</EventSourceSupport>
+        <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+        <UseSystemResourceKeys>true</UseSystemResourceKeys>
+        <DebuggerSupport>false</DebuggerSupport>
+        <Product>Nx Setup</Product>
+        <FileDescription>Nx Setup</FileDescription>
         <ApplicationIcon>$(BrandDesktopLogoIco)</ApplicationIcon>
         <ApplicationManifest>app.manifest</ApplicationManifest>
     </PropertyGroup>

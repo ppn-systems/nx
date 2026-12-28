@@ -379,6 +379,8 @@ jobs:
         env:
           VERSION: ${{ needs.plan.outputs.version }}
           BRAND: ${{ matrix.brand }}
+          WINDOWS_PFX_B64: ${{ secrets.WINDOWS_PFX_B64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $ErrorActionPreference = 'Stop'
@@ -396,6 +398,20 @@ jobs:
           dotnet publish app/Nx.Desktop/Nx.Desktop.csproj -c Release -r win-x64 -o $app -p:Version="$env:VERSION" @brandArgs
           dotnet publish installer/Nx.Setup/Nx.Setup.csproj -c Release -r win-x64 -o $setupOut -p:Version="$env:VERSION" @brandArgs
           Remove-Item "$app/*" -Include *.pdb, *.xml
+
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            if (-not $signtool) { throw "signtool.exe not found on runner" }
+            $pfxPath = "$env:RUNNER_TEMP/codesign.pfx"
+            try {
+              [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_PFX_B64))
+              & $signtool sign /f $pfxPath /p $env:WINDOWS_PFX_PASSWORD /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com "$app/$appName.exe" "$setupOut/$appName-Setup.exe"
+            } finally {
+              Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+            }
+          }
+
           Copy-Item "$setupOut/$appName-Setup.exe" "$app/$appName-Setup.exe" -Force
           Copy-Item "$setupOut/$appName-Setup.exe" "$env:RUNNER_TEMP/$appName-$env:VERSION-Setup.exe" -Force
 

@@ -27,7 +27,9 @@ public sealed record SetupCommandOptions(
     string? StagedZipPath,
     int WaitPid,
     string? TargetVersion,
-    bool LaunchAfter)
+    bool LaunchAfter,
+    bool Relocated = false,
+    bool Confirmed = false)
 {
     /// <summary>Parses command-line arguments into <see cref="SetupCommandOptions"/>.</summary>
     public static SetupCommandOptions Parse(string[] args, string defaultInstallDir)
@@ -40,6 +42,8 @@ public sealed record SetupCommandOptions(
         int waitPid = 0;
         string? targetVersion = null;
         bool launchAfter = true;
+        bool relocated = false;
+        bool confirmed = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -82,8 +86,16 @@ public sealed record SetupCommandOptions(
             {
                 targetVersion = args[++i];
             }
+            else if (string.Equals(arg, "--relocated", StringComparison.OrdinalIgnoreCase))
+            {
+                relocated = true;
+            }
+            else if (string.Equals(arg, "--confirmed", StringComparison.OrdinalIgnoreCase))
+            {
+                confirmed = true;
+            }
         }
 
-        return new SetupCommandOptions(mode, silent, installDir, stagedZipPath, waitPid, targetVersion, launchAfter);
+        return new SetupCommandOptions(mode, silent, installDir, stagedZipPath, waitPid, targetVersion, launchAfter, relocated, confirmed);
     }
 }

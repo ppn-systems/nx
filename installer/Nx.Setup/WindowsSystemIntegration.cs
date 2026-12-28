@@ -2,20 +2,27 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 using Microsoft.Win32;
 
 namespace Nx.Setup;
 
-/// <summary>Windows registry Add/Remove Programs and Shell shortcut integration.</summary>
+/// <summary>Windows registry Add/Remove Programs, Startup sync, and Shell shortcut integration.</summary>
 internal static partial class WindowsSystemIntegration
 {
     private static readonly Guid s_clsidShellLink = new("00021401-0000-0000-C000-000000000046");
     private static readonly Guid s_iidShellLinkW = new("000214F9-0000-0000-C000-000000000046");
     private static readonly Guid s_iidPersistFile = new("0000010b-0000-0000-C000-000000000046");
+    private static readonly Guid s_iidPropertyStore = new("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+    private static readonly Guid s_pkeyAppUserModelIdFmtId = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+    private const uint PkeyAppUserModelIdPid = 5;
+    private const ushort VtLpWstr = 31;
     private const uint ClsctxInprocServer = 1;
+    private const uint MoveFileDelayUntilReboot = 0x00000004;
 
     internal static void RegisterUninstallEntry(
         string brandSlug,
@@ -24,7 +31,8 @@ internal static partial class WindowsSystemIntegration
         string version,
         string installDir,
         string exePath,
-        string setupExePath)
+        string setupExePath,
+        string? defaultServerHost)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -38,6 +46,12 @@ internal static partial class WindowsSystemIntegration
         key.SetValue("Publisher", storageCompany, RegistryValueKind.String);
         key.SetValue("DisplayIcon", exePath, RegistryValueKind.String);
         key.SetValue("InstallLocation", installDir, RegistryValueKind.String);
+        key.SetValue("InstallDate", DateTime.UtcNow.ToString("yyyyMMdd", CultureInfo.InvariantCulture), RegistryValueKind.String);
+        if (!string.IsNullOrWhiteSpace(defaultServerHost))
+        {
+            key.SetValue("URLInfoAbout", $"https://{defaultServerHost.Trim()}", RegistryValueKind.String);
+        }
+
         key.SetValue("UninstallString", $"\"{setupExePath}\" --uninstall --install-dir \"{installDir}\"", RegistryValueKind.String);
         key.SetValue("QuietUninstallString", $"\"{setupExePath}\" --uninstall --silent --install-dir \"{installDir}\"", RegistryValueKind.String);
         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
@@ -55,7 +69,43 @@ internal static partial class WindowsSystemIntegration
         Registry.CurrentUser.DeleteSubKeyTree(InstallLayout.GetUninstallRegistryKeyPath(brandSlug), throwOnMissingSubKey: false);
     }
 
-    internal static void CreateShortcuts(string displayName, string targetExePath, string installDir)
+    internal static void SyncStartupEntryIfPresent(string startupWindowsFile, string targetExePath)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(startupWindowsFile))
+        {
+            return;
+        }
+
+        string startupPath = InstallLayout.GetWindowsStartupFilePath(startupWindowsFile);
+        if (!File.Exists(startupPath))
+        {
+            return;
+        }
+
+        try
+        {
+            string content = $"@echo off\r\nstart \"\" \"{targetExePath}\"\r\n";
+            File.WriteAllBytes(startupPath, Encoding.UTF8.GetBytes(content));
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    internal static void RemoveStartupEntry(string startupWindowsFile)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(startupWindowsFile))
+        {
+            return;
+        }
+
+        TryDeleteFile(InstallLayout.GetWindowsStartupFilePath(startupWindowsFile));
+    }
+
+    internal static void CreateShortcuts(string displayName, string targetExePath, string installDir, string? appUserModelId)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -69,8 +119,8 @@ internal static partial class WindowsSystemIntegration
             _ = Directory.CreateDirectory(startMenuDir);
         }
 
-        TryCreateShortcut(startMenuLink, targetExePath, installDir, displayName);
-        TryCreateShortcut(InstallLayout.GetDesktopShortcutPath(displayName), targetExePath, installDir, displayName);
+        TryCreateShortcut(startMenuLink, targetExePath, installDir, displayName, appUserModelId);
+        TryCreateShortcut(InstallLayout.GetDesktopShortcutPath(displayName), targetExePath, installDir, displayName, appUserModelId: null);
     }
 
     internal static void RemoveShortcuts(string displayName)
@@ -100,10 +150,26 @@ internal static partial class WindowsSystemIntegration
         }
     }
 
+    internal static void ScheduleDeleteOnReboot(string filePath)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(filePath))
+        {
+            return;
+        }
+
+        _ = MoveFileExW(filePath, null, MoveFileDelayUntilReboot);
+    }
+
     [SupportedOSPlatform("windows")]
-    private static unsafe void TryCreateShortcut(string shortcutPath, string targetExePath, string workingDir, string description)
+    private static unsafe void TryCreateShortcut(
+        string shortcutPath,
+        string targetExePath,
+        string workingDir,
+        string description,
+        string? appUserModelId)
     {
         void*** shellLink = null;
+        void*** propertyStore = null;
         void*** persistFile = null;
         try
         {
@@ -139,9 +205,43 @@ internal static partial class WindowsSystemIntegration
                 _ = setIcon(shellLink, pTarget, 0);
             }
 
-            Guid iidPersist = s_iidPersistFile;
             delegate* unmanaged[Stdcall]<void*, Guid*, void**, int> queryInterface =
                 (delegate* unmanaged[Stdcall]<void*, Guid*, void**, int>)(*shellLink)[0];
+
+            if (!string.IsNullOrWhiteSpace(appUserModelId))
+            {
+                Guid iidPropStore = s_iidPropertyStore;
+                void* propRaw = null;
+                if (queryInterface(shellLink, &iidPropStore, &propRaw) == 0 && propRaw != null)
+                {
+                    propertyStore = (void***)propRaw;
+                    PROPERTYKEY pkey = new()
+                    {
+                        fmtid = s_pkeyAppUserModelIdFmtId,
+                        pid = PkeyAppUserModelIdPid,
+                    };
+
+                    fixed (char* pAppId = appUserModelId)
+                    {
+                        PROPVARIANT propVar = new()
+                        {
+                            vt = VtLpWstr,
+                            ptrVal = (nint)pAppId,
+                        };
+
+                        delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, PROPVARIANT*, int> setValue =
+                            (delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, PROPVARIANT*, int>)(*propertyStore)[6];
+                        if (setValue(propertyStore, &pkey, &propVar) == 0)
+                        {
+                            delegate* unmanaged[Stdcall]<void*, int> commit =
+                                (delegate* unmanaged[Stdcall]<void*, int>)(*propertyStore)[7];
+                            _ = commit(propertyStore);
+                        }
+                    }
+                }
+            }
+
+            Guid iidPersist = s_iidPersistFile;
             void* persistRaw = null;
             if (queryInterface(shellLink, &iidPersist, &persistRaw) == 0 && persistRaw != null)
             {
@@ -162,6 +262,13 @@ internal static partial class WindowsSystemIntegration
                 delegate* unmanaged[Stdcall]<void*, uint> releasePersist =
                     (delegate* unmanaged[Stdcall]<void*, uint>)(*persistFile)[2];
                 _ = releasePersist(persistFile);
+            }
+
+            if (propertyStore != null)
+            {
+                delegate* unmanaged[Stdcall]<void*, uint> releaseStore =
+                    (delegate* unmanaged[Stdcall]<void*, uint>)(*propertyStore)[2];
+                _ = releaseStore(propertyStore);
             }
 
             if (shellLink != null)
@@ -212,6 +319,24 @@ internal static partial class WindowsSystemIntegration
         }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPERTYKEY
+    {
+        public Guid fmtid;
+        public uint pid;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPVARIANT
+    {
+        public ushort vt;
+        public ushort wReserved1;
+        public ushort wReserved2;
+        public ushort wReserved3;
+        public nint ptrVal;
+        public nint extraVal;
+    }
+
     [LibraryImport("ole32.dll")]
     private static partial int CoCreateInstance(
         in Guid rclsid,
@@ -219,4 +344,10 @@ internal static partial class WindowsSystemIntegration
         uint dwClsContext,
         in Guid riid,
         out nint ppv);
+
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial int MoveFileExW(
+        string lpExistingFileName,
+        string? lpNewFileName,
+        uint dwFlags);
 }

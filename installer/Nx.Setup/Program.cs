@@ -16,14 +16,59 @@ internal static class Program
     {
         string defaultInstallDir = InstallLayout.GetDefaultInstallDirectory(ClientBrand.AssemblyName);
         SetupCommandOptions options = SetupCommandOptions.Parse(args, defaultInstallDir);
-        SetupInstallerEngine engine = new();
 
-        if (options.Silent || !OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows() && options.Mode == SetupMode.Uninstall && !options.Silent && !options.Confirmed)
         {
-            return RunHeadlessAsync(engine, options).GetAwaiter().GetResult();
+            if (!WindowsSetupWindow.ConfirmUninstall())
+            {
+                return 0;
+            }
         }
 
-        return WindowsSetupWindow.Run((progress, ct) => ExecuteAsync(engine, options, progress, ct));
+        if (SetupInstallerEngine.TryRelocateUninstaller(options))
+        {
+            return 0;
+        }
+
+        using Mutex singleInstance = new(initiallyOwned: false, InstallLayout.GetSetupMutexName(ClientBrand.Slug));
+        bool acquired = false;
+        try
+        {
+            TimeSpan wait = options.Mode == SetupMode.Install ? TimeSpan.Zero : TimeSpan.FromSeconds(10);
+            try
+            {
+                acquired = singleInstance.WaitOne(wait);
+            }
+            catch (AbandonedMutexException)
+            {
+                acquired = true;
+            }
+
+            if (!acquired)
+            {
+                if (OperatingSystem.IsWindows() && !options.Silent)
+                {
+                    WindowsSetupWindow.FocusExistingWindow();
+                }
+
+                return 0;
+            }
+
+            SetupInstallerEngine engine = new();
+            if (options.Silent || !OperatingSystem.IsWindows())
+            {
+                return RunHeadlessAsync(engine, options).GetAwaiter().GetResult();
+            }
+
+            return WindowsSetupWindow.Run((progress, ct) => ExecuteAsync(engine, options, progress, ct));
+        }
+        finally
+        {
+            if (acquired)
+            {
+                singleInstance.ReleaseMutex();
+            }
+        }
     }
 
     private static async Task<int> RunHeadlessAsync(SetupInstallerEngine engine, SetupCommandOptions options)
@@ -43,7 +88,7 @@ internal static class Program
     private static async Task ExecuteAsync(
         SetupInstallerEngine engine,
         SetupCommandOptions options,
-        IProgress<(string Message, double Progress)>? progress,
+        IProgress<SetupProgressReport>? progress,
         CancellationToken cancellationToken)
     {
         switch (options.Mode)
