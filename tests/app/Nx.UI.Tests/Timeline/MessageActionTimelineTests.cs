@@ -150,17 +150,17 @@ public sealed class MessageActionTimelineTests
     }
 
     [Fact]
-    public async Task EditedLabel_RendersParenthesizedInViAndEn()
+    public async Task EditedLabel_FollowsTheLanguage()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(2, "x") with { IsEdited = true, ModSeq = 5 });
-            Assert.Equal("(đã chỉnh sửa)", h.Entry(2).EditedText);
+            Assert.Equal("Đã sửa", h.Entry(2).EditedText);
 
             h.Loc.Locale = AppLocale.English;
             h.Raise(Msg(2, "y") with { IsEdited = true, ModSeq = 6 });
-            Assert.Equal("(edited)", h.Entry(2).EditedText);
+            Assert.Equal("Edited", h.Entry(2).EditedText);
         }
     }
 

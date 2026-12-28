@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
-using System.Globalization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
@@ -147,7 +146,7 @@ public sealed class TimelineLabels
             UnreadDivider = loc.Get("UnreadMessagesDivider"),
             RecalledShort = loc.Get("MessageRecalledShort"),
             RecalledTombstone = loc.Get("MessageRecalledTombstone"),
-            EditedLabel = string.Create(CultureInfo.InvariantCulture, $"({loc.Get("MessageEditedLabel")})"),
+            EditedLabel = loc.Get("MessageEditedLabel"),
             QuoteReplyTooltip = loc.Get("QuoteReplyTooltip"),
             QuickReactAccessibleName = loc.Get("QuickReactThumbAccessibleName"),
             InternalNotePrefix = loc.Get("InternalNoteCardPrefix"),

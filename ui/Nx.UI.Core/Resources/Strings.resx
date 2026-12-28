@@ -553,7 +553,7 @@
     <value>Tin nhắn đã được thu hồi</value>
   </data>
   <data name="MessageEditedLabel" xml:space="preserve">
-    <value>đã chỉnh sửa</value>
+    <value>Đã sửa</value>
   </data>
   <data name="PreviewInternalNotePrefix" xml:space="preserve">
     <value>Ghi chú: </value>
@@ -1372,19 +1372,19 @@
     <value>Chụp màn hình</value>
   </data>
   <data name="ComposerScreenshotWithWindowMenu" xml:space="preserve">
-    <value>Chụp kèm cửa sổ Nx (Ctrl + Alt + S)</value>
+    <value>Chụp kèm cửa sổ Nx · Ctrl + Alt + S</value>
   </data>
   <data name="ComposerScreenshotWithoutWindowMenu" xml:space="preserve">
-    <value>Chụp ẩn cửa sổ Nx (Ctrl + Alt + A)</value>
+    <value>Chụp ẩn cửa sổ Nx · Ctrl + Alt + A</value>
   </data>
   <data name="ComposerFormatTextTooltip" xml:space="preserve">
-    <value>Định dạng văn bản (Ctrl + Shift + X)</value>
+    <value>Định dạng văn bản · Ctrl + Shift + X</value>
   </data>
   <data name="ComposerFormatWatermark" xml:space="preserve">
     <value>Nhấn Ctrl + Shift + X để dùng định dạng văn bản</value>
   </data>
   <data name="ComposerQuickReplyTooltip" xml:space="preserve">
-    <value>Mẫu câu nhanh (/)</value>
+    <value>Mẫu câu nhanh</value>
   </data>
   <data name="ComposerMoreToolsTooltip" xml:space="preserve">
     <value>Tiện ích khác</value>
@@ -1504,10 +1504,10 @@
     <value>Lời mời vào nhóm</value>
   </data>
   <data name="ContactsFriendsCountFormat" xml:space="preserve">
-    <value>Bạn bè ({0})</value>
+    <value>Bạn bè · {0}</value>
   </data>
   <data name="ContactsGroupsCountFormat" xml:space="preserve">
-    <value>Nhóm đã tham gia ({0})</value>
+    <value>Nhóm đã tham gia · {0}</value>
   </data>
   <data name="ContactsTabFriends" xml:space="preserve">
     <value>Bạn bè</value>
@@ -1531,13 +1531,13 @@
     <value>Tìm kiếm...</value>
   </data>
   <data name="ContactsSortNameAsc" xml:space="preserve">
-    <value>Tên (A-Z)</value>
+    <value>Tên A-Z</value>
   </data>
   <data name="ContactsSortNameDesc" xml:space="preserve">
-    <value>Tên (Z-A)</value>
+    <value>Tên Z-A</value>
   </data>
   <data name="ContactsSortActivityDesc" xml:space="preserve">
-    <value>Hoạt động (mới → cũ)</value>
+    <value>Mới hoạt động</value>
   </data>
   <data name="ContactsFilterAll" xml:space="preserve">
     <value>Tất cả</value>
@@ -1567,13 +1567,13 @@
     <value>Chưa có nhóm phù hợp.</value>
   </data>
   <data name="ContactsRequestsReceivedFormat" xml:space="preserve">
-    <value>Lời mời đã nhận ({0})</value>
+    <value>Lời mời đã nhận · {0}</value>
   </data>
   <data name="ContactsRequestsSentFormat" xml:space="preserve">
-    <value>Lời mời đã gửi ({0})</value>
+    <value>Lời mời đã gửi · {0}</value>
   </data>
   <data name="ContactsGroupInvitesCountFormat" xml:space="preserve">
-    <value>Lời mời vào nhóm ({0})</value>
+    <value>Lời mời vào nhóm · {0}</value>
   </data>
   <data name="ContactsAcceptButton" xml:space="preserve">
     <value>Đồng ý</value>
@@ -1657,16 +1657,16 @@
     <value>Thu nhỏ</value>
   </data>
   <data name="PhotoViewerResetZoomTooltip" xml:space="preserve">
-    <value>Kích thước gốc (100%)</value>
+    <value>Kích thước gốc</value>
   </data>
   <data name="PhotoViewerRotateTooltip" xml:space="preserve">
     <value>Xoay ảnh 90°</value>
   </data>
   <data name="PhotoViewerCopyTooltip" xml:space="preserve">
-    <value>Sao chép ảnh (Ctrl+C)</value>
+    <value>Sao chép ảnh · Ctrl+C</value>
   </data>
   <data name="PhotoViewerSaveTooltip" xml:space="preserve">
-    <value>Lưu ảnh về máy (Ctrl+S)</value>
+    <value>Lưu ảnh về máy · Ctrl+S</value>
   </data>
   <data name="PhotoViewerPrevTooltip" xml:space="preserve">
     <value>Ảnh trước</value>
@@ -2911,7 +2911,7 @@
     <value>{0:HH:mm dd/MM/yyyy}</value>
   </data>
   <data name="BoardReminderPostFormat" xml:space="preserve">
-    <value>{0} (nhắc lúc {1})</value>
+    <value>{0} · nhắc lúc {1}</value>
   </data>
   <data name="BoardReminderPassed" xml:space="preserve">
     <value>Đã qua</value>
@@ -3109,7 +3109,7 @@
     <value>Tải cập nhật</value>
   </data>
   <data name="SettingsUpdateDownloadingFormat" xml:space="preserve">
-    <value>Đang tải xuống ({0}%)…</value>
+    <value>Đang tải xuống {0}%</value>
   </data>
   <data name="SettingsUpdateRestartButton" xml:space="preserve">
     <value>Cài đặt và khởi động lại</value>

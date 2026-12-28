@@ -553,7 +553,7 @@
     <value>Message was recalled</value>
   </data>
   <data name="MessageEditedLabel" xml:space="preserve">
-    <value>edited</value>
+    <value>Edited</value>
   </data>
   <data name="PreviewInternalNotePrefix" xml:space="preserve">
     <value>Note: </value>
@@ -1372,19 +1372,19 @@
     <value>Screenshot</value>
   </data>
   <data name="ComposerScreenshotWithWindowMenu" xml:space="preserve">
-    <value>Screenshot with Nx window (Ctrl + Alt + S)</value>
+    <value>Screenshot with Nx window · Ctrl + Alt + S</value>
   </data>
   <data name="ComposerScreenshotWithoutWindowMenu" xml:space="preserve">
-    <value>Screenshot without Nx window (Ctrl + Alt + A)</value>
+    <value>Screenshot without Nx window · Ctrl + Alt + A</value>
   </data>
   <data name="ComposerFormatTextTooltip" xml:space="preserve">
-    <value>Text formatting (Ctrl + Shift + X)</value>
+    <value>Text formatting · Ctrl + Shift + X</value>
   </data>
   <data name="ComposerFormatWatermark" xml:space="preserve">
     <value>Press Ctrl + Shift + X to use text formatting</value>
   </data>
   <data name="ComposerQuickReplyTooltip" xml:space="preserve">
-    <value>Quick replies (/)</value>
+    <value>Quick replies</value>
   </data>
   <data name="ComposerMoreToolsTooltip" xml:space="preserve">
     <value>More tools</value>
@@ -1504,10 +1504,10 @@
     <value>Group invitations</value>
   </data>
   <data name="ContactsFriendsCountFormat" xml:space="preserve">
-    <value>Contacts ({0})</value>
+    <value>Contacts · {0}</value>
   </data>
   <data name="ContactsGroupsCountFormat" xml:space="preserve">
-    <value>Groups and communities ({0})</value>
+    <value>Groups and communities · {0}</value>
   </data>
   <data name="ContactsTabFriends" xml:space="preserve">
     <value>Friends</value>
@@ -1531,13 +1531,13 @@
     <value>Search...</value>
   </data>
   <data name="ContactsSortNameAsc" xml:space="preserve">
-    <value>Name (A-Z)</value>
+    <value>Name A-Z</value>
   </data>
   <data name="ContactsSortNameDesc" xml:space="preserve">
-    <value>Name (Z-A)</value>
+    <value>Name Z-A</value>
   </data>
   <data name="ContactsSortActivityDesc" xml:space="preserve">
-    <value>Last updated (newest → oldest)</value>
+    <value>Recently active</value>
   </data>
   <data name="ContactsFilterAll" xml:space="preserve">
     <value>All</value>
@@ -1567,13 +1567,13 @@
     <value>No matching groups.</value>
   </data>
   <data name="ContactsRequestsReceivedFormat" xml:space="preserve">
-    <value>Requests received ({0})</value>
+    <value>Requests received · {0}</value>
   </data>
   <data name="ContactsRequestsSentFormat" xml:space="preserve">
-    <value>Requests sent ({0})</value>
+    <value>Requests sent · {0}</value>
   </data>
   <data name="ContactsGroupInvitesCountFormat" xml:space="preserve">
-    <value>Group invitations ({0})</value>
+    <value>Group invitations · {0}</value>
   </data>
   <data name="ContactsAcceptButton" xml:space="preserve">
     <value>Accept</value>
@@ -1657,16 +1657,16 @@
     <value>Zoom out</value>
   </data>
   <data name="PhotoViewerResetZoomTooltip" xml:space="preserve">
-    <value>Original size (100%)</value>
+    <value>Original size</value>
   </data>
   <data name="PhotoViewerRotateTooltip" xml:space="preserve">
     <value>Rotate 90°</value>
   </data>
   <data name="PhotoViewerCopyTooltip" xml:space="preserve">
-    <value>Copy image (Ctrl+C)</value>
+    <value>Copy image · Ctrl+C</value>
   </data>
   <data name="PhotoViewerSaveTooltip" xml:space="preserve">
-    <value>Save image (Ctrl+S)</value>
+    <value>Save image · Ctrl+S</value>
   </data>
   <data name="PhotoViewerPrevTooltip" xml:space="preserve">
     <value>Previous photo</value>
@@ -2911,7 +2911,7 @@
     <value>{0:HH:mm dd/MM/yyyy}</value>
   </data>
   <data name="BoardReminderPostFormat" xml:space="preserve">
-    <value>{0} (reminds at {1})</value>
+    <value>{0} · reminds at {1}</value>
   </data>
   <data name="BoardReminderPassed" xml:space="preserve">
     <value>Passed</value>
@@ -3109,7 +3109,7 @@
     <value>Download update</value>
   </data>
   <data name="SettingsUpdateDownloadingFormat" xml:space="preserve">
-    <value>Downloading ({0}%)…</value>
+    <value>Downloading {0}%</value>
   </data>
   <data name="SettingsUpdateRestartButton" xml:space="preserve">
     <value>Install &amp; restart</value>
