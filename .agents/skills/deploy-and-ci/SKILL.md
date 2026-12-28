@@ -22,7 +22,9 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 - `Android APK starts (emulator)` publishes the APK as released, runs `scripts/android-emulator-check.sh` and then signs in against a real Host (`scripts/android-emulator-signin.py`), for changes to the Android head, `app/Nx.Shell/Platform/`, `socket/Nx.Socket.Sessions/`, the scripts, `ci.yml`, `packages.yml`, package versions, shared build settings or composite actions; `Packages` runs the same check before it signs.
 - A change to the Host, its image or its part of the compose file runs `bash tests/deploy/host-smoke.sh`: it starts `postgres`, `migrate-init` and `host` from the real compose file and needs Docker, so `tests/deploy/run.sh` does not include it.
 - The `Nx.Host` AOT publish job first runs `bash tests/deploy/aot-guard.test.sh`, which proves that a publish still fails on a method that can only throw. It needs clang, so `tests/deploy/run.sh` does not include it.
-- Linux test shards run integration tests (Docker is present). The Windows job runs every test project without them.
+- Linux test shards run integration tests (Docker is present). `Nx.UI.Tests` has a shard of its own, and the deploy script tests run in the `satellites` shard, which is done long before the others.
+- The two Windows jobs run every test project without the integration tests: `Client tests (windows-latest)` the socket and UI tests, `Build & Test (windows-latest)` the rest. `CI gate` needs both.
+- `CiTestShardTests` fails when a test project is not in exactly one Linux shard and exactly one Windows job, and when the gate would pass although a job failed, was cancelled or was skipped.
 - Each Linux shard pulls its container images with retries before its tests (`tests/deploy/pull-images.sh`), because Testcontainers tries a pull once. A test that starts a new image adds it to the shard's `images` in `ci.yml`; `CiTestImageParityTests` compares the two. The reaper's tag is read from the built Testcontainers package.
 - Each shard counts the projects that reported success and compares with its `expected` number.
 - A change to a satellite, its image, its part of the compose file, or anything that changes the Host image runs `bash tests/deploy/satellite-smoke.sh <service>`, one job per satellite: the service starts on a database migrated by `migrate-init`, stays up and stops with exit code 0, also behind an init process. A new satellite goes into the script's list, from which CI builds the matrix.
@@ -33,7 +35,7 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 A test project:
 
 1. the Linux shard's `projects` list and its `expected` count in `ci.yml`;
-2. the Windows job's list in `ci.yml`, with the integration filter when it uses Docker;
+2. one Windows job's list in `ci.yml`, with the integration filter when it has integration tests;
 3. `tests/Nx.Tests.slnx`.
 
 A production project, in addition:
