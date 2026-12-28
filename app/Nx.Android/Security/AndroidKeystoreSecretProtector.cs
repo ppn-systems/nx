@@ -3,199 +3,98 @@
 
 using System;
 using System.Security.Cryptography;
-using System.Threading;
 using Android.Runtime;
 using Android.Security.Keystore;
 using Java.Security;
 using Javax.Crypto;
 using Javax.Crypto.Spec;
 using Nx.Shell.Platform.Protection;
+using Nx.Shell.Platform.Protection.Abstractions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 using JavaCipherMode = Javax.Crypto.CipherMode;
+using PlatformKeyStoreException = Android.Security.KeyStoreException;
 
 namespace Nx.Android.Security;
 
 /// <summary>
-/// <see cref="SecretScheme.AndroidKeystore"/>: AES-256-GCM under a non-exportable Android Keystore key (alias <c>nx.secret.wrap.v1</c>,
-/// StrongBox first, no user-authentication requirement). Payload: <c>iv(12) | ciphertext+tag</c>. The key never leaves the Keystore; it is
-/// created only when no Keystore-protected data exists, and only an invalidated key without such data is replaced. A permanently invalidated or unrecoverable key makes
-/// the data unreadable (<see cref="CryptographicException"/>); a provider or keystore failure while reading is transient
-/// (<see cref="SecretStoreUnavailableException"/>). Legacy plaintext (JSON or 32 raw key bytes) is read and reported for upgrade.
+/// <see cref="SecretScheme.AndroidKeystore"/> on the device: a non-exportable Keystore key (alias <c>nx.secret.wrap.v1</c>,
+/// StrongBox first, no user-authentication requirement). What a missing key or a failure means is decided by
+/// <see cref="KeystoreSecretProtector{TKey}"/>; this class only makes the Java calls and reads their exceptions.
 /// Uses the Android bindings only (no reflection); nothing is logged.
 /// </summary>
 public sealed class AndroidKeystoreSecretProtector : ISecretProtector
 {
-    private const string Provider = "AndroidKeyStore";
-    private const string KeyAlias = "nx.secret.wrap.v1";
-    private const string Transformation = "AES/GCM/NoPadding";
-    private const int TagBits = 128;
-    private const int IvLength = 12;
-
-    private readonly Lock _gate = new();
+    private readonly KeystoreSecretProtector<ISecretKey> _protector =
+        new(new Keystore(), static () => SecretProtectorHost.HasProtectedData(SecretScheme.AndroidKeystore));
 
     /// <inheritdoc />
-    public SecretScheme Scheme => SecretScheme.AndroidKeystore;
+    public SecretScheme Scheme => _protector.Scheme;
 
     /// <inheritdoc />
-    public byte[] Protect(byte[] plain, SecretPurpose purpose)
+    public byte[] Protect(byte[] plain, SecretPurpose purpose) => _protector.Protect(plain, purpose);
+
+    /// <inheritdoc />
+    public byte[] Unprotect(byte[] stored, SecretPurpose purpose, out bool needsUpgrade)
+        => _protector.Unprotect(stored, purpose, out needsUpgrade);
+
+    private sealed class Keystore : IKeystoreAccess<ISecretKey>
     {
-        ArgumentNullException.ThrowIfNull(plain);
-        try
+        private const string Provider = "AndroidKeyStore";
+        private const string KeyAlias = "nx.secret.wrap.v1";
+        private const string Transformation = "AES/GCM/NoPadding";
+        private const int TagBits = 128;
+        private const int IvLength = 12;
+
+        public int ApiLevel => (int)global::Android.OS.Build.VERSION.SdkInt;
+
+        public ISecretKey? GetKey()
         {
-            Cipher cipher = this.InitForEncryption();
-            cipher.UpdateAAD(Header(purpose));
+            using KeyStore store = Open();
+            IKey? key = store.GetKey(KeyAlias, null);
+
+            // The binding declares IKey, and the Java class of a Keystore key has no binding of its own, so the object here
+            // wraps IKey alone: a C# cast to ISecretKey gives null for the key that is there. JavaCast asks Java.
+            return key is null ? null : key.JavaCast<ISecretKey>() ?? throw new InvalidCastException("Not a secret key.");
+        }
+
+        public bool ContainsAlias()
+        {
+            using KeyStore store = Open();
+            return store.ContainsAlias(KeyAlias);
+        }
+
+        public void Delete()
+        {
+            using KeyStore store = Open();
+            store.DeleteEntry(KeyAlias);
+        }
+
+        public byte[] Encrypt(ISecretKey key, byte[] plain, byte[] associatedData)
+        {
+            Cipher cipher = Cipher.GetInstance(Transformation)!;
+            cipher.Init(JavaCipherMode.EncryptMode, key);
+            cipher.UpdateAAD(associatedData);
             byte[] iv = cipher.GetIV()!;
             byte[] sealedBytes = cipher.DoFinal(plain)!;
             byte[] payload = new byte[iv.Length + sealedBytes.Length];
             iv.CopyTo(payload, 0);
             sealedBytes.CopyTo(payload, iv.Length);
-            try
-            {
-                return SecretEnvelope.Write(SecretScheme.AndroidKeystore, purpose, payload);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(sealedBytes);
-                CryptographicOperations.ZeroMemory(payload);
-            }
-        }
-        catch (Exception ex) when (Classify(ex) is KeystoreFailureKind kind)
-        {
-            throw KeystoreFailureMapper.Map(kind, ex.GetType().Name, ex);
-        }
-    }
-
-    /// <inheritdoc />
-    public byte[] Unprotect(byte[] stored, SecretPurpose purpose, out bool needsUpgrade)
-    {
-        ArgumentNullException.ThrowIfNull(stored);
-        if (SecretEnvelope.IsNewerVersion(stored))
-        {
-            throw new SecretEnvelopeVersionException();
+            CryptographicOperations.ZeroMemory(sealedBytes);
+            return payload;
         }
 
-        if (SecretEnvelope.IsLegacyPlaintext(purpose, stored))
+        public byte[] Decrypt(ISecretKey key, byte[] payload, byte[] associatedData)
         {
-            needsUpgrade = true;
-            return (byte[])stored.Clone();
-        }
-
-        if (!SecretEnvelope.TryParse(stored, out SecretEnvelopeHeader header, out ReadOnlySpan<byte> payload)
-            || header.Scheme != SecretScheme.AndroidKeystore
-            || header.Purpose != purpose
-            || payload.Length <= IvLength)
-        {
-            throw new CryptographicException("The stored secret is not in a format the Android Keystore can read.");
-        }
-
-        needsUpgrade = false;
-        try
-        {
-            ISecretKey key = this.FindKey()
-                ?? throw new SecretKeyLostException("The Keystore key is absent; it is never regenerated over existing data.");
-
             Cipher cipher = Cipher.GetInstance(Transformation)!;
-            using GCMParameterSpec spec = new(TagBits, payload[..IvLength].ToArray());
+            using GCMParameterSpec spec = new(TagBits, payload[..IvLength]);
             cipher.Init(JavaCipherMode.DecryptMode, key, spec);
-            cipher.UpdateAAD(Header(purpose));
-            return cipher.DoFinal(payload[IvLength..].ToArray())!;
-        }
-        catch (Exception ex) when (Classify(ex) is KeystoreFailureKind kind)
-        {
-            throw KeystoreFailureMapper.Map(kind, ex.GetType().Name, ex);
-        }
-    }
-
-    /// <summary>
-    /// Classifies a Java failure around <c>Cipher.Init</c>, encryption, decryption and key lookup. Order matters: the permanent cases
-    /// (<see cref="KeyPermanentlyInvalidatedException"/> is an <see cref="InvalidKeyException"/>) are tested before the general transient ones.
-    /// Returns <see langword="null"/> for exceptions that are not Keystore failures (they propagate unchanged).
-    /// </summary>
-    private static KeystoreFailureKind? Classify(Exception ex)
-        => ex switch
-        {
-            KeyPermanentlyInvalidatedException => KeystoreFailureKind.KeyLost,
-            UnrecoverableKeyException or AEADBadTagException or BadPaddingException or IllegalBlockSizeException => KeystoreFailureKind.Permanent,
-            InvalidKeyException or ProviderException or KeyStoreException or GeneralSecurityException or Java.IO.IOException => KeystoreFailureKind.Transient,
-            _ => null,
-        };
-
-    private static byte[] Header(SecretPurpose purpose)
-        => SecretEnvelope.AssociatedData(new SecretEnvelopeHeader(SecretEnvelope.CurrentVersion, SecretScheme.AndroidKeystore, purpose));
-
-    private static KeyStore OpenKeyStore()
-    {
-        KeyStore store = KeyStore.GetInstance(Provider)!;
-        store.Load(null);
-        return store;
-    }
-
-    private ISecretKey? FindKey()
-    {
-        lock (_gate)
-        {
-            using KeyStore store = OpenKeyStore();
-            if (!store.ContainsAlias(KeyAlias))
-            {
-                return null;
-            }
-
-            // The binding declares IKey, and the Java class of a Keystore key has no binding of its own, so the object here
-            // wraps IKey alone: a C# cast to ISecretKey gives null for the key that is there. JavaCast asks Java.
-            try
-            {
-                return store.GetKey(KeyAlias, null)?.JavaCast<ISecretKey>() ?? throw NotASecretKey(null);
-            }
-            catch (InvalidCastException ex)
-            {
-                throw NotASecretKey(ex);
-            }
-        }
-    }
-
-    // Something else under the alias is not an absent key: no new key goes over it, and nothing stored is touched.
-    private static Exception NotASecretKey(Exception? inner)
-        => KeystoreFailureMapper.Map(KeystoreFailureKind.Transient, "not a secret key", inner);
-
-    // An invalidated key can encrypt nothing again. It is replaced only when nothing it protected is left under its own name.
-    private Cipher InitForEncryption()
-    {
-        Cipher cipher = Cipher.GetInstance(Transformation)!;
-        try
-        {
-            cipher.Init(JavaCipherMode.EncryptMode, this.GetOrCreateKey());
-        }
-        catch (KeyPermanentlyInvalidatedException) when (!SecretProtectorHost.HasProtectedData(SecretScheme.AndroidKeystore))
-        {
-            lock (_gate)
-            {
-                using KeyStore store = OpenKeyStore();
-                store.DeleteEntry(KeyAlias);
-            }
-
-            cipher.Init(JavaCipherMode.EncryptMode, this.GetOrCreateKey());
+            cipher.UpdateAAD(associatedData);
+            return cipher.DoFinal(payload[IvLength..])!;
         }
 
-        return cipher;
-    }
-
-    private ISecretKey GetOrCreateKey()
-    {
-        lock (_gate)
+        public ISecretKey Generate()
         {
-            ISecretKey? existing = this.FindKey();
-            if (existing is not null)
-            {
-                return existing;
-            }
-
-            // A lost key must never be replaced while Keystore-protected data exists: that would orphan it.
-            if (SecretProtectorHost.HasProtectedData(SecretScheme.AndroidKeystore))
-            {
-                throw new SecretKeyLostException("The Keystore key is absent while protected data exists; no key was created.");
-            }
-
             if (OperatingSystem.IsAndroidVersionAtLeast(28))
             {
                 try
@@ -210,23 +109,58 @@ public sealed class AndroidKeystoreSecretProtector : ISecretProtector
 
             return Generate(strongBox: false);
         }
-    }
 
-    private static ISecretKey Generate(bool strongBox)
-    {
-        using KeyGenParameterSpec.Builder builder = new(KeyAlias, KeyStorePurpose.Encrypt | KeyStorePurpose.Decrypt);
-        _ = builder.SetBlockModes(KeyProperties.BlockModeGcm);
-        _ = builder.SetEncryptionPaddings(KeyProperties.EncryptionPaddingNone);
-        _ = builder.SetKeySize(256);
-        _ = builder.SetRandomizedEncryptionRequired(true);
-        _ = builder.SetUserAuthenticationRequired(false);
-        if (strongBox && OperatingSystem.IsAndroidVersionAtLeast(28))
+        // Order matters: the narrower types come first (KeyPermanentlyInvalidatedException is an InvalidKeyException,
+        // AEADBadTagException a BadPaddingException, UnrecoverableKeyException a GeneralSecurityException).
+        public KeystoreFault? Read(Exception exception)
+            => exception switch
+            {
+                KeyPermanentlyInvalidatedException => new KeystoreFault(KeystoreError.Invalidated),
+                AEADBadTagException => new KeystoreFault(KeystoreError.BadTag),
+                UnrecoverableKeyException ex => Read(KeystoreError.UnrecoverableKey, ex.Cause),
+                IllegalBlockSizeException ex => Read(KeystoreError.FailedOperation, ex.Cause),
+                BadPaddingException ex => Read(KeystoreError.FailedOperation, ex.Cause),
+                InvalidKeyException or ProviderException or KeyStoreException or GeneralSecurityException or Java.IO.IOException
+                    => new KeystoreFault(KeystoreError.Other),
+                _ => null,
+            };
+
+        private static KeystoreFault Read(KeystoreError error, Java.Lang.Throwable? cause)
         {
-            _ = builder.SetIsStrongBoxBacked(true);
+            if (cause is KeyPermanentlyInvalidatedException)
+            {
+                return new KeystoreFault(KeystoreError.Invalidated);
+            }
+
+            // The platform's own exception is public, with its code, from API 33.
+            return OperatingSystem.IsAndroidVersionAtLeast(33) && cause is PlatformKeyStoreException platform
+                ? new KeystoreFault(error, HasCause: true, platform.NumericErrorCode, platform.IsTransientFailure)
+                : new KeystoreFault(error, HasCause: cause is not null);
         }
 
-        KeyGenerator generator = KeyGenerator.GetInstance(KeyProperties.KeyAlgorithmAes, Provider)!;
-        generator.Init(builder.Build());
-        return generator.GenerateKey()!;
+        private static KeyStore Open()
+        {
+            KeyStore store = KeyStore.GetInstance(Provider)!;
+            store.Load(null);
+            return store;
+        }
+
+        private static ISecretKey Generate(bool strongBox)
+        {
+            using KeyGenParameterSpec.Builder builder = new(KeyAlias, KeyStorePurpose.Encrypt | KeyStorePurpose.Decrypt);
+            _ = builder.SetBlockModes(KeyProperties.BlockModeGcm);
+            _ = builder.SetEncryptionPaddings(KeyProperties.EncryptionPaddingNone);
+            _ = builder.SetKeySize(256);
+            _ = builder.SetRandomizedEncryptionRequired(true);
+            _ = builder.SetUserAuthenticationRequired(false);
+            if (strongBox && OperatingSystem.IsAndroidVersionAtLeast(28))
+            {
+                _ = builder.SetIsStrongBoxBacked(true);
+            }
+
+            KeyGenerator generator = KeyGenerator.GetInstance(KeyProperties.KeyAlgorithmAes, Provider)!;
+            generator.Init(builder.Build());
+            return generator.GenerateKey()!;
+        }
     }
 }
