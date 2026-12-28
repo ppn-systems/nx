@@ -11,6 +11,9 @@ namespace Nx.UI.Core.Abstractions;
 /// </summary>
 public interface IStartupRegistrationService
 {
+    /// <summary>Whether the app starts with this system until the member chooses otherwise.</summary>
+    bool IsOnByDefault { get; }
+
     /// <summary>Returns <see langword="true"/> when system startup registration is currently active.</summary>
     Task<bool> IsRegisteredAsync(CancellationToken ct = default);
 

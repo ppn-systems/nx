@@ -30,10 +30,19 @@ public sealed partial class AppShellViewModel
         }
     }
 
+    /// <summary>The window was hidden instead of closed; the first time the member is told that the app keeps running.</summary>
+    public void NoteHiddenToTray()
+    {
+        if (_alerts is not null && this.Settings.TakeKeepsRunningHint())
+        {
+            _alerts.ShowKeepsRunning();
+        }
+    }
+
     private DesktopAlerts? CreateDesktopAlerts(IDesktopNotifier? notifier)
         => notifier is null
             ? null
-            : new DesktopAlerts(notifier, _loc, _time, _dispatcher, this.DescribeAlert, this.OpenAlert);
+            : new DesktopAlerts(notifier, _loc, _time, _dispatcher, this.DescribeAlert, this.OpenAlert, () => this.BringToFrontRequested?.Invoke());
 
     private AlertSubject? DescribeAlert(string scopeKey, Guid roomId)
         => _scopes.TryGet(scopeKey, out WorkspaceViewModel? workspace) && workspace is not null

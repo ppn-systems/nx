@@ -25,6 +25,7 @@ internal sealed class DesktopAlerts
     private readonly TimeProvider _time;
     private readonly Func<string, Guid, AlertSubject?> _describe;
     private IDesktopNotification? _sample;
+    private IDesktopNotification? _keepsRunning;
     private readonly Dictionary<(string ScopeKey, Guid RoomId, bool IsReminder), Alert> _alerts = [];
 
     /// <summary>Initializes a new <see cref="DesktopAlerts"/>.</summary>
@@ -34,13 +35,15 @@ internal sealed class DesktopAlerts
     /// <param name="dispatcher">Moves a click to the UI thread.</param>
     /// <param name="describe">What a room of a scope is, or <see langword="null"/> when the scope is not attached.</param>
     /// <param name="open">Invoked on the UI thread with what a clicked notification stands for.</param>
+    /// <param name="bringToFront">Invoked on the UI thread when the note that the app keeps running is clicked.</param>
     public DesktopAlerts(
         IDesktopNotifier notifier,
         LocalizationService localization,
         TimeProvider time,
         IUIDispatcher dispatcher,
         Func<string, Guid, AlertSubject?> describe,
-        Action<PushTarget> open)
+        Action<PushTarget> open,
+        Action bringToFront)
     {
         _notifier = notifier;
         _loc = localization;
@@ -48,6 +51,12 @@ internal sealed class DesktopAlerts
         _describe = describe;
         notifier.Activated += clicked => dispatcher.Post(() =>
         {
+            if (ReferenceEquals(_keepsRunning, clicked))
+            {
+                bringToFront();
+                return;
+            }
+
             foreach (Alert alert in _alerts.Values)
             {
                 if (ReferenceEquals(alert.Notification, clicked))
@@ -95,6 +104,13 @@ internal sealed class DesktopAlerts
         {
             Close(alert);
         }
+    }
+
+    /// <summary>Tells that the app is still running after its window was closed; a click brings it back.</summary>
+    public void ShowKeepsRunning()
+    {
+        _keepsRunning ??= _notifier.Create();
+        _keepsRunning.Show(_loc.Get("KeepsRunningTitle"), _loc.Get("KeepsRunningText"));
     }
 
     /// <summary>Raises a sample; a click on it opens nothing.</summary>
