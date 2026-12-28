@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -97,7 +98,7 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
     public bool HasImageBytes => this.ImageBytes is { Length: > 0 };
 
     /// <summary>Reads the picture from this device for a tile that has no <see cref="ImageBytes"/>.</summary>
-    public Func<Task<byte[]?>>? ReadBytes { get; internal set; }
+    public Func<CancellationToken, Task<byte[]?>>? ReadBytes { get; internal set; }
 
     /// <summary>True when the tile drew a picture it read itself; its bytes are not kept.</summary>
     [ObservableProperty]

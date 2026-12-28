@@ -304,7 +304,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     public partial bool IsCompactLayout { get; set; }
 
     /// <summary>Empties the decoded pictures the views keep; the shell view says how.</summary>
-    public Action? ForgetDecodedPictures
+    public Action<bool>? ForgetDecodedPictures
     {
         get => _pictures.ForgetDecoded;
         set => _pictures.ForgetDecoded = value;

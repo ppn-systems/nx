@@ -281,6 +281,45 @@ public sealed class PictureMemoryTests
     }
 
     [SingleThreadFact]
+    public async Task AWorkspaceClosedBehindTheLock_LeavesTheCacheRefusing()
+    {
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(), static _ => { }).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
+        List<bool> emptied = [];
+        shell.ForgetDecodedPictures = emptied.Add;
+        await shell.AttachSessionAsync(scene.Session).ConfigureAwait(true);
+        shell.IsWorkspaceLocked = true;
+
+        await shell.DisposeAsync().ConfigureAwait(true);
+
+        Assert.True(emptied.Count > 1);
+        Assert.All(emptied, Assert.True);
+    }
+
+    [SingleThreadFact]
+    public async Task TheViewersReads_DoNotTouchTheDiskOnTheUIThread()
+    {
+        List<ChatMessageItem> a = [];
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(0), s =>
+            a.AddRange([s.Stored(1, s_a), s.Stored(2, s_a)])).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        await PictureScene.UntilAsync(() => a.All(m => scene.Row(m) is { AttachmentImageBytes: null, AttachmentImageWidth: 40 })).ConfigureAwait(true);
+        List<int> threads = [];
+        _ = scene.Session.TryReadCachedObjectBytesAsync(a[0].Attachment!.ObjectId, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            threads.Add(Environment.CurrentManagedThreadId);
+            return Task.FromResult<byte[]?>([4, 2]);
+        });
+
+        scene.Workspace.MessageTimeline.OpenPhotoViewer(a[1].MessageId);
+        PhotoFilmstripItemViewModel neighbour = scene.Workspace.MessageTimeline.PhotoViewer.AllPhotos[0];
+        await PictureScene.UntilAsync(() => neighbour.HasImageBytes).ConfigureAwait(true);
+
+        Assert.DoesNotContain(Environment.CurrentManagedThreadId, threads);
+    }
+
+    [SingleThreadFact]
     public async Task OpenRooms_LoseAfterTheRoomsNobodyHasOpen()
     {
         PictureBudget pictures = new(2000);
@@ -333,17 +372,19 @@ public sealed class PictureMemoryTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         AppShellViewModel shell = ShowcaseShellFactory.Create(new SingleThreadUIDispatcher(), startInWorkspace: false);
         await using ConfiguredAsyncDisposable shellScope = shell.ConfigureAwait(true);
-        int emptied = 0;
-        shell.ForgetDecodedPictures = () => emptied++;
+        List<bool> emptied = [];
+        shell.ForgetDecodedPictures = emptied.Add;
         await shell.AttachSessionAsync(scene.Session).ConfigureAwait(true);
-        Assert.Equal(0, emptied);
+        Assert.Empty(emptied);
 
         shell.IsWorkspaceLocked = true;
-        Assert.Equal(1, emptied);
+        Assert.Equal([true], emptied);
         shell.IsWorkspaceLocked = false;
+        Assert.Equal([true, false], emptied);
 
         await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
-        await PictureScene.UntilAsync(() => emptied == 2).ConfigureAwait(true);
+        await PictureScene.UntilAsync(() => emptied.Count == 3).ConfigureAwait(true);
+        Assert.False(emptied[^1]);
     }
 
     [SingleThreadFact]

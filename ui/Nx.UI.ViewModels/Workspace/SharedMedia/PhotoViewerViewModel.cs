@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,8 +18,10 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 /// Presentation ViewModel for the dark Zalo-style Photo Viewer with zoom, rotation,
 /// date-grouped right filmstrip, quick-like, forward/share, copy, and download.
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "A SemaphoreSlim whose wait handle is never taken holds nothing to release.")]
 public sealed partial class PhotoViewerViewModel : ObservableObject
 {
+    private readonly SemaphoreSlim _reads = new(4);
     private readonly LocalizationService _loc;
     private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _downloadBytesAsync;
     private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _readHeldBytesAsync;
@@ -150,7 +154,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         {
             if (photo.ObjectId != Guid.Empty)
             {
-                photo.ReadBytes = () => _readHeldBytesAsync(photo);
+                photo.ReadBytes = ct => this.ReadHeldAsync(photo, ct);
             }
         }
 
@@ -213,7 +217,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         {
             if (i != foundIndex && !_photos[i].HasImageBytes && _photos[i].ObjectId != Guid.Empty)
             {
-                _ = LoadAsync(_photos[i], _readHeldBytesAsync);
+                _ = LoadAsync(_photos[i], p => this.ReadHeldAsync(p, CancellationToken.None));
             }
         }
     }
@@ -379,6 +383,20 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         }
 
         await _saveImageAsync(photo).ConfigureAwait(true);
+    }
+
+    // The tiles and the neighbours ask together: the device is read a few at a time.
+    private async Task<byte[]?> ReadHeldAsync(PhotoFilmstripItemViewModel photo, CancellationToken ct)
+    {
+        await _reads.WaitAsync(ct).ConfigureAwait(true);
+        try
+        {
+            return await _readHeldBytesAsync(photo).ConfigureAwait(true);
+        }
+        finally
+        {
+            _ = _reads.Release();
+        }
     }
 
     private static async Task LoadAsync(PhotoFilmstripItemViewModel photo, Func<PhotoFilmstripItemViewModel, Task<byte[]?>> load)

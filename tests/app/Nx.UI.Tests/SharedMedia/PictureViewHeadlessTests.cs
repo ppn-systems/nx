@@ -320,11 +320,179 @@ public sealed class PictureViewHeadlessTests
                 _ = new AppShellView { DataContext = shell };
                 ThumbnailKey key = new(Guid.CreateVersion7(), 10);
                 using WriteableBitmap bitmap = new(new PixelSize(10, 10), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
-                ThumbnailCache.Shared.Add(key, bitmap);
+                ThumbnailCache.Shared.Add(key, bitmap, ThumbnailCache.Shared.Generation);
 
-                shell.ForgetDecodedPictures!.Invoke();
+                shell.ForgetDecodedPictures!.Invoke(false);
 
                 Assert.False(ThumbnailCache.Shared.TryGet(key, out _));
+            }
+        });
+
+    [Fact]
+    public Task DecodesRunningWhenTheCacheIsEmptied_ShowTheirPicture_AndStoreNothing()
+        => OnUiAsync(async () =>
+        {
+            using ManualResetEventSlim gate = new();
+            using SemaphoreSlim entered = new(0);
+            Bitmap Held(Stream stream, int? width)
+            {
+                _ = entered.Release();
+                _ = gate.Wait(TimeSpan.FromSeconds(30));
+                return width is { } w ? Bitmap.DecodeToWidth(stream, w) : new Bitmap(stream);
+            }
+
+            ThumbnailImage row = new() { Codec = Held, ObjectId = Guid.CreateVersion7(), DecodeWidth = 50, Width = 50, Height = 50 };
+            ThumbnailImage tile = new() { Codec = Held, ObjectId = Guid.CreateVersion7(), DecodeWidth = 50, Width = 50, Height = 50, IsNear = true };
+            AvatarBadgeControl avatar = new() { Codec = Held, AvatarSize = 40 };
+            Window window = Show(new StackPanel { Children = { row, tile, avatar } });
+            try
+            {
+                ThumbnailCache.Shared.Clear();
+                row.Bytes = Png(60, 60);
+                tile.ReadBytes = _ => Task.FromResult<byte[]?>(Png(60, 60));
+                avatar.ImageBytes = Png(60, 60);
+                await WaitAsync(() => entered.CurrentCount == 3).ConfigureAwait(true);
+
+                ThumbnailCache.Shared.Clear();
+                gate.Set();
+                await WaitAsync(() => row.Source is not null && tile.Source is not null && avatar.HasAvatarImage).ConfigureAwait(true);
+
+                Assert.Equal(0, ThumbnailCache.Shared.Count);
+            }
+            finally
+            {
+                gate.Set();
+                window.Close();
+            }
+        });
+
+    [Fact]
+    public Task ALockedCache_StoresNothing_UntilItIsEmptiedAgain()
+        => OnUiAsync(() =>
+        {
+            ThumbnailCache cache = new();
+            ThumbnailKey key = new(Guid.CreateVersion7(), 10);
+            using WriteableBitmap bitmap = new(new PixelSize(10, 10), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+            cache.Clear(refuseUntilNextClear: true);
+            cache.Add(key, bitmap, cache.Generation);
+            Assert.Equal(0, cache.Count);
+
+            cache.Clear();
+            cache.Add(key, bitmap, cache.Generation);
+            Assert.Equal(1, cache.Count);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task ATileNoLongerNearWhenItsReadAnswers_DecodesNothing()
+        => OnUiAsync(async () =>
+        {
+            TaskCompletionSource<byte[]?> read = new();
+            int decodes = 0;
+            ThumbnailImage tile = new()
+            {
+                DecodeWidth = 50,
+                Width = 50,
+                Height = 50,
+                IsNear = true,
+                Codec = (stream, width) =>
+                {
+                    _ = Interlocked.Increment(ref decodes);
+                    return new Bitmap(stream);
+                },
+            };
+            Window window = Show(tile);
+            try
+            {
+                tile.ReadBytes = _ => read.Task;
+                tile.IsNear = false;
+                read.SetResult(Png(60, 60));
+                for (int i = 0; i < 20; i++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(5).ConfigureAwait(true);
+                }
+
+                Assert.Equal(0, decodes);
+                Assert.Null(tile.Source);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+    [Fact]
+    public Task TheViewersReads_RunFourAtATime_TilesAndNeighboursTogether()
+        => OnUiAsync(async () =>
+        {
+            TaskCompletionSource<byte[]?> read = new();
+            int reads = 0;
+            PhotoViewerViewModel viewer = new(
+                new LocalizationService(),
+                _ => Task.FromResult<byte[]?>(null),
+                _ =>
+                {
+                    reads++;
+                    return read.Task;
+                },
+                _ => Task.FromResult<(int Count, bool LikedByMe)?>(null),
+                _ => { },
+                _ => Task.CompletedTask,
+                _ => Task.CompletedTask);
+            List<PhotoFilmstripItemViewModel> photos = [.. Enumerable.Range(0, 8).Select(_ => Photo(viewer, null))];
+            viewer.Open("phòng", photos, photos[7].MessageId);
+            Assert.Equal(1, reads);
+
+            List<Task<byte[]?>> tiles = [.. photos.Take(5).Select(p => p.ReadBytes!(CancellationToken.None))];
+            Assert.Equal(4, reads);
+            viewer.SelectPhotoById(photos[6].MessageId);
+            Assert.Equal(4, reads);
+
+            read.SetResult(null);
+            await WaitAsync(() => tiles.All(static t => t.IsCompleted)).ConfigureAwait(true);
+            Assert.True(reads > 4);
+        });
+
+    [Fact]
+    public Task TheFilmstrip_ReadsOnlyTheTilesOnScreenAndAFewBeside_AlsoAfterAScroll()
+        => OnUiAsync(async () =>
+        {
+            byte[] picture = Png(100, 100);
+            List<Guid> read = [];
+            PhotoViewerViewModel viewer = new(
+                new LocalizationService(),
+                _ => Task.FromResult<byte[]?>(null),
+                photo =>
+                {
+                    read.Add(photo.MessageId);
+                    return Task.FromResult<byte[]?>([.. picture]);
+                },
+                _ => Task.FromResult<(int Count, bool LikedByMe)?>(null),
+                _ => { },
+                _ => Task.CompletedTask,
+                _ => Task.CompletedTask);
+            PhotoViewerView view = new() { DataContext = viewer };
+            Window window = Show(view);
+            try
+            {
+                List<PhotoFilmstripItemViewModel> photos = [.. Enumerable.Range(0, 200).Select(_ => Photo(viewer, null))];
+                viewer.Open("phòng", photos, photos[0].MessageId);
+                await WaitAsync(() => photos[0].HasThumbnail).ConfigureAwait(true);
+                ScrollViewer strip = view.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "FilmstripScroller");
+                Assert.True(read.Count < 100, $"{read.Count} reads");
+                Assert.False(photos[^1].HasThumbnail);
+
+                strip.Offset = new Vector(0, strip.Extent.Height);
+                await WaitAsync(() => photos[^1].HasThumbnail && !photos[0].HasThumbnail).ConfigureAwait(true);
+
+                ThumbnailImage first = view.GetVisualDescendants().OfType<ThumbnailImage>().Single(t => ReferenceEquals(t.DataContext, photos[0]));
+                Assert.Null(first.Source);
+                Assert.True(read.Distinct().Count() < 150, $"{read.Distinct().Count()} tiles read");
+            }
+            finally
+            {
+                window.Close();
             }
         });
 

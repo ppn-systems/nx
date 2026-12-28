@@ -312,6 +312,7 @@ public sealed partial class AvatarBadgeControl : UserControl
     {
         // Taken here, on the UI thread: read on the pool thread it can make a dispatcher that thread then owns.
         Dispatcher ui = Dispatcher.UIThread;
+        int generation = ThumbnailCache.Shared.Generation;
         try
         {
             Func<Stream, int?, Bitmap>? codec = this.Codec;
@@ -319,7 +320,7 @@ public sealed partial class AvatarBadgeControl : UserControl
             // Kept also when this control has moved on: the next to show the picture has it at once.
             if (decoded is not null)
             {
-                ThumbnailCache.Shared.Add(key, decoded);
+                ThumbnailCache.Shared.Add(key, decoded, generation);
             }
 
             if (token.IsCancellationRequested)

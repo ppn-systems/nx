@@ -389,10 +389,10 @@ public sealed class ThumbnailDecodingTests
                 ThumbnailKey a = new(Guid.NewGuid(), 64);
                 ThumbnailKey b = new(Guid.NewGuid(), 64);
                 ThumbnailKey c = new(Guid.NewGuid(), 64);
-                cache.Add(a, Blank(64));
-                cache.Add(b, Blank(64));
+                cache.Add(a, Blank(64), cache.Generation);
+                cache.Add(b, Blank(64), cache.Generation);
                 Assert.True(cache.TryGet(a, out _));
-                cache.Add(c, Blank(64));
+                cache.Add(c, Blank(64), cache.Generation);
 
                 Assert.Equal(2, cache.Count);
                 Assert.False(cache.TryGet(b, out _));
@@ -410,7 +410,7 @@ public sealed class ThumbnailDecodingTests
             static () =>
             {
                 ThumbnailCache cache = new(64L * 64 * 4);
-                cache.Add(new ThumbnailKey(Guid.NewGuid(), 128), Blank(128));
+                cache.Add(new ThumbnailKey(Guid.NewGuid(), 128), Blank(128), cache.Generation);
                 Assert.Equal(0, cache.Count);
                 return true;
             },
@@ -425,8 +425,8 @@ public sealed class ThumbnailDecodingTests
             {
                 ThumbnailCache cache = new();
                 Guid id = Guid.NewGuid();
-                cache.Add(new ThumbnailKey(id, 64), Blank(64));
-                cache.Add(new ThumbnailKey(id, 128), Blank(128));
+                cache.Add(new ThumbnailKey(id, 64), Blank(64), cache.Generation);
+                cache.Add(new ThumbnailKey(id, 128), Blank(128), cache.Generation);
                 Assert.Equal(2, cache.Count);
                 Assert.True(cache.TryGet(new ThumbnailKey(id, 64), out Bitmap? small));
                 Assert.True(cache.TryGet(new ThumbnailKey(id, 128), out Bitmap? large));

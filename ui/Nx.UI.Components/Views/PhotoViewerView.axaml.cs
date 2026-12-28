@@ -12,6 +12,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
+using Nx.UI.Components.Controls;
 using Nx.UI.Components.Media;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 
@@ -23,6 +25,9 @@ namespace Nx.UI.Components.Views;
 /// </summary>
 public sealed partial class PhotoViewerView : UserControl
 {
+    // Two rows of tiles beyond what is on screen are made ready.
+    private const double TileMargin = 170.0;
+
     private readonly RotateTransform _rotateTransform = new(0.0);
     // The decoded pictures of the one shown and its neighbours, and nothing else.
     private readonly Dictionary<byte[], Bitmap?> _decoded = [];
@@ -47,6 +52,22 @@ public sealed partial class PhotoViewerView : UserControl
         this.AttachedToVisualTree += this.OnAttachedToVisualTree;
         StageViewportHost.SizeChanged += this.OnStageViewportSizeChanged;
         this.KeyDown += this.OnViewerKeyDown;
+        // After every layout pass: the strip was scrolled, filled, resized or shown.
+        FilmstripScroller.LayoutUpdated += this.OnFilmstripLayoutUpdated;
+    }
+
+    // Says of each tile whether it is on screen or close to it, so that only those are read from the device.
+    private void OnFilmstripLayoutUpdated(object? sender, EventArgs e)
+    {
+        double height = FilmstripScroller.Bounds.Height;
+        foreach (ThumbnailImage tile in FilmstripScroller.GetVisualDescendants().OfType<ThumbnailImage>())
+        {
+            // The frame of the tile: the picture itself has no size while it is empty.
+            if (tile.GetVisualParent() is { } frame && frame.TranslatePoint(default, FilmstripScroller) is { } at)
+            {
+                tile.IsNear = height > 0 && at.Y + frame.Bounds.Height >= -TileMargin && at.Y <= height + TileMargin;
+            }
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)

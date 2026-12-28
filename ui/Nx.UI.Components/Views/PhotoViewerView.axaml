@@ -226,7 +226,8 @@
                     Background="#13161B"
                     BorderBrush="#252A32"
                     BorderThickness="1,0,0,0">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ScrollViewer x:Name="FilmstripScroller"
+                              VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding DateGroups}" Margin="8,10">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="media:PhotoDateGroupViewModel">

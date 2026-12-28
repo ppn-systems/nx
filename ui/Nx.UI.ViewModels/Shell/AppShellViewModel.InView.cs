@@ -45,8 +45,9 @@ public sealed partial class AppShellViewModel
         if (value)
         {
             _alerts?.Clear();
-            _pictures.ForgetDecoded?.Invoke();
         }
+
+        _pictures.SetLocked(value);
 
         this.TellWhoIsInView();
         this.GoOnRestoring();
