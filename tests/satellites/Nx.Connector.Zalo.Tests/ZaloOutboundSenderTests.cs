@@ -281,7 +281,7 @@ public sealed class ZaloOutboundSenderTests
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_organization, _account, ChannelAccountState.NeedsRelogin));
         OutboundJobRecord jobA = this.QueueJob(attempts: 1, attachment: null);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, accountB, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
         await _sender.ProcessAccountAsync(_organization, accountB, default).ConfigureAwait(true);
@@ -297,7 +297,7 @@ public sealed class ZaloOutboundSenderTests
         Guid accountB = this.AddAccountB(ChannelAccountState.Active, withSession: true);
         _ = _sessions.GetSession(_account).Returns((ZaloSession?)null);
         OutboundJobRecord jobA = this.QueueJob(attempts: 1, attachment: null);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, accountB, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -313,7 +313,7 @@ public sealed class ZaloOutboundSenderTests
         ZaloSession sessionA = TestData.Session(TestData.Material("uid-1"));
         _ = _sessions.GetSession(_account).Returns(sessionA);
         _ = this.QueueJob(attempts: 1, attachment: null);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, accountB, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -326,7 +326,7 @@ public sealed class ZaloOutboundSenderTests
     {
         OutboundJobRecord first = this.QueueJob(attempts: 1, attachment: null);
         OutboundJobRecord second = first with { Id = Guid.CreateVersion7() };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
         _sessions.ClearReceivedCalls();
 
         await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
@@ -345,7 +345,7 @@ public sealed class ZaloOutboundSenderTests
     [Fact]
     public async Task FailPending_WithNoClaimedJobs_MakesNoFailCall()
     {
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _sender.FailPendingAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -372,7 +372,7 @@ public sealed class ZaloOutboundSenderTests
         OutboundJobRecord first = this.QueueJob(attempts: 1, attachment: null, body: "một");
         OutboundJobRecord later = this.QueueJob(attempts: 1, attachment: null, body: "hai") with { ConversationId = first.ConversationId };
         OutboundJobRecord other = this.QueueJob(attempts: 1, attachment: null, body: "ba");
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, later, other]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, later, other]);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), "một", Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException("boom", 5));
 
@@ -396,7 +396,7 @@ public sealed class ZaloOutboundSenderTests
             State = OutboundJobState.Sending,
             Attempts = attempts,
         };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", body, attachment));

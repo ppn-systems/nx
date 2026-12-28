@@ -40,7 +40,7 @@ public sealed class MessengerConnectorSupervisorTests
     public MessengerConnectorSupervisorTests()
     {
         FakeTimeProvider time = new();
-        MessengerOutboundSender sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance);
+        MessengerOutboundSender sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
         _supervisor = new MessengerConnectorSupervisor(
             _registry,
             _accounts,
@@ -50,7 +50,38 @@ public sealed class MessengerConnectorSupervisorTests
             TimeSpan.FromSeconds(30),
             time,
             NullLogger.Instance);
-        _ = _jobs.ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(s_none);
+        _ = _jobs.ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(s_none);
+    }
+
+    [Fact]
+    public async Task Run_NeverRunsTwoSweepsAtOnce()
+    {
+        Func<CancellationToken, Task>? catchUp = null;
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                catchUp = call.Arg<Func<CancellationToken, Task>>();
+                return Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
+            });
+        TaskCompletionSource<IReadOnlyList<(OrganizationId, Guid)>> registered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>()).Returns(registered.Task);
+        FakeTimeProvider time = new();
+        MessengerOutboundSender sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
+        MessengerConnectorSupervisor supervisor = new(_registry, _accounts, listener, sender, _mediaSignal, TimeSpan.FromSeconds(30), time, NullLogger.Instance);
+        using CancellationTokenSource cts = new();
+
+        Task run = supervisor.RunAsync(cts.Token);
+        Task first = catchUp!(cts.Token);
+        Task second = catchUp(cts.Token);
+
+        _ = _registry.Received(1).ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>());
+
+        registered.SetResult([]);
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        _ = _registry.Received(2).ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>());
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -64,9 +95,9 @@ public sealed class MessengerConnectorSupervisorTests
         await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
         _ = _registry.Received(1).ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, active, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_organization, relogin, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_organization, degraded, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, active, Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(_organization, relogin, Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(_organization, degraded, Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -123,7 +154,7 @@ public sealed class MessengerConnectorSupervisorTests
     {
         Guid relogin = this.Register(ChannelAccountState.NeedsRelogin);
         OutboundJobRecord job = TestData.Job(_organization, relogin);
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, relogin, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, relogin, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
@@ -134,9 +165,13 @@ public sealed class MessengerConnectorSupervisorTests
             Arg.Any<CancellationToken>());
 
         // Stale claims of the account are failed with the same reason, and nothing is requeued.
-        _ = _jobs.Received(1).FailStaleOutboundJobsAsync(
-            _organization, relogin, OutboundDeliveryPolicy.ClaimLease, OutboundDeliveryPolicy.SendLease, "account_not_active", Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(
+            _organization,
+            relogin,
+            Arg.Is<OutboundTakeBack>(static t => t.ClaimLease == OutboundDeliveryPolicy.ClaimLease && t.SendLease == OutboundDeliveryPolicy.SendLease && t.InactiveReason == "account_not_active"),
+            Arg.Is<int>(static n => n > 0),
+            Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -151,7 +186,7 @@ public sealed class MessengerConnectorSupervisorTests
         await _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_organization.Value}:{Guid.CreateVersion7()}:{stranger}", default).ConfigureAwait(true);
         await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -168,7 +203,7 @@ public sealed class MessengerConnectorSupervisorTests
         await _supervisor.OnNotificationAsync("nx_omni_outbound", payload, default).ConfigureAwait(true);
         await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+        _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -178,7 +213,7 @@ public sealed class MessengerConnectorSupervisorTests
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int claims = 0;
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, active, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, active, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             if (Interlocked.Increment(ref claims) == 1)
             {
@@ -212,7 +247,7 @@ public sealed class MessengerConnectorSupervisorTests
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, healthy, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, healthy, Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -245,7 +280,7 @@ public sealed class MessengerConnectorSupervisorTests
         await _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_organization.Value}:{Guid.CreateVersion7()}:{active}", default).ConfigureAwait(true);
         await _supervisor.Dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, active, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, active, Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -281,7 +316,7 @@ public sealed class MessengerConnectorSupervisorTests
 
         _ = _accounts.Received(1).MarkChannelAccountsServedAsync(other, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == theirs), Arg.Any<CancellationToken>());
         _mediaSignal.Received(1).Signal(_organization, mine, Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, mine, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_organization, mine, Arg.Is<OutboundTakeBack>(static t => t.InactiveReason == null), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     private List<(OrganizationId Organization, Guid[] Ids)> RecordStamps()

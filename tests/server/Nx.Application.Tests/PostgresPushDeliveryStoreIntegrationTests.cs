@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Nx.Abstractions.Persistence.Push;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
@@ -28,6 +29,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresPushDeliveryStore? _store;
+    private string _runtimeConnectionString = string.Empty;
 
     public async Task InitializeAsync()
     {
@@ -53,7 +55,8 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
             Username = "nx_runtime",
             Password = "nx_runtime_test",
         };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
+        _runtimeConnectionString = runtimeBuilder.ConnectionString;
+        _runtimeDataSource = PostgresDataSourceFactory.Create(_runtimeConnectionString);
         _store = new PostgresPushDeliveryStore(_runtimeDataSource);
     }
 
@@ -73,6 +76,60 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AbandonedClaim_IsReleasedAndClaimedInTheSamePass_ByOneWorkerOnly()
+    {
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("samepass").ConfigureAwait(true);
+        Guid row = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+        _ = await _store!.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true);
+        TimeSpan lease = TimeSpan.FromMinutes(5);
+        TimeSpan never = TimeSpan.FromDays(1);
+
+        for (int round = 0; round < 3; round++)
+        {
+            await this.ExecAsync($"UPDATE notification_outbox SET claimed_at = now() - interval '1 hour' WHERE id = '{row}';").ConfigureAwait(true);
+
+            PushClaim[] claims = await Task.WhenAll(
+                _store!.ClaimPushJobsAsync(organization, lease, never, 10),
+                _store!.ClaimPushJobsAsync(organization, lease, never, 10)).ConfigureAwait(true);
+
+            Assert.Equal(row, Assert.Single(claims.SelectMany(static claim => claim.Jobs)).Entry.Id);
+            Assert.Equal(1, claims.Sum(static claim => claim.Recovery.Released));
+        }
+    }
+
+    /// <summary>
+    /// An idle pass is one round trip for the pinned batch and one for the commit; a pass that claims adds one for the devices.
+    /// </summary>
+    [Fact]
+    public async Task Claim_TakesTwoRoundTripsWhenIdle_AndThreeWithAJob()
+    {
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("roundtrips").ConfigureAwait(true);
+        NpgsqlConnectionStringBuilder relayed = new(_runtimeConnectionString);
+        PgTurnCountingRelay relay = new(relayed.Host!, relayed.Port);
+        await using (relay.ConfigureAwait(true))
+        {
+            relay.Start();
+            relayed.Host = "127.0.0.1";
+            relayed.Port = relay.Port;
+            relayed.SslMode = SslMode.Disable;
+            relayed.MaxPoolSize = 1;
+            relayed.MinPoolSize = 1;
+            using NpgsqlDataSource data = PostgresDataSourceFactory.Create(relayed.ConnectionString);
+            PostgresPushDeliveryStore store = new(data);
+            _ = await store.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true);
+
+            relay.Reset();
+            Assert.Empty(await store.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
+            Assert.Equal(2, relay.Turns);
+
+            _ = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+            relay.Reset();
+            _ = Assert.Single(await store.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
+            Assert.Equal(3, relay.Turns);
+        }
+    }
+
+    [Fact]
     public async Task ClaimPushJobs_TwoConcurrentClaimers_AreDisjoint()
     {
         (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("claim").ConfigureAwait(true);
@@ -83,7 +140,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         }
 
         Task<IReadOnlyList<PushJob>> a = _store!.ClaimPushJobsAsync(organization, 12);
-        Task<IReadOnlyList<PushJob>> b = _store.ClaimPushJobsAsync(organization, 12);
+        Task<IReadOnlyList<PushJob>> b = _store!.ClaimPushJobsAsync(organization, 12);
         IReadOnlyList<PushJob>[] claimed = await Task.WhenAll(a, b).ConfigureAwait(true);
 
         HashSet<Guid> first = [.. claimed[0].Select(static j => j.Entry.Id)];
@@ -119,10 +176,10 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1, await this.StateAsync(organization, ofDeleted).ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(organization, ofLeft).ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(other, elsewhere).ConfigureAwait(true));
-        Assert.Equal(elsewhere, Assert.Single(await _store.ClaimPushJobsAsync(other, 100).ConfigureAwait(true)).Entry.Id);
+        Assert.Equal(elsewhere, Assert.Single(await _store!.ClaimPushJobsAsync(other, 100).ConfigureAwait(true)).Entry.Id);
 
         // What is left out ends by the sweep that ends every row nobody claims.
-        Assert.Equal(2, (await _store.RecoverPushJobsAsync(organization, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30)).ConfigureAwait(true)).Expired);
+        Assert.Equal(2, (await _store!.RecoverPushJobsAsync(organization, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30)).ConfigureAwait(true)).Expired);
         Assert.Equal(
             2,
             await this.ScalarAsync<long>($"SELECT count(*) FROM notification_outbox WHERE id IN ('{ofDeleted}', '{ofLeft}') AND state = 4 AND last_error = 'expired';").ConfigureAwait(true));
@@ -332,7 +389,7 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.All(claimed, static j => Assert.Empty(j.Devices));
 
         DateTimeOffset later = DateTimeOffset.UtcNow.AddHours(1);
-        await _store.RecordPushOutcomesAsync(
+        await _store!.RecordPushOutcomesAsync(
             organization,
             [
                 new PushJobOutcome { OutboxId = a, State = PushDeliveryState.Pending, FailureCode = "retry", DueAt = later },

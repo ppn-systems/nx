@@ -42,6 +42,7 @@ internal sealed class MessengerMessageSender : IMessageSender
     private readonly ILogger _logger;
     private readonly IMediaObjectStore? _media;
     private readonly IMediaBlobStore? _blobs;
+    private readonly SemaphoreSlim _mediaGate;
 
     public MessengerMessageSender(
         IOutboundJobStore jobs,
@@ -52,6 +53,7 @@ internal sealed class MessengerMessageSender : IMessageSender
         OutboundJobLedger ledger,
         TimeProvider time,
         ILogger logger,
+        SemaphoreSlim mediaGate,
         IMediaObjectStore? media = null,
         IMediaBlobStore? blobs = null)
     {
@@ -63,6 +65,8 @@ internal sealed class MessengerMessageSender : IMessageSender
         ArgumentNullException.ThrowIfNull(ledger);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(mediaGate);
+        _mediaGate = mediaGate;
         _jobs = jobs;
         _accounts = accounts;
         _graph = graph;
@@ -145,19 +149,41 @@ internal sealed class MessengerMessageSender : IMessageSender
                 return;
             }
 
-            // Everything that can fail on the attachment happens before the token is read and before the send fence.
             OutboundDispatch verified = dispatch!;
-            PreparedAttachment? file = null;
-            if (OutboundDeliveryPolicy.SendsAttachment(verified.Part, verified.AttachmentObjectId))
+            string pageId = account.ExternalAccountUid;
+            if (!OutboundDeliveryPolicy.SendsAttachment(verified.Part, verified.AttachmentObjectId))
             {
-                file = await owner.PrepareAttachmentAsync(organizationId, job, ct).ConfigureAwait(false);
-                if (file is null)
-                {
-                    return;
-                }
+                await this.SendAsync(account, pageId, job, attempt, verified, null, ct).ConfigureAwait(false);
+                return;
             }
 
-            string pageId = account.ExternalAccountUid;
+            // A file stays in memory from the read until Graph has it, so it takes a turn at the gate the inbound downloads use.
+            await owner._mediaGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                // Everything that can fail on the attachment happens before the token is read and before the send fence.
+                PreparedAttachment? file = await owner.PrepareAttachmentAsync(organizationId, job, ct).ConfigureAwait(false);
+                if (file is not null)
+                {
+                    await this.SendAsync(account, pageId, job, attempt, verified, file, ct).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _ = owner._mediaGate.Release();
+            }
+        }
+
+        private async Task SendAsync(
+            ChannelAccountRecord account,
+            string pageId,
+            OutboundJobRecord job,
+            OutboundAttempt attempt,
+            OutboundDispatch verified,
+            PreparedAttachment? file,
+            CancellationToken ct)
+        {
+            OutboundJobLedger ledger = owner._ledger;
             _token ??= await owner._tokens.ResolveAsync(organizationId, account.Id, ct).ConfigureAwait(false);
             string? token = _token.Value.Token;
             if (token is null)
@@ -333,7 +359,7 @@ internal sealed class MessengerMessageSender : IMessageSender
         {
             bytes = await _blobs.GetAsync(attachment.ObjectKey, rule.MaxBytes, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is MediaStorageException or IOException)
+        catch (MediaStorageException)
         {
             await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.MediaUnavailable, true, ct).ConfigureAwait(false);
             return null;

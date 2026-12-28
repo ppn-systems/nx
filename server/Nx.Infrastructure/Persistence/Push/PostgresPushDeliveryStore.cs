@@ -53,40 +53,59 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+    public async Task<PushClaim> ClaimPushJobsAsync(
+        OrganizationId organizationId,
+        TimeSpan staleClaimAge,
+        TimeSpan maxJobAge,
+        int limit,
+        CancellationToken ct = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxJobAge.TotalSeconds);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             List<NotificationOutboxEntry> entries = [];
-            using (NpgsqlCommand claim = new(PushSql.ClaimPushJobs, session.Connection, session.Transaction))
+            NpgsqlBatchCommand release = session.CreateFirstCommand(PushSql.ReleaseStaleClaims);
+            Add(release, organizationId.Value);
+            Add(release, (_timeProvider.GetUtcNow() - staleClaimAge).ToUniversalTime());
+            Add(release, PushDeliveryPolicy.MaxAttempts);
+
+            NpgsqlBatchCommand expire = session.AddToFirstBatch(PushSql.ExpireStalePushJobs);
+            Add(expire, organizationId.Value);
+            Add(expire, maxJobAge.TotalSeconds);
+
+            if (limit > 0)
             {
+                NpgsqlBatchCommand claim = session.AddToFirstBatch(PushSql.ClaimPushJobs);
                 Add(claim, organizationId.Value);
                 Add(claim, _timeProvider.GetUtcNow());
                 Add(claim, limit);
+            }
 
-                NpgsqlDataReader reader = await claim.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
+            // The first two statements return no rows, so the reader starts on the claim's result set.
+            NpgsqlDataReader claimed = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (claimed.ConfigureAwait(false))
+            {
+                while (await claimed.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    entries.Add(new NotificationOutboxEntry
                     {
-                        entries.Add(new NotificationOutboxEntry
-                        {
-                            OrganizationId = new OrganizationId(reader.GetGuid(0)),
-                            Id = reader.GetGuid(1),
-                            MemberId = new MemberId(reader.GetGuid(2)),
-                            // A row about an announcement or a customer conversation has no room and no message.
-                            RoomId = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false) ? RoomId.Empty : new RoomId(reader.GetGuid(3)),
-                            RoomSeq = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false) ? 0 : reader.GetInt64(4),
-                            Reason = (NotificationReason)reader.GetInt16(5),
-                            Attempts = reader.GetInt16(6),
-                            ConversationId = await reader.IsDBNullAsync(7, ct).ConfigureAwait(false) ? Guid.Empty : reader.GetGuid(7),
-                        });
-                    }
+                        OrganizationId = new OrganizationId(claimed.GetGuid(0)),
+                        Id = claimed.GetGuid(1),
+                        MemberId = new MemberId(claimed.GetGuid(2)),
+                        // A row about an announcement or a customer conversation has no room and no message.
+                        RoomId = await claimed.IsDBNullAsync(3, ct).ConfigureAwait(false) ? RoomId.Empty : new RoomId(claimed.GetGuid(3)),
+                        RoomSeq = await claimed.IsDBNullAsync(4, ct).ConfigureAwait(false) ? 0 : claimed.GetInt64(4),
+                        Reason = (NotificationReason)claimed.GetInt16(5),
+                        Attempts = claimed.GetInt16(6),
+                        ConversationId = await claimed.IsDBNullAsync(7, ct).ConfigureAwait(false) ? Guid.Empty : claimed.GetGuid(7),
+                    });
                 }
             }
+
+            PushRecoveryResult recovery = new((int)release.Rows, (int)expire.Rows);
 
             Dictionary<Guid, List<PushDeviceRecord>> devicesByMember = [];
             if (entries.Count > 0)
@@ -131,7 +150,7 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
                 jobs.Add(new PushJob { Entry = entry, Devices = targets });
             }
 
-            return jobs;
+            return new PushClaim(recovery, jobs);
         }
     }
 
@@ -338,32 +357,6 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
         }
 
         return false;
-    }
-
-    /// <inheritdoc />
-    public async Task<PushRecoveryResult> RecoverPushJobsAsync(OrganizationId organizationId, TimeSpan staleClaimAge, TimeSpan maxJobAge, CancellationToken ct = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxJobAge.TotalSeconds);
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(PushSql.ReleaseStaleClaims);
-            Add(first, organizationId.Value);
-            Add(first, (_timeProvider.GetUtcNow() - staleClaimAge).ToUniversalTime());
-            Add(first, PushDeliveryPolicy.MaxAttempts);
-            int released = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
-
-            int expired;
-            using (NpgsqlCommand expire = new(PushSql.ExpireStalePushJobs, session.Connection, session.Transaction))
-            {
-                Add(expire, organizationId.Value);
-                Add(expire, maxJobAge.TotalSeconds);
-                expired = await expire.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return new PushRecoveryResult(released, expired);
-        }
     }
 
     private async Task<int> ExecuteCountAsync(OrganizationId organizationId, string sql, CancellationToken ct, params object[] args)

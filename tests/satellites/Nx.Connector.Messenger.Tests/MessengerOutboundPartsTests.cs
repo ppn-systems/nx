@@ -47,7 +47,7 @@ public sealed class MessengerOutboundPartsTests : IDisposable
     {
         _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", _log);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, TestData.Options(), _time, _log, _protector, _media, _blobs);
+        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, TestData.Options(), _time, _log, TestData.MediaGate, _protector, _media, _blobs);
         TestData.SeedToken(_accounts, _protector, _organizationId, _account);
         _ = _accounts.GetChannelAccountAsync(_organizationId, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organizationId, _account));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
@@ -140,7 +140,7 @@ public sealed class MessengerOutboundPartsTests : IDisposable
         OutboundJobRecord job = TestData.Job(_organizationId, _account, 1);
         Guid attachmentId = Guid.CreateVersion7();
         OutboundDispatch dispatch = new(job.Id, job.ChannelAccountId, job.ConversationId, job.MessageId, TestData.Psid, body, attachmentId, null, part);
-        _ = _jobs.ClaimOutboundJobsAsync(_organizationId, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organizationId, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organizationId, job.Id, Arg.Any<CancellationToken>()).Returns(dispatch);
         _ = _media.GetOutboundAttachmentAsync(_organizationId, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment(StoredKey, "gia.png", declaredContentType, 1024));

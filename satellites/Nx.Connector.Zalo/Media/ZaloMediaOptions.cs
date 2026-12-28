@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Connector.Zalo.Configuration;
 using Nx.Satellites.Media;
 using Nx.Satellites.Runtime;
 
@@ -43,7 +42,7 @@ internal sealed class ZaloMediaOptions
     public static ZaloMediaOptions? Load(Func<string, string?> lookup)
     {
         ArgumentNullException.ThrowIfNull(lookup);
-        EnvironmentReader reader = new(lookup, static message => new ZaloConfigurationException(message));
+        EnvironmentReader reader = new(lookup, static message => new ConnectorConfigurationException(message));
         if (lookup(BucketVariable) is not { Length: > 0 })
         {
             return null;
@@ -53,12 +52,12 @@ internal sealed class ZaloMediaOptions
         int maxBytes = reader.ReadInt("NX_ZALO_MEDIA_MAX_BYTES", (int)DefaultMaxBytes, 1);
         if (maxBytes > VideoMaxBytes)
         {
-            throw new ZaloConfigurationException("NX_ZALO_MEDIA_MAX_BYTES must be at most 52428800.");
+            throw new ConnectorConfigurationException("NX_ZALO_MEDIA_MAX_BYTES must be at most 52428800.");
         }
 
         return new ZaloMediaOptions
         {
-            S3 = S3BlobStoreSettings.Load(lookup, static message => new ZaloConfigurationException(message))!,
+            S3 = S3BlobStoreSettings.Load(lookup, static message => new ConnectorConfigurationException(message))!,
             MaxBytes = maxBytes,
             HostSuffixes = suffixes,
         };

@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Net.Http;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,9 @@ internal static class TestData
     public const string Token = "SECRET-TOKEN-VALUE";
     public const string PageId = "123";
     public const string Psid = "7104829365018274";
+
+    /// <summary>A media gate wide enough that no test waits at it.</summary>
+    public static SemaphoreSlim MediaGate { get; } = new(64);
 
     public static MessengerConnectorOptions Options(Dictionary<string, string>? extra = null)
     {

@@ -9,7 +9,10 @@ using Nx.Abstractions.Persistence;
 
 namespace Nx.Satellites.Runtime.Hosting;
 
-/// <summary>The supervisor shell shared by connectors: LISTEN + periodic fallback sweep + bounded shutdown.</summary>
+/// <summary>
+/// The supervisor shell shared by connectors: LISTEN + periodic fallback sweep + bounded shutdown. Never two sweeps at
+/// once: the catch-up of a (re)connect and the periodic one take turns.
+/// </summary>
 public sealed class ConnectorRunLoop
 {
     private readonly IPostgresNotificationListener _listener;
@@ -59,8 +62,22 @@ public sealed class ConnectorRunLoop
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to <see cref="ShutdownTiming.RunBudget"/> for running work.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        Task listen = _listener.RunAsync(_channels, _onNotification, _sweep, ct);
-        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, _sweep, _onSweepFailure, ct);
+        using SemaphoreSlim sweepGate = new(1, 1);
+        async Task SweepAloneAsync(CancellationToken sweepToken)
+        {
+            await sweepGate.WaitAsync(sweepToken).ConfigureAwait(false);
+            try
+            {
+                await _sweep(sweepToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _ = sweepGate.Release();
+            }
+        }
+
+        Task listen = _listener.RunAsync(_channels, _onNotification, SweepAloneAsync, ct);
+        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, SweepAloneAsync, _onSweepFailure, ct);
         try
         {
             await Task.WhenAll(listen, periodic).ConfigureAwait(false);

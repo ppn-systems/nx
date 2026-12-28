@@ -51,12 +51,18 @@ public sealed partial class OutboundFailureCodeGuardTests
     [InlineData("await ledger.FailAsync(organizationId, job, \"timeout\", false, ct);", "timeout")]
     [InlineData("await ledger.RefuseUntilAsync(organizationId, job, reason ?? \"http429\", At(job), ct);", "http429")]
     [InlineData("await jobs.FailStaleOutboundJobsAsync(organizationId, id, Claim(), Send(), \"gone\", ct);", "gone")]
+    [InlineData("OutboundTakeBack takeBack = new(claim, send, 4) { InactiveReason = \"gone\" };", "gone")]
     public void CallScan_FindsAnyLiteral(string source, string expected)
         => Assert.Equal([expected], CallLiterals(source));
 
-    // The string literals between the parentheses of each failure-recording call, nested calls included.
+    // The reason set on a take-back, and the string literals between the parentheses of each failure-recording call, nested calls included.
     private static IEnumerable<string> CallLiterals(string source)
     {
+        foreach (Match reason in InactiveReasonRegex().Matches(source))
+        {
+            yield return reason.Groups["code"].Value;
+        }
+
         foreach (Match call in FailureCallRegex().Matches(source))
         {
             int depth = 1;
@@ -78,6 +84,9 @@ public sealed partial class OutboundFailureCodeGuardTests
 
     [GeneratedRegex(@"\b(?:FailAsync|RefuseUntilAsync|Fail\w*OutboundJobs?\w*)\s*\(", RegexOptions.CultureInvariant)]
     private static partial Regex FailureCallRegex();
+
+    [GeneratedRegex(@"\bInactiveReason\s*=\s*""(?<code>(?:[^""\\]|\\.)*)""", RegexOptions.CultureInvariant)]
+    private static partial Regex InactiveReasonRegex();
 
     [GeneratedRegex(@"""(?<code>(?:[^""\\]|\\.)*)""|[()]", RegexOptions.CultureInvariant)]
     private static partial Regex ArgumentTokenRegex();

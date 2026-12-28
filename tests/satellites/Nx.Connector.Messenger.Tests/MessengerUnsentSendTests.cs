@@ -171,7 +171,7 @@ public sealed class MessengerUnsentSendTests : IDisposable
     {
         OutboundJobRecord first = TestData.Job(_organization, _account);
         OutboundJobRecord second = TestData.Job(_organization, _account) with { ConversationId = first.ConversationId };
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, first.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(first));
 
         await this.SendAsync("http://127.0.0.1:" + ClosedPort() + "/").ConfigureAwait(true);
@@ -248,7 +248,7 @@ public sealed class MessengerUnsentSendTests : IDisposable
             _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job));
         }
 
-        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(jobs);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(jobs);
         return jobs;
     }
 
@@ -256,7 +256,7 @@ public sealed class MessengerUnsentSendTests : IDisposable
     {
         using SocketsHttpHandler direct = new() { UseProxy = false };
         using HttpClient http = new(handler ?? direct, disposeHandler: false) { BaseAddress = new Uri(baseAddress), Timeout = Timeout.InfiniteTimeSpan };
-        MessengerOutboundSender sender = new(_jobs, _accounts, new MessengerGraphClient(http, "v21.0", NullLogger.Instance), TestData.Options(), _time, NullLogger.Instance, _protector);
+        MessengerOutboundSender sender = new(_jobs, _accounts, new MessengerGraphClient(http, "v21.0", NullLogger.Instance), TestData.Options(), _time, NullLogger.Instance, TestData.MediaGate, _protector);
         await sender.ProcessAccountAsync(_organization, _account, default).WaitAsync(s_wait).ConfigureAwait(false);
     }
 

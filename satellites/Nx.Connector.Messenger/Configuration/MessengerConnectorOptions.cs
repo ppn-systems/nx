@@ -7,15 +7,6 @@ using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Messenger.Configuration;
 
-/// <summary>Thrown when a required environment variable is missing or malformed; names the variable, never its value.</summary>
-internal sealed class MessengerConfigurationException : Exception
-{
-    public MessengerConfigurationException(string message)
-        : base(message)
-    {
-    }
-}
-
 /// <summary>Runtime settings of the Messenger connector, read from environment variables.</summary>
 internal sealed partial class MessengerConnectorOptions
 {
@@ -51,7 +42,7 @@ internal sealed partial class MessengerConnectorOptions
     {
         ArgumentNullException.ThrowIfNull(lookup);
 
-        EnvironmentReader reader = new(lookup, static message => new MessengerConfigurationException(message));
+        EnvironmentReader reader = new(lookup, static message => new ConnectorConfigurationException(message));
         string connectionString = reader.Require(PostgresVariable);
 
         string? pageTokenKey = null;
@@ -60,7 +51,7 @@ internal sealed partial class MessengerConnectorOptions
             Span<byte> probe = stackalloc byte[33];
             if (!Convert.TryFromBase64String(keyText.Trim(), probe, out int keyBytes) || keyBytes != 32)
             {
-                throw new MessengerConfigurationException($"{PageTokenKeyVariable} must be the base64 encoding of exactly 32 bytes.");
+                throw new ConnectorConfigurationException($"{PageTokenKeyVariable} must be the base64 encoding of exactly 32 bytes.");
             }
 
             pageTokenKey = keyText;
@@ -71,13 +62,13 @@ internal sealed partial class MessengerConnectorOptions
         int callTimeoutSeconds = reader.ReadInt("NX_MESSENGER_CALL_TIMEOUT_SECONDS", 30, 1);
         if (callTimeoutSeconds > MaxCallTimeoutSeconds)
         {
-            throw new MessengerConfigurationException("Environment variable NX_MESSENGER_CALL_TIMEOUT_SECONDS must be an integer between 1 and 40.");
+            throw new ConnectorConfigurationException("Environment variable NX_MESSENGER_CALL_TIMEOUT_SECONDS must be an integer between 1 and 40.");
         }
 
         string version = lookup("NX_MESSENGER_GRAPH_VERSION") is { Length: > 0 } v ? v : "v21.0";
         if (!GraphVersionPattern().IsMatch(version))
         {
-            throw new MessengerConfigurationException("Environment variable NX_MESSENGER_GRAPH_VERSION must look like v21.0.");
+            throw new ConnectorConfigurationException("Environment variable NX_MESSENGER_GRAPH_VERSION must look like v21.0.");
         }
 
         string baseUrl = lookup("NX_MESSENGER_GRAPH_BASE_URL") is { Length: > 0 } b ? b : "https://graph.facebook.com/";
@@ -85,7 +76,7 @@ internal sealed partial class MessengerConnectorOptions
             || !(uri.Scheme == Uri.UriSchemeHttps
                 || (uri.Scheme == Uri.UriSchemeHttp && string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase))))
         {
-            throw new MessengerConfigurationException("Environment variable NX_MESSENGER_GRAPH_BASE_URL must be an absolute https URL (http only when NX_ENVIRONMENT is Development).");
+            throw new ConnectorConfigurationException("Environment variable NX_MESSENGER_GRAPH_BASE_URL must be an absolute https URL (http only when NX_ENVIRONMENT is Development).");
         }
 
         if (!baseUrl.EndsWith('/'))

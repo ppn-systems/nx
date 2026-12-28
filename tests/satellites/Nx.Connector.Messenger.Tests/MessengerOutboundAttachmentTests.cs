@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -46,7 +48,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     {
         _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", _log);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, _log, _protector, _media, _blobs);
+        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, _log, TestData.MediaGate, _protector, _media, _blobs);
         TestData.SeedToken(_accounts, _protector, _organizationId, _account);
         _ = _accounts.GetChannelAccountAsync(_organizationId, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organizationId, _account));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
@@ -158,7 +160,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     public async Task NoBlobStore_FailsMediaNotConfigured()
     {
         MessengerGraphClient graph = new(_http, "v21.0", _log);
-        MessengerOutboundSender sender = new(_jobs, _accounts, graph, _options, _time, _log, _protector, _media, null);
+        MessengerOutboundSender sender = new(_jobs, _accounts, graph, _options, _time, _log, TestData.MediaGate, _protector, _media, null);
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
 
         await sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
@@ -247,11 +249,86 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task File_IsNotReadBeforeTheGateHasRoom_AndHoldsItUntilGraphHasIt()
+    {
+        using SemaphoreSlim gate = new(0, 1);
+        MessengerOutboundSender sender = this.SenderWith(gate);
+        OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
+        TaskCompletionSource uploading = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _handler.Enqueue(async (_, ct) =>
+        {
+            uploading.SetResult();
+            await answer.Task.WaitAsync(ct).ConfigureAwait(false);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"message_id\":\"m_gate\"}") };
+        });
+
+        Task run = sender.ProcessAccountAsync(_organizationId, _account, default);
+
+        Assert.False(run.IsCompleted);
+        _ = _blobs.DidNotReceiveWithAnyArgs().GetAsync(default!, default, default);
+
+        _ = gate.Release();
+        await uploading.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        Assert.Equal(0, gate.CurrentCount);
+
+        answer.SetResult();
+        await run.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        Assert.Equal(1, gate.CurrentCount);
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organizationId, job.Id, "m_gate", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FailedRead_LeavesTheGate()
+    {
+        using SemaphoreSlim gate = new(1, 1);
+        _ = this.Queue(s_png, "image/png", 1024);
+        _ = _blobs.GetAsync(StoredKey, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns<byte[]>(_ => throw new MediaStorageException("bucket down"));
+
+        await this.SenderWith(gate).ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+
+        Assert.Equal(1, gate.CurrentCount);
+    }
+
+    [Fact]
+    public async Task StopWhileWaitingAtTheGate_ReleasesTheJobUnsent()
+    {
+        using SemaphoreSlim gate = new(0, 1);
+        OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
+        using CancellationTokenSource stop = new();
+        Task run = this.SenderWith(gate).ProcessAccountAsync(_organizationId, _account, stop.Token);
+        Assert.False(run.IsCompleted);
+
+        await stop.CancelAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(30))).ConfigureAwait(true);
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organizationId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(job.Id)), Arg.Any<CancellationToken>());
+        Assert.Empty(_handler.Requests);
+    }
+
+    [Fact]
+    public async Task Text_DoesNotWaitAtTheGate()
+    {
+        using SemaphoreSlim gate = new(0, 1);
+        OutboundJobRecord job = TestData.Job(_organizationId, _account, 1);
+        _ = _jobs.ClaimOutboundJobsAsync(_organizationId, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.GetOutboundDispatchAsync(_organizationId, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, "xin chào", TestData.Psid, null));
+        _handler.EnqueueSuccess("m_text");
+
+        await this.SenderWith(gate).ProcessAccountAsync(_organizationId, _account, default).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organizationId, job.Id, "m_text", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    private MessengerOutboundSender SenderWith(SemaphoreSlim gate)
+        => new(_jobs, _accounts, new MessengerGraphClient(_http, "v21.0", _log), _options, _time, _log, gate, _protector, _media, _blobs);
+
     private OutboundJobRecord Queue(byte[] bytes, string declaredContentType, long sizeBytes, string body = "")
     {
         OutboundJobRecord job = TestData.Job(_organizationId, _account, 1);
         Guid attachmentId = Guid.CreateVersion7();
-        _ = _jobs.ClaimOutboundJobsAsync(_organizationId, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.ClaimOutboundJobsAsync(_organizationId, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organizationId, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, body, TestData.Psid, attachmentId));
         _ = _media.GetOutboundAttachmentAsync(_organizationId, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment(StoredKey, StoredName, declaredContentType, sizeBytes));
