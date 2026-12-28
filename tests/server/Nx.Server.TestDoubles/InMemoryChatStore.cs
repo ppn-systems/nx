@@ -243,6 +243,15 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
+    public async Task<IReadOnlyList<RoomReadCursor>> ListRoomReadCursorsAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        IReadOnlyList<RoomMemberRecord> members = await this.ListRoomMembersAsync(organizationId, roomId, ct).ConfigureAwait(false);
+        return [.. members.Select(static m => new RoomReadCursor(m.MemberId, m.LastReadSeq))];
+    }
+
     public async Task<IReadOnlyList<RoomId>> ListActiveMemberRoomIdsAsync(
         OrganizationId organizationId,
         MemberId memberId,

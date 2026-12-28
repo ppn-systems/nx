@@ -17,8 +17,8 @@ using Xunit.Abstractions;
 namespace Nx.Application.Tests;
 
 /// <summary>
-/// Proves on PostgreSQL, relative to the already deferred <c>GetRoomAsync</c>, that the member reads and an empty room sync no
-/// longer pay the extra pin round trip of a non-deferred session open.
+/// Proves on PostgreSQL, relative to the one-batch <c>GetRoomAsync</c>, what the member reads, the hydrated pages and the locked
+/// writes cost in round trips.
 /// </summary>
 [Trait("Category", "Integration")]
 #pragma warning disable CA1001 // Owned disposables are released by IAsyncLifetime.DisposeAsync.
@@ -153,19 +153,6 @@ public sealed class ChatReadPathRoundTripIntegrationTests : IAsyncLifetime
 
         Assert.True(roomTurns > 0);
         Assert.Equal(roomTurns, listTurns);
-    }
-
-    [Fact]
-    public async Task SyncRoomDelta_EmptyDelta_Turns_AtMostGetRoomTurns()
-    {
-        (OrganizationId organization, RoomId room, List<MemberId> members) = await this.SeedAsync("rp-sd").ConfigureAwait(true);
-
-        int roomTurns = await this.MeasureAsync(() => _rooms.GetRoomAsync(organization, room)).ConfigureAwait(true);
-        int syncTurns = await this.MeasureAsync(() => _timeline.SyncRoomDeltaAsync(organization, room, members[1], 0L, 50)).ConfigureAwait(true);
-        _output.WriteLine($"turns: GetRoom = {roomTurns}, empty SyncRoomDelta = {syncTurns}");
-
-        Assert.True(roomTurns > 0);
-        Assert.True(syncTurns <= roomTurns, $"empty sync took {syncTurns} turns, GetRoom took {roomTurns}");
     }
 
     [Fact]

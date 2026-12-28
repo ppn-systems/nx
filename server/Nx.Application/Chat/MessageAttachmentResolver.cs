@@ -50,19 +50,17 @@ internal sealed class MessageAttachmentResolver
             return new MessageAttachmentResolution(OpStatus.Ok, null);
         }
 
-        StorageObjectRecord? referenced = await _storageStore
-            .GetObjectAsync(context.OrganizationId, attachmentId, ct)
+        AttachmentSendFacts? facts = await _storageStore
+            .GetAttachmentSendFactsAsync(context.OrganizationId, attachmentId, context.MemberId, command.ClientMessageId, ct)
             .ConfigureAwait(false);
+        StorageObjectRecord? referenced = facts?.Record;
 
         // A retry of a send that already committed is resolved by the append dedupe; it must never clone or authorize anything again.
-        bool alreadySent = referenced is not null
-            && await _storageStore
-                .IsClientMessageAlreadySentAsync(context.OrganizationId, context.MemberId, command.ClientMessageId, ct)
-                .ConfigureAwait(false);
+        bool alreadySent = facts is { AlreadySent: true };
         bool referencedByMessage = !alreadySent
+            && facts is { ReferencedByMessage: true }
             && referenced is { RoomId: { } ownRoomId }
-            && ownRoomId == command.RoomId
-            && await _storageStore.IsObjectReferencedByMessageAsync(context.OrganizationId, referenced.Id, ct).ConfigureAwait(false);
+            && ownRoomId == command.RoomId;
         if (!alreadySent && referenced is { RoomId: { } sourceRoomId } && (sourceRoomId != command.RoomId || referencedByMessage))
         {
             return await this

@@ -31,24 +31,25 @@ internal static class StorageSql
         RETURNING id;
         """;
 
-    internal const string IsObjectReferencedByMessage = """
-        SELECT EXISTS (
-            SELECT 1 FROM message
-            WHERE organization_id = $1 AND attachment_object_id = $2);
-        """;
-
-    internal const string IsClientMessageAlreadySent = """
-        SELECT EXISTS (
-            SELECT 1 FROM message
-            WHERE organization_id = $1 AND sender_id = $2 AND client_msg_id = $3);
-        """;
-
     internal const string GetObjectById = """
         SELECT organization_id, id, uploader_id, room_id, purpose, object_key,
                original_file_name, content_type, size_bytes, image_width, image_height,
                status, created_at, committed_at
         FROM storage_object
         WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // The object's columns as GetObjectById lists them, then whether the sender's $4 is stored and whether a message holds the object.
+    internal const string GetAttachmentSendFacts = """
+        SELECT o.organization_id, o.id, o.uploader_id, o.room_id, o.purpose, o.object_key,
+               o.original_file_name, o.content_type, o.size_bytes, o.image_width, o.image_height,
+               o.status, o.created_at, o.committed_at,
+               EXISTS (SELECT 1 FROM message s
+                       WHERE s.organization_id = $1 AND s.sender_id = $3 AND s.client_msg_id = $4),
+               EXISTS (SELECT 1 FROM message r
+                       WHERE r.organization_id = $1 AND r.attachment_object_id = $2)
+        FROM storage_object o
+        WHERE o.organization_id = $1 AND o.id = $2;
         """;
 
     internal const string CommitPendingObject = $"""

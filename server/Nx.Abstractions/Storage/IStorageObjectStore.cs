@@ -21,6 +21,18 @@ public sealed record PendingObjectDeletion(StorageObjectId Id, string ObjectKey,
 /// <param name="NextAttemptUtc">When the next deletion attempt of that object is due.</param>
 public readonly record struct ObjectDeletionRetry(StorageObjectId Id, System.DateTimeOffset NextAttemptUtc);
 
+/// <summary>A storage object a send carries, with what the messages of its organization already say about it.</summary>
+/// <param name="Record">The object's metadata row.</param>
+/// <param name="AlreadySent">
+/// Whether the sender already has a message with this client message id (the append dedupe key). A retry of such a send must not
+/// clone or otherwise write anything.
+/// </param>
+/// <param name="ReferencedByMessage">
+/// Whether any chat message references the object as its attachment. A referenced object that is sent again (even into its own room)
+/// must be cloned so every message owns its own row.
+/// </param>
+public sealed record AttachmentSendFacts(StorageObjectRecord Record, bool AlreadySent, bool ReferencedByMessage);
+
 /// <summary>
 /// Organization-isolated persistence port for tracked S3 storage object metadata.
 /// </summary>
@@ -61,20 +73,12 @@ public interface IStorageObjectStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Whether any chat message of <paramref name="organizationId"/> references <paramref name="objectId"/> as its attachment.
-    /// A referenced object that is sent again (even into its own room) must be cloned so every message owns its own row.
+    /// What a send that carries <paramref name="objectId"/> has to know about it, in one read; <see langword="null"/> when
+    /// <paramref name="organizationId"/> has no such object.
     /// </summary>
-    Task<bool> IsObjectReferencedByMessageAsync(
+    Task<AttachmentSendFacts?> GetAttachmentSendFactsAsync(
         OrganizationId organizationId,
         StorageObjectId objectId,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Whether <paramref name="senderId"/> already has a message with <paramref name="clientMessageId"/> in <paramref name="organizationId"/>
-    /// (the append dedupe key). A retry of such a send must not clone or otherwise write anything.
-    /// </summary>
-    Task<bool> IsClientMessageAlreadySentAsync(
-        OrganizationId organizationId,
         MemberId senderId,
         System.Guid clientMessageId,
         CancellationToken ct = default);

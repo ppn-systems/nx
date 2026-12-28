@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -59,6 +60,23 @@ public sealed class RoomPresenceStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(3, own.Count);
         Assert.All(own, static m => Assert.Equal(0L, m.LastReadSeq));
         Assert.Equal(membersA.OrderBy(static m => m.Value), own.Select(static m => m.MemberId).OrderBy(static m => m.Value));
+        Assert.Empty(foreign);
+    }
+
+    [Fact]
+    public async Task ListRoomReadCursors_ReturnsEachMembersPositionOnlyForOwnOrganization()
+    {
+        (OrganizationId organizationA, List<MemberId> membersA) = await _db.SeedOrganizationAsync("rcca", 3).ConfigureAwait(true);
+        (OrganizationId organizationB, List<MemberId> _) = await _db.SeedOrganizationAsync("rccb", 1).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organizationA, RoomKind.PrivateChannel, membersA[0], membersA).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE room_member SET last_read_seq = 7 WHERE organization_id = '{organizationA.Value}' AND room_id = '{room.Value}' AND member_id = '{membersA[1].Value}';").ConfigureAwait(true);
+
+        IReadOnlyList<RoomReadCursor> own = await _db.Rooms.ListRoomReadCursorsAsync(organizationA, room).ConfigureAwait(true);
+        IReadOnlyList<RoomReadCursor> foreign = await _db.Rooms.ListRoomReadCursorsAsync(organizationB, room).ConfigureAwait(true);
+
+        Assert.Equal(
+            membersA.Select(m => new RoomReadCursor(m, m == membersA[1] ? 7L : 0L)).OrderBy(static c => c.MemberId.Value),
+            own.OrderBy(static c => c.MemberId.Value));
         Assert.Empty(foreign);
     }
 }

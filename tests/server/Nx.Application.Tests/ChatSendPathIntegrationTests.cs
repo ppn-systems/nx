@@ -822,7 +822,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         ChatStoreAppendResult result = await this.SendWhileLockedAsync(
             organization,
             room,
-            members[1],
+            _db.Request(room, members[1]),
             $"DELETE FROM room_member WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
 
         Assert.Equal(ChatStoreAppendStatus.NotMember, result.Status);
@@ -841,18 +841,47 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         ChatStoreAppendResult result = await this.SendWhileLockedAsync(
             organization,
             room,
-            members[1],
+            _db.Request(room, members[1]),
             $"UPDATE room_member SET role = 1 WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
 
         Assert.Equal(ChatStoreAppendStatus.PostForbidden, result.Status);
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task AppendMessage_SameIdStoredAndFileGoneWhileWaitingForRoomLock_ReturnsTheStoredMessage()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("late", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        Guid fileId = Guid.CreateVersion7();
+        await _db.ExecAdminAsync(
+            $"""
+            INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
+            VALUES ('{organization.Value}', '{fileId}', '{members[0].Value}', '{room.Value}', 4, 'k/{fileId}', 'plan.pdf', 'application/pdf', 10, 2, now(), now());
+            """).ConfigureAwait(true);
+        ChatStoreAppendResult first = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0])).ConfigureAwait(true);
+        Guid clientId = Guid.CreateVersion7();
+        ChatStoreAppendRequest repeated = _db.Request(room, members[0], clientMessageId: clientId) with { AttachmentObjectId = new StorageObjectId(fileId), AttachmentFileName = "plan.pdf" };
+
+        // The repeat finds nothing before the lock; the other send's message and the file's removal commit while it waits.
+        ChatStoreAppendResult result = await this.SendWhileLockedAsync(
+            organization,
+            room,
+            repeated,
+            $"""
+            UPDATE message SET client_msg_id = '{clientId}' WHERE organization_id = '{organization.Value}' AND id = '{first.Message!.Id.Value}';
+            UPDATE storage_object SET status = 4 WHERE organization_id = '{organization.Value}' AND id = '{fileId}';
+            """).ConfigureAwait(true);
+
+        Assert.Equal(ChatStoreAppendStatus.Duplicate, result.Status);
+        Assert.Equal(first.Message.Id, result.Message!.Id);
+    }
+
     /// <summary>
     /// Holds the room row lock in an admin transaction, starts a send that must queue behind it, applies
     /// <paramref name="changeSql"/> inside the locking transaction, commits, and returns the send result.
     /// </summary>
-    private async Task<ChatStoreAppendResult> SendWhileLockedAsync(OrganizationId organization, RoomId room, MemberId sender, string changeSql)
+    private async Task<ChatStoreAppendResult> SendWhileLockedAsync(OrganizationId organization, RoomId room, ChatStoreAppendRequest request, string changeSql)
     {
         NpgsqlConnection holder = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
@@ -865,7 +894,7 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
                     _ = await lockCmd.ExecuteScalarAsync().ConfigureAwait(true);
                 }
 
-                Task<ChatStoreAppendResult> send = _db.Timeline.AppendMessageAsync(organization, _db.Request(room, sender));
+                Task<ChatStoreAppendResult> send = _db.Timeline.AppendMessageAsync(organization, request);
 
                 using CancellationTokenSource cts = new(s_bound);
                 while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)

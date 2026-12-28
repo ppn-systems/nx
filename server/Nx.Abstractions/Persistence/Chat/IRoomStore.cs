@@ -10,6 +10,11 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.Chat;
 
+/// <summary>One member's read position in a room.</summary>
+/// <param name="MemberId">The member.</param>
+/// <param name="LastReadSeq">The highest room sequence the member has read.</param>
+public readonly record struct RoomReadCursor(MemberId MemberId, long LastReadSeq);
+
 /// <summary>
 /// Segregated persistence port for organization-isolated internal chat rooms and memberships.
 /// </summary>
@@ -47,6 +52,12 @@ public interface IRoomStore
 
     /// <summary>Lists all members of <paramref name="roomId"/> inside <paramref name="organizationId"/>.</summary>
     Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct = default);
+
+    /// <summary>How far each member of <paramref name="roomId"/> has read, inside <paramref name="organizationId"/>.</summary>
+    Task<IReadOnlyList<RoomReadCursor>> ListRoomReadCursorsAsync(
         OrganizationId organizationId,
         RoomId roomId,
         CancellationToken ct = default);
