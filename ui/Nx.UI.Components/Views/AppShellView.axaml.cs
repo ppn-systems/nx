@@ -32,6 +32,13 @@ public sealed partial class AppShellView : UserControl
 
         this.DataContextChanged += this.OnDataContextChanged;
         this.SizeChanged += this.OnSizeChanged;
+        this.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == PaddingProperty)
+            {
+                this.ApplyKeyboardLift();
+            }
+        };
         this.AttachedToVisualTree += this.OnAttachedToVisualTree;
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
         this.AddHandler(PointerPressedEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
@@ -52,7 +59,11 @@ public sealed partial class AppShellView : UserControl
         this.SyncCompactLayout();
     }
 
-    private void OnSizeChanged(object? sender, SizeChangedEventArgs e) => this.SyncCompactLayout();
+    private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        this.SyncCompactLayout();
+        this.ApplyKeyboardLift();
+    }
 
     private void SyncCompactLayout()
     {

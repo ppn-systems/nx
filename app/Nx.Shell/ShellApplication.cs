@@ -128,10 +128,7 @@ public sealed class ShellApplication : Application
         this.ApplyThemePreference(_shellViewModel.ThemePreference);
         _ = this.LoadPreferencesAsync(_shellViewModel);
 
-        _rootView = new AppShellView
-        {
-            DataContext = _shellViewModel,
-        };
+        _rootView = CreateRootView(_shellViewModel);
 
         FontFamily defaultFont = new("avares://Avalonia.Fonts.Inter/Assets#Inter, Inter, Segoe UI, sans-serif");
 
@@ -191,6 +188,18 @@ public sealed class ShellApplication : Application
         AppShellViewModel shell = _shellViewModel;
         PushTapRelay.Shared.Connect(dispatcher, target => _ = shell.OpenPushTargetAsync(target));
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>The root view over <paramref name="shell"/>, following the on-screen keyboard for as long as the process.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "The root view follows the keyboard for as long as the process.")]
+    internal static AppShellView CreateRootView(AppShellViewModel shell)
+    {
+        AppShellView root = new() { DataContext = shell };
+        _ = KeyboardBinder.Bind(root);
+        return root;
     }
 
     private void ApplyContentProtectionLevel()
