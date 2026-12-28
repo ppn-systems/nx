@@ -37,9 +37,8 @@ public sealed class ChannelAccountsScreen : IDisposable
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
 
-    private IChannelAccountSocketClient? _attached;
+    private readonly ClientSubscription<IChannelAccountSocketClient> _push;
     private QrLoginPhase _qrPhase;
-    private IDisposable? _subscription;
     private ITimer? _pollTimer;
 
     // Latest-wins bookkeeping (single-threaded WebAssembly: no locks).
@@ -62,6 +61,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         _client = client;
         _can = can;
         _time = time;
+        _push = new(pushing => pushing.SubscribeChannelAccountStatusChanges(this.OnStatusChanged));
         this.Proxies = new ProxyDirectory(client);
         this.Proxies.Changed += this.RaiseChanged;
         this.ProxyChange = new AccountProxyFlow(client, this.Proxies, () => this.LoadAsync());
@@ -238,7 +238,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         IChannelAccountSocketClient? client = _client();
         if (client is null || !this.CanManage)
         {
-            if (_attached is not null || this.Rows.Count > 0)
+            if (_push.Client is not null || this.Rows.Count > 0)
             {
                 this.Detach();
                 this.QrLogin.OnConnectionReplaced();
@@ -256,7 +256,7 @@ public sealed class ChannelAccountsScreen : IDisposable
             return;
         }
 
-        if (ReferenceEquals(client, _attached))
+        if (ReferenceEquals(client, _push.Client))
         {
             return;
         }
@@ -264,9 +264,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.Detach();
         // What the old connection listed is not yet confirmed by the new one.
         this.HasLoaded = false;
-        _attached = client;
         _generation++;
-        _subscription = client.SubscribeChannelAccountStatusChanges(this.OnStatusChanged);
+        _push.Attach(client);
         _pollTimer = _time.CreateTimer(this.OnPoll, null, s_poll, s_poll);
         this.QrLogin.OnConnectionReplaced();
         this.TokenConnect.OnConnectionReplaced();
@@ -560,11 +559,9 @@ public sealed class ChannelAccountsScreen : IDisposable
 
     private void Detach()
     {
-        _subscription?.Dispose();
-        _subscription = null;
+        _push.Detach();
         _pollTimer?.Dispose();
         _pollTimer = null;
-        _attached = null;
         _generation++;
         _pushedAt.Clear();
     }

@@ -1,6 +1,5 @@
 @page "/roles"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 
@@ -119,8 +118,9 @@ else
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("roles", _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDeleteSlug is not null);
+    protected override string BusyKey => "roles";
+
+    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDeleteSlug is not null;
 
     private async Task DeleteAsync()
     {
@@ -129,11 +129,5 @@ else
         {
             Toasts.Show(ToastKind.Success, "Toast_RoleDeleted");
         }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        _ = Updates.SetBusyAsync("roles", false);
-        base.Dispose(disposing);
     }
 }

@@ -1,6 +1,5 @@
 @page "/tags"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
@@ -148,8 +147,9 @@
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("tags", _screen.Draft is not null || _screen.PendingArchive is not null || _screen.IsBusy);
+    protected override string BusyKey => "tags";
+
+    protected override bool HasUnfinishedWork => _screen.Draft is not null || _screen.PendingArchive is not null || _screen.IsBusy;
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -183,7 +183,6 @@
         {
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
-            _ = Updates.SetBusyAsync("tags", false);
         }
 
         base.Dispose(disposing);

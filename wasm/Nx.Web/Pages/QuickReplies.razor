@@ -1,6 +1,5 @@
 @page "/quick-replies"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
@@ -149,8 +148,9 @@
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("quick-replies", _screen.Draft is not null || _screen.PendingDelete is not null || _screen.IsBusy);
+    protected override string BusyKey => "quick-replies";
+
+    protected override bool HasUnfinishedWork => _screen.Draft is not null || _screen.PendingDelete is not null || _screen.IsBusy;
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -176,7 +176,6 @@
         {
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
-            _ = Updates.SetBusyAsync("quick-replies", false);
         }
 
         base.Dispose(disposing);

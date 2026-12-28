@@ -1,6 +1,5 @@
 @page "/members"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject NavigationManager Nav
 @inject ToastService Toasts
 @inject IJSRuntime Js
@@ -193,8 +192,9 @@
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("members", _screen.HasOpenDialog || _screen.IsBusy);
+    protected override string BusyKey => "members";
+
+    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy;
 
     private Task ConfirmBulkAsync() => _screen.Bulk.ConfirmAsync();
 
@@ -286,7 +286,6 @@
             _screen.Import.Abort();
         }
 
-        _ = Updates.SetBusyAsync("members", false);
         base.Dispose(disposing);
     }
 }
