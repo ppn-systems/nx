@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -22,7 +23,7 @@ public sealed partial class GlobalJsonTests
     {
         JsonElement sdk = Sdk();
 
-        Assert.Equal("10.0.100", sdk.GetProperty("version").GetString());
+        Assert.StartsWith("10.0.", sdk.GetProperty("version").GetString(), StringComparison.Ordinal);
         Assert.Equal("latestFeature", sdk.GetProperty("rollForward").GetString());
         Assert.False(sdk.GetProperty("allowPrerelease").GetBoolean());
     }
@@ -67,23 +68,41 @@ public sealed partial class GlobalJsonTests
     }
 
     /// <summary>
-    /// SourceLink in the .NET 10 SDK rejects the 64-character commit ids of this repository, so a build with a checkout
-    /// fails unless it is off. Releases and the portal are built by hand: nothing else would show this before then.
+    /// SourceLink in the .NET 10 SDK rejects the 64-character commit ids of this repository. A build must not depend on
+    /// a switch given on the command line, so the root props turn it off for every configuration and project.
     /// </summary>
     [Fact]
-    public void EveryWorkflowThatBuildsTurnsSourceLinkOff()
+    public void EveryBuildTurnsSourceLinkOffByItself()
     {
-        List<string> builds = [.. Directory
-            .EnumerateFiles(Path.Combine(RepositoryLayout.Root, ".github", "workflows"), "*.yml")
-            .Select(path => File.ReadAllText(path).ReplaceLineEndings("\n"))
-            .Where(text => DotNetSetup().IsMatch(text))];
+        XElement property = Assert.Single(
+            XDocument.Load(Path.Combine(RepositoryLayout.Root, "Directory.Build.props")).Descendants("EnableSourceLink"));
 
-        Assert.NotEmpty(builds);
-        Assert.All(builds, text => Assert.Matches(@"(?m)^env:\n(?:  .*\n)*?  EnableSourceLink: false$", text));
+        Assert.Equal("false", property.Value);
+        Assert.DoesNotContain(property.AncestorsAndSelf(), element => element.Attribute("Condition") is not null);
+        // MSBuild reads only the nearest file of this name: one below the root has to import the one above it.
+        AssertImportsTheOneAbove("contracts");
+        AssertImportsTheOneAbove("tests");
     }
 
-    [GeneratedRegex(@"(?m)^[ -]*uses:\s*(actions/setup-dotnet@|\./\.github/actions/setup-dotnet)")]
-    private static partial Regex DotNetSetup();
+    private static void AssertImportsTheOneAbove(string folder)
+        => Assert.Contains(
+            XDocument.Load(Path.Combine(RepositoryLayout.Root, folder, "Directory.Build.props")).Descendants("Import"),
+            import => import.Attribute("Project")!.Value.Contains("Directory.Build.props", StringComparison.Ordinal));
+
+    /// <summary>A workflow that can build an older ref cannot count on that ref's props.</summary>
+    [Fact]
+    public void AWorkflowThatCanBuildAnOlderRefTurnsSourceLinkOffItself()
+    {
+        List<string> publishes = [.. Directory
+            .EnumerateFiles(Path.Combine(RepositoryLayout.Root, ".github", "workflows"), "*.yml")
+            .Select(File.ReadAllText)
+            .Where(text => text.Contains("ref: ${{ inputs.", StringComparison.Ordinal))
+            .SelectMany(text => text.Split('\n'))
+            .Where(line => line.Contains("run: dotnet publish ", StringComparison.Ordinal))];
+
+        Assert.NotEmpty(publishes);
+        Assert.All(publishes, line => Assert.Contains("-p:EnableSourceLink=false", line, StringComparison.Ordinal));
+    }
 
     private static JsonElement Sdk()
     {

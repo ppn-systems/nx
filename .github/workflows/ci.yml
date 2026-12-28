@@ -17,8 +17,6 @@ permissions:
   contents: read
 
 env:
-  # SourceLink in the .NET 10 SDK rejects this repository's 64-character commit ids.
-  EnableSourceLink: false
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
@@ -446,10 +444,9 @@ jobs:
 
       - name: Build iOS head (simulator, unsigned)
         if: matrix.name == 'ios'
-        # SourceLink in SDK 10.0.405 rejects this repository's 64-character commit ids; it is irrelevant for a build-only check.
         # MtouchLink=None and UseInterpreter are the iOS forms of the two switches at the Android build above, for the same
         # reason. Without the interpreter every untrimmed assembly is AOT compiled, which does not end within the time limit.
-        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:MtouchLink=None -p:UseInterpreter=true
 
   # The APK as released, for the emulator's x86_64, has to start. Packages runs the same check before it signs a file.
   android-emulator:

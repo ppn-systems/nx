@@ -57,8 +57,8 @@ description: >-
 ## Build, run, test
 
 ```bash
-dotnet build wasm/Nx.Web/Nx.Web.csproj -c Release -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
-dotnet build tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+dotnet build wasm/Nx.Web/Nx.Web.csproj -c Release
+dotnet build tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release
 dotnet test tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release --no-build --verbosity minimal
 ```
 

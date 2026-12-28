@@ -38,8 +38,6 @@ permissions:
   contents: read
 
 env:
-  # SourceLink in the .NET 10 SDK rejects this repository's 64-character commit ids.
-  EnableSourceLink: false
   # Single source of truth for the image matrix. Adding a service = one line here,
   # one in the list above and its deploy/docker/<name>.Dockerfile.
   ALL_SERVICES: '["host","sidecar","connector-zalo","connector-messenger","fcm","db-backup"]'
