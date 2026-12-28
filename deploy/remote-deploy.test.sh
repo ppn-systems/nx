@@ -47,6 +47,7 @@ case "$1" in
     # `docker wait` of a one-shot service prints its exit code.
     case "$2" in
       cid-migrate-init)
+        [ "${STUB_WAIT_FAIL:-0}" = 1 ] && exit 1
         if [ "${STUB_MIGRATE_HANGS:-0}" = 1 ]; then
           [ -n "${STUB_SHORT_WAIT:-}" ] || exec /bin/sleep 10
           /bin/sleep "$STUB_SHORT_WAIT"
@@ -102,8 +103,13 @@ case "$1" in
       *" pull "*) [ "${STUB_PULL_FAIL:-0}" = 1 ] && [ "$ups" = 0 ] && exit 1; exit 0 ;;
       # The steps before the full `up`: they are not counted as one.
       *" up -d --no-recreate --wait postgres"*) [ "${STUB_DB_UNHEALTHY:-0}" = 1 ] && exit 1; exit 0 ;;
+      *" up -d --no-deps --force-recreate postgres-roles-init"*)
+        # As compose resolves it: the environment wins over --env-file. Fake values only.
+        echo "init ${NX_DB_RUNTIME_PASSWORD-$(sed -n "s/^NX_DB_RUNTIME_PASSWORD='\(.*\)'$/\1/p" .env)}" >> "$STUB_LOG_DIR/roles.log"
+        exit 0 ;;
       *" up -d --no-deps --force-recreate "*) exit 0 ;;
       *" up -d"*)
+        echo "up ${NX_DB_RUNTIME_PASSWORD-$(sed -n "s/^NX_DB_RUNTIME_PASSWORD='\(.*\)'$/\1/p" .env)}" >> "$STUB_LOG_DIR/roles.log"
         echo $((ups + 1)) > "$phase_file"; rm -f "$STUB_LOG_DIR/probe.count"
         # The first up outlives any limit, as with a migration that is still running.
         [ "${STUB_UP_HANGS:-0}" = 1 ] && [ "$ups" = 0 ] && exec /bin/sleep 10
@@ -117,7 +123,7 @@ case "$1" in
         [ "${STUB_LOGS_FAIL:-0}" = 1 ] && exit 1
         echo "MIGRATE-INIT-LOG-LINE"; exit 0 ;;
       *" ps -q migrate-init"*) exit 0 ;;
-      *" ps -a -q migrate-init"*) echo cid-migrate-init; exit 0 ;;
+      *" ps -a -q migrate-init"*) [ "${STUB_NO_MIGRATE_CID:-0}" = 1 ] || echo cid-migrate-init; exit 0 ;;
       *" ps -q "*|*" ps -a -q "*)
         svc="${!#}"
         # Without -a compose lists no stopped container.
@@ -646,6 +652,8 @@ case_up_timeout_without_a_stop_does_not_roll_back() {
   [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
   check $n "message" has 'not rolling back' "$C/err" || return
   [ "$(count ' up -d --remove-orphans' "$C/docker.log")" = 1 ] || { fail $n "an old server was started"; return; }
+  # The full `up` has started: .env goes on naming what it was starting.
+  check $n ".env" has "^NX_IMAGE_TAG='2\.0\.0'$" "$C/.env" || return
   check $n "files left" files_gone || return
   pass $n
 }
@@ -795,17 +803,58 @@ case_full_up_gets_what_the_migration_left() {
   pass $n
 }
 
-case_changed_runtime_password_is_put_back() {
-  local n=changed_runtime_password_is_put_back; new_case $n
+# The containers that keep serving hold the old runtime password: the roles get the new one only with the full `up`.
+case_changed_runtime_password_waits_for_the_full_up() {
+  local n=changed_runtime_password_waits_for_the_full_up; new_case $n
   printf "NX_DB_RUNTIME_PASSWORD='old-pw'\n" >> "$C/.env"; cp "$C/.env" "$C/.env.previous"
   printf 'NX_DB_RUNTIME_PASSWORD=new-pw\n' >> "$C/.env.fragment"
-  run_deploy STUB_MIGRATE_EXIT=1
-  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
-  [ "$(count 'force-recreate postgres-roles-init$' "$C/docker.log")" = 2 ] || { fail $n "roles were not set again"; return; }
-  if grep -rqE 'old-pw|new-pw' "$C/out" "$C/err" "$C/docker.log"; then fail $n "password printed"; return; fi
-  new_case ${n}_same; run_deploy STUB_MIGRATE_EXIT=1
-  [ "$(count 'force-recreate postgres-roles-init$' "$C/docker.log")" = 1 ] || { fail $n "roles set again without a change"; return; }
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  [ "$(cat "$C/roles.log")" = $'init old-pw\nup new-pw' ] || { fail $n "values: $(tr '\n' ' ' < "$C/roles.log")"; return; }
+  if grep -rqE 'old-pw|new-pw' "$C/out" "$C/err" "$C/docker.log" "$C/timeout.log"; then fail $n "password printed or on a command line"; return; fi
+  new_case ${n}_first; rm "$C/.env.previous"; : > "$C/.env"
+  printf 'NX_DB_RUNTIME_PASSWORD=new-pw\n' >> "$C/.env.fragment"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "first deploy: exit $RC"; return; }
+  [ "$(cat "$C/roles.log")" = $'init new-pw\nup new-pw' ] || { fail $n "first deploy values: $(tr '\n' ' ' < "$C/roles.log")"; return; }
   pass $n
+}
+
+# The connection that reads the output goes away during the migration: the next line of output ends the script.
+case_lost_connection_puts_env_back() {
+  local n=lost_connection_puts_env_back rc; new_case $n
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" STUB_MIGRATE_HANGS=1 STUB_SHORT_WAIT=2 STUB_MIGRATE_EXIT=1 \
+      bash ./remote-deploy.sh "$C" 2.0.0 staging 2>&1 </dev/null ) | sed '/Migrating the database/q' > "$C/out"
+  rc="${PIPESTATUS[0]}"
+  [ "$rc" != 0 ] || { fail $n "exit 0"; return; }
+  check $n "old containers touched" old_containers_untouched || return
+  check $n ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+  check $n "files left" files_gone || return
+  pass $n
+}
+
+# The end of the migration was not seen, so it may still run: it is stopped before anything is said about the old version.
+unfollowed_migration_case() {
+  local n="$1"; shift
+  failed_migration_case "$n" "$@" || return
+  check "$n" "reason" has '^migrate-init could not be followed to its end\.$' "$C/err" || return
+  check "$n" "stopped" has ' stop migrate-init$' "$C/docker.log" || return
+  pass "$n"
+}
+case_failed_docker_wait_stops_the_migration() { unfollowed_migration_case failed_docker_wait_stops_the_migration STUB_WAIT_FAIL=1; }
+case_missing_migration_container_stops_it() { unfollowed_migration_case missing_migration_container_stops_it STUB_NO_MIGRATE_CID=1; }
+
+case_server_is_not_called_up_without_a_running_host() {
+  local n scenario
+  for scenario in no_container state_exited; do
+    n="server_is_not_called_up_without_a_running_host_$scenario"; new_case "$n"
+    run_deploy STUB_MIGRATE_EXIT=1 STUB_SCENARIO="$scenario"
+    [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return; }
+    check "$n" "message" has 'No container was replaced.*the host is not running' "$C/err" || return
+    if has 'still up' "$C/err"; then fail "$n" "claims a running server"; return; fi
+    check "$n" ".env" cmp -s "$C/.env" "$C/.env.previous" || return
+    pass "$n"
+  done
 }
 
 case_first_deploy_migrates_and_starts() {

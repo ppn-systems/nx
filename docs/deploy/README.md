@@ -77,7 +77,11 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 2. Bật `postgres` (không tạo lại nếu đang chạy), chạy `postgres-roles-init` rồi `migrate-init` của bản mới đến khi xong. `host` và các satellite cũ vẫn phục vụ.
 3. Chỉ khi bước 2 thành công mới `up -d` để thay container.
 
-Nếu bước 1 (pull) hoặc bước 2 hỏng, nhường khóa hết hạn hay quá thời gian, lần deploy kết thúc bằng lỗi: không container cũ nào bị thay, không có rollback container, `.env` ghi lại phiên bản đang chạy, và output có 50 dòng log cuối của service hỏng. Server vẫn chạy bản cũ; các script đã áp dụng xong trước script hỏng vẫn giữ nguyên, nên mỗi migration phải chạy được với bản release trước. Một migration viết lại cả bảng vẫn giữ khóa bảng đó trong lúc viết, và host cũ phải chờ.
+Nếu bước 1 (pull) hoặc bước 2 hỏng, nhường khóa hết hạn hay quá thời gian, lần deploy kết thúc bằng lỗi: không container cũ nào bị thay, không có rollback container, `.env` ghi lại phiên bản đang chạy, và output có 50 dòng log cuối của service hỏng. `host` cũ vẫn chạy bản cũ (output chỉ nói server còn chạy khi thấy container `host` đang chạy); các script đã áp dụng xong trước script hỏng vẫn giữ nguyên, nên mỗi migration phải chạy được với bản release trước. Một migration viết lại cả bảng vẫn giữ khóa bảng đó trong lúc viết, và host cũ phải chờ.
+
+Mật khẩu runtime mới (`NX_DB_RUNTIME_PASSWORD`): trong lúc migration, role vẫn giữ mật khẩu cũ (lấy từ `.env.previous`) để container cũ mở được kết nối mới; `up -d` mới đặt mật khẩu mới.
+
+Mất kết nối SSH (hoặc job bị ngắt) trong lúc migration: script kết thúc ở dòng output kế tiếp, `.env` được trả về phiên bản cũ, container cũ vẫn chạy, nhưng container `migrate-init` có thể còn chạy tiếp. Lần deploy sau dừng và thay container đó (`--force-recreate`): script đang dở được rollback rồi chạy lại. Nếu bản sao lưu trước deploy phải chờ khóa của migration còn chạy và quá 600 giây, lần deploy đó dừng mà chưa thay đổi gì; hãy chạy lại, hoặc `docker compose stop migrate-init` trước.
 
 ## Migration cơ sở dữ liệu
 

@@ -1,10 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.Storage.LocalStore;
 
@@ -55,7 +57,8 @@ public sealed partial class SqliteLocalWorkspaceStore
         try
         {
             int deleted = await PurgeExpiredAsync(_connection, now, ct).ConfigureAwait(false);
-            await this.ScrubExpiredRoomsAsync(ct).ConfigureAwait(false);
+            List<ConversationRoomItem> rooms = await this.ReadRoomsAsync(ct).ConfigureAwait(false);
+            await this.ScrubExpiredRoomsAsync(rooms, _time.GetUtcNow(), ct).ConfigureAwait(false);
             _nextPurgeAtUnixMs = deleted >= PurgeBatchSize ? now : now + (long)s_purgeInterval.TotalMilliseconds;
         }
         catch (SqliteException ex)

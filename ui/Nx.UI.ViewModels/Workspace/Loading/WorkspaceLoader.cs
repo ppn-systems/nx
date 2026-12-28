@@ -169,10 +169,74 @@ internal sealed class WorkspaceLoader
     private (bool Chats, bool Inbox) Answered()
         => (_isOnline() && !_session.LastRoomListLoadFailed, _isOnline() && !_session.LastConversationListLoadFailed);
 
-    // Everything that follows the room list the server's load put in the cache.
+    // Everything that follows the room list the server's load put in the cache. The open room is refreshed first: what it
+    // needs to show is not held up by a list that is slow or fails.
     private async Task ShowServerWorkspaceAsync(bool renderedFromCache, ConversationRoomItem? openBefore, CancellationToken ct)
     {
-        LoadQuickRepliesResult repliesResult = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
+        _customerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        _room.NotifySharingBlockedChanged();
+        if (renderedFromCache)
+        {
+            _list.RebuildFilterTabs();
+            _list.RefreshConversationList();
+
+            // Persist the composer text, then make every other room load its changes when it is opened.
+            _composer.Drafts.SaveActive();
+            _cache.ClearMessages(_room.ActiveRoomId);
+        }
+
+        Task openRoom = this.RefreshOpenRoomAsync(openBefore, ct);
+        await Task.WhenAll(openRoom, this.ShowListsAsync(renderedFromCache, ct)).ConfigureAwait(true);
+
+        // Chosen only now: which conversation is a stranger's is known once the contacts are in.
+        if (_room.ActiveRoomId == Guid.Empty)
+        {
+            await _opener.OpenFirstAsync(false, ct).ConfigureAwait(true);
+        }
+
+        _opener.MarkFirstLoadDone();
+    }
+
+    private async Task RefreshOpenRoomAsync(ConversationRoomItem? openBefore, CancellationToken ct)
+    {
+        Guid openId = _room.ActiveRoomId;
+        if (openId == Guid.Empty)
+        {
+            return;
+        }
+
+        if (_cache.FindRoom(openId) is { } open)
+        {
+            await _opener.RefreshAsync(open, openBefore, ct).ConfigureAwait(true);
+        }
+        else
+        {
+            _closer.CloseGone(openId);
+        }
+    }
+
+    // None of these reads needs another, so they run together and are applied in the order written here. The contacts apply
+    // themselves when their read answers and are drawn again when the labels they show are applied. A failure of theirs
+    // does not keep the other lists out.
+    private async Task ShowListsAsync(bool renderedFromCache, CancellationToken ct)
+    {
+        Task<LoadQuickRepliesResult> repliesRead = _session.LoadQuickRepliesAsync(ct);
+        Task<IReadOnlyList<ConversationLabelItem>> labelsRead = _session.LoadLabelsAsync(ct);
+        Task<IReadOnlyList<ConversationLabelItem>> omnichannelLabelsRead = _session.LoadOmnichannelLabelsAsync(ct);
+        Task<IReadOnlyList<ChannelAccountNoticeItem>> noticesRead = _session.LoadChannelAccountNoticesAsync(ct);
+        Task contactsRead = _contacts.RefreshAsync(ct);
+        if (!renderedFromCache)
+        {
+            // Which conversation is a stranger's comes with the contacts: with nothing stored, the list is first drawn when
+            // that read has ended, also when it failed.
+            _ = await Task.WhenAny(contactsRead).ConfigureAwait(true);
+            _list.RebuildFilterTabs();
+            _list.RefreshConversationList();
+        }
+
+        await Task.WhenAll(repliesRead, labelsRead, omnichannelLabelsRead, noticesRead).ConfigureAwait(true);
+
+        LoadQuickRepliesResult repliesResult = await repliesRead.ConfigureAwait(true);
         IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
         if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
         {
@@ -182,17 +246,13 @@ internal sealed class WorkspaceLoader
         {
             this.OmnichannelActions.ClearError(OmnichannelAction.Load, Guid.Empty);
         }
-        IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
-        IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);
-        _customerInfo.ApplyChannelAccountNotices(await _session.LoadChannelAccountNoticesAsync(ct).ConfigureAwait(true));
 
-        _customerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        _customerInfo.ApplyChannelAccountNotices(await noticesRead.ConfigureAwait(true));
         _cache.ReplaceQuickReplies(replies);
-        _room.NotifySharingBlockedChanged();
         _composer.ShowQuickReplies(replies);
-        _list.Labels.ApplyLabels(labels);
-        _list.OmnichannelLabels.ApplyLabels(omnichannelLabels);
-        await _contacts.RefreshAsync(ct).ConfigureAwait(true);
+        _list.Labels.ApplyLabels(await labelsRead.ConfigureAwait(true));
+        _list.OmnichannelLabels.ApplyLabels(await omnichannelLabelsRead.ConfigureAwait(true));
+        await contactsRead.ConfigureAwait(true);
 
         _list.RebuildFilterTabs();
         _list.RefreshConversationList();
@@ -200,32 +260,6 @@ internal sealed class WorkspaceLoader
         _room.GroupParticipants.RefreshLocalizedText();
         _timeline.History.RefreshLocalizedText();
         _composer.Autocomplete.ChannelMentionPicker.RefreshLocalizedText();
-
-        if (renderedFromCache)
-        {
-            // Persist the composer text, then make every other room load its changes when it is opened.
-            _composer.Drafts.SaveActive();
-            _cache.ClearMessages(_room.ActiveRoomId);
-        }
-
-        if (_room.ActiveRoomId != Guid.Empty)
-        {
-            Guid openId = _room.ActiveRoomId;
-            if (_cache.FindRoom(openId) is { } open)
-            {
-                await _opener.RefreshAsync(open, openBefore, ct).ConfigureAwait(true);
-            }
-            else
-            {
-                _closer.CloseGone(openId);
-            }
-        }
-        else
-        {
-            await _opener.OpenFirstAsync(false, ct).ConfigureAwait(true);
-        }
-
-        _opener.MarkFirstLoadDone();
     }
 
     // The "try again" of the empty list: a failure stays on the list, which already says it.

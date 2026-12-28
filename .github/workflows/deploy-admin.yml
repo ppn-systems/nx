@@ -59,6 +59,8 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
+          # A ref from before global.json existed is built with the SDK that this workflow's own commit names.
+          [ -f global.json ] || git show "$GITHUB_SHA:global.json" > global.json
           sha="$(git rev-parse HEAD)"
           echo "COMMIT_SHA=$sha" >> "$GITHUB_ENV"
           echo "BUILD_ID=${sha:0:12}" >> "$GITHUB_ENV"
@@ -97,10 +99,11 @@ jobs:
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "10.0.x"
+          global-json-file: global.json
 
       - name: Publish portal
-        run: dotnet publish wasm/Nx.Web/Nx.Web.csproj -c Release -o out "-p:AdminBuildId=$BUILD_ID"
+        # A ref from before Directory.Build.props turned SourceLink off needs it here: the SDK rejects the commit ids.
+        run: dotnet publish wasm/Nx.Web/Nx.Web.csproj -c Release -o out "-p:AdminBuildId=$BUILD_ID" -p:EnableSourceLink=false
 
       - name: Write runtime configuration
         run: |

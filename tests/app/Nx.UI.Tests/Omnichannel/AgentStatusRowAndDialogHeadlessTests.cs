@@ -126,7 +126,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
             Assert.True(scene.Top(row) < scene.Top(conversations));
             // Nothing but the row stands above the customers.
             Assert.Equal(scene.Top(conversations), scene.Top(row) + row.Bounds.Height, 0.5);
-            Assert.False(scene.Dialog.IsEffectivelyVisible);
+            Assert.False(scene.IsDialogShown);
             Assert.DoesNotContain(
                 scene.List.GetVisualDescendants().OfType<RadioButton>(),
                 static choice => choice.IsEffectivelyVisible);
@@ -228,7 +228,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
                 Assert.Equal("Bị khóa", status.Text);
                 Assert.True(scene.Named<Ellipse>("LockedDot").IsEffectivelyVisible);
                 Assert.Equal(scene.Brush("Nx.Danger"), ColorOf(status.Foreground));
-                Assert.False(scene.Dialog.IsEffectivelyVisible);
+                Assert.False(scene.IsDialogShown);
 
                 scene.Vm.L.Locale = AppLocale.English;
                 scene.Pump();
@@ -625,6 +625,9 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
         public Button StatusRow => this.Named<Button>("AgentStatusRow");
 
         public Border Dialog => this.Named<Border>("Backdrop", typeof(AgentStatusDialogView));
+
+        // The dialog is only built when it is first opened, so before that there is no part of it to look for.
+        public bool IsDialogShown => window.GetVisualDescendants().OfType<AgentStatusDialogView>().Any(static view => view.IsEffectivelyVisible);
 
         public T Named<T>(string name, Type? within = null)
             where T : Control

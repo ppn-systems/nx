@@ -4,9 +4,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Threading;
-using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.Components.Views;
 
@@ -28,14 +26,6 @@ public sealed partial class DangerConfirmModalView : UserControl
         if (change.Property == IsVisibleProperty && this.IsVisible)
         {
             Dispatcher.UIThread.Post(() => _ = DangerCancel.Focus(), DispatcherPriority.Loaded);
-        }
-    }
-
-    private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (ReferenceEquals(e.Source, sender) && this.DataContext is DangerConfirmViewModel vm)
-        {
-            vm.CloseCommand.Execute(null);
         }
     }
 }

@@ -58,7 +58,17 @@ internal sealed class StallingRelay : IDisposable
 
     public Task DropFirstAsync() => _first!.CloseOutputAsync(WebSocketCloseStatus.EndpointUnavailable, statusDescription: null, CancellationToken.None);
 
-    public void Dispose() => _listener.Close();
+    public void Dispose()
+    {
+        try
+        {
+            _listener.Close();
+        }
+        catch (ObjectDisposedException)
+        {
+            // HttpListener writes to a connection it closes, and fails when the connection is closing itself just then.
+        }
+    }
 
     private async Task AcceptAsync()
     {

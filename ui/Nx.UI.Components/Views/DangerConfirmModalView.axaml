@@ -9,7 +9,7 @@
             behaviors:DialogBehavior.IsDialog="True"
             behaviors:DialogBehavior.Close="{Binding CloseCommand}"
             AutomationProperties.Name="{Binding Title}"
-            PointerPressed="OnBackdropPointerPressed">
+            behaviors:DialogBehavior.CloseOnTapBeside="True">
         <Border MaxWidth="420"
                 Margin="16"
                 HorizontalAlignment="Stretch"

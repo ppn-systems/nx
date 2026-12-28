@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Windows;
@@ -109,7 +110,7 @@ public sealed partial class WorkspaceView : UserControl
         {
             if (_workspace?.Navigation.IsContactsSection == true)
             {
-                ContactsPaneHost.FocusSearch();
+                (ContactsPaneHost.Child as ContactsView)?.FocusSearch();
             }
             else
             {
@@ -245,6 +246,9 @@ public sealed partial class WorkspaceView : UserControl
 
     private void OnSizeChanged(object? sender, SizeChangedEventArgs e) => this.UpdateResponsiveLayout();
 
+    // The shell has a width only after what it holds was laid out, and says nothing when its answer stays "wide".
+    internal void OnShellMeasured() => this.UpdateResponsiveLayout();
+
     private void UpdateResponsiveLayout()
     {
         bool isCompact = _shell?.IsCompactLayout
@@ -253,26 +257,26 @@ public sealed partial class WorkspaceView : UserControl
 
         if (_workspace?.Navigation.IsPersonalMeSection == true)
         {
-            MobileMePaneHost.IsVisible = true;
-            ContactsPaneHost.IsVisible = false;
+            MobileMePaneHost.IsShown = true;
+            ContactsPaneHost.IsShown = false;
             ListPaneHost.IsVisible = false;
             TimelinePaneHost.IsVisible = false;
             DetailsPaneHost.IsVisible = false;
             return;
         }
 
-        MobileMePaneHost.IsVisible = false;
+        MobileMePaneHost.IsShown = false;
 
         if (_workspace?.Navigation.IsContactsSection == true)
         {
-            ContactsPaneHost.IsVisible = true;
+            ContactsPaneHost.IsShown = true;
             ListPaneHost.IsVisible = false;
             TimelinePaneHost.IsVisible = false;
             DetailsPaneHost.IsVisible = false;
             return;
         }
 
-        ContactsPaneHost.IsVisible = false;
+        ContactsPaneHost.IsShown = false;
 
         if (!isCompact)
         {
@@ -289,6 +293,10 @@ public sealed partial class WorkspaceView : UserControl
             Grid.SetColumn(DetailsPaneHost, 3);
             Grid.SetColumnSpan(DetailsPaneHost, 1);
             DetailsPaneHost.IsVisible = _workspace?.Navigation.IsDetailsPaneOpen ?? false;
+
+            // Wide or compact is the shell's answer, and until the shell's view has a width it is only the default: a
+            // phone would build a pane it does not show.
+            DetailsPart.IsShown = DetailsPaneHost.IsVisible && (this.FindAncestorOfType<AppShellView>() ?? (Control)this).Bounds.Width > 0;
             return;
         }
 
@@ -298,6 +306,7 @@ public sealed partial class WorkspaceView : UserControl
         ListPaneHost.IsVisible = !showConversation;
         TimelinePaneHost.IsVisible = showConversation && !showDetails;
         DetailsPaneHost.IsVisible = showDetails;
+        DetailsPart.IsShown = showDetails;
 
         if (showDetails)
         {

@@ -132,6 +132,9 @@ public sealed class SplitViewsHeadlessTests
         await RunAsync((shell, view, window) =>
         {
             WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            vm.CreateGroupModal.IsOpen = true;
+            vm.NewDirectChatModal.IsOpen = true;
+            Settle();
             CreateGroupDialogView group = Assert.Single(view.GetVisualDescendants().OfType<CreateGroupDialogView>());
             NewDirectChatDialogView direct = Assert.Single(view.GetVisualDescendants().OfType<NewDirectChatDialogView>());
             vm.CreateGroupModal.Name = "bound-name";

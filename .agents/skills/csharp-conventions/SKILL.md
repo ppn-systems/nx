@@ -48,7 +48,7 @@ Unused private members, unused parameters and production declarations that nothi
 
   ```bash
   dotnet restore server/Nx.Host/Nx.Host.csproj -r linux-x64
-  dotnet publish server/Nx.Host/Nx.Host.csproj -c Release -r linux-x64 --no-restore -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+  dotnet publish server/Nx.Host/Nx.Host.csproj -c Release -r linux-x64 --no-restore
   ```
 
   A method the AOT compiler cannot compile (an endless generic expansion through an interface, a type that cannot be loaded) fails the publish with `IL1005` naming it: `Directory.Build.props` sets `IlcResilient` to `false`, because ILC's default replaces the method with a throw and succeeds. Fix the method; never turn the setting back on. `IL1005` also fires when a method calls into a missing assembly or member, for example after a package version mismatch; fix the package reference or version there, not the method.

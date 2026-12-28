@@ -46,7 +46,7 @@ ALLOWED = {
     "checkout", "diff", "log", "grep", "oneline", "ls-tree", "ls-remote", "name-only", "refs", "heads", "repos",
     "pulls", "issues", "files", "reviews", "verbosity", "minimal", "no-build", "no-restore", "filter", "Release",
     "linux-x64", "run", "showcase", "exec", "EXEC-PR", "EXEC-HEAD", "EXEC-ISSUES", "REVIEW-URL", "REVIEW-VERDICT",
-    "FullyQualifiedName", "Category", "Integration", "EnableSourceLink", "EnableSourceControlManagerQueries", "false",
+    "FullyQualifiedName", "Category", "Integration", "EnableSourceLink", "false",
     "true", "var", "this", "using", "static", "await", "const", "string", "long", "ushort", "uuid", "smallint",
     "timestamptz", "nullable", "disable", "NoWarn", "Version", "never", "http", "https", "mailto", "style",
     # web platform and SQL keywords

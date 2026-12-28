@@ -107,9 +107,11 @@ exec "$(command -v docker)" "\$@"
 STUB
 chmod +x "$work/bin/docker"
 
+# What a deploy changes besides the image tag.
+echo "NX_DB_RUNTIME_PASSWORD=smoke-runtime-password" > "$stack/.env.fragment.extra"
 # run_deploy: deploys $new_tag; the output goes to $work/deploy.log.
 run_deploy() {
-  printf 'NX_IMAGE_TAG=%s\n' "$new_tag" > "$stack/.env.fragment"
+  printf 'NX_IMAGE_TAG=%s\n' "$new_tag" | cat - "$stack/.env.fragment.extra" > "$stack/.env.fragment"
   printf 'GHCR_USER=smoke\nGHCR_TOKEN=smoke\n' > "$stack/.ghcr-login"
   env -i PATH="$work/bin:$PATH" HOME="${HOME:-/root}" ${DOCKER_HOST:+DOCKER_HOST="$DOCKER_HOST"} \
     ${DOCKER_CONFIG:+DOCKER_CONFIG="$DOCKER_CONFIG"} ${DOCKER_CONTEXT:+DOCKER_CONTEXT="$DOCKER_CONTEXT"} \
@@ -121,18 +123,34 @@ psql_owner() { compose exec -T postgres psql -U nx -d nx -v ON_ERROR_STOP=1 -tAc
 
 old_host="$(compose ps -q host)"
 checksum="$(psql_owner "SELECT encode(checksum, 'hex') FROM schema_migrations WHERE version = '0001_baseline.sql'")"
-# The new migration fails: a recorded checksum differs. It waits first: this session holds the lock of the runner.
-psql_owner "UPDATE schema_migrations SET checksum = '\x00' WHERE version = '0001_baseline.sql'" > /dev/null
-psql_owner "SELECT pg_advisory_lock(78880001); SELECT pg_sleep(600)" > /dev/null 2>&1 &
-holder=$!
 held="SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted"
 waiting="SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
-waited=0
-until [ "$(psql_owner "$held")" = 1 ]; do
-  [ "$waited" -lt 30 ] || fail "the lock of the runner could not be taken"
-  sleep 1
-  waited=$((waited + 1))
-done
+# hold_runner_lock: a session holds the lock of the migration runner until release_runner_lock.
+hold_runner_lock() {
+  local waited=0
+  psql_owner "SELECT pg_advisory_lock(78880001); SELECT pg_sleep(600)" > /dev/null 2>&1 &
+  holder=$!
+  until [ "$(psql_owner "$held")" = 1 ]; do
+    [ "$waited" -lt 30 ] || fail "the lock of the runner could not be taken"
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+release_runner_lock() {
+  psql_owner "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND granted" > /dev/null
+  wait "$holder" 2> /dev/null || true
+}
+wait_for_one_waiter() {
+  local waited=0
+  until [ "$(psql_owner "$waiting")" = 1 ]; do
+    [ "$waited" -lt 90 ] || fail "$1"
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+# The new migration fails: a recorded checksum differs. It waits first: this session holds the lock of the runner.
+psql_owner "UPDATE schema_migrations SET checksum = '\\x00' WHERE version = '0001_baseline.sql'" > /dev/null
+hold_runner_lock
 
 run_deploy &
 deploy=$!
@@ -151,8 +169,7 @@ assert_stable host "while the migration waits"
 accepts_connection || fail "while the migration waits: the old host accepts no connection"
 echo "ok old_host_serves_while_the_new_migration_waits"
 
-psql_owner "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND granted" > /dev/null
-wait "$holder" 2> /dev/null || true
+release_runner_lock
 rc=0
 wait "$deploy" || rc=$?
 [ "$rc" = 1 ] || { cat "$work/deploy.log" >&2; fail "a deploy with a failing migration ended with $rc"; }
@@ -167,9 +184,44 @@ grep -q "^NX_IMAGE_TAG='\?$tag'\?$" "$stack/.env" || fail "after the failed migr
 echo "ok failed_migration_leaves_the_old_host_container"
 
 psql_owner "UPDATE schema_migrations SET checksum = '\\x$checksum' WHERE version = '0001_baseline.sql'" > /dev/null
-run_deploy || { cat "$work/deploy.log" >&2; fail "the deploy of the new version failed"; }
+
+# A deploy with a changed runtime password, over a migrate-init that a lost connection left running: the leftover is
+# replaced, a new connection still gets in with the old password while the new migration waits, and with the new one
+# after the deploy.
+old_password=smoke-runtime-password
+new_password=smoke-runtime-password-2
+# Over the network, where the server asks for the password; the local socket trusts.
+runtime_login() {
+  compose exec -T -e PGPASSWORD="$1" postgres psql -h postgres -U nx_runtime -d nx -tAc 'SELECT 1' > /dev/null 2>&1
+}
+runtime_login "$old_password" || fail "the old runtime password does not work before the deploy"
+hold_runner_lock
+compose up -d --no-deps --force-recreate migrate-init || fail "compose could not start the leftover migration"
+wait_for_one_waiter "the leftover migration did not reach the lock"
+leftover="$(compose ps -a -q migrate-init)"
+
+echo "NX_DB_RUNTIME_PASSWORD=$new_password" > "$stack/.env.fragment.extra"
+run_deploy &
+deploy=$!
+waited=0
+until migration="$(compose ps -a -q migrate-init)" && [ -n "$migration" ] && [ "$migration" != "$leftover" ] \
+  && [ "$(psql_owner "$waiting")" = 1 ]; do
+  kill -0 "$deploy" 2> /dev/null || { cat "$work/deploy.log" >&2; fail "the deploy ended before its migration waited"; }
+  [ "$waited" -lt 180 ] || { cat "$work/deploy.log" >&2; fail "the leftover migration was not replaced"; }
+  sleep 1
+  waited=$((waited + 1))
+done
+runtime_login "$old_password" || fail "while the migration waits: a new connection with the old password fails"
+if runtime_login "$new_password"; then fail "while the migration waits: the new password is already set"; fi
+echo "ok old_password_works_while_the_new_migration_waits"
+release_runner_lock
+wait "$deploy" || { cat "$work/deploy.log" >&2; fail "the deploy of the new version failed"; }
 [ "$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q host)")" = "$new_image" ] \
   || fail "after the deploy: the host does not run the new version"
+runtime_login "$new_password" || fail "after the deploy: the new password does not work"
+if runtime_login "$old_password"; then fail "after the deploy: the old password still works"; fi
+# The smoke file's own services use the new password from here on.
+sed -i "s/^NX_DB_RUNTIME_PASSWORD=.*/NX_DB_RUNTIME_PASSWORD=$new_password/" "$work/env"
 echo "ok deploy_replaces_the_host_after_the_migration"
 
 # An empty machine: no container, no volume, no earlier version.

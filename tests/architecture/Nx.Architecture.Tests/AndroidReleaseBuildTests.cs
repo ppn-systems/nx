@@ -169,6 +169,7 @@ public sealed partial class AndroidReleaseBuildTests
     [InlineData("app/Nx.Shell/Services/Rooms/RoomService.cs", false)]
     [InlineData(".github/workflows/ci.yml", true)]
     [InlineData(".github/workflows/packages.yml", true)]
+    [InlineData("global.json", true)]
     [InlineData("Directory.Packages.props", true)]
     [InlineData("Directory.Build.props", true)]
     [InlineData("Directory.Build.targets", true)]

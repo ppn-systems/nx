@@ -30,10 +30,10 @@ Only the owner changes these. If a task cannot be done without breaking one, sto
 ## Build and test
 
 - Run one `dotnet` command at a time, on a `.csproj`, with `-c Release`. All projects write to one shared `artifacts/` tree, so parallel runs corrupt each other. Never build `Nx.sln`: it contains the mobile heads, which need workloads.
-- In a cloud session `dotnet` is at `/root/.dotnet`, there is no Docker and no mobile workload, and every build needs `-p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false`. Commit nothing for that.
+- In a cloud session `dotnet` is at `/root/.dotnet`, there is no Docker and no mobile workload.
 
 ```bash
-dotnet build <path/to/project.csproj> -c Release -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
+dotnet build <path/to/project.csproj> -c Release
 dotnet test <path/to/tests.csproj> -c Release --no-build --verbosity minimal
 ```
 
