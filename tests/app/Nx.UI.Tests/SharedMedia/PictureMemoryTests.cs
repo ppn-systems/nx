@@ -245,6 +245,42 @@ public sealed class PictureMemoryTests
     }
 
     [SingleThreadFact]
+    public async Task ADropWhileAPushedRowWaits_BuildsItFirst_ThenKeepsThePlace()
+    {
+        QueuedUIDispatcher ui = new();
+        ChatMessageItem message = null!;
+        PictureScene scene = await PictureScene.OpenLimitedAsync(new PictureBudget(0), s => message = s.Stored(1, s_a), ui).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
+        bool Ran(Func<bool> condition)
+        {
+            ui.RunAll();
+            return condition();
+        }
+
+        await PictureScene.UntilAsync(() => Ran(() => scene.Row(message) is { AttachmentImageBytes: null, AttachmentImageWidth: 40 })).ConfigureAwait(true);
+        scene.Row(message).ShowPictureOnScreen(true);
+        await PictureScene.UntilAsync(() => Ran(() => scene.Row(message).AttachmentImageBytes is not null)).ConfigureAwait(true);
+        scene.Row(message).ShowPictureOnScreen(false);
+        ChatMessageItem pushed = scene.Next(body: "chữ");
+        List<bool> pushedRowWasThere = [];
+        scene.Workspace.MessageTimeline.PlaceKeepingRequested += (_, change) =>
+        {
+            pushedRowWasThere.Add(scene.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Any(r => r.MessageId == pushed.MessageId));
+            change();
+        };
+
+        // The trim is queued before the pass that would show the pushed row.
+        scene.Push(pushed);
+        scene.Workspace.Navigation.IsDetailsPaneOpen = true;
+        scene.Workspace.Navigation.IsDetailsPaneOpen = false;
+        ui.RunAll();
+
+        Assert.Null(scene.Row(message).AttachmentImageBytes);
+        Assert.NotEmpty(pushedRowWasThere);
+        Assert.All(pushedRowWasThere, Assert.True);
+    }
+
+    [SingleThreadFact]
     public async Task OpenRooms_LoseAfterTheRoomsNobodyHasOpen()
     {
         PictureBudget pictures = new(2000);

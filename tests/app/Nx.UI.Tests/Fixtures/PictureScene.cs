@@ -37,7 +37,7 @@ internal sealed class PictureScene : IAsyncDisposable
 
     public static readonly Guid ThirdRoomId = Guid.Parse("01930000-0000-7000-8000-00000000f617");
 
-    private PictureScene(FakeTimeProvider time, PictureBudget? pictures)
+    private PictureScene(FakeTimeProvider time, PictureBudget? pictures, IUIDispatcher? ui = null)
     {
         this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
         ConversationRoomItem room = new()
@@ -105,7 +105,7 @@ internal sealed class PictureScene : IAsyncDisposable
 
         this.Workspace = new WorkspaceViewModel(
             session,
-            new SingleThreadUIDispatcher(),
+            ui ?? new SingleThreadUIDispatcher(),
             this.Loc,
             this.Picker,
             time,
@@ -233,9 +233,9 @@ internal sealed class PictureScene : IAsyncDisposable
     /// A third room, a limit on the picture bytes and the details panel closed. <paramref name="fill"/> stores the
     /// pictures before the first room is opened.
     /// </summary>
-    public static async Task<PictureScene> OpenLimitedAsync(PictureBudget pictures, Action<PictureScene> fill)
+    public static async Task<PictureScene> OpenLimitedAsync(PictureBudget pictures, Action<PictureScene> fill, IUIDispatcher? ui = null)
     {
-        PictureScene scene = new(new FakeTimeProvider(Now), pictures);
+        PictureScene scene = new(new FakeTimeProvider(Now), pictures, ui);
         fill(scene);
         scene.Workspace.ApplyPreferences(new UserPreferences { AutoPreloadMediaOnSync = true });
         scene.Workspace.Navigation.IsDetailsPaneOpen = false;

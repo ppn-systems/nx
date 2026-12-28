@@ -246,8 +246,6 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         _disposed = true;
         _pictures.Detach(this);
-        _navigation.PropertyChanged -= this.OnPanelChanged;
-        _room.DetailsDrawer.PropertyChanged -= this.OnPanelChanged;
         _session.PollChanged -= this.OnPollChanged;
         _expiry.Dispose();
         _pollEnds.Dispose();

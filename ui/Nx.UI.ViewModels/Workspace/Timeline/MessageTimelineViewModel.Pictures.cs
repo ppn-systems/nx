@@ -104,6 +104,12 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
             return 0;
         }
 
+        // What was pushed and waits for its pass is built as arrivals are, not moved by this.
+        if (roomId == _entriesRoomId)
+        {
+            this.ShowStaleRows();
+        }
+
         HashSet<Guid> inPanel = this.InPanel(roomId);
         long dropped = 0;
         for (int i = 0; i < messages.Count && dropped < atLeast; i++)
