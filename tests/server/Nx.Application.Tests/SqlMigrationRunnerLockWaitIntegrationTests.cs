@@ -63,7 +63,10 @@ public sealed class SqlMigrationRunnerLockWaitIntegrationTests : IAsyncLifetime
         {
             await ExecAsync(reader, ReadSecond).ConfigureAwait(true);
             Task migration = this.ApplyAsync(TwoTables, Waits(1000, 2000, 300_000), default);
-            await this.WaitForAsync("SELECT is_called FROM tries").ConfigureAwait(true);
+            // Refused at second_table means that the script holds first_table.
+            await this.WaitForAsync(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation = 'second_table'::regclass AND NOT granted)")
+                .ConfigureAwait(true);
 
             _ = await this.ScalarAsync("SELECT count(*) FROM first_table").WaitAsync(s_limit).ConfigureAwait(true);
             Assert.False(migration.IsCompleted);
@@ -97,6 +100,86 @@ public sealed class SqlMigrationRunnerLockWaitIntegrationTests : IAsyncLifetime
 
         Assert.Equal(0L, await this.AddedColumnsAsync().ConfigureAwait(true));
         Assert.Equal(0L, await this.RecordedAsync(Script).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task PauseThatWouldPassTheLimit_GivesUpAtOnce()
+    {
+        NpgsqlConnection reader = await _admin.OpenConnectionAsync().ConfigureAwait(true);
+        await using (reader.ConfigureAwait(true))
+        {
+            await ExecAsync(reader, ReadSecond).ConfigureAwait(true);
+
+            MigrationFailedException failure = await Assert.ThrowsAsync<MigrationFailedException>(
+                () => this.ApplyAsync(TwoTables, Waits(200, 600_000, 60_000), default).WaitAsync(s_limit)).ConfigureAwait(true);
+
+            Assert.Equal(PostgresErrorCodes.LockNotAvailable, Assert.IsType<PostgresException>(failure.InnerException).SqlState);
+        }
+
+        Assert.Equal(1L, await this.ScalarAsync("SELECT last_value FROM tries").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TimeLimit_CountsForTheWholeRun_FromTheFirstRefusal()
+    {
+        const string NextScript = "9999_lock_wait_next.sql";
+
+        // The first script is refused once and then takes as long as the whole limit.
+        const string Slow = "ALTER TABLE first_table ADD COLUMN added int; SELECT pg_sleep(8);";
+        const string Blocked = "SELECT nextval('tries'); ALTER TABLE second_table ADD COLUMN added int;";
+
+        NpgsqlConnection first = await _admin.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection second = await _admin.OpenConnectionAsync().ConfigureAwait(true);
+        await using (first.ConfigureAwait(true))
+        await using (second.ConfigureAwait(true))
+        {
+            await ExecAsync(first, "BEGIN; SELECT count(*) FROM first_table;").ConfigureAwait(true);
+            await ExecAsync(second, ReadSecond).ConfigureAwait(true);
+            Task migration = SqlMigrationRunner.ApplyPendingAsync(
+                _admin,
+                [Migration(Script, Slow), Migration(NextScript, Blocked)],
+                Waits(500, 2000, 8000),
+                default);
+            await this.WaitForAsync(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation = 'first_table'::regclass AND NOT granted)")
+                .ConfigureAwait(true);
+            await this.WaitForAsync($"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid IN ({RunnerSession}) AND state = 'idle')")
+                .ConfigureAwait(true);
+            await ExecAsync(first, "COMMIT;").ConfigureAwait(true);
+
+            MigrationFailedException failure = await Assert.ThrowsAsync<MigrationFailedException>(
+                () => migration.WaitAsync(s_limit)).ConfigureAwait(true);
+
+            Assert.Equal(NextScript, failure.ScriptName);
+            Assert.Equal("second_table", failure.LockWaitedFor);
+        }
+
+        // No second try: the run had no time left.
+        Assert.Equal(1L, await this.ScalarAsync("SELECT last_value FROM tries").ConfigureAwait(true));
+        Assert.Equal(1L, await this.RecordedAsync(Script).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task LookThatFails_DoesNotEndTheMigration()
+    {
+        // The runner holds the only connection of this pool, so the look for what it waits for cannot open one.
+        NpgsqlConnectionStringBuilder oneConnection = new(_postgres.GetConnectionString()) { MaxPoolSize = 1, Timeout = 1 };
+        NpgsqlDataSource narrow = PostgresDataSourceFactory.Create(oneConnection.ConnectionString);
+        await using (narrow.ConfigureAwait(true))
+        {
+            NpgsqlConnection reader = await _admin.OpenConnectionAsync().ConfigureAwait(true);
+            await using (reader.ConfigureAwait(true))
+            {
+                await ExecAsync(reader, ReadSecond).ConfigureAwait(true);
+
+                MigrationFailedException failure = await Assert.ThrowsAsync<MigrationFailedException>(
+                    () => SqlMigrationRunner.ApplyPendingAsync(narrow, [Migration(Script, TwoTables)], Waits(4000, 100, 5000), default)
+                        .WaitAsync(s_limit)).ConfigureAwait(true);
+
+                Assert.Equal("unknown", failure.LockWaitedFor);
+                Assert.Equal(PostgresErrorCodes.LockNotAvailable, Assert.IsType<PostgresException>(failure.InnerException).SqlState);
+            }
+        }
     }
 
     [Fact]
@@ -206,12 +289,11 @@ public sealed class SqlMigrationRunnerLockWaitIntegrationTests : IAsyncLifetime
         _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
+    private static SqlMigrationRunner.MigrationScript Migration(string version, string sql)
+        => new(version, sql, Encoding.UTF8.GetBytes(sql));
+
     private Task ApplyAsync(string sql, SqlMigrationRunner.MigrationLockWaits waits, CancellationToken ct)
-        => SqlMigrationRunner.ApplyPendingAsync(
-            _admin,
-            [new SqlMigrationRunner.MigrationScript(Script, sql, Encoding.UTF8.GetBytes(sql))],
-            waits,
-            ct);
+        => SqlMigrationRunner.ApplyPendingAsync(_admin, [Migration(Script, sql)], waits, ct);
 
     private async Task ExecAsync(string sql)
     {

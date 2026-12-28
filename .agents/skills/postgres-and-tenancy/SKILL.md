@@ -36,7 +36,9 @@ Integration tests connect as a superuser, and a superuser bypasses row-level sec
 3. Write it idempotently (`IF NOT EXISTS`, `DROP POLICY IF EXISTS`).
 4. A new tenant table needs, in the same script: `organization_id uuid NOT NULL` inside the primary key and every foreign key; `ENABLE` and `FORCE ROW LEVEL SECURITY`; the policy `nx_<table>_organization_isolation` in the same form as the newest script that creates a table; and `GRANT SELECT, INSERT, UPDATE, DELETE ON <table> TO nx_app` (append-only tables get `SELECT, INSERT` only). A forgotten grant works in superuser tests and fails in production.
 5. No data changes on row-level-security tables inside a migration: migrations run as the owner, who has no tenant setting. Look at how existing scripts use a `SECURITY DEFINER` function when a backfill is unavoidable.
-6. Enums are `smallint` with C# enums; times are `timestamptz` in UTC; keep tombstone columns instead of deleting rows that ordering or audit depends on.
+6. No `BEGIN`, `COMMIT` or `ROLLBACK` statement: the runner runs each script in one transaction (`MigrationTransactionGuardTests`).
+7. A deploy migrates while the previous release still serves, so a script must work with that release: do not drop, rename or tighten what it still reads or writes; remove it one release after the code stopped using it.
+8. Enums are `smallint` with C# enums; times are `timestamptz` in UTC; keep tombstone columns instead of deleting rows that ordering or audit depends on.
 
 These test files in `tests/server/Nx.Application.Tests` are pinned to the migration set and change with every migration. Declare them in the prompt:
 

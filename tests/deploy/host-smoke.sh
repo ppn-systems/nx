@@ -2,7 +2,9 @@
 # Copyright (c) 2026 PPN Systems. All rights reserved.
 # Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 # Smoke test: starts postgres, migrate-init and host from deploy/docker-compose.yml with test values, then recreates
-# the host. Then it brings up the stack with the tunnel profile on the file's own fixed subnet. Needs Docker with compose, so run.sh does not include it. Usage: bash tests/deploy/host-smoke.sh
+# the host. Then the real deploy/remote-deploy.sh deploys a second version: with a migration that waits and fails, and
+# then with one that works. Then it brings up the stack with the tunnel profile on the file's own fixed subnet. Needs
+# Docker with compose, so run.sh does not include it. Usage: bash tests/deploy/host-smoke.sh
 # NX_SMOKE_IMAGE names an already built Host image; without it the image is built from deploy/docker/host.Dockerfile.
 set -euo pipefail
 
@@ -63,6 +65,122 @@ assert_serving "after recreate"
 key_after="$(server_key)"
 [ "$key_after" = "$key_before" ] || fail "public key changed across a recreate: '$key_before' then '$key_after'"
 echo "ok host_keeps_its_key_across_a_recreate ($key_after)"
+
+# The deploy of a new version with the real remote-deploy.sh. While its migrate-init waits, and after its migration
+# failed, the old Host is the same container and still accepts connections.
+new_tag="$tag-new"
+new_image="ghcr.io/ppn-systems/nx-host:$new_tag"
+smoke_images+=("$new_image")
+docker tag "$image" "$new_image"
+
+stack="$work/deploy"
+mkdir -p "$stack/backup" "$stack/postgres" "$work/bin"
+cp "$smoke_root/deploy/remote-deploy.sh" "$smoke_root/deploy/deploy-lib.sh" "$smoke_root/deploy/docker-compose.yml" "$stack/"
+cp "$smoke_root/deploy/backup/check-config.sh" "$stack/backup/"
+cp "$smoke_root/deploy/postgres/runtime-role.sql" "$stack/postgres/"
+# Set but empty: compose wants the variable, and the script then leaves the tunnel off.
+sed 's/^CLOUDFLARE_TUNNEL_TOKEN=.*/CLOUDFLARE_TUNNEL_TOKEN=/' "$work/env" > "$stack/.env"
+# The sidecar is a stand-in that answers every request with 200: the health gate asks only for /healthz.
+cat "$work/override.yml" - > "$work/deploy-override.yml" <<'YML'
+services:
+  sidecar:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "-c"]
+    command: ['while true; do printf "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" | nc -l -p 8080 >/dev/null; done']
+    init: true
+YML
+# Docker as the script sees it: there is no registry to sign in to or to pull from, nothing of this machine is pruned,
+# and the project has the name of this run.
+cat > "$work/bin/docker" <<STUB
+#!/usr/bin/env bash
+case "\$1" in
+  login) cat > /dev/null; exit 0 ;;
+  logout) exit 0 ;;
+  image) case "\$2" in prune|rm) exit 0 ;; esac ;;
+  run) set -- "\${@/#nx_default/${project}_default}" ;;
+  compose)
+    case " \$* " in *" pull "*) exit 0 ;; esac
+    # The script always starts with: compose -f docker-compose.yml
+    set -- compose -p "$project" -f docker-compose.yml -f "$work/deploy-override.yml" "\${@:4}" ;;
+esac
+exec "$(command -v docker)" "\$@"
+STUB
+chmod +x "$work/bin/docker"
+
+# run_deploy: deploys $new_tag; the output goes to $work/deploy.log.
+run_deploy() {
+  printf 'NX_IMAGE_TAG=%s\n' "$new_tag" > "$stack/.env.fragment"
+  printf 'GHCR_USER=smoke\nGHCR_TOKEN=smoke\n' > "$stack/.ghcr-login"
+  env -i PATH="$work/bin:$PATH" HOME="${HOME:-/root}" ${DOCKER_HOST:+DOCKER_HOST="$DOCKER_HOST"} \
+    ${DOCKER_CONFIG:+DOCKER_CONFIG="$DOCKER_CONFIG"} ${DOCKER_CONTEXT:+DOCKER_CONTEXT="$DOCKER_CONTEXT"} \
+    ${DOCKER_TLS_VERIFY:+DOCKER_TLS_VERIFY="$DOCKER_TLS_VERIFY"} \
+    ${DOCKER_CERT_PATH:+DOCKER_CERT_PATH="$DOCKER_CERT_PATH"} NX_GATE_ROW=2 NX_GATE_INTERVAL=2 \
+    bash "$stack/remote-deploy.sh" "$stack" "$new_tag" staging > "$work/deploy.log" 2>&1
+}
+psql_owner() { compose exec -T postgres psql -U nx -d nx -v ON_ERROR_STOP=1 -tAc "$1"; }
+
+old_host="$(compose ps -q host)"
+checksum="$(psql_owner "SELECT encode(checksum, 'hex') FROM schema_migrations WHERE version = '0001_baseline.sql'")"
+# The new migration fails: a recorded checksum differs. It waits first: this session holds the lock of the runner.
+psql_owner "UPDATE schema_migrations SET checksum = '\x00' WHERE version = '0001_baseline.sql'" > /dev/null
+psql_owner "SELECT pg_advisory_lock(78880001); SELECT pg_sleep(600)" > /dev/null 2>&1 &
+holder=$!
+held="SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted"
+waiting="SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+waited=0
+until [ "$(psql_owner "$held")" = 1 ]; do
+  [ "$waited" -lt 30 ] || fail "the lock of the runner could not be taken"
+  sleep 1
+  waited=$((waited + 1))
+done
+
+run_deploy &
+deploy=$!
+waited=0
+until [ "$(psql_owner "$waiting")" = 1 ]; do
+  kill -0 "$deploy" 2> /dev/null || { cat "$work/deploy.log" >&2; fail "the deploy ended before its migration waited"; }
+  [ "$waited" -lt 180 ] || { cat "$work/deploy.log" >&2; fail "migrate-init of the new version did not reach the lock"; }
+  sleep 1
+  waited=$((waited + 1))
+done
+migration="$(compose ps -a -q migrate-init)"
+[ "$(docker inspect --format '{{.Config.Image}} {{.State.Status}}' "$migration")" = "$new_image running" ] \
+  || fail "the waiting migration is not that of the new version"
+[ "$(compose ps -q host)" = "$old_host" ] || fail "while the migration waits: the old host container was replaced"
+assert_stable host "while the migration waits"
+accepts_connection || fail "while the migration waits: the old host accepts no connection"
+echo "ok old_host_serves_while_the_new_migration_waits"
+
+psql_owner "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND granted" > /dev/null
+wait "$holder" 2> /dev/null || true
+rc=0
+wait "$deploy" || rc=$?
+[ "$rc" = 1 ] || { cat "$work/deploy.log" >&2; fail "a deploy with a failing migration ended with $rc"; }
+grep -q "still up on the old version ($tag)" "$work/deploy.log" \
+  || { cat "$work/deploy.log" >&2; fail "the failed deploy does not say that the old version is up"; }
+grep -q "Script=0001_baseline.sql" "$work/deploy.log" \
+  || { cat "$work/deploy.log" >&2; fail "the failed deploy does not show the log of the migration"; }
+[ "$(compose ps -q host)" = "$old_host" ] || fail "after the failed migration: the old host container was replaced"
+assert_stable host "after the failed migration"
+accepts_connection || fail "after the failed migration: the old host accepts no connection"
+grep -q "^NX_IMAGE_TAG='\?$tag'\?$" "$stack/.env" || fail "after the failed migration: .env does not name $tag"
+echo "ok failed_migration_leaves_the_old_host_container"
+
+psql_owner "UPDATE schema_migrations SET checksum = '\\x$checksum' WHERE version = '0001_baseline.sql'" > /dev/null
+run_deploy || { cat "$work/deploy.log" >&2; fail "the deploy of the new version failed"; }
+[ "$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q host)")" = "$new_image" ] \
+  || fail "after the deploy: the host does not run the new version"
+echo "ok deploy_replaces_the_host_after_the_migration"
+
+# An empty machine: no container, no volume, no earlier version.
+compose down --volumes || fail "compose could not remove the stack before the first deploy"
+rm -f "$stack/.env.previous"
+grep -v '^NX_IMAGE_TAG=' "$stack/.env" > "$stack/.env.tmp"
+mv "$stack/.env.tmp" "$stack/.env"
+run_deploy || { cat "$work/deploy.log" >&2; fail "the first deploy on an empty machine failed"; }
+assert_stable host "first deploy"
+accepts_connection || fail "first deploy: the host accepts no connection"
+echo "ok first_deploy_on_an_empty_machine"
 
 # The tunnel's pinned address is free when cloudflared starts, on a first deploy and on the next one. This part keeps
 # the file's own network definition, so it fails on a machine where 172.30.77.0/24 is already in use. cloudflared and
