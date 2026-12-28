@@ -14,9 +14,9 @@ namespace Nx.Handlers.Realtime;
 
 internal sealed class RoutingRealtimeNotifier : IRoutingRealtimeNotifier
 {
-    private readonly OmnichannelSender _sender;
+    private readonly RealtimeSender _sender;
 
-    public RoutingRealtimeNotifier(OmnichannelSender sender)
+    public RoutingRealtimeNotifier(RealtimeSender sender)
     {
         ArgumentNullException.ThrowIfNull(sender);
         _sender = sender;

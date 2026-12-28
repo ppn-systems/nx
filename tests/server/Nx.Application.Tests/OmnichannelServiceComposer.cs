@@ -31,12 +31,12 @@ internal static class OmnichannelServiceComposer
         IOutboundMessageStore? outboundStore = null)
     {
         ILogger log = logger ?? NullLogger<OmnichannelService>.Instance;
-        CallerAccessGuard guard = new(memberDirectory, store, routing);
+        CallerAccessGuard guard = new(memberDirectory, store);
         ConversationEventPublisher publisher = new(store, realtime, log);
 
         ChannelAccountService accounts = new(store, store, guard, time, log, store, store);
         ConversationSyncService sync = new(store, store, new InMemoryGroupParticipantStore(store), guard);
-        ConversationHistoryService history = new(store, store, store, store, guard, time);
+        ConversationHistoryService history = new(store, store, store, guard, time);
         ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, log);
         ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
         MediaAccess mediaAccess = new(store, routing);

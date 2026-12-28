@@ -33,6 +33,7 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
     private readonly IConnectionGroupRegistry _groups;
     private readonly ConnectionRegistry _registry;
     private readonly RoomTimelineDispatch _timeline;
+    private readonly RealtimeSender _sender;
     private readonly RealtimeFailureLog _failures;
 
     public ChatRealtimeNotifier(
@@ -52,6 +53,7 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
         _registry = registry;
         _timeline = new RoomTimelineDispatch(hub, broadcaster, groups, registry, failures);
         _failures = failures ?? RealtimeFailureLog.Disabled;
+        _sender = new RealtimeSender(broadcaster, groups, registry, _failures);
     }
 
     public Task PublishRoomMessageCreatedAsync(
@@ -134,51 +136,27 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
         }
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Best-effort multi-device push; a device that misses it converges at its next SyncRoom.")]
-    public async Task PublishRoomHistoryHiddenAsync(
+    public Task PublishRoomHistoryHiddenAsync(
         OrganizationId organizationId,
         MemberId memberId,
         RoomId roomId,
         ulong excludeConnectionKey,
         CancellationToken ct = default)
-    {
-        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
-        if (connections.Count == 0)
-        {
-            return;
-        }
-
-        IConnection? excluded = _hub.GetConnection(excludeConnectionKey);
-        for (int i = 0; i < connections.Count; i++)
-        {
-            IConnection connection = connections[i];
-            if (connection.IsDisposed || ReferenceEquals(connection, excluded))
+        => _sender.ToMemberAsync<RoomListChangedEvent, RoomId>(
+            RealtimeOperation.RoomListChanged,
+            organizationId,
+            memberId,
+            static () => PacketFactory<RoomListChangedEvent>.Acquire(),
+            roomId,
+            static (packet, room) =>
             {
-                continue;
-            }
+                packet.RoomId = room.Value;
+                packet.ChangeKind = RoomListChangeKind.HistoryHidden;
+            },
+            _hub.GetConnection(excludeConnectionKey),
+            ct);
 
-            try
-            {
-                using PacketScope<RoomListChangedEvent> lease = PacketFactory<RoomListChangedEvent>.Acquire();
-                lease.Value.RoomId = roomId.Value;
-                lease.Value.ChangeKind = RoomListChangeKind.HistoryHidden;
-                await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                _failures.Report(RealtimeOperation.RoomListChanged, organizationId, ex);
-            }
-        }
-    }
-
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Best-effort multi-device label sync; clients converge via SyncConversationLabels.")]
-    public async Task PublishConversationLabelsChangedAsync(
+    public Task PublishConversationLabelsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<ConversationLabelRecord> labels,
@@ -187,35 +165,15 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
     {
         ArgumentNullException.ThrowIfNull(labels);
 
-        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
-        if (connections.Count == 0)
-        {
-            return;
-        }
-
-        IConnection? excluded = excludeConnectionKey is { } excludeId
-            ? _hub.GetConnection(excludeId)
-            : null;
-        ConversationLabelWire[] wireLabels = ChatWireMapper.ToWireLabels(labels);
-        for (int i = 0; i < connections.Count; i++)
-        {
-            IConnection connection = connections[i];
-            if (connection.IsDisposed || ReferenceEquals(connection, excluded))
-            {
-                continue;
-            }
-
-            try
-            {
-                using PacketScope<ConversationLabelsChangedEvent> lease = PacketFactory<ConversationLabelsChangedEvent>.Acquire();
-                lease.Value.Labels = wireLabels;
-                await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                _failures.Report(RealtimeOperation.ConversationLabelsChanged, organizationId, ex);
-            }
-        }
+        return _sender.ToMemberAsync<ConversationLabelsChangedEvent, ConversationLabelWire[]>(
+            RealtimeOperation.ConversationLabelsChanged,
+            organizationId,
+            memberId,
+            static () => PacketFactory<ConversationLabelsChangedEvent>.Acquire(),
+            ChatWireMapper.ToWireLabels(labels),
+            static (packet, wire) => packet.Labels = wire,
+            excludeConnectionKey is { } key ? _hub.GetConnection(key) : null,
+            ct);
     }
 
     [SuppressMessage(
@@ -277,11 +235,7 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
         }
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Best-effort multi-device push; a device that misses it asks for its polls again.")]
-    public async Task PublishOwnPollVoteAsync(
+    public Task PublishOwnPollVoteAsync(
         OrganizationId organizationId,
         MemberId memberId,
         RoomId roomId,
@@ -291,32 +245,15 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IPollRealtim
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(poll);
-        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
-        if (connections.Count == 0)
-        {
-            return;
-        }
-
-        IConnection? excluded = _hub.GetConnection(excludeConnectionKey);
-        for (int i = 0; i < connections.Count; i++)
-        {
-            IConnection connection = connections[i];
-            if (connection.IsDisposed || ReferenceEquals(connection, excluded))
-            {
-                continue;
-            }
-
-            try
-            {
-                using PacketScope<PollChangedEvent> lease = PacketFactory<PollChangedEvent>.Acquire();
-                Fill(lease.Value, roomId, messageId, poll);
-                await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                _failures.Report(RealtimeOperation.RoomTimeline, organizationId, ex);
-            }
-        }
+        return _sender.ToMemberAsync<PollChangedEvent, (RoomId Room, MessageId Message, PollRecord Poll)>(
+            RealtimeOperation.RoomTimeline,
+            organizationId,
+            memberId,
+            static () => PacketFactory<PollChangedEvent>.Acquire(),
+            (roomId, messageId, poll),
+            static (packet, state) => Fill(packet, state.Room, state.Message, state.Poll),
+            _hub.GetConnection(excludeConnectionKey),
+            ct);
     }
 
     private static void Fill(PollChangedEvent packet, RoomId roomId, MessageId messageId, PollRecord poll)

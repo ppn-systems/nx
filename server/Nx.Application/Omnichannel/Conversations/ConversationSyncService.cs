@@ -82,10 +82,8 @@ public sealed class ConversationSyncService : IConversationSyncService
             return new SyncConversationResult(OpStatus.Invalid, conversationId, 0, false, []);
         }
 
-        ConversationRecord? conversation = await _conversations
-            .GetConversationAsync(context.OrganizationId, conversationId, ct)
-            .ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        ConversationRecord? conversation = (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false))?.Conversation;
+        if (conversation is null)
         {
             return new SyncConversationResult(OpStatus.NotFound, conversationId, 0, false, []);
         }
@@ -130,10 +128,8 @@ public sealed class ConversationSyncService : IConversationSyncService
             return new GroupParticipantsResult(OpStatus.Invalid, conversationId, 0, false, []);
         }
 
-        ConversationRecord? conversation = await _conversations
-            .GetConversationAsync(context.OrganizationId, conversationId, ct)
-            .ConfigureAwait(false);
-        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        ConversationRecord? conversation = (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false))?.Conversation;
+        if (conversation is null)
         {
             return new GroupParticipantsResult(OpStatus.NotFound, conversationId, 0, false, []);
         }

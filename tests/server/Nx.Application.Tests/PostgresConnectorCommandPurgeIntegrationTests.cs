@@ -265,7 +265,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
             new PostgresChannelFriendRequestStore(_runtime!),
             new PostgresConnectorCommandStore(_runtime!, _time),
             identity,
-            new CallerAccessGuard(identity, store, new InMemoryRoutingStore(store, _time)),
+            new CallerAccessGuard(identity, store),
             new ChannelFriendRequestSettings(true, 30),
             _time,
             NullLogger.Instance);
