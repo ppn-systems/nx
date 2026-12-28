@@ -28,7 +28,7 @@ namespace Nx.Connector.Messenger.Runtime;
 internal sealed class MessengerConnectorSupervisor
 {
     public const string OutboundChannel = "nx_omni_outbound";
-    public const string InboundChannel = "nx_omni_inbound";
+    public const string MediaChannel = "nx_omni_media";
 
     private readonly IChannelRegistryStore _registry;
     private readonly IChannelAccountStore _accounts;
@@ -87,7 +87,7 @@ internal sealed class MessengerConnectorSupervisor
     public Task RunAsync(CancellationToken ct)
         => new ConnectorRunLoop(
             _listener,
-            [OutboundChannel, InboundChannel],
+            [OutboundChannel, MediaChannel],
             this.OnNotificationAsync,
             this.SweepAsync,
             _sweepInterval,
@@ -169,45 +169,41 @@ internal sealed class MessengerConnectorSupervisor
         _mediaAccounts = nextMedia;
     }
 
-    // Outbound payloads are "<organization>:<job>:<channelAccountId>"; inbound payloads are "<organization>:<eventId>". They are routing hints only, the
-    // sweep re-reads the tables. Never awaits a send or a download: the dispatchers run the pumps in the background.
+    // Both payloads are "<organization>:<job or event>:<channelAccountId>". They are routing hints only, the sweep re-reads
+    // the tables. The media channel carries only events with a file to fetch, of any platform, so an account this process does
+    // not serve is ignored. Never awaits a send or a download: the dispatchers run the pumps in the background.
     internal Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
     {
-        if (string.Equals(channel, InboundChannel, StringComparison.Ordinal))
+        if (string.Equals(channel, MediaChannel, StringComparison.Ordinal))
         {
-            this.SignalMediaForOrganization(payload, ct);
-            return Task.CompletedTask;
+            if (TryReadServed(payload, _mediaAccounts, out OrganizationId organizationId, out Guid accountId))
+            {
+                _media.Signal(organizationId, accountId, ct);
+            }
         }
-
-        if (!string.Equals(channel, OutboundChannel, StringComparison.Ordinal))
+        else if (string.Equals(channel, OutboundChannel, StringComparison.Ordinal)
+            && TryReadServed(payload, _managed, out OrganizationId organizationId, out Guid accountId))
         {
-            return Task.CompletedTask;
-        }
-
-        if (NotificationPayload.TryReadOutbound(payload, out Guid organization, out Guid accountId)
-            && _managed.TryGetValue(accountId, out OrganizationId managedOrganization)
-            && managedOrganization == new OrganizationId(organization))
-        {
-            _dispatcher.Signal(managedOrganization, accountId, ct);
+            _dispatcher.Signal(organizationId, accountId, ct);
         }
 
         return Task.CompletedTask;
     }
 
-    private void SignalMediaForOrganization(string payload, CancellationToken ct)
+    private static bool TryReadServed(
+        string payload,
+        IReadOnlyDictionary<Guid, OrganizationId> served,
+        out OrganizationId organizationId,
+        out Guid accountId)
     {
-        if (!NotificationPayload.TryReadOrganization(payload, out Guid organization))
+        if (NotificationPayload.TryReadOutbound(payload, out Guid organization, out accountId)
+            && served.TryGetValue(accountId, out organizationId)
+            && organizationId == new OrganizationId(organization))
         {
-            return;
+            return true;
         }
 
-        OrganizationId organizationId = new(organization);
-        foreach (KeyValuePair<Guid, OrganizationId> account in _mediaAccounts)
-        {
-            if (account.Value == organizationId)
-            {
-                _media.Signal(organizationId, account.Key, ct);
-            }
-        }
+        organizationId = default;
+        return false;
     }
 }
