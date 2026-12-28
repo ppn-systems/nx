@@ -299,6 +299,53 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         Assert.Equal(AppUpdateStatus.Downloading, afterCheck);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CheckThatEndsBadlyAfterADownload_LeavesItReadyToInstall(bool cancelled)
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        using CancellationTokenSource cts = new();
+        _channel.BeforeManifest = async () =>
+        {
+            await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(false);
+            _channel.ManifestJson = null;
+            if (cancelled)
+            {
+                await cts.CancelAsync().ConfigureAwait(false);
+                cts.Token.ThrowIfCancellationRequested();
+            }
+        };
+
+        try
+        {
+            await _service.CheckForUpdatesAsync(userInitiated: true, cts.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (cancelled)
+        {
+        }
+
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+    }
+
+    [Fact]
+    public async Task DownloadThatStallsEveryTime_FailsAndCanBeStartedAgain()
+    {
+        _channel.Publish("99.0.0");
+        ManualTimeProvider clock = new();
+        using StallingServer archive = new(ReleaseChannel.Archive, clock) { StallsLeft = 3 };
+        _channel.ArchiveServer = archive;
+        DesktopAppUpdateService service = new(httpClient: _client, timeProvider: clock);
+        await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
+
+        await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.Failed, service.Current.Status);
+
+        await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, service.Current.Status);
+    }
+
     [Fact]
     public async Task BackgroundCheckWithAStagedRelease_StillOffersANewerOne()
     {
@@ -484,7 +531,9 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
 
     private sealed class ReleaseChannel : HttpMessageHandler
     {
-        private static readonly byte[] s_archive = Encoding.UTF8.GetBytes(new string('z', 2000));
+        public static readonly byte[] Archive = Encoding.UTF8.GetBytes(new string('z', 8000));
+
+        public HttpMessageHandler? ArchiveServer { get; set; }
 
         public string? ManifestJson { get; set; }
 
@@ -503,8 +552,8 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
             ReleaseArtifactEntry artifact = new()
             {
                 Url = "https://releases.example.com/" + fileName,
-                Sha256 = sha256 ?? Convert.ToHexStringLower(SHA256.HashData(s_archive)),
-                SizeBytes = s_archive.Length,
+                Sha256 = sha256 ?? Convert.ToHexStringLower(SHA256.HashData(Archive)),
+                SizeBytes = Archive.Length,
                 FileName = fileName,
             };
             ReleaseChannelManifest manifest = new()
@@ -524,8 +573,8 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
             if (request.RequestUri!.AbsolutePath.EndsWith(".zip", StringComparison.Ordinal))
             {
                 await this.ArchiveHeld.ConfigureAwait(false);
-                using ArtifactServer server = new(s_archive);
-                using HttpMessageInvoker invoker = new(server, disposeHandler: false);
+                using ArtifactServer server = new(Archive);
+                using HttpMessageInvoker invoker = new(this.ArchiveServer ?? server, disposeHandler: false);
                 return await invoker.SendAsync(request, cancellationToken).ConfigureAwait(false);
             }
 

@@ -21,6 +21,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
     private readonly string _installDir;
     private readonly string _stagingDir;
     private readonly Func<ProcessStartInfo, bool> _processLauncher;
+    private readonly TimeProvider? _timeProvider;
     private readonly Lock _gate = new();
 
     private ReleaseChannelManifest? _latestManifest;
@@ -32,9 +33,11 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         Action? requestShutdown = null,
         HttpClient? httpClient = null,
         string? installDirOverride = null,
-        Func<ProcessStartInfo, bool>? processLauncher = null)
+        Func<ProcessStartInfo, bool>? processLauncher = null,
+        TimeProvider? timeProvider = null)
         : base(httpClient)
     {
+        _timeProvider = timeProvider;
         _requestShutdown = requestShutdown;
         _installDir = string.IsNullOrWhiteSpace(installDirOverride)
             ? AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
@@ -116,7 +119,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             string destinationPath = Path.Combine(_stagingDir, fileName);
 
             await VerifiedArtifactDownloader
-                .DownloadAsync(this.HttpClient, artifact, destinationPath, this.PublishProgress, onRetry: null, cancellationToken)
+                .DownloadAsync(this.HttpClient, artifact, destinationPath, this.PublishProgress, onRetry: null, _timeProvider, cancellationToken)
                 .ConfigureAwait(false);
 
             lock (_gate)
@@ -231,7 +234,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             }
 
             await VerifiedArtifactDownloader
-                .DownloadAsync(this.HttpClient, setupArtifact, setupExePath, onProgress: null, onRetry: null, cancellationToken)
+                .DownloadAsync(this.HttpClient, setupArtifact, setupExePath, onProgress: null, onRetry: null, timeProvider: null, cancellationToken)
                 .ConfigureAwait(false);
             return File.Exists(setupExePath);
         }

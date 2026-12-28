@@ -74,6 +74,7 @@ public sealed class InstallFromChannelUseCase
             stagedZipPath,
             transfer => ReportTransfer(brand, transfer, progress),
             (attempt, attempts) => progress?.Report(new InstallProgress(InstallStrings.RetryingDownload(attempt, attempts), 0.15)),
+            timeProvider: null,
             cancellationToken).ConfigureAwait(false);
 
         progress?.Report(new InstallProgress(InstallStrings.StoppingRunningApp, 0.80));

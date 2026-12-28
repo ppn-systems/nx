@@ -60,7 +60,16 @@ public abstract class ManifestUpdateService : IAppUpdateService
         bool mayReplace = userInitiated || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
         if (mayReplace)
         {
-            this.Publish(_ => previous with { Status = AppUpdateStatus.Checking, ErrorMessage = null });
+            bool started = false;
+            this.Publish(current =>
+            {
+                started = ReferenceEquals(current, previous);
+                return started ? previous with { Status = AppUpdateStatus.Checking, ErrorMessage = null } : current;
+            });
+            if (!started)
+            {
+                return;
+            }
         }
 
         string? failure;
