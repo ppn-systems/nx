@@ -568,6 +568,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         ServiceCollection services = new();
         _ = services.AddLogging();
         _ = services.AddLocalization();
+        _ = services.AddSingleton(new Nx.Web.Services.PortalBrand());
         ServiceProvider provider = services.BuildServiceProvider();
         await using ConfiguredAsyncDisposable scope = provider.ConfigureAwait(true);
         using ButtonRenderer renderer = new(provider, NullLoggerFactory.Instance, "splash-change-server");

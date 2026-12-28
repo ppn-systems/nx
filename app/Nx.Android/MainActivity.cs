@@ -22,7 +22,7 @@ namespace Nx.Android;
 /// before Android 11 the insets name a keyboard only then.
 /// </summary>
 [Activity(
-    Label = "Nx",
+    Label = "@string/app_name",
     Theme = "@style/Theme.AppCompat.Light.NoActionBar",
     MainLauncher = true,
     LaunchMode = LaunchMode.SingleTop,

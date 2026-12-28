@@ -28,6 +28,11 @@ on:
           - connector-messenger
           - fcm
           - db-backup
+      brand:
+        description: "Client brand slug under brands/ (empty or nx = default Nx; e.g. sto)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -47,6 +52,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       android: ${{ steps.plan.outputs.android }}
       windows: ${{ steps.plan.outputs.windows }}
+      brand: ${{ steps.plan.outputs.brand }}
     steps:
       - id: plan
         env:
@@ -54,17 +60,23 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_BUILD: ${{ inputs.build }}
+          INPUT_BRAND: ${{ inputs.brand }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "release" ]; then
             version="${RELEASE_TAG#v}"
             build="all"
+            brand=""
           else
             version="${INPUT_VERSION#v}"
             build="$INPUT_BUILD"
+            brand="$(printf '%s' "${INPUT_BRAND:-}" | tr '[:upper:]' '[:lower:]')"
           fi
           if [[ ! "$version" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$ ]]; then
             echo "::error::Invalid version '$version'"; exit 1
+          fi
+          if [[ ! "$brand" =~ ^([a-z0-9]+(-[a-z0-9]+)*)?$ ]]; then
+            echo "::error::Invalid brand '$brand'"; exit 1
           fi
           matrix='[]' android=false windows=false
           case "$build" in
@@ -88,6 +100,7 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "android=$android" >> "$GITHUB_OUTPUT"
           echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          echo "brand=$brand" >> "$GITHUB_OUTPUT"
 
   build:
     name: Image ${{ matrix.service }}
@@ -176,18 +189,30 @@ jobs:
       - name: Publish the APK
         env:
           VERSION: ${{ needs.plan.outputs.version }}
+          BRAND: ${{ needs.plan.outputs.brand }}
         run: |
           set -euo pipefail
+          # The same brand as the signed file, or the check says nothing about what is released.
+          brand_args=()
+          app_id="com.ppnsys.nx"
+          if [ -n "$BRAND" ] && [ "$BRAND" != "nx" ]; then
+            props="brands/$BRAND/brand.props"
+            [ -f "$props" ] || { echo "::error::Unknown brand '$BRAND' (missing $props)"; exit 1; }
+            app_id="$(grep -oP '(?<=<BrandApplicationId>)[^<]+' "$props")"
+            brand_args+=("-p:Brand=$BRAND")
+          fi
+          export NX_CHECK_PACKAGE="$app_id"
+          echo "NX_CHECK_PACKAGE=$app_id" >> "$GITHUB_ENV"
           bash scripts/android-emulator-check.sh google-services app/Nx.Android/google-services.json
           dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-x64 -o "$RUNNER_TEMP/apk" \
-            -p:AndroidPackageFormat=apk -p:ApplicationDisplayVersion="$VERSION"
+            "${brand_args[@]}" -p:AndroidPackageFormat=apk -p:ApplicationDisplayVersion="$VERSION"
 
       - name: Start it in an emulator
         timeout-minutes: 20
         env:
           NX_CHECK_OUT: ${{ runner.temp }}/check
           NX_CHECK_EXPECT_FIREBASE: 1
-        run: bash scripts/android-emulator-check.sh "$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk"
+        run: bash scripts/android-emulator-check.sh "$RUNNER_TEMP/apk/${NX_CHECK_PACKAGE}-Signed.apk"
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -248,6 +273,7 @@ jobs:
         if: steps.key.outputs.present == 'true'
         env:
           VERSION: ${{ needs.plan.outputs.version }}
+          BRAND: ${{ needs.plan.outputs.brand }}
           # Android refuses an update whose number is not higher. Moving this job to another workflow file starts the
           # count again.
           VERSION_CODE: ${{ github.run_number }}
@@ -266,19 +292,30 @@ jobs:
             echo "::warning::GOOGLE_SERVICES_JSON_B64 is not set: this APK gets no push notifications"
           fi
           unset ANDROID_KEYSTORE_B64 GOOGLE_SERVICES_JSON_B64
+          brand_args=()
+          app_id="com.ppnsys.nx"
+          artifact_prefix="Nx"
+          if [ -n "$BRAND" ] && [ "$BRAND" != "nx" ]; then
+            props="brands/$BRAND/brand.props"
+            [ -f "$props" ] || { echo "::error::Unknown brand '$BRAND' (missing $props)"; exit 1; }
+            app_id="$(grep -oP '(?<=<BrandApplicationId>)[^<]+' "$props")"
+            artifact_prefix="$(grep -oP '(?<=<BrandAssemblyName>)[^<]+' "$props")"
+            brand_args+=("-p:Brand=$BRAND")
+          fi
           # Trimming and AOT come from the Release settings of the project, as in the check above.
           dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-arm64 -o "$RUNNER_TEMP/apk" \
+            "${brand_args[@]}" \
             -p:AndroidPackageFormat=apk \
             -p:ApplicationDisplayVersion="$VERSION" -p:ApplicationVersion="$VERSION_CODE" \
             -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$keystore" -p:AndroidSigningKeyAlias=nx \
             -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD -p:AndroidSigningKeyPass=env:ANDROID_KEYSTORE_PASSWORD
-          cp "$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk" "$RUNNER_TEMP/Nx-$VERSION-android.apk"
+          cp "$RUNNER_TEMP/apk/${app_id}-Signed.apk" "$RUNNER_TEMP/${artifact_prefix}-${VERSION}-android.apk"
 
       - uses: actions/upload-artifact@v7
         if: steps.key.outputs.present == 'true'
         with:
           name: release-android
-          path: ${{ runner.temp }}/Nx-${{ needs.plan.outputs.version }}-android.apk
+          path: ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-android.apk
           if-no-files-found: error
           retention-days: 1
 
@@ -303,27 +340,37 @@ jobs:
         shell: pwsh
         env:
           VERSION: ${{ needs.plan.outputs.version }}
+          BRAND: ${{ needs.plan.outputs.brand }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $ErrorActionPreference = 'Stop'
-          $app = "$env:RUNNER_TEMP/Nx"
-          dotnet publish app/Nx.Desktop/Nx.Desktop.csproj -c Release -r win-x64 -o $app -p:Version="$env:VERSION"
+          $brandArgs = @()
+          $appName = 'Nx'
+          if (-not [string]::IsNullOrWhiteSpace($env:BRAND) -and $env:BRAND -ne 'nx') {
+            $propsPath = "brands/$($env:BRAND)/brand.props"
+            if (-not (Test-Path $propsPath)) { throw "Unknown brand '$($env:BRAND)' (missing $propsPath)" }
+            [xml]$propsXml = Get-Content $propsPath
+            $appName = $propsXml.Project.PropertyGroup.BrandAssemblyName
+            $brandArgs += "-p:Brand=$($env:BRAND)"
+          }
+          $app = "$env:RUNNER_TEMP/$appName"
+          dotnet publish app/Nx.Desktop/Nx.Desktop.csproj -c Release -r win-x64 -o $app -p:Version="$env:VERSION" @brandArgs
           Remove-Item "$app/*" -Include *.pdb, *.xml
 
           # What only the published program can show: a library that is missing, or a type that was trimmed away.
-          $run = Start-Process "$app/Nx.exe" -PassThru
-          if ($run.WaitForExit(15000)) { throw "Nx.exe ended by itself with code $($run.ExitCode)" }
+          $run = Start-Process "$app/$appName.exe" -PassThru
+          if ($run.WaitForExit(15000)) { throw "$appName.exe ended by itself with code $($run.ExitCode)" }
           $run.Refresh()
-          if ($run.MainWindowHandle -eq 0) { throw 'Nx.exe shows no window' }
+          if ($run.MainWindowHandle -eq 0) { throw "$appName.exe shows no window" }
           $run.Kill()
           $run.WaitForExit()
 
-          Compress-Archive "$app/*" "$env:RUNNER_TEMP/Nx-$env:VERSION-windows-x64.zip"
+          Compress-Archive "$app/*" "$env:RUNNER_TEMP/$appName-$env:VERSION-windows-x64.zip"
 
       - uses: actions/upload-artifact@v7
         with:
           name: release-windows
-          path: ${{ runner.temp }}/Nx-${{ needs.plan.outputs.version }}-windows-x64.zip
+          path: ${{ runner.temp }}/*-${{ needs.plan.outputs.version }}-windows-x64.zip
           if-no-files-found: error
           retention-days: 1
 
@@ -354,8 +401,9 @@ jobs:
           TAG: ${{ github.event.release.tag_name || format('v{0}', needs.plan.outputs.version) }}
         run: |
           set -euo pipefail
-          shopt -s failglob
-          files=("$RUNNER_TEMP"/files/Nx-*)
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/files/*.apk "$RUNNER_TEMP"/files/*.zip)
+          [ "${#files[@]}" -gt 0 ] || { echo "::error::No release files found in $RUNNER_TEMP/files"; exit 1; }
           if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)"; then
             gh release upload "$TAG" "${files[@]}" --clobber
             if [ "$draft" = true ]; then

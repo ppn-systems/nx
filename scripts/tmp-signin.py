@@ -36,7 +36,7 @@ def snap(label):
     name = f"{OUT}/{step:02d}-{label}"
     with open(name + ".png", "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", binary=True))
-    seen = [n for n in nodes() if n[1] or n[2] or "EditText" in n[0]]
+    seen = [n for n in nodes() if n[1] or n[2] or "TextBox" in n[0]]
     open(name + ".txt", "w").write("\n".join(map(repr, seen)))
     print(f"--- {step:02d} {label}: " + " | ".join(filter(None, (n[1] or n[2] for n in seen)))[:900], flush=True)
 
@@ -76,7 +76,7 @@ def hide_keyboard():
 def edit(index):
     end = time.time() + 60
     while True:
-        boxes = find(lambda n: "EditText" in n[0])
+        boxes = find(lambda n: "TextBox" in n[0])
         if len(boxes) > index or time.time() > end:
             return boxes[index]
         time.sleep(2)
@@ -110,7 +110,7 @@ snap("after-sign-in")
 if consent:
     tap(consent[-1])
 tap(find(named("Tạo nhóm"))[0]); snap("plus-menu")
-tap(find(named("Tạo nhóm"))[-1]); find(lambda n: "EditText" in n[0]); snap("create-dialog")
+tap(find(named("Tạo nhóm"))[-1]); find(lambda n: "TextBox" in n[0]); snap("create-dialog")
 fill(0, "phongthu")
 snap("named")
 tap(find(named("Tạo nhóm"))[-1])
@@ -118,14 +118,14 @@ time.sleep(5); snap("after-create")
 if not find(named("Gửi tin nhắn"), timeout=15, required=False):
     tap(find(lambda n: "phongthu" in n[1] or "phongthu" in n[2])[0])
 find(named("Gửi tin nhắn")); snap("room")
-tap(find(lambda n: "EditText" in n[0])[-1])
+tap(find(lambda n: "TextBox" in n[0])[-1])
 adb("shell", "input", "text", "xinchao644")
 time.sleep(3)
 print("keyboard open:", keyboard()); snap("composer-with-keyboard")
 tap(find(named("Gửi tin nhắn"))[0])
 time.sleep(5)
 hide_keyboard(); snap("sent")
-find(lambda n: n[1] != "xinchao644" or "EditText" not in n[0])
+find(lambda n: n[1] != "xinchao644" or "TextBox" not in n[0])
 
 adb("shell", "am", "force-stop", PKG)
 time.sleep(3)
@@ -133,5 +133,5 @@ start()
 time.sleep(10); snap("restarted")
 if not find(lambda n: "xinchao644" in n[1] + n[2], timeout=20, required=False):
     tap(find(lambda n: "phongthu" in n[1] + n[2])[0])
-find(lambda n: "xinchao644" in n[1] + n[2] and "EditText" not in n[0]); snap("message-still-there")
+find(lambda n: "xinchao644" in n[1] + n[2] and "TextBox" not in n[0]); snap("message-still-there")
 print("SIGN-IN FLOW PASSED")

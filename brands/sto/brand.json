@@ -1,0 +1,19 @@
+{
+  "slug": "sto",
+  "displayName": "STO",
+  "shortName": "STO",
+  "workspaceTitle": "STO",
+  "adminTitleVi": "Quản trị STO",
+  "adminTitleEn": "STO Admin",
+  "assemblyName": "STO",
+  "applicationId": "asia.sto.chat",
+  "storageCompany": "STO",
+  "storageProduct": "Chat",
+  "themeColor": "#255d52",
+  "tileColor": "#ffffff",
+  "defaultServerHost": "sto.asia",
+  "defaultOrganizationSlug": "",
+  "webDomains": [
+    "sto.asia"
+  ]
+}

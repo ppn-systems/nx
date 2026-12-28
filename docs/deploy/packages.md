@@ -75,7 +75,7 @@ APK chỉ dành cho điện thoại ARM 64-bit, Android 7 trở lên. Ai xem đ�
 
 APK được trim và biên dịch sẵn (AOT) toàn bộ, theo cấu hình Release trong `app/Nx.Android/Nx.Android.csproj`, nên điện thoại không phải biên dịch khi mở app.
 
-Trước khi ký, job **Android APK starts** dựng cùng app đó cho máy ảo x86_64 và chạy `scripts/android-emulator-check.sh`. Job này không có secret nào. Nó chỉ đạt khi:
+Trước khi ký, job **Android APK starts** dựng cùng app đó cho máy ảo x86_64 và chạy `scripts/android-emulator-check.sh`. Khi phát hành một thương hiệu (`brand`), job này dựng đúng thương hiệu đó. Job này không có secret nào. Nó chỉ đạt khi:
 
 - màn hình đầu được vẽ ra, có đủ tiếng Việt và tiếng Anh;
 - bấm vào ô tên máy chủ thì bàn phím mở, gõ được, và nối tới một tên không tồn tại thì báo lỗi mạng;

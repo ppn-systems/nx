@@ -11,13 +11,14 @@
 #
 # Uses the device adb already sees; without one it creates and boots an emulator with the SDK in ANDROID_HOME.
 #
+#   NX_CHECK_PACKAGE          the application id of the APK (default com.ppnsys.nx; another one for a brand build)
 #   NX_CHECK_OUT              where screenshots and logs go (default: a new temporary directory)
 #   NX_CHECK_TIMEOUT          seconds to wait for each screen (default 120; software emulation needs far more)
 #   NX_CHECK_COLD_STARTS      cold starts to time (default 3)
 #   NX_CHECK_EXPECT_FIREBASE  1: the APK was built with a google-services.json, so Firebase must have started
 set -euo pipefail
 
-package=com.ppnsys.nx
+package="${NX_CHECK_PACKAGE:-com.ppnsys.nx}"
 image="system-images;android-34;default;x86_64"
 
 # The stand-in names no real project; it only has the shape Firebase asks of an app before it starts.
@@ -131,6 +132,8 @@ node_with() {
 bounds_of() {
   local node left top right bottom x=0 y=0 unused
   node="$(node_with " text=\"$1\"")"
+  # A field keeps its placeholder as its description once it holds text, which a brand build fills in for itself.
+  [ -n "$node" ] || node="$(node_with " content-desc=\"$1\"")"
   [ -n "$node" ] || return 0
   read -r left top right bottom <<< "$(node_bounds <<< "$node")"
   if grep -qF " package=\"$package\"" <<< "$node"; then
@@ -257,6 +260,9 @@ until grep -q "mInputShown=true" <<< "$(sh_ dumpsys input_method)"; do
   [ "$SECONDS" -lt "$deadline" ] || fail "the keyboard did not open for the server-address field"
   sleep 2
 done
+# Whatever a brand filled in goes first.
+sh_ input keyevent KEYCODE_MOVE_END
+sh_ input keyevent $(printf 'KEYCODE_DEL %.0s' {1..64})
 sh_ input text "chat.invalid"
 sleep 2
 a exec-out screencap -p > "$out/keyboard.png"

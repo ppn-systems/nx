@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\..\brands\Brand.props" />
+
     <PropertyGroup>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
@@ -13,10 +15,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <AvaloniaResource Include="..\..\docs\assets\logo.ico" Link="Assets\logo.ico" />
-        <AvaloniaResource Include="..\..\docs\assets\logo.png" Link="Assets\logo.png" />
+        <AvaloniaResource Include="$(BrandDesktopLogoIco)" Link="Assets\logo.ico" />
+        <AvaloniaResource Include="$(BrandDesktopLogoPng)" Link="Assets\logo.png" />
         <AvaloniaResource Include="..\..\docs\assets\zalo.png" Link="Assets\zalo.png" />
         <AvaloniaResource Include="..\..\docs\assets\facebook.png" Link="Assets\facebook.png" />
     </ItemGroup>
+
+    <Import Project="..\..\brands\Brand.targets" />
 
 </Project>

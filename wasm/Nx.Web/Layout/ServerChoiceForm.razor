@@ -1,6 +1,8 @@
+@using Nx.Web.Services
 @using Nx.Web.ViewModels.Configuration
 @implements IDisposable
 @inject AdminSession Session
+@inject PortalBrand Brand
 @inject IStringLocalizer<Strings> L
 <AuthPage>
     <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
@@ -38,7 +40,7 @@
 
     protected override void OnInitialized()
     {
-        _input = Session.Selection.InputText;
+        _input = Session.Selection.InputText.Length > 0 ? Session.Selection.InputText : Brand.DefaultServerHost;
         Session.Changed += OnChanged;
     }
 

@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common.Server;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
@@ -26,6 +27,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     private readonly Func<IWorkspaceSession, Task> _onSessionSignedIn;
     private readonly Func<Task>? _onShowcaseRequested;
     private readonly Action _onCancelRequested;
+    private readonly string _brandWorkspaceTitle = ClientBrand.WorkspaceTitle;
 
     // Counts the times the form was cleared: what still runs for an earlier form changes nothing on the screen.
     private int _form;
@@ -55,17 +57,20 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
 
+    /// <summary>Branded workspace title shown beside the logo on the choose-server screen.</summary>
+    public string BrandWorkspaceTitle => _brandWorkspaceTitle;
+
     /// <summary>True when the host provided an offline demo workspace, so the choose-server screen may offer it.</summary>
     public bool IsShowcaseAvailable => _onShowcaseRequested is not null;
 
     /// <summary>Server WebSocket address or host input entered by the user.</summary>
     [ObservableProperty]
-    public partial string ServerUrlInput { get; set; } = string.Empty;
+    public partial string ServerUrlInput { get; set; } = ClientBrand.DefaultServerHost;
 
     /// <summary>Target organization slug for pre-provisioned account sign-in.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
-    public partial string OrganizationSlugInput { get; set; } = string.Empty;
+    public partial string OrganizationSlugInput { get; set; } = ClientBrand.DefaultOrganizationSlug;
 
     /// <summary>Member email address.</summary>
     [ObservableProperty]
@@ -342,8 +347,8 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     public void ClearRememberedAccount()
     {
         _form++;
-        this.ServerUrlInput = string.Empty;
-        this.OrganizationSlugInput = string.Empty;
+        this.ServerUrlInput = ClientBrand.DefaultServerHost;
+        this.OrganizationSlugInput = ClientBrand.DefaultOrganizationSlug;
         this.EmailInput = string.Empty;
         this.PasswordInput = string.Empty;
         this.PinnedServer = null;

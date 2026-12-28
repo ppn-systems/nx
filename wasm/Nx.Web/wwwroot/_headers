@@ -27,3 +27,11 @@
 /manifest.webmanifest
   Content-Type: application/manifest+json
   Cache-Control: no-cache
+
+/brands/*/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache
+
+/brands/*/brand.json
+  Content-Type: application/json
+  Cache-Control: no-cache

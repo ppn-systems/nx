@@ -6,6 +6,8 @@ using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Resources;
+using System.Text.RegularExpressions;
+using Nx.UI.Core.Branding;
 using Nx.UI.Core.Platform;
 
 namespace Nx.UI.Core.Localization;
@@ -60,17 +62,34 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
     public string Get(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        return _resources.GetString(key, this.ActiveCulture) ?? key;
+        return ApplyBrandName(_resources.GetString(key, this.ActiveCulture) ?? key, ClientBrand.DisplayName);
     }
 
     /// <summary>True when <paramref name="text"/> begins with the string of <paramref name="key"/> in either language.</summary>
     public bool StartsWithInAnyLanguage(string? text, string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        string vi = ApplyBrandName(_resources.GetString(key, s_viCulture) ?? key, ClientBrand.DisplayName);
+        string en = ApplyBrandName(_resources.GetString(key, s_enCulture) ?? key, ClientBrand.DisplayName);
         return text is not null
-            && (text.StartsWith(_resources.GetString(key, s_viCulture) ?? key, StringComparison.Ordinal)
-                || text.StartsWith(_resources.GetString(key, s_enCulture) ?? key, StringComparison.Ordinal));
+            && (text.StartsWith(vi, StringComparison.Ordinal)
+                || text.StartsWith(en, StringComparison.Ordinal));
     }
+
+    /// <summary>Replaces standalone <c>Nx</c> references with <paramref name="brandDisplayName"/> when a custom brand is active.</summary>
+    public static string ApplyBrandName(string text, string brandDisplayName)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (string.IsNullOrWhiteSpace(brandDisplayName) || string.Equals(brandDisplayName, "Nx", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        return StandaloneNxPattern().Replace(text, brandDisplayName);
+    }
+
+    [GeneratedRegex(@"\bNx\b", RegexOptions.CultureInvariant)]
+    private static partial Regex StandaloneNxPattern();
 
     /// <summary>Formats a localized template string by <paramref name="key"/> from <c>Strings.resx</c>.</summary>
     public string Format(string key, params object?[] args)

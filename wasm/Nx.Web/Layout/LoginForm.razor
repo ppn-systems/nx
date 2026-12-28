@@ -1,5 +1,7 @@
+@using Nx.Web.Services
 @implements IDisposable
 @inject AdminSession Session
+@inject PortalBrand Brand
 @inject IStringLocalizer<Strings> L
 @if (_screen is not null)
 {
@@ -44,6 +46,10 @@
     protected override void OnInitialized()
     {
         _screen = new LoginScreen(Session);
+        if (_screen.AsksForOrganization && string.IsNullOrEmpty(_screen.OrganizationSlug) && Brand.DefaultOrganizationSlug.Length > 0)
+        {
+            _screen.OrganizationSlug = Brand.DefaultOrganizationSlug;
+        }
         _error = Session.NoAdminAccess ? "Login_Error_NoAdminAccess" : null;
         Session.Changed += OnChanged;
     }

@@ -83,7 +83,7 @@
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
                             </Border>
                             <StackPanel VerticalAlignment="Center" Spacing="1">
-                                <TextBlock Text="Nx Workspace"
+                                <TextBlock Text="{Binding BrandWorkspaceTitle}"
                                            FontSize="16"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -114,7 +114,7 @@
                                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                                 </Border>
                                 <StackPanel VerticalAlignment="Center" Spacing="1">
-                                    <TextBlock Text="Nx Workspace"
+                                    <TextBlock Text="{Binding BrandWorkspaceTitle}"
                                                FontSize="18"
                                                FontWeight="Bold"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />

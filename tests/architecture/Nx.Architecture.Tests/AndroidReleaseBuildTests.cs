@@ -67,12 +67,25 @@ public sealed partial class AndroidReleaseBuildTests
         Assert.Contains("\n    needs: [plan, android-check]\n", android, StringComparison.Ordinal);
         // No status function (always, cancelled, failure): with one the job would sign after a failed check.
         Assert.Contains("\n    if: needs.plan.outputs.android == 'true'\n", android, StringComparison.Ordinal);
-        AssertRunsTheCheckAndKeepsItsResult(check);
+        AssertRunsTheCheckAndKeepsItsResult(check, "${NX_CHECK_PACKAGE}");
         Assert.DoesNotContain(": write", check, StringComparison.Ordinal);
         Assert.Contains("permissions:\n      contents: read\n", check, StringComparison.Ordinal);
         Assert.DoesNotContain("secrets.", check, StringComparison.Ordinal);
         Assert.DoesNotContain("environment:", check, StringComparison.Ordinal);
         Assert.DoesNotContain("continue-on-error", check, StringComparison.Ordinal);
+    }
+
+    /// <summary>A brand build has its own name, package and pre-filled server: checking another one says nothing about it.</summary>
+    [Theory]
+    [InlineData("android-check")]
+    [InlineData("android")]
+    public void TheCheckedApkAndTheSignedOneAreTheSameBrand(string key)
+    {
+        string job = Job(Workflow("packages.yml"), key);
+
+        Assert.Contains("BRAND: ${{ needs.plan.outputs.brand }}\n", job, StringComparison.Ordinal);
+        Assert.Contains("brand_args+=(\"-p:Brand=$BRAND\")", job, StringComparison.Ordinal);
+        Assert.Contains("\"${brand_args[@]}\"", job, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -82,7 +95,7 @@ public sealed partial class AndroidReleaseBuildTests
         string job = Job(ci, "android-emulator");
         string gate = Job(ci, "gate");
 
-        AssertRunsTheCheckAndKeepsItsResult(job);
+        AssertRunsTheCheckAndKeepsItsResult(job, "com.ppnsys.nx");
         Assert.DoesNotContain("continue-on-error", job, StringComparison.Ordinal);
         Assert.Empty(Switches(job));
         Assert.Contains("android-emulator]", gate, StringComparison.Ordinal);
@@ -93,6 +106,7 @@ public sealed partial class AndroidReleaseBuildTests
     [Theory]
     [InlineData("app/Nx.Android/Nx.Android.csproj", true)]
     [InlineData("app/Nx.Android/Linker/TrimSuppressions.xml", true)]
+    [InlineData("brands/Brand.targets", true)]
     [InlineData("scripts/android-emulator-check.sh", true)]
     [InlineData(".github/workflows/ci.yml", true)]
     [InlineData(".github/workflows/packages.yml", true)]
@@ -127,9 +141,9 @@ public sealed partial class AndroidReleaseBuildTests
     }
 
     /// <summary>The script's line ends with the APK: nothing after it can swallow its result.</summary>
-    private static void AssertRunsTheCheckAndKeepsItsResult(string job)
+    private static void AssertRunsTheCheckAndKeepsItsResult(string job, string package)
         => Assert.Contains(
-            $"        run: bash {CheckScript} \"$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk\"\n",
+            $"        run: bash {CheckScript} \"$RUNNER_TEMP/apk/{package}-Signed.apk\"\n",
             job,
             StringComparison.Ordinal);
 
