@@ -31,6 +31,12 @@
                     <Setter Property="CornerRadius" Value="0" />
                     <Setter Property="BorderThickness" Value="0" />
                 </Style>
+                <Style Selector="ScrollViewer.section">
+                    <Setter Property="Padding" Value="24,4,24,24" />
+                </Style>
+                <Style Selector="ScrollViewer.section.mobile">
+                    <Setter Property="Padding" Value="16,18,16,24" />
+                </Style>
             </Border.Styles>
             <Grid>
                 <!-- Mobile Step 1: Full-Screen Settings Category List -->
@@ -47,7 +53,7 @@
                     <Border Grid.Row="0"
                             Height="54"
                             IsVisible="{Binding IsCompactLayout}"
-                            Background="{DynamicResource Nx.RailBg}"
+                            Background="{DynamicResource Nx.SidebarBg}"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="0,0,0,1"
                             Padding="10,0,14,0">
@@ -90,7 +96,7 @@
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
                     </Button>
 
-                    <ScrollViewer Grid.Row="1" Padding="24,4,24,24" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer Grid.Row="1" Classes="section" Classes.mobile="{Binding IsCompactLayout}" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <!-- 1. General Settings -->
                             <settings:GeneralSettingsView IsVisible="{Binding IsGeneralSection}" />

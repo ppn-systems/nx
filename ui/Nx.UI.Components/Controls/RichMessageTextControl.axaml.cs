@@ -93,6 +93,9 @@ public sealed partial class RichMessageTextControl : UserControl
         set => this.SetValue(IsCopyBlockedProperty, value);
     }
 
+    /// <summary>Width of the last line of the text, as it was measured.</summary>
+    internal double LastLineWidth => TextHost.TextLayout.TextLines is [.., TextLine last] ? last.Width : 0;
+
     /// <summary>Returns the target <see cref="Uri"/> at <paramref name="pointInTextHost"/>, or <see langword="null"/> if none.</summary>
     public Uri? TryHitTestLink(Point pointInTextHost)
     {

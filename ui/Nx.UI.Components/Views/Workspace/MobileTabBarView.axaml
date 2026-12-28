@@ -46,9 +46,9 @@
                             MinWidth="21"
                             Height="19"
                             Padding="5,0"
-                            HorizontalAlignment="Right"
+                            HorizontalAlignment="Center"
                             VerticalAlignment="Top"
-                            Margin="0,-4.5,-11.5,0">
+                            Margin="28,-4.5,0,0">
                         <TextBlock Text="{Binding ConversationList.InternalUnreadBadgeText}"
                                    FontSize="10"
                                    FontWeight="Bold"
@@ -86,9 +86,9 @@
                             MinWidth="21"
                             Height="19"
                             Padding="5,0"
-                            HorizontalAlignment="Right"
+                            HorizontalAlignment="Center"
                             VerticalAlignment="Top"
-                            Margin="0,-4.5,-11.5,0">
+                            Margin="28,-4.5,0,0">
                         <TextBlock Text="{Binding Contacts.PendingTotalBadgeText}"
                                    FontSize="10"
                                    FontWeight="Bold"
@@ -126,9 +126,9 @@
                             MinWidth="21"
                             Height="19"
                             Padding="5,0"
-                            HorizontalAlignment="Right"
+                            HorizontalAlignment="Center"
                             VerticalAlignment="Top"
-                            Margin="0,-4.5,-11.5,0">
+                            Margin="28,-4.5,0,0">
                         <TextBlock Text="{Binding ConversationList.OmnichannelUnreadBadgeText}"
                                    FontSize="10"
                                    FontWeight="Bold"

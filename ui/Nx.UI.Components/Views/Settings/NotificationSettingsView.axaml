@@ -135,6 +135,7 @@
                 <TextBlock Grid.Column="0"
                            Text="{Binding L.SettingsNotifSoundLabel}"
                            FontSize="13.5"
+                           TextWrapping="Wrap"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
                 <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsNotifSoundLabel}" Grid.Column="1"

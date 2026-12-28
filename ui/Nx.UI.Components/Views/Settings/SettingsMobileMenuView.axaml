@@ -11,7 +11,7 @@
           IsVisible="{Binding IsMobileCategoryMenuVisible}">
         <Border Grid.Row="0"
                 Height="54"
-                Background="{DynamicResource Nx.RailBg}"
+                Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
                 Padding="10,0,14,0">
@@ -152,7 +152,9 @@
                         Margin="16,8,16,0"
                         Padding="16,12"
                         CornerRadius="{DynamicResource Nx.RadiusPill}"
-                        Background="{DynamicResource Nx.SurfacePill}"
+                        Background="{DynamicResource Nx.SidebarBg}"
+                        BorderBrush="{DynamicResource Nx.Border}"
+                        BorderThickness="1"
                         Foreground="{DynamicResource Nx.TextPrimary}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <PathIcon Data="{DynamicResource Nx.Icon.SignOut}" Width="18" Height="18" VerticalAlignment="Center" />

@@ -48,6 +48,7 @@
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsStartOnBootLabel}"
                                FontSize="13.5"
+                               TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
                     <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsStartOnBootLabel}" Grid.Column="1"
@@ -79,6 +80,7 @@
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsRememberAccountLabel}"
                                FontSize="13.5"
+                               TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
                     <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsRememberAccountLabel}" Grid.Column="1"

@@ -69,6 +69,7 @@
                 <TextBlock Grid.Column="0"
                            Text="{Binding L.SettingsSuggestedLinkLabel}"
                            FontSize="13"
+                           TextWrapping="Wrap"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
                 <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsSuggestedLinkLabel}" Grid.Column="1"

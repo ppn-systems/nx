@@ -5,9 +5,7 @@
              x:Class="Nx.UI.Components.Views.Composer.ComposerToolbarView"
              x:DataType="vm:WorkspaceViewModel">
     <Border IsVisible="{Binding !Navigation.IsCompactLayout}"
-            BorderBrush="{DynamicResource Nx.Border}"
-            BorderThickness="0,0,0,1"
-            Padding="10,5">
+            Padding="10,6,10,0">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
                 <!-- 0. Omnichannel Customer Reply vs Internal Note Compact SVG Switcher -->

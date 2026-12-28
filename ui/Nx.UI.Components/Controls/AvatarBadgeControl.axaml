@@ -25,7 +25,7 @@
         <!-- Channel identity badge (official channel logo): most avatars have none, so it is not built before it is needed. -->
         <controls:LazyPart x:Name="ChannelBadgePart"
                            HorizontalAlignment="Right"
-                           VerticalAlignment="Top">
+                           VerticalAlignment="Bottom">
             <DataTemplate x:DataType="controls:AvatarBadgeControl">
                 <Border x:Name="ChannelBadgeHost"
                         Width="{Binding $parent[controls:AvatarBadgeControl].ChannelBadgeOuterSize}"

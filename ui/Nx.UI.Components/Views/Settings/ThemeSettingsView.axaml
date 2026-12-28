@@ -14,16 +14,18 @@
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.Radius}"
-                Padding="18">
-            <StackPanel Orientation="Horizontal" Spacing="18" HorizontalAlignment="Left">
+                Padding="16">
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                 <!-- Light Preview Card -->
-                <Button Command="{Binding SelectLightThemeCommand}"
+                <Button Grid.Column="0"
+                        Command="{Binding SelectLightThemeCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
                         Padding="0"
                         Background="Transparent"
                         BorderThickness="0">
-                    <StackPanel Spacing="10" HorizontalAlignment="Center">
-                        <Border Width="116"
-                                Height="76"
+                    <StackPanel Spacing="10">
+                        <Border Height="76"
                                 CornerRadius="{DynamicResource Nx.Radius}"
                                 BorderThickness="2"
                                 Padding="10"
@@ -52,13 +54,15 @@
                 </Button>
 
                 <!-- Dark Preview Card -->
-                <Button Command="{Binding SelectDarkThemeCommand}"
+                <Button Grid.Column="1"
+                        Command="{Binding SelectDarkThemeCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
                         Padding="0"
                         Background="Transparent"
                         BorderThickness="0">
-                    <StackPanel Spacing="10" HorizontalAlignment="Center">
-                        <Border Width="116"
-                                Height="76"
+                    <StackPanel Spacing="10">
+                        <Border Height="76"
                                 CornerRadius="{DynamicResource Nx.Radius}"
                                 BorderThickness="2"
                                 Padding="10"
@@ -87,13 +91,15 @@
                 </Button>
 
                 <!-- System Split Preview Card -->
-                <Button Command="{Binding SelectSystemThemeCommand}"
+                <Button Grid.Column="2"
+                        Command="{Binding SelectSystemThemeCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
                         Padding="0"
                         Background="Transparent"
                         BorderThickness="0">
-                    <StackPanel Spacing="10" HorizontalAlignment="Center">
-                        <Border Width="116"
-                                Height="76"
+                    <StackPanel Spacing="10">
+                        <Border Height="76"
                                 CornerRadius="{DynamicResource Nx.Radius}"
                                 BorderThickness="2"
                                 ClipToBounds="True"
@@ -108,8 +114,8 @@
                             </Border.Styles>
                             <Grid>
                                 <Grid ColumnDefinitions="*,*">
-                                    <Border Grid.Column="0" Background="{DynamicResource Nx.PreviewLightPage}" />
-                                    <Border Grid.Column="1" Background="{DynamicResource Nx.PreviewSystemPage}" />
+                                    <Border Grid.Column="0" CornerRadius="8,0,0,8" Background="{DynamicResource Nx.PreviewLightPage}" />
+                                    <Border Grid.Column="1" CornerRadius="0,8,8,0" Background="{DynamicResource Nx.PreviewSystemPage}" />
                                 </Grid>
                                 <Grid Margin="10" RowDefinitions="Auto,*" ColumnDefinitions="Auto,8,*">
                                     <Ellipse Grid.Row="0" Grid.Column="0" Width="10" Height="10" Fill="{DynamicResource Nx.PreviewLightInk}" />
@@ -125,7 +131,7 @@
                         </StackPanel>
                     </StackPanel>
                 </Button>
-            </StackPanel>
+            </Grid>
         </Border>
 
         <TextBlock Text="{Binding L.SettingsChatBgHeader}"
@@ -143,6 +149,7 @@
                 <TextBlock Grid.Column="0"
                            Text="{Binding L.SettingsChatBgTintLabel}"
                            FontSize="13.5"
+                           TextWrapping="Wrap"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
                 <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsChatBgTintLabel}" Grid.Column="1"

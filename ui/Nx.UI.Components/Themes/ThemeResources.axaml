@@ -79,6 +79,16 @@
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#260A0E14" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#479BB6D8" />
             <BoxShadows x:Key="Nx.ShadowFloat">0 16 40 0 #66000000</BoxShadows>
+            <!-- A choice and a switch that is off, in the greys of the app and not in the black or white of Fluent -->
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#616D7E" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#9199A6" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#9199A6" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#616D7E" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#9199A6" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOffPressed" Color="#9199A6" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#9199A6" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#9199A6" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPressed" Color="#9199A6" />
             <!-- Marks the Fluent theme draws on top of its accent -->
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />
@@ -171,7 +181,17 @@
             <SolidColorBrush x:Key="Nx.AttachmentPreviewCanvasBg" Color="#DFE4EC" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBg" Color="#120F172A" />
             <SolidColorBrush x:Key="Nx.AttachmentActionBtnBorder" Color="#4064748B" />
-            <BoxShadows x:Key="Nx.ShadowFloat">0 16 40 0 #66000000</BoxShadows>
+            <BoxShadows x:Key="Nx.ShadowFloat">0 12 32 0 #330F172A</BoxShadows>
+            <!-- A choice and a switch that is off, in the greys of the app and not in the black or white of Fluent -->
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#798AA0" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#636B78" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#636B78" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#798AA0" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#636B78" />
+            <SolidColorBrush x:Key="ToggleSwitchStrokeOffPressed" Color="#636B78" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#636B78" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#636B78" />
+            <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPressed" Color="#636B78" />
             <!-- Marks the Fluent theme draws on top of its accent -->
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFF" />
             <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFF" />

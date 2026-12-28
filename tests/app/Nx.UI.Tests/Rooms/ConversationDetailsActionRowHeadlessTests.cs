@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
@@ -26,20 +27,22 @@ namespace Nx.UI.Tests.Rooms;
 [Collection("Headless")]
 public sealed class ConversationDetailsActionRowHeadlessTests
 {
-    private const double PaneWidth = DetailsPaneWidths.Panel;
+    [Theory]
+    [InlineData(DetailsPaneWidths.Panel)]
+    [InlineData(DetailsPaneWidths.LegacyMinimum)]
+    public async Task GroupRoom_ActionRow_HasOneBell_OneLine_AndSeparateNotifyLevelRow(double paneWidth)
+        => await RunAsync(isDirect: false, paneWidth, Verify).ConfigureAwait(true);
 
-    [Fact]
-    public async Task GroupRoom_ActionRow_HasOneBell_OneLine_AndSeparateNotifyLevelRow()
-        => await RunAsync(isDirect: false, Verify).ConfigureAwait(true);
-
-    [Fact]
-    public async Task DirectRoom_ActionRow_HasOneBell_OneLine_AndSeparateNotifyLevelRow()
-        => await RunAsync(isDirect: true, Verify).ConfigureAwait(true);
+    [Theory]
+    [InlineData(DetailsPaneWidths.Panel)]
+    [InlineData(DetailsPaneWidths.LegacyMinimum)]
+    public async Task DirectRoom_ActionRow_HasOneBell_OneLine_AndSeparateNotifyLevelRow(double paneWidth)
+        => await RunAsync(isDirect: true, paneWidth, Verify).ConfigureAwait(true);
 
     private static void Verify(WorkspaceViewModel vm, ConversationDetailsView view)
     {
         List<Button> quick = [.. view.GetVisualDescendants().OfType<Button>()
-            .Where(b => b.IsEffectivelyVisible && b.Width == 52 && b.GetVisualAncestors().OfType<WrapPanel>().Any())];
+            .Where(b => b.IsEffectivelyVisible && b.GetVisualAncestors().OfType<RoomQuickActionsView>().Any())];
         Assert.Equal(5, quick.Count);
 
         Assert.DoesNotContain(quick, b => IsBoundTo(b, vm.Room.RoomActions.NotifyLevel.OpenCommand));
@@ -65,7 +68,7 @@ public sealed class ConversationDetailsActionRowHeadlessTests
         }
     }
 
-    private static async Task RunAsync(bool isDirect, Action<WorkspaceViewModel, ConversationDetailsView> body)
+    private static async Task RunAsync(bool isDirect, double paneWidth, Action<WorkspaceViewModel, ConversationDetailsView> body)
     {
         HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
         _ = await session.Dispatch(
@@ -95,8 +98,8 @@ public sealed class ConversationDetailsActionRowHeadlessTests
                         }
 
                         Assert.True(isDirect || vm.Room.CanManageActiveRoom, "Showcase must offer a group room the caller manages.");
-                        ConversationDetailsView view = new() { DataContext = vm, Width = PaneWidth };
-                        Window window = HeadlessWindows.Track(new Window { Width = PaneWidth, Height = 900, Content = view });
+                        ConversationDetailsView view = new() { DataContext = vm, Width = paneWidth };
+                        Window window = HeadlessWindows.Track(new Window { Width = paneWidth, Height = 900, Content = view });
                         window.Show();
                         try
                         {

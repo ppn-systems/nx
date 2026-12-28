@@ -51,6 +51,11 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <!-- Fluent keeps room for a word after the switch. The app writes none there, so the switch ends at the edge of its row
+         and stands clear of the label before it. -->
+    <Style Selector="ToggleSwitch">
+        <Setter Property="Margin" Value="12,0,-12,0" />
+    </Style>
     <Style Selector="SelectableTextBlock">
         <Setter Property="SelectionBrush" Value="{DynamicResource Nx.HighlightRowBg}" />
     </Style>

@@ -22,7 +22,7 @@
               ColumnDefinitions="*,10,200,10,180"
               Margin="0,0,0,12">
             <Border Grid.Column="0"
-                    Background="{DynamicResource Nx.SidebarBg}"
+                    Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
@@ -38,12 +38,13 @@
 
             <Button Grid.Column="2"
                     Command="{Binding Contacts.Friends.ToggleFriendsSortCommand}"
-                    Background="{DynamicResource Nx.SidebarBg}"
+                    Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="12,7"
                     HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch">
                 <Grid ColumnDefinitions="Auto,8,*,Auto">
                     <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.SortArrows}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -52,15 +53,14 @@
                 </Grid>
             </Button>
 
-            <Button Grid.Column="2"
-                    IsVisible="{Binding !Navigation.IsCompactLayout}"
-                    Width="180"
-                    Background="{DynamicResource Nx.SidebarBg}"
+            <Button Grid.Column="4"
+                    Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Padding="12,7"
                     HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch">
                 <Grid ColumnDefinitions="Auto,8,*,Auto">
                     <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.FilterFunnel}" Width="14" Height="14" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -142,12 +142,16 @@
                             <Setter Property="Margin" Value="0,2" />
                             <Setter Property="Background" Value="Transparent" />
                             <Setter Property="Focusable" Value="False" />
+                            <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
                         </Style>
                         <Style Selector="ListBoxItem.friend">
                             <Setter Property="Focusable" Value="True" />
                         </Style>
                         <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
                             <Setter Property="Background" Value="Transparent" />
+                        </Style>
+                        <Style Selector="ListBoxItem.friend:pointerover /template/ ContentPresenter">
+                            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceHover}" />
                         </Style>
                         <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
                             <Setter Property="Background" Value="Transparent" />
@@ -160,7 +164,7 @@
                                            AutomationProperties.AccessibilityView="Raw"
                                            FontSize="13.5"
                                            FontWeight="Bold"
-                                           Margin="4,4,0,4"
+                                           Margin="9,4,0,4"
                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                             </Border>
                         </DataTemplate>
