@@ -1,5 +1,5 @@
 name: Setup .NET and NuGet
-description: Install .NET 10 and restore the NuGet package cache. Run actions/checkout first.
+description: Install the .NET SDK that global.json names and restore the NuGet package cache. Run actions/checkout first.
 
 runs:
   using: composite
@@ -7,7 +7,12 @@ runs:
     - name: Setup .NET 10
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: "10.0.x"
+        global-json-file: global.json
+
+    # The runner also holds newer SDKs: this is the one the build takes.
+    - name: Show the .NET SDK
+      shell: bash
+      run: dotnet --version
 
     - name: Cache NuGet packages
       uses: actions/cache@v6

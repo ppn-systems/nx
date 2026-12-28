@@ -22,6 +22,9 @@
         <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
         <UseArtifactsOutput>true</UseArtifactsOutput>
         <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
+
+        <!-- SourceLink in the .NET 10 SDK rejects this repository's 64-character commit ids and fails the build. -->
+        <EnableSourceLink>false</EnableSourceLink>
     </PropertyGroup>
 
     <!-- Debug Configuration -->
