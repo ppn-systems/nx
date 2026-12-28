@@ -1,4 +1,4 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
@@ -22,18 +22,45 @@ public sealed class ButtonAutomationNameGuardTests
         "SplitButton", "ToggleSplitButton", "DropDownButton", "HyperlinkButton",
     ];
 
+    // A screen reader names a button by the first text inside it. These draw a text of their own: initials, a file type.
+    private static readonly string[] s_badges = ["AvatarBadgeControl", "FileTypeBadgeControl"];
+
+    [Fact]
+    public void EveryButtonWhoseFirstTextIsNotItsName_HasAnAutomationName()
+    {
+        List<(string File, XDocument Document)> views = [.. Views("ui"), .. Views("app")];
+
+        List<string> misread = Misread(views);
+
+        Assert.True(views.Count > 20, "The guard found no views to read.");
+        Assert.True(
+            misread.Count == 0,
+            "A screen reader names these by initials, a file type or a hidden label. Give each AutomationProperties.Name with the name it shows:\n"
+            + string.Join('\n', misread));
+    }
+
+    [Theory]
+    [InlineData("<Button><Grid><AvatarBadgeControl /><TextBlock Text=\"{Binding Title}\" /></Grid></Button>", true)]
+    [InlineData("<ListBoxItem><FileTypeBadgeControl /></ListBoxItem>", true)]
+    [InlineData("<MenuItem><MenuItem.Header><AvatarBadgeControl /></MenuItem.Header></MenuItem>", true)]
+    [InlineData("<CheckBox><PersonRow /></CheckBox>", true)]
+    [InlineData("<Button><Grid><TextBlock IsVisible=\"{Binding !On}\" /><TextBlock IsVisible=\"{Binding On}\" /></Grid></Button>", true)]
+    [InlineData("<Button AutomationProperties.Name=\"{Binding Title}\"><AvatarBadgeControl /></Button>", false)]
+    [InlineData("<Button><TextBlock Text=\"{Binding Title}\" /><Button.Flyout><AvatarBadgeControl /></Button.Flyout></Button>", false)]
+    [InlineData("<Button><StackPanel><TextBlock Text=\"{Binding Title}\" /><TextBlock IsVisible=\"{Binding On}\" /></StackPanel></Button>", false)]
+    public void Scanner_FlagsAButtonReadByAnotherText(string markup, bool flagged)
+    {
+        const string PersonRow = "<UserControl xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" x:Class=\"A.PersonRow\"><AvatarBadgeControl /></UserControl>";
+
+        List<string> misread = Misread([("row.axaml", XDocument.Parse(PersonRow)), ("sample.axaml", XDocument.Parse(markup, LoadOptions.SetLineInfo))]);
+
+        Assert.Equal(flagged, misread.Count == 1);
+    }
+
     [Fact]
     public void EveryButtonInTheClientViews_HasReadableTextOrAnAutomationName()
     {
-        string root = Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.Components");
-        List<(string File, XDocument Document)> views =
-        [
-            .. Directory.EnumerateFiles(root, "*.axaml", SearchOption.AllDirectories)
-                .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                    && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                .Order(StringComparer.Ordinal)
-                .Select(f => (Path.GetRelativePath(RepositoryLayout.Root, f), XDocument.Load(f, LoadOptions.SetLineInfo))),
-        ];
+        List<(string File, XDocument Document)> views = Views(Path.Combine("ui", "Nx.UI.Components"));
 
         List<string> unnamed = Unnamed(views);
 
@@ -123,6 +150,81 @@ public sealed class ButtonAutomationNameGuardTests
         }
 
         return unnamed;
+    }
+
+    private static List<(string File, XDocument Document)> Views(string folder)
+        =>
+        [
+            .. Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, folder), "*.axaml", SearchOption.AllDirectories)
+                .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                    && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal)
+                .Select(static f => (Path.GetRelativePath(RepositoryLayout.Root, f), XDocument.Load(f, LoadOptions.SetLineInfo))),
+        ];
+
+    private static List<string> Misread(IReadOnlyList<(string File, XDocument Document)> views)
+    {
+        // A view that holds a badge passes its text on, also through another view.
+        HashSet<string> badges = new(s_badges, StringComparer.Ordinal);
+        int known;
+        do
+        {
+            known = badges.Count;
+            foreach ((_, XDocument document) in views)
+            {
+                string? type = document.Root!.Attributes().FirstOrDefault(static a => a.Name.LocalName == "Class")?.Value.Split('.')[^1];
+                if (type is not null && !s_buttonTypes.Contains(document.Root.Name.LocalName, StringComparer.Ordinal)
+                    && document.Root.Descendants().Any(e => badges.Contains(e.Name.LocalName)))
+                {
+                    _ = badges.Add(type);
+                }
+            }
+        }
+        while (badges.Count != known);
+
+        List<string> misread = [];
+        foreach ((string file, XDocument document) in views)
+        {
+            foreach (XElement element in document.Descendants())
+            {
+                if ((!s_buttonTypes.Contains(element.Name.LocalName, StringComparer.Ordinal) && element.Name.LocalName is not ("ListBoxItem" or "MenuItem"))
+                    || HasName(element))
+                {
+                    continue;
+                }
+
+                List<XElement> face = [.. Face(element)];
+                List<XElement> texts = [.. face.Where(static e => e.Name.LocalName == "TextBlock")];
+                bool hiddenFirst = texts.Count > 1 && texts[0].Attribute("IsVisible") is not null && texts[1].Attribute("IsVisible") is not null;
+                if (hiddenFirst || face.Any(e => badges.Contains(e.Name.LocalName)))
+                {
+                    misread.Add($"{file}:{((IXmlLineInfo)element).LineNumber} {element.Name.LocalName}");
+                }
+            }
+        }
+
+        return misread;
+    }
+
+    // What the button itself shows: not its flyout, menu or tooltip, nor what a button inside it shows.
+    private static IEnumerable<XElement> Face(XElement element)
+    {
+        foreach (XElement child in element.Elements())
+        {
+            string name = child.Name.LocalName;
+            if (s_buttonTypes.Contains(name, StringComparer.Ordinal)
+                || (name.Contains('.', StringComparison.Ordinal)
+                    && !name.EndsWith(".Content", StringComparison.Ordinal) && !name.EndsWith(".Header", StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            yield return child;
+            foreach (XElement inner in Face(child))
+            {
+                yield return inner;
+            }
+        }
     }
 
     private static bool SetsName(XElement element)

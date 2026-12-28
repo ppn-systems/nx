@@ -133,6 +133,16 @@
                                         Margin="0,1"
                                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         Background="Transparent">
+                                    <AutomationProperties.Name>
+                                        <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                            <Binding Path="DisplayName" />
+                                            <Binding Path="RoleLabel" />
+                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                <Binding Path="IsSelected" />
+                                                <Binding Path="$parent[ItemsControl].((conversations:CreateGroupModalViewModel)DataContext).L.SelectedState" />
+                                            </MultiBinding>
+                                        </MultiBinding>
+                                    </AutomationProperties.Name>
                                     <Grid ColumnDefinitions="Auto,10,Auto,10,*">
                                         <CheckBox AutomationProperties.Name="{Binding DisplayName}" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
                                         <controls:AvatarBadgeControl Grid.Column="2"
@@ -141,8 +151,8 @@
                                                                      AvatarSize="34"
                                                                      InitialsFontSize="12" />
                                         <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <TextBlock Text="{Binding RoleLabel}" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding RoleLabel}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
                                     </Grid>
                                 </Button>

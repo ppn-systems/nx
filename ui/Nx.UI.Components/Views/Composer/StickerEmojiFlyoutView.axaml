@@ -65,10 +65,10 @@
                                         Margin="2"
                                         Padding="4"
                                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                                        Background="{DynamicResource Nx.Surface}">
+                                        Background="{DynamicResource Nx.Surface}" AutomationProperties.Name="{Binding Label}">
                                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4">
                                         <TextBlock Text="{Binding Glyph}" FontSize="28" HorizontalAlignment="Center" />
-                                        <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
                                     </StackPanel>
                                 </Button>
                             </DataTemplate>

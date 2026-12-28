@@ -2,10 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Automation.Provider;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -117,6 +119,24 @@ public sealed class CustomerListHeadHeadlessTests
             AutomationPeer said = Assert.Single(box.GetProvider<ISelectionProvider>()!.GetSelection());
             Assert.Equal(chosen, said.GetName());
             Assert.Same(box, said.GetParent());
+
+            // A screen reader that already holds the choice is told when its words change.
+            List<object?> renamed = [];
+            said.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == AutomationElementIdentifiers.NameProperty)
+                {
+                    renamed.Add(e.NewValue);
+                }
+            };
+            choice.SelectedItem = stage.Dialog.Accounts.Single(option => option.AccountId != s_second);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([said.GetName()], renamed);
+            Assert.NotEqual(chosen, said.GetName());
+            choice.SelectedItem = stage.Dialog.Accounts.Single(option => option.AccountId == s_second);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(chosen, renamed[^1]);
+            Assert.Equal(2, renamed.Count);
 
             choice.IsDropDownOpen = true;
             Dispatcher.UIThread.RunJobs();

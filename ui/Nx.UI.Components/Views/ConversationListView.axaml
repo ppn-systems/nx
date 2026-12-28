@@ -399,12 +399,19 @@
                                             Padding="10,8"
                                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                             Background="Transparent">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                <Binding Path="ConversationList.ShowHiddenConversations" />
+                                                <Binding Path="L.HideHiddenConversationsMenu" />
+                                                <Binding Path="L.ShowHiddenConversationsMenu" />
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
                                         <Grid>
-                                            <TextBlock Text="{Binding L.ShowHiddenConversationsMenu}"
+                                            <TextBlock Text="{Binding L.ShowHiddenConversationsMenu}" AutomationProperties.AccessibilityView="Raw"
                                                        IsVisible="{Binding !ConversationList.ShowHiddenConversations}"
                                                        FontSize="13"
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <TextBlock Text="{Binding L.HideHiddenConversationsMenu}"
+                                            <TextBlock Text="{Binding L.HideHiddenConversationsMenu}" AutomationProperties.AccessibilityView="Raw"
                                                        IsVisible="{Binding ConversationList.ShowHiddenConversations}"
                                                        FontSize="13"
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />

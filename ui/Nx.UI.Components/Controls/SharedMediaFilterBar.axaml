@@ -67,7 +67,7 @@
                                                         HorizontalContentAlignment="Left"
                                                         Padding="8,6"
                                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
-                                                        Background="Transparent">
+                                                        Background="Transparent" AutomationProperties.Name="{Binding Label}">
                                                     <Grid ColumnDefinitions="Auto,*">
                                                         <controls:AvatarBadgeControl Grid.Column="0"
                                                                                      Margin="0,0,8,0"
@@ -77,7 +77,7 @@
                                                                                      InitialsFontSize="11"
                                                                                      IsVisible="{Binding HasAvatar}" />
                                                         <TextBlock Grid.Column="1"
-                                                                   Text="{Binding Label}"
+                                                                   Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw"
                                                                    VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
                                                     </Grid>

@@ -44,14 +44,28 @@
                                         Margin="0,1"
                                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                         Background="Transparent">
+                                    <AutomationProperties.Name>
+                                        <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                            <Binding Path="DisplayName" />
+                                            <Binding Path="RoleLabel" />
+                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                <Binding Path="IsAlreadyJoined" />
+                                                <Binding Path="JoinedLabel" />
+                                            </MultiBinding>
+                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                <Binding Path="IsSelected" />
+                                                <Binding Path="$parent[ItemsControl].((rooms:AddRoomMembersModalViewModel)DataContext).L.SelectedState" />
+                                            </MultiBinding>
+                                        </MultiBinding>
+                                    </AutomationProperties.Name>
                                     <Grid ColumnDefinitions="Auto,10,Auto,10,*,Auto">
                                         <CheckBox AutomationProperties.Name="{Binding DisplayName}" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" />
                                         <controls:AvatarBadgeControl Grid.Column="2" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" AvatarSize="34" InitialsFontSize="12" />
                                         <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <TextBlock Text="{Binding RoleLabel}" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding RoleLabel}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="5" Text="{Binding JoinedLabel}" IsVisible="{Binding IsAlreadyJoined}" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <TextBlock Grid.Column="5" Text="{Binding JoinedLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding IsAlreadyJoined}" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                     </Grid>
                                 </Button>
                             </DataTemplate>

@@ -137,6 +137,16 @@
                                             HorizontalContentAlignment="Left"
                                             Padding="0"
                                             Background="Transparent">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                <Binding Path="Title" />
+                                                <Binding Path="MemberCountText" />
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                    <Binding Path="HasLabel" />
+                                                    <Binding Path="PrimaryLabelName" />
+                                                </MultiBinding>
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
                                         <Grid ColumnDefinitions="Auto,12,*">
                                             <controls:AvatarBadgeControl Grid.Column="0"
                                                                          Initials="{Binding Initials}"
@@ -145,12 +155,12 @@
                                                                          AvatarSize="44"
                                                                          InitialsFontSize="14" />
                                             <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
-                                                <TextBlock Text="{Binding Title}"
+                                                <TextBlock Text="{Binding Title}" AutomationProperties.AccessibilityView="Raw"
                                                            FontSize="14"
                                                            FontWeight="SemiBold"
                                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding MemberCountText}"
+                                                    <TextBlock Text="{Binding MemberCountText}" AutomationProperties.AccessibilityView="Raw"
                                                                FontSize="12"
                                                                Foreground="{DynamicResource Nx.TextMuted}" />
                                                     <StackPanel Orientation="Horizontal"
@@ -158,7 +168,7 @@
                                                                 IsVisible="{Binding HasLabel}"
                                                                 VerticalAlignment="Center">
                                                         <controls:LabelTagIconControl ColorIndex="{Binding PrimaryLabelColorIndex}" TagSize="12" VerticalAlignment="Center" />
-                                                        <TextBlock Text="{Binding PrimaryLabelName}"
+                                                        <TextBlock Text="{Binding PrimaryLabelName}" AutomationProperties.AccessibilityView="Raw"
                                                                    FontSize="12"
                                                                    Foreground="{DynamicResource Nx.TextSecondary}" />
                                                     </StackPanel>

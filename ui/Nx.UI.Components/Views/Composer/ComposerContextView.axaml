@@ -74,14 +74,20 @@
                                 Padding="10,7"
                                 CornerRadius="{DynamicResource Nx.RadiusMedium}"
                                 Background="Transparent">
+                            <AutomationProperties.Name>
+                                <MultiBinding StringFormat="{}{0} {1}">
+                                    <Binding Path="TriggerToken" />
+                                    <Binding Path="Title" />
+                                </MultiBinding>
+                            </AutomationProperties.Name>
                             <Grid ColumnDefinitions="Auto,10,*">
                                 <TextBlock Grid.Column="0"
-                                           Text="{Binding TriggerToken}"
+                                           Text="{Binding TriggerToken}" AutomationProperties.AccessibilityView="Raw"
                                            FontWeight="Bold"
                                            FontSize="13"
                                            Foreground="{DynamicResource Nx.Link}" />
                                 <StackPanel Grid.Column="2" Spacing="1">
-                                    <TextBlock Text="{Binding Title}"
+                                    <TextBlock Text="{Binding Title}" AutomationProperties.AccessibilityView="Raw"
                                                FontSize="13"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />

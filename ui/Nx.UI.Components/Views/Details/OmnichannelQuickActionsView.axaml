@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Details.OmnichannelQuickActionsView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="6">
@@ -12,6 +13,13 @@
                     Width="68"
                     Padding="4,4"
                     Background="Transparent">
+                <AutomationProperties.Name>
+                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                        <Binding Path="Room.IsActiveRoomMuted" />
+                        <Binding Path="L.QuickActionUnmuteLabel" />
+                        <Binding Path="L.QuickActionMuteLabel" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
                 <StackPanel Spacing="5" HorizontalAlignment="Center">
                     <Border Width="34" Height="34" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <Grid>
@@ -20,8 +28,8 @@
                         </Grid>
                     </Border>
                     <Grid>
-                        <TextBlock Text="{Binding L.QuickActionMuteLabel}" IsVisible="{Binding !Room.IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-                        <TextBlock Text="{Binding L.QuickActionUnmuteLabel}" IsVisible="{Binding Room.IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                        <TextBlock Text="{Binding L.QuickActionMuteLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding !Room.IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBlock Text="{Binding L.QuickActionUnmuteLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding Room.IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
                     </Grid>
                 </StackPanel>
             </Button>
@@ -32,13 +40,20 @@
                     Width="68"
                     Padding="4,4"
                     Background="Transparent">
+                <AutomationProperties.Name>
+                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                        <Binding Path="Room.RoomActions.IsPinned" />
+                        <Binding Path="L.QuickActionUnpinLabel" />
+                        <Binding Path="L.QuickActionPinLabel" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
                 <StackPanel Spacing="5" HorizontalAlignment="Center">
                     <Border Width="34" Height="34" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Border>
                     <Grid>
-                        <TextBlock Text="{Binding L.QuickActionPinLabel}" IsVisible="{Binding !Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-                        <TextBlock Text="{Binding L.QuickActionUnpinLabel}" IsVisible="{Binding Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                        <TextBlock Text="{Binding L.QuickActionPinLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding !Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBlock Text="{Binding L.QuickActionUnpinLabel}" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding Room.RoomActions.IsPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
                     </Grid>
                 </StackPanel>
             </Button>

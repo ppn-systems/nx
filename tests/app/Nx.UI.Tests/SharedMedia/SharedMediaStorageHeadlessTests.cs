@@ -13,6 +13,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -224,8 +225,25 @@ public sealed class SharedMediaStorageHeadlessTests
             SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
             SharedMediaSenderOption sender = tab.SenderOptions.First(o => o.SenderId is not null);
 
+            Button open = Named<Button>(view, "MediaStorageSenderFilter", visibleOnly: true);
+            open.Flyout!.ShowAt(open);
+            Pump();
+            Assert.Equal(
+                tab.VisibleSenderOptions.Select(o => o.Label),
+                ((Control)((Flyout)open.Flyout).Content!).GetVisualDescendants().OfType<Button>()
+                    .Where(b => b.DataContext is SharedMediaSenderOption)
+                    .Select(b => AutomationTree.Peer(b).GetName()));
+            open.Flyout.Hide();
+
             tab.SelectedSender = sender;
             Pump();
+
+            Assert.NotEmpty(tab.Groups);
+            Assert.Equal(
+                tab.Groups.SelectMany(g => g.Items).Select(i => i.FileName),
+                view.GetVisualDescendants().OfType<Button>()
+                    .Where(b => b.DataContext is SharedMediaEntryViewModel item && b.Command == item.DownloadCommand && b.IsEffectivelyVisible && b.GetVisualDescendants().Any(c => c is FileTypeBadgeControl))
+                    .Select(b => AutomationTree.Peer(b).GetName()));
 
             Button button = Named<Button>(view, "MediaStorageSenderFilter", visibleOnly: true);
             Assert.Contains(button.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == sender.Label);

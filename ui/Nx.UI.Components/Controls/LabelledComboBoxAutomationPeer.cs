@@ -14,7 +14,17 @@ internal sealed class LabelledComboBoxAutomationPeer : ComboBoxAutomationPeer
     private readonly ChoicePeer _choice;
 
     public LabelledComboBoxAutomationPeer(LabelledComboBox owner)
-        : base(owner) => _choice = new ChoicePeer(this, owner);
+        : base(owner)
+    {
+        _choice = new ChoicePeer(this, owner);
+        owner.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == LabelledComboBox.SelectionNameProperty)
+            {
+                _choice.RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, e.OldValue, e.NewValue);
+            }
+        };
+    }
 
     protected override IReadOnlyList<AutomationPeer>? GetSelectionCore()
         => this.ExpandCollapseState == ExpandCollapseState.Collapsed && this.Owner.SelectedItem is not null

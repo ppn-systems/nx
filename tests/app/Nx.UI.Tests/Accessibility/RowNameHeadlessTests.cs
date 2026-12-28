@@ -1,4 +1,4 @@
-// Copyright (c) 2026 PPN Systems. All rights reserved.
+﻿// Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
@@ -7,6 +7,8 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -16,6 +18,10 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Components.Views;
+using Nx.UI.Components.Controls;
+using Nx.UI.Components.Views.Composer;
+using Nx.UI.Components.Views.Contacts;
+using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Settings;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Components.Views.Workspace;
@@ -26,6 +32,9 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Profile;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -202,6 +211,168 @@ public sealed class RowNameHeadlessTests
                 [(loc.SettingsChangeLanguageLabel, loc.LanguageOptionVietnamese)],
                 Boxes(general)));
         });
+
+    [Fact]
+    public Task PeopleInListsAndDialogs_AreReadByNameAndSecondLine()
+        => RunShellAsync(async shell =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            string selected = vm.L.SelectedState;
+
+            await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.CreateGroupModal.Candidates[0].IsSelected = true;
+            Show(new CreateGroupDialogView { DataContext = shell }, 900, 900, window => Assert.Equal(
+                vm.CreateGroupModal.Candidates.Select(c => Said(c.DisplayName, c.RoleLabel, c.IsSelected ? selected : string.Empty)),
+                Names<AddMemberCandidateViewModel>(window, c => c.ToggleSelectCommand)));
+            vm.CreateGroupModal.CloseCommand.Execute(null);
+
+            await vm.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Show(new NewDirectChatDialogView { DataContext = shell }, 900, 900, window => Assert.Equal(
+                vm.NewDirectChatModal.Colleagues.Select(c => Said(c.DisplayName, c.Subtitle)),
+                Names<DirectoryMemberItemViewModel>(window, c => c.StartChatCommand)));
+            vm.NewDirectChatModal.CloseCommand.Execute(null);
+
+            await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Show(new SendContactDialogView { DataContext = vm }, 900, 900, window => Assert.Equal(
+                vm.MessageComposer.SendContactModal.Candidates.Select(c => Said(c.DisplayName, c.Subtitle)),
+                Names<DirectoryMemberItemViewModel>(window, c => c.StartChatCommand)));
+            vm.MessageComposer.SendContactModal.CloseCommand.Execute(null);
+
+            await vm.Room.AddMembersModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            AddRoomMembersModalViewModel add = vm.Room.AddMembersModal;
+            add.Candidates.First(c => c.CanSelect).IsSelected = true;
+            Show(new AddRoomMembersModalView { DataContext = add }, 900, 900, window => Assert.Equal(
+                add.Candidates.Select(c => Said(c.DisplayName, c.RoleLabel, c.IsAlreadyJoined ? c.JoinedLabel : string.Empty, c.IsSelected ? selected : string.Empty)),
+                Names<AddMemberCandidateViewModel>(window, c => c.ToggleSelectCommand)));
+            Assert.Contains(add.Candidates, c => c.IsAlreadyJoined);
+            add.CloseCommand.Execute(null);
+
+            ShareMessageModalViewModel share = vm.MessageTimeline.ShareModal;
+            share.Open(
+                new ChatMessageItem { MessageId = Guid.CreateVersion7(), RoomId = Guid.CreateVersion7(), SenderId = Guid.CreateVersion7(), SenderName = Colleague, Body = "chào", RoomSeq = 1, ModSeq = 1, CreatedAtUtc = SectionScene.Now },
+                [new ConversationRoomItem { RoomId = Guid.CreateVersion7(), Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Phòng thu" }],
+                []);
+            share.FilteredTargets.Single().IsSelected = true;
+            Show(new ShareMessageModalView { DataContext = share }, 900, 900, window => Assert.Equal(
+                [Said("Phòng thu", selected)],
+                Names<ShareTargetItemViewModel>(window, t => t.ToggleSelectCommand)));
+            share.CloseCommand.Execute(null);
+
+            Show(new MobileMeView { DataContext = shell }, 420, 900, window => Assert.Equal(
+                Said(shell.ActiveAccountDisplayName, shell.ActiveOrganizationName),
+                Name(window, shell.OpenOwnProfileCommand)));
+
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+            vm.Contacts.ActiveSubTab = ContactsSubTab.JoinedGroups;
+            Show(new GroupsTabView { DataContext = vm }, 900, 2000, window =>
+            {
+                Assert.Contains(vm.Contacts.Groups.JoinedGroups, g => g.HasLabel);
+                Assert.Equal(
+                    vm.Contacts.Groups.JoinedGroups.Select(g => Said(g.Title, g.MemberCountText, g.HasLabel ? g.PrimaryLabelName : string.Empty)),
+                    Names<JoinedGroupContactItemViewModel>(window, g => g.OpenGroupCommand));
+                AutomationTree.AssertNamed(window);
+            });
+        });
+
+    [Fact]
+    public Task ButtonsThatStartWithAGlyphOrAHiddenLabel_AreReadByWhatTheyShow()
+        => RunShellAsync(async shell =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+
+            ComposerEmojiPickerViewModel picker = vm.MessageComposer.StickerEmojiPicker;
+            picker.SelectStickerTabCommand.Execute(null);
+            Show(new StickerEmojiFlyoutView { DataContext = picker }, 420, 900, window => Assert.Equal(
+                picker.FilteredStickers.Select(s => s.Label),
+                Names<StickerOptionViewModel>(window, s => s.SelectCommand)));
+
+            vm.MessageComposer.ComposerText = "@";
+            Assert.True(vm.MessageComposer.Autocomplete.HasSuggestions);
+            Show(new ComposerContextView { DataContext = vm }, 600, 600, window => Assert.Equal(
+                vm.MessageComposer.Autocomplete.Suggestions.Select(s => s.TriggerToken + " " + s.Title),
+                window.GetVisualDescendants().OfType<Button>()
+                    .Where(b => b.DataContext is ComposerSuggestionItemViewModel)
+                    .Select(b => AutomationTree.Peer(b).GetName())));
+
+            MessageEntryViewModel reacted = vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First(m => m.HasReactions);
+            Show(new ReactionBarControl { DataContext = reacted }, 420, 200, window => Assert.Equal(
+                reacted.Reactions.Select(r => r.Emoji + " " + r.Count),
+                Names<ReactionChipViewModel>(window, r => r.ToggleCommand)));
+
+            Show(new BoardPaneView { DataContext = vm }, 420, 900, window =>
+                Assert.Equal(vm.L.BoardAddNoteButton, Name(window, vm.Room.Board.CreateCommand)));
+
+            QuickReplyEntryViewModel[] replies = [.. vm.MessageComposer.QuickReplyLibrary.FilteredQuickReplyEntries];
+            Assert.NotEmpty(replies);
+            Show(new QuickReplyFlyoutView { DataContext = vm }, 420, 900, window => Assert.Equal(
+                replies.Select(r => r.Shortcut + " · " + r.Title),
+                Names<QuickReplyEntryViewModel>(window, r => r.InsertCommand)));
+
+            vm.Room.RoomActions.IsPinned = false;
+            Show(new RoomQuickActionsView { DataContext = vm }, 420, 400, PinAndMute);
+            Show(new OmnichannelQuickActionsView { DataContext = vm }, 420, 400, PinAndMute);
+
+            ConversationListView list = new() { DataContext = vm };
+            Show(list, 420, 900, window =>
+            {
+                Button more = list.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ConversationMoreButton");
+                more.Flyout!.ShowAt(more);
+                Pump();
+                Button toggle = ((Control)((Flyout)more.Flyout).Content!).GetLogicalDescendants().OfType<Button>()
+                    .Single(i => i.Command == vm.ConversationList.ToggleShowHiddenConversationsCommand);
+                Assert.Equal(vm.L.ShowHiddenConversationsMenu, AutomationTree.Peer(toggle).GetName());
+                vm.ConversationList.ShowHiddenConversations = true;
+                Pump();
+                Assert.Equal(vm.L.HideHiddenConversationsMenu, AutomationTree.Peer(toggle).GetName());
+                more.Flyout.Hide();
+            });
+
+            void PinAndMute(Window window)
+            {
+                Assert.Equal(vm.L.QuickActionMuteLabel, Name(window, vm.Room.MuteModal.OpenOrUnmuteCommand));
+                Assert.Equal(vm.L.QuickActionPinLabel, Name(window, vm.Room.RoomActions.TogglePinCommand));
+                vm.Room.RoomActions.IsPinned = true;
+                Pump();
+                Assert.Equal(vm.L.QuickActionUnpinLabel, Name(window, vm.Room.RoomActions.TogglePinCommand));
+                vm.Room.RoomActions.IsPinned = false;
+            }
+
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+
+    private static string Said(params string[] lines) => string.Join(", ", lines.Where(l => l.Length > 0));
+
+    private static string Name(Window window, ICommand command)
+        => AutomationTree.Peer(window.GetVisualDescendants().OfType<Button>().First(b => b.Command == command)).GetName();
+
+    // The button of each item that does the item's main thing, in the order the list shows them.
+    private static string[] Names<T>(Window window, Func<T, ICommand> command)
+    {
+        string[] names =
+        [
+            .. window.GetVisualDescendants().OfType<Button>()
+                .Where(b => b.DataContext is T item && b is not CheckBox && b.Command == command(item))
+                .Select(b => AutomationTree.Peer(b).GetName()),
+        ];
+        Assert.NotEmpty(names);
+        return names;
+    }
+
+    private static async Task RunShellAsync(Func<AppShellViewModel, Task> body)
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
+                await using (shell.ConfigureAwait(true))
+                {
+                    Pump();
+                    await body(shell).ConfigureAwait(true);
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
 
     private static IEnumerable<string> Kinds(Type row)
         => row.Assembly.GetTypes().Where(t => t.IsSubclassOf(row) && !t.IsAbstract).Select(t => t.Name).Order(StringComparer.Ordinal);
