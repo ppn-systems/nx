@@ -1,6 +1,5 @@
 @page "/units"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Common
@@ -103,8 +102,9 @@
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("units", _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDelete is not null);
+    protected override string BusyKey => "units";
+
+    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDelete is not null;
 
     private void OnKindFilter(ChangeEventArgs e)
         => _screen.KindFilter = int.TryParse(e.Value?.ToString(), out int v) && v is >= 1 and <= 3 ? (OrganizationUnitKind)v : OrganizationUnitKind.None;
@@ -132,11 +132,5 @@
         {
             Toasts.Show(ToastKind.Success, "Toast_UnitDeleted");
         }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        _ = Updates.SetBusyAsync("units", false);
-        base.Dispose(disposing);
     }
 }

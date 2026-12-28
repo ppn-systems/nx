@@ -49,14 +49,14 @@ internal sealed record RealtimeCollaborators(
         IAudienceResolver resolver = audienceResolver ?? new ManagersOnlyAudienceResolver(failures);
         ConnectionGroupMembership membership = new(hub, groups, registry);
         ConversationAudienceFanOut fanOut = new(broadcaster, groups, registry, resolver, failures);
-        OmnichannelSender sender = new(broadcaster, groups, registry, failures);
+        RealtimeSender sender = new(broadcaster, groups, registry, failures);
         return new RealtimeCollaborators(
             membership,
             new ChatRealtimeNotifier(hub, broadcaster, groups, registry, failures),
             new SessionRealtimeControl(registry, membership, failures),
             new ConversationRealtimeNotifier(fanOut, failures),
             new ContactRealtimeNotifier(fanOut, failures),
-            new CatalogRealtimeNotifier(sender, registry, failures),
+            new CatalogRealtimeNotifier(sender),
             new RoutingRealtimeNotifier(sender),
             new ChannelAccountRealtimeNotifier(sender, broadcaster, groups, failures),
             new RoomPresenceNotifier(hub, broadcaster, groups, failures),

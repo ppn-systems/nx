@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using System.Runtime.Versioning;
 using System.Security;
 using System.Text;
 using System.Threading;
@@ -36,9 +37,17 @@ public sealed class DesktopStartupRegistrationService : IStartupRegistrationServ
     public string EntryPath => _entryPath;
 
     /// <inheritdoc />
+    public bool IsOnByDefault => OperatingSystem.IsWindows();
+
+    /// <inheritdoc />
     public Task<bool> IsRegisteredAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        if (OperatingSystem.IsWindows())
+        {
+            return Task.FromResult(this.RunEntry().Exists());
+        }
+
         return Task.FromResult(!string.IsNullOrEmpty(_entryPath) && File.Exists(_entryPath));
     }
 
@@ -53,6 +62,20 @@ public sealed class DesktopStartupRegistrationService : IStartupRegistrationServ
 
         try
         {
+            if (OperatingSystem.IsWindows())
+            {
+                if (enabled && !string.IsNullOrWhiteSpace(_executablePath))
+                {
+                    this.RunEntry().Write(_executablePath);
+                }
+                else if (!enabled)
+                {
+                    this.RunEntry().Remove();
+                }
+
+                return;
+            }
+
             if (!enabled)
             {
                 if (File.Exists(_entryPath))
@@ -83,13 +106,11 @@ public sealed class DesktopStartupRegistrationService : IStartupRegistrationServ
         }
     }
 
+    [SupportedOSPlatform("windows")]
+    private WindowsRunEntry RunEntry() => new(WindowsRunEntry.RunKey, _entryPath);
+
     private string BuildEntryContent()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return $"@echo off\r\nstart \"\" \"{_executablePath}\"\r\n";
-        }
-
         if (OperatingSystem.IsMacOS())
         {
             string escaped = SecurityElement.Escape(_executablePath) ?? _executablePath;

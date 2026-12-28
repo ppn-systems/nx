@@ -25,13 +25,12 @@ public sealed class TagsScreen : IDisposable
     /// <summary>Longest accepted name.</summary>
     public const int MaxNameLength = 40;
 
-    private readonly LoadSequence _loads = new();
+    private readonly ListLoad _list = new();
     private readonly ScreenCommand _command = new();
     private readonly Func<ITagSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private IReadOnlyList<TagSnapshot> _tags = [];
-    private ITagSocketClient? _attached;
-    private IDisposable? _subscription;
+    private readonly ClientSubscription<ITagSocketClient> _push;
     private long _pushes;
 
     /// <summary>Initializes the screen.</summary>
@@ -43,6 +42,7 @@ public sealed class TagsScreen : IDisposable
         ArgumentNullException.ThrowIfNull(can);
         _client = client;
         _can = can;
+        _push = new(pushing => pushing.SubscribeTagsChanged(this.OnTagsChanged));
     }
 
     /// <summary>Raised after a change push.</summary>
@@ -55,13 +55,13 @@ public sealed class TagsScreen : IDisposable
     public IReadOnlyList<TagSnapshot> Archived => [.. _tags.Where(static t => t.IsArchived)];
 
     /// <summary>Gets a value indicating whether the catalog arrived at least once.</summary>
-    public bool IsLoaded { get; private set; }
+    public bool IsLoaded => _list.IsLoaded;
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
-    public bool IsLoading { get; private set; }
+    public bool IsLoading => _list.IsLoading;
 
     /// <summary>Gets the localization key of the last list error, or null.</summary>
-    public string? ListErrorKey { get; private set; }
+    public string? ListErrorKey => _list.ErrorKey;
 
     /// <summary>Gets a value indicating whether the member may create, change and archive tags.</summary>
     public bool CanManage => _can(AdminPermissions.ConversationAssign);
@@ -110,32 +110,16 @@ public sealed class TagsScreen : IDisposable
             return;
         }
 
-        this.Attach(client);
+        _push.Attach(client);
         long pushes = _pushes;
-        await _loads.RunAsync(
-            v => this.IsLoading = v,
-            k => this.ListErrorKey = k,
-            async ticket =>
-            {
-                ListTagsOutcome outcome = await client.ListTagsAsync(true, ct).ConfigureAwait(false);
 
-                // A push that arrived while waiting is newer than this reply.
-                if (!_loads.IsCurrent(ticket) || pushes != _pushes)
-                {
-                    return;
-                }
-
-                if (outcome.IsOk)
-                {
-                    _tags = outcome.Tags;
-                    this.IsLoaded = true;
-                }
-                else
-                {
-                    this.ListErrorKey = ScreenErrors.ForStatus(outcome.Status);
-                }
-            },
-            ct).ConfigureAwait(false);
+        // A push that arrived while waiting is newer than the reply.
+        await _list.RunAsync(
+            () => client.ListTagsAsync(true, ct),
+            static outcome => outcome.Status,
+            outcome => _tags = outcome.Tags,
+            ct,
+            overtaken: () => pushes != _pushes).ConfigureAwait(false);
     }
 
     /// <summary>Opens the editor for a new tag.</summary>
@@ -274,7 +258,7 @@ public sealed class TagsScreen : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _subscription?.Dispose();
+    public void Dispose() => _push.Dispose();
 
     private static string Explain(OpStatus status, string conflict, string invalid)
         => status == OpStatus.Conflict ? conflict : status == OpStatus.Invalid ? invalid : ScreenErrors.ForStatus(status);
@@ -284,22 +268,11 @@ public sealed class TagsScreen : IDisposable
 
     private TagSnapshot? Find(Guid tagId) => _tags.FirstOrDefault(t => t.TagId == tagId);
 
-    private void Attach(ITagSocketClient client)
+    private void OnTagsChanged(IReadOnlyList<TagSnapshot> tags)
     {
-        if (ReferenceEquals(client, _attached))
-        {
-            return;
-        }
-
-        _subscription?.Dispose();
-        _attached = client;
-        _subscription = client.SubscribeTagsChanged(tags =>
-        {
-            _pushes++;
-            _tags = tags;
-            this.IsLoaded = true;
-            this.ListErrorKey = null;
-            this.Changed?.Invoke();
-        });
+        _pushes++;
+        _tags = tags;
+        _list.Arrived();
+        this.Changed?.Invoke();
     }
 }

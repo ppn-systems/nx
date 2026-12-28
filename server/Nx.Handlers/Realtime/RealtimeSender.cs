@@ -17,17 +17,17 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Realtime;
 
 /// <summary>
-/// The two best-effort sends the omnichannel notifiers share: one packet to the organization's readers, or one packet to
-/// each connection of a member. A failure is reported under the caller's operation and never thrown.
+/// The two best-effort sends the realtime notifiers share: one packet to the organization's omnichannel readers, or one
+/// packet to each connection of a member. A failure is reported under the caller's operation and never thrown.
 /// </summary>
-internal sealed class OmnichannelSender
+internal sealed class RealtimeSender
 {
     private readonly IConnectionBroadcaster _broadcaster;
     private readonly IConnectionGroupRegistry _groups;
     private readonly ConnectionRegistry _registry;
     private readonly RealtimeFailureLog _failures;
 
-    public OmnichannelSender(IConnectionBroadcaster broadcaster, IConnectionGroupRegistry groups, ConnectionRegistry registry, RealtimeFailureLog failures)
+    public RealtimeSender(IConnectionBroadcaster broadcaster, IConnectionGroupRegistry groups, ConnectionRegistry registry, RealtimeFailureLog failures)
     {
         ArgumentNullException.ThrowIfNull(broadcaster);
         ArgumentNullException.ThrowIfNull(groups);
@@ -66,11 +66,11 @@ internal sealed class OmnichannelSender
         }
     }
 
-    /// <summary>Each connection gets its own packet, and one that fails does not stop the others.</summary>
+    /// <summary>Each connection except <paramref name="excluded"/> gets its own packet, and one that fails does not stop the others.</summary>
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort push to the requester, who can ask again.")]
+        Justification = "Best-effort push; a client that misses it reads the state again.")]
     internal async Task ToMemberAsync<TPacket, TState>(
         RealtimeOperation operation,
         OrganizationId organizationId,
@@ -78,6 +78,7 @@ internal sealed class OmnichannelSender
         Func<PacketScope<TPacket>> rent,
         TState state,
         Action<TPacket, TState> fill,
+        IConnection? excluded,
         CancellationToken ct)
         where TPacket : PacketBase<TPacket>, IPacketStaticOpcode, new()
     {
@@ -85,7 +86,7 @@ internal sealed class OmnichannelSender
         for (int i = 0; i < connections.Count; i++)
         {
             IConnection connection = connections[i];
-            if (connection.IsDisposed)
+            if (connection.IsDisposed || ReferenceEquals(connection, excluded))
             {
                 continue;
             }

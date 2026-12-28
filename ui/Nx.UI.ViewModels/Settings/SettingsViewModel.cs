@@ -37,6 +37,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _lastOrganizationSlug = string.Empty;
     private string _lastEmail = string.Empty;
     private string _lastShownScopeKey = string.Empty;
+    private bool _knowsItKeepsRunning;
 
     /// <summary>Initializes a new <see cref="SettingsViewModel"/>.</summary>
     public SettingsViewModel(
@@ -64,6 +65,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         _loc = localization;
         _preferencesStore = preferencesStore;
         _startupService = startupService;
+        _isApplyingSnapshot = true;
+        this.StartOnSystemStartup = startupService.IsOnByDefault;
+        _isApplyingSnapshot = false;
         _time = time;
         _onSyncNowRequested = onSyncNowRequested;
         this.Storage = new SettingsStorageViewModel(localization, storageService);
@@ -203,7 +207,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Whether closing the window hides it to the tray.</summary>
     [ObservableProperty]
-    public partial bool CloseToTray { get; set; }
+    public partial bool CloseToTray { get; set; } = true;
 
     /// <summary>True where the app has a tray icon; set by the head's shell.</summary>
     [ObservableProperty]
@@ -430,10 +434,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         UserPreferences loaded = await _preferencesStore.LoadAsync().ConfigureAwait(true);
         this.ApplySnapshot(loaded);
 
-        bool currentlyRegistered = await _startupService.IsRegisteredAsync().ConfigureAwait(true);
-        if (currentlyRegistered != loaded.StartOnSystemStartup)
+        // Written again when it is wanted: the app may have moved since, or an earlier build wrote another kind of entry.
+        if (this.StartOnSystemStartup || await _startupService.IsRegisteredAsync().ConfigureAwait(true))
         {
-            await _startupService.SetRegisteredAsync(loaded.StartOnSystemStartup).ConfigureAwait(true);
+            await _startupService.SetRegisteredAsync(this.StartOnSystemStartup).ConfigureAwait(true);
         }
 
         await this.Storage.RefreshAsync().ConfigureAwait(true);
@@ -552,6 +556,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Returns <see langword="true"/> the first time ever, when the member is to be told that the app keeps running.</summary>
+    internal bool TakeKeepsRunningHint()
+    {
+        if (_knowsItKeepsRunning)
+        {
+            return false;
+        }
+
+        _knowsItKeepsRunning = true;
+        _ = _preferencesStore.SaveAsync(this.ToPreferences());
+        return true;
+    }
+
     // Saved without telling anyone: nothing on screen follows this value.
     private void StoreShownAccount(string scopeKey)
     {
@@ -601,8 +618,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         => new()
         {
             Locale = this.SelectedLanguageIndex == 1 ? AppLocale.English : AppLocale.Vietnamese,
-            StartOnSystemStartup = this.StartOnSystemStartup,
-            CloseToTray = this.CloseToTray,
+            StartsWithSystem = this.StartOnSystemStartup,
+            QuitsOnClose = !this.CloseToTray,
+            KnowsItKeepsRunning = _knowsItKeepsRunning,
             RememberLastSignIn = this.RememberLastSignIn,
             LockOnIdle = this.LockOnIdle,
             SendTypingIndicator = this.SendTypingIndicator,
@@ -653,8 +671,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _loc.Locale = prefs.Locale;
             this.SelectedLanguageIndex = prefs.Locale == AppLocale.English ? 1 : 0;
-            this.StartOnSystemStartup = prefs.StartOnSystemStartup;
-            this.CloseToTray = prefs.CloseToTray;
+            this.StartOnSystemStartup = prefs.StartsWithSystem ?? _startupService.IsOnByDefault;
+            this.CloseToTray = !prefs.QuitsOnClose;
+            _knowsItKeepsRunning = prefs.KnowsItKeepsRunning;
             this.RememberLastSignIn = prefs.RememberLastSignIn;
             this.LockOnIdle = prefs.LockOnIdle;
             this.SendTypingIndicator = prefs.SendTypingIndicator;

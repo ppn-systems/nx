@@ -144,6 +144,24 @@ public sealed class ChannelAccountsScreenTests
     }
 
     [Fact]
+    public async Task Sync_TheSameClientBackAfterNone_SubscribesAgain()
+    {
+        IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("A", ChannelAccountState.Active));
+        IChannelAccountSocketClient? current = client;
+        using ChannelAccountsScreen screen = new(() => current, _ => true, new FakeTimeProvider());
+        await screen.SyncAsync();
+
+        current = null;
+        await screen.SyncAsync();
+        Assert.Empty(screen.Rows);
+        current = client;
+        await screen.SyncAsync();
+
+        _ = client.Received(2).SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>());
+        Assert.Equal("A", Assert.Single(screen.Rows).DisplayName);
+    }
+
+    [Fact]
     public async Task Disconnect_Ok_ReloadsAndDoesNotChangeStateLocally()
     {
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);

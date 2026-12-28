@@ -1,6 +1,5 @@
 @page "/announcements"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
@@ -139,8 +138,9 @@
         await _screen.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("announcements", _screen.Draft is not null || _screen.Pending is not null || _screen.IsBusy);
+    protected override string BusyKey => "announcements";
+
+    protected override bool HasUnfinishedWork => _screen.Draft is not null || _screen.Pending is not null || _screen.IsBusy;
 
     private static string Format(DateTimeOffset instant) => TimeText.Format(instant.ToUnixTimeMilliseconds(), TimeZoneInfo.Local);
 
@@ -240,7 +240,6 @@
         {
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
-            _ = Updates.SetBusyAsync("announcements", false);
         }
 
         base.Dispose(disposing);

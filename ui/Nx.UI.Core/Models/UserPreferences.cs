@@ -13,11 +13,17 @@ public sealed record UserPreferences
     /// <summary>Preferred UI language.</summary>
     public AppLocale Locale { get; init; } = AppLocale.Vietnamese;
 
-    /// <summary>Whether to start automatically when the OS boots.</summary>
-    public bool StartOnSystemStartup { get; init; }
+    /// <summary>Whether to start automatically when the OS boots; <see langword="null"/> until chosen, where the platform decides.</summary>
+    public bool? StartsWithSystem { get; init; }
 
-    /// <summary>Whether closing the window hides it and leaves the app running in the tray.</summary>
-    public bool CloseToTray { get; init; }
+    /// <summary>
+    /// Whether closing the window ends the app instead of leaving it running in the tray. Stored as the exception, so
+    /// that a file written before it existed keeps the app running.
+    /// </summary>
+    public bool QuitsOnClose { get; init; }
+
+    /// <summary>Whether the member was told once that a closed window leaves the app running.</summary>
+    public bool KnowsItKeepsRunning { get; init; }
 
     /// <summary>Whether to remember the last signed-in organization and email.</summary>
     public bool RememberLastSignIn { get; init; } = true;
