@@ -215,6 +215,75 @@ public sealed class DesktopShellHeadlessTests
             }
         });
 
+    [Fact]
+    public Task TheFirstHide_SaysThatTheAppKeepsRunning_OnceEver_AndAClickBringsItBack()
+        => RunAsync(async () =>
+        {
+            InMemoryUserPreferencesStore store = new();
+            FakeDesktopNotifier notifier = new();
+            AppShellViewModel shell = this.CreateShell(notifier, store);
+            await using (shell.ConfigureAwait(true))
+            {
+                Window window = Open();
+                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, Substitute.For<IClassicDesktopStyleApplicationLifetime>(), hasTray: true, activatable: null, instance: null);
+
+                Assert.True(CloseAsTheSystemDoes(window, WindowCloseReason.WindowClosing));
+
+                FakeDesktopNotification note = Assert.Single(notifier.Created);
+                Assert.Equal("Nx vẫn đang chạy", Assert.Single(note.Shown).Title);
+                notifier.Click(note);
+                Assert.True(window.IsVisible);
+
+                Assert.True(CloseAsTheSystemDoes(window, WindowCloseReason.WindowClosing));
+                _ = Assert.Single(note.Shown);
+                window.Close();
+            }
+
+            FakeDesktopNotifier next = new();
+            AppShellViewModel again = this.CreateShell(next, store);
+            await using (again.ConfigureAwait(true))
+            {
+                await again.Settings.LoadAsync().ConfigureAwait(true);
+                again.NoteHiddenToTray();
+                Assert.Empty(next.Created);
+            }
+        });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task AStartWithTheSystem_LeavesTheWindowHidden_AndMessagesReachTheNotifications(bool startsInTray)
+        => RunAsync(async () =>
+        {
+            FakeDesktopNotifier notifier = new();
+            ConversationRoomItem room = _account.AddRoom("một");
+            AppShellViewModel shell = this.CreateShell(notifier);
+            await using (shell.ConfigureAwait(true))
+            {
+                await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+                Window window = HeadlessWindows.Track(new Window { Width = 400, Height = 300 });
+                IClassicDesktopStyleApplicationLifetime lifetime = Substitute.For<IClassicDesktopStyleApplicationLifetime>();
+                lifetime.MainWindow = null;
+                using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, lifetime, hasTray: true, activatable: null, instance: null);
+
+                DesktopShell.Place(lifetime, window, shell, startsInTray);
+
+                // The lifetime shows its main window at this point of a start.
+                lifetime.MainWindow?.Show();
+                Assert.Equal(!startsInTray, window.IsVisible);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Same(window, lifetime.MainWindow);
+                Assert.Equal(!startsInTray, window.IsVisible);
+
+                _account.Receive(room, _time.GetUtcNow());
+                Assert.Equal(startsInTray ? 1 : 0, notifier.Created.Count);
+
+                Raise_(desktop.Tray!, "Clicked");
+                Assert.True(window.IsVisible);
+                window.Close();
+            }
+        });
+
     [Theory]
     [InlineData(WindowCloseReason.WindowClosing, false, true)]
     [InlineData(WindowCloseReason.WindowClosing, true, false)]
@@ -332,16 +401,16 @@ public sealed class DesktopShellHeadlessTests
                 shell.Settings.HasTray = true;
                 Dispatcher.UIThread.RunJobs();
                 Assert.True(toggle.IsEffectivelyVisible);
-                Assert.False(shell.Settings.CloseToTray);
+                Assert.True(shell.Settings.CloseToTray);
 
-                toggle.IsChecked = true;
+                toggle.IsChecked = false;
 
-                Assert.True((await store.LoadAsync().ConfigureAwait(true)).CloseToTray);
+                Assert.True((await store.LoadAsync().ConfigureAwait(true)).QuitsOnClose);
                 AppShellViewModel again = this.CreateShell(preferences: store);
                 await using (again.ConfigureAwait(true))
                 {
                     await again.Settings.LoadAsync().ConfigureAwait(true);
-                    Assert.True(again.Settings.CloseToTray);
+                    Assert.False(again.Settings.CloseToTray);
                 }
 
                 window.Close();

@@ -66,4 +66,4 @@ A guard that scans source must prove it scans something: include a case that sho
 
 ## Adding a test project
 
-It must be added to CI in three places, or the shard fails on its count of passed projects; see `deploy-and-ci`.
+It must be added to CI in three places (a Linux shard, a Windows job, `tests/Nx.Tests.slnx`), or `CiTestShardTests` and the shard's count of passed projects fail; see `deploy-and-ci`.

@@ -84,7 +84,11 @@ public sealed class ShellApplication : Application
         JsonFileUserPreferencesStore preferencesStore = new();
         JsonFilePrivacyAckStore privacyAckStore = new();
         LocalStorageUsageService storageService = new();
-        DesktopStartupRegistrationService startupService = new();
+
+        // The demo leaves the system's settings alone.
+        IStartupRegistrationService startupService = ShowcaseHost.SessionFactory is null
+            ? new DesktopStartupRegistrationService()
+            : new NullStartupRegistrationService();
         DesktopNotificationService notificationService = new();
         DesktopFilePickerService desktopFiles = DesktopFilePickerService.CreateForShell(
             () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
@@ -159,7 +163,6 @@ public sealed class ShellApplication : Application
                 FontFamily = defaultFont,
                 Content = _rootView,
             };
-            desktop.MainWindow = _mainWindow;
             _ = DesktopShell.Attach(
                 this,
                 _mainWindow,
@@ -170,6 +173,7 @@ public sealed class ShellApplication : Application
                 DesktopHost.Instance);
             _mainWindow.Opened += (_, _) => ContentProtectionHost.Reapply();
             AppForegroundBinder.BindWindow(_mainWindow, this.SetAppInFront);
+            DesktopShell.Place(desktop, _mainWindow, _shellViewModel, DesktopHost.StartsInTray);
             if (!ContentProtectionHost.IsInstalled)
             {
                 IContentProtectionService desktopService = DesktopContentProtectionService.CreateForCurrentOs(() => _mainWindow);
