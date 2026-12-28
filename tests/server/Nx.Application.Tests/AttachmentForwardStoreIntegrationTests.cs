@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Infrastructure.Persistence;
@@ -65,6 +66,11 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
         AttachmentSendFacts? stored = await _store.GetAttachmentSendFactsAsync(organization, objectId, member, clientId).ConfigureAwait(true);
         Assert.True(stored!.AlreadySent);
         Assert.False(stored.ReferencedByMessage);
+
+        // A client id is the sender's own: another member asking with it has sent nothing.
+        MemberId colleague = await _db.AddMemberAsync(organization, MemberStatus.Active).ConfigureAwait(true);
+        AttachmentSendFacts? theirs = await _store.GetAttachmentSendFactsAsync(organization, objectId, colleague, clientId).ConfigureAwait(true);
+        Assert.False(theirs!.AlreadySent);
 
         await _db.ExecAdminAsync($"UPDATE message SET attachment_object_id = '{sourceId}' WHERE organization_id = '{organization.Value}' AND id = '{sent.Message!.Id.Value}';").ConfigureAwait(true);
 
