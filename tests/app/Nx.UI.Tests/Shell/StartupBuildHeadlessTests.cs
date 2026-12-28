@@ -68,6 +68,24 @@ public sealed class StartupBuildHeadlessTests
             },
             signedIn: false);
 
+    // Started in the tray, the window is made and bound but has no size until the member asks for it.
+    [Theory]
+    [InlineData(Wide)]
+    [InlineData(Phone)]
+    public async Task AWindowFirstShownFromTheTray_BuildsWhatOneShownAtTheStartBuilds(int width)
+    {
+        string[] shown = [];
+        string[] fromTray = [];
+        await RunAsync(width, (view, _) => shown = Built(view)).ConfigureAwait(true);
+        await RunAsync(width, (view, _) => fromTray = Built(view), shownLate: true).ConfigureAwait(true);
+
+        Assert.Equal(shown, fromTray);
+        Assert.Equal(width == Wide ? 1 : 0, fromTray.Count(static name => name == nameof(ConversationDetailsView)));
+
+        static string[] Built(AppShellView view)
+            => [.. view.GetLogicalDescendants().OfType<Control>().Select(static control => control.GetType().Name).Order(StringComparer.Ordinal)];
+    }
+
     // A dialog built late must still lie over what the timeline draws above itself.
     [Theory]
     [InlineData(false)]
@@ -185,7 +203,7 @@ public sealed class StartupBuildHeadlessTests
         }
     }
 
-    private static async Task RunAsync(int width, Action<AppShellView, AppShellViewModel> body, bool signedIn = true)
+    private static async Task RunAsync(int width, Action<AppShellView, AppShellViewModel> body, bool signedIn = true, bool shownLate = false)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
@@ -195,6 +213,11 @@ public sealed class StartupBuildHeadlessTests
                 {
                     AppShellView view = new() { DataContext = shell };
                     Window window = HeadlessWindows.Track(new Window { Width = width, Height = 840, Content = view });
+                    if (shownLate)
+                    {
+                        Pump();
+                    }
+
                     window.Show();
                     try
                     {
