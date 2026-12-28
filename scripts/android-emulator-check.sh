@@ -184,9 +184,12 @@ still_running() {
 [ "$(a get-state 2> /dev/null || true)" = device ] || boot_emulator
 
 # What a phone needs besides the .NET code: the SQLite library of the local store, for every ABI in the file.
-abis="$(unzip -Z1 "$apk" | sed -n 's#^lib/\([^/]*\)/.*#\1#p' | sort -u)"
+# Searched from a variable, never through a pipe into `grep -q`: grep leaves at the first match, the writer is cut off,
+# and pipefail calls that "not found".
+entries="$(unzip -Z1 "$apk")"
+abis="$(sed -n 's#^lib/\([^/]*\)/.*#\1#p' <<< "$entries" | sort -u)"
 for abi in $abis; do
-  unzip -Z1 "$apk" | grep -qx "lib/$abi/libsqlite3mc.so" || fail "the APK has no SQLite library for $abi"
+  grep -qx "lib/$abi/libsqlite3mc.so" <<< "$entries" || fail "the APK has no SQLite library for $abi"
 done
 ok "the APK holds the SQLite library ($(echo $abis))"
 
@@ -238,7 +241,7 @@ ok "Vietnamese and English"
 # The server-address field, the keyboard, and a connect attempt to a name that never resolves.
 tap "$placeholder"
 deadline=$((SECONDS + timeout_s))
-until sh_ dumpsys input_method | grep -q "mInputShown=true"; do
+until grep -q "mInputShown=true" <<< "$(sh_ dumpsys input_method)"; do
   [ "$SECONDS" -lt "$deadline" ] || fail "the keyboard did not open for the server-address field"
   sleep 2
 done
@@ -263,9 +266,6 @@ wait_for "$vi_error"
 drawn "$vi_button" || fail "nothing is painted after coming back from the background"
 still_running "$first_pid" "background and back"
 ok "back from the background"
-
-echo "frames of the Android view system (Avalonia draws its own surface, which this may not count):"
-sh_ dumpsys gfxinfo "$package" | grep -E "Total frames rendered|Janky frames|percentile" || echo "  none reported"
 
 # The log, and the fault file of the app: its exception boundary keeps a fault from ending the process.
 a logcat -d > "$out/logcat.txt"

@@ -89,7 +89,7 @@ Những phần cần máy chủ hoặc điện thoại thật nên **không** đ
 
 CI chạy cùng việc kiểm tra này khi `app/Nx.Android`, script, `ci.yml`, `packages.yml` hoặc `Directory.Packages.props` thay đổi.
 
-Thời gian: BUILD_TIME_PLACEHOLDER
+Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm tra mất khoảng 6 phút (cài workload dưới 1 phút, dựng khoảng 3 phút, máy ảo và kiểm tra khoảng 2 phút). Job ký APK chạy sau đó, ước chừng thêm 4–5 phút. Mỗi job bị giới hạn 40 phút.
 
 ## Tên image và tag
 
