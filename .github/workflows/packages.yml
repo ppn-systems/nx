@@ -163,13 +163,72 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-  # The Android app, signed. Restored packages run code in this job, so it holds no right to write to the repository.
-  android:
-    name: Android APK
+  # The APK is released only if it starts: the same publish for the emulator's x86_64, started before anything is signed.
+  # It holds no environment and no secret.
+  android-check:
+    name: Android APK starts
     needs: plan
     if: needs.plan.outputs.android == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Without the shared package cache, as for the file that is signed.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Android workload
+        run: dotnet workload install android
+
+      - name: Publish the APK
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          BRAND: ${{ needs.plan.outputs.brand }}
+        run: |
+          set -euo pipefail
+          # The same brand as the signed file, or the check says nothing about what is released.
+          brand_args=()
+          app_id="com.ppnsys.nx"
+          if [ -n "$BRAND" ] && [ "$BRAND" != "nx" ]; then
+            props="brands/$BRAND/brand.props"
+            [ -f "$props" ] || { echo "::error::Unknown brand '$BRAND' (missing $props)"; exit 1; }
+            app_id="$(grep -oP '(?<=<BrandApplicationId>)[^<]+' "$props")"
+            brand_args+=("-p:Brand=$BRAND")
+          fi
+          export NX_CHECK_PACKAGE="$app_id"
+          echo "NX_CHECK_PACKAGE=$app_id" >> "$GITHUB_ENV"
+          bash scripts/android-emulator-check.sh google-services app/Nx.Android/google-services.json
+          dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-x64 -o "$RUNNER_TEMP/apk" \
+            "${brand_args[@]}" -p:AndroidPackageFormat=apk -p:ApplicationDisplayVersion="$VERSION"
+
+      - name: Start it in an emulator
+        timeout-minutes: 20
+        env:
+          NX_CHECK_OUT: ${{ runner.temp }}/check
+          NX_CHECK_EXPECT_FIREBASE: 1
+        run: bash scripts/android-emulator-check.sh "$RUNNER_TEMP/apk/${NX_CHECK_PACKAGE}-Signed.apk"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-emulator-check
+          path: ${{ runner.temp }}/check
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # The Android app, signed. Restored packages run code in this job, so it holds no right to write to the repository.
+  android:
+    name: Android APK
+    needs: [plan, android-check]
+    if: needs.plan.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     # Holds the signing key, for runs of master and of release tags only (docs/deploy/packages.md).
     environment:
       name: release
@@ -243,10 +302,10 @@ jobs:
             artifact_prefix="$(grep -oP '(?<=<BrandAssemblyName>)[^<]+' "$props")"
             brand_args+=("-p:Brand=$BRAND")
           fi
-          # Trimming and AOT are off for the reason given at the Android build in ci.yml.
+          # Trimming and AOT come from the Release settings of the project, as in the check above.
           dotnet publish app/Nx.Android/Nx.Android.csproj -c Release -r android-arm64 -o "$RUNNER_TEMP/apk" \
             "${brand_args[@]}" \
-            -p:PublishTrimmed=false -p:RunAOTCompilation=false -p:AndroidPackageFormat=apk \
+            -p:AndroidPackageFormat=apk \
             -p:ApplicationDisplayVersion="$VERSION" -p:ApplicationVersion="$VERSION_CODE" \
             -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$keystore" -p:AndroidSigningKeyAlias=nx \
             -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD -p:AndroidSigningKeyPass=env:ANDROID_KEYSTORE_PASSWORD
