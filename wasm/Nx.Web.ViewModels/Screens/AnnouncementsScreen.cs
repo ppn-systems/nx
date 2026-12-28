@@ -35,15 +35,14 @@ public sealed class AnnouncementsScreen : IDisposable
 
     private static readonly string[] s_inputFormats = [InputFormat, "yyyy-MM-ddTHH:mm:ss"];
 
-    private readonly LoadSequence _loads = new();
+    private readonly ListLoad _list = new();
     private readonly ScreenCommand _command = new();
     private readonly Func<IAnnouncementSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
     private readonly TimeZoneInfo _zone;
     private List<ManagedAnnouncementSnapshot> _items = [];
-    private IAnnouncementSocketClient? _attached;
-    private IDisposable? _subscription;
+    private readonly ClientSubscription<IAnnouncementSocketClient> _push;
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live announcement client.</param>
@@ -60,6 +59,9 @@ public sealed class AnnouncementsScreen : IDisposable
         _can = can;
         _time = time;
         _zone = zone;
+
+        // The push says only that something changed; the page asks again.
+        _push = new(pushing => pushing.SubscribeAnnouncementsChanged(() => this.Changed?.Invoke()));
     }
 
     /// <summary>Raised when a change push arrived.</summary>
@@ -76,10 +78,10 @@ public sealed class AnnouncementsScreen : IDisposable
         => [.. _items.Where(static a => a.State is AnnouncementState.Ended or AnnouncementState.Withdrawn)];
 
     /// <summary>Gets a value indicating whether the list arrived at least once.</summary>
-    public bool IsLoaded { get; private set; }
+    public bool IsLoaded => _list.IsLoaded;
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
-    public bool IsLoading { get; private set; }
+    public bool IsLoading => _list.IsLoading;
 
     /// <summary>Gets a value indicating whether older announcements can be asked for.</summary>
     public bool HasMore { get; private set; }
@@ -88,7 +90,7 @@ public sealed class AnnouncementsScreen : IDisposable
     public bool IsLoadingMore { get; private set; }
 
     /// <summary>Gets the localization key of the last list error, or null.</summary>
-    public string? ListErrorKey { get; private set; }
+    public string? ListErrorKey => _list.ErrorKey;
 
     /// <summary>Gets a value indicating whether the member may send and change announcements.</summary>
     public bool CanManage => _can(AdminPermissions.AnnouncementManage);
@@ -123,30 +125,15 @@ public sealed class AnnouncementsScreen : IDisposable
             return;
         }
 
-        this.Attach(client);
+        _push.Attach(client);
         this.IsLoadingMore = false;
-        await _loads.RunAsync(
-            v => this.IsLoading = v,
-            k => this.ListErrorKey = k,
-            async ticket =>
+        await _list.RunAsync(
+            () => client.ListAnnouncementsAsync(null, ct),
+            static reply => reply.Status,
+            reply =>
             {
-                (OpStatus status, IReadOnlyList<ManagedAnnouncementSnapshot> rows, bool hasMore) =
-                    await client.ListAnnouncementsAsync(null, ct).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
-                {
-                    return;
-                }
-
-                if (status == OpStatus.Ok)
-                {
-                    _items = [.. rows];
-                    this.HasMore = hasMore;
-                    this.IsLoaded = true;
-                }
-                else
-                {
-                    this.ListErrorKey = ScreenErrors.ForStatus(status);
-                }
+                _items = [.. reply.Announcements];
+                this.HasMore = reply.HasMore;
             },
             ct).ConfigureAwait(false);
     }
@@ -160,42 +147,16 @@ public sealed class AnnouncementsScreen : IDisposable
             return;
         }
 
-        long ticket = _loads.Begin();
-        this.IsLoadingMore = true;
-        this.ListErrorKey = null;
-        try
-        {
-            (OpStatus status, IReadOnlyList<ManagedAnnouncementSnapshot> rows, bool hasMore) =
-                await client.ListAnnouncementsAsync(_items[^1], ct).ConfigureAwait(false);
-            if (!_loads.IsCurrent(ticket))
+        await _list.RunAsync(
+            () => client.ListAnnouncementsAsync(_items[^1], ct),
+            static reply => reply.Status,
+            reply =>
             {
-                return;
-            }
-
-            if (status == OpStatus.Ok)
-            {
-                _items = [.. _items, .. rows.Where(row => _items.All(a => a.AnnouncementId != row.AnnouncementId))];
-                this.HasMore = hasMore;
-            }
-            else
-            {
-                this.ListErrorKey = ScreenErrors.ForStatus(status);
-            }
-        }
-        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.ListErrorKey = ScreenErrors.ForException(ex);
-            }
-        }
-        finally
-        {
-            if (_loads.IsCurrent(ticket))
-            {
-                this.IsLoadingMore = false;
-            }
-        }
+                _items = [.. _items, .. reply.Announcements.Where(row => _items.All(a => a.AnnouncementId != row.AnnouncementId))];
+                this.HasMore = reply.HasMore;
+            },
+            ct,
+            loading: v => this.IsLoadingMore = v).ConfigureAwait(false);
     }
 
     /// <summary>Opens the editor for a new announcement that ends a week from now.</summary>
@@ -343,7 +304,7 @@ public sealed class AnnouncementsScreen : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _subscription?.Dispose();
+    public void Dispose() => _push.Dispose();
 
     private static string Explain(OpStatus status)
         => status == OpStatus.Conflict ? "Announcements_Error_Limit"
@@ -444,19 +405,5 @@ public sealed class AnnouncementsScreen : IDisposable
         }
 
         return new DateTimeOffset(local, _zone.GetUtcOffset(local));
-    }
-
-    private void Attach(IAnnouncementSocketClient client)
-    {
-        if (ReferenceEquals(client, _attached))
-        {
-            return;
-        }
-
-        _subscription?.Dispose();
-        _attached = client;
-
-        // The push says only that something changed; the page asks again.
-        _subscription = client.SubscribeAnnouncementsChanged(() => this.Changed?.Invoke());
     }
 }

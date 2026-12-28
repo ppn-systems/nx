@@ -1,8 +1,6 @@
 @page "/channels"
-@implements IDisposable
+@inherits ReconnectingPage
 @inject ChannelAccountsScreen Screen
-@inject AdminSession Session
-@inject UpdateBridge Updates
 @inject TimeProvider Time
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
@@ -160,7 +158,7 @@
     {
         <div class="state state--error" role="alert">
             <p class="state__title">@L[Screen.ErrorKey]</p>
-            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
         </div>
     }
     else if (!Screen.IsLoading && Screen.Rows.Count == 0)
@@ -210,8 +208,9 @@
         }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || Screen.ProxyChange.IsOpen || _picker.IsOpen || _picker.IsBusy);
+    protected override string BusyKey => "channels";
+
+    protected override bool HasUnfinishedWork => Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || Screen.ProxyChange.IsOpen || _picker.IsOpen || _picker.IsBusy;
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -279,9 +278,12 @@
         }
     }
 
-    private Task RetryAsync() => Screen.LoadAsync();
+    protected override Task ReloadAsync() => Screen.LoadAsync();
 
-    public void Dispose()
+    // The shell attaches the accounts screen to a new connection, and attaching loads.
+    protected override bool CanReload => false;
+
+    protected override void Dispose(bool disposing)
     {
         Screen.Changed -= OnAccountsChanged;
         _picker.Changed -= OnChanged;
@@ -290,6 +292,6 @@
         _ = Screen.QrLogin.CloseAsync();
         Screen.TokenConnect.Close();
         Screen.ProxyChange.Close();
-        _ = Updates.SetBusyAsync("channels", false);
+        base.Dispose(disposing);
     }
 }

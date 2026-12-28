@@ -44,13 +44,12 @@ public sealed partial class QuickRepliesScreen : IDisposable
 
     private static readonly string[] s_placeholders = [.. s_placeholderTexts.Select(static p => p.Token)];
 
-    private readonly LoadSequence _loads = new();
+    private readonly ListLoad _list = new();
     private readonly ScreenCommand _command = new();
     private readonly Func<IQuickReplySocketClient?> _client;
     private readonly Func<string, bool> _can;
     private List<QuickReplySnapshot> _replies = [];
-    private IQuickReplySocketClient? _attached;
-    private IDisposable? _subscription;
+    private readonly ClientSubscription<IQuickReplySocketClient> _push;
     private bool _stale;
     private bool _refreshing;
 
@@ -63,6 +62,7 @@ public sealed partial class QuickRepliesScreen : IDisposable
         ArgumentNullException.ThrowIfNull(can);
         _client = client;
         _can = can;
+        _push = new(pushing => pushing.SubscribeQuickRepliesChanged(this.OnQuickRepliesChanged));
     }
 
     /// <summary>Raised after a change from somebody else was loaded.</summary>
@@ -94,13 +94,13 @@ public sealed partial class QuickRepliesScreen : IDisposable
     }
 
     /// <summary>Gets a value indicating whether the list arrived at least once.</summary>
-    public bool IsLoaded { get; private set; }
+    public bool IsLoaded => _list.IsLoaded;
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
-    public bool IsLoading { get; private set; }
+    public bool IsLoading => _list.IsLoading;
 
     /// <summary>Gets the localization key of the last list error, or null.</summary>
-    public string? ListErrorKey { get; private set; }
+    public string? ListErrorKey => _list.ErrorKey;
 
     /// <summary>Gets a value indicating whether the member may create, change and delete shared quick replies.</summary>
     public bool CanManage => _can(AdminPermissions.QuickReplyManage);
@@ -142,28 +142,11 @@ public sealed partial class QuickRepliesScreen : IDisposable
             return;
         }
 
-        this.Attach(client);
-        await _loads.RunAsync(
-            v => this.IsLoading = v,
-            k => this.ListErrorKey = k,
-            async ticket =>
-            {
-                ListQuickRepliesOutcome outcome = await client.ListQuickRepliesAsync(ct).ConfigureAwait(false);
-                if (!_loads.IsCurrent(ticket))
-                {
-                    return;
-                }
-
-                if (outcome.IsOk)
-                {
-                    _replies = [.. outcome.QuickReplies.Where(static r => r.Scope == QuickReplyScope.Organization)];
-                    this.IsLoaded = true;
-                }
-                else
-                {
-                    this.ListErrorKey = ScreenErrors.ForStatus(outcome.Status);
-                }
-            },
+        _push.Attach(client);
+        await _list.RunAsync(
+            () => client.ListQuickRepliesAsync(ct),
+            static outcome => outcome.Status,
+            outcome => _replies = [.. outcome.QuickReplies.Where(static r => r.Scope == QuickReplyScope.Organization)],
             ct).ConfigureAwait(false);
     }
 
@@ -295,7 +278,7 @@ public sealed partial class QuickRepliesScreen : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _subscription?.Dispose();
+    public void Dispose() => _push.Dispose();
 
     // The server's folding of a shortcut: trimmed, one leading slash dropped, lower case.
     private static string FoldShortcut(string shortcut)
@@ -331,22 +314,12 @@ public sealed partial class QuickRepliesScreen : IDisposable
 
     private QuickReplySnapshot? Find(Guid id) => _replies.FirstOrDefault(r => r.Id == id);
 
-    private void Attach(IQuickReplySocketClient client)
+    private void OnQuickRepliesChanged(QuickReplyScope scope)
     {
-        if (ReferenceEquals(client, _attached))
+        if (scope == QuickReplyScope.Organization)
         {
-            return;
+            _ = this.RefreshAsync();
         }
-
-        _subscription?.Dispose();
-        _attached = client;
-        _subscription = client.SubscribeQuickRepliesChanged(scope =>
-        {
-            if (scope == QuickReplyScope.Organization)
-            {
-                _ = this.RefreshAsync();
-            }
-        });
     }
 
     // Hints that arrive while a list is in flight become one more list, not one each.

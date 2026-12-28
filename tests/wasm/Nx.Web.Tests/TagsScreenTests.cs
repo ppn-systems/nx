@@ -71,6 +71,22 @@ public sealed class TagsScreenTests
     }
 
     [Fact]
+    public async Task APushAfterARefusedLoad_ShowsTheCatalogWithoutTheError()
+    {
+        Fake fake = new(s_vip);
+        fake.Returns(OpStatus.Fault);
+        using TagsScreen screen = new(() => fake.Client, new PermissionSet(["*"]).Has);
+        await screen.LoadAsync().ConfigureAwait(true);
+        Assert.False(screen.IsLoaded);
+
+        fake.Push!([s_vip]);
+
+        Assert.True(screen.IsLoaded);
+        Assert.Null(screen.ListErrorKey);
+        Assert.Equal([s_vip], screen.Active);
+    }
+
+    [Fact]
     public async Task Load_Refused_ShowsForbidden()
     {
         Fake fake = new();

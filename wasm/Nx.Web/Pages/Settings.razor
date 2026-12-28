@@ -1,6 +1,5 @@
 @page "/settings"
 @inherits ReconnectingPage
-@inject UpdateBridge Updates
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 
@@ -123,8 +122,9 @@
         await _rules.LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("settings", _screen.IsBusy || _screen.IsRenaming || _name is not null || _rules.IsBusy || _rules.IsChanged);
+    protected override string BusyKey => "settings";
+
+    protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.IsRenaming || _name is not null || _rules.IsBusy || _rules.IsChanged;
 
 
     private void OnNameInput(ChangeEventArgs e) => _name = e.Value as string ?? string.Empty;
@@ -174,11 +174,5 @@
             // A new key re-creates the input from the last known server value.
             _renderVersion++;
         }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        _ = Updates.SetBusyAsync("settings", false);
-        base.Dispose(disposing);
     }
 }

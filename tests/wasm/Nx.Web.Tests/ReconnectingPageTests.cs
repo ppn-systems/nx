@@ -134,6 +134,36 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         Assert.Contains("<h1>Unit members: Lớp 10A</h1>", await HtmlAsync(renderer, root).ConfigureAwait(true), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Reconnect_DoesNotReadTheRoutingSettingsOverWhatIsBeingTyped()
+    {
+        ISocketSession first = this.Enqueue();
+        ISocketSession second = this.Enqueue();
+        AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
+        (HtmlRenderer renderer, _, _) = await RenderAsync<ChannelRouting>(admin, nameof(ChannelRouting.AccountIdText), s_unit.ToString()).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
+        _ = await first.Routing.Received(1).GetRoutingSettingsAsync(s_unit, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+        await this.ReconnectAsync(admin, renderer, first).ConfigureAwait(true);
+
+        _ = await second.Routing.DidNotReceive().GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Reconnect_LeavesTheChannelList_ToTheScreenThatServesTheWholeApp()
+    {
+        ISocketSession first = this.Enqueue();
+        ISocketSession second = this.Enqueue();
+        AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
+        (HtmlRenderer renderer, _, _) = await RenderAsync<Channels>(admin).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
+
+        await this.ReconnectAsync(admin, renderer, first).ConfigureAwait(true);
+
+        // The shell attaches the screen to a new connection; a test renders no shell, so nobody asks the new one.
+        _ = await second.ChannelAccounts.DidNotReceive().ListChannelAccountsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
     private static OrganizationUnitMembersScreen ScreenOf(UnitMembers page)
         => Assert.IsType<OrganizationUnitMembersScreen>(
             typeof(UnitMembers).GetField("_screen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page));
@@ -144,10 +174,15 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
     private static async Task AssertLoadsAsync(ISocketSession session, int count)
         => _ = await session.Units.Received(count).ListOrganizationUnitMembersAsync(s_unit, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-    private static async Task<(HtmlRenderer Renderer, UnitMembers Page, HtmlRootComponent Root)> RenderAsync(AdminSession admin)
+    private static Task<(HtmlRenderer Renderer, UnitMembers Page, HtmlRootComponent Root)> RenderAsync(AdminSession admin)
+        => RenderAsync<UnitMembers>(admin, nameof(UnitMembers.UnitId), s_unit);
+
+    private static async Task<(HtmlRenderer Renderer, TPage Page, HtmlRootComponent Root)> RenderAsync<TPage>(
+        AdminSession admin, string? parameter = null, object? value = null)
+        where TPage : IComponent
     {
         CapturingActivator activator = new();
-        Assembly portal = typeof(UnitMembers).Assembly;
+        Assembly portal = typeof(TPage).Assembly;
         ServiceCollection services = new();
         _ = services.AddLogging();
         _ = services.AddLocalization(static options => options.ResourcesPath = "Resources");
@@ -155,15 +190,19 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         _ = services.AddSingleton<IComponentActivator>(activator);
+        _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+        _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider()));
         // The page's browser services are internal to the portal; the container can still build them.
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         ServiceProvider provider = services.BuildServiceProvider();
         HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
-        ParameterView parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(UnitMembers.UnitId)] = s_unit });
+        ParameterView parameters = parameter is null
+            ? ParameterView.Empty
+            : ParameterView.FromDictionary(new Dictionary<string, object?> { [parameter] = value });
         // Begin, not Render: a test reads the page while a request of its first load is still pending.
-        HtmlRootComponent root = await renderer.Dispatcher.InvokeAsync(() => renderer.BeginRenderingComponent<UnitMembers>(parameters)).ConfigureAwait(true);
-        return (renderer, Assert.Single(activator.Created.FindAll(static c => c is UnitMembers).ConvertAll(static c => (UnitMembers)c)), root);
+        HtmlRootComponent root = await renderer.Dispatcher.InvokeAsync(() => renderer.BeginRenderingComponent<TPage>(parameters)).ConfigureAwait(true);
+        return (renderer, Assert.Single(activator.Created.FindAll(static c => c is TPage).ConvertAll(static c => (TPage)c)), root);
     }
 
     private ISocketSession Enqueue()
@@ -222,6 +261,11 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         {
             await renderer.Dispatcher.InvokeAsync(static () => { }).ConfigureAwait(true);
         }
+    }
+
+    private sealed class FixedNavigation : NavigationManager
+    {
+        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/channels");
     }
 
     private sealed class CapturingActivator : IComponentActivator
