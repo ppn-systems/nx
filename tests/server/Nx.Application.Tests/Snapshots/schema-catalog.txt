@@ -822,6 +822,7 @@ function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_command_result() RET
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_delivery() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_delivery', NEW.organization_id::text || ':' || NEW.conversation_id::text || ':' || NEW.seq::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_inbound() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify('nx_omni_inbound', NEW.organization_id::text || ':' || NEW.id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_marker() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_marker', NEW.organization_id::text || ':' || NEW.conversation_id::text || ':' || NEW.channel_account_id::text); RETURN NULL; END $function$ 
+function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_media() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_media', NEW.organization_id::text || ':' || NEW.id::text || ':' || NEW.channel_account_id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_notify_outbound() RETURNS trigger LANGUAGE plpgsql AS $function$ BEGIN PERFORM pg_notify( 'nx_omni_outbound', NEW.organization_id::text || ':' || NEW.id::text || ':' || NEW.channel_account_id::text); RETURN NULL; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_outbound_job_guard() RETURNS trigger LANGUAGE plpgsql AS $function$ DECLARE v_direction smallint; BEGIN SELECT direction INTO v_direction FROM omni_message WHERE organization_id = NEW.organization_id AND id = NEW.message_id; IF v_direction = 3 THEN RAISE EXCEPTION 'internal notes cannot be queued for outbound delivery' USING ERRCODE = 'check_violation'; END IF; IF NEW.kind = 3 AND v_direction NOT IN (1, 2) THEN RAISE EXCEPTION 'only inbound or outbound messages can be reacted to' USING ERRCODE = 'check_violation'; END IF; RETURN NEW; END $function$ 
 function | CREATE OR REPLACE FUNCTION public.nx_omni_registry_sync_external_uid() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$ BEGIN UPDATE omni_channel_account_registry SET external_account_uid = NEW.external_account_uid WHERE organization_id = NEW.organization_id AND channel_account_id = NEW.id; RETURN NULL; END; $function$ 
@@ -838,6 +839,7 @@ function-attrs | nx_omni_notify_command_result() secdef=false volatile=v paralle
 function-attrs | nx_omni_notify_delivery() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_notify_inbound() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_notify_marker() secdef=false volatile=v parallel=u strict=false
+function-attrs | nx_omni_notify_media() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_notify_outbound() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_outbound_job_guard() secdef=false volatile=v parallel=u strict=false
 function-attrs | nx_omni_registry_sync_external_uid() secdef=true volatile=v parallel=u strict=false
@@ -862,6 +864,8 @@ grant-function | nx_omni_notify_inbound() <owner> EXECUTE
 grant-function | nx_omni_notify_inbound() PUBLIC EXECUTE
 grant-function | nx_omni_notify_marker() <owner> EXECUTE
 grant-function | nx_omni_notify_marker() PUBLIC EXECUTE
+grant-function | nx_omni_notify_media() <owner> EXECUTE
+grant-function | nx_omni_notify_media() PUBLIC EXECUTE
 grant-function | nx_omni_notify_outbound() <owner> EXECUTE
 grant-function | nx_omni_notify_outbound() PUBLIC EXECUTE
 grant-function | nx_omni_outbound_job_guard() <owner> EXECUTE
@@ -1589,11 +1593,9 @@ index | CREATE INDEX ix_friendship_organization_high ON public.friendship USING 
 index | CREATE INDEX ix_member_name_trgm ON public.member USING gin (name_search gin_trgm_ops)
 index | CREATE INDEX ix_member_organization ON public.member USING btree (organization_id, status)
 index | CREATE INDEX ix_member_role_by_role ON public.member_role USING btree (organization_id, role_id)
-index | CREATE INDEX ix_member_role_lookup ON public.member_role USING btree (organization_id, member_id)
 index | CREATE INDEX ix_mention_inbox ON public.message_mention USING btree (organization_id, member_id, created_at DESC)
 index | CREATE INDEX ix_message_attachment_object ON public.message USING btree (organization_id, attachment_object_id) WHERE (attachment_object_id IS NOT NULL)
 index | CREATE INDEX ix_message_created ON public.message USING btree (organization_id, created_at)
-index | CREATE INDEX ix_message_expires ON public.message USING btree (organization_id, room_id, expires_at) WHERE (expires_at IS NOT NULL)
 index | CREATE INDEX ix_message_mention_all ON public.message USING btree (organization_id, room_id, seq) WHERE mention_all
 index | CREATE INDEX ix_message_pinned ON public.message USING btree (organization_id, room_id, seq) WHERE (pinned_at IS NOT NULL)
 index | CREATE INDEX ix_message_reaction_member ON public.message_reaction USING btree (organization_id, member_id)
@@ -1615,7 +1617,6 @@ index | CREATE INDEX ix_omni_channel_friend_request_contact ON public.omni_chann
 index | CREATE INDEX ix_omni_channel_identity_contact ON public.omni_channel_identity USING btree (organization_id, contact_id)
 index | CREATE INDEX ix_omni_connector_command_pending ON public.omni_connector_command USING btree (organization_id, channel_kind, created_at) WHERE (state = 1)
 index | CREATE INDEX ix_omni_contact_avatar_object ON public.omni_contact USING btree (organization_id, avatar_object_id) WHERE (avatar_object_id IS NOT NULL)
-index | CREATE INDEX ix_omni_contact_display_name_trgm ON public.omni_contact USING gin (display_name_folded gin_trgm_ops)
 index | CREATE INDEX ix_omni_contact_merge_log_survivor ON public.omni_contact_merge_log USING btree (organization_id, survivor_id)
 index | CREATE INDEX ix_omni_contact_merged_into ON public.omni_contact USING btree (organization_id, merged_into_id) WHERE (merged_into_id IS NOT NULL)
 index | CREATE INDEX ix_omni_contact_name_trgm ON public.omni_contact USING gin (display_name_folded gin_trgm_ops)
@@ -1623,9 +1624,7 @@ index | CREATE INDEX ix_omni_contact_phone_digits ON public.omni_contact USING b
 index | CREATE INDEX ix_omni_conversation_assignees ON public.omni_conversation USING gin (assignee_member_ids)
 index | CREATE INDEX ix_omni_conversation_created ON public.omni_conversation USING btree (organization_id, created_at)
 index | CREATE INDEX ix_omni_conversation_inbox ON public.omni_conversation USING btree (organization_id, last_message_at DESC NULLS LAST, id)
-index | CREATE INDEX ix_omni_conversation_keyset ON public.omni_conversation USING btree (organization_id, last_message_at DESC, id DESC)
 index | CREATE INDEX ix_omni_conversation_marker_push_due ON public.omni_conversation_marker_push USING btree (organization_id, channel_account_id, next_attempt_at)
-index | CREATE INDEX ix_omni_conversation_recent ON public.omni_conversation USING btree (organization_id, last_message_at DESC)
 index | CREATE INDEX ix_omni_conversation_tag_tag ON public.omni_conversation_tag USING btree (organization_id, tag_id)
 index | CREATE INDEX ix_omni_conversation_waiting ON public.omni_conversation USING btree (organization_id, channel_account_id, waiting_since) WHERE (waiting_since IS NOT NULL)
 index | CREATE INDEX ix_omni_conversation_waiting_keyset ON public.omni_conversation USING btree (organization_id, waiting_since, id) WHERE (waiting_since IS NOT NULL)
@@ -1869,6 +1868,7 @@ trigger | CREATE TRIGGER trg_omni_channel_account_registry_uid AFTER INSERT OR U
 trigger | CREATE TRIGGER trg_omni_connector_command_notify AFTER INSERT ON public.omni_connector_command FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_command() enabled=O
 trigger | CREATE TRIGGER trg_omni_connector_command_result_notify AFTER UPDATE OF state, result ON public.omni_connector_command FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_command_result() enabled=O
 trigger | CREATE TRIGGER trg_omni_conversation_marker_push_notify AFTER INSERT OR UPDATE OF intent_version ON public.omni_conversation_marker_push FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_marker() enabled=O
+trigger | CREATE TRIGGER trg_omni_inbound_event_media_notify AFTER INSERT ON public.omni_inbound_event FOR EACH ROW WHEN (jsonb_path_exists(new.payload, '$."attachments"[*]."sourceUrl"'::jsonpath)) EXECUTE FUNCTION nx_omni_notify_media() enabled=O
 trigger | CREATE TRIGGER trg_omni_inbound_event_notify AFTER INSERT ON public.omni_inbound_event FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_inbound() enabled=O
 trigger | CREATE TRIGGER trg_omni_message_delivery_notify AFTER UPDATE OF delivery_state, recalled_at, customer_reaction, agent_reaction ON public.omni_message FOR EACH ROW EXECUTE FUNCTION nx_omni_notify_delivery() enabled=O
 trigger | CREATE TRIGGER trg_omni_outbound_job_guard BEFORE INSERT ON public.omni_outbound_job FOR EACH ROW EXECUTE FUNCTION nx_omni_outbound_job_guard() enabled=O
