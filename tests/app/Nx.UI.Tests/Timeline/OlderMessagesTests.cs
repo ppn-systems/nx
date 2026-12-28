@@ -157,6 +157,7 @@ public sealed class OlderMessagesTests
         await (await server.JumpAsync(vm, 60).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         HistoryGapEntryViewModel gap = Gaps(vm)[0];
         server.Next.Enqueue(Task.FromResult(new RoomHistoryPage(OpStatus.RateLimited, false, [])));
+        Assert.Equal("Còn tin nhắn chưa tải", gap.AccessibleName);
 
         await vm.MessageTimeline.History.LoadGapAsync(gap, forward: true).ConfigureAwait(true);
         Assert.True(gap.HasFailed);

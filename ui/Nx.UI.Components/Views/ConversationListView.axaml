@@ -570,7 +570,7 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
-                    <Border Padding="10,9" CornerRadius="{DynamicResource Nx.RadiusSmall}">
+                    <Border AutomationProperties.Name="{Binding Title}" Padding="10,9" CornerRadius="{DynamicResource Nx.RadiusSmall}">
                         <Border.ContextMenu>
                             <ContextMenu IsVisible="{Binding OffersMarkers}">
                                 <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionPinLabel}"
@@ -633,6 +633,7 @@
                                         </controls:LazyPart>
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding Title}"
+                                                   AutomationProperties.AccessibilityView="Raw"
                                                    FontSize="14"
                                                    FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis"
@@ -782,6 +783,7 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
                                 <TextBlock Text="{Binding Title}"
+                                           AutomationProperties.AccessibilityView="Raw"
                                            Margin="6,6"
                                            FontSize="14"
                                            FontWeight="SemiBold"

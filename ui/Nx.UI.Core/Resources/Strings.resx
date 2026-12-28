@@ -987,6 +987,15 @@
   <data name="ProfileBirthdayLabel" xml:space="preserve">
     <value>Ngày sinh</value>
   </data>
+  <data name="ProfileBirthDayName" xml:space="preserve">
+    <value>Ngày sinh: ngày</value>
+  </data>
+  <data name="ProfileBirthMonthName" xml:space="preserve">
+    <value>Ngày sinh: tháng</value>
+  </data>
+  <data name="ProfileBirthYearName" xml:space="preserve">
+    <value>Ngày sinh: năm</value>
+  </data>
   <data name="ProfileBirthdayInvalid" xml:space="preserve">
     <value>Hãy chọn đủ ngày, tháng, năm có thật, hoặc xóa ngày sinh.</value>
   </data>
@@ -2585,6 +2594,9 @@
   </data>
   <data name="HistoryGapLoad" xml:space="preserve">
     <value>Tải tin nhắn còn thiếu ở đoạn này</value>
+  </data>
+  <data name="HistoryGapRowName" xml:space="preserve">
+    <value>Còn tin nhắn chưa tải</value>
   </data>
   <data name="HistoryFailed" xml:space="preserve">
     <value>Không tải được tin nhắn cũ hơn. Hãy thử lại.</value>

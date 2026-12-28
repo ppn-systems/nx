@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -153,6 +155,37 @@ public sealed class SharedMediaStorageHeadlessTests
             Pump();
             Assert.DoesNotContain(Texts(view), t => t == PdfName);
             Assert.Contains(Texts(view), t => t == vm.L.MediaStorageNoMatchesText);
+        });
+
+    [Fact]
+    public async Task FilesTab_TheFilters_AreReadByTheirNameAndWhatIsChosen()
+        => await RunAsync((vm, view, time) =>
+        {
+            vm.Room.DetailsDrawer.OpenFilesCommand.Execute(null);
+            Pump();
+            SharedMediaTabViewModel tab = vm.MessageTimeline.SharedMedia.FilesTab;
+            tab.SelectedType = tab.TypeOptions.Single(o => o.Kind == SharedMediaKind.Pdf);
+            tab.SelectedTime = tab.TimeOptions.Single(o => o.Range == SharedMediaTimeRange.Custom);
+            Pump();
+
+            foreach ((string id, string label, string[] offered) in new (string, string, string[])[]
+            {
+                ("MediaStorageTypeFilter", tab.SelectedType.Label, [.. tab.TypeOptions.Select(o => o.Label)]),
+                ("MediaStorageTimeFilter", tab.SelectedTime.Label, [.. tab.TimeOptions.Select(o => o.Label)]),
+            })
+            {
+                ComboBox box = Named<ComboBox>(view, id, visibleOnly: true);
+                AutomationPeer peer = AutomationTree.Peer(box);
+                Assert.False(string.IsNullOrWhiteSpace(peer.GetName()));
+                Assert.Equal(label, peer.GetProvider<IValueProvider>()!.Value);
+                box.IsDropDownOpen = true;
+                Pump();
+                ComboBoxItem[] items = [.. box.GetRealizedContainers().Cast<ComboBoxItem>()];
+                Assert.Equal(offered, items.Select(i => AutomationTree.Peer(i).GetName()));
+                Array.ForEach(items, i => AutomationTree.AssertSaidOnce(AutomationTree.Peer(i)));
+                box.IsDropDownOpen = false;
+                Pump();
+            }
         });
 
     [Fact]

@@ -13,6 +13,7 @@ public sealed class SystemEventEntryViewModel : TimelineEntryViewModel
     {
         this.Text = text;
         this.TimestampText = timestampText;
+        this.AccessibleName = text + " · " + timestampText;
     }
 
     /// <summary>System event description.</summary>
@@ -20,4 +21,7 @@ public sealed class SystemEventEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Formatted clock time.</summary>
     public string TimestampText { get; }
+
+    /// <summary>The line as a screen reader says it.</summary>
+    public string AccessibleName { get; }
 }

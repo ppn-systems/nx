@@ -155,8 +155,9 @@
                     </ListBox.Styles>
                     <ListBox.DataTemplates>
                         <DataTemplate x:DataType="contacts:ContactAlphaHeaderRowViewModel">
-                            <Border Margin="0,4,0,0">
+                            <Border AutomationProperties.Name="{Binding Letter}" Margin="0,4,0,0">
                                 <TextBlock Text="{Binding Letter}"
+                                           AutomationProperties.AccessibilityView="Raw"
                                            FontSize="13.5"
                                            FontWeight="Bold"
                                            Margin="4,4,0,4"
@@ -164,7 +165,7 @@
                             </Border>
                         </DataTemplate>
                         <DataTemplate x:DataType="contacts:FriendContactItemViewModel">
-    <Border CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,8" Background="Transparent">
+    <Border AutomationProperties.Name="{Binding DisplayName}" CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,8" Background="Transparent">
         <Grid ColumnDefinitions="*,Auto">
             <Button Grid.Column="0"
                     Command="{Binding OpenChatCommand}"
@@ -172,6 +173,13 @@
                     HorizontalContentAlignment="Left"
                     Padding="0"
                     Background="Transparent">
+                <!-- The row already says the name: the button says what pressing it does. -->
+                <AutomationProperties.Name>
+                    <MultiBinding StringFormat="{}{0}: {1}">
+                        <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.ContactsActionMessage" />
+                        <Binding Path="DisplayName" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
                 <Grid ColumnDefinitions="Auto,12,*">
                     <controls:AvatarBadgeControl Grid.Column="0"
                                                  Initials="{Binding Initials}"
@@ -181,6 +189,7 @@
                                                  InitialsFontSize="13" />
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                         <TextBlock Text="{Binding DisplayName}"
+                                   AutomationProperties.AccessibilityView="Raw"
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />

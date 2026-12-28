@@ -347,14 +347,17 @@
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
                                 <Grid ColumnDefinitions="*,8,*,8,*">
                                     <ComboBox Grid.Column="0"
+                                              AutomationProperties.Name="{Binding L.ProfileBirthDayName}"
                                               ItemsSource="{Binding Form.DayOptions}"
                                               SelectedItem="{Binding Form.SelectedBirthDay}"
                                               HorizontalAlignment="Stretch" />
                                     <ComboBox Grid.Column="2"
+                                              AutomationProperties.Name="{Binding L.ProfileBirthMonthName}"
                                               ItemsSource="{Binding Form.MonthOptions}"
                                               SelectedItem="{Binding Form.SelectedBirthMonth}"
                                               HorizontalAlignment="Stretch" />
                                     <ComboBox Grid.Column="4"
+                                              AutomationProperties.Name="{Binding L.ProfileBirthYearName}"
                                               ItemsSource="{Binding Form.YearOptions}"
                                               SelectedItem="{Binding Form.SelectedBirthYear}"
                                               HorizontalAlignment="Stretch" />

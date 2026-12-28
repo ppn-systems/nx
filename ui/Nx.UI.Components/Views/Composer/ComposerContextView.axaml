@@ -128,7 +128,7 @@
                     </ListBox.Styles>
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="composer:ChannelMentionCandidateViewModel">
-                            <Grid ColumnDefinitions="Auto,10,*">
+                            <Grid AutomationProperties.Name="{Binding DisplayName}" ColumnDefinitions="Auto,10,*">
                                 <controls:AvatarBadgeControl Grid.Column="0"
                                                              Initials="{Binding Initials}"
                                                              ColorIndex="{Binding ColorIndex}"
@@ -137,6 +137,7 @@
                                 <TextBlock Grid.Column="2"
                                            VerticalAlignment="Center"
                                            Text="{Binding DisplayName}"
+                                           AutomationProperties.AccessibilityView="Raw"
                                            TextTrimming="CharacterEllipsis"
                                            FontSize="13"
                                            FontWeight="SemiBold"

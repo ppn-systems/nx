@@ -22,6 +22,7 @@
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
                 <ComboBox Grid.Column="1"
+                          AutomationProperties.Name="{Binding L.SettingsChangeLanguageLabel}"
                           SelectedIndex="{Binding SelectedLanguageIndex, Mode=TwoWay}"
                           MinWidth="170"
                           CornerRadius="{DynamicResource Nx.RadiusSmall}">

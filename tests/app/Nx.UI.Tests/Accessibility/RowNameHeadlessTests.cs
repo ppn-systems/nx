@@ -1,0 +1,308 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Settings;
+using Nx.UI.Components.Views.Timeline;
+using Nx.UI.Components.Views.Workspace;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Contacts;
+using Nx.UI.ViewModels.Workspace.Profile;
+using Nx.UI.ViewModels.Workspace.Timeline;
+using Xunit;
+
+namespace Nx.UI.Tests.Accessibility;
+
+/// <summary>A screen reader reads the rows of every list, and the drop-downs, as people see them.</summary>
+[Collection("Headless")]
+public sealed class RowNameHeadlessTests
+{
+    private const string Colleague = "Đồng nghiệp";
+
+    [Fact]
+    public Task EveryKindOfTimelineRow_IsReadByItsWords()
+        => RunSceneAsync(async scene =>
+        {
+            WorkspaceViewModel vm = scene.Workspace;
+            MessageEntryViewModel[] messages = [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
+            Assert.Equal(3, messages.Length);
+            _ = Assert.Single(messages, m => m.IsOutgoing && !m.IsInternalNote);
+            _ = Assert.Single(messages, m => !m.IsOutgoing && !m.IsInternalNote);
+            _ = Assert.Single(messages, m => m.IsInternalNote);
+
+            HistoryGapEntryViewModel gap = Gap();
+            (TimelineEntryViewModel Entry, string Name)[] rows =
+            [
+                (new GroupWelcomeEntryViewModel("Phòng thu", "PT", 0, null, "Thêm người", "Nhắc tên", "Trả lời"), "Phòng thu. Nhắc tên. Trả lời"),
+                (new HistoryStartEntryViewModel("Đầu cuộc trò chuyện"), "Đầu cuộc trò chuyện"),
+                (gap, "Còn tin nhắn chưa tải"),
+                (new DateSeparatorEntryViewModel("Hôm nay, 18/12"), "Hôm nay, 18/12"),
+                (new UnreadDividerEntryViewModel("Tin nhắn chưa đọc"), "Tin nhắn chưa đọc"),
+                (new SystemEventEntryViewModel("An đã vào nhóm", "09:00"), "An đã vào nhóm · 09:00"),
+                .. messages.Select(m => ((TimelineEntryViewModel)m, m.AccessibleSummary)),
+            ];
+
+            // A new kind of row has to be added here, with what it is read as.
+            Assert.Equal(
+                Kinds(typeof(TimelineEntryViewModel)),
+                rows.Select(r => r.Entry.GetType().Name).Distinct().Order(StringComparer.Ordinal));
+
+            vm.MessageTimeline.TimelineEntries.Clear();
+            foreach ((TimelineEntryViewModel entry, string _) in rows)
+            {
+                vm.MessageTimeline.TimelineEntries.Add(entry);
+            }
+
+            MessageListView view = new() { DataContext = vm };
+            Show(view, 900, 2400, window =>
+            {
+                ListBox list = view.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "TimelineListBox");
+                List<AutomationPeer> read = AutomationTree.Rows(list);
+                Assert.Equal(rows.Select(r => r.Name), read.Select(r => r.GetName()));
+                // The card's name is made of three of its lines; none of them is read again under it.
+                Assert.DoesNotContain(
+                    AutomationTree.Under(read[0]).Where(p => p.IsControlElement()).Select(p => p.GetName()),
+                    word => word is "Phòng thu" or "Nhắc tên" or "Trả lời");
+
+                // These rows are their words alone: nothing under them is read on its own.
+                foreach (AutomationPeer row in new[] { read[1], read[3], read[4], read[5] })
+                {
+                    Assert.DoesNotContain(AutomationTree.Under(row).Skip(1), p => p.IsControlElement());
+                }
+
+                AutomationTree.AssertSaidOnce(read[2]);
+
+                AutomationTree.AssertNamed(window);
+
+                gap.IsLoading = true;
+                Pump();
+                Assert.Equal(vm.L.HistoryLoading, read[2].GetName());
+                AutomationTree.AssertSaidOnce(read[2]);
+
+                gap.IsLoading = false;
+                gap.HasFailed = true;
+                Pump();
+                Assert.Equal(vm.L.HistoryFailed, read[2].GetName());
+                AutomationTree.AssertSaidOnce(read[2]);
+            });
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+
+    [Fact]
+    public Task ConversationRows_TheirMenu_AndTheSearchResults_AreReadByTheirWords()
+        => RunAsync(async (vm, _) =>
+        {
+            ConversationListView view = new() { DataContext = vm };
+            Window window = Open(view, 420, 3000);
+            try
+            {
+                ListBox list = view.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "ConversationsListBox");
+                List<AutomationPeer> read = AutomationTree.Rows(list);
+                Assert.NotEmpty(read);
+                Assert.Equal(vm.ConversationList.Conversations.Select(c => c.Title), read.Select(r => r.GetName()));
+                read.ForEach(AutomationTree.AssertSaidOnce);
+                AutomationTree.AssertNamed(window);
+
+                Border row = list.GetVisualDescendants().OfType<Border>().First(b => b.ContextMenu is not null);
+                row.ContextMenu!.Open(row);
+                Pump();
+                Assert.Equal(
+                    [vm.L.QuickActionPinLabel, vm.L.QuickActionUnpinLabel, vm.L.MarkUnreadMenuLabel, vm.L.MarkReadMenuLabel],
+                    row.ContextMenu.Items.OfType<MenuItem>().Select(m => AutomationTree.Peer(m).GetName()));
+                row.ContextMenu.Close();
+
+                view.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchInput").Text = "an";
+                Pump();
+                ListBox results = view.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SidebarRoomResults");
+                Assert.True(results.IsEffectivelyVisible);
+                List<AutomationPeer> found = AutomationTree.Rows(results);
+                Assert.NotEmpty(found);
+                Assert.Equal(vm.ConversationList.Conversations.Take(found.Count).Select(c => c.Title), found.Select(r => r.GetName()));
+                found.ForEach(AutomationTree.AssertSaidOnce);
+                AutomationTree.AssertNamed(window);
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+
+    [Fact]
+    public Task EveryKindOfContactRow_IsReadByItsWords()
+        => RunAsync(async (vm, _) =>
+        {
+            await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+            ContactsView view = new() { DataContext = vm };
+            Show(view, 1000, 3000, window =>
+            {
+                ContactListRowViewModel[] rows = [.. vm.Contacts.Friends.FriendRows];
+                Assert.Equal(Kinds(typeof(ContactListRowViewModel)), rows.Select(r => r.GetType().Name).Distinct().Order(StringComparer.Ordinal));
+
+                ListBox list = view.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "FriendsListBox");
+                List<AutomationPeer> read = AutomationTree.Rows(list);
+                Assert.Equal(
+                    rows.Select(r => r is ContactAlphaHeaderRowViewModel header ? header.Letter : ((FriendContactItemViewModel)r).DisplayName),
+                    read.Select(r => r.GetName()));
+                read.ForEach(AutomationTree.AssertSaidOnce);
+                AutomationTree.AssertNamed(window);
+
+                string friend = rows.OfType<FriendContactItemViewModel>().First().DisplayName;
+                Assert.Contains(AutomationTree.Under(AutomationTree.Peer(list)), p => p.GetName() == vm.L.ContactsActionMessage + ": " + friend);
+            });
+        });
+
+    [Fact]
+    public Task DropDowns_HaveANameAndSayWhatIsChosen()
+        => RunAsync(async (vm, showcase) =>
+        {
+            LocalizationService loc = vm.L;
+            ProfileModalViewModel profile = new(loc, new InMemoryFilePickerService(), () => showcase, () => showcase.Account);
+            await profile.OpenOwnProfileAsync().ConfigureAwait(true);
+            profile.BeginEditCommand.Execute(null);
+            profile.Form.SelectedBirthDay = 12;
+            profile.Form.SelectedBirthMonth = 6;
+            profile.Form.SelectedBirthYear = 1995;
+            ProfileModalView birthday = new() { DataContext = profile };
+            Show(birthday, 900, 900, _ => Assert.Equal(
+                [(loc.ProfileBirthDayName, "12"), (loc.ProfileBirthMonthName, "6"), (loc.ProfileBirthYearName, "1995")],
+                Boxes(birthday)));
+
+            vm.MessageComposer.PollModal.Open();
+            CreatePollDialogView poll = new() { DataContext = vm };
+            Show(poll, 900, 900, _ => Assert.Equal(
+                [(loc.PollEndTimeLabel, vm.MessageComposer.PollModal.EndChoices[0])],
+                Boxes(poll)));
+
+            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), localization: loc);
+            await shell.Settings.LoadAsync().ConfigureAwait(true);
+            GeneralSettingsView general = new() { DataContext = shell.Settings };
+            Show(general, 900, 900, _ => Assert.Equal(
+                [(loc.SettingsChangeLanguageLabel, loc.LanguageOptionVietnamese)],
+                Boxes(general)));
+        });
+
+    private static IEnumerable<string> Kinds(Type row)
+        => row.Assembly.GetTypes().Where(t => t.IsSubclassOf(row) && !t.IsAbstract).Select(t => t.Name).Order(StringComparer.Ordinal);
+
+    private static (string Name, string? Value)[] Boxes(Control view)
+        => [.. view.GetVisualDescendants().OfType<ComboBox>()
+            .Select(AutomationTree.Peer)
+            .Select(p => (p.GetName(), p.GetProvider<IValueProvider>()!.Value))];
+
+    // Only the timeline projector makes one, and only from a history with a hole in it.
+    private static HistoryGapEntryViewModel Gap()
+    {
+        LocalizationService loc = new();
+        ConstructorInfo made = typeof(HistoryGapEntryViewModel).GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance).Single();
+        return (HistoryGapEntryViewModel)made.Invoke([1, loc.Get("HistoryGapRowName"), loc.Get("HistoryGapLoad"), loc.HistoryLoading, loc.HistoryFailed, true, null]);
+    }
+
+    private static void Pump()
+    {
+        for (int i = 0; i < 12; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+        }
+    }
+
+    private static Window Open(Control view, int width, int height)
+    {
+        Window window = HeadlessWindows.Track(new Window { Width = width, Height = height, Content = view });
+        window.Show();
+        Pump();
+        return window;
+    }
+
+    private static void Show(Control view, int width, int height, Action<Window> body)
+    {
+        Window window = Open(view, width, height);
+        try
+        {
+            body(window);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static async Task RunAsync(Func<WorkspaceViewModel, ShowcaseWorkspaceSession, Task> body)
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
+                ShowcaseWorkspaceSession showcase = new(time);
+                await using (showcase.ConfigureAwait(true))
+                {
+                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+                    await using (vm.ConfigureAwait(true))
+                    {
+                        await vm.InitializeAsync().ConfigureAwait(true);
+                        await body(vm, showcase).ConfigureAwait(true);
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+    // One message of mine, one of a colleague and one internal note.
+    private static async Task RunSceneAsync(Func<SectionScene, Task> body)
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                SectionScene scene = new(1, 0, 0, new SynchronousUIDispatcher());
+                await using (scene.ConfigureAwait(true))
+                {
+                    Guid room = SectionScene.InternalId(0);
+                    ChatMessageItem Said(int seq, Guid sender, string body, bool note = false) => new()
+                    {
+                        MessageId = Guid.CreateVersion7(),
+                        RoomId = room,
+                        RoomSeq = seq,
+                        ModSeq = seq,
+                        SenderId = sender,
+                        SenderName = Colleague,
+                        Body = body,
+                        IsInternalNote = note,
+                        IsMine = sender == scene.Session.Account.MemberId,
+                        CreatedAtUtc = SectionScene.Now.AddMinutes(seq - 10),
+                    };
+
+                    Guid me = scene.Session.Account.MemberId;
+                    Guid them = Guid.Parse("01930000-0000-7000-8000-000000000003");
+                    IReadOnlyList<ChatMessageItem> page = [Said(1, them, "chào"), Said(2, me, "chào bạn"), Said(3, them, "ghi chú", note: true)];
+                    _ = scene.Session.LoadCachedMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(page));
+                    _ = scene.Session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(page));
+                    await scene.Workspace.InitializeAsync().ConfigureAwait(true);
+                    await scene.Workspace.SelectRoomAsync(room).ConfigureAwait(true);
+                    await body(scene).ConfigureAwait(true);
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+}

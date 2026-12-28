@@ -5,6 +5,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Automation.Provider;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -105,7 +106,28 @@ public sealed class CustomerListHeadHeadlessTests
 
             ComboBox choice = stage.Named<ComboBox>("FriendRequestAccountChoice");
             Assert.True(choice.IsEffectivelyVisible);
+            AutomationPeer box = AutomationTree.Peer(choice);
+            choice.SelectedItem = null;
+            Assert.Empty(box.GetProvider<ISelectionProvider>()!.GetSelection());
             choice.SelectedItem = stage.Dialog.Accounts.Single(option => option.AccountId == s_second);
+            Dispatcher.UIThread.RunJobs();
+            string chosen = stage.Dialog.SelectedAccount!.Name;
+            Assert.Equal(stage.Dialog.L.FriendRequestAccountLabel, box.GetName());
+            Assert.Equal(chosen, box.GetProvider<IValueProvider>()!.Value);
+            AutomationPeer said = Assert.Single(box.GetProvider<ISelectionProvider>()!.GetSelection());
+            Assert.Equal(chosen, said.GetName());
+            Assert.Same(box, said.GetParent());
+
+            choice.IsDropDownOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            ComboBoxItem[] offered = [.. choice.GetRealizedContainers().Cast<ComboBoxItem>()];
+            Assert.Equal(stage.Dialog.Accounts.Select(a => a.Name), offered.Select(i => AutomationTree.Peer(i).GetName()));
+            Array.ForEach(offered, i => AutomationTree.AssertSaidOnce(AutomationTree.Peer(i)));
+            // Open, the choice is the entry itself again.
+            Assert.Same(
+                AutomationTree.Peer(offered[choice.SelectedIndex]),
+                Assert.Single(box.GetProvider<ISelectionProvider>()!.GetSelection()));
+            choice.IsDropDownOpen = false;
             stage.Dialog.PhoneInput = "0901234567";
             stage.Dialog.FindCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();

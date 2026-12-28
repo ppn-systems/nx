@@ -30,6 +30,7 @@ public sealed partial class GroupWelcomeEntryViewModel : TimelineEntryViewModel
         this.InvitePrompt = invitePrompt;
         this.MentionPrompt = mentionPrompt;
         this.ReplyPrompt = replyPrompt;
+        this.AccessibleName = string.Join(". ", title, mentionPrompt, replyPrompt);
         this.InviteCommand = openInviteMembers is not null ? new RelayCommand(openInviteMembers) : null;
     }
 
@@ -54,6 +55,9 @@ public sealed partial class GroupWelcomeEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Localized quote-reply tip.</summary>
     public string ReplyPrompt { get; }
+
+    /// <summary>The card's words as a screen reader says them; the invitation is a button of its own.</summary>
+    public string AccessibleName { get; }
 
     /// <summary>Optional command that opens the Add Members modal.</summary>
     public IRelayCommand? InviteCommand { get; }

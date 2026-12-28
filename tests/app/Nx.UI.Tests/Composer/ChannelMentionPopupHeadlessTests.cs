@@ -9,6 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
@@ -46,6 +47,10 @@ public sealed class ChannelMentionPopupHeadlessTests
             Assert.True(c.Vm.MessageComposer.Autocomplete.ChannelMentionPicker.IsOpen);
             Assert.True(c.Popup.IsEffectivelyVisible);
             Assert.Equal(2, c.RowCount());
+            List<AutomationPeer> read = AutomationTree.Rows(c.ListBox);
+            Assert.Equal([Lan, Hung], read.Select(r => r.GetName()));
+            read.ForEach(AutomationTree.AssertSaidOnce);
+            AutomationTree.AssertNamed(c.ListBox);
 
             c.Type("ngu");
             Assert.Equal("@ngu", c.Vm.MessageComposer.ComposerText);
