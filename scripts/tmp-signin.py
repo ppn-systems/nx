@@ -108,7 +108,18 @@ tap(find(named("Đăng nhập"))[-1])
 consent = find(named("Tôi đã đọc và đồng ý"), timeout=60, required=False)
 snap("after-sign-in")
 if consent:
-    tap(consent[-1])
+    tap(consent[-1]); snap("notice-ticked")
+    tap(find(named("Tiếp tục"))[-1])
+# Any other first-run dialog is closed by its own button, and kept in a screenshot.
+end = time.time() + 90
+while not find(named("Tạo nhóm"), timeout=5, required=False):
+    other = [n for name in ("Allow", "Cho phép", "Đã hiểu", "Để sau", "Bỏ qua", "OK", "Đóng") for n in nodes() if name in (n[1], n[2])]
+    snap("first-run")
+    if other:
+        tap(other[0])
+    if time.time() > end:
+        sys.exit("the workspace did not open")
+snap("workspace")
 tap(find(named("Tạo nhóm"))[0]); snap("plus-menu")
 tap(find(named("Tạo nhóm"))[-1]); find(lambda n: "TextBox" in n[0]); snap("create-dialog")
 fill(0, "phongthu")
@@ -118,20 +129,28 @@ time.sleep(5); snap("after-create")
 if not find(named("Gửi tin nhắn"), timeout=15, required=False):
     tap(find(lambda n: "phongthu" in n[1] or "phongthu" in n[2])[0])
 find(named("Gửi tin nhắn")); snap("room")
-tap(find(lambda n: "TextBox" in n[0])[-1])
+
+def message(n):
+    return "xinchao644" in n[1] + n[2] and "TextBox" not in n[0]
+
+composer = [n for n in nodes() if "TextBox" in n[0] and "Tin nhắn" in n[2]] or find(lambda n: "TextBox" in n[0])
+tap(composer[-1])
 adb("shell", "input", "text", "xinchao644")
 time.sleep(3)
 print("keyboard open:", keyboard()); snap("composer-with-keyboard")
 tap(find(named("Gửi tin nhắn"))[0])
 time.sleep(5)
-hide_keyboard(); snap("sent")
-find(lambda n: n[1] != "xinchao644" or "TextBox" not in n[0])
+snap("sent-keyboard-open")
+hide_keyboard()
+find(message); snap("sent")
 
 adb("shell", "am", "force-stop", PKG)
 time.sleep(3)
 start()
 time.sleep(10); snap("restarted")
-if not find(lambda n: "xinchao644" in n[1] + n[2], timeout=20, required=False):
+if find(named("Đăng nhập"), timeout=1, required=False):
+    sys.exit("the session was not kept: the sign-in screen is back")
+if not find(named("Gửi tin nhắn"), timeout=10, required=False):
     tap(find(lambda n: "phongthu" in n[1] + n[2])[0])
-find(lambda n: "xinchao644" in n[1] + n[2] and "TextBox" not in n[0]); snap("message-still-there")
+find(named("Gửi tin nhắn")); find(message); snap("message-still-there")
 print("SIGN-IN FLOW PASSED")
