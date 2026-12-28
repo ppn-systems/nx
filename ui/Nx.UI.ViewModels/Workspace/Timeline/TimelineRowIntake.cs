@@ -32,6 +32,7 @@ internal sealed class TimelineRowIntake(
     MessageForwarder forwarder,
     IReadOnlyList<TimelineEntryViewModel> entries,
     Action<ConversationRoomItem> rebuild,
+    Action showStaleRows,
     Action<Guid, Action> keepPlace,
     Action<TimelineEntryViewModel> scrollToEntry,
     Action scrollToBottom,
@@ -130,6 +131,8 @@ internal sealed class TimelineRowIntake(
     /// <returns><see langword="true"/> when the reader has a message to see that was not shown before.</returns>
     internal bool ApplyHistory(Guid roomId, IReadOnlyList<ChatMessageItem> rows, long from, long before, Guid anchor)
     {
+        // Before the page is taken in: what was pushed earlier is on screen already, not moved or brought by this page.
+        showStaleRows();
         if (!cache.AddHistory(roomId, rows, from, before))
         {
             return false;
@@ -170,6 +173,7 @@ internal sealed class TimelineRowIntake(
         }
 
         rebuild(room);
+        showStaleRows();
         MessageEntryViewModel? anchor = previousFirstMessageId == Guid.Empty
             ? null
             : entries.OfType<MessageEntryViewModel>().FirstOrDefault(m => m.MessageId == previousFirstMessageId);

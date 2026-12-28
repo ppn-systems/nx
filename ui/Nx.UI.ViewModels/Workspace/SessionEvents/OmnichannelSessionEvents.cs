@@ -22,6 +22,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
     private readonly ConversationListViewModel _list;
     private readonly RoomCloser _closer;
     private readonly RoomOpener _opener;
+    private readonly Action _listInvalidated;
     private bool _disposed;
 
     public OmnichannelSessionEvents(
@@ -32,7 +33,8 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         CustomerInfoViewModel customerInfo,
         ConversationListViewModel list,
         RoomCloser closer,
-        RoomOpener opener)
+        RoomOpener opener,
+        Action listInvalidated)
     {
         _session = session;
         _dispatcher = dispatcher;
@@ -42,6 +44,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         _list = list;
         _closer = closer;
         _opener = opener;
+        _listInvalidated = listInvalidated;
 
         _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
         _session.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
@@ -84,7 +87,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
             _customerInfo.NoteConversationPush(room.RoomId);
             room = _opener.AsWatched(room);
             _cache.UpsertRoom(room);
-            _list.RefreshConversationList();
+            _listInvalidated();
             if (room.RoomId == _room.ActiveRoomId)
             {
                 _room.ApplyMarkers(room);
