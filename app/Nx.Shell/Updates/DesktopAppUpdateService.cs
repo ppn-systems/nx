@@ -4,6 +4,7 @@
 using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -34,7 +35,8 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         HttpClient? httpClient = null,
         string? installDirOverride = null,
         Func<ProcessStartInfo, bool>? processLauncher = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        string? stagingDirOverride = null)
         : base(httpClient)
     {
         _timeProvider = timeProvider;
@@ -42,11 +44,11 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         _installDir = string.IsNullOrWhiteSpace(installDirOverride)
             ? AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             : installDirOverride.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        _stagingDir = Path.Combine(
+        _stagingDir = stagingDirOverride ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Programs",
-            ClientBrand.AssemblyName,
-            ".staging");
+            ClientBrand.StorageCompany,
+            ClientBrand.StorageProduct,
+            "updates");
         _processLauncher = processLauncher ?? DefaultLaunchProcess;
     }
 
@@ -113,6 +115,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         try
         {
             _ = Directory.CreateDirectory(_stagingDir);
+            DeleteEarlierDownloads(_stagingDir);
             string fileName = string.IsNullOrWhiteSpace(artifact.FileName)
                 ? $"{ClientBrand.AssemblyName}-{manifest.Version}.zip"
                 : artifact.FileName;
@@ -196,15 +199,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             }
         }
 
-        int currentPid = Environment.ProcessId;
-        string args = $"--apply-staged --install-dir \"{_installDir}\" --staged-zip \"{stagedZip}\" --wait-pid {currentPid} --version \"{targetVersion}\"";
-        bool started = _processLauncher(new ProcessStartInfo
-        {
-            FileName = setupExe,
-            Arguments = args,
-            WorkingDirectory = _installDir,
-            UseShellExecute = true,
-        });
+        bool started = _processLauncher(BuildApplyStartInfo(setupExe, stagedZip, Environment.ProcessId, targetVersion));
 
         if (started)
         {
@@ -213,6 +208,17 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
 
         return started;
     }
+
+    // No install folder: the installer has one place. It starts outside the folder it is about to replace.
+    internal static ProcessStartInfo BuildApplyStartInfo(string setupExe, string stagedZip, int processId, string? version) => new()
+    {
+        FileName = setupExe,
+        Arguments = string.Create(
+            CultureInfo.InvariantCulture,
+            $"--apply-staged --staged-zip \"{stagedZip}\" --wait-pid {processId} --version \"{version}\""),
+        WorkingDirectory = Environment.SystemDirectory,
+        UseShellExecute = true,
+    };
 
     internal async Task<bool> TryDownloadSetupExecutableAsync(
         ReleaseChannelManifest? manifest,
@@ -245,6 +251,21 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    private static void DeleteEarlierDownloads(string directory)
+    {
+        foreach (string file in Directory.GetFiles(directory))
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // In use by an installer that still runs; the next download tries again.
+            }
         }
     }
 

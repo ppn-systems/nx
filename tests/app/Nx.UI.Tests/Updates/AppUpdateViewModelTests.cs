@@ -310,7 +310,8 @@ public sealed class AppUpdateViewModelTests
                 {
                     launched = info;
                     return true;
-                });
+                },
+                stagingDirOverride: Path.Combine(installDir, "updates"));
 
             await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
 
@@ -336,7 +337,8 @@ public sealed class AppUpdateViewModelTests
                 Assert.Equal(
                     setupPayload,
                     await File.ReadAllBytesAsync(Path.Combine(installDir, ClientBrand.InstallerExecutableFileName)).ConfigureAwait(true));
-                Assert.Contains("--apply-staged", launched.Arguments, StringComparison.Ordinal);
+                Assert.StartsWith("--apply-staged --staged-zip ", launched.Arguments, StringComparison.Ordinal);
+                Assert.Contains(Path.Combine(installDir, "updates"), launched.Arguments, StringComparison.Ordinal);
             }
         }
         finally

@@ -110,7 +110,6 @@ internal static class DeadMemberAllowList
         ["Nx.Handlers.Session.ResumeAdmissionGate.PeakInFlight"] = "Tests wait for or watch the resume gate never passing its limit through it.",
         ["Nx.Host.Omnichannel.OrganizationDispatchQueue.ActiveOrganizations"] = "Tests wait for or watch idle organizations leaving the dispatch queue through it.",
         ["Nx.Infrastructure.Persistence.PostgresDataSourceOptions.Disabled"] = "Options of a host without a database, used by the host tests.",
-        ["Nx.Install.Domain.BrandInstallProfile.ThemeColorHex"] = "Field of the brand profile file, part of its format. Follow-up.",
         ["Nx.Install.Domain.ReleasePackage.Channel"] = "Field of the release manifest, part of its format. Follow-up.",
         ["Nx.Install.Domain.ReleasePackage.ReleaseNotesUrl"] = "Field of the release manifest, part of its format. Follow-up.",
         ["Nx.Shell.Platform.DesktopStartupRegistrationService.EntryPath"] = "Tests wait for or watch where the start-up entry is written through it.",

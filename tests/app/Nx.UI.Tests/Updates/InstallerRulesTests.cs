@@ -1,0 +1,336 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Install.Abstractions;
+using Nx.Install.Application;
+using Nx.Install.Domain;
+using Nx.Install.Infrastructure.Releases;
+using Nx.Install.Presentation;
+using Nx.UI.Core.Updates;
+using Xunit;
+
+namespace Nx.UI.Tests.Updates;
+
+public sealed class InstallerRulesTests
+{
+    private static readonly BrandInstallProfile s_brand = BrandInstallProfile.FromCurrentBrand();
+
+    [Fact]
+    public void Command_ReadsBackWhatItWrites()
+    {
+        InstallCommand command = new(InstallOperation.ApplyStaged)
+        {
+            Silent = true,
+            Worker = true,
+            FromTemp = true,
+            DesktopShortcut = false,
+            StartMenuShortcut = false,
+            PipeName = "ppn-install-x",
+            TargetVersion = "1.2.3",
+            StagedZipPath = @"C:\Users\a b\updates\",
+            WaitPid = 42,
+        };
+
+        Assert.Equal(command, InstallCommand.Parse(Split(command.ToArguments())));
+        foreach (InstallOperation operation in Enum.GetValues<InstallOperation>())
+        {
+            Assert.Equal(new InstallCommand(operation), InstallCommand.Parse(Split(new InstallCommand(operation).ToArguments())));
+        }
+    }
+
+    [Fact]
+    public void Command_IgnoresAFolderOrAScopeNamedOnTheCommandLine()
+    {
+        InstallCommand command = InstallCommand.Parse(["--install", "--install-dir", @"C:\Elsewhere", "--machine-scope", "0", "--version", "2.0.0"]);
+
+        Assert.Equal(new InstallCommand(InstallOperation.Install) { TargetVersion = "2.0.0" }, command);
+    }
+
+    [Fact]
+    public void Locations_PutTheAppInProgramFilesAndTheDataInTheUsersFolder()
+    {
+        InstallLocations at = new(s_brand, "pf", "lad");
+
+        Assert.Equal(Path.Combine("pf", s_brand.AssemblyName), at.InstallDirectory);
+        Assert.Equal(Path.Combine("pf", s_brand.AssemblyName + " Setup", s_brand.InstallerExecutableFileName), at.SetupInstallerPath);
+        Assert.Equal(Path.Combine("pf", s_brand.AssemblyName + ".work"), at.WorkDirectory);
+        Assert.Equal(Path.Combine("lad", "Programs", s_brand.AssemblyName), at.EarlierUserDirectory);
+        Assert.Equal(Path.Combine("lad", s_brand.StorageCompany, s_brand.StorageProduct), at.UserDataDirectory);
+        Assert.True(InstallLocations.IsInside(at.InstallerPath, at.InstallDirectory));
+        Assert.False(InstallLocations.IsInside(at.SetupInstallerPath, at.InstallDirectory));
+    }
+
+    [Theory]
+    [InlineData("--worker --silent", "installed", true, StartupKind.Worker)]
+    [InlineData("--silent", "download", true, StartupKind.Silent)]
+    [InlineData("--silent", "download", false, StartupKind.RefuseSilent)]
+    [InlineData("--uninstall", "installed", false, StartupKind.Relocate)]
+    [InlineData("--uninstall", "setup", false, StartupKind.Relocate)]
+    [InlineData("--uninstall --from-temp", "installed", false, StartupKind.Window)]
+    [InlineData("--uninstall", "download", false, StartupKind.Window)]
+    [InlineData("--apply-staged", "installed", false, StartupKind.Window)]
+    public void Route_DependsOnTheCommandThePlaceAndTheRights(string line, string from, bool elevated, StartupKind expected)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        InstallLocations at = new(s_brand, "pf", "lad");
+        string self = from == "installed" ? at.InstallerPath : from == "setup" ? at.SetupInstallerPath : Path.Combine("downloads", "setup.exe");
+
+        Assert.Equal(expected, StartupRoute.Decide(InstallCommand.Parse(line.Split(' ')), at, self, elevated));
+    }
+
+    // Fixed here and in scripts/build-windows-msi.ps1: another value would leave earlier installations behind.
+    [Theory]
+    [InlineData("nx", "23254d87-b1e0-3c4f-8756-6541bd14978b")]
+    [InlineData("sto", "f5f95a42-1a03-014d-b0a9-7ea47875d1a7")]
+    public void MsiUpgradeCode_OfABrandNeverChanges(string slug, string code) =>
+        Assert.Equal(Guid.Parse(code), MsiIdentity.UpgradeCode(slug));
+
+    [Fact]
+    public void Terms_AreEnglishNameTheBrandAndItsFoldersAndShowNoMarkup()
+    {
+        string terms = LegalTerms.Render(s_brand with { DisplayName = "Acme Chat", AssemblyName = "Acme", StorageCompany = "AcmeCo", StorageProduct = "Talk" });
+
+        Assert.Contains("Acme Chat", terms, StringComparison.Ordinal);
+        Assert.Contains(@"%ProgramFiles%\Acme", terms, StringComparison.Ordinal);
+        Assert.Contains(@"%LocalAppData%\AcmeCo\Talk", terms, StringComparison.Ordinal);
+        Assert.DoesNotContain("{{", terms, StringComparison.Ordinal);
+        Assert.DoesNotContain("# ", terms, StringComparison.Ordinal);
+        Assert.DoesNotContain("====", terms, StringComparison.Ordinal);
+        Assert.DoesNotContain("Điều", terms, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Release_WithoutANameIsTheNewestStableAndANameMayCarryItsV()
+    {
+        ReleasePackage[] releases = [Release("2.0.0-rc.1", prerelease: true), Release("1.5.0"), Release("v1.4.0")];
+
+        Assert.Same(releases[1], ReleaseChoice.Select(releases, version: null));
+        Assert.Same(releases[2], ReleaseChoice.Select(releases, " 1.4.0 "));
+        Assert.Same(releases[1], ReleaseChoice.Select(releases, "v1.5.0"));
+        Assert.Same(releases[0], ReleaseChoice.Select([releases[0]], version: null));
+        InstallFailedException missing = Assert.Throws<InstallFailedException>(() => ReleaseChoice.Select(releases, "3.0.0"));
+        Assert.Equal((InstallFailure.VersionNotOffered, "3.0.0"), (missing.Failure, missing.Message));
+        Assert.Equal(InstallFailure.NoPackage, Assert.Throws<InstallFailedException>(() => ReleaseChoice.Select([], null)).Failure);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Strings_AreShortAndWithoutParentheses(bool vietnamese)
+    {
+        SetupStrings strings = new(vietnamese, "Acme");
+        List<string> texts =
+        [
+            .. typeof(SetupStrings).GetProperties(BindingFlags.Instance | BindingFlags.NonPublic).Select(p => (string)p.GetValue(strings)!),
+            strings.Folder("x"),
+            strings.FinishText("1.0"),
+            .. Enum.GetValues<InstallStage>().Select(s => strings.Stage(new InstallProgress(s, 0))),
+            .. Enum.GetValues<InstallFailure>().Select(f => strings.Error(new InstallFailedException(f, "x"))),
+        ];
+
+        Assert.All(texts, text =>
+        {
+            Assert.NotEmpty(text);
+            Assert.DoesNotContain('(', text);
+            Assert.InRange(text.Length, 1, 90);
+        });
+        Assert.NotEqual(new SetupStrings(!vietnamese, "Acme").Next, strings.Next);
+    }
+
+    [Theory]
+    [InlineData(0x042A, true)]
+    [InlineData(0x0409, false)]
+    public void Language_OfWindowsPreselectsVietnameseOnlyForVietnamese(int langId, bool vietnamese) =>
+        Assert.Equal(vietnamese, SetupStrings.IsVietnameseLanguage((ushort)langId));
+
+    [Fact]
+    public void Theme_TakesTheBrandColourAndKeepsItVisibleInBothModes()
+    {
+        SetupTheme light = SetupTheme.Create(dark: false, "#255d52");
+        SetupTheme dark = SetupTheme.Create(dark: true, "#255d52");
+
+        Assert.Equal(0x00525D25u, light.Accent);
+        Assert.NotEqual(light.Accent, dark.Accent);
+        Assert.NotEqual(light.Surface, dark.Surface);
+        Assert.NotEqual(light.Ink, dark.Ink);
+        Assert.NotEqual(0x00F0F0F0u, SetupTheme.Create(dark: false, "#f0f0f0").Accent);
+    }
+
+    [Fact]
+    public async Task CachingCatalog_KeepsAListThatIsNotEmptyUntilAskedAgainAndKeepsNoFailure()
+    {
+        CountingCatalog inner = new() { Fails = true };
+        CachingReleaseCatalog catalog = new(inner);
+
+        _ = await Assert.ThrowsAsync<HttpRequestException>(() => catalog.ListAvailableAsync(s_brand, CancellationToken.None)).ConfigureAwait(true);
+        inner.Fails = false;
+        _ = await catalog.ListAvailableAsync(s_brand, CancellationToken.None).ConfigureAwait(true);
+        _ = await catalog.ListAvailableAsync(s_brand, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(2, inner.Calls);
+
+        catalog.Invalidate();
+        _ = await catalog.ListAvailableAsync(s_brand, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(3, inner.Calls);
+    }
+
+    [Fact]
+    public async Task Catalogs_WithoutAManifestListEveryGitHubReleaseWithADigestOnce()
+    {
+        BrandInstallProfile brand = s_brand with { ReleasePublicKeySpkiBase64 = string.Empty };
+        string asset = $"{brand.AssemblyName}-x-windows-x64.zip";
+        string arm = $"{brand.AssemblyName}-x-windows-arm64.zip";
+        static GitHubReleaseItem Item(string tag, string digest, params string[] names) => new()
+        {
+            TagName = tag,
+            Assets = [.. names.Select(n => new GitHubReleaseAsset { Name = n, BrowserDownloadUrl = "https://github.com/a/" + tag, Size = 10, Digest = digest })],
+        };
+        string digest = "sha256:" + new string('a', 64);
+        using GitHubOnly handler = new(JsonSerializer.Serialize(new[]
+        {
+            Item("v0.0.7", digest, asset, arm),
+            Item("v0.0.7", digest, asset, arm),
+            Item("v0.0.6", digest, asset, arm),
+            Item("v0.0.5", string.Empty, asset, arm),
+        }));
+        using HttpClient client = new(handler);
+        FallbackReleaseCatalog catalog = new(new ManifestReleaseCatalog(client), new GitHubReleasesApiCatalog(client));
+
+        IReadOnlyList<ReleasePackage> offered = await catalog.ListAvailableAsync(brand, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(["0.0.7", "0.0.6"], offered.Select(static r => r.Version));
+        Assert.Contains("per_page=100", handler.Asked, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Catalogs_WithNothingPublished_SayThatThereIsNoPackage()
+    {
+        using GitHubOnly handler = new("[]");
+        using HttpClient client = new(handler);
+        FallbackReleaseCatalog catalog = new(new ManifestReleaseCatalog(client), new GitHubReleasesApiCatalog(client));
+
+        InstallFailedException none = await Assert.ThrowsAsync<InstallFailedException>(
+            () => catalog.ListAvailableAsync(s_brand with { ReleasePublicKeySpkiBase64 = string.Empty }, CancellationToken.None)).ConfigureAwait(true);
+
+        Assert.Equal(InstallFailure.NoPackage, none.Failure);
+    }
+
+    [Fact]
+    public async Task Catalogs_ThatTimeOut_FailAsRequestsButACancelledOneStaysCancelled()
+    {
+        BrandInstallProfile brand = s_brand with { ReleasePublicKeySpkiBase64 = string.Empty };
+        using TimingOutHandler handler = new();
+        using HttpClient client = new(handler);
+        IReleaseCatalog[] catalogs = [new ManifestReleaseCatalog(client), new GitHubReleasesApiCatalog(client)];
+        using CancellationTokenSource cancelled = new();
+        await cancelled.CancelAsync().ConfigureAwait(true);
+
+        foreach (IReleaseCatalog catalog in catalogs)
+        {
+            _ = await Assert.ThrowsAsync<HttpRequestException>(() => catalog.ListAvailableAsync(brand, CancellationToken.None)).ConfigureAwait(true);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => catalog.ListAvailableAsync(brand, cancelled.Token)).ConfigureAwait(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("http://releases.example.com", "", "Invalid release channel URL.")]
+    [InlineData("https://releases.example.com", "a-public-key", "Manifest signature is missing.")]
+    public async Task ManifestCatalog_RefusesAChannelItCannotTrust(string baseUrl, string publicKey, string reason)
+    {
+        BrandInstallProfile brand = s_brand with { ReleaseBaseUrl = baseUrl, ReleasePublicKeySpkiBase64 = publicKey };
+        ReleaseChannelManifest manifest = new() { SchemaVersion = 1, Brand = brand.Slug, Version = "1.0.0" };
+        manifest.Artifacts["win-x64"] = new ReleaseArtifactEntry { Url = "https://releases.example.com/app.zip", Sha256 = new string('a', 64), SizeBytes = 1 };
+        using GitHubOnly handler = new("[]", JsonSerializer.Serialize(manifest, ReleaseChannelManifestJsonContext.Default.ReleaseChannelManifest));
+        using HttpClient client = new(handler);
+
+        InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new ManifestReleaseCatalog(client).ListAvailableAsync(brand, CancellationToken.None)).ConfigureAwait(true);
+
+        Assert.Equal(reason, refused.Message);
+    }
+
+    private static ReleasePackage Release(string version, bool prerelease = false) =>
+        new(version, "stable", prerelease, string.Empty, new ReleaseArtifactEntry());
+
+    // As CommandLineToArgvW splits a line with quoted values.
+    private static List<string> Split(string line)
+    {
+        List<string> args = [];
+        StringBuilder current = new();
+        bool quoted = false;
+        int slashes = 0;
+        foreach (char c in line + " ")
+        {
+            if (c == '\\')
+            {
+                slashes++;
+                continue;
+            }
+
+            _ = current.Append('\\', c == '"' ? slashes / 2 : slashes);
+            bool literalQuote = c == '"' && slashes % 2 == 1;
+            slashes = 0;
+            if (c == '"' && !literalQuote)
+            {
+                quoted = !quoted;
+            }
+            else if (c == ' ' && !quoted)
+            {
+                if (current.Length > 0)
+                {
+                    args.Add(current.ToString());
+                    _ = current.Clear();
+                }
+            }
+            else
+            {
+                _ = current.Append(c);
+            }
+        }
+
+        return args;
+    }
+
+    private sealed class CountingCatalog : IReleaseCatalog
+    {
+        public int Calls { get; private set; }
+
+        public bool Fails { get; set; }
+
+        public Task<IReadOnlyList<ReleasePackage>> ListAvailableAsync(BrandInstallProfile brand, CancellationToken cancellationToken)
+        {
+            this.Calls++;
+            return this.Fails
+                ? Task.FromException<IReadOnlyList<ReleasePackage>>(new HttpRequestException("down"))
+                : Task.FromResult<IReadOnlyList<ReleasePackage>>([Release("1.0.0")]);
+        }
+    }
+
+    private sealed class GitHubOnly(string releases, string? manifest = null) : HttpMessageHandler
+    {
+        public string Asked { get; private set; } = string.Empty;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.Host == "api.github.com")
+            {
+                this.Asked = request.RequestUri.AbsoluteUri;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(releases) });
+            }
+
+            return Task.FromResult(manifest is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(manifest) });
+        }
+    }
+}

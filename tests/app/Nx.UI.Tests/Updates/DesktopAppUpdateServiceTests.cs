@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -24,11 +25,12 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     private readonly HttpClient _client;
     private readonly DesktopAppUpdateService _service;
     private readonly List<AppUpdateSnapshot> _snapshots = [];
+    private readonly string _staging = Path.Combine(Path.GetTempPath(), "nx-updates-" + Guid.NewGuid().ToString("N"));
 
     public DesktopAppUpdateServiceTests()
     {
         _client = new HttpClient(_channel);
-        _service = new DesktopAppUpdateService(httpClient: _client);
+        _service = new DesktopAppUpdateService(httpClient: _client, stagingDirOverride: _staging);
         _service.SnapshotChanged += _snapshots.Add;
     }
 
@@ -36,18 +38,9 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     {
         _client.Dispose();
         _channel.Dispose();
-        string staging = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Programs",
-            ClientBrand.AssemblyName,
-            ".staging");
-        foreach (string file in _channel.FileNames)
+        if (Directory.Exists(_staging))
         {
-            string path = Path.Combine(staging, file);
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
+            Directory.Delete(_staging, recursive: true);
         }
     }
 
@@ -110,6 +103,32 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
         Assert.Equal(AppUpdateStatus.Available, _service.Current.Status);
         Assert.Equal("100.0.0", _service.Current.AvailableVersion);
+    }
+
+    [Fact]
+    public async Task Download_KeepsOnlyTheNewArchiveInTheStagingFolder()
+    {
+        _ = Directory.CreateDirectory(_staging);
+        await File.WriteAllTextAsync(Path.Combine(_staging, "earlier.zip"), "old").ConfigureAwait(true);
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        string staged = Assert.Single(Directory.GetFiles(_staging));
+        Assert.Equal(ReleaseChannel.Archive, await File.ReadAllBytesAsync(staged).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public void ApplyCommand_IsWhatTheInstallerReads_AndNamesNoInstallFolder()
+    {
+        ProcessStartInfo start = DesktopAppUpdateService.BuildApplyStartInfo("setup.exe", "/data/my updates/a.zip", 42, "99.0.0");
+
+        Assert.Equal(
+            "--apply-staged --staged-zip \"/data/my updates/a.zip\" --wait-pid 42 --version \"99.0.0\"",
+            start.Arguments);
+        Assert.Equal(Environment.SystemDirectory, start.WorkingDirectory);
+        Assert.Equal("setup.exe", start.FileName);
     }
 
     [Fact]
@@ -336,7 +355,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         ManualTimeProvider clock = new();
         using StallingServer archive = new(ReleaseChannel.Archive, clock) { StallsLeft = 3 };
         _channel.ArchiveServer = archive;
-        DesktopAppUpdateService service = new(httpClient: _client, timeProvider: clock);
+        DesktopAppUpdateService service = new(httpClient: _client, timeProvider: clock, stagingDirOverride: _staging);
         await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
 
         await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
@@ -537,8 +556,6 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
 
         public string? ManifestJson { get; set; }
 
-        public List<string> FileNames { get; } = [];
-
         public int ManifestRequests { get; private set; }
 
         public Func<Task>? BeforeManifest { get; set; }
@@ -548,7 +565,6 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         public void Publish(string version, string? sha256 = null, string? minimum = null)
         {
             string fileName = $"service-test-{Guid.NewGuid():N}.zip";
-            this.FileNames.Add(fileName);
             ReleaseArtifactEntry artifact = new()
             {
                 Url = "https://releases.example.com/" + fileName,

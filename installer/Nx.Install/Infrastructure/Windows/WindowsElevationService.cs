@@ -4,13 +4,11 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
-using Nx.Install.Domain;
 
 namespace Nx.Install.Infrastructure.Windows;
 
-/// <summary>Native AOT-safe Windows UAC elevation detection, directory permission probing, relaunch, and reboot-delete helper.</summary>
+/// <summary>Native AOT-safe Windows elevation and reboot-delete helpers.</summary>
 internal static partial class WindowsElevationService
 {
     private const uint TokenQuery = 0x0008;
@@ -23,7 +21,7 @@ internal static partial class WindowsElevationService
     {
         if (!OperatingSystem.IsWindows())
         {
-            return true;
+            return false;
         }
 
         if (OpenProcessToken(GetCurrentProcess(), TokenQuery, out nint tokenHandle) == 0 || tokenHandle == 0)
@@ -48,114 +46,26 @@ internal static partial class WindowsElevationService
         }
     }
 
-    /// <summary>Returns <see langword="true"/> when writing to <paramref name="installDir"/> requires Administrator elevation.</summary>
-    internal static bool RequiresElevation(string installDir)
+    /// <summary>
+    /// Starts <paramref name="exePath"/> elevated through Windows' prompt. Returns <see langword="null"/> when the prompt
+    /// is refused.
+    /// </summary>
+    internal static Process? StartElevated(string exePath, string arguments)
     {
-        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(installDir) || IsProcessElevated())
-        {
-            return false;
-        }
-
-        if (InstallLayoutPolicy.IsUnderProgramFiles(installDir))
-        {
-            return true;
-        }
-
-        string fullTarget;
         try
         {
-            fullTarget = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installDir.Trim()));
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return false;
-        }
-
-        string windowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        if (!string.IsNullOrWhiteSpace(windowsDir))
-        {
-            string normalizedWin = Path.TrimEndingDirectorySeparator(Path.GetFullPath(windowsDir));
-            if (string.Equals(fullTarget, normalizedWin, StringComparison.OrdinalIgnoreCase)
-                || fullTarget.StartsWith(normalizedWin + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        string? probeDir = fullTarget;
-        while (!string.IsNullOrEmpty(probeDir) && !Directory.Exists(probeDir))
-        {
-            probeDir = Path.GetDirectoryName(probeDir);
-        }
-
-        if (string.IsNullOrEmpty(probeDir))
-        {
-            return false;
-        }
-
-        string probeFile = Path.Combine(probeDir, $".nx-write-probe-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            using FileStream stream = new(probeFile, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return true;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-        finally
-        {
-            try
-            {
-                if (File.Exists(probeFile))
-                {
-                    File.Delete(probeFile);
-                }
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-        }
-    }
-
-    /// <summary>Launches a new elevated instance of the current installer executable via Windows UAC (<c>runas</c>).</summary>
-    internal static bool TryStartElevated(string arguments, out bool cancelledByUser)
-    {
-        cancelledByUser = false;
-        if (!OperatingSystem.IsWindows())
-        {
-            return false;
-        }
-
-        string? exePath = Environment.ProcessPath;
-        if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
-        {
-            return false;
-        }
-
-        try
-        {
-            using Process? started = Process.Start(new ProcessStartInfo
+            return Process.Start(new ProcessStartInfo
             {
                 FileName = exePath,
                 Arguments = arguments,
-                WorkingDirectory = Path.GetDirectoryName(exePath) ?? string.Empty,
+                WorkingDirectory = Environment.SystemDirectory,
                 UseShellExecute = true,
                 Verb = "runas",
             });
-            return started is not null;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
         {
-            cancelledByUser = true;
-            return false;
+            return null;
         }
     }
 
@@ -168,23 +78,6 @@ internal static partial class WindowsElevationService
         }
 
         _ = MoveFileExW(filePath, null, MoveFileDelayUntilReboot);
-    }
-
-    /// <summary>Quotes a command-line argument safely for Windows CreateProcess parsing.</summary>
-    internal static string QuoteArgument(string value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return "\"\"";
-        }
-
-        string escaped = value.Replace("\"", "\\\"", StringComparison.Ordinal);
-        if (escaped.EndsWith('\\'))
-        {
-            escaped += "\\";
-        }
-
-        return $"\"{escaped}\"";
     }
 
     [StructLayout(LayoutKind.Sequential)]

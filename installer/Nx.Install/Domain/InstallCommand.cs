@@ -7,138 +7,155 @@ using System.Globalization;
 
 namespace Nx.Install.Domain;
 
-/// <summary>Operation requested from the standalone installer binary.</summary>
+/// <summary>Operation requested from the installer.</summary>
 public enum InstallOperation
 {
-    /// <summary>Download and install the latest release from the brand channel.</summary>
+    /// <summary>Download and install a release.</summary>
     Install = 0,
 
-    /// <summary>Apply an already downloaded and verified update archive.</summary>
+    /// <summary>Apply the update archive the app downloaded.</summary>
     ApplyStaged = 1,
 
-    /// <summary>Uninstall the application while preserving encrypted local user data.</summary>
+    /// <summary>Remove the app. The member's data stays.</summary>
     Uninstall = 2,
 }
 
-/// <summary>Parsed command-line options for <c>Nx.Install</c>.</summary>
-public sealed record InstallCommand(
-    InstallOperation Operation,
-    bool Silent,
-    string InstallDir,
-    string? StagedZipPath,
-    int WaitPid,
-    string? TargetVersion,
-    bool LaunchAfter,
-    bool Confirmed = false,
-    bool MachineScope = false)
+/// <summary>Parsed command line. An argument that is not known is ignored; no argument names a folder to install into.</summary>
+public sealed record InstallCommand(InstallOperation Operation)
 {
-    /// <summary>Parses command-line arguments into an <see cref="InstallCommand"/> value object.</summary>
-    public static InstallCommand Parse(string[] args, string defaultInstallDir)
+    /// <summary>No window: for administrators, from an elevated prompt.</summary>
+    public bool Silent { get; init; }
+
+    /// <summary>The release to install, or <see langword="null"/> for the newest stable one.</summary>
+    public string? TargetVersion { get; init; }
+
+    /// <summary>The archive the app downloaded, for <see cref="InstallOperation.ApplyStaged"/>.</summary>
+    public string? StagedZipPath { get; init; }
+
+    /// <summary>The app's process to wait for before its files are replaced.</summary>
+    public int WaitPid { get; init; }
+
+    /// <summary>Whether to create the desktop shortcut.</summary>
+    public bool DesktopShortcut { get; init; } = true;
+
+    /// <summary>Whether to create the Start menu shortcut.</summary>
+    public bool StartMenuShortcut { get; init; } = true;
+
+    /// <summary>Set on the elevated process that has no window and answers over <see cref="PipeName"/>.</summary>
+    public bool Worker { get; init; }
+
+    /// <summary>The pipe of the window that started the worker.</summary>
+    public string? PipeName { get; init; }
+
+    /// <summary>Set on the copy of the uninstaller that runs from the temporary folder.</summary>
+    public bool FromTemp { get; init; }
+
+    // In the order of InstallOperation.
+    private static readonly string[] s_operationFlags = ["--install", "--apply-staged", "--uninstall"];
+
+    /// <summary>Parses command-line arguments.</summary>
+    public static InstallCommand Parse(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        InstallOperation operation = InstallOperation.Install;
-        bool silent = false;
-        string installDir = defaultInstallDir;
-        string? stagedZipPath = null;
-        int waitPid = 0;
-        string? targetVersion = null;
-        bool launchAfter = true;
-        bool confirmed = false;
-        bool machineScope = false;
-
-        for (int i = 0; i < args.Length; i++)
+        InstallCommand command = new(InstallOperation.Install);
+        for (int i = 0; i < args.Count; i++)
         {
-            string arg = args[i];
-            if (string.Equals(arg, "--install", StringComparison.OrdinalIgnoreCase))
+            string? value = i + 1 < args.Count ? args[i + 1] : null;
+            switch (args[i].ToLowerInvariant())
             {
-                operation = InstallOperation.Install;
-            }
-            else if (string.Equals(arg, "--apply-staged", StringComparison.OrdinalIgnoreCase))
-            {
-                operation = InstallOperation.ApplyStaged;
-            }
-            else if (string.Equals(arg, "--uninstall", StringComparison.OrdinalIgnoreCase))
-            {
-                operation = InstallOperation.Uninstall;
-                launchAfter = false;
-            }
-            else if (string.Equals(arg, "--silent", StringComparison.OrdinalIgnoreCase)
-                     || string.Equals(arg, "/S", StringComparison.OrdinalIgnoreCase))
-            {
-                silent = true;
-            }
-            else if (string.Equals(arg, "--no-launch", StringComparison.OrdinalIgnoreCase))
-            {
-                launchAfter = false;
-            }
-            else if (string.Equals(arg, "--install-dir", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                installDir = args[++i];
-            }
-            else if (string.Equals(arg, "--staged-zip", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                stagedZipPath = args[++i];
-            }
-            else if (string.Equals(arg, "--wait-pid", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                _ = int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out waitPid);
-            }
-            else if (string.Equals(arg, "--version", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                targetVersion = args[++i];
-            }
-            else if (string.Equals(arg, "--confirmed", StringComparison.OrdinalIgnoreCase))
-            {
-                confirmed = true;
-            }
-            else if (string.Equals(arg, "--machine-scope", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
-            {
-                string value = args[++i];
-                machineScope = string.Equals(value, "1", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+                case "--install":
+                    command = command with { Operation = InstallOperation.Install };
+                    break;
+                case "--apply-staged":
+                    command = command with { Operation = InstallOperation.ApplyStaged };
+                    break;
+                case "--uninstall":
+                    command = command with { Operation = InstallOperation.Uninstall };
+                    break;
+                case "--silent" or "/s":
+                    command = command with { Silent = true };
+                    break;
+                case "--no-desktop-shortcut":
+                    command = command with { DesktopShortcut = false };
+                    break;
+                case "--no-start-menu-shortcut":
+                    command = command with { StartMenuShortcut = false };
+                    break;
+                case "--worker":
+                    command = command with { Worker = true };
+                    break;
+                case "--from-temp":
+                    command = command with { FromTemp = true };
+                    break;
+                case "--pipe" when value is not null:
+                    command = command with { PipeName = value };
+                    i++;
+                    break;
+                case "--version" when value is not null:
+                    command = command with { TargetVersion = value };
+                    i++;
+                    break;
+                case "--staged-zip" when value is not null:
+                    command = command with { StagedZipPath = value };
+                    i++;
+                    break;
+                case "--wait-pid" when value is not null:
+                    _ = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pid);
+                    command = command with { WaitPid = pid };
+                    i++;
+                    break;
+                default:
+                    break;
             }
         }
 
-        if (InstallLayoutPolicy.IsUnderProgramFiles(installDir))
-        {
-            machineScope = true;
-        }
-
-        return new InstallCommand(operation, silent, installDir, stagedZipPath, waitPid, targetVersion, launchAfter, confirmed, machineScope);
+        return command;
     }
 
-    /// <summary>Serializes deterministic CLI flags for UAC elevation hand-off of an interactive install.</summary>
-    public string ToElevatedInstallArguments(Func<string, string> quoteArgument)
+    /// <summary>The command line that <see cref="Parse"/> reads back into this command.</summary>
+    public string ToArguments()
     {
-        ArgumentNullException.ThrowIfNull(quoteArgument);
-
-        List<string> args = ["--install"];
-        if (!string.IsNullOrWhiteSpace(this.TargetVersion))
+        List<string> args =
+        [
+            s_operationFlags[(int)this.Operation],
+        ];
+        AddFlag(args, this.Worker, "--worker");
+        AddFlag(args, this.Silent, "--silent");
+        AddFlag(args, this.FromTemp, "--from-temp");
+        AddFlag(args, !this.DesktopShortcut, "--no-desktop-shortcut");
+        AddFlag(args, !this.StartMenuShortcut, "--no-start-menu-shortcut");
+        AddValue(args, "--pipe", this.PipeName);
+        AddValue(args, "--version", this.TargetVersion);
+        AddValue(args, "--staged-zip", this.StagedZipPath);
+        if (this.WaitPid > 0)
         {
-            args.Add($"--version {quoteArgument(this.TargetVersion)}");
+            args.Add("--wait-pid " + this.WaitPid.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (!string.IsNullOrWhiteSpace(this.InstallDir))
-        {
-            args.Add($"--install-dir {quoteArgument(this.InstallDir)}");
-        }
-
-        if (this.MachineScope)
-        {
-            args.Add("--machine-scope 1");
-        }
-
-        if (!this.LaunchAfter)
-        {
-            args.Add("--no-launch");
-        }
-
-        if (this.Silent)
-        {
-            args.Add("--silent");
-        }
-
-        args.Add("--confirmed");
         return string.Join(' ', args);
+    }
+
+    private static void AddFlag(List<string> args, bool set, string flag)
+    {
+        if (set)
+        {
+            args.Add(flag);
+        }
+    }
+
+    private static void AddValue(List<string> args, string name, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            args.Add($"{name} {Quote(value)}");
+        }
+    }
+
+    // As CommandLineToArgvW reads it: backslashes count only before a quote.
+    private static string Quote(string value)
+    {
+        string escaped = value.Replace("\"", "\\\"", StringComparison.Ordinal);
+        int trailing = escaped.Length - escaped.TrimEnd('\\').Length;
+        return $"\"{escaped}{new string('\\', trailing)}\"";
     }
 }

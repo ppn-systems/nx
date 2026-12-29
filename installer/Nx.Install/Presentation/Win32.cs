@@ -19,27 +19,28 @@ internal static partial class Win32
     internal const uint WmPaint = 0x000F;
     internal const uint WmClose = 0x0010;
     internal const uint WmEraseBkgnd = 0x0014;
+    internal const uint WmSettingChange = 0x001A;
+    internal const uint WmKeyDown = 0x0100;
+    internal const uint WmLButtonUp = 0x0202;
     internal const uint WmDpiChanged = 0x02E0;
+    internal const uint WmApp = 0x8000;
     internal const uint DtLeft = 0x00000000;
+    internal const uint DtCenter = 0x00000001;
+    internal const uint DtVCenter = 0x00000004;
+    internal const uint DtWordBreak = 0x00000010;
     internal const uint DtSingleLine = 0x00000020;
+    internal const uint DtNoPrefix = 0x00000800;
     internal const uint DtEndEllipsis = 0x00008000;
     internal const int TransparentBkMode = 1;
     internal const uint SrcCopy = 0x00CC0020;
     internal const uint SpiGetWorkArea = 0x0030;
+    internal const int DwmwaUseImmersiveDarkMode = 20;
     internal const int DwmwaWindowCornerPreference = 33;
     internal const int DwmwcpRound = 2;
     internal const int SwRestore = 9;
     internal const uint CoinitApartmentThreaded = 2;
-    internal const uint SurfaceColorRef = 0x00FFFFFF;
-    internal const uint TextColorRef = 0x00222222;
-    internal const uint MutedTextColorRef = 0x00666666;
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct INITCOMMONCONTROLSEX
-    {
-        public uint dwSize;
-        public uint dwICC;
-    }
+    internal const uint MfChecked = 0x00000008;
+    internal const uint TpmReturnCmd = 0x0100;
 
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct WNDCLASSEXW
@@ -90,9 +91,6 @@ internal static partial class Win32
         public int ptY;
     }
 
-    [LibraryImport("comctl32.dll")]
-    internal static unsafe partial int InitCommonControlsEx(INITCOMMONCONTROLSEX* lpInitCtrls);
-
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial nint GetModuleHandleW(string? lpModuleName);
 
@@ -142,12 +140,6 @@ internal static partial class Win32
     internal static partial int SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
     [LibraryImport("user32.dll")]
-    internal static partial int MoveWindow(nint hWnd, int x, int y, int nWidth, int nHeight, int bRepaint);
-
-    [LibraryImport("user32.dll")]
-    internal static partial int EnableWindow(nint hWnd, int bEnable);
-
-    [LibraryImport("user32.dll")]
     internal static partial uint GetDpiForWindow(nint hwnd);
 
     [LibraryImport("user32.dll")]
@@ -160,9 +152,6 @@ internal static partial class Win32
     internal static unsafe partial int GetMessageW(MSG* lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
 
     [LibraryImport("user32.dll")]
-    internal static unsafe partial int IsDialogMessageW(nint hDlg, MSG* lpMsg);
-
-    [LibraryImport("user32.dll")]
     internal static unsafe partial int TranslateMessage(MSG* lpMsg);
 
     [LibraryImport("user32.dll")]
@@ -170,12 +159,6 @@ internal static partial class Win32
 
     [LibraryImport("user32.dll")]
     internal static partial nint DefWindowProcW(nint hWnd, uint msg, nint wParam, nint lParam);
-
-    [LibraryImport("user32.dll")]
-    internal static partial nint SendMessageW(nint hWnd, uint msg, nint wParam, nint lParam);
-
-    [LibraryImport("user32.dll", EntryPoint = "SendMessageW", StringMarshalling = StringMarshalling.Utf16)]
-    internal static partial nint SendMessageStringW(nint hWnd, uint msg, nint wParam, string lParam);
 
     [LibraryImport("user32.dll")]
     internal static partial int PostMessageW(nint hWnd, uint msg, nint wParam, nint lParam);
@@ -248,12 +231,43 @@ internal static partial class Win32
         uint iPitchAndFamily,
         string pszFaceName);
 
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    internal static partial int MessageBoxW(nint hWnd, string lpText, string lpCaption, uint uType);
-
     [LibraryImport("gdi32.dll")]
     internal static partial nint CreatePen(int iStyle, int cWidth, uint color);
 
     [LibraryImport("gdi32.dll")]
     internal static partial int RoundRect(nint hdc, int left, int top, int right, int bottom, int width, int height);
+
+    [LibraryImport("user32.dll")]
+    internal static partial short GetKeyState(int virtualKey);
+
+    [LibraryImport("user32.dll")]
+    internal static unsafe partial int AdjustWindowRectExForDpi(RECT* lpRect, uint dwStyle, int bMenu, uint dwExStyle, uint dpi);
+
+    [LibraryImport("user32.dll")]
+    internal static partial uint GetDpiForSystem();
+
+    [LibraryImport("kernel32.dll")]
+    internal static partial ushort GetUserDefaultUILanguage();
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint CreatePopupMenu();
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int AppendMenuW(nint hMenu, uint uFlags, nint uIDNewItem, string lpNewItem);
+
+    [LibraryImport("user32.dll")]
+    internal static partial int TrackPopupMenuEx(nint hMenu, uint uFlags, int x, int y, nint hwnd, nint lptpm);
+
+    [LibraryImport("user32.dll")]
+    internal static partial int DestroyMenu(nint hMenu);
+
+    [LibraryImport("user32.dll")]
+    internal static unsafe partial int ClientToScreen(nint hWnd, POINT* lpPoint);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct POINT
+    {
+        public int x;
+        public int y;
+    }
 }

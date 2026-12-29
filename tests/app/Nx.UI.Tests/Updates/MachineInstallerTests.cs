@@ -1,0 +1,329 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Install.Application;
+using Nx.Install.Domain;
+using Xunit;
+
+namespace Nx.UI.Tests.Updates;
+
+public sealed class MachineInstallerTests : IDisposable
+{
+    private readonly InstallerMachine _machine = new();
+    private readonly List<InstallProgress> _reports = [];
+
+    public void Dispose() => _machine.Dispose();
+
+    [Fact]
+    public async Task Install_PlacesTheNewestStableRelease_RegistersItAndLeavesNoWorkFolder()
+    {
+        _ = _machine.Publish("2.0.0-rc.1", prerelease: true);
+        _ = _machine.Publish("1.0.0");
+
+        await this.RunAsync(new InstallCommand(InstallOperation.Install) { DesktopShortcut = false }).ConfigureAwait(true);
+
+        Assert.Equal(
+            [_machine.Brand.InstallerExecutableFileName + "=running installer", _machine.Brand.ExecutableFileName + "=app 1.0.0"],
+            _machine.InstalledFiles().Where(f => !f.StartsWith("old", StringComparison.Ordinal)).OrderByDescending(f => f.Contains("installer", StringComparison.Ordinal)));
+        InstallLocations at = _machine.Locations;
+        Assert.Contains($"register {_machine.Brand.Slug} 1.0.0 {at.InstallDirectory} {at.ApplicationPath} {at.InstallerPath}", _machine.Calls);
+        Assert.Contains($"shortcuts {at.ApplicationPath} menu=True desktop=False", _machine.Calls);
+        Assert.Contains($"stop {at.InstallDirectory} but {_machine.Brand.InstallerExecutableFileName}", _machine.Calls);
+        Assert.False(Directory.Exists(at.WorkDirectory));
+        Assert.Contains(_reports, static r => r is { Stage: InstallStage.Downloading, DoneBytes: > 0 });
+        Assert.Equal(_reports.Select(static r => r.Stage).Distinct().Order(), _reports.Select(static r => r.Stage).Distinct());
+    }
+
+    [Fact]
+    public async Task Install_OfANewerRelease_KeepsTheInstallerOfThePackage()
+    {
+        _ = _machine.Publish("2.0.0");
+
+        await this.RunAsync(new InstallCommand(InstallOperation.Install)).ConfigureAwait(true);
+
+        Assert.Equal("installer 2.0.0", await File.ReadAllTextAsync(_machine.Locations.InstallerPath).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Install_OfAnOlderVersionAskedFor_DoesNotTakeTheInstallerBack()
+    {
+        _ = _machine.Publish("2.0.0");
+        _ = _machine.Publish("0.9.0");
+        _machine.Installed("2.0.0");
+
+        await this.RunAsync(new InstallCommand(InstallOperation.Install) { TargetVersion = "v0.9.0" }).ConfigureAwait(true);
+
+        Assert.Equal("app 0.9.0", await File.ReadAllTextAsync(_machine.Locations.ApplicationPath).ConfigureAwait(true));
+        Assert.Equal("running installer", await File.ReadAllTextAsync(_machine.Locations.InstallerPath).ConfigureAwait(true));
+        Assert.DoesNotContain(_machine.InstalledFiles(), static f => f.StartsWith("old-only", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Download_ThatIsNotThePublishedOne_LeavesTheInstallationAsItWas()
+    {
+        _ = _machine.Publish("1.1.0");
+        _machine.Releases[0] = _machine.Releases[0] with
+        {
+            Artifact = new() { Url = _machine.Releases[0].Artifact.Url, Sha256 = new string('a', 64), SizeBytes = _machine.Releases[0].Artifact.SizeBytes },
+        };
+        _machine.Installed();
+        string[] before = _machine.InstalledFiles();
+
+        InstallFailedException refused = await this.FailsAsync(new InstallCommand(InstallOperation.Install)).ConfigureAwait(true);
+
+        Assert.Equal(InstallFailure.ArchiveRejected, refused.Failure);
+        Assert.Equal(before, _machine.InstalledFiles());
+    }
+
+    [Theory]
+    [InlineData("changed")]
+    [InlineData("longer")]
+    [InlineData("missing")]
+    public async Task ApplyStaged_WithAnArchiveThatIsNotThePublishedOne_IsRefused(string how)
+    {
+        byte[] zip = _machine.Publish("1.1.0");
+        _machine.Installed();
+        _machine.Related.Add("{OLD}");
+        string[] before = _machine.InstalledFiles();
+        string staged = Path.Combine(_machine.Root, "staged.zip");
+        if (how != "missing")
+        {
+            byte[] other = how == "longer" ? [.. zip, 0] : [.. zip];
+            other[how == "longer" ? ^1 : zip.Length / 2] ^= 1;
+            await File.WriteAllBytesAsync(staged, other).ConfigureAwait(true);
+        }
+
+        InstallFailedException refused = await this.FailsAsync(Staged(staged, "1.1.0")).ConfigureAwait(true);
+
+        Assert.Equal(InstallFailure.ArchiveRejected, refused.Failure);
+        Assert.Equal(before, _machine.InstalledFiles());
+        Assert.DoesNotContain("uninstall msi {OLD}", _machine.Calls);
+    }
+
+    [Fact]
+    public async Task ApplyStaged_WithThePublishedArchive_UpdatesAndKeepsTheShortcuts()
+    {
+        string staged = Path.Combine(_machine.Root, "staged.zip");
+        await File.WriteAllBytesAsync(staged, _machine.Publish("1.1.0")).ConfigureAwait(true);
+        _machine.Installed();
+
+        await this.RunAsync(Staged(staged, "1.1.0") with { WaitPid = 77 }).ConfigureAwait(true);
+
+        Assert.Equal("app 1.1.0", await File.ReadAllTextAsync(_machine.Locations.ApplicationPath).ConfigureAwait(true));
+        Assert.Contains("wait 77", _machine.Calls);
+        Assert.DoesNotContain(_machine.Calls, static c => c.StartsWith("shortcuts", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ApplyStaged_ThatArrivesFromAPerUserInstallation_CreatesTheShortcuts()
+    {
+        string staged = Path.Combine(_machine.Root, "staged.zip");
+        await File.WriteAllBytesAsync(staged, _machine.Publish("1.1.0")).ConfigureAwait(true);
+
+        await this.RunAsync(Staged(staged, "1.1.0")).ConfigureAwait(true);
+
+        Assert.Contains(_machine.Calls, static c => c.StartsWith("shortcuts", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ApplyStaged_WithoutAVersion_IsRefused()
+    {
+        string staged = Path.Combine(_machine.Root, "staged.zip");
+        await File.WriteAllBytesAsync(staged, _machine.Publish("1.1.0")).ConfigureAwait(true);
+
+        InstallFailedException refused = await this.FailsAsync(Staged(staged, version: null)).ConfigureAwait(true);
+
+        Assert.Equal(InstallFailure.VersionNotOffered, refused.Failure);
+    }
+
+    [Theory]
+    [InlineData("other.txt", "x")]
+    [InlineData("../escaped.txt", "x")]
+    public async Task Archive_WithoutTheAppOrLeavingItsFolder_LeavesTheInstallationAsItWas(string entry, string text)
+    {
+        byte[] zip = InstallerMachine.Zip((entry, text));
+        _ = _machine.Publish("1.1.0");
+        _machine.Releases[0] = _machine.Releases[0] with
+        {
+            Artifact = new()
+            {
+                Url = _machine.Releases[0].Artifact.Url,
+                Sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(zip)),
+                SizeBytes = zip.Length,
+            },
+        };
+        _machine.Archives["1.1.0"] = zip;
+        _machine.Installed();
+        string[] before = _machine.InstalledFiles();
+
+        _ = await Assert.ThrowsAnyAsync<Exception>(() => this.RunAsync(new InstallCommand(InstallOperation.Install))).ConfigureAwait(true);
+
+        Assert.Equal(before, _machine.InstalledFiles());
+        Assert.Empty(Directory.GetFiles(_machine.Root, "escaped.txt", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task NewVersionThatDoesNotStart_IsReplacedByTheEarlierOneAndNotRegistered()
+    {
+        _ = _machine.Publish("1.1.0");
+        _machine.Installed();
+        string[] before = _machine.InstalledFiles();
+        List<string[]> whileStarting = [];
+
+        InstallFailedException failed = await Assert.ThrowsAsync<InstallFailedException>(() => this.RunAsync(
+            new InstallCommand(InstallOperation.Install),
+            _ =>
+            {
+                whileStarting.Add(_machine.InstalledFiles());
+                return Task.FromResult(false);
+            })).ConfigureAwait(true);
+
+        Assert.Equal(InstallFailure.DidNotStart, failed.Failure);
+        Assert.Contains(_machine.Brand.ExecutableFileName + "=app 1.1.0", Assert.Single(whileStarting));
+        Assert.Equal(before, _machine.InstalledFiles());
+        Assert.DoesNotContain(_machine.Calls, static c => c.StartsWith("register", StringComparison.Ordinal));
+        Assert.Equal(2, _machine.Calls.Count(static c => c.StartsWith("stop ", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task CancelBeforeTheFilesAreTouched_ChangesNothing()
+    {
+        _ = _machine.Publish("1.1.0");
+        _machine.Installed();
+        string[] before = _machine.InstalledFiles();
+        using CancellationTokenSource cancel = new();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.RunAsync(
+            new InstallCommand(InstallOperation.Install),
+            tryStart: null,
+            cancel.Token,
+            report =>
+            {
+                if (report.Stage == InstallStage.Extracting)
+                {
+                    cancel.Cancel();
+                }
+            })).ConfigureAwait(true);
+
+        Assert.Equal(before, _machine.InstalledFiles());
+        Assert.DoesNotContain(_machine.Calls, static c => c.StartsWith("stop ", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(_machine.Locations.WorkDirectory));
+    }
+
+    [Fact]
+    public async Task CancelWhileTheFilesArePlaced_PutsTheEarlierOnesBack()
+    {
+        _ = _machine.Publish("1.1.0");
+        _machine.Installed();
+        string[] before = _machine.InstalledFiles();
+        using CancellationTokenSource cancel = new();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.RunAsync(
+            new InstallCommand(InstallOperation.Install),
+            tryStart: null,
+            cancel.Token,
+            report =>
+            {
+                if (report.Stage == InstallStage.Placing)
+                {
+                    cancel.Cancel();
+                }
+            })).ConfigureAwait(true);
+
+        Assert.Equal(before, _machine.InstalledFiles());
+    }
+
+    [Fact]
+    public async Task Install_RemovesAnEarlierFullMsiOfTheBrandButNotTheOneThatPlacedTheInstaller()
+    {
+        _ = _machine.Publish("1.0.0");
+        _machine.Related.AddRange(["{OLD}", "{SETUP}"]);
+        _machine.SetupProduct = "{setup}";
+
+        await this.RunAsync(new InstallCommand(InstallOperation.Install)).ConfigureAwait(true);
+
+        Assert.Contains($"related {MsiIdentity.UpgradeCode(_machine.Brand.Slug)}", _machine.Calls);
+        Assert.Contains("uninstall msi {OLD}", _machine.Calls);
+        Assert.DoesNotContain("uninstall msi {SETUP}", _machine.Calls);
+    }
+
+    [Fact]
+    public async Task Uninstall_RemovesBothFoldersEveryEntryAndTheMsi_AndLeavesTheData()
+    {
+        _machine.Installed();
+        _ = _machine.Write(_machine.Locations.SetupInstallerPath, "msi installer");
+        string data = _machine.Write(Path.Combine(_machine.Locations.UserDataDirectory, "chat.db"), "data");
+        _machine.Related.Add("{SETUP}");
+        _machine.SetupProduct = "{SETUP}";
+        string self = _machine.Locations.InstallerPath;
+        bool? stillThereWhenStopping = null;
+        _machine.WhenStopping = () => stillThereWhenStopping = File.Exists(self);
+
+        await this.RunAsync(new InstallCommand(InstallOperation.Uninstall), selfPath: self).ConfigureAwait(true);
+
+        Assert.False(stillThereWhenStopping);
+        Assert.False(Directory.Exists(_machine.Locations.InstallDirectory));
+        Assert.False(Directory.Exists(_machine.Locations.SetupDirectory));
+        Assert.False(Directory.Exists(_machine.Locations.WorkDirectory));
+        Assert.True(File.Exists(data));
+        Assert.Contains("remove shortcuts allUsers=True", _machine.Calls);
+        Assert.Contains($"remove machine entry {_machine.Brand.Slug}", _machine.Calls);
+        Assert.Contains("uninstall msi {SETUP}", _machine.Calls);
+    }
+
+    private static InstallCommand Staged(string path, string? version) =>
+        new(InstallOperation.ApplyStaged) { StagedZipPath = path, TargetVersion = version };
+
+    private async Task<InstallFailedException> FailsAsync(InstallCommand command) =>
+        await Assert.ThrowsAsync<InstallFailedException>(() => this.RunAsync(command)).ConfigureAwait(false);
+
+    private async Task RunAsync(
+        InstallCommand command,
+        Func<CancellationToken, Task<bool>>? tryStart = null,
+        CancellationToken cancellationToken = default,
+        Action<InstallProgress>? onReport = null,
+        string? selfPath = null)
+    {
+        using ArchiveHandler handler = new(_machine);
+        using HttpClient client = new(handler);
+        MachineInstaller installer = new(
+            _machine.Brand,
+            _machine.Locations,
+            _machine,
+            client,
+            _machine,
+            _machine,
+            _machine,
+            _machine,
+            static _ => { },
+            selfPath ?? _machine.Write("Downloads/setup.exe", "running installer"));
+        await installer.RunAsync(command, new Recorder(_reports, onReport), tryStart, cancellationToken).ConfigureAwait(false);
+    }
+
+    private sealed class Recorder(List<InstallProgress> reports, Action<InstallProgress>? onReport) : IProgress<InstallProgress>
+    {
+        public void Report(InstallProgress value)
+        {
+            reports.Add(value);
+            onReport?.Invoke(value);
+        }
+    }
+
+    private sealed class ArchiveHandler(InstallerMachine machine) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string version = Path.GetFileNameWithoutExtension(request.RequestUri!.AbsolutePath);
+            using ArtifactServer server = new(machine.Archives[version]);
+            using HttpMessageInvoker invoker = new(server, disposeHandler: false);
+            return await invoker.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+    }
+}
