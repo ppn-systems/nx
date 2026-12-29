@@ -67,6 +67,9 @@ Nx.Contracts.Omnichannel.Contacts.C2S.MergeContacts.SourceContactIds | array | c
 Nx.Contracts.Omnichannel.Contacts.C2S.UpdateContact.DisplayName | chars | const=164
 Nx.Contracts.Omnichannel.Contacts.C2S.UpdateContact.Phone | chars | const=96
 Nx.Contracts.Omnichannel.Conversations.C2S.SetConversationAssignees.AssigneeMemberIds | array | const=20
+Nx.Contracts.Omnichannel.Deals.C2S.ReorderDealStages.StageIds | array | const=8
+Nx.Contracts.Omnichannel.Deals.C2S.UpdateDeal.Need | chars | const=264
+Nx.Contracts.Omnichannel.Deals.C2S.UpsertDealStage.Name | chars | const=104
 Nx.Contracts.Omnichannel.FriendRequests.C2S.FindChannelFriendByPhone.Phone | chars | const=24
 Nx.Contracts.Omnichannel.FriendRequests.C2S.SendChannelFriendRequest.Greeting | chars | const=184
 Nx.Contracts.Omnichannel.Linking.C2S.ConnectAccessTokenAccount.AccessToken | chars | const=512
