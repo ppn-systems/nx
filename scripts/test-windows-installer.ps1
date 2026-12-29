@@ -40,6 +40,11 @@ $themeKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 # The UpgradeCode of nx. MsiIdentity in the installer and build-windows-msi.ps1 compute it; a unit test holds it too.
 $upgradeCode = '{23254D87-B1E0-3C4F-8756-6541BD14978B}'
 
+# A fresh account may not have these yet.
+foreach ($registryKey in $runKey, $themeKey) {
+    if (-not (Test-Path $registryKey)) { $null = New-Item -Path $registryKey -Force }
+}
+
 function Assert-That {
     param([bool]$Condition, [string]$Message)
     if (-not $Condition) { throw "FAILED: $Message" }
@@ -305,7 +310,7 @@ try {
     Assert-That (-not (Test-Path $startMenuLink) -and -not (Test-Path $desktopLink)) 'the shortcuts are gone'
     Assert-That (@(Get-MsiProducts).Count -eq 0) 'the MSI product is gone'
     Assert-That (Test-Path (Join-Path $dataDir 'keep.txt')) 'the data stays'
-    Assert-That ($null -eq (Get-ItemProperty $runKey).PSObject.Properties['PPNSystems.Nx']) 'start with Windows is removed'
+    Assert-That ($null -eq (Get-Item $runKey).GetValue('PPNSystems.Nx')) 'start with Windows is removed'
 
     # ---- The window, by keyboard ----------------------------------------------------------------------------------------
 
