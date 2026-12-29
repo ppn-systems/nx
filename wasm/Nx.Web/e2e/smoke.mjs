@@ -1616,7 +1616,7 @@ async function catalogFlow(page, context, base) {
 }
 
 // The steps of a deal (prompt 681): every organization starts with three.
-async function dealStagesFlow(page, context, base) {
+async function dealStagesFlow(page, context, pg, base) {
     const dir = process.env.NX_SMOKE_SHOTS;
     const row = text => page.locator(`#deal-stages-table tbody tr:has(td.stage-name:has-text("${text}"))`);
     const names = async () => (await page.locator('#deal-stages-table td.stage-name').allInnerTexts()).map(t => t.trim());
@@ -1705,6 +1705,34 @@ async function dealStagesFlow(page, context, base) {
     await archived.locator('.act-restore').click();
     await row('Hẹn gặp').waitFor({ timeout: 15000 });
     check('an archived step can be restored', true);
+
+    // The portal opens no deal, so one open deal is written through the database, on the step about to be archived.
+    insertAccount(pg, 'Trang của đơn', 'deal-smoke', 1);
+    psql(pg, 'nx_admin_smoke', `
+        WITH c AS (INSERT INTO omni_contact (organization_id, id, display_name)
+                   SELECT id, gen_random_uuid(), 'Khách thử' FROM organization WHERE slug = '${ORGANIZATION}'
+                   RETURNING organization_id, id)
+        INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, opened_at, changed_at)
+        SELECT c.organization_id, gen_random_uuid(), c.id, s.id, a.id, now(), now()
+        FROM c
+        JOIN omni_deal_stage s ON s.organization_id = c.organization_id AND s.name = 'Hẹn gặp'
+        JOIN omni_channel_account a ON a.organization_id = c.organization_id AND a.external_account_uid = 'deal-smoke'`);
+    await row('Hẹn gặp').locator('.act-archive').click();
+    await page.click('#stage-archive-confirm');
+    await page.waitForSelector('#stage-move-to', { timeout: 15000 });
+    check('a step with an open deal asks where to move it before it is archived', (await row('Hẹn gặp').count()) === 1);
+    await page.selectOption('#stage-move-to', { label: 'Tư vấn' });
+    await shoot('deal-stages-archive-move');
+    await page.click('#stage-archive-confirm');
+    await closed(page);
+    await archived.waitFor({ timeout: 15000 });
+    check('the open deal moved to the chosen step', psqlScalar(pg, 'nx_admin_smoke',
+        'SELECT s.name FROM omni_deal d JOIN omni_deal_stage s ON s.organization_id = d.organization_id AND s.id = d.stage_id') === 'Tư vấn');
+    psql(pg, 'nx_admin_smoke', `
+        DELETE FROM omni_deal_step;
+        DELETE FROM omni_deal;
+        DELETE FROM omni_contact WHERE display_name = 'Khách thử';
+        DELETE FROM omni_channel_account WHERE external_account_uid = 'deal-smoke'`);
     await page.click('nav a[href="members"]');
     await page.waitForSelector('#members-table');
 }
@@ -2576,7 +2604,7 @@ async function main() {
         await memberPage(page, pg, site.base);
         // ---- Tags and shared quick replies (prompt 508).
         await catalogFlow(page, context, site.base);
-        await dealStagesFlow(page, context, site.base);
+        await dealStagesFlow(page, context, pg, site.base);
         await announcementsFlow(page, site.base);
         await disconnectFlow(page, pg);
         await tallDialogClearOfToasts(page);
