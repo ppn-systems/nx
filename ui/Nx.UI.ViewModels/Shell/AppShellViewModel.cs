@@ -208,6 +208,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             memberId => this.Profile.OpenMemberProfileAsync(memberId),
             this.CaptureScreenAsync,
             _toasts.NotifyDueReminder,
+            _toasts.NotifyDueTask,
             _pictures);
     }
 

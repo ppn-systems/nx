@@ -53,6 +53,9 @@ public sealed partial class ClientColorGuardTests
         ["ui/Nx.UI.Components/Controls/ScreenSnipOverlayControl.cs"] = (
             "the snip overlay draws over a picture of the screen, not over the app",
             "#1D4ED8 #2563EB #262B34 #374151 #3B4252 #3B82F6 #66000000 #E5E7EB #EF4444 Brushes.White Color.FromArgb(130,255,255,255) Color.FromArgb(136,0,0,0) Color.FromArgb(160,75,85,99) Color.FromArgb(220,22,25,30) Color.FromArgb(242,24,27,33) Colors.White"),
+        ["ui/Nx.UI.Components/Converters/ArgbBrushConverter.cs"] = (
+            "the colour an organization chose for a step of a deal; it is data, the same in both themes",
+            "Color.FromUInt32(argb)"),
         ["ui/Nx.UI.Components/Media/BitmapCropper.cs"] = (
             "annotation ink burnt into the captured picture",
             "Brushes.Red"),

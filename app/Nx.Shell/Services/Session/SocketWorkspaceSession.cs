@@ -142,6 +142,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         this.FriendRequestClient = new ChannelFriendRequestSessionService(socket.ChannelFriends);
         this.GroupParticipantClient = new GroupParticipantSessionService(socket.GroupParticipants);
         this.ConversationHistoryClient = history;
+        CustomerCareSessionService care = new(socket.Deals, socket.FollowUps, this, _channelRoomStore);
+        this.CustomerCareClient = care;
+        _subscriptions.Add(_socket.Deals.SubscribeDealChanged(care.OnDealPush));
+        _subscriptions.Add(_socket.FollowUps.SubscribeFollowUpChanged(care.OnTaskPush));
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // A sign-in has its answer already; a restored session has none until it reaches the server.
@@ -177,6 +181,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public IConversationHistoryClient? ConversationHistoryClient { get; }
+
+    /// <inheritdoc />
+    public ICustomerCareClient CustomerCareClient { get; }
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {

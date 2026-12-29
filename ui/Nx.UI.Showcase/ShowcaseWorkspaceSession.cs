@@ -69,6 +69,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         };
 
         this.SeedShowcaseData(now);
+        this.SeedCustomerCare(now);
     }
 
     /// <inheritdoc />

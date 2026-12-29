@@ -26,7 +26,7 @@ internal sealed class DesktopAlerts
     private readonly Func<string, Guid, AlertSubject?> _describe;
     private IDesktopNotification? _sample;
     private IDesktopNotification? _keepsRunning;
-    private readonly Dictionary<(string ScopeKey, Guid RoomId, bool IsReminder), Alert> _alerts = [];
+    private readonly Dictionary<(string ScopeKey, Guid RoomId, AlertKind Kind), Alert> _alerts = [];
 
     /// <summary>Initializes a new <see cref="DesktopAlerts"/>.</summary>
     /// <param name="notifier">The platform's notifications.</param>
@@ -77,7 +77,7 @@ internal sealed class DesktopAlerts
     /// <param name="showsText">Whether the text may be shown.</param>
     public void Notify(string scopeKey, ArrivedMessage message, bool showsText)
     {
-        if (this.AlertOf(scopeKey, message.RoomId, isReminder: false) is not var (alert, subject))
+        if (this.AlertOf(scopeKey, message.RoomId, AlertKind.Message) is not var (alert, subject))
         {
             return;
         }
@@ -98,7 +98,7 @@ internal sealed class DesktopAlerts
     /// <param name="removal">What was removed.</param>
     public void Withdraw(string scopeKey, MessageRemoval removal)
     {
-        if (_alerts.TryGetValue((scopeKey, removal.RoomId, false), out Alert? alert)
+        if (_alerts.TryGetValue((scopeKey, removal.RoomId, AlertKind.Message), out Alert? alert)
             && alert.Message is { } message
             && removal.Covers(message.RoomId, message.MessageId, message.RoomSeq))
         {
@@ -130,23 +130,36 @@ internal sealed class DesktopAlerts
     /// <param name="roomTitle">The room title.</param>
     public void NotifyDueReminder(string scopeKey, Guid roomId, string roomTitle)
     {
-        if (this.AlertOf(scopeKey, roomId, isReminder: true) is var (alert, _))
+        if (this.AlertOf(scopeKey, roomId, AlertKind.Reminder) is var (alert, _))
         {
             this.Show(alert, NameOrBrand(roomTitle), _loc.Get("ToastReminderDueTitle"));
         }
     }
 
-    private (Alert Alert, AlertSubject Subject)? AlertOf(string scopeKey, Guid roomId, bool isReminder)
+    /// <summary>Raises the notification of a customer task that became due, one of its own like a reminder's.</summary>
+    /// <param name="scopeKey">The scope that received it.</param>
+    /// <param name="roomId">The customer's conversation.</param>
+    /// <param name="customer">The customer's name.</param>
+    /// <param name="kind">The kind of task.</param>
+    public void NotifyDueTask(string scopeKey, Guid roomId, string customer, string kind)
+    {
+        if (this.AlertOf(scopeKey, roomId, AlertKind.Task) is var (alert, _))
+        {
+            this.Show(alert, NameOrBrand(customer), _loc.Format("CareDueTextFormat", _loc.Get("CareDueTitle"), kind));
+        }
+    }
+
+    private (Alert Alert, AlertSubject Subject)? AlertOf(string scopeKey, Guid roomId, AlertKind kind)
     {
         if (_describe(scopeKey, roomId) is not { } subject)
         {
             return null;
         }
 
-        if (!_alerts.TryGetValue((scopeKey, roomId, isReminder), out Alert? alert))
+        if (!_alerts.TryGetValue((scopeKey, roomId, kind), out Alert? alert))
         {
             alert = new Alert(_notifier.Create(), new RoomPushTarget(subject.OrganizationId, roomId));
-            _alerts.Add((scopeKey, roomId, isReminder), alert);
+            _alerts.Add((scopeKey, roomId, kind), alert);
         }
 
         return (alert, subject);
@@ -186,6 +199,14 @@ internal sealed class DesktopAlerts
         {
             Close(alert);
         }
+    }
+
+    // What a notification of a conversation stands for; one of a kind never replaces another kind.
+    private enum AlertKind
+    {
+        Message,
+        Reminder,
+        Task,
     }
 
     private sealed class Alert(IDesktopNotification notification, PushTarget target)

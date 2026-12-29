@@ -57,6 +57,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomListReloader _roomList;
     private readonly WorkspaceLoader _loader;
     private readonly ContactConversations _contactConversations;
+    private readonly CustomerStageCatalog _stageCatalog;
+    private readonly CustomerListMarks _customerMarks;
+    private readonly IDisposable? _dueTasks;
     private readonly RoomSessionEvents _roomEvents;
     private readonly OmnichannelSessionEvents _omnichannelEvents;
     private readonly CatalogSessionEvents _catalogEvents;
@@ -81,6 +84,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         Func<byte[], Task>? clipboardImageWriter = null,
         IVideoPlaybackService? videoPlayback = null,
         Action<Guid, string>? onDueReminderCandidate = null,
+        Action<Guid, string, string>? onDueTaskCandidate = null,
         PictureBudget? pictures = null)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -209,6 +213,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _labels,
             _omnichannelLabels,
             messageSearch);
+        _stageCatalog = new CustomerStageCatalog(_session.CustomerCareClient, _dispatcher);
+        _stageCatalog.Changed += this.ReadRowsOnArchivedStep;
+        _customerMarks = new CustomerListMarks(_stageCatalog, _loc, _time, _dispatcher.Post, () => this.ConversationList.Conversations, _cache.FindRoom);
+        this.ConversationList.CustomerMarks = _customerMarks;
+        this.CustomerCare = new CustomerCareViewModel(
+            _session,
+            _dispatcher,
+            _loc,
+            _time,
+            this.Room,
+            _stageCatalog,
+            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
         this.ConversationList.ConversationPicked += roomId => _sections!.OnConversationPicked(roomId);
         this.ConversationList.Refreshed += this.OnConversationListRefreshed;
         this.MessageComposer = new MessageComposerViewModel(
@@ -247,6 +264,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);
         this.CustomerInfo.ChannelOpened += roomId => _sections!.OpenCustomerChannelAsync(roomId);
         this.CustomerInfo.PermissionsChanged += () => _refresher!.OnOmnichannelPermissionsApplied();
+        this.CustomerInfo.PermissionsChanged += () =>
+        {
+            _stageCatalog.Reload();
+            this.CustomerCare.Follow();
+        };
         this.CustomerInfo.AccountNoticesChanged += this.Room.NotifyMarkerRightsChanged;
         this.Room.ListInvalidated += this.RefreshConversationList;
         this.Room.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);
@@ -313,6 +335,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             ct =>
             {
                 this.MessageTimeline.RetryFailedMedia();
+                _stageCatalog.Reload();
+                this.CustomerCare.Reload();
                 return _loader.LoadNetworkAsync(true, ct);
             });
         _rateLimited = session as IRateLimitWorkspaceSession;
@@ -346,6 +370,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>The customer behind an omnichannel room and the member's omnichannel rights.</summary>
     public CustomerInfoViewModel CustomerInfo { get; }
+
+    /// <summary>The sales care card of the open customer.</summary>
+    public CustomerCareViewModel CustomerCare { get; }
 
     /// <summary>The sidebar conversation list.</summary>
     public ConversationListViewModel ConversationList { get; }
@@ -478,10 +505,32 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.ReplyWindow.Dispose();
         _muteCoordinator.Dispose();
         this.CustomerInfo.Dispose();
+        _dueTasks?.Dispose();
+        this.CustomerCare.Dispose();
+        _customerMarks.Dispose();
+        _stageCatalog.Dispose();
         this.Room.GroupParticipants.Dispose();
         this.MessageTimeline.Dispose();
         this.MessageComposer.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
+    }
+
+    // Archiving a step moves its open deals, and no push says so for each conversation: the list reads them again.
+    private void ReadRowsOnArchivedStep()
+    {
+        if (_cache.Rooms.Any(r => _stageCatalog.Find(r.OpenDealStageId) is { IsArchived: true }))
+        {
+            _ = this.ReadRowsAsync();
+        }
+    }
+
+    private async Task ReadRowsAsync()
+    {
+        (bool applied, _) = await _roomList.ReloadAsync(CancellationToken.None).ConfigureAwait(true);
+        if (applied)
+        {
+            this.RefreshConversationList();
+        }
     }
 
     private void RefreshConversationList() => this.ConversationList.RefreshConversationList();
@@ -502,9 +551,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         this.CustomerInfo.CustomerChannels.Refresh();
+        this.CustomerCare.Follow();
+        _customerMarks.Rearm();
         this.CustomerInfo.NotifyFriendRequestAvailability();
         this.NotifyBadgeCounts();
         _muteCoordinator.Rearm();
+    }
+
+    // A task of the member became due; it is told as the customer's, whose conversation a tap opens.
+    private void OnTaskDue(CustomerTask task, Action<Guid, string, string>? tell)
+    {
+        ConversationRoomItem? room = _cache.FindRoom(task.ConversationId)
+            ?? _cache.Rooms.FirstOrDefault(r => r.ChannelContactId == task.ContactId);
+        tell?.Invoke(
+            room?.RoomId ?? task.ConversationId,
+            room?.Title ?? _loc.Get("CareCustomerFallback"),
+            CustomerCareText.Kind(task.Kind, _loc));
     }
 
     private IOmnichannelActions OmnichannelActions() => this.CustomerInfo;
