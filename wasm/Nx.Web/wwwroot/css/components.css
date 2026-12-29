@@ -523,6 +523,7 @@ textarea:focus { border-color: var(--accent); }
 .task-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .task-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--surface-1); }
 .card .task-row { padding: var(--space-2) 0; }
+#record-show-phone { margin-inline-start: var(--space-3); }
 .task-row__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .task-row__name { font-weight: 600; }
 

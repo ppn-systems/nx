@@ -1789,6 +1789,9 @@ function removeCustomers(pg) {
         DELETE FROM omni_conversation WHERE provider_thread_id LIKE 'crm-%';
         DELETE FROM omni_contact WHERE display_name LIKE 'Zyx %';
         DELETE FROM omni_channel_account WHERE external_account_uid = 'crm-smoke';
+        DELETE FROM device_session WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
+        DELETE FROM member_privacy_ack WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
+        DELETE FROM local_data_key_share WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
         DELETE FROM member WHERE email_normalized = 'reader@acme.test';
         DELETE FROM organization_role WHERE slug = 'crm-reader'`);
 }
