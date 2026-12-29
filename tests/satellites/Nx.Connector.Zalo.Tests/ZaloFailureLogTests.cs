@@ -96,6 +96,39 @@ public sealed class ZaloFailureLogTests
         client.Dispose();
     }
 
+    [Theory]
+    [InlineData("Unexpected confirm error_code -1025", "code -1025 ")]
+    [InlineData(Sentinel, "code 0 ")]
+    [InlineData(null, "code 0 ")]
+    public async Task RefusedScan_LogsZalosCodeAndNoText(string? message, string expected)
+    {
+        IZaloClient client = Substitute.For<IZaloClient>();
+        IZaloClientFactory clients = Substitute.For<IZaloClientFactory>();
+        _ = clients.Create(Arg.Any<IWebProxy?>()).Returns(client);
+        Guid qrSession = Guid.NewGuid();
+        _ = client.StartQrLoginAsync(Arg.Any<CancellationToken>())
+            .Returns(new ZaloQrSession(qrSession, "qr", "code", _time.GetUtcNow().AddSeconds(100)));
+        _ = client.PollQrStatusAsync(qrSession, Arg.Any<CancellationToken>())
+            .Returns(new ZaloLoginState(qrSession, ZaloLoginStatus.Failed, Sentinel, null, message));
+        using SessionMaterialProtector protector = new(TestData.NewKey());
+        ZaloLoginCommandHandler handler = new(
+            Substitute.For<IChannelAccountStore>(),
+            clients,
+            _api,
+            protector,
+            Substitute.For<IZaloRuntimeController>(),
+            new ZaloAccountAuditor(null, _time, _logger),
+            new ZaloCommandResultWriter(_commands, _logger),
+            _time,
+            _logger);
+
+        await handler.StartAsync(this.Command(ConnectorCommandKind.BeginLogin, "{}"), default).ConfigureAwait(true);
+
+        _ = Assert.Single(_logger.Lines, l => l.Contains(expected, StringComparison.Ordinal));
+        Assert.DoesNotContain(_logger.Lines, l => l.Contains(Sentinel, StringComparison.Ordinal));
+        client.Dispose();
+    }
+
     [Fact]
     public async Task FailedAvatarCheck_NamesTheType()
     {
