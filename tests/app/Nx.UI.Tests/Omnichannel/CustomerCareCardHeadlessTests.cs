@@ -440,6 +440,20 @@ public sealed class CustomerCareCardHeadlessTests
     }, deal: Deal(), task: OpenTask(s_now.AddHours(1)));
 
     [Fact]
+    public Task AnotherLanguage_ReachesTheOpenTaskForm() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddTaskButton");
+        string before = vm.CustomerCare.TaskForm.Times[0].Label;
+
+        this._loc.Locale = AppLocale.English;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(this._loc.Get("CareTimeAfternoon"), vm.CustomerCare.TaskForm.Times[0].Label);
+        Assert.NotEqual(before, vm.CustomerCare.TaskForm.Times[0].Label);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
     public Task ARightTakenAway_TurnsTheOpenCardReadOnly() => this.RunAsync(async (vm, view) =>
     {
         Assert.True(view.Button("CareWonButton").IsEffectivelyVisible);
