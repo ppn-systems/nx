@@ -540,6 +540,7 @@ public sealed class SectionSwitchTests
         SectionScene scene = await StartAsync(arrange: s =>
         {
             _ = s.Session.CustomerCareClient.Returns(care);
+            _ = s.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
             Hold(s, Customer(2), static r => r with { LastSeq = 3, LastReadSeq = 2, UnreadCount = 1, IsMarkedUnread = true, ChannelContactId = Guid.CreateVersion7() });
         }).ConfigureAwait(true);
         AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false);
@@ -559,6 +560,7 @@ public sealed class SectionSwitchTests
 
             Assert.Equal(WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
             _ = await scene.Session.Received().MarkReadAsync(Customer(2), 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.Received().SetOmnichannelManualUnreadAsync(Customer(2), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
