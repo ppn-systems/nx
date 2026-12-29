@@ -32,6 +32,8 @@ internal sealed record HostServices
     /// <summary>Gets the service of the list of customers in care.</summary>
     public ICustomerListService? CustomerList { get; init; }
 
+    public IInboxFilterService? InboxFilters { get; init; }
+
     /// <summary>Gets the omnichannel routing service.</summary>
     public IRoutingService? OmnichannelRouting { get; init; }
 
