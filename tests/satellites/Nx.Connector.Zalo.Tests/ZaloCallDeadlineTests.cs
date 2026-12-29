@@ -91,9 +91,9 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     }
 
     [Theory]
-    [InlineData("start", ConnectorCommandState.Failed, "login_failed")]
-    [InlineData("poll", ConnectorCommandState.Failed, "login_failed")]
-    [InlineData("confirm", ConnectorCommandState.Failed, "login_failed")]
+    [InlineData("start", ConnectorCommandState.Failed, "provider_unreachable")]
+    [InlineData("poll", ConnectorCommandState.Failed, "provider_unreachable")]
+    [InlineData("confirm", ConnectorCommandState.Failed, "provider_unreachable")]
     public async Task QrLogin_WithoutAnAnswer_Ends_AndTheNextCommandRuns(string hangs, ConnectorCommandState expected, string code)
     {
         ZaloQrSession qr = new(Guid.NewGuid(), "qr", "code", _time.GetUtcNow().AddSeconds(100));
@@ -141,7 +141,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
 
         (ConnectorCommandState state, string json) = this.Writes(login.Id)[^1];
         Assert.Equal(ConnectorCommandState.Failed, state);
-        Assert.Contains("login_failed", json, StringComparison.Ordinal);
+        Assert.Contains("provider_unreachable", json, StringComparison.Ordinal);
     }
 
     [Fact]

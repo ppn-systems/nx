@@ -39,7 +39,7 @@ public sealed partial class QrLoginUpdatedEvent : PacketBase<QrLoginUpdatedEvent
     [SerializeOrder(4)]
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>Whether the login failed because the egress proxy could not be used.</summary>
+    /// <summary>Why the login failed; <see cref="QrLoginFailure.None"/> while it runs or when nothing more is known.</summary>
     [SerializeOrder(5)]
-    public bool ProxyUnavailable { get; set; }
+    public QrLoginFailure Failure { get; set; }
 }

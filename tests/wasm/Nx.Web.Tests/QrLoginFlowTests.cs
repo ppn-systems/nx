@@ -114,6 +114,10 @@ public sealed class QrLoginFlowTests
                     this.Emit!(this.Event(QrLoginStatus.Pending, Png, this.ExpiresIn(120)));
                     this.Flow.OnConnectionReplaced();
                     break;
+                case QrLoginPhase.StartingLater:
+                    await this.StartAsync().ConfigureAwait(false);
+                    this.Emit!(this.Event(QrLoginStatus.Failed) with { Failure = QrLoginFailure.StartingLater });
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(phase));
             }
