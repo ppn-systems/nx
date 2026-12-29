@@ -13,9 +13,7 @@ internal static class RoutingSql
 {
     internal const string GetSettings = """
         SELECT channel_account_id, mode, online_policy, visibility, shuffle_each_cycle, auto_assign_first_replier,
-               max_unreplied_per_agent, keep_returning_customer_agent, escalate_unread_after_minutes,
-               escalation_max_extra_agents, use_working_hours, utc_offset_minutes, working_days::text,
-               off_hours_policy, version
+               max_unreplied_per_agent, keep_returning_customer_agent, version
         FROM omni_routing_settings
         WHERE organization_id = $1 AND channel_account_id = $2;
         """;
@@ -30,9 +28,8 @@ internal static class RoutingSql
         INSERT INTO omni_routing_settings (
             organization_id, channel_account_id, mode, online_policy, visibility, shuffle_each_cycle,
             auto_assign_first_replier, max_unreplied_per_agent, keep_returning_customer_agent,
-            escalate_unread_after_minutes, escalation_max_extra_agents, use_working_hours, utc_offset_minutes,
-            working_days, off_hours_policy, version, updated_at, updated_by)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15, 1, $16, $17)
+            version, updated_at, updated_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11)
         ON CONFLICT (organization_id, channel_account_id) DO UPDATE
             SET mode = EXCLUDED.mode,
                 online_policy = EXCLUDED.online_policy,
@@ -41,12 +38,6 @@ internal static class RoutingSql
                 auto_assign_first_replier = EXCLUDED.auto_assign_first_replier,
                 max_unreplied_per_agent = EXCLUDED.max_unreplied_per_agent,
                 keep_returning_customer_agent = EXCLUDED.keep_returning_customer_agent,
-                escalate_unread_after_minutes = EXCLUDED.escalate_unread_after_minutes,
-                escalation_max_extra_agents = EXCLUDED.escalation_max_extra_agents,
-                use_working_hours = EXCLUDED.use_working_hours,
-                utc_offset_minutes = EXCLUDED.utc_offset_minutes,
-                working_days = EXCLUDED.working_days,
-                off_hours_policy = EXCLUDED.off_hours_policy,
                 version = omni_routing_settings.version + 1,
                 updated_at = EXCLUDED.updated_at,
                 updated_by = EXCLUDED.updated_by
@@ -178,19 +169,8 @@ internal static class RoutingSql
         UPDATE omni_conversation
         SET assignee_member_ids = ARRAY[$3]::uuid[],
             previous_assignee_member_ids = ARRAY[$3]::uuid[],
-            escalation_count = 0,
             updated_at = $4
         WHERE organization_id = $1 AND id = $2 AND state = {ConversationStateOpen} AND kind = {ChannelConversationKindDirect} AND cardinality(assignee_member_ids) = 0;
-        """;
-
-    internal const string AddEscalationAssignee = $"""
-        UPDATE omni_conversation
-        SET assignee_member_ids = assignee_member_ids || ARRAY[$3]::uuid[],
-            escalation_count = escalation_count + 1,
-            last_escalated_at = $4,
-            updated_at = $4
-        WHERE organization_id = $1 AND id = $2 AND state = {ConversationStateOpen} AND cardinality(assignee_member_ids) > 0
-          AND NOT (assignee_member_ids @> ARRAY[$3]::uuid[]);
         """;
 
     internal const string TouchAgentAssigned = """
@@ -219,31 +199,4 @@ internal static class RoutingSql
         ORDER BY channel_account_id;
         """;
 
-    internal const string ListEscalationCandidates = $"""
-        SELECT c.id, c.channel_account_id, c.escalation_count::int, c.assignee_member_ids
-        FROM omni_conversation AS c
-        JOIN omni_routing_settings AS s
-          ON s.organization_id = c.organization_id AND s.channel_account_id = c.channel_account_id
-        WHERE c.organization_id = $1
-          AND s.escalate_unread_after_minutes > 0
-          AND c.state = {ConversationStateOpen}
-          AND c.kind = {ChannelConversationKindDirect}
-          AND cardinality(c.assignee_member_ids) > 0
-          AND c.waiting_since IS NOT NULL
-          AND c.escalation_count < s.escalation_max_extra_agents
-          AND GREATEST(c.waiting_since, COALESCE(c.last_escalated_at, c.waiting_since))
-              <= $2 - make_interval(mins => s.escalate_unread_after_minutes)
-          AND NOT EXISTS (
-              SELECT 1
-              FROM omni_conversation_read AS r
-              WHERE r.organization_id = c.organization_id
-                AND r.conversation_id = c.id
-                AND r.member_id = ANY(c.assignee_member_ids)
-                AND r.last_read_seq >= COALESCE((
-                    SELECT MAX(m.seq)
-                    FROM omni_message AS m
-                    WHERE m.organization_id = c.organization_id AND m.conversation_id = c.id AND m.direction = {MessageDirectionInbound}), 0))
-        ORDER BY c.waiting_since, c.id
-        LIMIT $3;
-        """;
 }

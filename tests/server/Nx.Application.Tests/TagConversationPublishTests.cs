@@ -270,7 +270,6 @@ public sealed class TagConversationPublishTests
         Assert.Equal(e.AssigneeMemberIds, a.AssigneeMemberIds);
         Assert.Equal(e.WaitingSince, a.WaitingSince);
         Assert.Equal(e.PreviousAssigneeMemberIds, a.PreviousAssigneeMemberIds);
-        Assert.Equal(e.EscalationCount, a.EscalationCount);
         Assert.Equal(e.CreatedAt, a.CreatedAt);
         Assert.Equal(e.UpdatedAt, a.UpdatedAt);
     }

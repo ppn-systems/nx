@@ -10,7 +10,7 @@ using Nx.Domain.Omnichannel.Routing;
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
 /// <summary>
-/// Persistence port for the transactional auto-assignment concern: first assignment and escalation under the account advisory lock.
+/// Persistence port for the transactional auto-assignment concern: first assignment under the account advisory lock.
 /// Every method is scoped by <see cref="OrganizationId"/>.
 /// </summary>
 public interface IAutoAssignStore
@@ -21,16 +21,6 @@ public interface IAutoAssignStore
     /// already assigned or non-open conversation yields no assignee.
     /// </summary>
     Task<AutoAssignResult> TryAutoAssignAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        AutoAssignRequest request,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Adds one extra assignee to an assigned open conversation (escalation), keeping the original assignees and
-    /// incrementing <c>escalation_count</c>. Candidates already assigned are skipped.
-    /// </summary>
-    Task<AutoAssignResult> TryEscalateAsync(
         OrganizationId organizationId,
         Guid conversationId,
         AutoAssignRequest request,

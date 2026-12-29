@@ -9,33 +9,11 @@ namespace Nx.Domain.Omnichannel.Routing;
 
 /// <summary>
 /// Pure eligibility rules of automatic routing: pool ordering, availability and sticky classification, the unreplied cap,
-/// the presence filter, the off-hours policy and the "every queued conversation fails identically" shortcut.
-/// Performs no I/O; time and presence are supplied by the caller.
+/// the presence filter and the "every queued conversation fails identically" shortcut.
+/// Performs no I/O; presence is supplied by the caller.
 /// </summary>
 public static class RoutingEligibility
 {
-    /// <summary>Resolves whether routing may run now and whether only online agents count.</summary>
-    /// <param name="settings">Account routing settings.</param>
-    /// <param name="now">Current instant.</param>
-    /// <param name="onlineOnly">Receives <see langword="true"/> when only online agents are eligible.</param>
-    /// <returns><see langword="false"/> when the conversation must stay queued (off-hours with the queue policy).</returns>
-    public static bool TryResolveOnlineOnly(RoutingSettings settings, DateTimeOffset now, out bool onlineOnly)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        onlineOnly = settings.OnlinePolicy == OnlinePolicy.OnlineOnly;
-        if (settings.UseWorkingHours && !WorkingHoursCalculator.IsWithin(now, settings.UtcOffsetMinutes, settings.WorkingDays))
-        {
-            if (settings.OffHoursPolicy == OffHoursPolicy.Queue)
-            {
-                return false;
-            }
-
-            onlineOnly |= settings.OffHoursPolicy == OffHoursPolicy.OnlineOnly;
-        }
-
-        return true;
-    }
-
     /// <summary>Returns a copy of the pool ordered by <see cref="RoutingAgent.SortOrder"/> then member id.</summary>
     /// <param name="pool">Routing pool (not modified).</param>
     /// <returns>The ordered copy.</returns>
@@ -119,14 +97,13 @@ public static class RoutingEligibility
     /// <summary>Applies the presence policy to the agents under the cap.</summary>
     /// <param name="underCap">Agents under the unreplied cap.</param>
     /// <param name="isOnline">Presence probe.</param>
-    /// <param name="onlineOnly">Whether only online agents are eligible.</param>
     /// <param name="policy">Account presence policy.</param>
     /// <returns>The eligible agents.</returns>
-    public static List<Guid> ApplyPresence(List<Guid> underCap, Func<Guid, bool> isOnline, bool onlineOnly, OnlinePolicy policy)
+    public static List<Guid> ApplyPresence(List<Guid> underCap, Func<Guid, bool> isOnline, OnlinePolicy policy)
     {
         ArgumentNullException.ThrowIfNull(underCap);
         ArgumentNullException.ThrowIfNull(isOnline);
-        if (onlineOnly || policy == OnlinePolicy.PreferOnline)
+        if (policy is OnlinePolicy.OnlineOnly or OnlinePolicy.PreferOnline)
         {
             List<Guid> online = [];
             for (int i = 0; i < underCap.Count; i++)
@@ -137,7 +114,7 @@ public static class RoutingEligibility
                 }
             }
 
-            if (onlineOnly || online.Count > 0)
+            if (policy == OnlinePolicy.OnlineOnly || online.Count > 0)
             {
                 return online;
             }
@@ -166,11 +143,10 @@ public static class RoutingEligibility
     }
 
     /// <summary>
-    /// Returns <see langword="true"/> only when every queued conversation of the account fails identically right now: off-hours with the
-    /// queue policy, or (no sticky agent is possible and (nobody is available, or only online agents count and none is online)).
+    /// Returns <see langword="true"/> only when every queued conversation of the account fails identically right now: no sticky
+    /// agent is possible and (nobody is available, or only online agents count and none is online).
     /// </summary>
     /// <param name="settings">Account routing settings.</param>
-    /// <param name="now">Current instant.</param>
     /// <param name="eligibleLoaded">Whether the invariant eligibility data is loaded.</param>
     /// <param name="available">Available agents.</param>
     /// <param name="stickyEligibleCount">Number of sticky-eligible agents.</param>
@@ -178,7 +154,6 @@ public static class RoutingEligibility
     /// <returns><see langword="true"/> when routing cannot succeed for any queued conversation.</returns>
     public static bool IsStalled(
         RoutingSettings settings,
-        DateTimeOffset now,
         bool eligibleLoaded,
         IReadOnlyList<Guid> available,
         int stickyEligibleCount,
@@ -187,17 +162,12 @@ public static class RoutingEligibility
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(available);
         ArgumentNullException.ThrowIfNull(isOnline);
-        if (!TryResolveOnlineOnly(settings, now, out bool onlineOnly))
-        {
-            return true;
-        }
-
         if (!eligibleLoaded)
         {
             return false;
         }
 
         bool stickyPossible = settings.KeepReturningCustomerAgent && stickyEligibleCount > 0;
-        return !stickyPossible && (available.Count == 0 || (onlineOnly && !AnyOnline(available, isOnline)));
+        return !stickyPossible && (available.Count == 0 || (settings.OnlinePolicy == OnlinePolicy.OnlineOnly && !AnyOnline(available, isOnline)));
     }
 }

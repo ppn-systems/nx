@@ -81,9 +81,9 @@ public sealed class PostgresConversationStore : IConversationStore
 
                 ConversationRecord conversation = await OmnichannelDataReaderMapper.ReadConversationAsync(reader, ct).ConfigureAwait(false);
                 RoutingSettings fallback = RoutingSettings.CreateDefault(conversation.ChannelAccountId);
-                return await reader.IsDBNullAsync(18, ct).ConfigureAwait(false)
+                return await reader.IsDBNullAsync(17, ct).ConfigureAwait(false)
                     ? new RoutedConversation(conversation, fallback.Visibility, fallback.Mode, fallback.AutoAssignFirstReplier)
-                    : new RoutedConversation(conversation, (VisibilityMode)(byte)reader.GetInt16(18), (RoutingMode)(byte)reader.GetInt16(19), reader.GetBoolean(20));
+                    : new RoutedConversation(conversation, (VisibilityMode)(byte)reader.GetInt16(17), (RoutingMode)(byte)reader.GetInt16(18), reader.GetBoolean(19));
             }
         }
     }

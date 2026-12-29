@@ -17,49 +17,6 @@ public sealed class RoutingDomainTests
     private static readonly Guid s_c = Guid.Parse("01930000-0000-7000-8000-0000000000a3");
 
     [Fact]
-    public void WorkingHours_EmptySchedule_IsAlwaysWithin()
-        => Assert.True(WorkingHoursCalculator.IsWithin(DateTimeOffset.UtcNow, 420, []));
-
-    [Fact]
-    public void WorkingHours_SameDayRange_IncludesStartExcludesEnd()
-    {
-        WorkingDay[] monday = [new WorkingDay(1, 9 * 60, 17 * 60)];
-
-        // Monday 2026-12-14 09:00 local (UTC+7) is 02:00 UTC.
-        Assert.True(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 14, 2, 0, 0, TimeSpan.Zero), 420, monday));
-        Assert.True(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 14, 9, 59, 0, TimeSpan.Zero), 420, monday));
-        Assert.False(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.Zero), 420, monday));
-        Assert.False(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 14, 1, 59, 0, TimeSpan.Zero), 420, monday));
-    }
-
-    [Fact]
-    public void WorkingHours_Utc7DayBoundary_UsesTheLocalDay()
-    {
-        WorkingDay[] monday = [new WorkingDay(1, 0, 8 * 60)];
-
-        // Sunday 2026-12-13 20:00 UTC is already Monday 03:00 in UTC+7.
-        Assert.True(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 13, 20, 0, 0, TimeSpan.Zero), 420, monday));
-        // The same instant evaluated at UTC is still Sunday.
-        Assert.False(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 13, 20, 0, 0, TimeSpan.Zero), 0, monday));
-    }
-
-    [Fact]
-    public void WorkingHours_OvernightShift_ContinuesOnTheNextWeekday()
-    {
-        // Friday 22:00 to Saturday 06:00.
-        WorkingDay[] night = [new WorkingDay(5, 22 * 60, 6 * 60)];
-
-        // Friday 2026-12-18 23:00 UTC is Saturday 06:00 in UTC+7: the shift already ended.
-        Assert.False(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 18, 23, 0, 0, TimeSpan.Zero), 420, night));
-        // Friday 15:30 UTC is Friday 22:30 local: inside.
-        Assert.True(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 18, 15, 30, 0, TimeSpan.Zero), 420, night));
-        // Friday 20:00 UTC is Saturday 03:00 local: inside the tail of the shift.
-        Assert.True(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 18, 20, 0, 0, TimeSpan.Zero), 420, night));
-        // Saturday 22:00 UTC is Sunday 05:00 local: the Saturday tail does not apply to a Friday shift.
-        Assert.False(WorkingHoursCalculator.IsWithin(new DateTimeOffset(2026, 12, 19, 22, 0, 0, TimeSpan.Zero), 420, night));
-    }
-
-    [Fact]
     public void WeightedCycle_Refill_OrdersBySortOrderAndKeepsWeights()
     {
         IReadOnlyList<CycleSlot> cycle = WeightedCycle.Refill(

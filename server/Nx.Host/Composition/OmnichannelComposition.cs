@@ -197,7 +197,6 @@ internal static class OmnichannelComposition
         IConversationRealtimeNotifier realtime,
         IRoutingRealtimeNotifier routingRealtime,
         IAgentPresence presence,
-        TimeProvider time,
         ILoggerFactory loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(stores);
@@ -216,7 +215,6 @@ internal static class OmnichannelComposition
             members,
             presence,
             events,
-            time,
             logger);
         RoutingSettingsService settings = new(stores.Accounts, routing.Settings, members, guard, events);
         AgentAvailabilityService availability = new(
