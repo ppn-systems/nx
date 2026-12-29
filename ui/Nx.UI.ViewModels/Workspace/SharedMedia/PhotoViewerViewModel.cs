@@ -18,10 +18,12 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 /// Presentation ViewModel for the dark Zalo-style Photo Viewer with zoom, rotation,
 /// date-grouped right filmstrip, quick-like, forward/share, copy, and download.
 /// </summary>
-[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "A SemaphoreSlim whose wait handle is never taken holds nothing to release.")]
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "A SemaphoreSlim and a CancellationTokenSource whose wait handles are never taken hold nothing to release.")]
 public sealed partial class PhotoViewerViewModel : ObservableObject
 {
     private readonly SemaphoreSlim _reads = new(4);
+    // Cancelled when the pictures of the viewer go: a read still waiting for its turn is then not made.
+    private CancellationTokenSource _listed = new();
     private readonly LocalizationService _loc;
     private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _downloadBytesAsync;
     private readonly Func<PhotoFilmstripItemViewModel, Task<byte[]?>> _readHeldBytesAsync;
@@ -144,6 +146,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         }
 
         this.Notice.Clear();
+        this.CancelWaitingReads();
         _photos.Clear();
         _photos.AddRange(photos);
         foreach (PhotoFilmstripItemViewModel photo in photos)
@@ -223,10 +226,17 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     {
         if (!value)
         {
+            this.CancelWaitingReads();
             _photos.Clear();
             this.DateGroups.ReplaceAll([]);
             this.SelectedPhoto = null;
         }
+    }
+
+    private void CancelWaitingReads()
+    {
+        _listed.Cancel();
+        _listed = new CancellationTokenSource();
     }
 
     // Takes pictures out of the viewer: the neighbour of the one shown takes its place; with none left it closes.
@@ -384,9 +394,12 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     // The tiles and the neighbours ask together: the device is read a few at a time.
     private async Task<byte[]?> ReadHeldAsync(PhotoFilmstripItemViewModel photo, CancellationToken ct)
     {
-        await _reads.WaitAsync(ct).ConfigureAwait(true);
+        using CancellationTokenSource wanted = CancellationTokenSource.CreateLinkedTokenSource(ct, _listed.Token);
+        await _reads.WaitAsync(wanted.Token).ConfigureAwait(true);
         try
         {
+            // A turn can be handed to a waiter at the moment it is cancelled.
+            wanted.Token.ThrowIfCancellationRequested();
             return await _readHeldBytesAsync(photo).ConfigureAwait(true);
         }
         finally
@@ -397,10 +410,17 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
 
     private static async Task LoadAsync(PhotoFilmstripItemViewModel photo, Func<PhotoFilmstripItemViewModel, Task<byte[]?>> load)
     {
-        byte[]? bytes = await load(photo).ConfigureAwait(true);
-        if (bytes is { Length: > 0 })
+        try
         {
-            photo.ImageBytes = bytes;
+            byte[]? bytes = await load(photo).ConfigureAwait(true);
+            if (bytes is { Length: > 0 })
+            {
+                photo.ImageBytes = bytes;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The viewer closed, or was opened again, before the read had its turn.
         }
     }
 

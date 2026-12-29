@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
@@ -333,6 +334,54 @@ public sealed class RefusedElsewhereTests
         Assert.Equal(name, vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).Title);
         Assert.Equal(name, vm.Room.ActiveRoomTitle);
         Assert.Equal(handle, vm.CustomerInfo.DetailsCustomerHandle);
+    }
+
+    [Fact]
+    public async Task CustomerHeader_FollowsAChangedName_WhileItIsSaved_AndWhenTheSaveIsRefused()
+    {
+        IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"));
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = session.UpdateOmnichannelCustomerInfoAsync(default, default!, default!).ReturnsForAnyArgs(answer.Task);
+        WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+        vm.CustomerInfo.EditCustomerNameInput = "Trần Văn Bình";
+        vm.CustomerInfo.EditCustomerHandleInput = "0900000002";
+
+        Task sent = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
+        AssertHeader(vm, "Trần Văn Bình");
+
+        Settle(answer, timesOut: false);
+        await sent.ConfigureAwait(true);
+        AssertHeader(vm, "Lan");
+    }
+
+    // The same customer renamed while nothing is edited, and another customer put in their place while the editor is
+    // open: each is said by a different part of the workspace.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CustomerHeader_FollowsAPushedName(bool anotherCustomerWhileEditing)
+    {
+        Guid contact = Guid.CreateVersion7();
+        IWorkspaceSession session = Session(Customer(s_room, contact, "Lan"));
+        WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
+        if (anotherCustomerWhileEditing)
+        {
+            vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
+        }
+
+        session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(
+            Customer(s_room, anotherCustomerWhileEditing ? Guid.CreateVersion7() : contact, "Trần Văn Bình"));
+
+        AssertHeader(vm, "Trần Văn Bình");
+    }
+
+    private static void AssertHeader(WorkspaceViewModel vm, string name)
+    {
+        Assert.Equal(name, vm.Room.ActiveRoomTitle);
+        Assert.Equal(VietnameseTextFolder.ExtractInitials(name), vm.Room.ActiveRoomInitials);
     }
 
     [Theory]

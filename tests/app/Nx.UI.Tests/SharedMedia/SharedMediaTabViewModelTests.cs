@@ -21,9 +21,25 @@ public sealed class SharedMediaTabViewModelTests
 
     private static SharedMediaEntryViewModel Entry(string name, DateTimeOffset at, Guid sender, string senderName, bool mine = false, string label = "1 KB", SharedMediaKind kind = SharedMediaKind.Other, int senderColorIndex = 0)
         => new(
-            Guid.NewGuid(), Guid.NewGuid(), name, label, senderName, string.Empty, false, null,
-            static _ => { }, static (_, _) => System.Threading.Tasks.Task.FromResult(true),
-            senderId: sender, isMine: mine, createdAtUtc: at, kind: kind, senderColorIndex: senderColorIndex);
+            new SharedMediaEntryContent
+            {
+                MessageId = Guid.NewGuid(),
+                ObjectId = Guid.NewGuid(),
+                FileName = name,
+                SizeLabel = label,
+                SenderName = senderName,
+                TimestampText = string.Empty,
+                SenderId = sender,
+                IsMine = mine,
+                CreatedAtUtc = at,
+                Kind = kind,
+                SenderColorIndex = senderColorIndex,
+            },
+            new SharedMediaRowActions
+            {
+                JumpToMessage = static _ => { },
+                Download = static (_, _) => System.Threading.Tasks.Task.FromResult(true),
+            });
 
     private static SharedMediaTabViewModel Tab(bool search = true, LocalizationService? loc = null, bool typeFilter = true, FakeTimeProvider? time = null)
         => new(loc ?? new LocalizationService(), time ?? new FakeTimeProvider(s_now), search, typeFilter);
