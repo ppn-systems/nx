@@ -161,22 +161,10 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial bool ShowNeed { get; private set; }
 
-    /// <summary>The amount of the open deal in full.</summary>
-    [ObservableProperty]
-    public partial string AmountText { get; private set; } = string.Empty;
-
-    /// <summary>What a screen reader says for the amount row: label, amount and currency.</summary>
-    [ObservableProperty]
-    public partial string AmountName { get; private set; } = string.Empty;
-
-    /// <summary>True when the amount row is shown.</summary>
-    [ObservableProperty]
-    public partial bool ShowAmount { get; private set; }
-
     /// <summary>What the typed digits may mean, one tap each.</summary>
     public ObservableRangeList<CustomerAmountRow> AmountSuggestions { get; } = [];
 
-    /// <summary>How often and for how much the customer bought; empty when not known or never.</summary>
+    /// <summary>How often the customer bought; empty when not known or never.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasBought))]
     public partial string BoughtText { get; private set; } = string.Empty;
@@ -528,11 +516,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         this.NeedText = deal?.Need ?? string.Empty;
         this.ShowNeed = this.NeedText.Length > 0 && !this.IsEditingNeed;
-        this.AmountText = deal?.Amount is { } value ? CustomerCareText.Money(value) : string.Empty;
-        this.AmountName = deal?.Amount is { } spoken ? _loc.Get("CareExpectedLabel") + ", " + this.Spoken(spoken) : string.Empty;
-        this.ShowAmount = this.AmountText.Length > 0 && !this.IsEditingNeed;
-        this.OffersNeed = deal is not null && this.NeedText.Length == 0 && this.AmountText.Length == 0
-            && this.CanEdit && !this.IsEditingNeed;
+        this.OffersNeed = deal is not null && this.NeedText.Length == 0 && this.CanEdit && !this.IsEditingNeed;
         this.OffersOutcome = deal is not null && this.CanEdit && !this.IsWinning && !this.IsLosing;
 
         CustomerTask? task = this.OpenTask;
@@ -590,11 +574,11 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     private void ShowBought()
     {
-        List<CustomerDeal> won = [.. _deals.Where(static d => d.Outcome == DealOutcome.Won)];
+        int won = _deals.Count(static d => d.Outcome == DealOutcome.Won);
         bool cut = _isHistoryCut || _deals.Count(static d => d.Outcome != DealOutcome.Open) >= ClosedDealsPage;
-        this.BoughtText = !this.IsLoaded || won.Count == 0 || cut
+        this.BoughtText = !this.IsLoaded || won == 0 || cut
             ? string.Empty
-            : _loc.Format("CareBoughtFormat", won.Count, CustomerCareText.ShortMoney(won.Sum(static d => d.Amount ?? 0), _loc));
+            : _loc.Format("CareBoughtFormat", won);
     }
 
     // Only for what the agent typed: a stored amount the field was filled with suggests nothing.

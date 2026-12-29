@@ -72,17 +72,6 @@ public sealed class CustomerCarePictureTests
                     ViewPictures.Save(window, $"{device}-typing");
                     care.CancelEditorCommand.Execute(null);
 
-                    string need = care.NeedText;
-                    care.EditNeedCommand.Execute(null);
-                    care.NeedInput = string.Empty;
-                    await care.SaveNeedCommand.ExecuteAsync(null).ConfigureAwait(true);
-                    Dispatcher.UIThread.RunJobs();
-                    Assert.False(care.ShowNeed);
-                    Assert.True(care.ShowAmount);
-                    ViewPictures.Save(window, $"{device}-amount-only");
-                    care.EditNeedCommand.Execute(null);
-                    care.NeedInput = need;
-                    await care.SaveNeedCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                     vm.Room.DetailsDrawer.ToggleCareCommand.Execute(null);
                     Dispatcher.UIThread.RunJobs();

@@ -38,20 +38,6 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style Selector="TextBlock.amount-label">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <!-- Nothing is paid yet: the primary text colour, no green and no red. It never breaks. -->
-        <Style Selector="TextBlock.amount">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
         <Style Selector="TextBlock.overdue">
             <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
         </Style>
@@ -159,53 +145,26 @@
             </StackPanel>
 
             <!-- Need and amount -->
-            <!-- The two parts belong together: no room between them. -->
-            <StackPanel x:Name="CareDealRows">
-                <TextBlock x:Name="CareNeedText" Text="{Binding CustomerCare.NeedText}" FontSize="12.5" TextWrapping="Wrap"
-                           Foreground="{DynamicResource Nx.TextPrimary}">
-                    <TextBlock.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="CustomerCare.ShowNeed" />
-                            <Binding Path="!CustomerCare.CanEdit" />
-                        </MultiBinding>
-                    </TextBlock.IsVisible>
-                </TextBlock>
-                <Button x:Name="CareEditNeedButton" Classes="care quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                        Command="{Binding CustomerCare.EditNeedCommand}" AutomationProperties.Name="{Binding CustomerCare.NeedText}">
-                    <Button.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="CustomerCare.ShowNeed" />
-                            <Binding Path="CustomerCare.CanEdit" />
-                        </MultiBinding>
-                    </Button.IsVisible>
-                    <TextBlock Text="{Binding CustomerCare.NeedText}" AutomationProperties.AccessibilityView="Raw" TextWrapping="Wrap"
-                               Foreground="{DynamicResource Nx.TextPrimary}" />
-                </Button>
-                <Grid x:Name="CareAmountRow" ColumnDefinitions="*,8,Auto">
-                    <Grid.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="CustomerCare.ShowAmount" />
-                            <Binding Path="!CustomerCare.CanEdit" />
-                        </MultiBinding>
-                    </Grid.IsVisible>
-                    <TextBlock Classes="amount-label" Text="{Binding L.CareExpectedLabel}" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock x:Name="CareAmountText" Grid.Column="2" Classes="amount" Text="{Binding CustomerCare.AmountText}"
-                               AutomationProperties.Name="{Binding CustomerCare.AmountName}" />
-                </Grid>
-                <Button x:Name="CareEditAmountButton" Classes="care quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                        Command="{Binding CustomerCare.EditNeedCommand}" AutomationProperties.Name="{Binding CustomerCare.AmountName}">
-                    <Button.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="CustomerCare.ShowAmount" />
-                            <Binding Path="CustomerCare.CanEdit" />
-                        </MultiBinding>
-                    </Button.IsVisible>
-                    <Grid ColumnDefinitions="*,8,Auto">
-                        <TextBlock Classes="amount-label" Text="{Binding L.CareExpectedLabel}" AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock Grid.Column="2" Classes="amount" Text="{Binding CustomerCare.AmountText}" AutomationProperties.AccessibilityView="Raw" />
-                    </Grid>
-                </Button>
-            </StackPanel>
+            <TextBlock x:Name="CareNeedText" Text="{Binding CustomerCare.NeedText}" FontSize="12.5" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Nx.TextPrimary}">
+                <TextBlock.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="CustomerCare.ShowNeed" />
+                        <Binding Path="!CustomerCare.CanEdit" />
+                    </MultiBinding>
+                </TextBlock.IsVisible>
+            </TextBlock>
+            <Button x:Name="CareEditNeedButton" Classes="care quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Command="{Binding CustomerCare.EditNeedCommand}" AutomationProperties.Name="{Binding CustomerCare.NeedText}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="CustomerCare.ShowNeed" />
+                        <Binding Path="CustomerCare.CanEdit" />
+                    </MultiBinding>
+                </Button.IsVisible>
+                <TextBlock Text="{Binding CustomerCare.NeedText}" AutomationProperties.AccessibilityView="Raw" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Button>
             <Button x:Name="CareAddNeedButton" Classes="care quiet" IsVisible="{Binding CustomerCare.OffersNeed}"
                     Command="{Binding CustomerCare.EditNeedCommand}" AutomationProperties.Name="{Binding L.CareAddNeed}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -225,12 +184,13 @@
                             AutomationProperties.Name="{Binding L.CareNeedLabel}" PlaceholderText="{Binding L.CareNeedLabel}" />
                     </Panel>
                 </Border>
+                <TextBlock Text="{Binding L.CareExpectedLabel}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                 <Border Classes="field-frame" Background="{DynamicResource Nx.Surface}" BorderThickness="1"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,4">
                     <Grid ColumnDefinitions="*,6,Auto">
                         <TextBox x:Name="CareNeedAmountBox" Classes="care bare" Padding="0" VerticalContentAlignment="Center" Text="{Binding CustomerCare.AmountInput, Mode=TwoWay}" FontSize="12.5"
                             TextInputOptions.ContentType="Digits"
-                            AutomationProperties.Name="{Binding L.CareAmountLabel}" PlaceholderText="{Binding L.CareAmountLabel}" />
+                            AutomationProperties.Name="{Binding L.CareExpectedLabel}" PlaceholderText="{Binding L.CareExpectedLabel}" />
                         <TextBlock Grid.Column="2" Text="{x:Static omnichannel:CustomerCareText.MoneySign}" FontSize="12.5" VerticalAlignment="Center"
                                    AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource Nx.TextMuted}" />
                     </Grid>

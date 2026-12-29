@@ -23,10 +23,9 @@ public partial class CustomerCareCardView : UserControl
         AmountBoxBehavior.Attach(this.CareNeedAmountBox, this.RefuseAmount);
         AmountBoxBehavior.Attach(this.CareWonAmountBox, this.RefuseAmount);
 
-        // The editor opens with the caret in the field that was tapped, and a picked suggestion goes back to its field.
+        // The editor opens with the caret in the need, and a picked suggestion goes back to its field.
         this.CareEditNeedButton.Click += (_, _) => PutCaret(this.CareNeedBox);
         this.CareAddNeedButton.Click += (_, _) => PutCaret(this.CareNeedBox);
-        this.CareEditAmountButton.Click += (_, _) => PutCaret(this.CareNeedAmountBox);
         this.CareNeedSuggestions.AddHandler(Button.ClickEvent, (_, _) => PutCaret(this.CareNeedAmountBox));
         this.CareWonSuggestions.AddHandler(Button.ClickEvent, (_, _) => PutCaret(this.CareWonAmountBox));
     }

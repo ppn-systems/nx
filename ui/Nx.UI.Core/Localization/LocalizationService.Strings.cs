@@ -2467,9 +2467,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized <c>CareNeedLabel</c>.</summary>
     public string CareNeedLabel => this.Get(nameof(this.CareNeedLabel));
 
-    /// <summary>Localized <c>CareAmountLabel</c>.</summary>
-    public string CareAmountLabel => this.Get(nameof(this.CareAmountLabel));
-
     /// <summary>Localized <c>CareOrderLabel</c>.</summary>
     public string CareOrderLabel => this.Get(nameof(this.CareOrderLabel));
 
