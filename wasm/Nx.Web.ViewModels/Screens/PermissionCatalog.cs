@@ -67,7 +67,7 @@ public static class PermissionCatalog
         new("omnichannel.report.read", "omnichannel", Sensitive: true),
         new("compliance.oversee.read", "compliance", Sensitive: true, ExplicitOnly: true),
         new("compliance.audit.read", "compliance", Sensitive: true),
-        new("compliance.export", "compliance", Sensitive: true, NeedsAdminRank: true),
+        new("compliance.export", "compliance", Sensitive: true),
         new("compliance.erase", "compliance", Sensitive: true, ExplicitOnly: true, NeedsAdminRank: true),
     ];
 
