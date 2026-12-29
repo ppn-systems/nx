@@ -175,6 +175,7 @@ Add-Type -Namespace Setup -Name Native -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string className, string title);
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+[DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out RECT rect);
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr deviceContext, uint flags);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -201,10 +202,13 @@ function Save-Step {
     param([IntPtr]$Window, [string]$Name)
     foreach ($mode in @(@('light', 1), @('dark', 0))) {
         Set-ItemProperty -Path $themeKey -Name AppsUseLightTheme -Value $mode[1] -Type DWord
-        $null = [Setup.Native]::PostMessageW($Window, 0x001A, 0, 0)
+        # WM_SETTINGCHANGE can only be sent: Windows refuses to post it.
+        $null = [Setup.Native]::SendMessageW($Window, 0x001A, 0, 0)
         Start-Sleep -Milliseconds 700
         Save-Picture $Window "$Name-$($mode[0])"
     }
+    $light = (Get-FileHash (Join-Path $pictures "$Name-light.png")).Hash
+    Assert-That ($light -ne (Get-FileHash (Join-Path $pictures "$Name-dark.png")).Hash) "$Name looks different in light and dark"
 }
 
 function Send-Key {
