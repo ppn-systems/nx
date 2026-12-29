@@ -231,6 +231,23 @@ public sealed partial class CustomerBookServiceTests
         Assert.Equal((10_000, 100), (read, _store.Lists.Count));
     }
 
+    [Fact]
+    public async Task MatchesThatGrowPastTheMost_AreReadOnlyUpToIt()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        _store.Count = new CustomerBookCount(10_000, false);
+        _store.Page = Page(50, more: true);
+        CustomerExportResult page = await _service.ExportAsync(Exporter(), Guid.Empty, Request()).ConfigureAwait(true);
+        _store.Page = Page(100, more: true);
+        while (page.HasMore)
+        {
+            page = await _service.ExportAsync(Exporter(), page.ExportId, Request()).ConfigureAwait(true);
+        }
+
+        // 50 and 99 times 100 are read: the last ask is for what is left.
+        Assert.Equal(50, _store.Lists[^1].Limit);
+    }
+
     private static RequestContext Exporter() => Context(s_member, Permissions.ComplianceExport, Permissions.OmnichannelConversationAssign);
 
     private static CustomerImportLine Line(string name, string phone = "") => new(Guid.CreateVersion7(), name, phone, Input());

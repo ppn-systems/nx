@@ -181,6 +181,99 @@ public sealed partial class CustomerBookHostIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ALongImportAndExport_GoPastTheRateLimit_AndEachIsAuditedOnce()
+    {
+        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(5));
+        ushort port = FreeTcpPort();
+        HostOptions options = new()
+        {
+            EnvironmentName = "Development",
+            WebSocketHost = "127.0.0.1",
+            WebSocketPort = port,
+            WebSocketPath = "/ws/",
+            CertificatePath = Path.Combine(_tempDir, "host.cert"),
+            PostgresConnectionString = _postgres.GetConnectionString(),
+        };
+        await using HostRuntime unused = Startup.BuildHost(options, NullLogger.Instance);
+        Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+        try
+        {
+            SocketSession admin = await ConnectAsync(new($"ws://127.0.0.1:{port}/ws/"), host, stop.Token).ConfigureAwait(true);
+            await using (admin.ConfigureAwait(true))
+            {
+                _ = await this.SeedAsync().ConfigureAwait(true);
+                await SignInAsync(admin, "admin@care.vn").ConfigureAwait(true);
+
+                // 40 packets of 50: more than the 20 the limiter takes at once. A refused one is sent again as it was.
+                const int Packets = 40;
+                for (int packet = 0; packet < Packets; packet++)
+                {
+                    CustomerImportDraft[] lines =
+                        [.. Enumerable.Range(0, 50).Select(static _ => new CustomerImportDraft(Guid.CreateVersion7(), new NewCustomerDraft("Khách")))];
+                    CustomerImportResponse response = await AsFastAsTakenAsync(
+                        () => admin.CustomerBook.ImportAsync(lines, stop.Token), stop.Token).ConfigureAwait(true);
+                    Assert.Equal((OpStatus.Ok, 50), (response.Status, response.Lines.Count));
+                }
+
+                Guid export = Guid.Empty;
+                int pages = 0;
+                int read = 0;
+                bool more;
+                do
+                {
+                    CustomerExportPage page = await AsFastAsTakenAsync(
+                        () => admin.CustomerBook.ExportAsync(export, new CustomerBookFilter(), stop.Token), stop.Token).ConfigureAwait(true);
+                    Assert.Equal(OpStatus.Ok, page.Status);
+                    export = page.ExportId;
+                    more = page.HasMore;
+                    read += page.Customers.Count;
+                    pages++;
+                }
+                while (more);
+
+                // The four seeded customers and the 2,000 added.
+                Assert.Equal((2_004, 21), (read, pages));
+                Assert.Equal(Packets, await this.CountAuditAsync(AuditAction.CustomersImported).ConfigureAwait(true));
+                Assert.Equal(1, await this.CountAuditAsync(AuditAction.CustomerListExported).ConfigureAwait(true));
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(true);
+            try
+            {
+                await host.ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopping is how this test ends the host.
+            }
+        }
+    }
+
+    private static async Task<T> AsFastAsTakenAsync<T>(Func<Task<T>> send, CancellationToken ct)
+    {
+        for (int waits = 0; ; waits++)
+        {
+            try
+            {
+                return await send().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (RequestRejectionMapper.ToStatus(ex) == OpStatus.RateLimited && waits < 10)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500), ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task<long> CountAuditAsync(AuditAction action)
+    {
+        using NpgsqlCommand command = _dataSource!.CreateCommand("SELECT count(*) FROM audit_log WHERE action = @action");
+        _ = command.Parameters.AddWithValue("action", (int)action);
+        return (long)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
+    }
+
     private static async Task SignInAsync(SocketSession session, string email)
     {
         SignInWithPasswordOutcome signIn = await session.DeviceSessions

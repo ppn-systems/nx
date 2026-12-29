@@ -536,6 +536,7 @@ textarea:focus { border-color: var(--accent); }
 .book-bar__files { display: contents; }
 .file-pick { position: relative; cursor: pointer; }
 .file-pick:focus-within { box-shadow: var(--focus-ring); }
+.file-row { margin-bottom: var(--space-3); }
 .file-row__name { min-width: 0; overflow-wrap: anywhere; }
 .btn--link.file-row__sample { padding-inline: 0; }
 .book-filters { margin-bottom: var(--space-4); }

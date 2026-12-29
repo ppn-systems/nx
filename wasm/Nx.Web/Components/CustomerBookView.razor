@@ -159,9 +159,9 @@
         _screen = new CustomerBookScreen(() => Session.Book, new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
         _screen.Changed += OnScreenChanged;
         _add = new CustomerAddScreen(() => Session.CustomerBook, Session.Can);
-        _import = new CustomerImport(() => Session.CustomerBook, Session.Can);
+        _import = new CustomerImport(() => Session.CustomerBook, Session.Can, PauseAsync);
         _import.Changed += OnScreenChanged;
-        _export = new CustomerExport(() => Session.CustomerBook, Session.Can);
+        _export = new CustomerExport(() => Session.CustomerBook, Session.Can, PauseAsync);
         _export.Changed += OnScreenChanged;
         _members = new MemberSearch(() => Session.Members, Time);
     }
@@ -199,6 +199,8 @@
 
         return base.OnAfterRenderAsync(firstRender);
     }
+
+    private Task PauseAsync(TimeSpan delay, CancellationToken ct) => Task.Delay(delay, Time, ct);
 
     private string Count
         => _screen.Total is not { } total

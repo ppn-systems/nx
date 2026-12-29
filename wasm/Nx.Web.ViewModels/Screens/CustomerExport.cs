@@ -46,13 +46,19 @@ public sealed class CustomerExport
 {
     private readonly Func<ICustomerBookClient?> _client;
     private readonly Func<string, bool> _can;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private CustomerBookFilter _filter = new();
     private CancellationTokenSource? _abort;
     private int _generation;
 
     /// <summary>Initializes with nothing asked.</summary>
-    public CustomerExport(Func<ICustomerBookClient?> client, Func<string, bool> can)
+    public CustomerExport(
+        Func<ICustomerBookClient?> client,
+        Func<string, bool> can,
+        Func<TimeSpan, CancellationToken, Task> delay)
     {
+        ArgumentNullException.ThrowIfNull(delay);
+        _delay = delay;
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
         _client = client;
@@ -127,6 +133,7 @@ public sealed class CustomerExport
         try
         {
             bool more = true;
+            int waits = 0;
             while (more && error is null)
             {
                 ICustomerBookClient? client = _client();
@@ -142,11 +149,34 @@ public sealed class CustomerExport
                     break;
                 }
 
-                CustomerExportPage page = await client.ExportAsync(exportId, _filter, abort.Token).ConfigureAwait(false);
+                CustomerExportPage? page = null;
+                try
+                {
+                    page = await client.ExportAsync(exportId, _filter, abort.Token).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (RateLimitPause.Refused(ex) && waits < RateLimitPause.MaxWaits)
+                {
+                }
+
                 if (generation != _generation)
                 {
                     return false;
                 }
+
+                if (page is null || (page.Status == OpStatus.RateLimited && waits < RateLimitPause.MaxWaits))
+                {
+                    // The same page is asked again: the server's place has not moved.
+                    waits++;
+                    await _delay(RateLimitPause.Delay, abort.Token).ConfigureAwait(false);
+                    if (generation != _generation)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                waits = 0;
 
                 if (page.Status != OpStatus.Ok)
                 {

@@ -8,6 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Socket.Abstractions;
@@ -26,6 +28,9 @@ public sealed class CustomerExportTests
     private readonly List<string> _saved = [];
     private static readonly Guid s_export = Guid.CreateVersion7();
 
+    private Func<CancellationToken, Task> _wait = static _ => Task.CompletedTask;
+    private int _waits;
+
     private Func<int, Task<CustomerExportPage>> _page = static n => Task.FromResult(Page(n == 1, "c" + n));
 
     public CustomerExportTests()
@@ -34,7 +39,8 @@ public sealed class CustomerExportTests
             {
                 _asked.Add((call.ArgAt<Guid>(0), call.ArgAt<CustomerBookFilter>(1)));
                 // As the server does: an empty id starts an export, and only its own id gets a later page.
-                return call.ArgAt<Guid>(0) == (_asked.Count == 1 ? Guid.Empty : s_export)
+                // A refused packet leaves the server where it was, so the same id comes again.
+                return call.ArgAt<Guid>(0) == Guid.Empty || call.ArgAt<Guid>(0) == s_export
                     ? _page(_asked.Count)
                     : Task.FromResult(new CustomerExportPage(OpStatus.NotFound, Guid.Empty, [], false, 0, false));
             });
@@ -101,6 +107,85 @@ public sealed class CustomerExportTests
         Assert.Equal(["c1"], _saved);
         Assert.Equal(0, export.Total);
     }
+
+    [Fact]
+    public async Task APageRefusedForComingTooFast_IsAskedAgainAfterAWait()
+    {
+        _page = n => n is 1 or 3
+            ? Task.FromException<CustomerExportPage>(TooFast())
+            : Task.FromResult(Page(n == 2, "c" + n));
+        CustomerExport export = this.NewExport();
+        export.Ask(new CustomerBookFilter());
+
+        Assert.True(await export.ConfirmAsync(this.SaveAsync).ConfigureAwait(true));
+
+        Assert.Equal([Guid.Empty, Guid.Empty, s_export, s_export], _asked.Select(static a => a.Id));
+        Assert.Equal(2, _waits);
+        Assert.Equal(["c2", "c4"], _saved);
+    }
+
+    [Fact]
+    public async Task TheBoundIsForOnePage_NotForTheWholeFile()
+    {
+        // Every one of 12 pages is refused once: more waits in all than one page may have.
+        _page = static n => n % 2 == 1
+            ? Task.FromException<CustomerExportPage>(TooFast())
+            : Task.FromResult(Page(n < 24, "c" + n));
+        CustomerExport export = this.NewExport();
+        export.Ask(new CustomerBookFilter());
+
+        Assert.True(await export.ConfirmAsync(this.SaveAsync).ConfigureAwait(true));
+
+        Assert.Equal((12, 12), (_waits, _saved.Count));
+    }
+
+    [Fact]
+    public async Task ALimitThatNeverEnds_GivesTheError()
+    {
+        _page = static _ => Task.FromException<CustomerExportPage>(TooFast());
+
+        CustomerExport export = await this.RunAsync().ConfigureAwait(true);
+
+        Assert.Equal(("Error_RateLimited", 10, 11), (export.ErrorKey, _waits, _asked.Count));
+        Assert.Empty(_saved);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LeavingOrLosingARightDuringTheWait_AsksNoMore(bool leaves)
+    {
+        _page = static _ => Task.FromException<CustomerExportPage>(TooFast());
+        TaskCompletionSource waiting = new();
+        CancellationToken waited = default;
+        _wait = ct =>
+        {
+            waited = ct;
+            return waiting.Task;
+        };
+        CustomerExport export = this.NewExport();
+        export.Ask(new CustomerBookFilter());
+        Task<bool> run = export.ConfirmAsync(this.SaveAsync);
+
+        if (leaves)
+        {
+            export.Abort();
+            Assert.True(waited.IsCancellationRequested);
+        }
+        else
+        {
+            _ = _permissions.Remove(AdminPermissions.ExportMember);
+        }
+
+        waiting.SetResult();
+
+        Assert.False(await run.ConfigureAwait(true));
+        _ = Assert.Single(_asked);
+        Assert.Equal(CustomerExportPhase.Closed, export.Phase);
+    }
+
+    private static RequestRejectedException TooFast()
+        => new(ProtocolReason.RATE_LIMITED, ProtocolAdvice.NONE, 0x40FC, 1, TimeSpan.Zero, 0);
 
     [Fact]
     public async Task TooMany_SavesNothing_AndAsksToFilter()
@@ -198,7 +283,14 @@ public sealed class CustomerExportTests
         return Task.CompletedTask;
     }
 
-    private CustomerExport NewExport() => new(() => _client, _permissions.Contains);
+    private CustomerExport NewExport() => new(() => _client, _permissions.Contains, this.DelayAsync);
+
+    private Task DelayAsync(TimeSpan delay, CancellationToken ct)
+    {
+        Assert.Equal(TimeSpan.FromMilliseconds(500), delay);
+        _waits++;
+        return _wait(ct);
+    }
 
     private async Task<CustomerExport> RunAsync()
     {

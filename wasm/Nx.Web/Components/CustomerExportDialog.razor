@@ -8,7 +8,7 @@
             <p id="book-export-warning">@L["Book_Export_Warning"]</p>
             @if (Export.Phase == CustomerExportPhase.Running)
             {
-                <p id="book-export-running" role="status">@string.Format(CultureInfo.CurrentCulture, L["Book_Export_Running"].Value, Export.Total)</p>
+                <p id="book-export-running" role="status">@(Export.Total == 0 ? L["Book_Export_Starting"].Value : string.Format(CultureInfo.CurrentCulture, L["Book_Export_Running"].Value, Export.Total))</p>
             }
             @if (Export.ErrorKey is not null)
             {

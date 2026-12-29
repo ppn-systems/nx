@@ -12,6 +12,8 @@ using System.Threading.Tasks;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Components.Forms;
 using NSubstitute;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
@@ -198,6 +200,44 @@ public sealed class CustomerBookTransferPageTests : CustomerBookHarness
 
         _ = Assert.Single(_sent);
     }
+
+    [Fact]
+    public async Task ARefusedImportPacket_IsSentAgainByThePageAfterTheWait()
+    {
+        DomRenderer page = await this.ShowImportAsync("name\nAn").ConfigureAwait(true);
+        _ = this.Book.ImportAsync(Arg.Any<IReadOnlyList<CustomerImportDraft>>(), Arg.Any<CancellationToken>()).Returns(
+            _ => Task.FromException<CustomerImportResponse>(TooFast()),
+            _ => Task.FromResult(new CustomerImportResponse(OpStatus.Ok, [CustomerImportOutcome.Added])));
+
+        Task run = ClickAsync(page, "book-import-confirm");
+
+        Assert.False(run.IsCompleted);
+        await PushAsync(page, () => this.Time.Advance(TimeSpan.FromMilliseconds(500))).ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+        _ = await page.ByIdAsync("book-import-result").ConfigureAwait(true);
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-import-error").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ARefusedExportPage_IsAskedAgainByThePage_AndNoCountIsShownBeforeThereIsOne()
+    {
+        DomRenderer page = await this.ShowBookAsync(s_exporter, arrange: this.ArrangeExport).ConfigureAwait(true);
+        _ = this.Book.ExportAsync(Arg.Any<Guid>(), Arg.Any<CustomerBookFilter>(), Arg.Any<CancellationToken>()).Returns(
+            _ => Task.FromException<CustomerExportPage>(TooFast()),
+            _ => Task.FromResult(new CustomerExportPage(OpStatus.Ok, Guid.CreateVersion7(), [], false, 0, false)));
+        await ClickAsync(page, "book-export").ConfigureAwait(true);
+
+        Task run = ClickAsync(page, "book-export-confirm");
+
+        Assert.Equal("Book_Export_Starting", (await page.ByIdAsync("book-export-running").ConfigureAwait(true)).Text.Trim());
+        Assert.False(run.IsCompleted);
+        await PushAsync(page, () => this.Time.Advance(TimeSpan.FromMilliseconds(500))).ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+        Assert.Contains("Toast_CustomersSaved", this.Toasts);
+    }
+
+    private static RequestRejectedException TooFast()
+        => new(ProtocolReason.RATE_LIMITED, ProtocolAdvice.NONE, 0x40FA, 1, TimeSpan.Zero, 0);
 
     private void ArrangeExport()
         => _ = this.Book.ExportAsync(default, default!, default).ReturnsForAnyArgs(call =>

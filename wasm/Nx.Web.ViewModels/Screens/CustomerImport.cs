@@ -23,14 +23,20 @@ public sealed class CustomerImport
 {
     private readonly Func<ICustomerBookClient?> _client;
     private readonly Func<string, bool> _can;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private CancellationTokenSource? _abort;
 
     // Counts the files and the closings; work that finishes after a newer one is ignored.
     private int _choice;
 
     /// <summary>Initializes a closed dialog.</summary>
-    public CustomerImport(Func<ICustomerBookClient?> client, Func<string, bool> can)
+    public CustomerImport(
+        Func<ICustomerBookClient?> client,
+        Func<string, bool> can,
+        Func<TimeSpan, CancellationToken, Task> delay)
     {
+        ArgumentNullException.ThrowIfNull(delay);
+        _delay = delay;
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
         _client = client;
@@ -183,37 +189,73 @@ public sealed class CustomerImport
             [.. this.Lines.Where(static l => l.State == CustomerFileLineState.Waiting).Chunk(ImportCustomers.MaxLines)];
         foreach (CustomerFileLine[] packet in packets)
         {
-            if (!this.CanImport)
+            CustomerImportResponse? response = null;
+            for (int waits = 0; response is null; waits++)
             {
-                this.Abort();
-                return;
-            }
+                if (!this.CanImport)
+                {
+                    this.Abort();
+                    return;
+                }
 
-            ICustomerBookClient? client = _client();
-            if (client is null)
-            {
-                this.ErrorKey = ScreenErrors.Network;
-                break;
-            }
+                ICustomerBookClient? client = _client();
+                if (client is null)
+                {
+                    this.ErrorKey = ScreenErrors.Network;
+                    break;
+                }
 
-            CustomerImportResponse response;
-            try
-            {
-                response = await client
-                    .ImportAsync([.. packet.Select(static l => new CustomerImportDraft(l.Id, l.Customer!))], abort.Token)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ScreenErrors.IsTransport(ex, abort.Token))
-            {
+                try
+                {
+                    response = await client
+                        .ImportAsync([.. packet.Select(static l => new CustomerImportDraft(l.Id, l.Customer!))], abort.Token)
+                        .ConfigureAwait(false);
+                    if (response.Status == OpStatus.RateLimited && waits < RateLimitPause.MaxWaits)
+                    {
+                        response = null;
+                    }
+                }
+                catch (Exception ex) when (RateLimitPause.Refused(ex) && waits < RateLimitPause.MaxWaits)
+                {
+                }
+                catch (Exception ex) when (ScreenErrors.IsTransport(ex, abort.Token))
+                {
+                    if (choice != _choice)
+                    {
+                        return;
+                    }
+
+                    this.ErrorKey = ScreenErrors.ForException(ex);
+                    break;
+                }
+                catch (OperationCanceledException) when (abort.IsCancellationRequested)
+                {
+                    break;
+                }
+
                 if (choice != _choice)
                 {
                     return;
                 }
 
-                this.ErrorKey = ScreenErrors.ForException(ex);
-                break;
+                if (response is null)
+                {
+                    // The same packet, with the same ids, is sent again.
+                    await _delay(RateLimitPause.Delay, abort.Token)
+                        .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    if (choice != _choice)
+                    {
+                        return;
+                    }
+
+                    if (abort.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                }
             }
-            catch (OperationCanceledException) when (abort.IsCancellationRequested)
+
+            if (response is null)
             {
                 break;
             }

@@ -8,6 +8,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Socket.Abstractions;
@@ -23,6 +25,8 @@ public sealed class CustomerImportTests
     private readonly ICustomerBookClient _client = Substitute.For<ICustomerBookClient>();
     private readonly List<IReadOnlyList<CustomerImportDraft>> _sent = [];
     private readonly HashSet<string> _permissions = [AdminPermissions.ConversationAssign];
+    private Func<CancellationToken, Task> _wait = static _ => Task.CompletedTask;
+    private int _waits;
     private Func<IReadOnlyList<CustomerImportDraft>, Task<CustomerImportResponse>> _answer = static packet
         => Task.FromResult(Answer(packet, static _ => CustomerImportOutcome.Added));
 
@@ -34,6 +38,70 @@ public sealed class CustomerImportTests
                 _sent.Add(packet);
                 return _answer(packet);
             });
+
+    [Fact]
+    public async Task APacketRefusedForComingTooFast_IsSentAgainWithTheSameIds()
+    {
+        int asked = 0;
+        _answer = packet => ++asked == 1
+            ? Task.FromException<CustomerImportResponse>(TooFast())
+            : Task.FromResult(Answer(packet, static _ => CustomerImportOutcome.Added));
+        CustomerImport import = await this.PreviewAsync("name\nAn").ConfigureAwait(true);
+
+        await import.ConfirmAsync().ConfigureAwait(true);
+
+        Assert.Equal((2, 1, 1), (_sent.Count, _waits, import.AddedCount));
+        Assert.Equal(_sent[0][0].Id, _sent[1][0].Id);
+        Assert.Null(import.ErrorKey);
+    }
+
+    [Fact]
+    public async Task ALimitThatNeverEnds_GivesTheError_AndTheLinesCanBeSentAgain()
+    {
+        _answer = static _ => Task.FromException<CustomerImportResponse>(TooFast());
+        CustomerImport import = await this.PreviewAsync("name\nAn").ConfigureAwait(true);
+
+        await import.ConfirmAsync().ConfigureAwait(true);
+
+        Assert.Equal(("Error_RateLimited", 10, 11), (import.ErrorKey, _waits, _sent.Count));
+        Assert.True(import.CanRetry);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LeavingOrLosingTheRightDuringTheWait_SendsNoMore(bool leaves)
+    {
+        _answer = static _ => Task.FromException<CustomerImportResponse>(TooFast());
+        TaskCompletionSource waiting = new();
+        CancellationToken waited = default;
+        _wait = ct =>
+        {
+            waited = ct;
+            return waiting.Task;
+        };
+        CustomerImport import = await this.PreviewAsync("name\nAn").ConfigureAwait(true);
+        Task run = import.ConfirmAsync();
+
+        if (leaves)
+        {
+            import.Abort();
+            Assert.True(waited.IsCancellationRequested);
+        }
+        else
+        {
+            _ = _permissions.Remove(AdminPermissions.ConversationAssign);
+        }
+
+        waiting.SetResult();
+        await run.ConfigureAwait(true);
+
+        _ = Assert.Single(_sent);
+        Assert.Equal(ImportPhase.Closed, import.Phase);
+    }
+
+    private static RequestRejectedException TooFast()
+        => new(ProtocolReason.RATE_LIMITED, ProtocolAdvice.NONE, 0x40FA, 1, TimeSpan.Zero, 0);
 
     [Fact]
     public async Task Preview_SendsNothing()
@@ -193,7 +261,11 @@ public sealed class CustomerImportTests
         Func<CustomerImportDraft, CustomerImportOutcome> outcome)
         => new(OpStatus.Ok, [.. packet.Select(outcome)]);
 
-    private CustomerImport NewImport() => new(() => _client, _permissions.Contains);
+    private CustomerImport NewImport() => new(() => _client, _permissions.Contains, (_, ct) =>
+        {
+            _waits++;
+            return _wait(ct);
+        });
 
     private async Task<CustomerImport> PreviewAsync(string file)
     {
