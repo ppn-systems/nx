@@ -251,7 +251,7 @@ internal static class TimelineEntryProjector
                     !msg.IsKept && MessageActionPolicy.CanRecall(room, msg, context.NowUtc, context.RecallAuthority),
                     !msg.IsKept && ReactionBarBuilder.OffersPicker(room, msg),
                     !room.IsExternalSendUnavailable && GroupConversationPolicy.AllowsReaction(room),
-                    room is { Section: not WorkspaceSection.Omnichannel, IsSharingBlocked: true },
+                    room.BlocksSharing,
                     room.IsOverseeReadOnly,
                     reactionPalette,
                     room.IsOverseeReadOnly || RoomPostingRule.MayPost(room),
