@@ -4,6 +4,7 @@
 using System;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
+using Avalonia.Threading;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace;
 
@@ -21,7 +22,23 @@ public partial class CustomerCareCardView : UserControl
         this.CareTaskPopup.Opened += this.PlaceTaskForm;
         AmountBoxBehavior.Attach(this.CareNeedAmountBox, this.RefuseAmount);
         AmountBoxBehavior.Attach(this.CareWonAmountBox, this.RefuseAmount);
+
+        // The editor opens with the caret in the field that was tapped, and a picked suggestion goes back to its field.
+        this.CareEditNeedButton.Click += (_, _) => PutCaret(this.CareNeedBox);
+        this.CareAddNeedButton.Click += (_, _) => PutCaret(this.CareNeedBox);
+        this.CareEditAmountButton.Click += (_, _) => PutCaret(this.CareNeedAmountBox);
+        this.CareNeedSuggestions.AddHandler(Button.ClickEvent, (_, _) => PutCaret(this.CareNeedAmountBox));
+        this.CareWonSuggestions.AddHandler(Button.ClickEvent, (_, _) => PutCaret(this.CareWonAmountBox));
     }
+
+    // Posted: the field is shown, or takes the picked amount, only after the click has run its command.
+    private static void PutCaret(TextBox box) => Dispatcher.UIThread.Post(
+        () =>
+        {
+            _ = box.Focus();
+            box.CaretIndex = box.Text?.Length ?? 0;
+        },
+        DispatcherPriority.Loaded);
 
     private void RefuseAmount() => (this.DataContext as WorkspaceViewModel)?.CustomerCare.RefuseAmount();
 

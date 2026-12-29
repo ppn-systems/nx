@@ -3186,6 +3186,24 @@
   <data name="CareAmountLabel" xml:space="preserve">
     <value>Số tiền</value>
   </data>
+  <data name="CareExpectedLabel" xml:space="preserve">
+    <value>Giá trị dự kiến</value>
+  </data>
+  <data name="CareOrderLabel" xml:space="preserve">
+    <value>Giá trị đơn</value>
+  </data>
+  <data name="CareAmountSpokenFormat" xml:space="preserve">
+    <value>{0} đồng</value>
+  </data>
+  <data name="CareBoughtFormat" xml:space="preserve">
+    <value>Đã mua {0} lần · {1}</value>
+  </data>
+  <data name="CareMoneyMillionFormat" xml:space="preserve">
+    <value>{0:#,##0.##}&#xA0;triệu</value>
+  </data>
+  <data name="CareMoneyBillionFormat" xml:space="preserve">
+    <value>{0:#,##0.##}&#xA0;tỷ</value>
+  </data>
   <data name="CareSave" xml:space="preserve">
     <value>Lưu</value>
   </data>

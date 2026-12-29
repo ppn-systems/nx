@@ -3186,6 +3186,24 @@
   <data name="CareAmountLabel" xml:space="preserve">
     <value>Amount</value>
   </data>
+  <data name="CareExpectedLabel" xml:space="preserve">
+    <value>Expected value</value>
+  </data>
+  <data name="CareOrderLabel" xml:space="preserve">
+    <value>Order value</value>
+  </data>
+  <data name="CareAmountSpokenFormat" xml:space="preserve">
+    <value>{0} dong</value>
+  </data>
+  <data name="CareBoughtFormat" xml:space="preserve">
+    <value>Purchases: {0} · {1}</value>
+  </data>
+  <data name="CareMoneyMillionFormat" xml:space="preserve">
+    <value>{0:#,##0.##}M&#xA0;₫</value>
+  </data>
+  <data name="CareMoneyBillionFormat" xml:space="preserve">
+    <value>{0:#,##0.##}B&#xA0;₫</value>
+  </data>
   <data name="CareSave" xml:space="preserve">
     <value>Save</value>
   </data>
