@@ -140,7 +140,6 @@ internal static class DeadMemberAllowList
         ["Nx.Socket.Identity.AuditEntrySnapshot.TargetId"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",
         ["Nx.Socket.Identity.AuditEntrySnapshot.TargetKind"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",
         ["Nx.Socket.Identity.DataSubjectExportDownloadSnapshot.ExpiresAtUnixMs"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",
-        ["Nx.Socket.Identity.DataSubjectExportDownloadSnapshot.FileName"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",
         ["Nx.Socket.Identity.OrganizationMemberSnapshot.AvatarObjectId"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",
         ["Nx.Socket.Identity.SignInWithPasswordOutcome.HomeNodeWebSocketUrl"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",
         ["Nx.Socket.Omnichannel.ChannelContactSnapshot.AvatarObjectId"] = "Carries a field of the reply to the caller of the socket client; no screen uses it yet. Not deleted by prompt 660; follow-up.",

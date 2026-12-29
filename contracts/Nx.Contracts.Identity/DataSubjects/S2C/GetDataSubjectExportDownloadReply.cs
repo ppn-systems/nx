@@ -30,8 +30,4 @@ public sealed partial class GetDataSubjectExportDownloadReply : PacketBase<GetDa
     /// <summary>URL expiry as Unix milliseconds (UTC).</summary>
     [SerializeOrder(2)]
     public long ExpiresAtUnixMs { get; set; }
-
-    /// <summary>Suggested file name (<c>member-export-&lt;requestId&gt;.zip</c>).</summary>
-    [SerializeOrder(3)]
-    public string FileName { get; set; } = string.Empty;
 }

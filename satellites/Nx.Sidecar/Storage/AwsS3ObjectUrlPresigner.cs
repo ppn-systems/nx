@@ -103,7 +103,8 @@ public sealed class AwsS3ObjectUrlPresigner : IObjectUrlPresigner, IDisposable
             request.ResponseHeaderOverrides.ContentType = ticket.ContentType;
             if (!StorageDomainPolicy.IsInlineSafeContentType(ticket.ContentType))
             {
-                request.ResponseHeaderOverrides.ContentDisposition = "attachment";
+                string? name = DownloadFileName.For(ticket);
+                request.ResponseHeaderOverrides.ContentDisposition = name is null ? "attachment" : $"attachment; filename=\"{name}\"";
             }
         }
 
