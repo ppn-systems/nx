@@ -56,6 +56,18 @@ plan() {
     prerelease=true
   fi
 
+  # A test build would replace the files under the official release and take Latest away from it.
+  if [ "$EVENT_NAME" != release ] && [ "$prerelease" = true ]; then
+    local state error
+    error="$(mktemp)"
+    if state="$(gh release view "$tag" --json isDraft,isPrerelease 2> "$error")"; then
+      [ "$(jq -r '.isDraft or .isPrerelease' <<<"$state")" = true ] ||
+        die "$tag is already an official release: use a new version, or untick prerelease to build it again"
+    else
+      grep -q "release not found" "$error" || die "Cannot read release $tag: $(cat "$error")"
+    fi
+  fi
+
   if [ -n "$brand" ]; then
     brands_matrix="$(jq -cn --arg b "$brand" '[$b]')"
   else

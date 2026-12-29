@@ -17,13 +17,15 @@ Actions → **Packages** → Run workflow. Build tay không deploy.
 | `version` | bắt buộc | `1.2.3` hoặc `v1.2.3` |
 | `server` | bật | Mọi image của server; đủ để chạy **Deploy** |
 | `android`, `windows` | bật | App tương ứng |
-| `prerelease` | tắt | Đánh dấu prerelease. Phiên bản có dấu `-` luôn là prerelease |
+| `prerelease` | bật | Bản thử. Bỏ tick để ra bản chính thức. Phiên bản có dấu `-` luôn là prerelease |
 | `brand` | rỗng | Chỉ dựng app của một brand; rỗng là mọi brand |
 | `image` | `none` | Chọn một image thì **chỉ** dựng image đó, các ô chọn ở trên bị bỏ qua |
 
 Không chọn gì thì lần chạy dừng ngay ở bước **Plan**. Server và mọi app phải cùng một phiên bản. Các image của một phiên bản phải có đủ thì mới deploy được phiên bản đó.
 
-Chạy tay mà không tick `prerelease` (và phiên bản không có `-`) thì phiên bản đó là bản phát hành thường và là bản mới nhất (`latest`).
+- **Bản thử** (mặc định): release mang nhãn *Pre-release*, không thành **Latest**, app đã cài không tự cập nhật lên. Vẫn chạy **Deploy** được với phiên bản đó.
+- **Bản chính thức**: bỏ tick `prerelease` (và phiên bản không có `-`). Release thành **Latest**, và app đã cài được mời cập nhật.
+- **Đưa bản thử thành bản chính thức**: chạy lại **Packages** cùng phiên bản, bỏ tick `prerelease`. App được dựng lại từ commit đang chạy.
 
 Prerelease hay không được quyết định một lần cho cả release, tag image `latest` và `channel-stable`; release đã có sẵn được sửa cờ prerelease cho khớp.
 
@@ -36,7 +38,7 @@ Prerelease hay không được quyết định một lần cho cả release, tag
 - `SHA256SUMS.txt` liệt kê digest của mọi file trên release.
 - Manifest trên `channel-stable` liệt kê mọi file app mà release của phiên bản đó đang có, nên dựng Android và Windows ở hai lần chạy vẫn đủ cả hai.
 - `channel-stable` chỉ được đổi sau khi job tải được các file mà không cần đăng nhập.
-- Không chạy lại **Packages** cho phiên bản stable hiện hành mà tick `prerelease`: file trên release bị thay, còn `channel-stable` không được cập nhật.
+- Phiên bản đã là bản chính thức thì không chạy bản thử được nữa: lần chạy dừng ngay ở bước **Plan**. Dùng phiên bản mới, hoặc bỏ tick `prerelease` để dựng lại.
 - Nếu một lần chạy cho phiên bản đã publish dừng giữa chừng, hãy chạy lại: cho đến lúc đó kênh cập nhật vẫn ghi digest cũ.
 - Hai lần chạy cùng một phiên bản không chạy song song. Trang của lần chạy có bản tóm tắt: phiên bản, commit, file và image.
 

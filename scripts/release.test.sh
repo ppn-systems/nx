@@ -119,6 +119,21 @@ ok plan_dash && got prerelease true && pass plan_dash_is_prerelease || fail plan
 run plan INPUT_PRERELEASE=true
 ok plan_box && got prerelease true && pass plan_prerelease_box || fail plan_prerelease_box
 
+mkdir -p "$ROOT/assets"
+run plan INPUT_PRERELEASE=true STATE=published
+[ "$RC" != 0 ] && grep -q "already an official release" "$ROOT/out" && pass plan_test_over_official || fail plan_test_over_official
+
+run plan INPUT_PRERELEASE=true STATE=broken
+[ "$RC" != 0 ] && grep -q "Cannot read release" "$ROOT/out" && pass plan_unreadable_release || fail plan_unreadable_release
+
+for state in draft prerelease; do
+  run plan INPUT_PRERELEASE=true STATE="$state"
+  ok "plan_test_over_$state" && got prerelease true && pass "plan_test_over_$state" || fail "plan_test_over_$state"
+done
+
+run plan STATE=published
+ok plan_official_again && got prerelease false && pass plan_official_again || fail plan_official_again
+
 run plan INPUT_IMAGE=fcm INPUT_BRAND=STO
 ok plan_image && got matrix '["fcm"]' && got android false && got windows false && got brands_matrix '["sto"]' &&
   pass plan_single_image || fail plan_single_image "$(cat "$ROOT/outputs")"
