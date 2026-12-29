@@ -179,17 +179,28 @@ public sealed class ClientAddressOptionsTests : IDisposable
         _ = Directory.CreateDirectory(path);
         ClientAddressOptions options = ClientAddressOptions.Parse("203.0.113.1", null);
 
-        Task write = Task.Run(() => options.WriteTrustedProxiesFile(_dir));
+        // A thread of its own for the writer, and this one is kept through the pause below: a continuation would queue
+        // behind the other tests, and on a busy machine arrive after the writer's last attempt.
+        Task write = Task.Factory.StartNew(
+            () => options.WriteTrustedProxiesFile(_dir),
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
         Assert.True(SpinWait.SpinUntil(() => write.IsCompleted || Directory.GetFiles(_dir).Length > 0, TimeSpan.FromSeconds(10)));
 
-        // Nothing observable marks a refused move, so give the first attempts time to happen before the refusal ends.
-        await Task.Delay(250).ConfigureAwait(true);
-        Assert.False(write.IsCompleted);
-        Directory.Delete(path);
+        EndTheRefusalAfterAPause(path, write);
         await write.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.Equal("203.0.113.1/32\n", await File.ReadAllTextAsync(path).ConfigureAwait(true));
         _ = Assert.Single(Directory.GetFiles(_dir));
+    }
+
+    // Blocks on purpose. Nothing observable marks a refused move, so the first attempts are given time to happen.
+    private static void EndTheRefusalAfterAPause(string path, Task write)
+    {
+        Thread.Sleep(250);
+        Assert.False(write.IsCompleted);
+        Directory.Delete(path);
     }
 
     [Theory]
