@@ -615,6 +615,9 @@
   <data name="QuoteOriginalAuthorFallback" xml:space="preserve">
     <value>Original message</value>
   </data>
+  <data name="QuoteOriginalNotLoaded" xml:space="preserve">
+    <value>Earlier message</value>
+  </data>
   <data name="QuoteOriginalSnippetFallback" xml:space="preserve">
     <value>View quoted message</value>
   </data>
@@ -3143,5 +3146,11 @@
   </data>
   <data name="UpdateBannerReady" xml:space="preserve">
     <value>Update is ready to install</value>
+  </data>
+  <data name="OverseeLoadMore" xml:space="preserve">
+    <value>Load more rooms</value>
+  </data>
+  <data name="SettingsUpdateReleaseNotes" xml:space="preserve">
+    <value>What is new</value>
   </data>
 </root>

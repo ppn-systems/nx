@@ -11,7 +11,6 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -63,7 +62,7 @@ public sealed class ContactRelationshipServiceTests
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, sentReq.Status);
         Assert.False(sentReq.AutoAccepted);
-        Assert.Contains(realtime.ContactEvents, e => e.MemberId == bobA && e.Kind == ContactsChangeKind.FriendRequestReceived);
+        Assert.Contains(realtime.ContactEvents, e => e.MemberId == bobA);
 
         SyncContactsResult bobSync = await service.SyncContactsAsync(ctxBob).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, bobSync.Status);
@@ -298,7 +297,7 @@ public sealed class ContactRelationshipServiceTests
 
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
-        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind)> ContactEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId)> ContactEvents { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
         public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;
@@ -310,10 +309,10 @@ public sealed class ContactRelationshipServiceTests
         public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, CancellationToken ct = default) => Task.CompletedTask;
         public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, CancellationToken ct = default)
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
         {
             _ = ct;
-            this.ContactEvents.Add((organizationId, memberId, changeKind));
+            this.ContactEvents.Add((organizationId, memberId));
             return Task.CompletedTask;
         }
 

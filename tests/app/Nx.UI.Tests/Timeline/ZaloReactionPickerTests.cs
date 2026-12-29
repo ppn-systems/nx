@@ -8,11 +8,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -21,6 +24,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -294,6 +298,63 @@ public sealed class ZaloReactionPickerTests
             CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(adjustment.HasFlag(PopupPositionerConstraintAdjustment.SlideX));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OwnReaction_IsRingedAndSaidAsSelected_InBothPickers(bool touchMenu)
+    {
+        ChatMessageItem message = Message() with { Reactions = [new ReactionSummaryItem("\U0001F62D", 1, true)] };
+        (string Name, bool Ringed)[] choices = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(
+                    Session(ChannelKind.ZaloPersonal, false, message),
+                    new LocalizationService()).ConfigureAwait(true);
+                await using (vm.ConfigureAwait(true))
+                {
+                    MessageEntryViewModel entry = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>());
+                    Control host = touchMenu ? new MessageActionsBar { DataContext = entry } : new ReactionPickerControl { DataContext = entry };
+                    Window window = HeadlessWindows.Track(new Window { Width = 600, Height = 600, Content = new Border { Padding = new Thickness(200), Child = host } }).Themed();
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs();
+
+                    Flyout flyout;
+                    if (host is MessageActionsBar bar)
+                    {
+                        Assert.True(bar.ShowBubbleMenu(bar, byFinger: true));
+                        flyout = Assert.IsType<Flyout>(bar.Children.OfType<Button>().Single(b => b.Name == "MoreButton").Flyout);
+                    }
+                    else
+                    {
+                        Button trigger = Assert.IsType<Button>(((ReactionPickerControl)host).Content);
+                        flyout = Assert.IsType<Flyout>(trigger.Flyout);
+                        flyout.ShowAt(trigger);
+                    }
+
+                    Dispatcher.UIThread.RunJobs();
+                    string listName = touchMenu ? "TouchReactionChoices" : "ReactionChoicesList";
+                    ItemsControl list = Assert.IsType<ItemsControl>(Assert.IsType<Border>(flyout.Content).GetSelfAndLogicalDescendants().Single(c => c is ItemsControl { Name: var n } && n == listName));
+                    (string, bool)[] seen =
+                    [
+                        .. list.GetVisualDescendants().OfType<Button>().Select(b => (
+                            AutomationProperties.GetName(b)!,
+                            b.BorderThickness.Left >= 2 && b.BorderBrush is ISolidColorBrush { Color.A: > 0 })),
+                    ];
+                    ViewPictures.Save(window, touchMenu ? "reaction-touch-phone" : "reaction-picker-desktop", TopLevel.GetTopLevel(list));
+                    flyout.Hide();
+                    return seen;
+                }
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        string selected = new LocalizationService().SelectedState;
+        Assert.Equal(6, choices.Length);
+        (string Name, bool Ringed) mine = Assert.Single(choices, c => c.Ringed);
+        Assert.Equal(choices[4], mine);
+        Assert.EndsWith($", {selected}", mine.Name, StringComparison.Ordinal);
+        _ = Assert.Single(choices, c => c.Name.Contains(selected, StringComparison.Ordinal));
     }
 
     private static ChatMessageItem Message()

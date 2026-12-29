@@ -35,8 +35,4 @@ public sealed partial class RequestObjectUploadReply : PacketBase<RequestObjectU
     /// <summary>HMAC-signed short-lived upload ticket exchanged with the sidecar.</summary>
     [SerializeOrder(3)]
     public string PresignTicket { get; set; } = string.Empty;
-
-    /// <summary>Ticket expiration timestamp in UTC Unix milliseconds.</summary>
-    [SerializeOrder(4)]
-    public long ExpiresAtUnixMs { get; set; }
 }

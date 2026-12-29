@@ -56,9 +56,9 @@ public sealed class KeystoreFaultSignInTests : IDisposable
         _ = _socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
         _ = _socket.DeviceSessions.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = _socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new SessionAuthOutcome(OpStatus.Ok, IdentityAuthFailure.None, "rotated", organization, member, Guid.CreateVersion7(), "Tôi", ["member"], [], false));
+            .Returns(new SessionAuthOutcome(OpStatus.Ok, IdentityAuthFailure.None, "rotated", organization, member, Guid.CreateVersion7(), "Tôi", [], false));
         _ = _socket.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(_ => new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "token", organization, member, Guid.CreateVersion7(), "Tôi", ["member"], [], false, string.Empty));
+            .Returns(_ => new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "token", organization, member, Guid.CreateVersion7(), "Tôi", [], false, string.Empty));
         LocalDataKey.Answers(_socket.DeviceSessions);
     }
 

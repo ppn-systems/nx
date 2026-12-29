@@ -210,15 +210,15 @@ public sealed class SocketWorkspaceReactionTests
         _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
         _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
         ChatMessageSnapshot original = Snap(1, 1, []);
         ChatMessageSnapshot reacted = Snap(2, 1, [new ChatReactionSnapshot(Like, 1, false, [s_me])]);
-        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [original]));
-        _ = socket.Messages.SyncRoomAsync(s_room, 1, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [reacted]));
+        _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, false, [original]));
+        _ = socket.Messages.SyncRoomAsync(s_room, 1, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, false, [reacted]));
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
         SocketWorkspaceSession session = new(
             new ServerAccountDescriptor

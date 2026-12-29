@@ -29,8 +29,8 @@ public sealed class OmnichannelQuickReplyWiringTests
     private static readonly Guid s_personalId = Guid.Parse("01930000-0000-7000-8000-00000000f501");
     private static readonly Guid s_organizationId = Guid.Parse("01930000-0000-7000-8000-00000000f502");
 
-    private static readonly QuickReplyTemplate s_personal = new(s_personalId, QuickReplyScope.Personal, "/chao", "Chào", "Xin chào", true);
-    private static readonly QuickReplyTemplate s_organization = new(s_organizationId, QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá", false);
+    private static readonly QuickReplyTemplate s_personal = new(s_personalId, QuickReplyScope.Personal, "/chao", "Chào", "Xin chào");
+    private static readonly QuickReplyTemplate s_organization = new(s_organizationId, QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá");
 
     private static OmnichannelPermissionSet Perms(params string[] nodes) => OmnichannelPermissionSet.Create(nodes);
 
@@ -271,7 +271,7 @@ public sealed class OmnichannelQuickReplyWiringTests
             Assert.False(save.IsCompleted);
             Assert.Contains(vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries, e => e.Shortcut == "/tam");
 
-            QuickReplyTemplate server = new(Guid.CreateVersion7(), QuickReplyScope.Personal, "/tam", "Tạm", "Tạm biệt", true);
+            QuickReplyTemplate server = new(Guid.CreateVersion7(), QuickReplyScope.Personal, "/tam", "Tạm", "Tạm biệt");
             gate.SetResult((OpStatus.Ok, [s_personal, server]));
             await save.ConfigureAwait(true);
 

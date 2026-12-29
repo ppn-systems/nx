@@ -286,7 +286,7 @@ public sealed class ServerKeyChangedHeadlessTests
             });
             _ = this.Socket.DeviceSessions.SubscribeSessionRevoked(Arg.Any<Action<SessionRevokeReason>>()).Returns(Substitute.For<IDisposable>());
             _ = this.Socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                .Returns(new SessionAuthOutcome(OpStatus.Ok, IdentityAuthFailure.None, "rotated-token", organization, member, Guid.CreateVersion7(), "Tôi", ["member"], [], false));
+                .Returns(new SessionAuthOutcome(OpStatus.Ok, IdentityAuthFailure.None, "rotated-token", organization, member, Guid.CreateVersion7(), "Tôi", [], false));
 
             _ = this.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.OnceRight(new SyncRoomsOutcome(
                 OpStatus.Ok,

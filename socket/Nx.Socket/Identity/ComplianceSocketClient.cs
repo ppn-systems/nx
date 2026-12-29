@@ -112,7 +112,7 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
             static reply => (
                 reply.Status,
                 reply.Status == OpStatus.Ok
-                    ? new DataSubjectExportDownloadSnapshot(reply.Url ?? string.Empty, reply.ExpiresAtUnixMs)
+                    ? new DataSubjectExportDownloadSnapshot(reply.Url ?? string.Empty)
                     : null),
             ct);
 

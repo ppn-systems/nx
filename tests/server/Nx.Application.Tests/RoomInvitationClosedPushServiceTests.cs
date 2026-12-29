@@ -11,7 +11,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
@@ -139,7 +138,7 @@ public sealed class RoomInvitationClosedPushServiceTests
         [
             .. _notifier.ReceivedCalls()
                 .Where(static c => c.GetMethodInfo().Name == nameof(IChatRealtimeNotifier.PublishContactsChangedAsync))
-                .Select(static c => c.GetArguments()[..3]),
+                .Select(static c => c.GetArguments()[..2]),
         ];
 
         if (invitation.IsEmpty)
@@ -148,6 +147,6 @@ public sealed class RoomInvitationClosedPushServiceTests
             return;
         }
 
-        Assert.Equal([s_organization, s_member, ContactsChangeKind.RoomInvitationUpdated], Assert.Single(pushes));
+        Assert.Equal([s_organization, s_member], Assert.Single(pushes));
     }
 }

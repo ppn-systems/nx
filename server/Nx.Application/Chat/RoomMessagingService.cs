@@ -244,8 +244,6 @@ public sealed class RoomMessagingService : IRoomMessagingService
         return new SendMessageResult
         {
             Status = OpStatus.Ok,
-            RoomId = committed.RoomId,
-            ClientMessageId = command.ClientMessageId,
             MessageId = committed.Id,
             RoomSeq = committed.RoomSeq,
             CreatedAtUtc = committed.CreatedAt,

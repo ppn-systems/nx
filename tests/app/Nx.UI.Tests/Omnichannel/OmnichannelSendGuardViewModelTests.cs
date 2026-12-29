@@ -123,13 +123,13 @@ public sealed class OmnichannelSendGuardViewModelTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            IReadOnlyList<ChannelAccountNoticeItem> one = new List<ChannelAccountNoticeItem> { new(Guid.NewGuid(), "Shop A") };
+            IReadOnlyList<ChannelAccountNoticeItem> one = new List<ChannelAccountNoticeItem> { new("Shop A") };
             session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(one);
 
             Assert.True(vm.CustomerInfo.HasChannelAccountNotice);
             Assert.Equal("Tài khoản kênh “Shop A” cần được kết nối lại. Hãy kết nối lại trên trang quản trị.", vm.CustomerInfo.ChannelAccountNoticeText);
 
-            IReadOnlyList<ChannelAccountNoticeItem> many = new List<ChannelAccountNoticeItem> { new(Guid.NewGuid(), "A"), new(Guid.NewGuid(), "B") };
+            IReadOnlyList<ChannelAccountNoticeItem> many = new List<ChannelAccountNoticeItem> { new("A"), new("B") };
             session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(many);
 
             Assert.Equal("2 tài khoản kênh cần được kết nối lại. Hãy kết nối lại trên trang quản trị.", vm.CustomerInfo.ChannelAccountNoticeText);

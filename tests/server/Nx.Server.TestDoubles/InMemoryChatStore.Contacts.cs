@@ -314,7 +314,6 @@ public sealed partial class InMemoryChatStore
             Id = id,
             RoomId = room.Id,
             RoomName = room.Name ?? string.Empty,
-            RoomAvatarObjectId = room.AvatarObjectId,
             MemberCount = room.MemberCount,
             InviterId = inviterId,
             InviterDisplayName = inviterId.Value.ToString("N")[..6],

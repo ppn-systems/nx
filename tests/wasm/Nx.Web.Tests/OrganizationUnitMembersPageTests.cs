@@ -160,7 +160,7 @@ public sealed class OrganizationUnitMembersPageTests : IAsyncLifetime
         ISocketSession session = SessionFactoryFake.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Unit keeper", [], permissions)));
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Unit keeper", permissions)));
         _ = session.Units.ListOrganizationUnitMembersAsync(s_unit, Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, assigned)));
         _ = session.Members.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new MemberSearchSnapshot(OpStatus.Ok, [], false, string.Empty, Guid.Empty)));

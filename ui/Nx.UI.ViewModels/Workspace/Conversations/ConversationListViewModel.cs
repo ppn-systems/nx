@@ -476,6 +476,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
             _suppressSelectionCallback = false;
         }
 
+        this.HasOverseeRows = items.Exists(static i => i.IsOverseeReadOnly);
         this.RefreshEmptyState();
         this.Refreshed?.Invoke();
     }

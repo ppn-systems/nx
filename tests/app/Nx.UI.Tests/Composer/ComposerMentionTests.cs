@@ -295,7 +295,7 @@ public sealed class ComposerMentionTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         Guid clientId = Guid.NewGuid();
         _ = socket.Messages.SendMessageAsync(default, default, default!, default, default, default, default, default)
-            .ReturnsForAnyArgs(new SendMessageOutcome(OpStatus.Ok, Room, Guid.NewGuid(), Guid.NewGuid(), 7, 1_700_000_000_000));
+            .ReturnsForAnyArgs(new SendMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 7, 1_700_000_000_000));
         SocketWorkspaceSession session = new(
             new ServerAccountDescriptor
             {

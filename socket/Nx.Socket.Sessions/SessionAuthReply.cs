@@ -16,7 +16,6 @@ namespace Nx.Socket.Sessions;
 /// <param name="MemberId">Member id.</param>
 /// <param name="DeviceSessionId">Device session id.</param>
 /// <param name="DisplayName">Display name.</param>
-/// <param name="RoleSlugs">Role slugs.</param>
 /// <param name="EffectivePermissions">Effective permission nodes.</param>
 /// <param name="MustChangePassword">Whether the member must change the password.</param>
 /// <param name="IsOrganizationAdmin">Server-computed organization Admin/Owner flag.</param>
@@ -28,7 +27,6 @@ public readonly record struct SessionAuthReply(
     Guid MemberId,
     Guid DeviceSessionId,
     string DisplayName,
-    string[] RoleSlugs,
     string[] EffectivePermissions,
     bool MustChangePassword,
     bool IsOrganizationAdmin = false)

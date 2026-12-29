@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat;
@@ -93,6 +92,5 @@ public interface IChatRealtimeNotifier
     Task PublishContactsChangedAsync(
         OrganizationId organizationId,
         MemberId memberId,
-        ContactsChangeKind changeKind,
         CancellationToken ct = default);
 }

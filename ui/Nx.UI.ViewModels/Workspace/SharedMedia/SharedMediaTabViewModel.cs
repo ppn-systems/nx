@@ -46,7 +46,7 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
             new SharedMediaTypeOption(SharedMediaKind.PowerPoint, localization.MediaStorageTypePowerPointOption),
             new SharedMediaTypeOption(SharedMediaKind.Excel, localization.MediaStorageTypeExcelOption),
         ];
-        _allSenders = new SharedMediaSenderOption(null, localization.MediaStorageSenderAllOption, false);
+        _allSenders = new SharedMediaSenderOption(null, localization.MediaStorageSenderAllOption);
         _allTime = new SharedMediaTimeOption(SharedMediaTimeRange.All, localization.MediaStorageTimeAllOption);
         this.TimeOptions =
         [
@@ -181,7 +181,6 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
             me = new SharedMediaSenderOption(
                 mine.SenderId,
                 _loc.MediaStorageSenderYouOption,
-                true,
                 VietnameseTextFolder.ExtractInitials(mine.SenderName),
                 mine.SenderColorIndex);
             _ = seen.Add(mine.SenderId);
@@ -195,7 +194,6 @@ public sealed partial class SharedMediaTabViewModel : ObservableObject
                 others.Add(new SharedMediaSenderOption(
                     e.SenderId,
                     e.SenderName,
-                    false,
                     VietnameseTextFolder.ExtractInitials(e.SenderName),
                     e.SenderColorIndex));
             }

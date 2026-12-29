@@ -280,7 +280,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             Nx.Socket.Chat.AdministeredRoomMembersOutcome page = await owner.RoomAdministration
                 .ListMembersAsync(room, atMax, after, RoomMemberRole.Moderator, 25).ConfigureAwait(true);
 
-            Assert.Equal((OpStatus.Ok, room, true), (page.Status, page.RoomId, page.HasMore));
+            Assert.Equal((OpStatus.Ok, true), (page.Status, page.HasMore));
             Assert.Equal((found, "Mai", RoomMemberRole.Moderator), (page.Members[0].MemberId, page.Members[0].DisplayName, page.Members[0].Role));
             _ = await this._administration.Received(1)
                 .ListMembersAsync(Arg.Any<RequestContext>(), new RoomId(room), atMax, new MemberId(after), RoomMemberRole.Moderator, 25, Arg.Any<CancellationToken>())

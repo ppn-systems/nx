@@ -13,7 +13,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity;
-using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -194,7 +193,7 @@ public sealed class ChatMentionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice@mentiona.vn").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob@mentiona.vn").ConfigureAwait(true);
             TaskCompletionSource<ChatTimelinePush> bobReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageCreated) { _ = bobReceived.TrySetResult(p); } });
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => { _ = bobReceived.TrySetResult(p); });
 
             OpenRoomOutcome channel = await alice.Rooms.CreateChannelAsync(
                 RoomKind.PublicChannel, "mentions", initialMemberIds: [_bobId.Value, _carolId.Value]).ConfigureAwait(true);

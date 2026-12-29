@@ -11,5 +11,4 @@ namespace Nx.Socket.Identity;
 public sealed record OrganizationMemberSnapshot(
     Guid MemberId,
     string DisplayName,
-    string Email,
-    Guid AvatarObjectId = default);
+    string Email);

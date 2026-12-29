@@ -184,7 +184,6 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
                 s_member,
                 s_deviceSession,
                 "Owner",
-                ["owner"],
                 ["*"])));
         // The server moved to version 2 while this member only acknowledged version 1.
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
@@ -230,7 +229,6 @@ public sealed class PrivacyNoticeGateTests : IAsyncLifetime
                 s_member,
                 s_deviceSession,
                 "Owner",
-                ["owner"],
                 ["*"],
                 mustChange,
                 string.Empty)));

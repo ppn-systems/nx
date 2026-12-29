@@ -222,7 +222,6 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         {
             DisplayName = displayNameOverride ?? (providerName.Length > 0 ? providerName : current.DisplayName),
             Phone = phone ?? string.Empty,
-            UpdatedAt = now,
         };
         lock (_gate)
         {

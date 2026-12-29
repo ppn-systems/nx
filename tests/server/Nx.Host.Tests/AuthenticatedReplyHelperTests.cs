@@ -19,7 +19,7 @@ namespace Nx.Host.Tests;
 
 public sealed class AuthenticatedReplyHelperTests
 {
-    private sealed record Captured(OpStatus Status, Guid ConversationId);
+    private sealed record Captured(OpStatus Status, long Cursor);
 
     private static (IPacketContext<SyncConversation> Context, Func<Captured?> Reply) BuildContext(IConnection connection)
     {
@@ -30,7 +30,7 @@ public sealed class AuthenticatedReplyHelperTests
             .Do(ci =>
             {
                 SyncConversationReply reply = (SyncConversationReply)ci.Arg<IPacket>();
-                captured = new Captured(reply.Status, reply.ConversationId);
+                captured = new Captured(reply.Status, reply.Cursor);
             });
         _ = sender.ReplyAsync(Arg.Any<IPacket>(), Arg.Any<CancellationToken>()).ReturnsForAnyArgs(ValueTask.CompletedTask);
 #pragma warning restore CA2012
@@ -76,9 +76,9 @@ public sealed class AuthenticatedReplyHelperTests
         (IPacketContext<SyncConversation> context, Func<Captured?> reply) = BuildContext(connection.Connection);
         int calls = 0;
         OrganizationId seen = default;
-        Guid filled = Guid.CreateVersion7();
+        long filled = 7_000_000_001;
 
-        await PacketReplies.ExecuteAuthenticatedReplyAsync<SyncConversation, SyncConversationReply, int, Guid>(
+        await PacketReplies.ExecuteAuthenticatedReplyAsync<SyncConversation, SyncConversationReply, int, long>(
             context,
             kit.Registry,
             0,
@@ -91,7 +91,7 @@ public sealed class AuthenticatedReplyHelperTests
             static (r, value) =>
             {
                 r.Status = OpStatus.Ok;
-                r.ConversationId = value;
+                r.Cursor = value;
             },
             static (r, _) => r.Status = OpStatus.Unauthorized);
 
@@ -107,20 +107,20 @@ public sealed class AuthenticatedReplyHelperTests
         IConnection anonymous = Substitute.For<IConnection>();
         _ = anonymous.ConnectionId.Returns(9_998UL);
         (IPacketContext<SyncConversation> context, Func<Captured?> reply) = BuildContext(anonymous);
-        Guid conversationId = Guid.CreateVersion7();
+        const long Since = 42;
 
-        await PacketReplies.ExecuteAuthenticatedReplyAsync<SyncConversation, SyncConversationReply, Guid, OpStatus>(
+        await PacketReplies.ExecuteAuthenticatedReplyAsync<SyncConversation, SyncConversationReply, long, OpStatus>(
             context,
             kit.Registry,
-            conversationId,
+            Since,
             static (rc, state, ct) => Task.FromResult(OpStatus.Ok),
             static (r, status) => r.Status = status,
             static (r, state) =>
             {
                 r.Status = OpStatus.Unauthorized;
-                r.ConversationId = state;
+                r.Cursor = state;
             });
 
-        Assert.Equal(new Captured(OpStatus.Unauthorized, conversationId), reply());
+        Assert.Equal(new Captured(OpStatus.Unauthorized, Since), reply());
     }
 }

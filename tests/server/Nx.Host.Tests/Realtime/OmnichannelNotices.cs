@@ -39,7 +39,7 @@ internal static class OmnichannelNotices
             nameof(RealtimeOperation.QrLoginUpdated) => realtime.ChannelAccounts.PublishQrLoginUpdatedAsync(
                 organization,
                 member,
-                new QrLoginUpdate(Guid.NewGuid(), QrLoginStatus.Pending, Sentinel, 0, Guid.NewGuid(), Sentinel),
+                new QrLoginUpdate(Guid.NewGuid(), QrLoginStatus.Pending, Sentinel, 0, Sentinel),
                 CancellationToken.None),
             nameof(RealtimeOperation.ConversationHistoryFetchFinished) => realtime.ChannelAccounts.PublishConversationHistoryFetchFinishedAsync(
                 organization, member, Guid.NewGuid(), default, CancellationToken.None),

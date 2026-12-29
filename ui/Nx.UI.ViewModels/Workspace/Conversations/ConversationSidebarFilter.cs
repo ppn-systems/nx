@@ -116,10 +116,17 @@ internal static class ConversationSidebarFilter
             visibleRooms.Add((r, RelativeTimeFormatter.FormatShort(r.LastActivityAtUtc, nowUtc, loc), draftSnippet));
         }
 
+        // Overseen rooms follow the member's own: their pages are loaded from the foot of the list.
         visibleRooms.Sort(static (a, b) =>
         {
             int pinCmp = b.Room.IsPinned.CompareTo(a.Room.IsPinned);
-            return pinCmp != 0 ? pinCmp : b.Room.LastActivityAtUtc.CompareTo(a.Room.LastActivityAtUtc);
+            if (pinCmp != 0)
+            {
+                return pinCmp;
+            }
+
+            int overseenCmp = a.Room.IsOverseeReadOnly.CompareTo(b.Room.IsOverseeReadOnly);
+            return overseenCmp != 0 ? overseenCmp : b.Room.LastActivityAtUtc.CompareTo(a.Room.LastActivityAtUtc);
         });
 
         return new WorkspaceUnreadSnapshot(

@@ -69,7 +69,7 @@ public sealed class LostKeySignInTests : IDisposable
         _ = _socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
         _ = _socket.DeviceSessions.SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = _socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new SessionAuthOutcome(OpStatus.Ok, IdentityAuthFailure.None, "rotated", s_acme, s_member, Guid.CreateVersion7(), "Tôi", ["member"], [], false));
+            .Returns(new SessionAuthOutcome(OpStatus.Ok, IdentityAuthFailure.None, "rotated", s_acme, s_member, Guid.CreateVersion7(), "Tôi", [], false));
         LocalDataKey.Answers(_socket.DeviceSessions);
         this.Answer(OpStatus.Ok);
     }
@@ -355,7 +355,7 @@ public sealed class LostKeySignInTests : IDisposable
             .Returns(_ =>
             {
                 _keys.Unavailable = true;
-                return new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "next-token", s_acme, s_member, Guid.CreateVersion7(), "Tôi", ["member"], [], false, string.Empty);
+                return new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "next-token", s_acme, s_member, Guid.CreateVersion7(), "Tôi", [], false, string.Empty);
             });
 
         PasswordSignInOutcome outcome = await this.Gateway().SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw").ConfigureAwait(true);
@@ -395,7 +395,7 @@ public sealed class LostKeySignInTests : IDisposable
             .Returns(_ =>
             {
                 dismissed = true;
-                return new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "next-token", s_acme, s_member, Guid.CreateVersion7(), "Tôi", ["member"], [], false, string.Empty);
+                return new SignInWithPasswordOutcome(OpStatus.Ok, IdentityAuthFailure.None, "next-token", s_acme, s_member, Guid.CreateVersion7(), "Tôi", [], false, string.Empty);
             });
         ServerConnectionGateway gateway = this.Gateway();
 
@@ -600,7 +600,6 @@ public sealed class LostKeySignInTests : IDisposable
                     s_member,
                     Guid.CreateVersion7(),
                     "Tôi",
-                    ["member"],
                     [],
                     false,
                     string.Empty);

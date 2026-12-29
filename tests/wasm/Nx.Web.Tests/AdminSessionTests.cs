@@ -746,7 +746,6 @@ public sealed class AdminSessionTests : IAsyncLifetime
                 s_member,
                 s_deviceSession,
                 "Owner",
-                ["owner"],
                 permissions,
                 mustChange,
                 string.Empty)));
@@ -773,7 +772,6 @@ public sealed class AdminSessionTests : IAsyncLifetime
             s_member,
             s_deviceSession,
             "Owner",
-            permissions.Length == 0 ? ["owner"] : ["custom"],
             permissions.Length == 0 ? ["*"] : permissions);
 
     private static SessionAuthOutcome AuthFail(IdentityAuthFailure failure)

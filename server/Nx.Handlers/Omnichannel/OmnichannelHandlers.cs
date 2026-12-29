@@ -237,18 +237,13 @@ public sealed class OmnichannelHandlers
             static (SyncConversationReply reply, SyncConversationResult state) =>
             {
                 reply.Status = state.Status;
-                reply.ConversationId = state.ConversationId;
                 reply.HasMore = state.HasMore;
                 reply.Cursor = state.Cursor;
                 reply.Messages = state.Status == OpStatus.Ok
                     ? OmnichannelWireMapper.ToWire(state.Messages)
                     : [];
             },
-            static (reply, state) =>
-            {
-                reply.Status = OpStatus.Unauthorized;
-                reply.ConversationId = state.conversationId;
-            });
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     /// <summary>Opcode <c>0x4014</c>. Sends an outbound message on a conversation.</summary>

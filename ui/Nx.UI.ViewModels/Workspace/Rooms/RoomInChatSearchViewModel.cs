@@ -173,7 +173,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
             others.Add(new SharedMediaSenderOption(
                 member.MemberId,
                 member.DisplayName,
-                false,
                 VietnameseTextFolder.ExtractInitials(member.DisplayName),
                 member.AvatarColorIndex));
         }
@@ -181,7 +180,6 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         SharedMediaSenderOption mine = new(
             selfId,
             _loc.MediaStorageSenderYouOption,
-            true,
             VietnameseTextFolder.ExtractInitials(self?.DisplayName ?? _session.Account.DisplayName),
             self?.AvatarColorIndex ?? AvatarPalette.FromId(selfId));
         this.Filters.SetSenders(mine, others);

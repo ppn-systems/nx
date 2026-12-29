@@ -13,11 +13,6 @@ namespace Nx.UI.Core.Text;
 /// <param name="AccountName">The channel account of the conversation.</param>
 public readonly record struct QuickReplyValues(string? ContactName, string? AgentName, string? AccountName);
 
-/// <summary>A quick reply with its names filled in.</summary>
-/// <param name="Text">The text; a placeholder without a usable value is still in it.</param>
-/// <param name="Missing">Each placeholder that is still in the text, once.</param>
-public readonly record struct QuickReplyFill(string Text, IReadOnlyList<string> Missing);
-
 /// <summary>
 /// The placeholders of a quick reply and their replacement. The server accepts exactly these four (a test holds both sides
 /// together) and stores the text as written: the client fills them in.
@@ -44,13 +39,12 @@ public static class QuickReplyPlaceholders
     /// </summary>
     /// <param name="template">The quick reply as written.</param>
     /// <param name="values">The names of the conversation the text goes into.</param>
-    /// <returns>The filled text and what is left to fill in by hand.</returns>
-    public static QuickReplyFill Fill(string template, QuickReplyValues values)
+    /// <returns>The filled text; a placeholder without a usable value is still in it.</returns>
+    public static string Fill(string template, QuickReplyValues values)
     {
         ArgumentNullException.ThrowIfNull(template);
 
         StringBuilder text = new(template.Length);
-        List<string> missing = [];
         int copied = 0;
         int start = template.IndexOf("{{", StringComparison.Ordinal);
         while (start >= 0)
@@ -63,14 +57,7 @@ public static class QuickReplyPlaceholders
             }
 
             string? value = ValueOf(token, values);
-            if (value is null)
-            {
-                if (!missing.Contains(token))
-                {
-                    missing.Add(token);
-                }
-            }
-            else
+            if (value is not null)
             {
                 _ = text.Append(template, copied, start - copied).Append(value);
                 copied = start + token.Length;
@@ -80,7 +67,7 @@ public static class QuickReplyPlaceholders
         }
 
         _ = text.Append(template, copied, template.Length - copied);
-        return new QuickReplyFill(text.ToString(), missing);
+        return text.ToString();
     }
 
     /// <summary>The placeholders <paramref name="text"/> contains, each once; other text in double braces is not one.</summary>

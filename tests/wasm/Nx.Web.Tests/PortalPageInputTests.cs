@@ -176,7 +176,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
         AdministeredRoomSnapshot listed = new(room, RoomKind.PublicChannel, "Lop", 2, 0, [], 1, 1, false, false, false);
         static Task<AdministeredRoomMembersOutcome> Page(Guid room, params string[] names)
             => Task.FromResult(new AdministeredRoomMembersOutcome(
-                OpStatus.Ok, room, [.. names.Select(static n => new RoomMemberSnapshot(Guid.CreateVersion7(), n, RoomMemberRole.Member, Guid.Empty))], false));
+                OpStatus.Ok, [.. names.Select(static n => new RoomMemberSnapshot(Guid.CreateVersion7(), n, RoomMemberRole.Member, Guid.Empty))], false));
         _ = this._client.RoomAdministration
             .ListRoomsAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed], false)));
@@ -247,7 +247,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
     {
         _ = this._client.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["owner"], permissions)));
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", permissions)));
         SessionFactoryFake factory = new();
         factory.Enqueue(this._client);
         InMemoryVault vault = new() { Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner") };

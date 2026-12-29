@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Labels.S2C;
 using Nx.Contracts.Chat.Messages;
@@ -88,7 +87,7 @@ public sealed class ChatRealtimeNotifierTests
     }
 
     [Fact]
-    public async Task PublishRoomMessageChangedAsync_UsesGivenKindAndMessageModSeq()
+    public async Task PublishRoomMessageChangedAsync_PushesTheChangedMessageWithItsModSeq()
     {
         OrganizationId organization = RealtimeIds.NewOrganization();
         RoomId room = RoomId.NewVersion7();
@@ -100,9 +99,8 @@ public sealed class ChatRealtimeNotifierTests
         await notifier.PublishRoomMessageChangedAsync(organization, record, MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageEdited, null, CancellationToken.None);
 
         RoomTimelineEvent captured = RoomTimelineEvent.Deserialize(Assert.Single(reader.Received).Bytes);
-        Assert.Equal(RoomTimelineEventKind.MessageEdited, captured.Kind);
         Assert.Equal(record.ModSeq, captured.Message.ModSeq);
-        Assert.Equal(3L, captured.RoomSeq);
+        Assert.Equal(3L, captured.Message.RoomSeq);
         Assert.Equal("edited text", captured.Message.Body);
     }
 
@@ -123,7 +121,6 @@ public sealed class ChatRealtimeNotifierTests
         byte[] bytes = Assert.Single(reader.Received).Bytes;
         Assert.False(bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(Original)) >= 0);
         RoomTimelineEvent captured = RoomTimelineEvent.Deserialize(bytes);
-        Assert.Equal(RoomTimelineEventKind.MessageRecalled, captured.Kind);
         Assert.True(captured.Message.IsRecalled);
         Assert.Equal(string.Empty, captured.Message.Body);
     }
@@ -145,7 +142,7 @@ public sealed class ChatRealtimeNotifierTests
 
         await Task.WhenAll(pending);
 
-        long[] delivered = [.. reader.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).RoomSeq)];
+        long[] delivered = [.. reader.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).Message.RoomSeq)];
         Assert.Equal(Enumerable.Range(1, 20).Select(i => (long)i), delivered);
     }
 
@@ -180,7 +177,7 @@ public sealed class ChatRealtimeNotifierTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrganization, member), foreign.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        await notifier.PublishContactsChangedAsync(organization, member, ContactsChangeKind.FriendRequestReceived, CancellationToken.None);
+        await notifier.PublishContactsChangedAsync(organization, member, CancellationToken.None);
 
         Assert.Equal(RealtimeIds.Member(organization, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([ContactsChangedEvent.StaticOpCode], own.OpCodes);

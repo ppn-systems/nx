@@ -430,7 +430,6 @@ public sealed class InboxServiceTests
                 AssigneeMemberIds = assignees,
                 Kind = kind,
                 CreatedAt = _time.GetUtcNow(),
-                UpdatedAt = _time.GetUtcNow(),
             },
             "Khách Zalo");
         _inbox.SeedContact(
@@ -439,7 +438,6 @@ public sealed class InboxServiceTests
             {
                 Id = contact,
                 DisplayName = "Khách Zalo",
-                UpdatedAt = _time.GetUtcNow(),
             });
         return (id, contact);
     }
@@ -464,7 +462,6 @@ public sealed class InboxServiceTests
             State = ChannelAccountState.Active,
             CreatedByMemberId = s_admin,
             CreatedAt = _time.GetUtcNow(),
-            UpdatedAt = _time.GetUtcNow(),
         });
 
         _service = new InboxService(_inbox, _identity, _realtime, _time, NullLogger<InboxService>.Instance);

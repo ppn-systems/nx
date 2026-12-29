@@ -370,7 +370,7 @@ internal static class TestData
         => new(Key(serverKey), "nx.example.test", "wss://nx.example.test/ws/", OrganizationId, "Test Member", "member@example.test", token, lastUsed);
 
     public static SessionAuthReply Reply(string token, OpStatus status = OpStatus.Ok, IdentityAuthFailure failure = IdentityAuthFailure.None)
-        => new(status, failure, token, OrganizationId, MemberId, Guid.Parse("33333333-3333-3333-3333-333333333333"), "Test Member", ["member"], ["chat.read"], false);
+        => new(status, failure, token, OrganizationId, MemberId, Guid.Parse("33333333-3333-3333-3333-333333333333"), "Test Member", ["chat.read"], false);
 }
 
 internal sealed class Harness : IDisposable

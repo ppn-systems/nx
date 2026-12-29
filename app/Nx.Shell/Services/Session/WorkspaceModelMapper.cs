@@ -348,7 +348,6 @@ internal static class WorkspaceModelMapper
                 InvitationId = inv.InvitationId,
                 RoomId = inv.RoomId,
                 RoomName = inv.RoomName,
-                RoomAvatarObjectId = inv.RoomAvatarObjectId,
                 MemberCount = inv.MemberCount,
                 InviterMemberId = inv.InviterMemberId,
                 InviterDisplayName = inv.InviterDisplayName,

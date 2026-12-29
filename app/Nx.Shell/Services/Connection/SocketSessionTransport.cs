@@ -78,7 +78,6 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
             o.MemberId,
             o.DeviceSessionId,
             o.DisplayName ?? string.Empty,
-            o.RoleSlugs ?? [],
             o.EffectivePermissions ?? [],
             o.MustChangePassword,
             o.IsOrganizationAdmin)
@@ -100,7 +99,6 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
             o.MemberId,
             o.DeviceSessionId,
             o.DisplayName ?? string.Empty,
-            o.RoleSlugs ?? [],
             o.EffectivePermissions ?? [],
             o.MustChangePassword,
             o.IsOrganizationAdmin)

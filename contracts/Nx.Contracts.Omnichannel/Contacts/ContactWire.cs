@@ -27,12 +27,4 @@ public sealed partial class ContactWire
     /// <summary>Agent-entered phone, or empty.</summary>
     [SerializeOrder(2)]
     public string Phone { get; set; } = string.Empty;
-
-    /// <summary>Avatar storage object, or <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(3)]
-    public Guid AvatarObjectId { get; set; }
-
-    /// <summary>Last update time in Unix milliseconds.</summary>
-    [SerializeOrder(4)]
-    public long UpdatedAtUnixMs { get; set; }
 }

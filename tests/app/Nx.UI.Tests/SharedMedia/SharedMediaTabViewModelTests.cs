@@ -150,7 +150,6 @@ public sealed class SharedMediaTabViewModelTests
         Assert.Equal(
             [null, s_me, s_lan, s_binh],
             t.SenderOptions.Select(o => o.SenderId).ToArray());
-        Assert.True(t.SenderOptions[1].IsMine);
         Assert.Equal(new LocalizationService().MediaStorageSenderYouOption, t.SenderOptions[1].Label);
 
         t.SelectedSender = t.SenderOptions[3];

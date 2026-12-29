@@ -12,7 +12,6 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -65,8 +64,8 @@ public sealed class RoomInvitationAcceptServiceTests
         Assert.Equal(
             [
                 $"room:{s_invitee.Value}:{s_room.Value}:{RoomListChangeKind.Joined}",
-                $"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}",
-                $"contacts:{s_inviter.Value}:{ContactsChangeKind.RoomInvitationUpdated}",
+                $"contacts:{s_invitee.Value}",
+                $"contacts:{s_inviter.Value}",
             ],
             f.Notifier.Events);
     }
@@ -102,7 +101,7 @@ public sealed class RoomInvitationAcceptServiceTests
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Context, s_invitation, accept: true).ConfigureAwait(true));
 
         _ = Assert.Single(f.Notifier.Events, static e => e.StartsWith("contacts:", StringComparison.Ordinal));
-        Assert.Contains($"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}", f.Notifier.Events);
+        Assert.Contains($"contacts:{s_invitee.Value}", f.Notifier.Events);
     }
 
     [Fact]
@@ -159,8 +158,8 @@ public sealed class RoomInvitationAcceptServiceTests
         await f.Groups.DidNotReceiveWithAnyArgs().AddMemberToRoomGroupAsync(default, default, default, default).ConfigureAwait(true);
         Assert.Equal(
             [
-                $"contacts:{s_invitee.Value}:{ContactsChangeKind.RoomInvitationUpdated}",
-                $"contacts:{s_inviter.Value}:{ContactsChangeKind.RoomInvitationUpdated}",
+                $"contacts:{s_invitee.Value}",
+                $"contacts:{s_inviter.Value}",
             ],
             f.Notifier.Events);
     }
@@ -351,10 +350,9 @@ public sealed class RoomInvitationAcceptServiceTests
         public Task PublishContactsChangedAsync(
             OrganizationId organizationId,
             MemberId memberId,
-            ContactsChangeKind changeKind,
             CancellationToken ct = default)
         {
-            this.Events.Add($"contacts:{memberId.Value}:{changeKind}");
+            this.Events.Add($"contacts:{memberId.Value}");
             return Task.CompletedTask;
         }
     }

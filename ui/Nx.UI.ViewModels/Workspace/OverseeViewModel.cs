@@ -28,6 +28,7 @@ public sealed partial class OverseeViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly Action<IReadOnlyList<ConversationRoomItem>> _apply;
     private readonly ActionNotice _notice;
+    private int _listing;
 
     /// <summary>Creates the oversee entry over the session and the workspace hooks.</summary>
     public OverseeViewModel(
@@ -46,6 +47,9 @@ public sealed partial class OverseeViewModel : ObservableObject
         _apply = apply;
     }
 
+    /// <summary>Raised after the rooms of a listing just opened are in the conversation list.</summary>
+    public event Action? Listed;
+
     /// <summary>True when the signed-in account holds the oversee permission.</summary>
     public bool IsAvailable => _session.Account.EffectivePermissions.Contains(Permission);
 
@@ -59,6 +63,27 @@ public sealed partial class OverseeViewModel : ObservableObject
     /// <summary>Localized status line: empty, denied or blank.</summary>
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
+
+    /// <summary>Forgets the listing: the reloaded room list no longer holds its rooms, so there is no next page of it.</summary>
+    internal void Forget()
+    {
+        _listing++;
+        this.Rooms = [];
+        this.HasMore = false;
+    }
+
+    /// <summary>Reads the right again. Without it there is no next page to ask for.</summary>
+    internal void RightsChanged()
+    {
+        this.OnPropertyChanged(nameof(this.IsAvailable));
+        if (!this.IsAvailable)
+        {
+            this.Forget();
+        }
+    }
+
+    [RelayCommand]
+    private void DismissStatus() => this.StatusText = string.Empty;
 
     /// <summary>Loads the audited room list and merges the rooms into the conversation list.</summary>
     [RelayCommand]
@@ -80,6 +105,7 @@ public sealed partial class OverseeViewModel : ObservableObject
         this.HasMore = hasMore;
         this.StatusText = rooms.Count == 0 ? _loc.OverseeRoomListEmpty : string.Empty;
         _apply(rooms);
+        this.Listed?.Invoke();
     }
 
     /// <summary>Loads the next page of oversee rooms after the last known room.</summary>
@@ -91,7 +117,9 @@ public sealed partial class OverseeViewModel : ObservableObject
             return;
         }
 
-        if (await this.ListAsync(this.Rooms[^1].RoomId, ct).ConfigureAwait(true) is not (bool hasMore, IReadOnlyList<ConversationRoomItem> rooms))
+        int asked = _listing;
+        if (await this.ListAsync(this.Rooms[^1].RoomId, ct).ConfigureAwait(true) is not (bool hasMore, IReadOnlyList<ConversationRoomItem> rooms)
+            || asked != _listing)
         {
             return;
         }

@@ -9,7 +9,7 @@
              Background="{DynamicResource Nx.SidebarBg}">
     <Grid RowDefinitions="Auto,Auto,*,Auto">
         <!-- Search Box + Desktop New Chat/Group OR Mobile Unified + Menu -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="12,12,12,8">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="12,12,12,8">
             <Border Grid.Column="0"
                     Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
@@ -123,6 +123,30 @@
                     </MultiBinding>
                 </Button.IsVisible>
                 <PathIcon Data="{DynamicResource Nx.Icon.Globe}" Width="16" Height="16" />
+            </Button>
+
+            <Button x:Name="OverseeButton"
+                    Grid.Column="6"
+                    Command="{Binding Oversee.OpenCommand}"
+                    AutomationProperties.Name="{Binding L.OverseeEntryLabel}"
+                    ToolTip.Tip="{Binding L.OverseeEntryLabel}"
+                    Margin="4,0,0,0"
+                    Width="30"
+                    Height="30"
+                    Padding="0"
+                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.TextSecondary}">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Oversee.IsAvailable" />
+                        <Binding Path="!Navigation.IsOmnichannelSection" />
+                        <Binding Path="!Navigation.IsCompactLayout" />
+                    </MultiBinding>
+                </Button.IsVisible>
+                <PathIcon Data="{DynamicResource Nx.Icon.Eye}" Width="16" Height="16" />
             </Button>
 
             <Button x:Name="MobileListPlusButton"
@@ -456,7 +480,7 @@
         </Border>
 
         <!-- Strangers Summary Row + Virtualized Conversation List -->
-        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*">
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*,Auto">
             <views:AgentStatusRowView Grid.Row="0" />
 
             <!-- Manager notice: channel accounts that need to be signed in again; never dismissable -->
@@ -768,10 +792,58 @@
 
             <views:ConversationListEmptyView Grid.Row="3" IsVisible="{Binding ConversationList.HasEmptyState}" />
 
+            <!-- Oversee: the next page at the end of the list, and what the listing has to say when it shows nothing. -->
+            <StackPanel Grid.Row="4" IsVisible="{Binding !Navigation.IsOmnichannelSection}">
+                <Button x:Name="OverseeLoadMoreButton"
+                        Command="{Binding Oversee.LoadMoreCommand}"
+                        Content="{Binding L.OverseeLoadMore}"
+                        AutomationProperties.Name="{Binding L.OverseeLoadMore}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Margin="6,4,6,8"
+                        Padding="8,7"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        Background="{DynamicResource Nx.Surface}"
+                        Foreground="{DynamicResource Nx.TextPrimary}">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Oversee.HasMore" />
+                            <Binding Path="ConversationList.HasOverseeRows" />
+                        </MultiBinding>
+                    </Button.IsVisible>
+                </Button>
+                <Border x:Name="OverseeStatusStrip"
+                        IsVisible="{Binding Oversee.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        BorderBrush="{DynamicResource Nx.Border}"
+                        BorderThickness="0,1,0,0"
+                        Padding="16,2,8,2">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{Binding Oversee.StatusText}"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <Button x:Name="DismissOverseeStatusButton"
+                                Grid.Column="1"
+                                Command="{Binding Oversee.DismissStatusCommand}"
+                                AutomationProperties.Name="{Binding L.CloseButton}"
+                                ToolTip.Tip="{Binding L.CloseButton}"
+                                Width="32"
+                                Height="32"
+                                Padding="0"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                Background="Transparent">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </StackPanel>
+
             <!-- Global search results: room-title matches + message hits (covers the list while the query has 2+ chars) -->
             <ScrollViewer x:Name="SidebarSearchResults"
                           Grid.Row="0"
-                          Grid.RowSpan="4"
+                          Grid.RowSpan="5"
                           Background="{DynamicResource Nx.SidebarBg}"
                           HorizontalScrollBarVisibility="Disabled"
                           IsVisible="{Binding ConversationList.MessageSearch.IsActive}">

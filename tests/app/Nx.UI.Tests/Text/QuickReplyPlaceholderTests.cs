@@ -20,10 +20,10 @@ public sealed class QuickReplyPlaceholderTests
     [InlineData("{{{agent.name}}} {{order.id}} {{ agent.name }} {{", "{Nguyễn Văn Đạt} {{order.id}} {{ agent.name }} {{")]
     public void Fill_ReplacesEachPlaceholder(string template, string expected)
     {
-        QuickReplyFill fill = QuickReplyPlaceholders.Fill(template, s_all);
+        string fill = QuickReplyPlaceholders.Fill(template, s_all);
 
-        Assert.Equal(expected, fill.Text);
-        Assert.Empty(fill.Missing);
+        Assert.Equal(expected, fill);
+        Assert.Empty(QuickReplyPlaceholders.Find(fill));
     }
 
     [Theory]
@@ -33,17 +33,17 @@ public sealed class QuickReplyPlaceholderTests
     [InlineData("Lan (Lanie) Anh", "Anh")]
     public void Fill_FirstName_SkipsATrailingPartInBrackets(string name, string expected)
     {
-        QuickReplyFill fill = QuickReplyPlaceholders.Fill("{{contact.first_name}}", s_all with { ContactName = name });
+        string fill = QuickReplyPlaceholders.Fill("{{contact.first_name}}", s_all with { ContactName = name });
 
-        Assert.Equal(expected, fill.Text);
+        Assert.Equal(expected, fill);
     }
 
     [Fact]
     public void Fill_NameThatIsOnlyInBrackets_LeavesTheFirstNameToFill()
     {
-        QuickReplyFill fill = QuickReplyPlaceholders.Fill("{{contact.first_name}}", s_all with { ContactName = "(Công ty Minh Tâm)" });
+        string fill = QuickReplyPlaceholders.Fill("{{contact.first_name}}", s_all with { ContactName = "(Công ty Minh Tâm)" });
 
-        Assert.Equal(["{{contact.first_name}}"], fill.Missing);
+        Assert.Equal(["{{contact.first_name}}"], QuickReplyPlaceholders.Find(fill));
     }
 
     [Theory]
@@ -55,29 +55,29 @@ public sealed class QuickReplyPlaceholderTests
     [InlineData("0912***678")]
     [InlineData("•••• 678")]
     [InlineData("0909 882 xxx")]
-    public void Fill_WithoutAName_LeavesThePlaceholderAndNamesItOnce(string? name)
+    public void Fill_WithoutAName_LeavesThePlaceholders(string? name)
     {
-        QuickReplyFill fill = QuickReplyPlaceholders.Fill(
+        string fill = QuickReplyPlaceholders.Fill(
             "{{contact.name}} {{contact.first_name}} {{contact.name}}",
             new QuickReplyValues(name, null, null));
 
-        Assert.Equal("{{contact.name}} {{contact.first_name}} {{contact.name}}", fill.Text);
-        Assert.Equal(["{{contact.name}}", "{{contact.first_name}}"], fill.Missing);
+        Assert.Equal("{{contact.name}} {{contact.first_name}} {{contact.name}}", fill);
+        Assert.Equal(["{{contact.name}}", "{{contact.first_name}}"], QuickReplyPlaceholders.Find(fill));
     }
 
     [Fact]
     public void Fill_NameEndingInAPhoneNumber_KeepsOnlyTheFirstNameToFill()
     {
-        QuickReplyFill fill = QuickReplyPlaceholders.Fill("{{contact.name}} {{contact.first_name}}", new QuickReplyValues("Mai 0912345678", null, null));
+        string fill = QuickReplyPlaceholders.Fill("{{contact.name}} {{contact.first_name}}", new QuickReplyValues("Mai 0912345678", null, null));
 
-        Assert.Equal("Mai 0912345678 {{contact.first_name}}", fill.Text);
+        Assert.Equal("Mai 0912345678 {{contact.first_name}}", fill);
     }
 
     [Fact]
     public void Fill_NeverLooksForPlaceholdersInAnInsertedName()
     {
-        QuickReplyFill fill = QuickReplyPlaceholders.Fill("Chào {{contact.name}}", s_all with { ContactName = "{{agent.name}}" });
+        string fill = QuickReplyPlaceholders.Fill("Chào {{contact.name}}", s_all with { ContactName = "{{agent.name}}" });
 
-        Assert.Equal("Chào {{agent.name}}", fill.Text);
+        Assert.Equal("Chào {{agent.name}}", fill);
     }
 }

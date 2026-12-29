@@ -159,6 +159,16 @@
                     </StackPanel>
                 </Grid>
 
+                <Button x:Name="ReleaseNotesButton"
+                        AutomationProperties.Name="{Binding L.SettingsUpdateReleaseNotes}"
+                        Content="{Binding L.SettingsUpdateReleaseNotes}"
+                        Click="OnReleaseNotesClick"
+                        IsVisible="{Binding Updates.HasReleaseNotes}"
+                        HorizontalAlignment="Left"
+                        Padding="0,4"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.Accent}" />
+
                 <ProgressBar Minimum="0"
                              Maximum="1"
                              Height="6"
