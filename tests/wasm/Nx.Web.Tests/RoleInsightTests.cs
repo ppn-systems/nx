@@ -581,11 +581,11 @@ public sealed class RoleInsightTests
     [Fact]
     public void Warnings_NameWhatTheRoleCannotUse()
     {
-        string[] nodes = ["organization.member.create", "chat.message.post", "compliance.export"];
+        string[] nodes = ["organization.member.create", "chat.message.post", "compliance.export", "compliance.erase"];
 
         Assert.True(RolesScreen.LacksUseOfApp(nodes));
         Assert.False(RolesScreen.LacksUseOfApp(RoleCompiler.Effective(["*"], [], []).Keys));
-        Assert.Equal(["compliance.export", "organization.member.create"], RolesScreen.RankBlocked(nodes, 199));
+        Assert.Equal(["compliance.erase", "organization.member.create"], RolesScreen.RankBlocked(nodes, 199));
         Assert.Empty(RolesScreen.RankBlocked(nodes, 200));
     }
 

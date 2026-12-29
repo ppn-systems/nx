@@ -22,6 +22,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
     private readonly RoomCloser _closer;
     private readonly RoomOpener _opener;
     private readonly Action _listInvalidated;
+    private readonly Action<Guid> _gone;
     private bool _disposed;
 
     public OmnichannelSessionEvents(
@@ -33,7 +34,8 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         ConversationListViewModel list,
         RoomCloser closer,
         RoomOpener opener,
-        Action listInvalidated)
+        Action listInvalidated,
+        Action<Guid> gone)
     {
         _session = session;
         _dispatcher = dispatcher;
@@ -44,6 +46,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
         _closer = closer;
         _opener = opener;
         _listInvalidated = listInvalidated;
+        _gone = gone;
 
         _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
         _session.OmnichannelMessagesCaughtUp += this.OnSessionOmnichannelMessagesCaughtUp;
@@ -121,6 +124,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
 
             _closer.ForgetReadRefusal(roomId);
             _cache.RemoveRoom(roomId);
+            _gone(roomId);
             if (_room.ActiveRoomId == roomId)
             {
                 _closer.CloseGone(roomId);

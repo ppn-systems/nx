@@ -18,6 +18,7 @@ using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Connection;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Customers;
 using Nx.UI.ViewModels.Workspace.Loading;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Refresh;
@@ -217,6 +218,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _stageCatalog.Changed += this.ReadRowsOnArchivedStep;
         _customerMarks = new CustomerListMarks(_stageCatalog, _loc, _time, _dispatcher.Post, () => this.ConversationList.Conversations, _cache.FindRoom);
         this.ConversationList.CustomerMarks = _customerMarks;
+        HashSet<Guid> customerWrites = [];
         this.CustomerCare = new CustomerCareViewModel(
             _session,
             _dispatcher,
@@ -224,7 +226,21 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _time,
             this.Room,
             _stageCatalog,
-            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty,
+            customerWrites);
+        this.Customers = new CustomerListViewModel(
+            _session,
+            _dispatcher,
+            _loc,
+            _time,
+            this.Navigation,
+            _stageCatalog,
+            () => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty,
+            _cache.FindRoom,
+            this.OpenFromCustomerListAsync,
+            this.RequestAvatar,
+            this.ActionBanner.Show,
+            customerWrites);
         _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
         this.ConversationList.ConversationPicked += roomId =>
         {
@@ -273,6 +289,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             _stageCatalog.Reload();
             this.CustomerCare.Follow();
+            this.Customers.OnPermissionsChanged();
         };
         this.CustomerInfo.AccountNoticesChanged += this.Room.NotifyMarkerRightsChanged;
         this.Room.ListInvalidated += this.RefreshConversationList;
@@ -318,9 +335,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.WireDangerConfirmation();
         this.WireOversee();
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
-        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass);
+        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass, this.Customers.OnConversationGone);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
-        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync);
+        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, this.Customers.OnAccessChanged);
         _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener, _cache, _closer);
         _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
         _loc.LocaleChanged += this.OnServerKeyLocaleChanged;
@@ -336,12 +353,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             {
                 _roomList.Abandon();
                 this.MessageTimeline.ShowPollsOffline();
+                this.Customers.ShowDisconnected();
             },
             ct =>
             {
                 this.MessageTimeline.RetryFailedMedia();
                 _stageCatalog.Reload();
                 this.CustomerCare.Reload();
+                this.Customers.Reload();
                 return _loader.LoadNetworkAsync(true, ct);
             });
         _rateLimited = session as IRateLimitWorkspaceSession;
@@ -378,6 +397,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>The sales care card of the open customer.</summary>
     public CustomerCareViewModel CustomerCare { get; }
+
+    /// <summary>The customers in care, the second view of the omnichannel section.</summary>
+    public CustomerListViewModel Customers { get; }
 
     /// <summary>The sidebar conversation list.</summary>
     public ConversationListViewModel ConversationList { get; }
@@ -512,6 +534,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.Dispose();
         _dueTasks?.Dispose();
         this.CustomerCare.Dispose();
+        this.Customers.Dispose();
         _customerMarks.Dispose();
         _stageCatalog.Dispose();
         this.Room.GroupParticipants.Dispose();
@@ -536,6 +559,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             this.RefreshConversationList();
         }
+    }
+
+    // A tap on a customer. A row without a conversation opens nothing, and is still the newest wish.
+    private Task OpenFromCustomerListAsync(Guid roomId)
+    {
+        if (roomId != Guid.Empty)
+        {
+            return this.OpenCustomerConversationAsync(roomId);
+        }
+
+        _wishes++;
+        return Task.CompletedTask;
     }
 
     private void RefreshConversationList() => this.ConversationList.RefreshConversationList();

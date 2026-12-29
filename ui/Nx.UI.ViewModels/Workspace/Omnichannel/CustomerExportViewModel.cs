@@ -92,10 +92,10 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
     /// <inheritdoc />
     public void Dispose() => _loc.PropertyChanged -= this.OnLocaleChanged;
 
-    /// <summary>Re-reads what is offered after the conversation or the member's rights changed; another customer closes the confirmation.</summary>
+    /// <summary>Re-reads what is offered after the conversation or the member's rights changed; another customer or a lost right closes the confirmation.</summary>
     internal void Refresh()
     {
-        if (this.IsOpen && this.CustomerOfActiveRoom() != _contactId)
+        if (this.IsOpen && (!this.CanOffer || this.CustomerOfActiveRoom() != _contactId))
         {
             this.IsOpen = false;
         }

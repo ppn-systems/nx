@@ -55,7 +55,11 @@ public sealed record CustomerTask(
     string Note,
     DateTimeOffset DueAtUtc,
     int Version,
-    DateTimeOffset? DoneAtUtc);
+    DateTimeOffset? DoneAtUtc)
+{
+    /// <summary>Member the task is for; <see cref="Guid.Empty"/> when not known.</summary>
+    public Guid MemberId { get; init; }
+}
 
 /// <summary>A task to set.</summary>
 /// <param name="Kind">What the agent means to do.</param>
