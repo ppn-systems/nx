@@ -14,6 +14,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -723,6 +724,342 @@ public sealed class CustomerCareCardHeadlessTests
         Assert.False(vm.CustomerCare.TaskForm.IsOpen);
         await Task.CompletedTask.ConfigureAwait(true);
     }, deal: Deal(), task: OpenTask(s_now.AddHours(1)));
+
+    [Fact]
+    public Task AReadThatEndsAfterAPush_KeepsTheNewerDeal_AndTheTaskThatArrived() => this.RunAsync(async (vm, view) =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.HoldLoad = hold;
+        this.Reconnect();
+        Dispatcher.UIThread.RunJobs();
+
+        this._care.PushDeal(Deal() with { StageId = FakeCustomerCareClient.Quoting, Version = 2 });
+        this._care.PushTask(ChannelVmFixture.Contact, OpenTask(s_now.AddHours(1)));
+        Dispatcher.UIThread.RunJobs();
+        hold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Bước Mới", "Bước hiện tại Báo giá"], view.StepNames());
+        Assert.StartsWith("Gọi", view.Text("CareTaskText"), StringComparison.Ordinal);
+        view.Press(view.Steps()[0]);
+        Assert.Equal($"move 2 {FakeCustomerCareClient.New}", this._care.Calls[^1]);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task ADealPushedWhileTheReadRuns_IsNotThrownAway() => this.RunAsync(async (vm, view) =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.HoldLoad = hold;
+        this.Reconnect();
+        Dispatcher.UIThread.RunJobs();
+
+        this._care.PushDeal(Deal());
+        Dispatcher.UIThread.RunJobs();
+        hold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(2, view.Steps().Count);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ADealClosedByAColleague_KeepsWhatWasTyped_AndSaysSo() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        view.Box("CareNeedBox").Text = "Đang gõ dở";
+        view.Box("CareNeedAmountBox").Text = "5000000";
+        Dispatcher.UIThread.RunJobs();
+
+        this._care.PushDeal(Deal() with { Outcome = DealOutcome.Won, Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(view.Box("CareNeedBox").IsEffectivelyVisible);
+        Assert.Equal(this._loc.Get("CareStale"), view.Text("CareNotice"));
+
+        this._care.PushDeal(Deal() with { Version = 3 });
+        Dispatcher.UIThread.RunJobs();
+        view.Press("CareAddNeedButton");
+
+        Assert.Equal("Đang gõ dở", view.Box("CareNeedBox").Text);
+        Assert.Equal("5.000.000", view.Box("CareNeedAmountBox").Text);
+        view.Press("CareSaveNeedButton");
+        Assert.Equal("update 3 Đang gõ dở 5000000", this._care.Calls[^1]);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Theory]
+    [InlineData("CareWonButton")]
+    [InlineData("CareLostButton")]
+    public Task ADealClosedByAColleague_IsSaidForAnOrderAndForTheReasons(string open) => this.RunAsync(async (vm, view) =>
+    {
+        view.Press(open);
+        if (open == "CareWonButton")
+        {
+            view.Box("CareWonAmountBox").Text = "8000000";
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        this._care.PushDeal(Deal() with { Outcome = DealOutcome.Lost, Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(this._loc.Get("CareStale"), view.Text("CareNotice"));
+        if (open == "CareWonButton")
+        {
+            this._care.PushDeal(Deal() with { Version = 3 });
+            Dispatcher.UIThread.RunJobs();
+            view.Press(open);
+            Assert.Equal("8.000.000", view.Box("CareWonAmountBox").Text);
+        }
+
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task OurOwnOrder_ToldByAPushBeforeItsAnswer_IsNoChangeOfAColleague() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareWonButton");
+        view.Box("CareWonAmountBox").Text = "8000000";
+        Dispatcher.UIThread.RunJobs();
+        TaskCompletionSource hold = new();
+        this._care.Hold = hold;
+        view.Press("CareConfirmWonButton");
+
+        this._care.PushDeal(Deal() with { Outcome = DealOutcome.Won, Amount = 8_000_000, Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+        hold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(vm.CustomerCare.HasNotice);
+        Assert.False(view.Box("CareWonAmountBox").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task ASaveAfterAColleaguesChange_IsCheckedAgainstTheVersionTheEditorOpenedWith() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+        view.Box("CareNeedBox").Text = "Của tôi";
+        Dispatcher.UIThread.RunJobs();
+        this._care.PushDeal(Deal() with { Need = "Của đồng nghiệp", Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+
+        view.Press("CareSaveNeedButton");
+
+        Assert.Equal("update 1 Của tôi ", this._care.Calls[^1]);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Need = "Cũ" });
+
+    [Fact]
+    public Task OurOwnMoveWhileEditing_MovesTheEditorsVersionOn() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+        view.Box("CareNeedBox").Text = "Của tôi";
+        Dispatcher.UIThread.RunJobs();
+        view.Press(view.Steps()[1]);
+
+        view.Press("CareSaveNeedButton");
+
+        Assert.Equal("update 2 Của tôi ", this._care.Calls[^1]);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Need = "Cũ" });
+
+    [Fact]
+    public Task TheTaskForm_DoesNotFollowTheAgentToAnotherCustomer() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddTaskButton");
+        view.Form().FindControl<TextBox>("CareTaskNoteBox")!.Text = "Chỉ của khách này";
+        Dispatcher.UIThread.RunJobs();
+
+        await vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+        Assert.Equal(string.Empty, vm.CustomerCare.TaskForm.Note);
+        Assert.DoesNotContain(this._care.Calls, static c => c.StartsWith("set", StringComparison.Ordinal));
+        view.Press("CareAddTaskButton");
+        Assert.Equal(string.Empty, view.Form().FindControl<TextBox>("CareTaskNoteBox")!.Text ?? string.Empty);
+    });
+
+    [Fact]
+    public Task ATapBesideTheForm_KeepsTheDraft_UntilCancel() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddTaskButton");
+        view.Press(view.Buttons("Gặp").Single());
+        view.Form().FindControl<TextBox>("CareTaskNoteBox")!.Text = "Mang báo giá";
+        Dispatcher.UIThread.RunJobs();
+
+        view.View.FindControl<Popup>("CareTaskPopup")!.IsOpen = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+        view.Press("CareAddTaskButton");
+
+        Assert.Equal("Mang báo giá", view.Form().FindControl<TextBox>("CareTaskNoteBox")!.Text);
+        Assert.Equal(FollowUpKind.Meet, vm.CustomerCare.TaskForm.Kinds.Single(static k => k.IsSelected).Value);
+        view.Press(view.Buttons(this._loc.Get("CareCancel")).Single());
+        view.Press("CareAddTaskButton");
+        Assert.Equal(string.Empty, vm.CustomerCare.TaskForm.Note);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Theory]
+    [InlineData(OpStatus.Stale, "CareStale")]
+    [InlineData(OpStatus.Unavailable, "CareWriteFailed")]
+    public Task ARefusedTask_KeepsTheNote_SaysSo_AndShowsWhatTheServerHolds(OpStatus refusal, string notice) => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddTaskButton");
+        view.Form().FindControl<TextBox>("CareTaskNoteBox")!.Text = "Gửi hợp đồng";
+        Dispatcher.UIThread.RunJobs();
+        this._care.Tasks.Add(OpenTask(s_now.AddHours(1)));
+        this._care.Refusal = refusal;
+
+        view.Press(view.Buttons("Sáng mai").Single());
+
+        _ = Assert.Single(this._care.Calls, static c => c.StartsWith("set", StringComparison.Ordinal));
+        Assert.True(vm.CustomerCare.TaskForm.IsOpen);
+        Assert.Equal("Gửi hợp đồng", vm.CustomerCare.TaskForm.Note);
+        Assert.Equal(this._loc.Get(notice), view.Text("CareNotice"));
+        Assert.StartsWith("Gọi", view.Text("CareTaskText"), StringComparison.Ordinal);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ARefusedFinish_SaysSo_AndReadsTheTaskAgain() => this.RunAsync(async (vm, view) =>
+    {
+        this._care.Refusal = OpStatus.Stale;
+        this._care.Tasks[0] = this._care.Tasks[0] with { Kind = FollowUpKind.Meet, Version = 2 };
+
+        view.Press("CareFinishTaskButton");
+
+        Assert.Equal(this._loc.Get("CareStale"), view.Text("CareNotice"));
+        Assert.StartsWith("Gặp", view.Text("CareTaskText"), StringComparison.Ordinal);
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, task: OpenTask(s_now.AddHours(1)));
+
+    [Fact]
+    public Task AWriteUnderWay_IsNotSentAgainAfterGoingAwayAndBack() => this.RunAsync(async (vm, view) =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.Hold = hold;
+        view.Press("CareOpenDealButton");
+        await vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+
+        view.Press("CareOpenDealButton");
+
+        _ = Assert.Single(this._care.Calls, static c => c.StartsWith("open", StringComparison.Ordinal));
+        Assert.Equal(this._loc.Get("CareBusy"), view.Text("CareNotice"));
+
+        // Its answer arrives for a card that left and came back: the card reads again.
+        hold.SetResult();
+        await WaitAsync(() => view.Steps().Count > 0).ConfigureAwait(true);
+        Assert.Equal(2, view.Steps().Count);
+    });
+
+    [Fact]
+    public Task ATaskSavedWhileAMoveRuns_IsSaid_AndTheFormStays() => this.RunAsync(async (vm, view) =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.Hold = hold;
+        view.Press(view.Steps()[1]);
+        view.Press("CareAddTaskButton");
+
+        view.Press(view.Buttons("Sáng mai").Single());
+
+        Assert.Equal(this._loc.Get("CareBusy"), view.Text("CareNotice"));
+        Assert.True(vm.CustomerCare.TaskForm.IsOpen);
+        Assert.Null(this._care.Draft);
+        hold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(vm.CustomerCare.HasNotice);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Theory]
+    [InlineData("5.000.000", "5.000.000")]
+    [InlineData("5,000,000", "5.000.000")]
+    [InlineData("5 000 000", "5.000.000")]
+    [InlineData("5000000đ", "5.000.000")]
+    [InlineData("5,000,000.00", null)]
+    [InlineData("5000000,50", null)]
+    [InlineData("12345678901234", null)]
+    public Task APastedAmount_IsTakenWhole_OrLeavesTheOldOneAndSaysWhy(string pasted, string? taken) => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+        TextBox box = view.Box("CareNeedAmountBox");
+        await view.Window.Clipboard!.SetTextAsync(pasted).ConfigureAwait(true);
+        box.SelectAll();
+
+        box.Paste();
+        await WaitAsync(() => vm.CustomerCare.HasNotice || box.Text != "7.000").ConfigureAwait(true);
+
+        Assert.Equal(taken ?? "7.000", box.Text);
+        Assert.Equal(taken is null ? this._loc.Get("CareAmountRefused") : string.Empty, vm.CustomerCare.Notice);
+    }, deal: Deal() with { Amount = 7_000 });
+
+    [Fact]
+    public Task AFullAmountField_TakesNoFurtherDigit() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+        TextBox box = view.Box("CareNeedAmountBox");
+        Assert.True(box.Focus(NavigationMethod.Tab));
+        box.ClearSelection();
+        box.CaretIndex = 0;
+
+        view.Window.KeyTextInput("9");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("1.234.567.890.123", box.Text);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Amount = 1_234_567_890_123 });
+
+    [Fact]
+    public Task ATaskForTomorrow_SaysSo_AndBecomesTodayAtMidnight() => this.RunAsync(async (vm, view) =>
+    {
+        DateTime due = new(2026, 12, 19, 9, 0, 0, DateTimeKind.Unspecified);
+        Assert.EndsWith(this._loc.Format("CareDueTomorrowFormat", due), view.Text("CareTaskText"), StringComparison.Ordinal);
+
+        this._time.Advance(TimeSpan.FromHours(14));
+        await WaitAsync(() => view.Text("CareTaskText").EndsWith(this._loc.Format("CareDueTodayFormat", due), StringComparison.Ordinal)).ConfigureAwait(true);
+
+        Assert.EndsWith(this._loc.Format("CareDueTodayFormat", due), view.Text("CareTaskText"), StringComparison.Ordinal);
+    }, task: OpenTask(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero)));
+
+    [Fact]
+    public Task AOneTapTimeThatPassedWhileTheFormStood_IsRefusedAtTheSave() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddTaskButton");
+        Button afternoon = view.Buttons("Chiều nay").Single();
+        this._time.Advance(TimeSpan.FromHours(6));
+
+        view.Press(afternoon);
+
+        Assert.Null(this._care.Draft);
+        Assert.Equal(this._loc.Get("CareTaskTimePast"), view.Form().FindControl<TextBlock>("CareTaskRefusal")!.Text);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ATimeTheClocksSkip_IsCalledSkipped() => this.RunAsync(async (vm, view) =>
+    {
+        this._time.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+        view.Press("CareAddTaskButton");
+        vm.CustomerCare.TaskForm.Own.Date = new DateTime(2027, 3, 28);
+        vm.CustomerCare.TaskForm.Own.Time = new TimeSpan(2, 30, 0);
+        Dispatcher.UIThread.RunJobs();
+
+        view.Press(view.Buttons(this._loc.Get("CareSave")).Single());
+
+        Assert.Null(this._care.Draft);
+        Assert.Equal(this._loc.Get("CareTaskTimeSkipped"), view.Form().FindControl<TextBlock>("CareTaskRefusal")!.Text);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    private void Reconnect()
+        => ((ISessionConnectionWorkspaceSession)this._session!).ConnectionStateChanged +=
+            Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
     private static async Task WaitAsync(Func<bool> done)
     {

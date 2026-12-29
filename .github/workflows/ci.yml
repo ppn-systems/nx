@@ -10,7 +10,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  # Pushes to master share one group: one run goes on, the newest waits and GitHub drops those between.
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -29,26 +30,16 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.detect.outputs.code }}
-      aot: ${{ steps.detect.outputs.aot }}
-      android: ${{ steps.detect.outputs.android }}
+      mobile: ${{ steps.detect.outputs.mobile }}
+      mobile_heads: ${{ steps.detect.outputs.mobile_heads }}
       android_apk: ${{ steps.detect.outputs.android_apk }}
       smoke: ${{ steps.detect.outputs.smoke }}
       satellite_smoke: ${{ steps.detect.outputs.satellite_smoke }}
-      satellites: ${{ steps.satellites.outputs.list }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
-
-      # The script holds the one list of satellites; the satellite smoke matrix is built from it.
-      - name: List the satellites
-        id: satellites
-        shell: bash
-        run: |
-          set -euo pipefail
-          list=$(bash tests/deploy/satellite-smoke.sh --list)
-          echo "list=$list" >> "$GITHUB_OUTPUT"
 
       - name: Classify changed files
         id: detect
@@ -57,8 +48,18 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          emit() { echo "code=$1" >> "$GITHUB_OUTPUT"; echo "aot=$2" >> "$GITHUB_OUTPUT"; echo "android=$3" >> "$GITHUB_OUTPUT"; echo "smoke=$4" >> "$GITHUB_OUTPUT"; echo "satellite_smoke=$5" >> "$GITHUB_OUTPUT"; echo "android_apk=$6" >> "$GITHUB_OUTPUT"; echo "CHANGES: code=$1 aot=$2 android=$3 smoke=$4 satellite_smoke=$5 android_apk=$6"; }
-          all() { echo "$1"; emit true true true true true true; exit 0; }
+          # android_apk: the emulator job publishes the whole app, so the head is not compiled a second time.
+          emit() {
+            local heads=() mobile=false list
+            if [ "$2" = true ] && [ "$5" != true ]; then heads+=('{"name":"android","os":"ubuntu-latest"}'); fi
+            # The iOS leg stays off until macOS runners are available: only on manual dispatch, so push/PR runs never queue.
+            if [ "$EVENT_NAME" = workflow_dispatch ]; then heads+=('{"name":"ios","os":"macos-26"}'); fi
+            if [ "${#heads[@]}" -gt 0 ]; then mobile=true; fi
+            list=$(IFS=,; echo "[${heads[*]}]")
+            { echo "code=$1"; echo "android=$2"; echo "smoke=$3"; echo "satellite_smoke=$4"; echo "android_apk=$5"; echo "mobile=$mobile"; echo "mobile_heads=$list"; } >> "$GITHUB_OUTPUT"
+            echo "CHANGES: code=$1 android=$2 smoke=$3 satellite_smoke=$4 android_apk=$5 mobile=$mobile"
+          }
+          all() { echo "$1"; emit true true true true true; exit 0; }
 
           [ "$EVENT_NAME" = "pull_request" ] || all "event $EVENT_NAME: run everything"
           git rev-parse --verify -q 'HEAD^2' >/dev/null || all "no merge parent: run everything"
@@ -68,28 +69,27 @@ jobs:
 
           ignore='^(docs/|\.agents/|\.github/ISSUE_TEMPLATE/|LICENSE$|\.gitignore$|\.github/(labels|release-drafter|dependabot)\.yml$|\.github/(pull_request_template\.md|CODEOWNERS)$|\.github/workflows/(deploy|deploy-admin|release-drafter|repo-label-sync|cleanup-pr-caches)\.yml$)|\.md$'
           tail='\.github/actions/|\.github/workflows/ci\.yml$|Directory\.(Build|Packages)\.(props|targets)$|nuget\.config$|global\.json$|\.editorconfig$|[^/]*\.slnx?$'
-          aot_re="^(contracts/|server/|satellites/|tests/deploy/aot-guard\.test\.sh$|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           and_re="^(app/|brands/|socket/|ui/|contracts/|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           # The emulator check publishes the whole app, so only for what can break the publish or the start of it: the head,
           # the check, the workflows and the setup action that run it, the SDK, the package versions and the shared build settings.
           apk_re='^(app/Nx\.Android/|app/Nx\.Shell/Platform/|socket/Nx\.Socket\.Sessions/|brands/|scripts/android-emulator-(check\.sh|signin\.py)$|Directory\.(Build|Packages)\.(props|targets)$|global\.json$|\.github/actions/|\.github/workflows/(ci|packages)\.yml$)'
-          smoke_re="^(contracts/|server/|deploy/docker-compose\.yml$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$"
+          # The image builds of the two smoke tests are the Native AOT publish of the Host and of the satellites.
+          smoke_re="^(contracts/|server/|deploy/docker-compose\.yml$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
           # Both compose smoke tests share a file; the satellite one also runs migrate-init, so what changes the Host image counts.
           smoke_lib_re='^tests/deploy/smoke-lib\.sh$'
-          satellite_re="^(contracts/|server/|satellites/|deploy/docker-compose\.yml$|deploy/docker/[^/]+\.Dockerfile$|deploy/postgres/|tests/deploy/satellite-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$"
+          satellite_re="^(contracts/|server/|satellites/|deploy/docker-compose\.yml$|deploy/docker/[^/]+\.Dockerfile$|deploy/postgres/|tests/deploy/satellite-smoke\.(sh|hcl)$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
 
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }
 
-          code=false; aot=false; android=false; smoke=false; satellite=false; apk=false
+          code=false; android=false; smoke=false; satellite=false; apk=false
           if matches -v "$ignore"; then code=true; fi
-          if matches "$aot_re"; then aot=true; fi
           if matches "$and_re"; then android=true; fi
           if matches "$apk_re"; then apk=true; fi
           if matches "$smoke_re"; then smoke=true; fi
           if matches "$smoke_lib_re"; then smoke=true; satellite=true; fi
           if matches "$satellite_re"; then satellite=true; fi
-          emit "$code" "$aot" "$android" "$smoke" "$satellite" "$apk"
+          emit "$code" "$android" "$smoke" "$satellite" "$apk"
 
   # Every test project is in exactly one of these shards and in exactly one Windows job; CiTestShardTests fails otherwise.
   test:
@@ -102,24 +102,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: app
-            expected: 1
+          - shard: server
             images: postgres:17-alpine
-            projects: tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj
-          - shard: host
-            expected: 2
-            images: postgres:17-alpine
-            projects: tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj tests/satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj
+            projects: tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj tests/satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj
           - shard: satellites
-            expected: 6
             images: postgres:17-alpine chrislusf/seaweedfs:4.58
             projects: tests/satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj tests/satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj tests/satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj tests/satellites/Nx.Satellites.Media.Tests/Nx.Satellites.Media.Tests.csproj tests/satellites/Nx.Satellites.Runtime.Tests/Nx.Satellites.Runtime.Tests.csproj
           - shard: light
-            expected: 5
             projects: tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj tests/socket/Nx.Socket.Tests/Nx.Socket.Tests.csproj tests/socket/Nx.Socket.Sessions.Tests/Nx.Socket.Sessions.Tests.csproj tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj
-          # On its own: these take longer than every other test of a shard together.
+          # On its own: these take longer than every other test of a shard together. It runs in parts.
           - shard: ui
-            expected: 1
             projects: tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj
 
     steps:
@@ -128,6 +120,12 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-dotnet
+
+      # Once per run is enough: the setting it proves is the same for every Native AOT project.
+      - name: A publish fails on a method that can only throw
+        if: matrix.shard == 'light'
+        shell: bash
+        run: bash tests/deploy/aot-guard.test.sh
 
       - name: Deploy script tests
         if: matrix.shard == 'satellites'
@@ -182,30 +180,12 @@ jobs:
           IMAGES: ${{ matrix.images }}
         run: bash tests/deploy/pull-images.sh --reaper $IMAGES
 
+      # The projects of the shard run at once, at most one for each core. Each must report its tests.
       - name: Run tests
         shell: bash
         env:
           PROJECTS: ${{ matrix.projects }}
-          EXPECTED: ${{ matrix.expected }}
-        run: |
-          set -uo pipefail
-          log="$RUNNER_TEMP/test.log"
-          : > "$log"
-          failed=0
-          for p in $PROJECTS; do
-            dotnet test "$p" -c Release --no-build --verbosity minimal --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type none 2>&1 | tee -a "$log"
-            if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-              echo "::error::dotnet test failed for $p"
-              failed=1
-            fi
-          done
-          passed=$(grep -c '^Passed! ' "$log" || true)
-          echo "Passed! lines: $passed (expected $EXPECTED)"
-          if [ "$passed" -ne "$EXPECTED" ]; then
-            echo "::error::expected $EXPECTED 'Passed!' lines, found $passed"
-            failed=1
-          fi
-          exit "$failed"
+        run: python3 -I scripts/test-in-parts.py $PROJECTS
 
   # The client's tests, which take longest, apart from the rest.
   windows-client:
@@ -232,13 +212,13 @@ jobs:
           dotnet build tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj -c Release
 
       - name: Run the client tests
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $ErrorActionPreference = 'Stop'
-          dotnet test tests/socket/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release --no-build --verbosity minimal
-          dotnet test tests/socket/Nx.Socket.Sessions.Tests/Nx.Socket.Sessions.Tests.csproj -c Release --no-build --verbosity minimal
-          dotnet test tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj -c Release --no-build --verbosity minimal
+        shell: bash
+        env:
+          PROJECTS: >-
+            tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj
+            tests/socket/Nx.Socket.Tests/Nx.Socket.Tests.csproj
+            tests/socket/Nx.Socket.Sessions.Tests/Nx.Socket.Sessions.Tests.csproj
+        run: python -I scripts/test-in-parts.py $PROJECTS
 
   windows:
     name: Build & Test (windows-latest)
@@ -263,65 +243,22 @@ jobs:
           dotnet build tests/Nx.Tests.slnx -c Release --no-restore
 
       - name: Run unit, architecture, contract, and portal tests
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $ErrorActionPreference = 'Stop'
-          $filterArgs = @('--filter', 'Category!=Integration')
-          dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --no-build --verbosity minimal
-          dotnet test tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj -c Release --no-build --verbosity minimal
-          dotnet test tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj -c Release --no-build --verbosity minimal @filterArgs
-          dotnet test tests/satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj -c Release --no-build --verbosity minimal --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type none @filterArgs
-          dotnet test tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj -c Release --no-build --verbosity minimal --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type none @filterArgs
-          dotnet test tests/satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj -c Release --no-build --verbosity minimal
-          dotnet test tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj -c Release --no-build --verbosity minimal --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type none @filterArgs
-          dotnet test tests/satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj -c Release --no-build --verbosity minimal --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type none @filterArgs
-          dotnet test tests/satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj -c Release --no-build --verbosity minimal
-          dotnet test tests/satellites/Nx.Satellites.Media.Tests/Nx.Satellites.Media.Tests.csproj -c Release --no-build --verbosity minimal @filterArgs
-          dotnet test tests/satellites/Nx.Satellites.Runtime.Tests/Nx.Satellites.Runtime.Tests.csproj -c Release --no-build --verbosity minimal
-          dotnet test tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release --no-build --verbosity minimal
-
-  aot-publish:
-    name: Native AOT publish (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.aot == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Nx.Host
-            project: server/Nx.Host/Nx.Host.csproj
-          - name: Nx.Sidecar
-            project: satellites/Nx.Sidecar/Nx.Sidecar.csproj
-          - name: Nx.Connector.Zalo
-            project: satellites/Nx.Connector.Zalo/Nx.Connector.Zalo.csproj
-          - name: Nx.Connector.Messenger
-            project: satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj
-          - name: Nx.FCM
-            project: satellites/Nx.FCM/Nx.FCM.csproj
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-dotnet
-
-      # Once per run is enough: the setting it proves is the same for all five projects.
-      - name: A publish fails on a method that can only throw
-        if: matrix.name == 'Nx.Host'
         shell: bash
-        run: bash tests/deploy/aot-guard.test.sh
-
-      - name: Native AOT publish (linux-x64)
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $ErrorActionPreference = 'Stop'
-          dotnet restore ${{ matrix.project }} -r linux-x64
-          dotnet publish ${{ matrix.project }} -c Release -r linux-x64 --no-restore
+        env:
+          PROJECTS: >-
+            tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj
+            tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj
+            tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj
+            tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj
+            tests/satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj
+            tests/satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj
+            tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj
+            tests/satellites/Nx.Connector.Messenger.Tests/Nx.Connector.Messenger.Tests.csproj
+            tests/satellites/Nx.Satellites.Http.Tests/Nx.Satellites.Http.Tests.csproj
+            tests/satellites/Nx.Satellites.Media.Tests/Nx.Satellites.Media.Tests.csproj
+            tests/satellites/Nx.Satellites.Runtime.Tests/Nx.Satellites.Runtime.Tests.csproj
+            tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj
+        run: python -I scripts/test-in-parts.py --without-integration $PROJECTS
 
   host-smoke:
     name: Host smoke test (compose)
@@ -357,16 +294,14 @@ jobs:
           NX_SMOKE_IMAGE: nx-host:smoke
         run: bash tests/deploy/host-smoke.sh
 
+  # One job for every satellite: the Host image, which only runs migrate-init here, is built once, and the images are
+  # built at the same time.
   satellite-smoke:
-    name: Satellite smoke test (${{ matrix.service }})
+    name: Satellite smoke test
     needs: changes
     if: needs.changes.outputs.satellite_smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        service: ${{ fromJSON(needs.changes.outputs.satellites) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -374,44 +309,28 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # The Host image only runs migrate-init here. Read what the Host smoke job and Packages cached; write nothing.
-      - name: Build the Host image
-        uses: docker/build-push-action@v7
+      - name: Build the images
+        uses: docker/bake-action@v7
+        env:
+          CACHE_WRITE: ${{ github.event_name == 'push' }}
         with:
-          context: .
-          file: deploy/docker/host.Dockerfile
+          source: .
+          files: tests/deploy/satellite-smoke.hcl
           load: true
-          tags: nx-host:smoke
-          cache-from: |
-            type=gha,scope=host-smoke
-            type=gha,scope=host
 
-      # Cached as the Host image is: only a push writes, and a Packages run started by hand on master is read too.
-      - name: Build the satellite image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: deploy/docker/${{ matrix.service }}.Dockerfile
-          load: true
-          tags: nx-satellite:smoke
-          cache-from: |
-            type=gha,scope=satellite-smoke-${{ matrix.service }}
-            type=gha,scope=${{ matrix.service }}
-          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope=satellite-smoke-{0}', matrix.service) || '' }}
-
-      - name: Start and stop the satellite
+      - name: Start and stop the satellites
         shell: bash
         timeout-minutes: 10
         env:
           NX_SMOKE_IMAGE: nx-host:smoke
-          NX_SMOKE_SATELLITE_IMAGE: nx-satellite:smoke
-          SERVICE: ${{ matrix.service }}
-        run: bash tests/deploy/satellite-smoke.sh "$SERVICE"
+          NX_SMOKE_SATELLITE_IMAGE: nx-{}:smoke
+        run: bash tests/deploy/satellite-smoke.sh
 
   mobile-heads:
     name: Mobile head (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    # Only when the emulator job does not publish the head, and on manual dispatch for iOS.
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -419,9 +338,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The iOS leg is off until macOS runners are available: it is only in the matrix on manual dispatch, so
-        # push/PR runs never queue for a macOS runner.
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"name":"android","os":"ubuntu-latest"},{"name":"ios","os":"macos-26"}]' || '[{"name":"android","os":"ubuntu-latest"}]') }}
+        include: ${{ fromJSON(needs.changes.outputs.mobile_heads) }}
 
     steps:
       - uses: actions/checkout@v7
@@ -507,7 +424,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [changes, test, windows, windows-client, aot-publish, mobile-heads, host-smoke, satellite-smoke, android-emulator]
+    needs: [changes, test, windows, windows-client, mobile-heads, host-smoke, satellite-smoke, android-emulator]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -515,8 +432,7 @@ jobs:
         shell: bash
         env:
           CODE: ${{ needs.changes.outputs.code }}
-          AOT: ${{ needs.changes.outputs.aot }}
-          ANDROID: ${{ needs.changes.outputs.android }}
+          MOBILE: ${{ needs.changes.outputs.mobile }}
           ANDROID_APK: ${{ needs.changes.outputs.android_apk }}
           SMOKE: ${{ needs.changes.outputs.smoke }}
           SATELLITE_SMOKE: ${{ needs.changes.outputs.satellite_smoke }}
@@ -524,16 +440,22 @@ jobs:
           R_TEST: ${{ needs.test.result }}
           R_WINDOWS: ${{ needs.windows.result }}
           R_WINDOWS_CLIENT: ${{ needs.windows-client.result }}
-          R_AOT: ${{ needs.aot-publish.result }}
           R_MOBILE: ${{ needs.mobile-heads.result }}
           R_SMOKE: ${{ needs.host-smoke.result }}
           R_SATELLITE_SMOKE: ${{ needs.satellite-smoke.result }}
           R_EMULATOR: ${{ needs.android-emulator.result }}
         run: |
           set -uo pipefail
-          echo "CI gate: code=$CODE aot=$AOT android=$ANDROID smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK"
+          echo "CI gate: code=$CODE mobile=$MOBILE smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK"
           fail=0
           if [ "$R_CHANGES" != "success" ]; then echo "::error::Detect changes: $R_CHANGES"; fail=1; fi
+          # An empty flag (a misspelled output) would read as "not wanted", and its job would be skipped without a word.
+          for flag in CODE MOBILE ANDROID_APK SMOKE SATELLITE_SMOKE; do
+            case "${!flag}" in
+              true | false) ;;
+              *) echo "::error::Detect changes: $flag is '${!flag}', not true or false"; fail=1 ;;
+            esac
+          done
           check() { # name flag result
             if [ "$2" = "true" ]; then want=success; else want=skipped; fi
             if [ "$3" != "$want" ]; then echo "::error::$1: result '$3', expected '$want' (flag=$2)"; fail=1; fi
@@ -541,8 +463,7 @@ jobs:
           check "Test shards" "$CODE" "$R_TEST"
           check "Build & Test (windows-latest)" "$CODE" "$R_WINDOWS"
           check "Client tests (windows-latest)" "$CODE" "$R_WINDOWS_CLIENT"
-          check "Native AOT publish" "$AOT" "$R_AOT"
-          check "Mobile head" "$ANDROID" "$R_MOBILE"
+          check "Mobile head" "$MOBILE" "$R_MOBILE"
           check "Host smoke test" "$SMOKE" "$R_SMOKE"
           check "Satellite smoke test" "$SATELLITE_SMOKE" "$R_SATELLITE_SMOKE"
           check "Android APK starts" "$ANDROID_APK" "$R_EMULATOR"

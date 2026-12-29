@@ -27,7 +27,7 @@ D15 (c) says: a new platform changes only one table row, one `satellites/Nx.Conn
 
 ## Solutions, CI and deploy
 
-See "Adding a project" in `deploy-and-ci`: solution files, the CI shard list and its expected count, the Windows job, the AOT publish matrix, a Dockerfile, a compose service behind its own profile, the feature resolution script and the package workflow.
+See "Adding a project" in `deploy-and-ci`: solution files, the CI shard list, the Windows job, a Dockerfile, the satellite smoke list and bake file, a compose service behind its own profile, the feature resolution script and the package workflow.
 
 ## Database
 

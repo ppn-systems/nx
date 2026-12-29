@@ -3354,4 +3354,10 @@
   <data name="CareSectionTitle" xml:space="preserve">
     <value>Chăm sóc khách</value>
   </data>
+  <data name="CareBusy" xml:space="preserve">
+    <value>Đang lưu thay đổi trước, hãy bấm lại sau giây lát</value>
+  </data>
+  <data name="CareAmountRefused" xml:space="preserve">
+    <value>Không dán được: số tiền là số đồng nguyên, nhiều nhất 13 chữ số</value>
+  </data>
 </root>

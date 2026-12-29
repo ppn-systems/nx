@@ -19,9 +19,11 @@ public partial class CustomerCareCardView : UserControl
     {
         this.InitializeComponent();
         this.CareTaskPopup.Opened += this.PlaceTaskForm;
-        this.CareNeedAmountBox.TextChanged += AmountBoxBehavior.Group;
-        this.CareWonAmountBox.TextChanged += AmountBoxBehavior.Group;
+        AmountBoxBehavior.Attach(this.CareNeedAmountBox, this.RefuseAmount);
+        AmountBoxBehavior.Attach(this.CareWonAmountBox, this.RefuseAmount);
     }
+
+    private void RefuseAmount() => (this.DataContext as WorkspaceViewModel)?.CustomerCare.RefuseAmount();
 
     // On the phone the form is a sheet at the bottom of the screen; on the desktop it hangs below the task row.
     private void PlaceTaskForm(object? sender, EventArgs e)

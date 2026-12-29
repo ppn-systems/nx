@@ -264,6 +264,18 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         ISocketSession socket = NewSocket();
         _ = socket.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => gate.Task);
+        // Each restored session connects in a loop of its own, on a pool thread that may start late.
+        TaskCompletionSource connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int connects = 0;
+        _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            if (Interlocked.Increment(ref connects) == 3)
+            {
+                _ = connected.TrySetResult();
+            }
+
+            return new WireHelloOutcome(WireHelloStatus.Ok, 0);
+        });
         IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
         _ = hosts.GetAsync(HostKey, Arg.Any<CancellationToken>())
             .Returns(new KnownHostRecord(HostKey, Url, ServerKey, DateTimeOffset.UnixEpoch));
@@ -292,6 +304,9 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
         Assert.Equal(AccountRestoreStatus.NoStoredSignIn, (await gateway.RestoreAccountAsync("no-such-account").ConfigureAwait(true)).Status);
         Assert.Equal(4, sockets);
         Assert.Equal(4, (await new FileSessionTokenVault(path).ReadAllAsync().ConfigureAwait(true)).Count);
+
+        // Closing ends a loop that has not connected yet, so all three are awaited first.
+        await connected.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
         // Closing waits for the sign-in that resumes, so it has to end.
         _ = gate.TrySetCanceled();

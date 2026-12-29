@@ -17,17 +17,19 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 ## CI (`.github/workflows/ci.yml`)
 
 - The required check is `CI gate`. It fails when a needed job failed, was cancelled, or was skipped although its change flag was set. Individual jobs may be skipped legitimately.
-- A new push cancels the running CI of the same PR. A `CI gate` that failed only because of that is not a failure of the code; say so on the PR instead of pushing again.
-- Change detection: a PR that touches only `docs/`, `.agents/`, `*.md` and a few repository metadata files runs no build and no test. Server, satellite and contract changes add the five Native AOT publish jobs; client changes add the Android build. A push to `master` runs everything.
+- A new push cancels the running CI of the same PR. A `CI gate` that failed only because of that is not a failure of the code; say so on the PR instead of pushing again. Pushes to `master` share one group and cancel nothing: one run goes on, the newest waits, and GitHub drops those between.
+- Jobs, not steps, are what wait for a runner, and the repository has about 20 runners at once: split work inside a job and add no job.
+- Change detection: a PR that touches only `docs/`, `.agents/`, `*.md` and a few repository metadata files runs no build and no test. Server, satellite and contract changes run the smoke jobs, whose image builds are the Native AOT publish; client changes compile the Android head, in the emulator job when that runs and otherwise on its own. A push to `master` runs everything. `CiChangeFlagTests` runs the classifying script for sample changes.
 - `Android APK starts (emulator)` publishes the APK as released, runs `scripts/android-emulator-check.sh` and then signs in against a real Host (`scripts/android-emulator-signin.py`), for changes to the Android head, `app/Nx.Shell/Platform/`, `socket/Nx.Socket.Sessions/`, the scripts, `ci.yml`, `packages.yml`, `global.json`, package versions, shared build settings or composite actions; `Packages` runs the same check before it signs.
 - A change to the Host, its image or its part of the compose file runs `bash tests/deploy/host-smoke.sh`: it starts `postgres`, `migrate-init` and `host` from the real compose file, deploys a second version with `remote-deploy.sh`, and needs Docker, so `tests/deploy/run.sh` does not include it.
-- The `Nx.Host` AOT publish job first runs `bash tests/deploy/aot-guard.test.sh`, which proves that a publish still fails on a method that can only throw. It needs clang, so `tests/deploy/run.sh` does not include it.
-- Linux test shards run integration tests (Docker is present). `Nx.UI.Tests` has a shard of its own, and the deploy script tests run in the `satellites` shard, which is done long before the others.
-- The two Windows jobs run every test project without the integration tests: `Client tests (windows-latest)` the socket and UI tests, `Build & Test (windows-latest)` the rest. `CI gate` needs both.
+- The `light` test shard runs `bash tests/deploy/aot-guard.test.sh`, which proves that a publish still fails on a method that can only throw. It needs clang, so `tests/deploy/run.sh` does not include it.
+- Linux test shards run integration tests (Docker is present). `Nx.UI.Tests` has a shard of its own, and the deploy script tests run in the `satellites` shard. `deploy/remote-deploy.test.sh` runs its cases at the same time, so a case shares no file with another.
+- `scripts/test-in-parts.py` runs the test projects of a job, on Linux and Windows: at most as many processes as cores, each log printed whole, and a failing one named; a `dotnet test` still running after `TIMEOUT_SECONDS` (below the job's timeout) is killed with its children and its log printed. The gate also fails when a flag of the `changes` job is neither `true` nor `false`. A project in its `PARTS` runs in several processes, split by namespace; the last part takes what no other takes, and the step fails unless the parts together ran as many tests as `--list-tests` names. A project that becomes slow gets an entry there. Tests that run beside others must wait for a signal or a time, never for a number of turns.
+- The two Windows jobs run every test project without the integration tests (`--without-integration`): `Client tests (windows-latest)` the socket and UI tests, `Build & Test (windows-latest)` the rest. `CI gate` needs both.
 - `CiTestShardTests` fails when a test project is not in exactly one Linux shard and exactly one Windows job, and when the gate would pass although a job failed, was cancelled or was skipped.
 - Each Linux shard pulls its container images with retries before its tests (`tests/deploy/pull-images.sh`), because Testcontainers tries a pull once. A test that starts a new image adds it to the shard's `images` in `ci.yml`; `CiTestImageParityTests` compares the two. The reaper's tag is read from the built Testcontainers package.
-- Each shard counts the projects that reported success and compares with its `expected` number.
-- A change to a satellite, its image, its part of the compose file, or anything that changes the Host image runs `bash tests/deploy/satellite-smoke.sh <service>`, one job per satellite: the service starts on a database migrated by `migrate-init`, stays up and stops with exit code 0, also behind an init process. A new satellite goes into the script's list, from which CI builds the matrix.
+- A shard fails when a project of it ends with an error or reports no test.
+- A change to a satellite, its image, its part of the compose file, or anything that changes the Host image runs the one `Satellite smoke test` job: `tests/deploy/satellite-smoke.hcl` builds the Host image and every satellite image at the same time, and `bash tests/deploy/satellite-smoke.sh` requires each service to start on a database migrated by `migrate-init`, stay up and stop with exit code 0, also behind an init process.
 - Two PRs that are each green can break `master` together (one adds an interface member, the other an implementer). Merge `origin/master` into the branch before the PR is opened and again before it is merged.
 
 ## The .NET SDK
@@ -38,15 +40,15 @@ Owner decision D18: no compose or deployment file at the repository root. D8: se
 
 A test project:
 
-1. the Linux shard's `projects` list and its `expected` count in `ci.yml`;
-2. one Windows job's list in `ci.yml`, with the integration filter when it has integration tests;
+1. a Linux shard's `projects` list in `ci.yml`;
+2. one Windows job's `PROJECTS` list in `ci.yml`; a project with integration tests goes to the job that passes `--without-integration`;
 3. `tests/Nx.Tests.slnx`.
 
 A production project, in addition:
 
 4. `Nx.sln` and the `.slnx` of its folder;
 5. a project reference in `tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj` and a row in the allowed-references tables of `LayerDependencyTests`;
-6. for a deployable satellite: a Dockerfile in `deploy/docker` that copies the full project-reference closure and the analyzer configuration before restore (`DockerBuildContextStructureTests`), a compose service behind its own profile, the AOT publish matrix in `ci.yml`, and the image build in `.github/workflows/packages.yml`.
+6. for a deployable satellite: a Dockerfile in `deploy/docker` that copies the full project-reference closure and the analyzer configuration before restore (`DockerBuildContextStructureTests`), a compose service behind its own profile, the list in `tests/deploy/satellite-smoke.sh` and the matrix in `tests/deploy/satellite-smoke.hcl`, and the image build in `.github/workflows/packages.yml`.
 
 Workflow files are owned by the maintainer (`.github/CODEOWNERS`). A prompt that needs one of these edits declares the path.
 

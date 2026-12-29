@@ -79,6 +79,25 @@ public sealed class CustomerTaskDueShellTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADueTask_HasANotificationOfItsOwnBesideAMessageAndAReminder(bool isReminder)
+    {
+        ConversationRoomItem room = _account.AddRoom("Chị Lan", customer: true);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
+            shell.SetAppInFront(false);
+            _account.Receive(room, _time.GetUtcNow(), isDueReminder: isReminder);
+
+            _care.PushDue(this.DueTask(room));
+
+            Assert.Equal(2, _notifier.Created.Count);
+        }
+    }
+
     private CustomerTask DueTask(ConversationRoomItem room)
         => new(Guid.CreateVersion7(), Guid.CreateVersion7(), room.RoomId, FollowUpKind.Call, "Ghi chú kín", _time.GetUtcNow(), 1, null);
 

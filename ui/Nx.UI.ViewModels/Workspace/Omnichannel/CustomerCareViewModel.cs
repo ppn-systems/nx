@@ -43,7 +43,17 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     // Another customer on the card starts a new generation; an answer of an older one changes nothing.
     private int _generation;
-    private int _busyGeneration = -1;
+    // Contacts with a write under way: going away and back does not let a second one out.
+    private readonly HashSet<Guid> _busy = [];
+
+    // The deal an editor was opened on, with the version a save of it is checked against.
+    private (Guid DealId, long Version)? _edited;
+
+    // What was typed when a colleague took the editor away, for the next time it opens.
+    private (string Need, string Amount)? _kept;
+
+    // Raised by every task that arrives, so that a read asked for before it does not put an older one back.
+    private int _taskChanges;
     private Guid _contactId;
     private Guid _conversationId;
     private Guid _pendingStageId;
@@ -286,7 +296,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         {
             if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId) && _room.ActiveRoomId != _conversationId)
             {
-                this.TaskForm.Close();
+                // The draft stays for another conversation of the same customer; a reset drops it for another one.
+                this.TaskForm.IsOpen = false;
             }
 
             this.Follow();
@@ -321,6 +332,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _finished.Clear();
         _pendingStageId = Guid.Empty;
         this.OpenTask = null;
+        _edited = null;
+        _kept = null;
         this.IsLoaded = false;
         this.HasLoadFailed = false;
         this.CloseEditors();
@@ -335,6 +348,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     {
         int generation = _generation;
         Guid contact = _contactId;
+        int taskChanges = _taskChanges;
+        Dictionary<Guid, long> before = _deals.ToDictionary(static d => d.DealId, static d => d.Version);
         _stages.EnsureLoaded();
         CustomerDeals deals = await SaveCall
             .RunAsync(() => _client!.LoadDealsAsync(contact), new CustomerDeals(OpStatus.Unavailable, []))
@@ -350,17 +365,30 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         bool ok = deals.Status == OpStatus.Ok && tasks.Status == OpStatus.Ok;
         if (ok)
         {
-            _deals.Clear();
-            _deals.AddRange(deals.Deals);
+            this.TakeRead(deals.Deals, before);
             _finished.Clear();
             _finished.AddRange(tasks.Finished);
-            this.OpenTask = tasks.Open;
+            if (taskChanges == _taskChanges)
+            {
+                this.OpenTask = tasks.Open;
+            }
+
             this.IsLoaded = true;
             this.FollowInputs();
         }
 
         this.HasLoadFailed = !ok;
         this.Show();
+    }
+
+    // A deal pushed while the read was under way is newer than what the read answers.
+    private void TakeRead(IReadOnlyList<CustomerDeal> read, Dictionary<Guid, long> before)
+    {
+        List<CustomerDeal> held = [.. _deals];
+        _deals.Clear();
+        _deals.AddRange(held.Where(h => read.All(r => r.DealId != h.DealId)
+            && (!before.TryGetValue(h.DealId, out long version) || h.Version > version)));
+        _deals.AddRange(read.Select(r => held.Find(h => h.DealId == r.DealId && h.Version > r.Version) ?? r));
     }
 
     private void OnDealChanged(CustomerDeal deal)
@@ -379,6 +407,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         bool finished = this.OpenTask is not null && task?.TaskId != this.OpenTask.TaskId;
+        _taskChanges++;
         this.OpenTask = task;
         this.Show();
         if (finished)
@@ -445,10 +474,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         bool loaded = this.IsLoaded;
         this.HasOpenDeal = deal is not null;
         this.OffersOpenDeal = loaded && deal is null && this.CanEdit;
-        if (deal is null || !this.CanEdit)
-        {
-            this.CloseEditors();
-        }
+        this.DropLostEditor(deal);
 
         Guid current = _pendingStageId != Guid.Empty ? _pendingStageId : deal?.StageId ?? Guid.Empty;
         List<CustomerDealStage> stages = deal is null ? [] : [.. _stages.Active];
@@ -489,6 +515,27 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.ShowFoldedLine(rows.Find(static r => r.IsCurrent));
         this.ShowHistory();
         _clock.Rearm();
+    }
+
+    // A colleague closed the deal under an editor, or the right to edit went: what was typed is kept, and said.
+    private void DropLostEditor(CustomerDeal? deal)
+    {
+        bool editing = this.IsEditingNeed || this.IsWinning || this.IsLosing;
+        bool lost = !this.CanEdit || deal is null || (_edited is { } edited && edited.DealId != deal.DealId);
+
+        // While a write of this member is under way the deal may close because of it: its answer decides.
+        if (!editing || !lost || _busy.Contains(_contactId))
+        {
+            return;
+        }
+
+        if (this.NeedInput != _filledNeed || this.AmountInput != _filledAmount)
+        {
+            _kept = (this.NeedInput, this.AmountInput);
+        }
+
+        this.CloseEditors();
+        this.SetNotice(this.CanEdit ? "CareStale" : "CareForbidden");
     }
 
     private void ShowFoldedLine(CustomerStepRow? step)
@@ -575,63 +622,106 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.IsLosing = false;
     }
 
-    // One write at a time for a customer. A refusal keeps what was typed and takes the deal the server answered with.
-    private async Task<bool> WriteDealAsync(Func<ICustomerCareClient, Task<CustomerDealWrite>> write)
+    // Says why nothing happens while an earlier write for this customer is under way.
+    private bool MayWrite()
     {
-        int generation = _generation;
-        if (!this.CanEdit || _busyGeneration == generation)
+        if (!this.CanEdit)
         {
             return false;
         }
 
-        _busyGeneration = generation;
+        if (_busy.Contains(_contactId))
+        {
+            this.SetNotice("CareBusy");
+            return false;
+        }
+
+        return true;
+    }
+
+    // One write at a time for a customer. A refusal keeps what was typed and takes the deal the server answered with.
+    private async Task<bool> WriteDealAsync(Func<ICustomerCareClient, Task<CustomerDealWrite>> write, long sent = 0, Action? saved = null)
+    {
+        int generation = _generation;
+        Guid contact = _contactId;
+        if (!this.MayWrite())
+        {
+            return false;
+        }
+
+        _ = _busy.Add(contact);
         this.SetNotice(string.Empty);
         CustomerDealWrite answer = await SaveCall
             .RunAsync(() => write(_client!), new CustomerDealWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
+        _ = _busy.Remove(contact);
         if (generation != _generation || _disposed)
         {
+            this.ReadAgainIfBack(contact);
             return false;
         }
 
-        _busyGeneration = -1;
         _pendingStageId = Guid.Empty;
+        bool ok = answer.Status == OpStatus.Ok;
+        if (ok)
+        {
+            saved?.Invoke();
+        }
+
         if (answer.Deal is { } deal)
         {
+            // Our own write moves the editor's version on; a colleague's change does so only once it was said.
+            if (_edited is { } edited && edited.DealId == deal.DealId && (!ok || edited.Version == sent))
+            {
+                _edited = (deal.DealId, deal.Version);
+            }
+
             this.Apply(deal);
         }
 
-        if (answer.Status != OpStatus.Ok)
+        if (!ok)
         {
             this.SetNotice(RefusalKey(answer.Status));
-            this.Show();
+        }
+        else if (_noticeKey == "CareBusy")
+        {
+            this.SetNotice(string.Empty);
         }
 
-        return answer.Status == OpStatus.Ok;
+        this.Show();
+        return ok;
     }
 
     private async Task<bool> WriteTaskAsync(Func<ICustomerCareClient, Task<CustomerTaskWrite>> write)
     {
         int generation = _generation;
-        if (!this.CanEdit || _busyGeneration == generation)
+        Guid contact = _contactId;
+        if (!this.MayWrite())
         {
             return false;
         }
 
-        _busyGeneration = generation;
+        _ = _busy.Add(contact);
         this.SetNotice(string.Empty);
         CustomerTaskWrite answer = await SaveCall
             .RunAsync(() => write(_client!), new CustomerTaskWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
+        _ = _busy.Remove(contact);
         if (generation != _generation || _disposed)
         {
+            this.ReadAgainIfBack(contact);
             return false;
         }
 
-        _busyGeneration = -1;
         if (answer.Status == OpStatus.Ok)
         {
+            _taskChanges++;
             this.OpenTask = answer.Open;
+            if (_noticeKey == "CareBusy")
+            {
+                this.SetNotice(string.Empty);
+            }
+
             this.Show();
             return true;
         }
@@ -640,6 +730,18 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _ = this.LoadAsync();
         return false;
     }
+
+    // The card left this customer and came back while the write ran: what it read may be from before.
+    private void ReadAgainIfBack(Guid contact)
+    {
+        if (!_disposed && contact == _contactId && this.IsVisible)
+        {
+            _ = this.LoadAsync();
+        }
+    }
+
+    /// <summary>A pasted amount that could not be taken as it is left the field alone.</summary>
+    public void RefuseAmount() => this.SetNotice("CareAmountRefused");
 
     private async Task SaveTaskAsync(CustomerTaskDraft draft)
     {
@@ -668,7 +770,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task MoveAsync(CustomerStepRow? step)
     {
-        if (step is null || step.IsCurrent || this.OpenDeal is not { } deal || !this.CanEdit || _busyGeneration == _generation)
+        if (step is null || step.IsCurrent || this.OpenDeal is not { } deal || !this.MayWrite())
         {
             return Task.CompletedTask;
         }
@@ -676,7 +778,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         // The tapped step fills at once; a refusal gives the old one back.
         _pendingStageId = step.StageId;
         this.Show();
-        return this.WriteDealAsync(client => client.MoveDealAsync(deal.DealId, deal.Version, step.StageId));
+        return this.WriteDealAsync(client => client.MoveDealAsync(deal.DealId, deal.Version, step.StageId), deal.Version);
     }
 
     [RelayCommand]
@@ -688,8 +790,11 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         this.CloseEditors();
-        this.NeedInput = _filledNeed = this.OpenDeal.Need;
-        this.AmountInput = _filledAmount = CustomerCareText.Amount(this.OpenDeal.Amount);
+        _edited = (this.OpenDeal.DealId, this.OpenDeal.Version);
+        _filledNeed = this.OpenDeal.Need;
+        _filledAmount = CustomerCareText.Amount(this.OpenDeal.Amount);
+        (this.NeedInput, this.AmountInput) = _kept ?? (_filledNeed, _filledAmount);
+        _kept = null;
         this.IsEditingNeed = true;
         this.Show();
     }
@@ -697,23 +802,28 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SaveNeedAsync()
     {
-        if (this.OpenDeal is not { } deal || !this.IsEditingNeed)
+        if (this.OpenDeal is not { } deal || !this.IsEditingNeed || _edited is not { } edited)
         {
             return;
         }
 
         string need = this.NeedInput.Trim();
         long? amount = CustomerCareText.ParseAmount(this.AmountInput);
-        if (await this.WriteDealAsync(client => client.UpdateDealAsync(deal.DealId, deal.Version, need, amount)).ConfigureAwait(true))
-        {
-            this.IsEditingNeed = false;
-            this.Show();
-        }
+        _ = await this.WriteDealAsync(
+            client => client.UpdateDealAsync(deal.DealId, edited.Version, need, amount),
+            edited.Version,
+            () =>
+            {
+                this.IsEditingNeed = false;
+                _filledNeed = this.NeedInput;
+                _filledAmount = this.AmountInput;
+            }).ConfigureAwait(true);
     }
 
     [RelayCommand]
     private void CancelEditor()
     {
+        _kept = null;
         this.CloseEditors();
         this.NeedInput = _filledNeed;
         this.AmountInput = _filledAmount;
@@ -730,7 +840,9 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         this.CloseEditors();
-        this.AmountInput = _filledAmount = CustomerCareText.Amount(deal.Amount);
+        _edited = (deal.DealId, deal.Version);
+        _filledAmount = CustomerCareText.Amount(deal.Amount);
+        this.AmountInput = _kept is { } kept && kept.Amount.Length > 0 ? kept.Amount : _filledAmount;
         this.IsWinning = true;
         this.Show();
     }
@@ -740,16 +852,21 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanConfirmWon))]
     private async Task ConfirmWonAsync()
     {
-        if (this.OpenDeal is not { } deal || !this.IsWinning || CustomerCareText.ParseAmount(this.AmountInput) is not { } amount)
+        if (this.OpenDeal is not { } deal || !this.IsWinning || _edited is not { } edited
+            || CustomerCareText.ParseAmount(this.AmountInput) is not { } amount)
         {
             return;
         }
 
-        if (await this.WriteDealAsync(client => client.WinDealAsync(deal.DealId, deal.Version, amount)).ConfigureAwait(true))
-        {
-            this.IsWinning = false;
-            this.Show();
-        }
+        _ = await this.WriteDealAsync(
+            client => client.WinDealAsync(deal.DealId, edited.Version, amount),
+            edited.Version,
+            () =>
+            {
+                this.IsWinning = false;
+                _filledAmount = this.AmountInput;
+                _kept = null;
+            }).ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -764,6 +881,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         DealLostReason[] reasons =
             [DealLostReason.Price, DealLostReason.NotNow, DealLostReason.BoughtElsewhere, DealLostReason.NoAnswer, DealLostReason.Other];
         this.Reasons.ReplaceAll(reasons.Select(r => new CustomerChoice(r, CustomerCareText.Reason(r, _loc))));
+        _edited = (this.OpenDeal.DealId, this.OpenDeal.Version);
         this.IsLosing = true;
         this.Show();
     }
@@ -771,15 +889,14 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task LoseAsync(CustomerChoice? reason)
     {
-        if (reason?.Value is not DealLostReason why || this.OpenDeal is not { } deal || !this.IsLosing)
+        if (reason?.Value is not DealLostReason why || this.OpenDeal is not { } deal || !this.IsLosing || _edited is not { } edited)
         {
             return;
         }
 
-        if (await this.WriteDealAsync(client => client.LoseDealAsync(deal.DealId, deal.Version, why)).ConfigureAwait(true))
+        if (await this.WriteDealAsync(
+            client => client.LoseDealAsync(deal.DealId, edited.Version, why), edited.Version, () => this.IsLosing = false).ConfigureAwait(true))
         {
-            this.IsLosing = false;
-            this.Show();
             if (why == DealLostReason.NotNow && _room.DetailsDrawer.IsCareExpanded)
             {
                 this.TaskForm.Open(this.CanChooseMember, preset: this.TaskForm.MorningIn(NotNowFollowUpDays));

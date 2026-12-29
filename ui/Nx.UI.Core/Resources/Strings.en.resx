@@ -3354,4 +3354,10 @@
   <data name="CareSectionTitle" xml:space="preserve">
     <value>Sales care</value>
   </data>
+  <data name="CareBusy" xml:space="preserve">
+    <value>Still saving the last change, try again in a moment</value>
+  </data>
+  <data name="CareAmountRefused" xml:space="preserve">
+    <value>Not pasted: an amount is whole dong, at most 13 digits</value>
+  </data>
 </root>

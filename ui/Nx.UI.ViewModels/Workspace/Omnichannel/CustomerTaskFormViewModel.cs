@@ -31,6 +31,7 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     private readonly Func<CustomerTaskDraft, Task> _save;
     private readonly Func<DateTimeOffset, bool> _isReplyClosedAt;
     private Guid _memberId;
+    private bool _hasDraft;
 
     internal CustomerTaskFormViewModel(
         IWorkspaceSession session,
@@ -104,7 +105,18 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     /// <summary>Opens an empty form. With <paramref name="preset"/> the own date and time hold that time.</summary>
     internal void Open(bool canChooseMember, bool offeringNext = false, DateTimeOffset? preset = null)
     {
+        // A tap beside the form hides it: what was typed is there the next time.
+        if (_hasDraft && !offeringNext && preset is null)
+        {
+            this.CanChooseMember = canChooseMember;
+            this.IsOfferingNext = false;
+            this.Refill();
+            this.IsOpen = true;
+            return;
+        }
+
         this.Close();
+        _hasDraft = true;
         this.IsOfferingNext = offeringNext;
         this.CanChooseMember = canChooseMember;
         this.Refill();
@@ -123,6 +135,7 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     /// <summary>Closes the form and drops what was typed.</summary>
     internal void Close()
     {
+        _hasDraft = false;
         this.IsOpen = false;
         this.IsOfferingNext = false;
         this.Note = string.Empty;
@@ -198,11 +211,22 @@ public sealed partial class CustomerTaskFormViewModel : ObservableObject
     {
         if (!this.Own.TryRead(out DateTimeOffset at, out _))
         {
-            this.Refusal = _loc.Get(this.Own.Date is null || this.Own.Time is null ? "CareTaskTimeRequired" : "CareTaskTimePast");
+            this.Refusal = _loc.Get(this.UnreadableKey());
             return Task.CompletedTask;
         }
 
         return this.SaveAtAsync(at);
+    }
+
+    private string UnreadableKey()
+    {
+        if (this.Own.Date is not { } date || this.Own.Time is not { } time)
+        {
+            return "CareTaskTimeRequired";
+        }
+
+        DateTime local = DateTime.SpecifyKind(date.Date + time, DateTimeKind.Unspecified);
+        return _time.LocalTimeZone.IsInvalidTime(local) ? "CareTaskTimeSkipped" : "CareTaskTimePast";
     }
 
     // A one-tap time may have passed while the form was open.

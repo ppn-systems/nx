@@ -36,6 +36,54 @@ public static class CustomerCareText
         return digits.ToString();
     }
 
+    /// <summary>
+    /// The digits of a pasted amount of whole dong, alone or grouped in threes by one kind of separator, with or without
+    /// the currency sign. False for anything else: rewriting it could change the amount by a factor.
+    /// </summary>
+    public static bool TryReadPasted(string? text, out string digits)
+    {
+        string value = (text ?? string.Empty).Trim();
+        foreach (string sign in (string[])["VND", "\u0111", "d"])
+        {
+            if (value.EndsWith(sign, StringComparison.OrdinalIgnoreCase))
+            {
+                value = value[..^sign.Length].TrimEnd();
+                break;
+            }
+        }
+
+        digits = string.Empty;
+        StringBuilder read = new();
+        char separator = '\0';
+        int group = 0;
+        foreach (char c in value)
+        {
+            if (char.IsAsciiDigit(c))
+            {
+                _ = read.Append(c);
+                group++;
+                continue;
+            }
+
+            bool first = separator == '\0';
+            if (c is not ('.' or ',' or ' ' or '\u00A0' or '\u202F') || (first ? group is 0 or > 3 : c != separator || group != 3))
+            {
+                return false;
+            }
+
+            separator = c;
+            group = 0;
+        }
+
+        if (read.Length is 0 or > MaxAmountDigits || (separator != '\0' && group != 3))
+        {
+            return false;
+        }
+
+        digits = read.ToString();
+        return true;
+    }
+
     /// <summary>The amount the text names, or <see langword="null"/> when it names none.</summary>
     public static long? ParseAmount(string? text)
         => long.TryParse(Group(text).Replace(".", string.Empty, StringComparison.Ordinal), NumberStyles.None, CultureInfo.InvariantCulture, out long amount)
