@@ -1980,6 +1980,62 @@ async function bookFlow(page, pg) {
     await page.waitForSelector('#book-table tbody tr', { timeout: 60000 });
     check('a reload keeps the view and its order', (await page.locator('th[aria-sort="ascending"] #book-sort-Name').count()) === 1
         && (await names())[0] === 'Zyx An', page.url());
+
+    await bookFileFlow(page, pg);
+}
+
+// Customers from a file and as a file (prompt 706). One line is fine twice, one number is in use, one has no name and
+// one repeats a number of the file.
+const BOOK_FILE = 'Tên khách,Số điện thoại\r\nZyx Tệp Một,0900 000 881\r\nZyx Tệp Hai,0900000882\r\n'
+    + ',0900000883\r\nZyx Tệp Trùng,0900000001\r\nZyx Tệp Lặp,0900000881\r\n';
+
+async function chooseBookFile(page, content) {
+    await page.click('#book-import');
+    await page.setInputFiles('#book-import-file', { name: 'khach.csv', mimeType: 'text/csv', buffer: Buffer.from(content, 'utf8') });
+    await page.waitForSelector('#book-import-summary', { timeout: 30000 });
+}
+
+async function savedText(page, button) {
+    const download = page.waitForEvent('download');
+    await page.click(button);
+    return readFileSync(await (await download).path(), 'utf8');
+}
+
+async function bookFileFlow(page, pg) {
+    const fromFile = () => psqlScalar(pg, 'nx_admin_smoke', "SELECT string_agg(display_name || ' ' || phone, ', ' ORDER BY display_name) FROM omni_contact WHERE display_name LIKE 'Zyx Tệp %'");
+
+    await openBook(page);
+    await chooseBookFile(page, BOOK_FILE);
+    const summary = await page.locator('#book-import-summary').innerText();
+    const problems = await page.locator('#book-import-problems tbody').innerText();
+    check('a file is previewed: what will be added and each problem, with nothing written', summary.includes('Sẽ thêm 3 khách')
+        && problems.includes('Thiếu họ tên') && problems.includes('Trùng số với dòng 2') && fromFile() === '', `${summary} / ${problems}`);
+    await page.click('#book-import-confirm');
+    await page.waitForSelector('#book-import-result', { timeout: 30000 });
+    const result = await page.locator('#book-import-result').innerText();
+    check('the good lines are added and a number in use is not', result.includes('Đã thêm 2 khách') && result.includes('Bỏ qua 3 dòng')
+        && fromFile() === 'Zyx Tệp Hai 0900000882, Zyx Tệp Một 0900000881', `${result} / ${fromFile()}`);
+    const skipped = await savedText(page, '#book-import-skipped');
+    check('the skipped lines are saved with why', skipped.includes('"Zyx Tệp Trùng","0900 000 001"') && skipped.includes('Số đã có khách khác')
+        && !skipped.includes('Zyx Tệp Một'), skipped);
+    await page.click('#book-import-close');
+    await closed(page);
+
+    await page.click('#book-filter');
+    await page.selectOption('#book-bought', 'Bought');
+    const bought = Number(psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(DISTINCT contact_id) FROM omni_deal WHERE outcome = 1'));
+    await page.waitForFunction(n => document.querySelectorAll('#book-table tbody tr').length === n
+        && document.querySelector('#book-table').getAttribute('aria-busy') === 'false', bought, { timeout: 15000 });
+    await page.click('#book-export');
+    await page.waitForSelector('#book-export-warning');
+    const saved = await savedText(page, '#book-export-confirm');
+    const rows = saved.trim().split('\r\n');
+    check('a filtered list is saved with whole numbers and no amount', rows.length === bought + 1 && saved.includes('"Zyx An","0900 000 001"')
+        && !saved.includes('Zyx Tệp') && !saved.includes('₫'), saved);
+    const audit = psqlScalar(pg, 'nx_admin_smoke', 'SELECT string_agg(detail_json::text, \' \' ORDER BY action) FROM audit_log WHERE action IN (78, 79)');
+    check('the audit log holds how many and which filters, and no name or number', audit.includes('bought') && !audit.includes('Zyx')
+        && !audit.includes('0900'), audit);
+    await page.click('#book-clear');
 }
 
 async function bookShots(browser, base, watch) {
@@ -2012,6 +2068,20 @@ async function bookShots(browser, base, watch) {
             await page.waitForSelector('#book-add-gender');
             await shoot('add', false);
             await page.click('#book-add-form [data-dialog-cancel]');
+            await closed(page);
+            await chooseBookFile(page, `Tên khách,Số điện thoại\r\nZyx Nhập ${colorScheme} ${width},\r\n,0900000883\r\nZyx Tệp Trùng,0900000001\r\n`
+                + 'Zyx Tệp Sai,12345\r\n');
+            await shoot('import-preview', false);
+            await page.click('#book-import-confirm');
+            await page.waitForSelector('#book-import-result', { timeout: 30000 });
+            await shoot('import-result', false);
+            await page.click('#book-import-close');
+            await closed(page);
+            await page.click('#book-export');
+            await page.waitForSelector('#book-export-warning');
+            await shoot('export-confirm', false);
+            await page.click('#book-export-cancel');
+            await closed(page);
             await page.locator('#book-table a:text-is("Zyx Thêm Tay")').click();
             await page.waitForSelector('#record-birthday');
             await shoot('record', width !== 360);
