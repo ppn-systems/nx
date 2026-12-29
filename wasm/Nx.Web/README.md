@@ -53,7 +53,7 @@ framework, no preprocessor, no icon font.
 - Type and layout: `--font-sans`, `--font-mono`, `--text-xs..2xl`, `--page-gutter`, `--content-max`, `--tabbar-height`,
   `--focus-ring`, `--duration`, `--scrim`, `--shadow-float`.
 
-**Light/dark:** light in `:root`. The account menu offers the system's theme (default), light or dark; `js/theme.js` sets
+**Light/dark:** light in `:root`. The account menu and the screens before sign-in offer the system's theme (default), light or dark; `js/theme.js` sets
 `<html data-theme>` before the first paint, and without the attribute `prefers-color-scheme` decides. The dark values stand in two
 blocks of `tokens.css` (chosen, and following the system): change both, `PortalStyleTests` compares them. The legal pages keep
 following the system.
@@ -79,14 +79,14 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | Class / component | Use | Markup |
 |:--|:--|:--|
 | `BrandMark` (Razor) | Logo on the ink tile, `sm` 40 px (top bar) or `lg` 72 px (sign-in family) | `<BrandMark Size="lg" />` |
-| `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half; one column below 900 px | `<AuthPage><form class="card">…</form></AuthPage>` |
+| `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half with the language and theme choices; one column below 900 px | `<AuthPage><form class="card">…</form></AuthPage>` |
 | `.btn` + `--primary` `--secondary` `--danger` `--link` `--sm` `--block` `--icon` | Buttons. `btn--danger btn--solid` is the filled destructive action; `btn--icon` is a round one-glyph button and needs an `aria-label` | `<button class="btn btn--primary" type="submit">Save</button>` |
 | `.btn.is-loading` | Spinner in place of the label, keeps width; add `aria-busy="true"` and `disabled` | `<button class="btn btn--primary is-loading" aria-busy="true" disabled>Save</button>` |
 | `ActionMenu` (Razor) | The "…" button of a row that has more than two actions. A native popover in the top layer, so no scrolling box clips it; Escape and a click outside close it; arrow keys move in it (`js/menu.js`). It also closes when focus leaves it. Without the popover API the items lie in the row instead. A list whose rows hold one needs `@key`, or an open menu can pass to another row. A bottom sheet below 700 px | `<ActionMenu Id="member-menu-…" Label="…"><button class="menu__item">…</button></ActionMenu>` |
 | `.field` | Label, control, help and error. `.field--invalid` outlines the control. Keep `role="alert"` on the error and link it with `aria-describedby` | `<div class="field"><label class="field__label" for="x">Name</label><input id="x" /><p class="field__help">…</p></div>` |
 | `label.check`, `.check--switch`, `fieldset` / `legend` | Checkbox rows, an on/off setting, groups | `<label class="check check--switch"><input type="checkbox" /><span>Label</span></label>` |
 | `fieldset.choices` > `.choice` | One of several options that each need a sentence of explanation | `<fieldset class="choices"><legend>…</legend><div class="choice"><label class="check">…</label><p class="field__help">…</p></div></fieldset>` |
-| `.segmented` | A small one-of-a-few control: buttons, the current one with `aria-pressed="true"`, or `label` > radio + `span` | the language and theme choices in the account menu |
+| `.segmented` | A small one-of-a-few control: buttons, the current one with `aria-pressed="true"`, or `label` > radio + `span` | the language and theme choices in the account menu and in `AuthPage` |
 | `.table-wrap` > `table.grid` | `td.actions` right-aligned buttons; `.cell-name`, `.cell-date`, `.cell-mail`, `.cell-num`, `.cell-mono`. Below 900 px each row is a card: give a cell `data-label` with its column name; a cell without one spans the card | `<div class="table-wrap"><table class="grid">…</table></div>` |
 | `.state` `--empty` `--loading` `--error` | Empty, loading (with `.skeleton--row`) and error (with a retry `.btn`) blocks, placed inside `.table-wrap` or a `.card` | `<div class="state state--empty"><p class="state__title">Nothing here</p></div>` |
 | `.skeleton` `--row` | Shimmer placeholder; shown while the screen's `IsLoading` is true | `<span class="skeleton skeleton--row"></span>` |
