@@ -108,7 +108,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);
         this.InboxClient = _inbox;
         _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time, _inbox);
-        _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
+        _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this, _inbox);
         _channelPush = new OmnichannelPushMapper(_channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
         _roomSync = new RoomSyncSessionService(socket.Rooms, socket.Messages, _store, _loc, _time, this, _channelRoomStore, _omnichannelRooms.AppendRoomsAsync);
         _messageSend = new ChatMessageSendService(socket.Messages, socket.ChannelMessages, _store, _time, this, _channelRoomStore);
@@ -509,6 +509,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
         await this.DetachLifecycleAsync().ConfigureAwait(false);
         await _omnichannelRooms.DisposeAsync().ConfigureAwait(false);
+        _inbox.ForgetAll();
         await _socket.DisposeAsync().ConfigureAwait(false);
 
         Task pending;

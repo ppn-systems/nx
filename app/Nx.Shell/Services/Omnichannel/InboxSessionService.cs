@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -34,7 +33,13 @@ internal sealed class InboxSessionService(
     private const int PageSize = 50;
 
     // The rows answered, in memory only: a marker can be set on one the session does not hold.
-    private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _listed = new();
+    private readonly Lock _gate = new();
+    private readonly Dictionary<Guid, ConversationRoomItem> _listed = [];
+
+    // What a page asked for before a removal, or before everything was forgotten, must not put back.
+    private readonly Dictionary<Guid, long> _removed = [];
+    private long _removals;
+    private long _forgottenAt;
 
     /// <inheritdoc />
     public event Action<ConversationRoomItem>? RowChanged;
@@ -61,6 +66,7 @@ internal sealed class InboxSessionService(
             Limit = PageSize,
         };
         InboxPageKey? key = after is null ? null : new InboxPageKey(after.ConversationId, after.Position);
+        long askedAt = Interlocked.Read(ref _removals);
         InboxListOutcome outcome = await SocketCallGuard.AnsweredAsync(
             () => conversations.ListInboxAsync(query, key, ct),
             static status => new InboxListOutcome(status, [], null),
@@ -81,10 +87,7 @@ internal sealed class InboxSessionService(
 
         ConversationRoomItem[] rows =
             [.. outcome.Conversations.Select(c => OmnichannelModelMapper.MapConversation(c, names, loc, isSendUnavailable(c.ChannelAccountId)))];
-        foreach (ConversationRoomItem row in rows)
-        {
-            _listed[row.RoomId] = row;
-        }
+        this.Keep(rows, askedAt);
 
         return new InboxPage(
             OpStatus.Ok,
@@ -111,7 +114,35 @@ internal sealed class InboxSessionService(
     internal bool TryGetListed(Guid roomId, [NotNullWhen(true)] out ConversationRoomItem? room)
     {
         room = null;
-        return this.MayRead && _listed.TryGetValue(roomId, out room);
+        if (!this.MayRead)
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            return _listed.TryGetValue(roomId, out room);
+        }
+    }
+
+    /// <summary>The conversation is gone: nothing of it stays here. Returns whether it was listed.</summary>
+    internal bool Forget(Guid roomId)
+    {
+        lock (_gate)
+        {
+            _removed[roomId] = Interlocked.Increment(ref _removals);
+            return _listed.Remove(roomId);
+        }
+    }
+
+    /// <summary>Customer conversations are withheld, or the session ends: nothing stays here.</summary>
+    internal void ForgetAll()
+    {
+        lock (_gate)
+        {
+            _forgottenAt = Interlocked.Increment(ref _removals);
+            _listed.Clear();
+        }
     }
 
     /// <summary>
@@ -126,10 +157,38 @@ internal sealed class InboxSessionService(
         }
 
         ConversationRoomItem changed = update(room);
-        _listed[roomId] = changed;
+        lock (_gate)
+        {
+            if (!_listed.ContainsKey(roomId))
+            {
+                return;
+            }
+
+            _listed[roomId] = changed;
+        }
+
         if (announce)
         {
             this.RowChanged?.Invoke(changed);
+        }
+    }
+
+    private void Keep(IReadOnlyList<ConversationRoomItem> rows, long askedAt)
+    {
+        lock (_gate)
+        {
+            if (_forgottenAt > askedAt)
+            {
+                return;
+            }
+
+            foreach (ConversationRoomItem row in rows)
+            {
+                if (!_removed.TryGetValue(row.RoomId, out long removedAt) || removedAt <= askedAt)
+                {
+                    _listed[row.RoomId] = row;
+                }
+            }
         }
     }
 

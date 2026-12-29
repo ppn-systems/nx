@@ -258,6 +258,132 @@ public sealed class InboxSessionTests
         }
     }
 
+    [Theory]
+    [InlineData("withheld")]
+    [InlineData("list-refused")]
+    [InlineData("disposed")]
+    public async Task LosingTheCustomers_ForgetsEveryListedRow(string how)
+    {
+        SessionHarness h = new(s_read);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await ListUnheldAsync(h).ConfigureAwait(true);
+            InboxSessionService inbox = (InboxSessionService)h.Session.InboxClient!;
+            Assert.True(inbox.TryGetListed(s_found, out _));
+
+            switch (how)
+            {
+                case "withheld":
+                    h.PushMemberPermissions();
+                    h.PushMemberPermissions(s_read);
+                    break;
+                case "list-refused":
+                    _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                        .Returns(new SyncConversationsOutcome(OpStatus.Forbidden, []));
+                    _ = await h.Session.LoadRoomsAsync().ConfigureAwait(true);
+                    break;
+                default:
+                    await h.Session.DisposeAsync().ConfigureAwait(true);
+                    break;
+            }
+
+            Assert.False(inbox.TryGetListed(s_found, out _));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APageThatAnswersAfterALoss_PutsNothingBack(bool everything)
+    {
+        SessionHarness h = new(s_read);
+        await using (h.ConfigureAwait(true))
+        {
+            await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_listed)).ConfigureAwait(true);
+            TaskCompletionSource<InboxListOutcome> answer = new();
+            _ = h.Socket.Conversations.ListInboxAsync(Arg.Any<InboxListQuery>(), Arg.Any<InboxPageKey?>(), Arg.Any<CancellationToken>())
+                .Returns(answer.Task);
+            Task<InboxPage> asked = h.Session.InboxClient!.LoadAsync(new InboxFilter(), after: null);
+
+            if (everything)
+            {
+                h.PushMemberPermissions();
+                h.PushMemberPermissions(s_read);
+            }
+            else
+            {
+                h.PushConversationRemoved(s_found);
+            }
+
+            answer.SetResult(new InboxListOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_found)], null));
+            _ = await asked.ConfigureAwait(true);
+
+            Assert.False(((InboxSessionService)h.Session.InboxClient).TryGetListed(s_found, out _));
+        }
+    }
+
+    [Fact]
+    public async Task ARemovedRow_IsForgotten_AndItsNextRemovalIsAnnouncedAgain()
+    {
+        SessionHarness h = new(s_read);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await ListUnheldAsync(h).ConfigureAwait(true);
+            InboxSessionService inbox = (InboxSessionService)h.Session.InboxClient!;
+            List<Guid> gone = [];
+            h.Session.OmnichannelConversationGone += gone.Add;
+
+            h.PushConversationRemoved(s_found);
+            Assert.False(inbox.TryGetListed(s_found, out _));
+
+            // Given back, and only the filter lists it: the session never holds it.
+            _ = await inbox.LoadAsync(new InboxFilter(), after: null).ConfigureAwait(true);
+            Assert.True(inbox.TryGetListed(s_found, out _));
+            h.PushConversationRemoved(s_found);
+
+            Assert.Equal([s_found, s_found], gone);
+        }
+    }
+
+    [Fact]
+    public async Task ARowForgottenWhileItsMarkerIsApplied_IsNotPutBack()
+    {
+        SessionHarness h = new(s_read);
+        await using (h.ConfigureAwait(true))
+        {
+            (List<ConversationRoomItem> changed, _) = await ListUnheldAsync(h).ConfigureAwait(true);
+            InboxSessionService inbox = (InboxSessionService)h.Session.InboxClient!;
+
+            inbox.Change(
+                s_found,
+                row =>
+                {
+                    _ = inbox.Forget(s_found);
+                    return row;
+                },
+                announce: true);
+
+            Assert.False(inbox.TryGetListed(s_found, out _));
+            Assert.Empty(changed);
+        }
+    }
+
+    [Fact]
+    public async Task AConversationTheServerNoLongerKnows_IsForgotten()
+    {
+        SessionHarness h = new(s_read);
+        await using (h.ConfigureAwait(true))
+        {
+            _ = await ListUnheldAsync(h, held: s_found).ConfigureAwait(true);
+            _ = h.Socket.ChannelMessages.SyncConversationAsync(s_found, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(new SyncConversationOutcome(OpStatus.NotFound, false, 0, []));
+
+            _ = await h.Session.LoadMessagesAsync(s_found).ConfigureAwait(true);
+
+            Assert.False(((InboxSessionService)h.Session.InboxClient!).TryGetListed(s_found, out _));
+        }
+    }
+
     // A page that lists s_found, which the session holds only when told to.
     private static async Task<(List<ConversationRoomItem> Changed, List<ConversationRoomItem> Pushed)> ListUnheldAsync(SessionHarness h, Guid? held = null)
     {

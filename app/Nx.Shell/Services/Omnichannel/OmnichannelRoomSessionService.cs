@@ -30,7 +30,8 @@ internal sealed class OmnichannelRoomSessionService(
     ChannelAccountRegistry channelAccounts,
     MemberDirectoryService memberDirectory,
     LocalizationService loc,
-    IWorkspaceSessionState state) : IAsyncDisposable
+    IWorkspaceSessionState state,
+    InboxSessionService inbox) : IAsyncDisposable
 {
     private const int ConversationSyncLimit = 200;
     private const int MaxPages = 5;
@@ -78,6 +79,7 @@ internal sealed class OmnichannelRoomSessionService(
             if (outcome.Status == OpStatus.Forbidden)
             {
                 channelRooms.Clear();
+                inbox.ForgetAll();
                 _unstored.Clear();
                 this.LastListFailed = false;
                 return;
@@ -285,7 +287,8 @@ internal sealed class OmnichannelRoomSessionService(
     {
         bool announced = channelRooms.IsTaken(roomId);
         bool held = channelRooms.Take(roomId);
-        if (!held && announced)
+        bool listed = inbox.Forget(roomId);
+        if (!held && !listed && announced)
         {
             return;
         }
@@ -322,6 +325,7 @@ internal sealed class OmnichannelRoomSessionService(
         }
 
         channelRooms.Remove(roomId);
+        _ = inbox.Forget(roomId);
         await this.RemoveStoredAsync(roomId).ConfigureAwait(false);
         if (!state.IsDisposed && !ct.IsCancellationRequested)
         {
