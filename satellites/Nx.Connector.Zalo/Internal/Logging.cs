@@ -164,8 +164,8 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5269, Level = LogLevel.Information, Message = "Account {ChannelAccountId} lost its connection after {ConnectedSeconds} s (loss {LossCount} of this run).")]
     public static partial void ConnectionLost(this ILogger logger, Guid channelAccountId, long connectedSeconds, int lossCount);
 
-    [LoggerMessage(EventId = 5270, Level = LogLevel.Warning, Message = "QR sign-in of command {CommandId} ended as {Status} with Zalo code {Code} (0: none given).")]
-    public static partial void LoginRefused(this ILogger logger, Guid commandId, ZaloLoginStatus status, int code);
+    [LoggerMessage(EventId = 5270, Level = LogLevel.Warning, Message = "QR sign-in of command {CommandId} ended as {Status} at step {Step} (Zalo code {Code}, HTTP {HttpStatus}, {ErrorType}).")]
+    public static partial void LoginRefused(this ILogger logger, Guid commandId, ZaloLoginStatus status, ZaloLoginStep? step, int? code, int? httpStatus, string? errorType);
 
     [LoggerMessage(EventId = 5280, Level = LogLevel.Information, Message = "A recall on account {ChannelAccountId} was dropped: {Outcome}.")]
     public static partial void RecallDropped(this ILogger logger, Guid channelAccountId, string outcome);

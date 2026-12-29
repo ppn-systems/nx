@@ -55,7 +55,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private const int MessageQueueCapacity = 1024;
 
     /// <summary>How long a listener that is not connected may report nothing.</summary>
-    // Zalo.Net 1.1.2 reports before each wait and after each login of RunWithReconnectAsync, so its longest normal silence
+    // Zalo.Net 1.1.3 reports before each wait and after each login of RunWithReconnectAsync, so its longest normal silence
     // is its longest wait (60 s and 1.5 s of jitter) followed by the three requests of a login, one after the other:
     // getLoginInfo on its first host, getLoginInfo on its fallback host, then getServerInfo, each bounded by HttpClient's
     // default of 100 s: 361.5 s. The WebSocket connect after that has no limit of its own. The limit stays below
