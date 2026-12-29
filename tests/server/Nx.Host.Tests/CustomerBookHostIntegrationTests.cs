@@ -83,6 +83,9 @@ public sealed class CustomerBookHostIntegrationTests : IAsyncLifetime
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             PostgresConnectionString = _postgres.GetConnectionString(),
         };
+        // PostgresHost.RunAsync in a fresh process fails on Nalix's shared object pool; a host built and dropped first sets it up,
+        // so this test also passes when it is run on its own.
+        await using HostRuntime unused = Startup.BuildHost(options, NullLogger.Instance);
         Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
         try
         {
