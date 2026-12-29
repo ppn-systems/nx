@@ -214,11 +214,13 @@ public sealed class SettingsViewModelTests
                 QuickSearchKey = "F",
                 RememberLastSignIn = false,
                 LastShownScopeKey = "0123456789abcdef",
+                CustomerBoardChoices = new Dictionary<string, bool> { ["0123456789abcdef"] = true },
             };
 
             await store.SaveAsync(expected).ConfigureAwait(true);
             UserPreferences loaded = await store.LoadAsync().ConfigureAwait(true);
-            Assert.Equal(expected, loaded);
+            Assert.Equal(expected.CustomerBoardChoices, loaded.CustomerBoardChoices);
+            Assert.Equal(expected, loaded with { CustomerBoardChoices = expected.CustomerBoardChoices });
         }
         finally
         {

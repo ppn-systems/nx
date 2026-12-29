@@ -366,7 +366,7 @@ public sealed class CustomerCareCardHeadlessTests
         loadStatus: OpStatus.Unavailable);
 
     [Fact]
-    public Task TheOverviewPane_HoldsTheCardUnderTheIdentity() => this.RunAsync(async (vm, view) =>
+    public Task TheOverviewPane_HoldsOneLineOfCareUnderTheIdentity() => this.RunAsync(async (vm, view) =>
     {
         OverviewPaneView pane = new() { DataContext = vm };
         Window window = new() { Width = 320, Height = 900, Content = new ScrollViewer { Content = pane } };
@@ -375,11 +375,22 @@ public sealed class CustomerCareCardHeadlessTests
         Dispatcher.UIThread.RunJobs();
         try
         {
-            CustomerCareCardView card = pane.GetVisualDescendants().OfType<CustomerCareCardView>().Single();
+            Assert.Empty(pane.GetVisualDescendants().OfType<CustomerCareCardView>());
+            CustomerCareLineView card = pane.GetVisualDescendants().OfType<CustomerCareLineView>().Single();
             IdentityCardView identity = pane.GetVisualDescendants().OfType<IdentityCardView>().Single();
             StackPanel stack = (StackPanel)identity.Parent!;
             Assert.Equal(stack.Children.IndexOf(identity) + 1, stack.Children.IndexOf(card));
             Assert.True(card.IsEffectivelyVisible);
+
+            Button line = card.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "CustomerCareLine");
+            Assert.Equal(vm.CustomerCare.LineName, AutomationProperties.GetName(line));
+            _ = line.Focus();
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(WorkspaceSection.Crm, vm.Navigation.ActiveSection);
+            Assert.True(vm.Customers.Record.IsOpen);
         }
         finally
         {
