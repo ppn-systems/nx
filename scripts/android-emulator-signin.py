@@ -32,8 +32,9 @@ SDK = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or ""
 ADB = os.path.join(SDK, "platform-tools", "adb") if SDK else "adb"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-HOST_PORT = 57300
-DATABASE_PORT = 55432
+# Below 32768: from there on the runner hands ports to outgoing connections, and one could already hold a port to listen on.
+HOST_PORT = 17300
+DATABASE_PORT = 15432
 DATABASE_CONTAINER = "nx-signin-postgres"
 ORGANIZATION = "nxcheck"
 EMAIL = "owner@nxcheck.example"

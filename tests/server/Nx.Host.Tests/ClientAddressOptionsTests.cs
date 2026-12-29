@@ -4,8 +4,6 @@
 using System;
 using System.IO;
 using System.Net;
-using System.Threading;
-using System.Threading.Tasks;
 using Nalix.Hosting;
 using Nalix.Network.Options;
 using Nx.Host.Configuration;
@@ -157,38 +155,50 @@ public sealed class ClientAddressOptionsTests : IDisposable
     }
 
     [Fact]
-    public void WriteTrustedProxiesFile_FailedReplacement_ThrowsAndLeavesNoTemporaryFile()
+    public void WriteTrustedProxiesFile_FailedReplacement_ThrowsAfterTheLastAttemptAndLeavesNoTemporaryFile()
     {
         // A directory at the target path cannot be read and cannot be replaced by a file.
         string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
         _ = Directory.CreateDirectory(path);
         ClientAddressOptions options = ClientAddressOptions.Parse("203.0.113.1", null);
+        int waits = 0;
 
-        Exception? error = Record.Exception(() => options.WriteTrustedProxiesFile(_dir));
+        Exception? error = Record.Exception(() => options.WriteTrustedProxiesFile(_dir, () =>
+        {
+            // Ends a retry that has no last attempt, with an exception that is not the refusal's.
+            if (++waits > 100)
+            {
+                throw new InvalidOperationException("The replacement is retried without end.");
+            }
+        }));
 
         Assert.True(error is IOException or UnauthorizedAccessException, error?.GetType().Name ?? "no exception");
+        // Twenty attempts, so a wait after each but the last.
+        Assert.Equal(19, waits);
         Assert.Empty(Directory.GetFiles(_dir));
         Assert.True(Directory.Exists(path));
     }
 
     [Fact]
-    public async Task WriteTrustedProxiesFile_RefusalThatEnds_IsRetriedUntilTheListIsReplaced()
+    public void WriteTrustedProxiesFile_RefusalThatEnds_IsRetriedUntilTheListIsReplaced()
     {
-        // A directory at the target path refuses the move on every platform until it is removed.
+        // A directory at the target path refuses the move on every platform until it is removed. It is removed in the
+        // wait after the second refused attempt, so no clock decides how many attempts meet it.
         string path = Path.Combine(_dir, ClientAddressOptions.TrustedProxiesFileName);
         _ = Directory.CreateDirectory(path);
         ClientAddressOptions options = ClientAddressOptions.Parse("203.0.113.1", null);
+        int waits = 0;
 
-        Task write = Task.Run(() => options.WriteTrustedProxiesFile(_dir));
-        Assert.True(SpinWait.SpinUntil(() => write.IsCompleted || Directory.GetFiles(_dir).Length > 0, TimeSpan.FromSeconds(10)));
+        options.WriteTrustedProxiesFile(_dir, () =>
+        {
+            if (++waits == 2)
+            {
+                Directory.Delete(path);
+            }
+        });
 
-        // Nothing observable marks a refused move, so give the first attempts time to happen before the refusal ends.
-        await Task.Delay(250).ConfigureAwait(true);
-        Assert.False(write.IsCompleted);
-        Directory.Delete(path);
-        await write.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-
-        Assert.Equal("203.0.113.1/32\n", await File.ReadAllTextAsync(path).ConfigureAwait(true));
+        Assert.Equal(2, waits);
+        Assert.Equal("203.0.113.1/32\n", File.ReadAllText(path));
         _ = Assert.Single(Directory.GetFiles(_dir));
     }
 
