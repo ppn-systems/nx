@@ -346,7 +346,8 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
     {
         MemoryStream stream = new();
         DataSubjectExportBuilder builder = new(seed.Stores.DataSubjects.Exports, TimeProvider.System);
-        _ = await builder.BuildAsync(seed.Request() with { SubjectContactId = contact }, stream, long.MaxValue, CancellationToken.None).ConfigureAwait(false);
+        // A cap far above what any test seeds, so that a page key that stops advancing fails instead of running for ever.
+        _ = await builder.BuildAsync(seed.Request() with { SubjectContactId = contact }, stream, 64L * 1024 * 1024, CancellationToken.None).ConfigureAwait(false);
         stream.Position = 0;
         return new ZipArchive(stream, ZipArchiveMode.Read);
     }
