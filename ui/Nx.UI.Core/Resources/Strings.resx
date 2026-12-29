@@ -3393,4 +3393,10 @@
   <data name="CustomerExportFailed" xml:space="preserve">
     <value>Không gửi được yêu cầu. Hãy thử lại.</value>
   </data>
+  <data name="ConversationGoneNotice" xml:space="preserve">
+    <value>Không còn mở được cuộc trò chuyện này.</value>
+  </data>
+  <data name="ConversationOpenFailedNotice" xml:space="preserve">
+    <value>Chưa mở được cuộc trò chuyện. Hãy kiểm tra kết nối.</value>
+  </data>
 </root>

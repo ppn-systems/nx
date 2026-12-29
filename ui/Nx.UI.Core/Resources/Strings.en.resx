@@ -3393,4 +3393,10 @@
   <data name="CustomerExportFailed" xml:space="preserve">
     <value>The request could not be sent. Try again.</value>
   </data>
+  <data name="ConversationGoneNotice" xml:space="preserve">
+    <value>This conversation can no longer be opened.</value>
+  </data>
+  <data name="ConversationOpenFailedNotice" xml:space="preserve">
+    <value>The conversation could not be opened. Check your connection.</value>
+  </data>
 </root>

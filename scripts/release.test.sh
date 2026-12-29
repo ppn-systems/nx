@@ -77,9 +77,9 @@ run() {
     LOG="$ROOT/log" ASSETS="$ROOT/assets" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
     GITHUB_OUTPUT="$ROOT/outputs" GITHUB_STEP_SUMMARY="$ROOT/summary" GITHUB_SHA=abc123 GH_REPO=o/r \
     STATE=missing DOWNLOAD=ok TAG_COMMIT= \
-    EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3 INPUT_SERVER=true INPUT_ANDROID=true INPUT_WINDOWS=true \
-    INPUT_IMAGE=none INPUT_PRERELEASE=false INPUT_BRAND= ALL_SERVICES='["host","fcm"]' \
-    TAG=v1.2.3 VERSION=1.2.3 PRERELEASE=false ANDROID=true WINDOWS=true ANDROID_RESULT=success ANDROID_BUILT=true \
+    EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3 INPUT_ANDROID=true INPUT_WINDOWS=true \
+    INPUT_IMAGE=all INPUT_PRERELEASE=false INPUT_BRAND= ALL_SERVICES='["host","fcm"]' \
+    TAG=v1.2.3 VERSION=1.2.3 PRERELEASE=false ANDROID=true WINDOWS=true ANDROID_CHECK_RESULT=success ANDROID_RESULT=success ANDROID_BUILT=true \
     WINDOWS_RESULT=success BRANDS_MATRIX='["nx","sto"]' NOTES="the notes" FILES_DIR="$ROOT/files" \
     "$@" bash "$SRC/release.sh" "$command") > "$ROOT/out" 2>&1 || RC=$?
 }
@@ -104,51 +104,64 @@ ok() { [ "$RC" = 0 ] || { fail "$1" "exit $RC: $(cat "$ROOT/out")"; return 1; };
 
 # ---- plan
 
-run plan INPUT_VERSION=v1.2.3
-ok plan_by_hand && got version 1.2.3 && got tag v1.2.3 && got prerelease false && got matrix '["host","fcm"]' &&
+run plan-apps INPUT_VERSION=v1.2.3
+ok plan_by_hand && got version 1.2.3 && got tag v1.2.3 && got prerelease false &&
   got android true && got windows true && got brands_matrix '["nx","sto"]' &&
   pass plan_by_hand || fail plan_by_hand "$(cat "$ROOT/outputs")"
 
-run plan INPUT_VERSION=1.2.3-rc.1
+run plan-apps INPUT_VERSION=1.2.3-rc.1
 ok plan_dash && got prerelease true && pass plan_dash_is_prerelease || fail plan_dash_is_prerelease
 
-run plan INPUT_PRERELEASE=true
+run plan-apps INPUT_PRERELEASE=true
 ok plan_box && got prerelease true && pass plan_prerelease_box || fail plan_prerelease_box
 
 mkdir -p "$ROOT/assets"
-run plan INPUT_PRERELEASE=true STATE=published
+run plan-apps INPUT_PRERELEASE=true STATE=published
 [ "$RC" != 0 ] && grep -q "already an official release" "$ROOT/out" && pass plan_test_over_official || fail plan_test_over_official
 
-run plan INPUT_PRERELEASE=true STATE=broken
+run plan-apps INPUT_PRERELEASE=true STATE=broken
 [ "$RC" != 0 ] && grep -q "Cannot read release" "$ROOT/out" && pass plan_unreadable_release || fail plan_unreadable_release
 
 for state in draft prerelease; do
-  run plan INPUT_PRERELEASE=true STATE="$state"
+  run plan-apps INPUT_PRERELEASE=true STATE="$state"
   ok "plan_test_over_$state" && got prerelease true && pass "plan_test_over_$state" || fail "plan_test_over_$state"
 done
 
-run plan STATE=published
+run plan-apps STATE=published
 ok plan_official_again && got prerelease false && pass plan_official_again || fail plan_official_again
 
-run plan INPUT_IMAGE=fcm INPUT_BRAND=STO
-ok plan_image && got matrix '["fcm"]' && got android false && got windows false && got brands_matrix '["sto"]' &&
-  pass plan_single_image || fail plan_single_image "$(cat "$ROOT/outputs")"
+run plan-apps INPUT_BRAND=STO
+ok plan_brand && got brands_matrix '["sto"]' && pass plan_one_brand || fail plan_one_brand "$(cat "$ROOT/outputs")"
 
-run plan INPUT_SERVER=false INPUT_ANDROID=false
-ok plan_windows && got matrix '[]' && got windows true && pass plan_one_app || fail plan_one_app
+run plan-apps INPUT_ANDROID=false
+ok plan_windows && got android false && got windows true && pass plan_one_app || fail plan_one_app
 
-run plan INPUT_SERVER=false INPUT_ANDROID=false INPUT_WINDOWS=false
+run plan-apps INPUT_ANDROID=false INPUT_WINDOWS=false
 [ "$RC" != 0 ] && grep -q "Nothing is selected" "$ROOT/out" && pass plan_nothing || fail plan_nothing
 
-run plan INPUT_IMAGE=nope
-[ "$RC" != 0 ] && pass plan_unknown_image || fail plan_unknown_image
-
-run plan INPUT_VERSION=latest
+run plan-apps INPUT_VERSION=latest
 [ "$RC" != 0 ] && pass plan_windows_version || fail plan_windows_version
 
-run plan EVENT_NAME=release RELEASE_TAG=v2.0.0 RELEASE_PRERELEASE=true
-ok plan_release && got version 2.0.0 && got tag v2.0.0 && got prerelease true && got matrix '["host","fcm"]' &&
+run plan-apps EVENT_NAME=release RELEASE_TAG=v2.0.0 RELEASE_PRERELEASE=true
+ok plan_release && got version 2.0.0 && got tag v2.0.0 && got prerelease true && got android true && got windows true &&
   pass plan_published_release || fail plan_published_release "$(cat "$ROOT/outputs")"
+
+# ---- plan of the images
+
+run plan-images INPUT_VERSION=v1.2.3
+ok images_all && got version 1.2.3 && got matrix '["host","fcm"]' && [ ! -s "$ROOT/log" ] && pass images_all || fail images_all
+
+run plan-images INPUT_IMAGE=fcm
+ok images_one && got matrix '["fcm"]' && pass images_one || fail images_one "$(cat "$ROOT/outputs")"
+
+run plan-images INPUT_IMAGE=nope
+[ "$RC" != 0 ] && grep -q "No image is called" "$ROOT/out" && pass images_unknown || fail images_unknown
+
+run plan-images INPUT_VERSION="1.2.3 x"
+[ "$RC" != 0 ] && grep -q "Invalid version" "$ROOT/out" && pass images_version || fail images_version
+
+run plan-images EVENT_NAME=release RELEASE_TAG=v2.0.0 INPUT_VERSION= INPUT_IMAGE=
+ok images_release && got version 2.0.0 && got matrix '["host","fcm"]' && pass images_release || fail images_release
 
 # ---- publish
 
@@ -212,9 +225,10 @@ run publish WINDOWS_RESULT=failure
 [ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && pass windows_failed || fail windows_failed "$(cat "$ROOT/log" "$ROOT/out")"
 built
 
-# The Android job is skipped when the check before it failed.
-run publish ANDROID_RESULT=skipped ANDROID_BUILT=
-[ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && pass android_check_failed || fail android_check_failed
+# The signed file is there, but the same app did not start in the emulator.
+run publish ANDROID_CHECK_RESULT=failure
+[ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && grep -q "failed: Android in the emulator" "$ROOT/out" &&
+  pass android_check_failed || fail android_check_failed "$(cat "$ROOT/log" "$ROOT/out")"
 
 rm "$ROOT"/files/*.apk
 run publish ANDROID_BUILT=false
@@ -250,7 +264,7 @@ for app in Nx STO; do
   echo "$app zip" > "$ROOT/files/$app-1.2.3-windows-x64.zip"
   echo "$app exe" > "$ROOT/files/$app-1.2.3-Install.exe"
 done
-run publish STATE=published ANDROID=false ANDROID_RESULT=skipped ANDROID_BUILT=
+run publish STATE=published ANDROID=false ANDROID_CHECK_RESULT=skipped ANDROID_RESULT=skipped ANDROID_BUILT=
 ok second_run && [ "$(manifest nx)" = "android-apk win-x64 win-x64-install win-x64-msi" ] &&
   [ "$(manifest sto)" = "android-apk win-x64 win-x64-install win-x64-msi" ] &&
   logged "^curl .*/Nx-1.2.3-android.apk" &&
@@ -267,15 +281,22 @@ built
 rm "$ROOT"/files/*.apk
 echo changed > "$ROOT/assets/Nx-1.2.3-android.apk"
 echo "1111  Nx-1.2.3-android.apk" > "$ROOT/assets/SHA256SUMS.txt"
-run publish STATE=published ANDROID=false ANDROID_RESULT=skipped
+run publish STATE=published ANDROID=false ANDROID_CHECK_RESULT=skipped ANDROID_RESULT=skipped
 [ "$RC" != 0 ] && grep -q "does not match SHA256SUMS" "$ROOT/out" && ! logged latest.json &&
   pass held_file_must_match || fail held_file_must_match "$(cat "$ROOT/log" "$ROOT/out")"
 
 # ---- summary
 
-run summary OWNER=Acme MATRIX='["host"]' IMAGES_RESULT=success FILES='| a.zip | 1 | `sha256:00` |'
-ok summary && grep -q "abc123" "$ROOT/summary" && grep -q "a.zip" "$ROOT/summary" &&
-  grep -q "ghcr.io/acme/nx-host:1.2.3" "$ROOT/summary" && pass summary || fail summary "$(cat "$ROOT/summary" "$ROOT/out")"
+run summary-apps FILES='| a.zip | 1 | `sha256:00` |'
+ok summary_apps && grep -q "abc123" "$ROOT/summary" && grep -q "a.zip" "$ROOT/summary" &&
+  pass summary_apps || fail summary_apps "$(cat "$ROOT/summary" "$ROOT/out")"
+
+run summary-apps APPS_RESULT=failure
+ok summary_none && grep -q "No file was put on a release (apps: failure)" "$ROOT/summary" && pass summary_none || fail summary_none
+
+run summary-images OWNER=Acme MATRIX='["host"]' IMAGES_RESULT=success
+ok summary_images && grep -q "abc123" "$ROOT/summary" && grep -q "ghcr.io/acme/nx-host:1.2.3" "$ROOT/summary" &&
+  pass summary_images || fail summary_images "$(cat "$ROOT/summary" "$ROOT/out")"
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures test(s) failed"

@@ -370,6 +370,9 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public bool ThrowOnLoadRooms { get; set; }
 
+    /// <summary>A room write waits for this before it reaches the store.</summary>
+    public Task HoldRoomWrite { get; set; } = Task.CompletedTask;
+
     /// <summary>A push write waits for this before it reaches the store.</summary>
     public Task HoldPushWrite { get; set; } = Task.CompletedTask;
 
@@ -396,7 +399,18 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
             throw new OperationCanceledException();
         }
 
-        return this.ThrowOnUpsertRoom ? throw new InvalidOperationException("store failed") : _inner.UpsertRoomAsync(room, ct);
+        if (this.ThrowOnUpsertRoom)
+        {
+            throw new InvalidOperationException("store failed");
+        }
+
+        return this.HoldRoomWrite.IsCompleted ? _inner.UpsertRoomAsync(room, ct) : this.UpsertHeldAsync(room, ct);
+    }
+
+    private async Task UpsertHeldAsync(ConversationRoomItem room, CancellationToken ct)
+    {
+        await this.HoldRoomWrite.ConfigureAwait(false);
+        await _inner.UpsertRoomAsync(room, ct).ConfigureAwait(false);
     }
 
     public int RemoveRoomCalls { get; private set; }

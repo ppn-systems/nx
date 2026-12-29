@@ -11,11 +11,15 @@ using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.S2C;
+using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Storage.S2C;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Connection;
 using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
 using Nx.Socket.Storage;
 using Xunit;
 
@@ -64,10 +68,29 @@ public sealed class SocketReplyMappingTests
         Assert.Equal(1, calls);
     }
 
+    [Fact]
+    public async Task OneConversation_AsksByItsId_AndCopiesItOnlyWhenOk()
+    {
+        Guid conversation = Guid.CreateVersion7();
+        using GetConversationReply ok = new() { Status = OpStatus.Ok, Conversation = new ConversationWire { ConversationId = conversation, LastReadSeq = 4 } };
+        using GetConversationReply refused = new() { Status = OpStatus.NotFound };
+        using CannedChannel okChannel = new(ok);
+        using CannedChannel refusedChannel = new(refused);
+
+        GetConversationOutcome found = await new ConversationSocketClient(okChannel).GetConversationAsync(conversation).ConfigureAwait(true);
+        GetConversationOutcome gone = await new ConversationSocketClient(refusedChannel).GetConversationAsync(conversation).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, conversation, 4L), (found.Status, found.Conversation!.ConversationId, found.Conversation.LastReadSeq));
+        Assert.Equal(new GetConversationOutcome(OpStatus.NotFound, null), gone);
+        Assert.Equal(conversation, Assert.IsType<GetConversation>(okChannel.Request).ConversationId);
+    }
+
     // Answers every request with one prepared reply and keeps the last push subscriber.
     private sealed class CannedChannel(IPacket? reply) : ISocketRequestChannel, IDisposable
     {
         public object? Subscriber { get; private set; }
+
+        public IPacket? Request { get; private set; }
 
         public ValueTask<TResponse> RequestAsync<TResponse>(IPacket request, int timeoutMs, CancellationToken ct)
             where TResponse : class, IPacket, IPacketStaticOpcode
@@ -94,7 +117,12 @@ public sealed class SocketReplyMappingTests
             RequestRetryMode retry = RequestRetryMode.None)
             where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
             where TReply : class, IPacket, IPacketStaticOpcode, IDisposable
-            => Task.FromResult(map((TReply)reply!));
+        {
+            TRequest request = new();
+            populate(request);
+            this.Request = request;
+            return Task.FromResult(map((TReply)reply!));
+        }
 
         public IDisposable Subscribe<TPacket>(Action<TPacket> callback)
             where TPacket : class, IPacket, IPacketStaticOpcode
