@@ -54,6 +54,25 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     /// <summary>Gets how many merge calls reached the store.</summary>
     public int MergeCalls { get; private set; }
 
+    /// <summary>What <see cref="ListPhoneDuplicatesAsync"/> answers; the statement itself is tested on PostgreSQL.</summary>
+    public IReadOnlyList<PhoneDuplicate> PhoneDuplicates { get; set; } = [];
+
+    /// <summary>Gets the arguments of every duplicate query.</summary>
+    public List<(OrganizationId OrganizationId, MemberId MemberId, bool ApplyVisibility, Guid ContactId, int Limit)> PhoneDuplicateQueries { get; } = [];
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<PhoneDuplicate>> ListPhoneDuplicatesAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool applyVisibility,
+        Guid contactId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        this.PhoneDuplicateQueries.Add((organizationId, memberId, applyVisibility, contactId, limit));
+        return Task.FromResult(this.PhoneDuplicates);
+    }
+
     /// <summary>Seeds a contact whose provider reports the name it is seeded with.</summary>
     public void SeedContact(OrganizationId organizationId, ContactProfile contact)
     {

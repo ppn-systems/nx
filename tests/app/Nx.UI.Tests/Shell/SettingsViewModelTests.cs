@@ -1140,6 +1140,9 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
             => _inner.SetOmnichannelManualUnreadAsync(roomId, unread, ct);
 
+        public Task<System.Collections.Generic.IReadOnlyList<PhoneDuplicateItem>> ListPhoneDuplicatesAsync(Guid contactId, CancellationToken ct = default)
+            => _inner.ListPhoneDuplicatesAsync(contactId, ct);
+
         public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
             => _inner.LoadOmnichannelContactAsync(roomId, ct);
 

@@ -293,6 +293,12 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>GetInboxCounts</c>.</summary>
     public const ushort GetInboxCountsReply = 0x40E3;
 
+    /// <summary>Client request reading the other contacts with the phone number of one contact.</summary>
+    public const ushort ListPhoneDuplicates = 0x40F0;
+
+    /// <summary>Reply to <c>ListPhoneDuplicates</c>.</summary>
+    public const ushort ListPhoneDuplicatesReply = 0x40F1;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 

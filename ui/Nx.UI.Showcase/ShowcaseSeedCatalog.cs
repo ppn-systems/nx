@@ -467,7 +467,9 @@ internal static class ShowcaseSeedCatalog
             LastActivityAtUtc = now.AddMinutes(-1),
             AssigneeMemberIds = [meId, minhAnhId],
             AssigneeName = "Nguyễn Văn Đạt, Nguyễn Minh Anh",
-            CustomerHandle = "Zalo: 0909 882 xxx",
+            ChannelContactId = custZaloId,
+            // The two seeded customers share a number, so that the offer to merge them is on the showcase.
+            CustomerHandle = "0900000123",
         };
         members[omniZaloId] = [teamMembers[0], teamMembers[1]];
         messages[omniZaloId] =
@@ -531,7 +533,8 @@ internal static class ShowcaseSeedCatalog
             LastActivityAtUtc = now.AddMinutes(-24),
             AssigneeMemberIds = [minhAnhId],
             AssigneeName = "Nguyễn Minh Anh",
-            CustomerHandle = "FB Page: PPN Systems",
+            ChannelContactId = custFbId,
+            CustomerHandle = "0900000123",
             ReplyDeadlineUtc = now.AddHours(23),
         };
         members[omniFbId] = [teamMembers[0]];

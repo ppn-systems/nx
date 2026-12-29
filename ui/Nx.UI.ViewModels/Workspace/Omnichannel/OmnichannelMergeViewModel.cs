@@ -22,7 +22,7 @@ namespace Nx.UI.ViewModels.Workspace.Omnichannel;
 
 /// <summary>
 /// "Merge customers" flow of the omnichannel details pane: the open customer is the survivor, the agent picks up to ten
-/// other customers from the loaded conversations, confirms, and the server folds them in.
+/// other customers from the loaded conversations, or takes the picks it was opened with, confirms, and the server folds them in.
 /// </summary>
 public sealed partial class OmnichannelMergeViewModel : ObservableObject
 {
@@ -37,6 +37,9 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
     private readonly Func<IReadOnlyList<ConversationRoomItem>> _rooms;
     private List<OmnichannelMergeCandidateViewModel> _all = [];
     private Guid _openedFor;
+
+    // Customers it was opened with: listed first and picked, also when their conversations are not loaded.
+    private IReadOnlyList<PhoneDuplicateItem> _suggested = [];
 
     /// <summary>Creates the flow over the active room and the loaded omnichannel conversations.</summary>
     public OmnichannelMergeViewModel(
@@ -59,6 +62,9 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         this.Attempt = new ActionNotice(localization);
     }
 
+    // Raised after a merge the server took.
+    internal event Action? Merged;
+
     // A group's contact is never merged, so neither is a contact that has a group conversation among the loaded ones.
     internal bool OffersOpenCustomer
         => _room.ActiveRoom is not { ChannelContactId: var contact } || !_rooms().Any(r => r.IsGroup && r.ChannelContactId == contact);
@@ -66,7 +72,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
     // Its turn is the dialog on screen; a failure that arrives after it was left is raised to the workspace.
     internal ActionNotice Attempt { get; }
 
-    /// <summary>Customers matching <see cref="MergeSearchText"/>, built from the loaded conversations.</summary>
+    /// <summary>Customers matching <see cref="MergeSearchText"/>, from the picks it was opened with and the loaded conversations.</summary>
     public ObservableRangeList<OmnichannelMergeCandidateViewModel> MergeCandidates { get; } = [];
 
     /// <summary>Accent-insensitive search over the candidate names.</summary>
@@ -138,9 +144,11 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenMergeCustomer()
+    private void OpenMergeCustomer() => this.Open([]);
+
+    internal void Open(IReadOnlyList<PhoneDuplicateItem> suggested)
     {
-        if (!_canHandle() || !this.OffersOpenCustomer || _room.ActiveRoom is not { ChannelContactId: var contact } || contact == Guid.Empty)
+        if (this.IsBusy || !_canHandle() || !this.OffersOpenCustomer || _room.ActiveRoom is not { ChannelContactId: var contact } || contact == Guid.Empty)
         {
             return;
         }
@@ -150,6 +158,8 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         this.IsConfirming = false;
         this.MergeSearchText = string.Empty;
         _openedFor = _room.ActiveRoomId;
+        _suggested = suggested;
+        _all = [];
         this.Rebuild();
         this.IsOpen = true;
     }
@@ -216,6 +226,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
 
         if (done)
         {
+            this.Merged?.Invoke();
             this.Close();
             return;
         }
@@ -268,19 +279,39 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
     {
         ConversationRoomItem? current = _room.ActiveRoom;
         Guid currentContact = current?.ChannelContactId ?? Guid.Empty;
-        HashSet<Guid> selected = [.. _all.Where(static c => c.IsSelected).Select(static c => c.ContactId)];
-        _all =
+        HashSet<Guid> selected = _all.Count == 0
+            ? [.. _suggested.Select(static s => s.ContactId)]
+            : [.. _all.Where(static c => c.IsSelected).Select(static c => c.ContactId)];
+        List<IGrouping<Guid, ConversationRoomItem>> loaded =
         [
             .. _rooms()
                 .Where(r => r.Section == WorkspaceSection.Omnichannel && r.ChannelContactId != Guid.Empty && r.ChannelContactId != currentContact)
                 .GroupBy(static r => r.ChannelContactId)
-                .Where(static g => !g.Any(static r => r.IsGroup))
+                .Where(static g => !g.Any(static r => r.IsGroup)),
+        ];
+        _all =
+        [
+            .. _suggested.Select(s =>
+            {
+                IGrouping<Guid, ConversationRoomItem>? held = loaded.Find(g => g.Key == s.ContactId);
+                return new OmnichannelMergeCandidateViewModel(
+                    s.ContactId,
+                    s.Name,
+                    this.ChannelName(s.Channel),
+                    current is not null && (s.ChannelAccountId == current.ChannelAccountId || held?.Any(r => r.ChannelAccountId == current.ChannelAccountId) == true),
+                    held is null ? string.Empty : this.CountText(held.Count()))
+                {
+                    IsSelected = selected.Contains(s.ContactId),
+                };
+            }),
+            .. loaded
+                .Where(g => !_suggested.Any(s => s.ContactId == g.Key))
                 .Select(g => new OmnichannelMergeCandidateViewModel(
                     g.Key,
                     g.First().Title,
                     this.ChannelName(g.First().ExternalChannel),
                     current is not null && g.Any(r => r.ChannelAccountId == current.ChannelAccountId),
-                    string.Format(System.Globalization.CultureInfo.CurrentCulture, _loc.OmnichannelMergeConversationCount, g.Count()))
+                    this.CountText(g.Count()))
                 {
                     IsSelected = selected.Contains(g.Key),
                 })
@@ -289,6 +320,9 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
         this.ApplyFilter();
         this.NotifySelectionChanged();
     }
+
+    private string CountText(int count)
+        => string.Format(System.Globalization.CultureInfo.CurrentCulture, _loc.OmnichannelMergeConversationCount, count);
 
     private string ChannelName(ChannelKind? channel)
     {
