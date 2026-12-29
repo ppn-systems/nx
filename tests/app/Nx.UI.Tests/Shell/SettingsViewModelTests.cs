@@ -1040,6 +1040,9 @@ public sealed class SettingsViewModelTests
             CancellationToken ct = default)
             => _inner.SetOmnichannelAssigneesAsync(roomId, assigneeMemberIds, ct);
 
+        public Task<(OpStatus Status, ConversationRoomItem? Room)> MakeOmnichannelConversationKnownAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.MakeOmnichannelConversationKnownAsync(roomId, ct);
+
         public Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(Guid roomId, string customerName, string customerHandle, CancellationToken ct = default)
             => _inner.UpdateOmnichannelCustomerInfoAsync(roomId, customerName, customerHandle, ct);
 

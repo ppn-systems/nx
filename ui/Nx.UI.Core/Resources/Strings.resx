@@ -3369,4 +3369,10 @@
   <data name="CareAmountRefused" xml:space="preserve">
     <value>Không dán được: số tiền là số đồng nguyên, nhiều nhất 13 chữ số</value>
   </data>
+  <data name="ConversationGoneNotice" xml:space="preserve">
+    <value>Không còn mở được cuộc trò chuyện này.</value>
+  </data>
+  <data name="ConversationOpenFailedNotice" xml:space="preserve">
+    <value>Chưa mở được cuộc trò chuyện. Hãy kiểm tra kết nối.</value>
+  </data>
 </root>

@@ -180,6 +180,10 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
+    /// <summary>The summary on the wire, or an empty one for a refusal.</summary>
+    public static ConversationWire ToWireOrEmpty(ConversationSummary? summary) => summary is null ? new ConversationWire() : ToWire(summary);
+
+    /// <summary>Maps one conversation summary.</summary>
     public static ConversationWire ToWire(ConversationSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);

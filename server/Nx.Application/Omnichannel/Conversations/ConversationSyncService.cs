@@ -64,6 +64,27 @@ public sealed class ConversationSyncService : IConversationSyncService
     }
 
     /// <inheritdoc />
+    public async Task<GetConversationResult> GetConversationAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
+    {
+        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new GetConversationResult(gate, null);
+        }
+
+        // The summary read does not check who may see the conversation, so the guard is asked first.
+        if (await _guard.FindVisibleAsync(context, conversationId, ct).ConfigureAwait(false) is null)
+        {
+            return new GetConversationResult(OpStatus.NotFound, null);
+        }
+
+        ConversationSummary? summary = await _conversations
+            .GetConversationSummaryAsync(context.OrganizationId, context.MemberId, conversationId, ct)
+            .ConfigureAwait(false);
+        return new GetConversationResult(summary is null ? OpStatus.NotFound : OpStatus.Ok, summary);
+    }
+
+    /// <inheritdoc />
     public async Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,

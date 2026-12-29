@@ -68,6 +68,12 @@ public static class OmnichannelOpCode
     /// <summary>Client request marking a conversation read. Replies with <c>MutationResult</c>.</summary>
     public const ushort MarkConversationRead = 0x401C;
 
+    /// <summary>Client request reading one conversation visible to the caller.</summary>
+    public const ushort GetConversation = 0x401E;
+
+    /// <summary>Reply to <c>GetConversation</c>.</summary>
+    public const ushort GetConversationReply = 0x401F;
+
     /// <summary>Client request reading routing settings of a channel account.</summary>
     public const ushort GetRoutingSettings = 0x4020;
 
