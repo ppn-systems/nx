@@ -1078,8 +1078,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         bucket.Next = tail.Count > 0 ? bucket.Next : page.Next;
         target.AddRange(tail);
 
-        // What was pushed since the read was sent may have taken a row elsewhere, or out.
-        List<CustomerRowViewModel> pushedAway = [.. target.Where(row => !(tail.Contains(row) || this.Fits(row, bucket) || !this.WasPushedSince(row.ContactId, since)))];
+        // What was pushed or moved here since the read was sent stands in this column, though the answer does not list it.
+        HashSet<CustomerRowViewModel> answered = [.. target];
+        target.AddRange(bucket.Rows.Where(row => !answered.Contains(row) && this.IsNewerThan(row.ContactId, since) && this.Fits(row, bucket)));
+
+        // And it may have taken a listed row elsewhere, or out.
+        List<CustomerRowViewModel> pushedAway = [.. target.Where(row => !tail.Contains(row) && !this.Fits(row, bucket) && this.IsNewerThan(row.ContactId, since))];
         _ = target.RemoveAll(pushedAway.Contains);
         foreach (CustomerRowViewModel gone in bucket.Rows.Except(target).ToArray())
         {
@@ -1118,6 +1122,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.AfterRowsChanged();
         this.AskNextDue();
     }
+
+    // True when a push or a move not answered yet says more about a customer than a read sent at since.
+    private bool IsNewerThan(Guid contactId, long since) => _moving.ContainsKey(contactId) || this.WasPushedSince(contactId, since);
 
     private bool WasPushedSince(Guid contactId, long since)
         => _pushed.TryGetValue(contactId, out Pushed? pushed) && (pushed.DealSequence > since || pushed.TaskSequence > since);

@@ -25,7 +25,7 @@ using Xunit;
 namespace Nx.UI.Tests.Omnichannel;
 
 /// <summary>The customers in care, driven through the workspace so that every wire to it is under test.</summary>
-public sealed class CustomerListViewModelTests
+public sealed partial class CustomerListViewModelTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid s_minh = Guid.Parse("01930000-0000-7000-8000-00000000e302");
@@ -37,6 +37,9 @@ public sealed class CustomerListViewModelTests
     private readonly FakeCustomerCareClient _care = new();
     private readonly LocalizationService _loc = new();
     private IWorkspaceSession _session = null!;
+
+    // Set before RunAsync to give Lan a second conversation.
+    private Guid _secondChannel;
 
     [Fact]
     public Task TheSection_IsThereOnlyWithTheRightToRead() => this.RunAsync(
@@ -873,6 +876,19 @@ public sealed class CustomerListViewModelTests
                 UnreadCount = c.Item1 == s_minh ? 1 : 0,
                 LastActivityAtUtc = s_now,
             }),
+            .. this._secondChannel == Guid.Empty ? [] : new[]
+            {
+                new ConversationRoomItem
+                {
+                    RoomId = this._secondChannel,
+                    Section = WorkspaceSection.Omnichannel,
+                    Kind = ConversationKind.ExternalCustomer,
+                    ExternalChannel = ChannelKind.FacebookPage,
+                    Title = "Lan",
+                    ChannelContactId = ChannelVmFixture.Contact,
+                    LastActivityAtUtc = s_now.AddDays(-1),
+                },
+            },
         ];
         _ = this._session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(System.Threading.Tasks.Task.FromResult(rooms));
         _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(System.Threading.Tasks.Task.FromResult(rooms));
