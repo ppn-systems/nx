@@ -11,7 +11,7 @@
              Background="{DynamicResource Nx.SidebarBg}">
     <UserControl.Styles>
         <Style Selector="Button.chip">
-            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Padding" Value="8,5" />
             <Setter Property="MinHeight" Value="28" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusPill}" />
@@ -70,7 +70,7 @@
                         <ItemsControl x:Name="CustomerChips" ItemsSource="{Binding Customers.Chips}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="6" />
+                                    <StackPanel Orientation="Horizontal" Spacing="4" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
@@ -238,7 +238,7 @@
         </Grid>
 
         <!-- A new time for the task of a row. -->
-        <Border x:Name="CustomerRescheduleDialog" Background="#66000000" IsVisible="{Binding Customers.TaskForm.IsOpen}"
+        <Border x:Name="CustomerRescheduleDialog" Background="{DynamicResource Nx.BackdropScrim}" IsVisible="{Binding Customers.TaskForm.IsOpen}"
                 behaviors:DialogBehavior.IsDialog="True"
                 behaviors:DialogBehavior.Close="{Binding Customers.TaskForm.DismissCommand}"
                 behaviors:DialogBehavior.CloseOnTapBeside="True">

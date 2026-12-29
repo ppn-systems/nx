@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
@@ -149,7 +148,7 @@ public sealed partial class ShowcaseWorkspaceSession
                 yield return new CustomerListEntry(
                     other ? held.Name : room?.Title ?? string.Empty,
                     room?.RoomId ?? Guid.Empty,
-                    room?.ExternalChannel ?? ChannelKind.ZaloPersonal,
+                    room?.ExternalChannel ?? default,
                     assignees,
                     deal,
                     task,

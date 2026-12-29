@@ -109,7 +109,7 @@ public sealed class CustomerListViewModelTests
         Assert.True(this._care.Requests[^1].Request.Mine);
         Assert.False(vm.Customers.HasExtraFilter);
         Assert.Equal("Lọc", vm.Customers.FilterText);
-        Assert.Equal(["Tất cả bước", "Mới: 2 khách, 7.000.000", "Báo giá: 0 khách, 0"], vm.Customers.Steps.Select(s => s.Text));
+        Assert.Equal(["Tất cả bước", "Mới: 2 khách, 7.000.000 đ", "Báo giá: 0 khách, 0 đ"], vm.Customers.Steps.Select(s => s.Text));
 
         vm.Customers.ChooseStepCommand.Execute(vm.Customers.Steps[2]);
 
@@ -627,6 +627,42 @@ public sealed class CustomerListViewModelTests
         Assert.StartsWith("All", vm.Customers.Chips[0].Text, StringComparison.Ordinal);
         Assert.StartsWith("Call", vm.Customers.Rows[0].TaskText, StringComparison.Ordinal);
         await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task AnOlderNextPage_NeverLandsInANewerFilter() => this.RunAsync(async vm =>
+    {
+        CustomerListEntry late = Entry("Muộn", Guid.NewGuid(), due: s_now.AddDays(1));
+        this._care.Page = (request, after) => after is null
+            ? new(OpStatus.Ok, [.. this._care.Customers], request.Filter == CustomerListFilter.All ? this._care.Customers[^1].Key : null)
+            : new(OpStatus.Ok, [late], null);
+        TaskCompletionSource hold = new();
+        Show(vm);
+        this._care.HoldList = hold;
+        System.Threading.Tasks.Task more = vm.Customers.LoadMoreCommand.ExecuteAsync(null);
+
+        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[3]);
+        hold.SetResult();
+        await more.ConfigureAwait(true);
+
+        Assert.DoesNotContain("Muộn", Names(vm));
+    });
+
+    [Fact]
+    public Task AConversationThatArrivesWithTheReRead_IsOpened() => this.RunAsync(async vm =>
+    {
+        Guid contact = Guid.NewGuid();
+        Guid room = Guid.NewGuid();
+        this._care.Customers.Add(Entry("Cũ", contact) with { ConversationId = room });
+        Show(vm);
+        IReadOnlyList<ConversationRoomItem> held = await this._session.LoadRoomsAsync().ConfigureAwait(true);
+        _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(System.Threading.Tasks.Task.FromResult<IReadOnlyList<ConversationRoomItem>>(
+            [.. held, held[0] with { RoomId = room, Title = "Cũ", ChannelContactId = contact }]));
+
+        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[^1]).ConfigureAwait(true);
+
+        Assert.Equal(room, vm.Room.ActiveRoomId);
+        Assert.False(vm.Customers.HasNotice);
     });
 
     // Lets a timer that fired run what it posts.

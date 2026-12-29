@@ -1163,8 +1163,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             string text = _loc.Get(key);
             chip.IsSelected = chip.Filter == _filter;
             chip.Text = count is { } n ? $"{text} {n}" : text;
-            string name = count is { } c ? _loc.Format("CustomerChipNameFormat", text, c) : text;
-            chip.AccessibleName = chip.IsSelected ? name + ", " + _loc.SelectedState : name;
+            chip.AccessibleName = count is { } c ? _loc.Format("CustomerChipNameFormat", text, c) : text;
         }
     }
 
@@ -1176,7 +1175,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             CustomerStageTotal? total = _totals?.Stages.FirstOrDefault(s => s.StageId == stage.StageId);
             string text = _totals is null
                 ? stage.Name
-                : _loc.Format("CustomerStepTotalFormat", stage.Name, total?.OpenDeals ?? 0, CustomerCareText.Amount(total?.Amount ?? 0));
+                : _loc.Format("CustomerStepTotalFormat", stage.Name, total?.OpenDeals ?? 0, _loc.Format("CustomerAmountFormat", CustomerCareText.Amount(total?.Amount ?? 0)));
             steps.Add(new(stage.StageId, text, stage.ColorArgb, stage.StageId == _stageId));
         }
 
