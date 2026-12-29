@@ -400,13 +400,15 @@ public sealed partial class ConversationListViewModel : ObservableObject
             bool hasLabel = labelColors.TryGetValue(r.RoomId, out int labelColor);
             string unitBadge = UnitBadgeFormatter.Format(r.ManagedUnitKind, _loc);
             string muteText = RoomMuteState.Describe(r, now, _time.LocalTimeZone, _loc);
+            // An overseen room previews no message; the line says that a deleted one is deleted.
+            string preview = r.IsDeleted ? _loc.OverseeDeletedRoom : r.LastMessagePreview;
             if (_rows.TryGetValue(r.RoomId, out ConversationListItemViewModel? reused)
                 && reused.HasSameImmutableShape(r, unitBadge))
             {
                 reused.UpdateInPlace(
                     timestampText,
                     r.LastMessageSenderPrefix,
-                    r.LastMessagePreview,
+                    preview,
                     draftSnippet,
                     r.UnreadCount,
                     r.MentionCount,
@@ -436,7 +438,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 r.IsOverseeReadOnly,
                 timestampText,
                 r.LastMessageSenderPrefix,
-                r.LastMessagePreview,
+                preview,
                 draftSnippet,
                 r.UnreadCount,
                 r.MentionCount)

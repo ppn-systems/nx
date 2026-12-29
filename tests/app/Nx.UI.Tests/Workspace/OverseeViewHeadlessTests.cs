@@ -10,8 +10,11 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
@@ -24,6 +27,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Localization;
 using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
@@ -65,6 +69,102 @@ public sealed class OverseeViewHeadlessTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Entry_OpensAndClosesTheListing_AndSaysWhich(bool compact)
+    {
+        EmptyListSession list = new(Permission);
+        Pages(list, (false, [Overseen(1), Overseen(2) with { IsDeleted = true }]));
+
+        await RunAsync(list, compact, async (vm, view, window) =>
+        {
+            Button header = Find<Button>(view, "OverseeButton");
+            Button menu = Find<Button>(view, "MobileListPlusButton");
+            Button entry = compact ? MenuItem(menu) : header;
+            foreach (bool open in (bool[])[true, false])
+            {
+                if (compact)
+                {
+                    Press(window, menu);
+                }
+
+                Press(window, entry);
+
+                string label = open ? vm.L.OverseeCloseLabel : vm.L.OverseeEntryLabel;
+                Assert.Equal(label, AutomationProperties.GetName(entry));
+                if (compact)
+                {
+                    Assert.Equal(label, ((TextBlock)entry.Content!).Text);
+                    menu.Flyout!.Hide();
+                    Pump();
+                }
+                else
+                {
+                    Assert.Equal(label, ToolTip.GetTip(entry));
+                    // Pressed in, it stands out: the accent on its soft ground.
+                    Assert.Equal(ColorOf(entry, open ? "Nx.Accent" : "Nx.TextSecondary"), ((ISolidColorBrush)entry.Foreground!).Color);
+                    Assert.Equal(open ? ColorOf(entry, "Nx.AccentSoft") : Colors.Transparent, ((ISolidColorBrush)entry.Background!).Color);
+                }
+
+                ListBox rows = Find<ListBox>(view, "ConversationsListBox");
+                Assert.Equal(open ? 2 : 0, Titles(vm).Count());
+                if (open)
+                {
+                    Assert.Equal([vm.L.OverseeDeletedRoom], Lines(rows, "Phòng 2").Where(t => t == vm.L.OverseeDeletedRoom));
+                    Assert.DoesNotContain(vm.L.OverseeDeletedRoom, Lines(rows, "Phòng 1"));
+                }
+            }
+
+            await Task.CompletedTask.ConfigureAwait(true);
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeletedChannel_TheBannerSaysSo(bool compact)
+    {
+        ConversationRoomItem gone = Overseen(2) with { IsDeleted = true };
+
+        _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                EmptyListSession list = new(Permission);
+                Pages(list, (false, [gone]));
+                WorkspaceViewModel vm = list.Create();
+                await using (vm.ConfigureAwait(true))
+                {
+                    await vm.InitializeAsync().ConfigureAwait(true);
+                    vm.Navigation.IsCompactLayout = compact;
+                    TimelineBannersView view = new() { DataContext = vm };
+                    Window window = HeadlessWindows.Track(new Window { Width = compact ? 390 : 760, Height = 300, Content = view }).Themed();
+                    window.Show();
+                    try
+                    {
+                        await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        await vm.SelectRoomAsync(gone.RoomId).ConfigureAwait(true);
+                        Pump();
+
+                        Border banner = Find<Border>(view, "OverseeBanner");
+                        Assert.True(banner.IsEffectivelyVisible);
+                        TextBlock text = banner.GetVisualDescendants().OfType<TextBlock>().Single();
+                        Assert.StartsWith(vm.L.OverseeDeletedRoom, text.Text, StringComparison.Ordinal);
+
+                        // Wrapped inside the banner, not cut off at its edge.
+                        Assert.True(text.TranslatePoint(new Point(text.Bounds.Width, 0), banner)!.Value.X <= banner.Bounds.Width);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task LoadMore_IsThereWhileThereIsMore_AndPressingItAsksTheNextPage(bool compact)
     {
         EmptyListSession list = new(Permission);
@@ -75,7 +175,7 @@ public sealed class OverseeViewHeadlessTests
             Button more = Find<Button>(view, "OverseeLoadMoreButton");
             Assert.False(more.IsEffectivelyVisible);
 
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
             Assert.True(more.IsEffectivelyVisible);
             Assert.Equal(vm.L.OverseeLoadMore, more.Content);
@@ -97,7 +197,7 @@ public sealed class OverseeViewHeadlessTests
 
         await RunAsync(list, compact: false, async (vm, view, _) =>
         {
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
             Button more = Find<Button>(view, "OverseeLoadMoreButton");
             Assert.True(more.IsEffectivelyVisible);
@@ -128,7 +228,7 @@ public sealed class OverseeViewHeadlessTests
             Border strip = Find<Border>(view, "OverseeStatusStrip");
             Assert.False(strip.IsEffectivelyVisible);
 
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
             Assert.True(strip.IsEffectivelyVisible);
             Assert.Contains(strip.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == vm.L.OverseeRoomListEmpty);
@@ -148,6 +248,12 @@ public sealed class OverseeViewHeadlessTests
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
             Pump();
 
+            // The change of section ended the line; it is said again by a new listing.
+            Assert.False(strip.IsEffectivelyVisible);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Pump();
+            Assert.True(strip.IsEffectivelyVisible);
+
             Press(window, Find<Button>(view, "DismissOverseeStatusButton"));
             Assert.False(strip.IsEffectivelyVisible);
         }).ConfigureAwait(true);
@@ -164,7 +270,7 @@ public sealed class OverseeViewHeadlessTests
 
         await RunAsync(list, compact: false, async (vm, view, _) =>
         {
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
             Button more = Find<Button>(view, "OverseeLoadMoreButton");
             Assert.True(more.IsEffectivelyVisible);
@@ -197,7 +303,7 @@ public sealed class OverseeViewHeadlessTests
         {
             Button entry = Find<Button>(view, "OverseeButton");
             Assert.Equal(!granted, entry.IsEffectivelyVisible);
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
             // What a sign-in after a lost connection does: the account is read again and the event raised.
@@ -235,7 +341,7 @@ public sealed class OverseeViewHeadlessTests
 
         await RunAsync(list, compact, async (vm, view, window) =>
         {
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
             ListBox rows = Find<ListBox>(view, "ConversationsListBox");
             Assert.Equal(["Phòng 1", "Phòng 2"], Titles(vm).TakeLast(2));
@@ -246,8 +352,9 @@ public sealed class OverseeViewHeadlessTests
             Assert.Equal(["Phòng 1", "Phòng 2", "Phòng 3", "Phòng 4"], Titles(vm).TakeLast(4));
 
             // A listing opened again starts over, in the server's order.
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             time.Advance(TimeSpan.FromMinutes(5));
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
             Assert.Equal(["Phòng 1", "Phòng 2"], Titles(vm).Where(static title => title.StartsWith('P')).Take(2));
         }).ConfigureAwait(true);
@@ -265,7 +372,7 @@ public sealed class OverseeViewHeadlessTests
 
         await RunAsync(list, compact: false, async (vm, view, window) =>
         {
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             // A room that appears here goes above the newest server time, then another gets a newer server time.
             list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(EmptyListSession.Chat("kênh mới", 103));
@@ -287,7 +394,7 @@ public sealed class OverseeViewHeadlessTests
 
         await RunAsync(list, compact: false, async (vm, view, window) =>
         {
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
             ListBox rows = Find<ListBox>(view, "ConversationsListBox");
@@ -330,11 +437,28 @@ public sealed class OverseeViewHeadlessTests
             CancellationToken.None).ConfigureAwait(true);
     }
 
+    private static Color ColorOf(Control control, string key)
+        => control.TryFindResource(key, control.ActualThemeVariant, out object? brush)
+            ? ((ISolidColorBrush)brush!).Color
+            : throw new InvalidOperationException($"No brush {key}.");
+
+    // The item of the phone's menu exists once the menu has been made.
+    private static Button MenuItem(Button menu)
+        => ((Control)((Flyout)menu.Flyout!).Content!).GetLogicalDescendants().OfType<Button>().Single(static b => b.Name == "MobileOverseeItem");
+
+    private static IEnumerable<string?> Lines(ListBox rows, string title)
+        => rows.GetRealizedContainers()
+            .Single(row => row.DataContext is ConversationListItemViewModel item && item.Title == title)
+            .GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Where(static t => t.IsEffectivelyVisible)
+            .SelectMany(static t => t.Inlines is { Count: > 0 } runs ? runs.OfType<Run>().Select(static r => r.Text) : [t.Text]);
+
     private static OverseeRoomsOutcome Answer(bool hasMore, params Guid[] ids)
         => new(
             OpStatus.Ok,
             hasMore,
-            [.. ids.Select(static id => new OverseeRoomSnapshot(id, RoomKind.PublicChannel, $"Phòng {int.Parse(id.ToString()[^3..], CultureInfo.InvariantCulture)}", string.Empty, 1, 3))]);
+            [.. ids.Select(static id => new OverseeRoomSnapshot(id, RoomKind.PublicChannel, $"Phòng {int.Parse(id.ToString()[^3..], CultureInfo.InvariantCulture)}", string.Empty, 1, 3, false))]);
 
     private static bool InSight(ListBox rows, string title)
         => rows.GetRealizedContainers().Any(row =>

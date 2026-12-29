@@ -16,7 +16,8 @@ internal static class RoomOverseeSql
                coalesce(r.name, '') AS room_name,
                coalesce(r.topic, '') AS room_topic,
                r.last_seq,
-               r.member_count
+               r.member_count,
+               r.archived_at IS NOT NULL AS is_deleted
         FROM room r
         WHERE r.organization_id = $1
           AND r.kind IN ({RoomKindPublicChannel}, {RoomKindPrivateChannel})

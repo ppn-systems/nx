@@ -2127,6 +2127,12 @@
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Tra cứu</value>
   </data>
+  <data name="OverseeCloseLabel" xml:space="preserve">
+    <value>Đóng tra cứu</value>
+  </data>
+  <data name="OverseeDeletedRoom" xml:space="preserve">
+    <value>Kênh đã xóa</value>
+  </data>
   <data name="OverseeRoomListEmpty" xml:space="preserve">
     <value>Không có phòng nào để xem.</value>
   </data>

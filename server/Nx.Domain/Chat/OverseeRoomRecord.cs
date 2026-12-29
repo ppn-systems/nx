@@ -28,4 +28,7 @@ public sealed record OverseeRoomRecord
 
     /// <summary>Current member count.</summary>
     public int MemberCount { get; init; }
+
+    /// <summary>Whether the channel was deleted (archived). A closed channel is not deleted.</summary>
+    public bool IsDeleted { get; init; }
 }

@@ -168,7 +168,8 @@ internal sealed class RoomOpener : IDisposable
                     _timeline.RebuildTimeline(room);
                 }
 
-                if (cacheOnly)
+                // A room that went during the disk read is not asked for: a closed oversee room would be read as the member's.
+                if (cacheOnly || _cache.FindRoom(roomId) is null)
                 {
                     return;
                 }
