@@ -10,9 +10,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
@@ -124,6 +126,10 @@ public sealed class CustomerCareCardHeadlessTests
     {
         view.Press("CareWonButton");
         Assert.Equal("7.000.000", view.Box("CareWonAmountBox").Text);
+        Assert.Equal(this._loc.Get("CareAmountLabel"), AutomationProperties.GetName(view.Box("CareWonAmountBox")));
+        Assert.Contains(
+            view.View.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.IsEffectivelyVisible && t.Text == this._loc.Get("CareAmountLabel") && !view.Box("CareWonAmountBox").IsVisualAncestorOf(t));
         view.Box("CareWonAmountBox").Text = "";
         Dispatcher.UIThread.RunJobs();
         Assert.False(view.Button("CareConfirmWonButton").IsEffectivelyEnabled);
@@ -408,6 +414,9 @@ public sealed class CustomerCareCardHeadlessTests
                     && AutomationProperties.GetName(panel) == this._loc.Get("CareListTaskOverdue"));
             Assert.True(window.TryFindResource("Nx.Danger", window.ActualThemeVariant, out object? danger));
             Assert.Same(danger, bell.Foreground);
+            // The bell already means a muted conversation: the task wears the clock.
+            Assert.True(window.TryFindResource("Nx.Icon.Clock", window.ActualThemeVariant, out object? clock));
+            Assert.Same(clock, bell.Data);
         }
         finally
         {
@@ -529,6 +538,120 @@ public sealed class CustomerCareCardHeadlessTests
         await Task.CompletedTask.ConfigureAwait(true);
     }, deal: Deal() with { Amount = 1_234_567 });
 
+    [Fact]
+    public Task TheHeader_FoldsTheCard_ToTheStepAndTheNextTask() => this.RunAsync(async (vm, view) =>
+    {
+        Assert.Equal(this._loc.Get("CareSectionTitle"), AutomationProperties.GetName(view.Button("CareSectionButton")));
+        Assert.True(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.False(view.Folded.IsEffectivelyVisible);
+
+        view.Press("CareSectionButton");
+
+        Assert.False(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.False(view.Button("CareHistoryButton").IsEffectivelyVisible);
+        Assert.True(view.Folded.IsEffectivelyVisible);
+        Assert.Equal($"Mới · {view.Text("CareTaskText")}", view.FoldedText());
+        Assert.Equal($"Mới, {AutomationProperties.GetName(view.View.FindControl<TextBlock>("CareTaskText")!)}", AutomationProperties.GetName(view.Folded));
+        TextBlock line = view.View.FindControl<TextBlock>("CareFoldedText")!;
+        Assert.Equal(TextWrapping.NoWrap, line.TextWrapping);
+        Assert.Equal(TextTrimming.CharacterEllipsis, line.TextTrimming);
+        Assert.Null(view.Overdue);
+
+        // A change from elsewhere reaches the folded line, and the task turns red by the clock.
+        this._care.PushDeal(Deal() with { StageId = FakeCustomerCareClient.Quoting, Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("Báo giá · Gọi", view.FoldedText(), StringComparison.Ordinal);
+
+        this._time.Advance(TimeSpan.FromHours(2));
+        await WaitAsync(() => view.Overdue is not null).ConfigureAwait(true);
+        Assert.StartsWith(" · Gọi", view.Overdue!.Text, StringComparison.Ordinal);
+        Assert.True(view.Window.TryFindResource("Nx.Danger", view.Window.ActualThemeVariant, out object? danger));
+        Assert.Same(danger, view.Overdue.Foreground);
+
+        view.Press("CareSectionButton");
+        Assert.True(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.False(view.Folded.IsEffectivelyVisible);
+    }, deal: Deal(), task: OpenTask(s_now.AddHours(1)));
+
+    [Fact]
+    public Task FoldedWithOnlyADeal_TheLineIsItsStep() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareSectionButton");
+
+        Assert.Equal("Mới", view.FoldedText());
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task FoldedWithOnlyATask_TheLineIsTheTask_AndTheFoldStaysWithTheNextCustomer() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareSectionButton");
+
+        Assert.StartsWith("Gọi", view.FoldedText(), StringComparison.Ordinal);
+
+        // The next customer has neither: folded as well, and no line.
+        await vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(vm.Room.DetailsDrawer.IsCareExpanded);
+        Assert.False(view.Folded.IsEffectivelyVisible);
+        Assert.False(view.Button("CareOpenDealButton").IsEffectivelyVisible);
+    }, task: OpenTask(s_now.AddHours(1)));
+
+    [Fact]
+    public Task Folding_LeavesWhatIsOpen_WithoutSaving() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        view.Box("CareNeedBox").Text = "Chưa lưu";
+        view.Press("CareSectionButton");
+        view.Press("CareSectionButton");
+        Assert.False(view.Box("CareNeedBox").IsEffectivelyVisible);
+        view.Press("CareAddNeedButton");
+        Assert.Equal(string.Empty, view.Box("CareNeedBox").Text);
+
+        view.Press("CareWonButton");
+        view.Press("CareSectionButton");
+        view.Press("CareSectionButton");
+        Assert.False(view.Box("CareWonAmountBox").IsEffectivelyVisible);
+
+        view.Press("CareLostButton");
+        view.Press("CareSectionButton");
+        view.Press("CareSectionButton");
+        Assert.False(vm.CustomerCare.IsLosing);
+
+        view.Press("CareAddTaskButton");
+        view.Press("CareSectionButton");
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+
+        Assert.All(this._care.Calls, static c => Assert.StartsWith("deals", c, StringComparison.Ordinal));
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task AnAnswerThatArrivesFolded_OpensNoForm(bool isFinishing) => this.RunAsync(async (vm, view) =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.Hold = hold;
+        if (isFinishing)
+        {
+            this._care.HoldFinish = hold;
+            view.Press("CareFinishTaskButton");
+        }
+        else
+        {
+            view.Press("CareLostButton");
+            view.Press(view.Buttons(this._loc.Get("CareReasonNotNow")).Single());
+        }
+
+        view.Press("CareSectionButton");
+        hold.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal(), task: OpenTask(s_now.AddHours(1)));
+
     private static async Task WaitAsync(Func<bool> done)
     {
         Stopwatch waited = Stopwatch.StartNew();
@@ -630,6 +753,14 @@ public sealed class CustomerCareCardHeadlessTests
     {
         public CustomerTaskFormView Form()
             => (CustomerTaskFormView)this.View.FindControl<Popup>("CareTaskPopup")!.Child!;
+
+        public Grid Folded => this.View.FindControl<Grid>("CareFoldedLine")!;
+
+        private List<Run> FoldedRuns => [.. this.View.FindControl<TextBlock>("CareFoldedText")!.Inlines!.OfType<Run>()];
+
+        public Run? Overdue => this.FoldedRuns[2].Text is { Length: > 0 } ? this.FoldedRuns[2] : null;
+
+        public string FoldedText() => string.Concat(this.FoldedRuns.Select(static r => r.Text));
 
         public Button Button(string name) => this.View.FindControl<Button>(name)!;
 

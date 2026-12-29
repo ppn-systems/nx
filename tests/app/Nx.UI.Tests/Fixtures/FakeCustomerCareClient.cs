@@ -47,6 +47,9 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     /// <summary>Holds the next write until the test lets it go.</summary>
     public TaskCompletionSource? Hold { get; set; }
 
+    /// <summary>Holds the next finishing of a task.</summary>
+    public TaskCompletionSource? HoldFinish { get; set; }
+
     /// <summary>Holds the next read of deals.</summary>
     public TaskCompletionSource? HoldLoad { get; set; }
 
@@ -115,17 +118,23 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         return new CustomerTaskWrite(OpStatus.Ok, task);
     }
 
-    public Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
+    public async Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
     {
         this.Calls.Add($"finish {task.Version}");
         if (this.Refusal != OpStatus.Ok)
         {
-            return Task.FromResult(new CustomerTaskWrite(this.Refusal, null));
+            return new CustomerTaskWrite(this.Refusal, null);
         }
 
         _ = this.Tasks.RemoveAll(t => t.TaskId == task.TaskId);
         this.Tasks.Add(task with { DoneAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero) });
-        return Task.FromResult(new CustomerTaskWrite(OpStatus.Ok, null));
+        if (this.HoldFinish is { } hold)
+        {
+            this.HoldFinish = null;
+            await hold.Task.ConfigureAwait(true);
+        }
+
+        return new CustomerTaskWrite(OpStatus.Ok, null);
     }
 
     public IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged)

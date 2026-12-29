@@ -3157,7 +3157,7 @@
     <value>What is new</value>
   </data>
   <data name="CareOpenDeal" xml:space="preserve">
-    <value>Open deal</value>
+    <value>Start sales care</value>
   </data>
   <data name="CareAddTask" xml:space="preserve">
     <value>Add task</value>
@@ -3193,7 +3193,7 @@
     <value>Retry</value>
   </data>
   <data name="CareLoadFailed" xml:space="preserve">
-    <value>Could not load the deal</value>
+    <value>Could not load sales care</value>
   </data>
   <data name="CareWriteFailed" xml:space="preserve">
     <value>Not saved, try again</value>
@@ -3344,5 +3344,8 @@
   </data>
   <data name="CareCustomerFallback" xml:space="preserve">
     <value>Customer</value>
+  </data>
+  <data name="CareSectionTitle" xml:space="preserve">
+    <value>Sales care</value>
   </data>
 </root>

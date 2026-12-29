@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Shell.Platform;
@@ -52,6 +53,8 @@ public sealed class CustomerCarePictureTests
                 OverviewPaneView pane = new() { DataContext = vm };
                 Window window = new() { Width = width, Height = 800, Content = new ScrollViewer { Content = pane } };
                 _ = window.Themed();
+                Uri styles = new("avares://Nx.UI.Components/Themes/ControlStyles.axaml");
+                window.Styles.Add(new StyleInclude(styles) { Source = styles });
                 window.SetRenderScaling(2);
                 window.Show();
                 Dispatcher.UIThread.RunJobs();
@@ -61,6 +64,12 @@ public sealed class CustomerCarePictureTests
                     Assert.True(care.HasOpenDeal);
                     Assert.True(care.HasTask);
                     ViewPictures.Save(window, $"{device}-open-deal");
+
+                    vm.Room.DetailsDrawer.ToggleCareCommand.Execute(null);
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.True(care.HasFoldedLine);
+                    ViewPictures.Save(window, $"{device}-folded");
+                    vm.Room.DetailsDrawer.ToggleCareCommand.Execute(null);
 
                     care.AddTaskCommand.Execute(null);
                     Dispatcher.UIThread.RunJobs();
@@ -89,6 +98,12 @@ public sealed class CustomerCarePictureTests
                     Assert.False(care.HasOpenDeal);
                     Assert.True(care.IsTaskOverdue);
                     ViewPictures.Save(window, $"{device}-overdue-no-deal");
+
+                    vm.Room.DetailsDrawer.ToggleCareCommand.Execute(null);
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.NotEmpty(care.FoldedOverdueTask);
+                    ViewPictures.Save(window, $"{device}-folded-overdue");
+                    vm.Room.DetailsDrawer.ToggleCareCommand.Execute(null);
 
                     await care.FinishTaskCommand.ExecuteAsync(null).ConfigureAwait(true);
                     care.TaskForm.DismissCommand.Execute(null);
@@ -121,6 +136,8 @@ public sealed class CustomerCarePictureTests
                 ConversationListView list = new() { DataContext = vm };
                 Window window = new() { Width = width, Height = 640, Content = list };
                 _ = window.Themed();
+                Uri styles = new("avares://Nx.UI.Components/Themes/ControlStyles.axaml");
+                window.Styles.Add(new StyleInclude(styles) { Source = styles });
                 window.SetRenderScaling(2);
                 window.Show();
                 Dispatcher.UIThread.RunJobs();

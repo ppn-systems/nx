@@ -2436,6 +2436,10 @@ public sealed partial class LocalizationService
     /// <summary>Shell update banner text when a downloaded update is ready to install.</summary>
     public string UpdateBannerReady => this.Get(nameof(this.UpdateBannerReady));
 
+
+    /// <summary>Localized <c>CareSectionTitle</c>.</summary>
+    public string CareSectionTitle => this.Get(nameof(this.CareSectionTitle));
+
     /// <summary>Localized <c>CareOpenDeal</c>.</summary>
     public string CareOpenDeal => this.Get(nameof(this.CareOpenDeal));
 

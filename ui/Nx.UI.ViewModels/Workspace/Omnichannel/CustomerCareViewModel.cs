@@ -80,6 +80,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _stages.Changed += this.Show;
         _loc.LocaleChanged += this.OnLocaleChanged;
         _room.PropertyChanged += this.OnRoomChanged;
+        _room.DetailsDrawer.PropertyChanged += this.OnDrawerChanged;
     }
 
     /// <summary>The form of the next task.</summary>
@@ -100,6 +101,30 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     /// <summary>True when a read got no usable answer.</summary>
     [ObservableProperty]
     public partial bool HasLoadFailed { get; private set; }
+
+    /// <summary>The name of the step on the folded section's line; empty without an open deal.</summary>
+    [ObservableProperty]
+    public partial string FoldedStep { get; private set; } = string.Empty;
+
+    /// <summary>The colour of that step.</summary>
+    [ObservableProperty]
+    public partial uint FoldedStepColor { get; private set; }
+
+    /// <summary>The next task on that line while it is not overdue, with the separator after a step.</summary>
+    [ObservableProperty]
+    public partial string FoldedTask { get; private set; } = string.Empty;
+
+    /// <summary>The next task on that line once it is overdue.</summary>
+    [ObservableProperty]
+    public partial string FoldedOverdueTask { get; private set; } = string.Empty;
+
+    /// <summary>What a screen reader says for that line.</summary>
+    [ObservableProperty]
+    public partial string FoldedName { get; private set; } = string.Empty;
+
+    /// <summary>True when there is a step or a task to put on that line.</summary>
+    [ObservableProperty]
+    public partial bool HasFoldedLine { get; private set; }
 
     /// <summary>The steps of the open deal.</summary>
     public ObservableRangeList<CustomerStepRow> Steps { get; } = [];
@@ -251,6 +276,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _stages.Changed -= this.Show;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         _room.PropertyChanged -= this.OnRoomChanged;
+        _room.DetailsDrawer.PropertyChanged -= this.OnDrawerChanged;
         this.TaskForm.Close();
     }
 
@@ -264,6 +290,16 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             }
 
             this.Follow();
+        }
+    }
+
+    // Folding the section leaves an editor or the task form without saving.
+    private void OnDrawerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DetailsDrawerViewModel.IsCareExpanded) && !_room.DetailsDrawer.IsCareExpanded)
+        {
+            this.TaskForm.Close();
+            this.CancelEditor();
         }
     }
 
@@ -439,8 +475,21 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             : CustomerCareText.Kind(task.Kind, _loc) + " · " + CustomerCareText.Due(task.DueAtUtc, _time, _loc);
         this.TaskName = this.IsTaskOverdue ? _loc.Get("CareTaskOverdueName") + ", " + this.TaskText : this.TaskText;
         this.IsTaskAfterReplyWindow = task is not null && this.IsReplyClosedAt(task.DueAtUtc);
+        this.ShowFoldedLine(rows.Find(static r => r.IsCurrent));
         this.ShowHistory();
         _clock.Rearm();
+    }
+
+    private void ShowFoldedLine(CustomerStepRow? step)
+    {
+        string name = step?.Name ?? string.Empty;
+        string separator = name.Length > 0 && this.HasTask ? " · " : string.Empty;
+        this.FoldedStep = name;
+        this.FoldedStepColor = step?.ColorArgb ?? 0;
+        this.FoldedTask = this.HasTask && !this.IsTaskOverdue ? separator + this.TaskText : string.Empty;
+        this.FoldedOverdueTask = this.IsTaskOverdue ? separator + this.TaskText : string.Empty;
+        this.FoldedName = string.Join(", ", new[] { name, this.HasTask ? this.TaskName : string.Empty }.Where(static t => t.Length > 0));
+        this.HasFoldedLine = this.FoldedName.Length > 0;
     }
 
     private void ShowHistory()
@@ -720,7 +769,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         {
             this.IsLosing = false;
             this.Show();
-            if (why == DealLostReason.NotNow)
+            if (why == DealLostReason.NotNow && _room.DetailsDrawer.IsCareExpanded)
             {
                 this.TaskForm.Open(this.CanChooseMember, preset: this.TaskForm.MorningIn(NotNowFollowUpDays));
             }
@@ -748,7 +797,11 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         if (await this.WriteTaskAsync(client => client.FinishTaskAsync(task)).ConfigureAwait(true))
         {
-            this.TaskForm.Open(this.CanChooseMember, offeringNext: true);
+            if (_room.DetailsDrawer.IsCareExpanded)
+            {
+                this.TaskForm.Open(this.CanChooseMember, offeringNext: true);
+            }
+
             await this.LoadAsync().ConfigureAwait(true);
         }
     }

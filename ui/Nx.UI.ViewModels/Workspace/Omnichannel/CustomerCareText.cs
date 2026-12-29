@@ -16,7 +16,7 @@ public static class CustomerCareText
     /// <summary>Most digits an amount has.</summary>
     public const int MaxAmountDigits = 13;
 
-    /// <summary>Digits of <paramref name="text"/> grouped in threes with dots, as whole đồng are written.</summary>
+    /// <summary>Digits of <paramref name="text"/> grouped in threes with dots, as whole dong are written.</summary>
     public static string Group(string? text)
     {
         StringBuilder digits = new();

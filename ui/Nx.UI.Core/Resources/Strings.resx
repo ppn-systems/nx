@@ -3157,7 +3157,7 @@
     <value>Có gì mới</value>
   </data>
   <data name="CareOpenDeal" xml:space="preserve">
-    <value>Mở cơ hội</value>
+    <value>Bắt đầu chăm sóc</value>
   </data>
   <data name="CareAddTask" xml:space="preserve">
     <value>Thêm việc</value>
@@ -3193,7 +3193,7 @@
     <value>Thử lại</value>
   </data>
   <data name="CareLoadFailed" xml:space="preserve">
-    <value>Chưa tải được cơ hội</value>
+    <value>Chưa tải được phần chăm sóc</value>
   </data>
   <data name="CareWriteFailed" xml:space="preserve">
     <value>Chưa lưu được, hãy thử lại</value>
@@ -3344,5 +3344,8 @@
   </data>
   <data name="CareCustomerFallback" xml:space="preserve">
     <value>Khách hàng</value>
+  </data>
+  <data name="CareSectionTitle" xml:space="preserve">
+    <value>Chăm sóc khách</value>
   </data>
 </root>

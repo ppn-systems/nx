@@ -35,11 +35,21 @@
             <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style Selector=".touch Button.care, .touch TextBox.care, .touch CalendarDatePicker, .touch TimePicker">
+        <Style Selector=".touch Button.care, .touch CalendarDatePicker, .touch TimePicker">
             <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <!-- With the frame around it the field is 44 high. -->
+        <Style Selector=".touch TextBox.care">
+            <Setter Property="MinHeight" Value="34" />
         </Style>
         <Style Selector=".touch Button.care">
             <Setter Property="MinWidth" Value="44" />
+        </Style>
+        <Style Selector=".touch TimePicker /template/ TextBlock#PART_HourTextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector=".touch TimePicker /template/ TextBlock#PART_MinuteTextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </UserControl.Styles>
 
@@ -82,9 +92,14 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <TextBox x:Name="CareTaskNoteBox" Classes="care" Text="{Binding CustomerCare.TaskForm.Note, Mode=TwoWay}"
-                         MaxLength="{x:Static omnichannel:CustomerTaskFormViewModel.MaxNoteLength}" TextWrapping="Wrap" FontSize="12.5"
-                         AutomationProperties.Name="{Binding L.CareTaskNote}" PlaceholderText="{Binding L.CareTaskNote}" />
+                <Border Classes="field-frame" Background="{DynamicResource Nx.Surface}" BorderThickness="1"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,4">
+                    <Panel>
+                        <TextBox x:Name="CareTaskNoteBox" Classes="care bare" Padding="0" VerticalContentAlignment="Center" Text="{Binding CustomerCare.TaskForm.Note, Mode=TwoWay}"
+                            MaxLength="{x:Static omnichannel:CustomerTaskFormViewModel.MaxNoteLength}" TextWrapping="Wrap" FontSize="12.5"
+                            AutomationProperties.Name="{Binding L.CareTaskNote}" PlaceholderText="{Binding L.CareTaskNote}" />
+                    </Panel>
+                </Border>
 
                 <StackPanel IsVisible="{Binding CustomerCare.TaskForm.CanChooseMember}" Spacing="6">
                     <Button x:Name="CareTaskMemberButton" Classes="care" Command="{Binding CustomerCare.TaskForm.ToggleMembersCommand}">
@@ -100,9 +115,14 @@
                         </StackPanel>
                     </Button>
                     <StackPanel IsVisible="{Binding CustomerCare.TaskForm.IsChoosingMember}" Spacing="4">
-                        <TextBox x:Name="CareTaskMemberBox" Classes="care" Text="{Binding CustomerCare.TaskForm.MemberQuery, Mode=TwoWay}"
-                                 MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}" FontSize="12"
-                                 AutomationProperties.Name="{Binding L.CareTaskSearch}" PlaceholderText="{Binding L.CareTaskSearch}" />
+                        <Border Classes="field-frame" Background="{DynamicResource Nx.Surface}" BorderThickness="1"
+                                CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,4">
+                            <Panel>
+                                <TextBox x:Name="CareTaskMemberBox" Classes="care search inline" Text="{Binding CustomerCare.TaskForm.MemberQuery, Mode=TwoWay}"
+                                    MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}" FontSize="12"
+                                    AutomationProperties.Name="{Binding L.CareTaskSearch}" PlaceholderText="{Binding L.CareTaskSearch}" />
+                            </Panel>
+                        </Border>
                         <ScrollViewer MaxHeight="160">
                             <StackPanel>
                                 <Button Classes="care quiet" HorizontalAlignment="Stretch" Content="{Binding L.CareTaskForMe}"
@@ -138,10 +158,10 @@
                 </ItemsControl>
 
                 <TextBlock Text="{Binding L.CareTimeOwn}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
-                <CalendarDatePicker x:Name="CareTaskDateField" HorizontalAlignment="Stretch"
+                <CalendarDatePicker x:Name="CareTaskDateField" HorizontalAlignment="Stretch" BorderBrush="{DynamicResource Nx.Border}"
                                     SelectedDate="{Binding CustomerCare.TaskForm.Own.Date, Mode=TwoWay}" SelectedDateFormat="Custom"
                                     CustomDateFormatString="dd/MM/yyyy" AutomationProperties.Name="{Binding L.CareTaskDate}" />
-                <TimePicker x:Name="CareTaskTimeField" HorizontalAlignment="Stretch" MinWidth="0" ClockIdentifier="24HourClock"
+                <TimePicker x:Name="CareTaskTimeField" HorizontalAlignment="Stretch" BorderBrush="{DynamicResource Nx.Border}" MinWidth="0" ClockIdentifier="24HourClock"
                             SelectedTime="{Binding CustomerCare.TaskForm.Own.Time, Mode=TwoWay}" AutomationProperties.Name="{Binding L.CareTaskTime}" />
                 <TextBlock x:Name="CareTaskFormWindowNotice" Text="{Binding L.CareReplyWindowNotice}"
                            IsVisible="{Binding CustomerCare.TaskForm.IsAfterReplyWindow}"

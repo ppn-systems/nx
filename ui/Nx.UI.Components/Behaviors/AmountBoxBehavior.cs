@@ -7,7 +7,7 @@ using Nx.UI.ViewModels.Workspace.Omnichannel;
 
 namespace Nx.UI.Components.Behaviors;
 
-/// <summary>Groups a whole amount of đồng while it is typed, and keeps the caret behind the digit it was behind.</summary>
+/// <summary>Groups a whole amount of dong while it is typed, and keeps the caret behind the digit it was behind.</summary>
 internal static class AmountBoxBehavior
 {
     /// <summary>Handles <see cref="TextBox.TextChanged"/> of an amount field.</summary>
