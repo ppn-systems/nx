@@ -43,7 +43,6 @@ internal sealed class CatalogSessionEvents : IDisposable
         _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
         _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
-        _session.OrganizationAdminChanged += this.OnSessionOrganizationAdminChanged;
         _session.ContactsChanged += this.OnSessionContactsChanged;
     }
 
@@ -55,7 +54,6 @@ internal sealed class CatalogSessionEvents : IDisposable
         _session.ChannelAccountNoticesChanged -= this.OnSessionChannelAccountNoticesChanged;
         _session.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
-        _session.OrganizationAdminChanged -= this.OnSessionOrganizationAdminChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
     }
 
@@ -101,15 +99,6 @@ internal sealed class CatalogSessionEvents : IDisposable
             if (!_disposed)
             {
                 _customerInfo.ApplyOmnichannelPermissions(permissions);
-            }
-        });
-
-    private void OnSessionOrganizationAdminChanged(bool isOrganizationAdmin)
-        => _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                _customerInfo.Export.Refresh();
             }
         });
 

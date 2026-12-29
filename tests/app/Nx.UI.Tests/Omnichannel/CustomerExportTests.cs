@@ -179,21 +179,6 @@ public sealed class CustomerExportTests
         });
 
     [Fact]
-    public Task TheRightWithoutAnAdministratorsRank_OffersNothing_AndGainingTheRankOffersIt()
-        => RunAsync(false, [Permission], async stage =>
-        {
-            stage.SetAdministrator(false);
-            await stage.OpenCustomerAsync(s_customer).ConfigureAwait(true);
-            Assert.False(stage.More.IsVisible);
-            stage.Export.OpenCommand.Execute(null);
-            Assert.False(stage.Export.IsOpen);
-
-            stage.SetAdministrator(true);
-
-            Assert.True(stage.More.IsVisible);
-        });
-
-    [Fact]
     public Task ARightTakenWhileConnected_RemovesTheEntry_AndClosesTheConfirmation()
         => RunAsync(false, [Permission], async stage =>
         {
@@ -256,8 +241,6 @@ public sealed class CustomerExportTests
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                 await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
 
-                Assert.False(vm.CustomerInfo.Export.CanOffer);
-                showcase.SetOrganizationAdmin(true);
                 Assert.True(vm.CustomerInfo.Export.CanOffer);
                 vm.CustomerInfo.Export.OpenCommand.Execute(null);
                 await vm.CustomerInfo.Export.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -294,7 +277,6 @@ public sealed class CustomerExportTests
                 SessionHarness h = Harness(permissions);
                 await using (h.ConfigureAwait(true))
                 {
-                    h.PushOrganizationAdmin(true);
                     LocalizationService localization = new() { Locale = AppLocale.Vietnamese };
                     AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), startInWorkspace: false, localization: localization);
                     // The shell hears the width first, as in the app: it tells the workspace.
@@ -364,12 +346,6 @@ public sealed class CustomerExportTests
         public T Named<T>(string name)
             where T : Control
             => this.DialogView.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
-
-        public void SetAdministrator(bool isAdministrator)
-        {
-            this.Harness.PushOrganizationAdmin(isAdministrator);
-            Dispatcher.UIThread.RunJobs();
-        }
 
         public void SetPermissions(string[] nodes)
         {

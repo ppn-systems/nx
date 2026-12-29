@@ -44,13 +44,9 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
-    /// <summary>
-    /// Gets a value indicating whether the open conversation offers the export to this member. The server asks for the
-    /// right and for an administrator's rank, so a role that holds only the right is not offered what it would be refused.
-    /// </summary>
+    /// <summary>Gets a value indicating whether the open conversation offers the export to this member.</summary>
     public bool CanOffer
         => _session is ICustomerExportSource
-            && _session.Account.IsOrganizationAdmin
             && _session.Account.EffectivePermissions.Contains(Permission)
             && this.CustomerOfActiveRoom() != Guid.Empty;
 
