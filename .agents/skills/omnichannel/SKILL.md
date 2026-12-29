@@ -73,6 +73,7 @@ The app helps an agent look after a customer until there is an order. It is not 
 - A deal ends as won, with an amount, or lost, with a reason. Won and lost are outcomes, not steps; an organization names its own steps.
 - A follow-up only reminds the agent. Nothing is sent to a customer by a deal, a step or a follow-up.
 - The app never opens a deal for a group.
+- In the app, sales care is managed in the CRM section; beside a conversation the inbox shows it in one line.
 - What an agent writes about a customer here is personal data: export and erasure cover it, and no log, push or audit payload carries it or the customer's name.
 - In care = an open deal or an open follow-up. The list and its totals (`CustomerListSql`) apply who sees a contact inside the statement; the conversation rule lives once in `ConversationVisibilitySqlColumns`.
 - Out of scope until the owner says otherwise: order forms, products, stock, prices, shipping, invoices and bulk messages.
