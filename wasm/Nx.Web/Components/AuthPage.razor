@@ -9,7 +9,13 @@
             <p class="auth__subline">@L["Auth_Subline"]</p>
         </div>
     </aside>
-    <div class="auth__panel">@ChildContent</div>
+    <div class="auth__panel">
+        <div class="auth__preferences">
+            <LanguageSwitch />
+            <ThemeChooser />
+        </div>
+        @ChildContent
+    </div>
 </main>
 
 @code {

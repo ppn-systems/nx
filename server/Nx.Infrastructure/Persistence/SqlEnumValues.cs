@@ -121,6 +121,8 @@ internal static class SqlEnumValues
     public const string DataSubjectRequestKindGroupSenderExport = "4";
     /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjects.DataSubjectRequestKind.GroupSenderErasure"/>.</summary>
     public const string DataSubjectRequestKindGroupSenderErasure = "5";
+    /// <summary>Pinned to <see cref="Nx.Contracts.Identity.DataSubjects.DataSubjectRequestKind.ContactExport"/>.</summary>
+    public const string DataSubjectRequestKindContactExport = "6";
     public const string StorageObjectPurposeDataExport = "6";
 
     public const string DataSubjectFailureCodeCancelled = "5";

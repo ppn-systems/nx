@@ -8,6 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -15,6 +16,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Input.TextInput;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -116,7 +118,7 @@ public sealed class CustomerCareCardHeadlessTests
         view.Press("CareSaveNeedButton");
 
         Assert.Equal("update 4 Khóa học buổi tối 5000000", this._care.Calls[^1]);
-        Assert.Equal("Khóa học buổi tối · 5.000.000", vm.CustomerCare.NeedText);
+        Assert.Equal("Khóa học buổi tối", vm.CustomerCare.NeedText);
         Assert.True(view.Button("CareEditNeedButton").IsEffectivelyVisible);
         Assert.False(view.Box("CareNeedBox").IsEffectivelyVisible);
         await Task.CompletedTask.ConfigureAwait(true);
@@ -127,10 +129,10 @@ public sealed class CustomerCareCardHeadlessTests
     {
         view.Press("CareWonButton");
         Assert.Equal("7.000.000", view.Box("CareWonAmountBox").Text);
-        Assert.Equal(this._loc.Get("CareAmountLabel"), AutomationProperties.GetName(view.Box("CareWonAmountBox")));
+        Assert.Equal(this._loc.Get("CareOrderLabel"), AutomationProperties.GetName(view.Box("CareWonAmountBox")));
         Assert.Contains(
             view.View.GetVisualDescendants().OfType<TextBlock>(),
-            t => t.IsEffectivelyVisible && t.Text == this._loc.Get("CareAmountLabel") && !view.Box("CareWonAmountBox").IsVisualAncestorOf(t));
+            t => t.IsEffectivelyVisible && t.Text == this._loc.Get("CareOrderLabel") && !view.Box("CareWonAmountBox").IsVisualAncestorOf(t));
         view.Box("CareWonAmountBox").Text = "";
         Dispatcher.UIThread.RunJobs();
         Assert.False(view.Button("CareConfirmWonButton").IsEffectivelyEnabled);
@@ -311,7 +313,7 @@ public sealed class CustomerCareCardHeadlessTests
         {
             Assert.True(vm.CustomerCare.IsVisible);
             Assert.All(view.Steps(), static s => Assert.False(s.IsEffectivelyEnabled));
-            foreach (string name in (string[])["CareWonButton", "CareLostButton", "CareFinishTaskButton", "CareEditNeedButton", "CareAddTaskButton"])
+            foreach (string name in (string[])["CareWonButton", "CareLostButton", "CareFinishTaskButton", "CareEditNeedButton", "CareAddNeedButton", "CareAddTaskButton"])
             {
                 Assert.False(view.Button(name).IsEffectivelyVisible, name);
             }
@@ -593,7 +595,7 @@ public sealed class CustomerCareCardHeadlessTests
     [Fact]
     public Task Escape_LeavesTheEditor_AndTheCaretStaysBehindTheDigitTyped() => this.RunAsync(async (vm, view) =>
     {
-        view.Press("CareEditNeedButton");
+        view.Press("CareAddNeedButton");
         TextBox amount = view.Box("CareNeedAmountBox");
         Assert.True(amount.Focus(NavigationMethod.Tab));
         amount.CaretIndex = 1;
@@ -607,7 +609,7 @@ public sealed class CustomerCareCardHeadlessTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(amount.IsEffectivelyVisible);
-        Assert.True(view.Button("CareEditNeedButton").IsEffectivelyVisible);
+        Assert.True(view.Button("CareAddNeedButton").IsEffectivelyVisible);
         await Task.CompletedTask.ConfigureAwait(true);
     }, deal: Deal() with { Amount = 1_234_567 });
 
@@ -680,6 +682,8 @@ public sealed class CustomerCareCardHeadlessTests
         Assert.False(view.Box("CareNeedBox").IsEffectivelyVisible);
         view.Press("CareAddNeedButton");
         Assert.Equal(string.Empty, view.Box("CareNeedBox").Text);
+        view.Press("CareSectionButton");
+        view.Press("CareSectionButton");
 
         view.Press("CareWonButton");
         view.Press("CareSectionButton");
@@ -985,6 +989,8 @@ public sealed class CustomerCareCardHeadlessTests
     [InlineData("5,000,000", "5.000.000")]
     [InlineData("5 000 000", "5.000.000")]
     [InlineData("5000000đ", "5.000.000")]
+    [InlineData("45.000.000\u00A0₫", "45.000.000")]
+    [InlineData("45.000.000 ₫", "45.000.000")]
     [InlineData("5,000,000.00", null)]
     [InlineData("5000000,50", null)]
     [InlineData("5.5", null)]
@@ -992,7 +998,7 @@ public sealed class CustomerCareCardHeadlessTests
     [InlineData("12345678901234", null)]
     public Task APastedAmount_IsTakenWhole_OrLeavesTheOldOneAndSaysWhy(string pasted, string? taken) => this.RunAsync(async (vm, view) =>
     {
-        view.Press("CareEditNeedButton");
+        view.Press("CareAddNeedButton");
         TextBox box = view.Box("CareNeedAmountBox");
         await view.Window.Clipboard!.SetTextAsync(pasted).ConfigureAwait(true);
         box.SelectAll();
@@ -1007,7 +1013,7 @@ public sealed class CustomerCareCardHeadlessTests
     [Fact]
     public Task AFullAmountField_TakesNoFurtherDigit() => this.RunAsync(async (vm, view) =>
     {
-        view.Press("CareEditNeedButton");
+        view.Press("CareAddNeedButton");
         TextBox box = view.Box("CareNeedAmountBox");
         Assert.True(box.Focus(NavigationMethod.Tab));
         box.ClearSelection();
@@ -1082,6 +1088,414 @@ public sealed class CustomerCareCardHeadlessTests
 
     private static CustomerTask OpenTask(DateTimeOffset due)
         => new(Guid.Parse("01930000-0000-7000-8000-00000000d201"), ChannelVmFixture.Contact, ChannelVmFixture.Room, FollowUpKind.Call, string.Empty, due, 1, null);
+
+    [Theory]
+    [InlineData("Gói 150 nhân sự", true)]
+    [InlineData("", true)]
+    [InlineData("Gói 150 nhân sự", false)]
+    public Task TheRestingCard_SaysNoAmount_OpenOrFolded(string need, bool canEdit)
+    {
+        this._care.Deals.Add(Closed(DealOutcome.Won, 85_000_000));
+        return this.RunAsync(
+            async (vm, view) =>
+            {
+                AssertNoAmount(view);
+
+                view.Press("CareSectionButton");
+                Assert.False(vm.Room.DetailsDrawer.IsCareExpanded);
+                AssertNoAmount(view);
+                await Task.CompletedTask.ConfigureAwait(true);
+            },
+            deal: Deal() with { Need = need, Amount = 45_000_000, StageId = FakeCustomerCareClient.Quoting },
+            permissions: canEdit ? null : [OmnichannelPermissions.Read]);
+    }
+
+    [Fact]
+    public Task ACustomerWithOnlyClosedDeals_HasNoAmountOnTheRestingCard()
+    {
+        this._care.Deals.Add(Closed(DealOutcome.Won, 85_000_000));
+        this._care.Deals.Add(Closed(DealOutcome.Lost, 7_000_000));
+        return this.RunAsync(async (vm, view) =>
+        {
+            AssertNoAmount(view);
+            view.Press("CareSectionButton");
+            AssertNoAmount(view);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+    }
+
+    // What the eye reads and what a screen reader says: no grouped digits, no sign, no word of the currency.
+    private static void AssertNoAmount(Card view)
+    {
+        List<Control> shown = [.. view.View.GetVisualDescendants().OfType<Control>().Where(static c => c.IsEffectivelyVisible)];
+        IEnumerable<string?> said = shown.Select(static c => AutomationProperties.GetName(c))
+            .Concat(shown.OfType<TextBlock>().Select(static t => t.Inlines is { Count: > 0 } runs
+                ? string.Concat(runs.OfType<Run>().Select(static r => r.Text))
+                : t.Text));
+
+        Assert.All(said.Where(static t => !string.IsNullOrEmpty(t)), static t =>
+        {
+            Assert.DoesNotMatch("[0-9]{1,3}([.,\\s][0-9]{3})+|[0-9]{5,}", t);
+            foreach (string word in (string[])["₫", "đồng", "triệu", "Giá trị"])
+            {
+                Assert.DoesNotContain(word, t, StringComparison.Ordinal);
+            }
+        });
+    }
+
+    [Fact]
+    public Task AnAmountWithoutANeed_IsOfferedAsAnEmptyDeal_AndTheEditorHoldsTheAmount() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+
+        Assert.Equal("45.000.000", view.Box("CareNeedAmountBox").Text);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Amount = 45_000_000 });
+
+    [Fact]
+    public Task WhileTheNeedIsEdited_TheOutcomeButtonsAreAway() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+
+        Assert.False(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.False(view.Button("CareLostButton").IsEffectivelyVisible);
+
+        view.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.True(view.Button("CareLostButton").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Need = "Cũ" });
+
+    [Theory]
+    [InlineData("Chỉ nhu cầu", null, true)]
+    [InlineData("", 45_000_000L, false)]
+    [InlineData("", null, false)]
+    public Task TheDealShowsItsNeed_OrOffersToAddOne(string need, long? amount, bool needRow)
+        => this.RunAsync(
+            async (vm, view) =>
+            {
+                Assert.Equal(needRow, view.Button("CareEditNeedButton").IsEffectivelyVisible);
+                Assert.Equal(!needRow, view.Button("CareAddNeedButton").IsEffectivelyVisible);
+                await Task.CompletedTask.ConfigureAwait(true);
+            },
+            deal: Deal() with { Need = need, Amount = amount });
+
+    [Fact]
+    public Task ATapOnTheNeed_PutsTheCaretAtItsEnd() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+
+        TextBox need = view.Box("CareNeedBox");
+        Assert.True(need.IsFocused);
+        Assert.Equal("Cũ".Length, need.CaretIndex);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Need = "Cũ", Amount = 45_000_000 });
+
+    [Fact]
+    public Task AddingTheNeed_StartsInTheNeedField() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+
+        Assert.True(view.Box("CareNeedBox").IsFocused);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task AFewTypedDigits_SuggestAmounts_AndOneIsTakenByKeyboard() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        Assert.Empty(Suggested(view, "CareNeedSuggestions"));
+        TextBox box = view.Box("CareNeedAmountBox");
+        box.Text = "45";
+        Dispatcher.UIThread.RunJobs();
+
+        List<Button> suggested = Suggested(view, "CareNeedSuggestions");
+        Assert.Equal(["450.000\u00A0₫", "4.500.000\u00A0₫", "45.000.000\u00A0₫"], suggested.Select(static b => (string?)b.Content));
+        Assert.Equal(["450.000 đồng", "4.500.000 đồng", "45.000.000 đồng"], suggested.Select(static b => AutomationProperties.GetName(b)));
+
+        // What was typed stays until one is taken.
+        Assert.Equal("45", box.Text);
+        view.Press(suggested[0]);
+
+        Assert.Equal("450.000", box.Text);
+        Assert.True(box.IsFocused);
+        Assert.Equal("450.000".Length, box.CaretIndex);
+        Assert.Empty(Suggested(view, "CareNeedSuggestions"));
+        Assert.All(this._care.Calls, static c => Assert.StartsWith("deals", c, StringComparison.Ordinal));
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task APickedSuggestion_IsForgottenOnceTheTextChanges() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        TextBox box = view.Box("CareNeedAmountBox");
+        box.Text = "45";
+        Dispatcher.UIThread.RunJobs();
+        view.Press(Suggested(view, "CareNeedSuggestions")[0]);
+        Assert.Empty(Suggested(view, "CareNeedSuggestions"));
+
+        box.Text = "45.000";
+        Dispatcher.UIThread.RunJobs();
+        box.Text = "450.000";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("450.000.000\u00A0₫", Assert.Single(Suggested(view, "CareNeedSuggestions")).Content);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task APickedSuggestion_IsForgottenWhenTheEditorCloses() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        view.Box("CareNeedAmountBox").Text = "45";
+        Dispatcher.UIThread.RunJobs();
+        view.Press(Suggested(view, "CareNeedSuggestions")[0]);
+
+        // A colleague takes the editor away: what was typed stays, and is offered suggestions when it opens again.
+        this._care.PushDeal(Deal() with { Outcome = DealOutcome.Won, Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+        this._care.PushDeal(Deal() with { Version = 3 });
+        Dispatcher.UIThread.RunJobs();
+        view.Press("CareAddNeedButton");
+
+        Assert.Equal("450.000", view.Box("CareNeedAmountBox").Text);
+        Assert.Equal("450.000.000\u00A0₫", Assert.Single(Suggested(view, "CareNeedSuggestions")).Content);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task APushThatLeavesTheSuggestionsAsTheyAre_KeepsTheKeyboardOnOne() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+        view.Box("CareNeedAmountBox").Text = "45";
+        Dispatcher.UIThread.RunJobs();
+        Button suggested = Suggested(view, "CareNeedSuggestions")[1];
+        Assert.True(suggested.Focus(NavigationMethod.Tab));
+
+        this._care.PushDeal(Deal() with { Need = "Đổi từ nơi khác", Version = 2 });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(suggested, Suggested(view, "CareNeedSuggestions")[1]);
+        Assert.True(suggested.IsFocused);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Fact]
+    public Task AnAmountTheFieldWasFilledWith_SuggestsNothing() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+
+        Assert.Empty(Suggested(view, "CareNeedSuggestions"));
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Amount = 500_000 });
+
+    [Fact]
+    public Task InTheOrder_EnterOnASuggestionTakesIt_AndOnlyEnterInTheFieldConfirms() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareWonButton");
+        TextBox box = view.Box("CareWonAmountBox");
+        box.Text = "45";
+        Dispatcher.UIThread.RunJobs();
+
+        view.Press(Suggested(view, "CareWonSuggestions")[1]);
+
+        Assert.Equal("4.500.000", box.Text);
+        Assert.True(box.IsFocused);
+        Assert.DoesNotContain(this._care.Calls, static c => c.StartsWith("win", StringComparison.Ordinal));
+
+        view.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("win 1 4500000", this._care.Calls[^1]);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal());
+
+    [Theory]
+    [InlineData("CareAddNeedButton", "CareNeedAmountBox", "CareExpectedLabel")]
+    [InlineData("CareWonButton", "CareWonAmountBox", "CareOrderLabel")]
+    public Task TheAmountField_ShowsItsLabelAndTheSignInItsFrame_AndAsksForTheNumberKeyboard(string open, string name, string label)
+        => this.RunAsync(
+            async (vm, view) =>
+            {
+                view.Press(open);
+                TextBox box = view.Box(name);
+                Assert.Equal(TextInputContentType.Digits, TextInputOptions.GetContentType(box));
+                Assert.Equal("45.000.000", box.Text);
+                Assert.Equal(this._loc.Get(label), AutomationProperties.GetName(box));
+                Assert.Contains(
+                    view.View.GetVisualDescendants().OfType<TextBlock>(),
+                    t => t.IsEffectivelyVisible && t.Text == this._loc.Get(label) && !box.IsVisualAncestorOf(t) && Top(view, t) < Top(view, box));
+                TextBlock sign = Assert.Single(box.GetVisualParent()!.GetVisualChildren().OfType<TextBlock>());
+                Assert.Equal("₫", sign.Text);
+                Assert.True(sign.IsEffectivelyVisible);
+                Assert.True(Left(view, sign) >= Left(view, box) + box.Bounds.Width);
+                Assert.NotNull(box.FindAncestorOfType<Border>());
+                await Task.CompletedTask.ConfigureAwait(true);
+            },
+            deal: Deal() with { Amount = 45_000_000 });
+
+    [Fact]
+    public Task TheHistory_ShowsAWonAmountAtTheRight_ALostOneInTheGreyLine_AndTheTotalAboveIt()
+    {
+        this._care.Deals.Add(Closed(DealOutcome.Won, 85_000_000));
+        this._care.Deals.Add(Closed(DealOutcome.Won, 5_000_000));
+        this._care.Deals.Add(Closed(DealOutcome.Lost, 7_000_000));
+        return this.RunAsync(async (vm, view) =>
+        {
+            TextBlock bought = view.View.FindControl<TextBlock>("CareBoughtText")!;
+            Assert.True(bought.IsEffectivelyVisible);
+            Assert.Equal("Đã mua 2 lần", bought.Text);
+            Assert.True(Top(view, bought) < Top(view, view.Button("CareHistoryButton")));
+
+            view.Press("CareHistoryButton");
+
+            ItemsControl list = view.View.FindControl<ItemsControl>("CareHistoryList")!;
+            List<TextBlock> texts = [.. list.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible)];
+            TextBlock won = texts.Single(static t => t.Text == "85.000.000\u00A0₫");
+            Assert.Equal(FontWeight.SemiBold, won.FontWeight);
+            Assert.Equal("85.000.000 đồng", AutomationProperties.GetName(won));
+            Assert.Equal(Left(view, list) + list.Bounds.Width, Left(view, won) + won.Bounds.Width, 1.0);
+            Assert.Contains(texts, static t => t.Text == "Giá · 7.000.000\u00A0₫");
+            Assert.DoesNotContain(texts, static t => t.Text == "7.000.000\u00A0₫");
+
+            view.Press("CareSectionButton");
+            Assert.False(bought.IsEffectivelyVisible);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+    }
+
+    [Theory]
+    [InlineData(0, 0, "")]
+    [InlineData(0, 2, "")]
+    [InlineData(1, 0, "Đã mua 1 lần")]
+    [InlineData(3, 16, "Đã mua 3 lần")]
+    [InlineData(3, 17, "")]
+    public Task TheTotal_IsSaidOnlyWhenTheCardHoldsEveryClosedDeal(int won, int lost, string expected)
+    {
+        for (int i = 0; i < won; i++)
+        {
+            this._care.Deals.Add(Closed(DealOutcome.Won, 2_000_000));
+        }
+
+        for (int i = 0; i < lost; i++)
+        {
+            this._care.Deals.Add(Closed(DealOutcome.Lost, 9_000_000));
+        }
+
+        return this.RunAsync(async (vm, view) =>
+        {
+            Assert.Equal(expected, vm.CustomerCare.BoughtText);
+            Assert.Equal(expected.Length > 0, view.View.FindControl<TextBlock>("CareBoughtText")!.IsEffectivelyVisible);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+    }
+
+    [Fact]
+    public Task AFullPageStaysUnsaid_AfterOneOfItsDealsIsReopened_AndTheNextCustomerStartsAgain()
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            this._care.Deals.Add(Closed(DealOutcome.Won, 2_000_000));
+        }
+
+        this._care.Deals.Add(Closed(DealOutcome.Won, 3_000_000) with { ContactId = s_otherContact });
+        return this.RunAsync(async (vm, view) =>
+        {
+            this._care.PushDeal(this._care.Deals[0] with { Outcome = DealOutcome.Open, ClosedAtUtc = null, Version = 5 });
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(string.Empty, vm.CustomerCare.BoughtText);
+
+            await vm.SelectRoomAsync(s_other).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("Đã mua 1 lần", vm.CustomerCare.BoughtText);
+        });
+    }
+
+    [Fact]
+    public Task ADealPushedBeforeTheHistoryIsRead_IsNoTotal() => this.RunAsync(
+        async (vm, view) =>
+        {
+            this._care.PushDeal(Closed(DealOutcome.Won, 2_000_000));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(string.Empty, vm.CustomerCare.BoughtText);
+            await Task.CompletedTask.ConfigureAwait(true);
+        },
+        loadStatus: OpStatus.Unavailable);
+
+    [Fact]
+    public Task ADealClosedWhileTheCardIsOpen_ThatFillsThePage_TakesTheTotalAway()
+    {
+        for (int i = 0; i < 19; i++)
+        {
+            this._care.Deals.Add(Closed(DealOutcome.Won, 2_000_000));
+        }
+
+        return this.RunAsync(async (vm, view) =>
+        {
+            Assert.Equal("Đã mua 19 lần", vm.CustomerCare.BoughtText);
+
+            this._care.PushDeal(Closed(DealOutcome.Won, 2_000_000));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(string.Empty, vm.CustomerCare.BoughtText);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+    }
+
+    // The details panel is 320 wide on the desktop; a small phone is 360.
+    [Theory]
+    [InlineData(320, false)]
+    [InlineData(360, true)]
+    public Task LongValues_AtNarrowWidths_LeaveEveryAmountWholeOnOneLine(int width, bool compact)
+    {
+        this._care.Deals.Add(Closed(DealOutcome.Won, 9_999_999_999_999));
+        return this.RunAsync(
+            async (vm, view) =>
+            {
+                vm.Navigation.IsCompactLayout = compact;
+                view.Window.Width = width;
+                view.Press("CareHistoryButton");
+                List<TextBlock> amounts = [.. view.View.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(static t => t.IsEffectivelyVisible && t.Text == "9.999.999.999.999\u00A0₫")];
+                _ = Assert.Single(amounts);
+                Assert.All(amounts, amount => AssertWholeOnOneLine(view, amount, width));
+
+                view.Press("CareEditNeedButton");
+                TextBox box = view.Box("CareNeedAmountBox");
+                Assert.True(Left(view, box) + box.Bounds.Width <= width);
+                box.Text = "999999";
+                Dispatcher.UIThread.RunJobs();
+                Button suggested = Assert.Single(Suggested(view, "CareNeedSuggestions"));
+                Assert.True(Left(view, suggested) + suggested.Bounds.Width <= width);
+                await Task.CompletedTask.ConfigureAwait(true);
+            },
+            deal: Deal() with { Need = string.Concat(Enumerable.Repeat("nhu cầu ", 25)), Amount = 9_999_999_999_999 });
+    }
+
+    private static void AssertWholeOnOneLine(Card view, TextBlock amount, int width)
+    {
+        _ = Assert.Single(amount.TextLayout.TextLines);
+        Assert.Equal(TextWrapping.NoWrap, amount.TextWrapping);
+        Assert.True(amount.Bounds.Width >= amount.TextLayout.Width - 0.5);
+        Assert.True(Left(view, amount) >= 0 && Left(view, amount) + amount.Bounds.Width <= width);
+    }
+
+    private static double Left(Card view, Visual visual) => visual.TranslatePoint(default, view.View)!.Value.X;
+
+    private static double Top(Card view, Visual visual) => visual.TranslatePoint(default, view.View)!.Value.Y;
+
+    private static List<Button> Suggested(Card view, string name)
+        => [.. view.View.FindControl<ItemsControl>(name)!.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
+
+    private static CustomerDeal Closed(DealOutcome outcome, long amount)
+        => new(
+            Guid.CreateVersion7(), ChannelVmFixture.Contact, FakeCustomerCareClient.New, string.Empty, amount, outcome,
+            outcome == DealOutcome.Lost ? DealLostReason.Price : DealLostReason.None, s_now.AddDays(-30), 2);
 
     private Task RunAsync(
         Func<WorkspaceViewModel, Card, Task> test,

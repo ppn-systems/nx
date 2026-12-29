@@ -20,4 +20,7 @@ public enum DataSubjectRequestKind : byte
 
     /// <summary>Irreversible anonymisation of one group sender: provider id replaced by a pseudonymous token, display name removed, message bodies kept.</summary>
     GroupSenderErasure = 5,
+
+    /// <summary>Export of one customer contact's personal data, as a zip of JSON files.</summary>
+    ContactExport = 6,
 }

@@ -81,6 +81,9 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         DateTimeOffset CreatedAt,
         DateTimeOffset? RecalledAt);
 
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid ContactId), Guid> _mergedContacts = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid ContactId), ContactExportSeed> _contactExports = [];
+
     /// <summary>Initializes the store; <paramref name="identity"/> (optional) supplies member existence.</summary>
     public InMemoryDataSubjectStore(InMemoryIdentityStore? identity = null)
         => _identity = identity;
@@ -562,7 +565,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             [
                 .. _requests
                     .Where(r => r.OrganizationId == organizationId
-                        && r.Kind == DataSubjectRequestKind.Export
+                        && r.Kind is DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport or DataSubjectRequestKind.ContactExport
                         && r.Status == DataSubjectRequestStatus.Completed
                         && r.ExpiresAt <= nowUtc)
                     .OrderBy(static r => r.ExpiresAt)
@@ -1155,6 +1158,118 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             throw fault;
         }
     }
+
+    /// <summary>Marks <paramref name="contactId"/> as merged into <paramref name="rootId"/>.</summary>
+    public void MergeContact(OrganizationId organizationId, Guid contactId, Guid rootId)
+    {
+        lock (_gate)
+        {
+            _mergedContacts[(organizationId, contactId)] = rootId;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<Guid> GetContactMergeRootAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_mergedContacts.TryGetValue((organizationId, contactId), out Guid root) ? root : contactId);
+        }
+    }
+
+    /// <summary>Seeds the export of one customer: its rows, direct conversations and messages.</summary>
+    public void SeedContactExport(
+        OrganizationId organizationId,
+        Guid contactId,
+        IReadOnlyList<DataSubjectExportContact> contacts,
+        IReadOnlyList<DataSubjectExportContactConversation> conversations,
+        IReadOnlyList<DataSubjectExportContactMessage> messages)
+    {
+        lock (_gate)
+        {
+            _contactExports[(organizationId, contactId)] = new ContactExportSeed(contacts, conversations, messages);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContact>> ListExportContactsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            Guid root = _mergedContacts.TryGetValue((organizationId, contactId), out Guid into) ? into : contactId;
+            return Task.FromResult(_contactExports.TryGetValue((organizationId, root), out ContactExportSeed seeded) ? seeded.Contacts : []);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactIdentity>> ListExportContactIdentitiesAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportContactIdentity>>([]);
+
+    /// <summary>Gets or sets what happens while an export is being built, before its conversations are read.</summary>
+    public Action? BeforeContactExportConversations { get; set; }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactConversation>> ListExportContactConversationsAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
+    {
+        this.BeforeContactExportConversations?.Invoke();
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<DataSubjectExportContactConversation>>(
+                [.. _contactExports.Where(e => e.Key.OrganizationId == organizationId && contactIds.Contains(e.Key.ContactId)).SelectMany(e => e.Value.Conversations)]);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactMessage>> ListExportContactMessagesAsync(
+        OrganizationId organizationId,
+        Guid[] conversationIds,
+        bool internalNotes,
+        Guid afterConversationId,
+        long afterSeq,
+        int limit,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<DataSubjectExportContactMessage>>(
+            [
+                .. _contactExports.Where(e => e.Key.OrganizationId == organizationId)
+                    .SelectMany(e => e.Value.Messages)
+                    .Where(m => conversationIds.Contains(m.ConversationId) && m.Direction == 3 == internalNotes)
+                    .Where(m => m.ConversationId.CompareTo(afterConversationId) > 0 || (m.ConversationId == afterConversationId && m.Seq > afterSeq))
+                    .OrderBy(m => m.ConversationId)
+                    .ThenBy(m => m.Seq)
+                    .Take(limit),
+            ]);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactAttachment>> ListExportContactAttachmentsAsync(
+        OrganizationId organizationId,
+        Guid[] conversationIds,
+        Guid afterConversationId,
+        long afterSeq,
+        int limit,
+        CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportContactAttachment>>([]);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactTag>> ListExportContactTagsAsync(OrganizationId organizationId, Guid[] conversationIds, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportContactTag>>([]);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactDeal>> ListExportContactDealsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterDealId, int limit, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportContactDeal>>([]);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactFollowUp>> ListExportContactFollowUpsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterFollowUpId, int limit, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportContactFollowUp>>([]);
+
+    private readonly record struct ContactExportSeed(
+        IReadOnlyList<DataSubjectExportContact> Contacts,
+        IReadOnlyList<DataSubjectExportContactConversation> Conversations,
+        IReadOnlyList<DataSubjectExportContactMessage> Messages);
 }
 
 /// <summary>A tracked storage object of <see cref="InMemoryDataSubjectStore"/>.</summary>

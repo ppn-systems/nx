@@ -142,6 +142,11 @@
                     <views:ChannelFriendRequestModalView DataContext="{Binding CustomerInfo.ChannelFriendRequestModal}" />
                 </DataTemplate>
             </controls:KeptPart>
+            <controls:KeptPart IsShown="{Binding CustomerInfo.Export.IsOpen, FallbackValue=False}">
+                <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                    <views:CustomerExportModalView DataContext="{Binding CustomerInfo.Export}" />
+                </DataTemplate>
+            </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding Room.RoomActions.NotifyLevel.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
                     <views:RoomNotifyLevelModalView DataContext="{Binding Room.RoomActions.NotifyLevel}" />

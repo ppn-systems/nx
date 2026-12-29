@@ -339,6 +339,97 @@ public sealed class DataSubjectServiceTests
     }
 
     [Fact]
+    public async Task Create_ContactExport_QueuesKind6_AndTheLogNamesTheContactByIdOnly()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        Guid contact = Guid.CreateVersion7();
+        f.Ds.AddContact(f.Owner.OrganizationId, contact);
+
+        (OpStatus status, Guid id) = await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.ContactExport, Guid.Empty, contact, string.Empty).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        DataSubjectRequest row = Assert.Single(f.Ds.Requests);
+        Assert.Equal(id, row.Id);
+        Assert.Equal(DataSubjectRequestKind.ContactExport, row.Kind);
+        Assert.Equal(contact, row.SubjectContactId);
+        Assert.Null(row.SubjectMemberId);
+        AuditLogEntry audit = Assert.Single(f.Ds.Audits);
+        Assert.Equal(AuditAction.DataSubjectExportRequested, audit.Action);
+        Assert.Equal(AuditTargetKind.OmniContact, audit.TargetKind);
+        Assert.Equal(contact, audit.TargetId);
+        Assert.Null(audit.TargetMemberId);
+        using JsonDocument detail = JsonDocument.Parse(audit.DetailJson!);
+        Assert.Equal(["kind", "requestId"], [.. detail.RootElement.EnumerateObject().Select(static p => p.Name)]);
+    }
+
+    [Fact]
+    public async Task Create_ContactExport_NeedsTheExportPermission_NotTheErasureOne()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        MemberId plain = await f.AddMemberAsync("plain@ds.vn", "Plain", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        MemberId auditor = await f.AddMemberAsync("aud@ds.vn", "Auditor", SystemRoleCatalog.AuditorSlug).ConfigureAwait(true);
+        Guid contact = Guid.CreateVersion7();
+        f.Ds.AddContact(f.Owner.OrganizationId, contact);
+
+        (OpStatus refused, _) = await f.Service.CreateAsync(await f.ContextForAsync(plain, SystemRoleCatalog.MemberSlug).ConfigureAwait(true), DataSubjectRequestKind.ContactExport, Guid.Empty, contact, string.Empty).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Forbidden, refused);
+        Assert.Empty(f.Ds.Requests);
+
+        (OpStatus allowed, _) = await f.Service.CreateAsync(await f.ContextForAsync(auditor, SystemRoleCatalog.AuditorSlug).ConfigureAwait(true), DataSubjectRequestKind.ContactExport, Guid.Empty, contact, string.Empty).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, allowed);
+    }
+
+    [Fact]
+    public async Task Create_ContactExport_ErasedIsRefused_UnknownIsNotFound_HoldDoesNotBlock()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        Guid erased = Guid.CreateVersion7();
+        Guid held = Guid.CreateVersion7();
+        f.Ds.AddContact(f.Owner.OrganizationId, erased, erased: true);
+        f.Ds.AddContact(f.Owner.OrganizationId, held);
+        f.Ds.SetLegalHold(f.Owner.OrganizationId, true);
+
+        Assert.Equal(OpStatus.Conflict, (await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.ContactExport, Guid.Empty, erased, string.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.ContactExport, Guid.Empty, Guid.CreateVersion7(), string.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.ContactExport, Guid.Empty, Guid.Empty, string.Empty).ConfigureAwait(true)).Status);
+        Assert.Empty(f.Ds.Requests);
+
+        Assert.Equal(OpStatus.Ok, (await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.ContactExport, Guid.Empty, held, string.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(DataSubjectRequestStatus.Queued, Assert.Single(f.Ds.Requests).Status);
+    }
+
+    [Fact]
+    public async Task Create_ContactExport_OfAMergedId_IsOfTheContactItWasMergedInto_AndTwoAtOnceAreOne()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        Guid root = Guid.CreateVersion7();
+        Guid merged = Guid.CreateVersion7();
+        f.Ds.AddContact(f.Owner.OrganizationId, root);
+        f.Ds.AddContact(f.Owner.OrganizationId, merged);
+        f.Ds.MergeContact(f.Owner.OrganizationId, merged, root);
+
+        (OpStatus Status, Guid RequestId)[] results = await Task.WhenAll(
+            f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.ContactExport, Guid.Empty, merged, string.Empty),
+            f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.ContactExport, Guid.Empty, root, string.Empty)).ConfigureAwait(true);
+
+        Assert.All(results, static r => Assert.Equal(OpStatus.Ok, r.Status));
+        Assert.Equal(results[0].RequestId, results[1].RequestId);
+        Assert.Equal(root, Assert.Single(f.Ds.Requests).SubjectContactId);
+    }
+
+    [Fact]
+    public async Task Download_OfAContactExport_GivesTheRequesterItsAddress()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7), DataSubjectRequestKind.ContactExport).ConfigureAwait(true);
+
+        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.StartsWith("https://objects.test/", url, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Download_BeforeReady_IsNotFound()
     {
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
@@ -602,7 +693,7 @@ public sealed class DataSubjectServiceTests
             return id;
         }
 
-        public async Task<Guid> AddCompletedExportAsync(DateTimeOffset expiresAt)
+        public async Task<Guid> AddCompletedExportAsync(DateTimeOffset expiresAt, DataSubjectRequestKind kind = DataSubjectRequestKind.Export)
         {
             OrganizationId organizationId = this.Owner.OrganizationId;
             MemberId subject = await this.AddMemberAsync("export-subject@ds.vn", "Subject", SystemRoleCatalog.MemberSlug).ConfigureAwait(false);
@@ -628,8 +719,9 @@ public sealed class DataSubjectServiceTests
                 {
                     OrganizationId = organizationId,
                     Id = requestId,
-                    Kind = DataSubjectRequestKind.Export,
-                    SubjectMemberId = subject,
+                    Kind = kind,
+                    SubjectMemberId = kind == DataSubjectRequestKind.Export ? subject : null,
+                    SubjectContactId = kind == DataSubjectRequestKind.ContactExport ? Guid.CreateVersion7() : null,
                     Status = DataSubjectRequestStatus.Completed,
                     RequestedBy = this.Owner.MemberId,
                     RequestedAt = s_now,
