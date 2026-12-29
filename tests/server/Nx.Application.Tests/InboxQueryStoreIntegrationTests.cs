@@ -250,8 +250,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
             Assert.Equal(expected, viaChain.ConversationIds);
             Assert.Equal(root.DisplayName, viaChain.DisplayName);
             Assert.Equal(root.Phone, viaChain.Phone);
-            Assert.Equal(root.AvatarObjectId, viaChain.AvatarObjectId);
-            Assert.Equal(root.UpdatedAt, viaChain.UpdatedAt);
         }
     }
 
@@ -627,10 +625,15 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(contact, profile.Id);
         Assert.Equal("Chị Lan", profile.DisplayName);
         Assert.Equal("0912345678", profile.Phone);
-        Assert.Equal(At(5), profile.UpdatedAt);
+        Assert.Equal(At(5).UtcDateTime, (DateTime)(await this.ScalarAsync($"SELECT updated_at FROM omni_contact WHERE id = '{contact}'").ConfigureAwait(true))!);
         Assert.Equal(await this.ConversationIdsOfAsync(organization, contact).ConfigureAwait(true), profile.ConversationIds.ToArray());
         Assert.Equal(2, profile.ConversationIds.Count);
         Assert.NotEqual(spare, profile.Id);
+
+        // The plain read maps the same columns: each holds a value no other one has.
+        ContactProfile read = (await _query.GetContactAsync(organization, contact).ConfigureAwait(true))!;
+        Assert.Equal((contact, "Chị Lan", "0912345678"), (read.Id, read.DisplayName, read.Phone));
+        Assert.Equal(profile.ConversationIds, read.ConversationIds);
     }
 
     [Fact]

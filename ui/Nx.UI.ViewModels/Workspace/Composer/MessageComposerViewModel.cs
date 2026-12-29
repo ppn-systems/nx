@@ -735,7 +735,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             customer ? room!.ContactName : null,
             _session.Account.DisplayName,
             customer ? _session.FindChannelAccountName(room!.ChannelAccountId) : null);
-        return QuickReplyPlaceholders.Fill(template, values).Text;
+        return QuickReplyPlaceholders.Fill(template, values);
     }
 
     private static string PlaceholderMeaningKey(string token) => token switch

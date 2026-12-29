@@ -44,7 +44,7 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
     }
 
     internal static ConversationHistoryOutcome CopyConversationHistory(LoadOlderConversationHistoryReply reply)
-        => new(reply.Status, reply.ConversationId, reply.State, reply.CommandId, CopyChannelMessages(reply.Messages));
+        => new(reply.Status, reply.State, reply.CommandId, CopyChannelMessages(reply.Messages));
 
     internal static ConversationHistoryFetchFinishedSnapshot CopyConversationHistoryFetchFinished(ConversationHistoryFetchFinishedEvent pkt)
         => new(pkt.CommandId, pkt.Outcome);
@@ -64,7 +64,6 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
             },
             static reply => new SyncConversationOutcome(
                 reply.Status,
-                reply.ConversationId,
                 reply.HasMore,
                 reply.Cursor,
                 CopyChannelMessages(reply.Messages)),

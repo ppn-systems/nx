@@ -122,7 +122,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
         this.Reactions = [.. chips];
         this.ReactionChoices = model.Rights is { HasReactionPicker: true, Palette: { } palette }
-            ? ReactionBarBuilder.BuildChoices(message, palette, model.Labels.ReactionChoiceNames[palette], emoji => actions.ToggleReactionAsync(this, emoji))
+            ? ReactionBarBuilder.BuildChoices(message, palette, model.Labels.ReactionChoiceNames[palette], model.Labels.ReactionSelectedState, emoji => actions.ToggleReactionAsync(this, emoji))
             : [];
         _loadPreview = () => actions.LoadPreviewAsync(this);
         _pictureOnScreen = onScreen => actions.PictureOnScreen(this, onScreen);
@@ -223,6 +223,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Snippet text of the quoted message.</summary>
     public string QuoteSnippet => this.Model.Quote?.Snippet ?? string.Empty;
+
+    /// <summary>Whether a click on the quote card can show the quoted message.</summary>
+    public bool CanJumpToQuote => this.Model.Quote?.CanJump == true;
 
     /// <summary>Aggregated reaction chips.</summary>
     public IReadOnlyList<ReactionChipViewModel> Reactions { get; }

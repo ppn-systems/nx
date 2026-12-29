@@ -181,6 +181,33 @@ public sealed class LazyRowHeadlessTests
         }, width: 1280).ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData(true, true, true, "Chiều nay họp nhé")]
+    [InlineData(true, false, false, "Tin nhắn trước đó")]
+    [InlineData(false, false, true, "Xem tin nhắn được trích dẫn")]
+    public async Task AQuoteCard_TakesAClickOnlyWhenTheMessageCanBeShown(bool customer, bool loaded, bool clickable, string snippet)
+    {
+        ChatMessageItem quoted = Message(mine: false);
+        ChatMessageItem reply = Message(mine: true) with
+        {
+            RoomSeq = 2,
+            QuoteReply = new QuoteReplyPreview(loaded ? quoted.MessageId : Guid.CreateVersion7(), "Lan", string.Empty),
+        };
+        (Func<Task<WorkspaceViewModel>> open, _) = Room(
+            [quoted, reply],
+            room => customer ? room with { ExternalChannel = ChannelKind.ZaloPersonal, Section = WorkspaceSection.Omnichannel } : room);
+
+        await ConversationViewHost.RunAsync(open, host =>
+        {
+            QuoteReplyCardControl card = Assert.Single(host.View.GetVisualDescendants().OfType<QuoteReplyCardControl>(), static c => c.IsEffectivelyVisible);
+            Button button = Assert.Single(card.GetVisualDescendants().OfType<Button>());
+
+            Assert.Equal((clickable, clickable), (button.IsHitTestVisible, button.Focusable));
+            Assert.Equal(snippet, ((MessageEntryViewModel)card.DataContext!).QuoteSnippet);
+            return Task.CompletedTask;
+        }, width: 1280).ConfigureAwait(true);
+    }
+
     [Fact]
     public async Task ThePill_MovesToTheNewestMessageOfOnesOwn()
     {

@@ -302,7 +302,7 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
     }
 
     private static SessionAuthOutcome AuthOk(string rotated)
-        => new(OpStatus.Ok, IdentityAuthFailure.None, rotated, s_organization, s_member, s_deviceSession, "Owner", ["owner"], ["*"]);
+        => new(OpStatus.Ok, IdentityAuthFailure.None, rotated, s_organization, s_member, s_deviceSession, "Owner", ["*"]);
 
     private AdminSession Create()
     {
@@ -331,7 +331,6 @@ public sealed class AdminSessionReconnectTests : IAsyncLifetime
                 s_member,
                 s_deviceSession,
                 "Owner",
-                ["owner"],
                 ["*"],
                 mustChange,
                 string.Empty)));

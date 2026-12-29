@@ -112,7 +112,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["admin"],
                 ["organization.settings.manage"])
             {
                 OrganizationName = "Trường Lê Lợi",
@@ -165,7 +164,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["member"],
                 []) with
             { MustChangePassword = stillAsks });
         SessionVaultEntry stored = f.Entry("stored-token") with { MustChangePassword = true };
@@ -198,7 +196,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["member"],
                 [],
                 true,
                 string.Empty));
@@ -229,7 +226,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tên mới",
-                ["member"],
                 [OmnichannelPermissions.Read, OmnichannelPermissions.Assign]));
         await using (f.Session.ConfigureAwait(true))
         {
@@ -267,7 +263,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["member"],
                 []));
         await using (f.Session.ConfigureAwait(true))
         {
@@ -290,7 +285,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             s_member,
             Guid.CreateVersion7(),
             displayName,
-            ["member"],
             grants);
 
     [Fact]
@@ -389,7 +383,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tên mới",
-                ["member"],
                 [],
                 IsOrganizationAdmin: isOrganizationAdmin));
         await using (f.Session.ConfigureAwait(true))
@@ -578,7 +571,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                     s_member,
                     Guid.CreateVersion7(),
                     "Tôi",
-                    ["member"],
                     [],
                     false,
                     string.Empty));

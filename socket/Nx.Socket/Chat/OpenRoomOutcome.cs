@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 
 namespace Nx.Socket.Chat;
@@ -13,7 +12,6 @@ namespace Nx.Socket.Chat;
 public sealed record OpenRoomOutcome(
     OpStatus Status,
     Guid RoomId,
-    RoomKind Kind,
     long LastSeq)
 {
     /// <summary>Gets a value indicating whether the operation succeeded.</summary>

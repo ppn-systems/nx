@@ -356,7 +356,7 @@ public sealed class DirectRoomNameTests
         TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = scene.Harness.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
         _ = scene.Harness.Socket.Rooms.OpenDirectRoomAsync(s_lan, Arg.Any<CancellationToken>())
-            .Returns(new OpenRoomOutcome(OpStatus.Ok, s_room, RoomKind.Direct, 0));
+            .Returns(new OpenRoomOutcome(OpStatus.Ok, s_room, 0));
         scene.Serves();
         await scene.StartAsync().ConfigureAwait(true);
         if (known)
@@ -391,7 +391,7 @@ public sealed class DirectRoomNameTests
     private static ChatTimelinePush Push(Guid room, long seq, Guid sender)
     {
         ChatMessageSnapshot message = new(Guid.CreateVersion7(), room, seq, seq, sender, Guid.Empty, MessageKind.User, Guid.Empty, "noi dung", [], false, seq, 0, false);
-        return new ChatTimelinePush(room, seq, RoomTimelineEventKind.MessageCreated, message);
+        return new ChatTimelinePush(message);
     }
 
     private sealed class Scene : IAsyncDisposable

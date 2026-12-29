@@ -75,7 +75,7 @@ public sealed class EgressProxiesScreenTests
             _ = client.UpsertEgressProxyAsync(Arg.Any<EgressProxyDraft>(), Arg.Any<CancellationToken>()).Returns(call =>
             {
                 this.Sent.Add(call.Arg<EgressProxyDraft>());
-                return Task.FromResult(new UpsertEgressProxyOutcome(this.UpsertStatus, Guid.CreateVersion7()));
+                return Task.FromResult(new UpsertEgressProxyOutcome(this.UpsertStatus));
             });
             _ = client.DeleteEgressProxyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(this.DeleteStatus));
             _ = client.CheckEgressProxyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(this.CheckStatus));
@@ -209,7 +209,7 @@ public sealed class EgressProxiesScreenTests
         EgressProxyDraft sent = Assert.Single(h.Sent);
         Assert.Equal(("203.0.113.7", 3128, "lan", Secret, false), (sent.Host, sent.Port, sent.UserName, sent.Password, sent.RemoveCredentials));
 
-        reply.SetResult(new UpsertEgressProxyOutcome(OpStatus.Ok, Guid.CreateVersion7()));
+        reply.SetResult(new UpsertEgressProxyOutcome(OpStatus.Ok));
         Assert.True(await saving.ConfigureAwait(true));
         Assert.Null(h.Screen.Draft);
     }

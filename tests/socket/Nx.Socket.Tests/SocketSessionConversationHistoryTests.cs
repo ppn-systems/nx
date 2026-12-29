@@ -47,12 +47,10 @@ public sealed class SocketSessionConversationHistoryTests
     [InlineData(ConversationHistoryLoadState.Unavailable)]
     public void Copy_MapsStateCommandIdAndStatus_ForEveryState(ConversationHistoryLoadState state)
     {
-        Guid conversationId = Guid.CreateVersion7();
         Guid commandId = Guid.CreateVersion7();
         using LoadOlderConversationHistoryReply reply = new()
         {
             Status = OpStatus.Ok,
-            ConversationId = conversationId,
             State = state,
             CommandId = commandId,
         };
@@ -61,7 +59,6 @@ public sealed class SocketSessionConversationHistoryTests
         ConversationHistoryOutcome outcome = ChannelMessageSocketClient.CopyConversationHistory(round);
 
         Assert.True(outcome.IsOk);
-        Assert.Equal(conversationId, outcome.ConversationId);
         Assert.Equal(state, outcome.State);
         Assert.Equal(commandId, outcome.CommandId);
         Assert.Empty(outcome.Messages);

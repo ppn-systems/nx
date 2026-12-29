@@ -345,7 +345,7 @@ public sealed class DataSubjectServiceTests
         MemberId target = await f.AddMemberAsync("bob@ds.vn", "Bob", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
         (_, Guid id) = await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.Export, target.Value, Guid.Empty, string.Empty).ConfigureAwait(true);
 
-        (OpStatus status, string url, _) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(url);
@@ -358,7 +358,7 @@ public sealed class DataSubjectServiceTests
         Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7)).ConfigureAwait(true);
         f.Time.Advance(TimeSpan.FromDays(8));
 
-        (OpStatus status, string url, _) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(url);
@@ -370,11 +370,10 @@ public sealed class DataSubjectServiceTests
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
         Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7)).ConfigureAwait(true);
 
-        (OpStatus status, string url, DateTimeOffset expires) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.StartsWith("https://objects.test/", url, StringComparison.Ordinal);
-        Assert.True(expires <= s_now.AddMinutes(5));
         IReadOnlyList<AuditLogListItem> audits = await f.Store.ListAuditLogAsync(f.Owner.OrganizationId, new AuditLogQuery { Action = AuditAction.DataSubjectExportDownloaded, Limit = 10 }).ConfigureAwait(true);
         _ = Assert.Single(audits);
     }
@@ -385,7 +384,7 @@ public sealed class DataSubjectServiceTests
         Fixture f = await Fixture.CreateAsync(failingAudit: true).ConfigureAwait(true);
         Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7)).ConfigureAwait(true);
 
-        (OpStatus status, string url, _) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, status);
         Assert.Empty(url);
@@ -399,7 +398,7 @@ public sealed class DataSubjectServiceTests
         MemberId plain = await f.AddMemberAsync("plain@ds.vn", "Plain", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
         RequestContext plainCtx = await f.ContextForAsync(plain, SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
 
-        (OpStatus status, _, _) = await f.Service.GetExportDownloadAsync(plainCtx, id).ConfigureAwait(true);
+        (OpStatus status, _) = await f.Service.GetExportDownloadAsync(plainCtx, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
     }
@@ -412,8 +411,8 @@ public sealed class DataSubjectServiceTests
         MemberId otherAdmin = await f.AddMemberAsync("admin2@ds.vn", "Admin Two", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
         RequestContext otherCtx = await f.ContextForAsync(otherAdmin, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
 
-        (OpStatus other, string otherUrl, _) = await f.Service.GetExportDownloadAsync(otherCtx, id).ConfigureAwait(true);
-        (OpStatus requester, string url, _) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus other, string otherUrl) = await f.Service.GetExportDownloadAsync(otherCtx, id).ConfigureAwait(true);
+        (OpStatus requester, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, other);
         Assert.Empty(otherUrl);

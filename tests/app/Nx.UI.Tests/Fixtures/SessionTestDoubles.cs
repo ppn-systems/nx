@@ -12,7 +12,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using NSubstitute.Core;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -137,7 +136,7 @@ internal sealed class SessionHarness : IAsyncDisposable
 
     private readonly Lock _logLock = new();
     private readonly List<string> _log = [];
-    private Action<ContactsChangedPush>? _contacts;
+    private Action? _contacts;
     private Action<QuickReplyScope>? _quickReplies;
     private Action<ChannelMessageSnapshot>? _channelMessage;
     private Action<ConversationSnapshot>? _conversation;
@@ -174,10 +173,10 @@ internal sealed class SessionHarness : IAsyncDisposable
             });
         _ = this.Socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>())
             .Returns(_ => this.Subscribed("SubscribeConversationLabelsChanged"));
-        _ = this.Socket.Contacts.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>())
+        _ = this.Socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>())
             .Returns(ci =>
             {
-                _contacts = ci.Arg<Action<ContactsChangedPush>>();
+                _contacts = ci.Arg<Action>();
                 return this.Subscribed("SubscribeContactsChanged");
             });
         _ = this.Socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>())
@@ -294,7 +293,7 @@ internal sealed class SessionHarness : IAsyncDisposable
 
     public static string RandomScope() => Guid.NewGuid().ToString("N")[..16];
 
-    public void PushContacts() => _contacts!(new ContactsChangedPush(ContactsChangeKind.SnapshotChanged));
+    public void PushContacts() => _contacts!();
 
     public void PushQuickReplies(QuickReplyScope scope) => _quickReplies!(scope);
 

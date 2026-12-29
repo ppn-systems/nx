@@ -48,7 +48,7 @@ public sealed class AttachmentSessionServiceTests
         _ = f.Socket.Messages.SendMessageAsync(
                 s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new SendMessageOutcome(OpStatus.Ok, s_room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
+            .Returns(new SendMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
         ChatMessageItem sent = await f.Service.SendAsync(s_room, clientId, ContactAndManagementBehaviourTests.File("a.txt", "text/plain"), " cap ", new QuoteReplyPreview(Guid.CreateVersion7(), "Lan", "noi dung"), [], false, default).ConfigureAwait(true);
 
@@ -193,7 +193,7 @@ public sealed class AttachmentSessionServiceTests
         _ = f.Socket.Storage.RequestObjectUploadAsync(
                 Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new ObjectUploadTicketOutcome(status, Guid.Empty, string.Empty, string.Empty, 0));
+            .Returns(new ObjectUploadTicketOutcome(status, Guid.Empty, string.Empty, string.Empty));
 
         foreach (Guid room in new[] { s_conversation, s_room })
         {
@@ -223,7 +223,7 @@ public sealed class AttachmentSessionServiceTests
         _ = f.Socket.Messages.SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                 Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new SendMessageOutcome(status, Guid.Empty, Guid.Empty, Guid.Empty, 0, 0));
+            .Returns(new SendMessageOutcome(status, Guid.Empty, 0, 0));
 
         ChatMessageItem customer = await f.Service.SendAsync(s_conversation, customerId, Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
         ChatMessageItem internalFile = await f.Service.SendAsync(s_room, Guid.CreateVersion7(), Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
@@ -308,7 +308,7 @@ public sealed class AttachmentSessionServiceTests
             _ = this.Socket.Storage.RequestObjectUploadAsync(
                     Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
+                .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket"));
             _ = this.Socket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         }
 

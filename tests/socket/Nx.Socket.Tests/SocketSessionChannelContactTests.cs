@@ -26,7 +26,6 @@ public sealed class SocketSessionChannelContactTests
         using GetContact copy = GetContact.Deserialize(req.Serialize());
         Assert.Equal(id, copy.ContactId);
 
-        Guid avatar = Guid.CreateVersion7();
         using GetContactReply reply = new()
         {
             Status = OpStatus.Ok,
@@ -35,8 +34,6 @@ public sealed class SocketSessionChannelContactTests
                 ContactId = id,
                 DisplayName = "Lan",
                 Phone = "+84901234567",
-                AvatarObjectId = avatar,
-                UpdatedAtUnixMs = 42,
             },
         };
         using GetContactReply rc = GetContactReply.Deserialize(reply.Serialize());
@@ -44,8 +41,6 @@ public sealed class SocketSessionChannelContactTests
         Assert.Equal(id, snap.ContactId);
         Assert.Equal("Lan", snap.DisplayName);
         Assert.Equal("+84901234567", snap.Phone);
-        Assert.Equal(avatar, snap.AvatarObjectId);
-        Assert.Equal(42, snap.UpdatedAtUnixMs);
     }
 
     [Fact]

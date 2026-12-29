@@ -16,12 +16,6 @@ public sealed record SendMessageResult
     /// <summary>Operation status.</summary>
     public required OpStatus Status { get; init; }
 
-    /// <summary>Target room identifier.</summary>
-    public RoomId RoomId { get; init; }
-
-    /// <summary>Echoed client idempotency key.</summary>
-    public Guid ClientMessageId { get; init; }
-
     /// <summary>Durable server-assigned message identifier.</summary>
     public MessageId MessageId { get; init; }
 

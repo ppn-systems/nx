@@ -22,8 +22,8 @@ namespace Nx.UI.Tests.Composer;
     Justification = "NSubstitute doubles hold no unmanaged resources.")]
 public sealed class QuickReplyLibraryViewModelTests
 {
-    private static readonly QuickReplyTemplate s_personal = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"), QuickReplyScope.Personal, "/chao", "Chào", "Xin chào", true);
-    private static readonly QuickReplyTemplate s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000a002"), QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá", false);
+    private static readonly QuickReplyTemplate s_personal = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"), QuickReplyScope.Personal, "/chao", "Chào", "Xin chào");
+    private static readonly QuickReplyTemplate s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000a002"), QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá");
 
     private sealed class Harness
     {

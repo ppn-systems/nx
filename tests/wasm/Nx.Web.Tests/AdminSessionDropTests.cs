@@ -214,7 +214,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         ISocketSession next = SessionFactoryFake.NewSession();
         _ = next.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), s_member, s_deviceSession, "Owner", ["owner"], ["*"], true, string.Empty)));
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), s_member, s_deviceSession, "Owner", ["*"], true, string.Empty)));
         _ = next.DeviceSessions.ChangeOwnPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromCanceled<PasswordWriteSnapshot>(new CancellationToken(canceled: true)));
         this._factory.Enqueue(next);
@@ -585,7 +585,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
     }
 
     private static SessionAuthOutcome AuthOk()
-        => new(OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_member, s_deviceSession, "Owner", ["owner"], ["*"]);
+        => new(OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_member, s_deviceSession, "Owner", ["*"]);
 
     private static ISocketSession Resuming()
     {

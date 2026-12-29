@@ -191,6 +191,24 @@ public sealed class ChatOverseeStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ListOverseeRooms_MapsEachColumnToItsField()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsc", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[1], [members[1], members[2]]).ConfigureAwait(true);
+        // No two columns hold the same value, so a shifted ordinal cannot pass.
+        await _db.ExecAdminAsync(
+            $"UPDATE room SET name = 'listed name', topic = 'listed topic', last_seq = 41, member_count = 17 WHERE organization_id = '{organization.Value}' AND id = '{room.Value}'").ConfigureAwait(true);
+
+        (_, IReadOnlyList<OverseeRoomRecord> rooms) = await _store
+            .ListOverseeRoomsAsync(organization, members[0], RoomId.Empty, 10, _db.Now).ConfigureAwait(true);
+
+        OverseeRoomRecord listed = Assert.Single(rooms);
+        Assert.Equal(
+            (room, RoomKind.PrivateChannel, "listed name", "listed topic", 41L, 17),
+            (listed.RoomId, listed.Kind, listed.Name, listed.Topic, listed.LastSeq, listed.MemberCount));
+    }
+
+    [Fact]
     public async Task OverseeRead_LeavesRoomMemberAndMessageTablesUnchanged()
     {
         (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("ovsu", 3).ConfigureAwait(true);

@@ -48,7 +48,7 @@ public sealed class MemberNameErasureTests
         SessionHarness h = new([], store: store);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         _ = h.Socket.Messages.SendMessageAsync(default, default, default!, default, default, default, default, default)
-            .ReturnsForAnyArgs(new SendMessageOutcome(OpStatus.Ok, s_room, Guid.Empty, Guid.CreateVersion7(), 2, 1_700_000_000_000));
+            .ReturnsForAnyArgs(new SendMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 2, 1_700_000_000_000));
         QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Lan", "noi dung");
         Guid client = Guid.CreateVersion7();
 
@@ -318,7 +318,7 @@ public sealed class MemberNameErasureTests
             OpStatus.Ok,
             [new ChatRoomSummarySnapshot(s_room, RoomKind.PrivateChannel, "phong", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 1, 0, 0, 0)]));
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, []));
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, false, []));
     }
 
     private static async Task Until(Func<bool> reached)

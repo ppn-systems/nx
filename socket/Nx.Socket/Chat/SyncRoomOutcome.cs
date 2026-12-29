@@ -12,7 +12,6 @@ namespace Nx.Socket.Chat;
 /// </summary>
 public sealed record SyncRoomOutcome(
     OpStatus Status,
-    Guid RoomId,
     bool HasMore,
     IReadOnlyList<ChatMessageSnapshot> Messages)
 {

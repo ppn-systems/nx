@@ -77,7 +77,7 @@ public sealed class ClosedSessionWiringTests : IDisposable
         Action<ChatRoomListPush>? push = null;
         _ = _app.Socket.Rooms.SubscribeRoomListChanges(Arg.Do<Action<ChatRoomListPush>>(callback => push = callback)).Returns(Substitute.For<IDisposable>());
         _ = _app.Socket.Messages.SyncRoomAsync(default, default, default, default, default)
-            .ReturnsForAnyArgs(new SyncRoomOutcome(OpStatus.Ok, room, false, []) { ClearedUpToSeq = 2 });
+            .ReturnsForAnyArgs(new SyncRoomOutcome(OpStatus.Ok, false, []) { ClearedUpToSeq = 2 });
         SocketWorkspaceSession session = await this.SessionAsync((_, _) => Task.FromResult(new OpenedLocalData(stored, null))).ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {

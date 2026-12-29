@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -176,8 +175,8 @@ public sealed class StorageScreenTests
             DirectMessageBytes = 5,
             OtherRoomBytes = 6,
             Months = [new StorageMonthSnapshot(0, 70)],
-            Members = [new StorageHolderSnapshot(Guid.CreateVersion7(), "An", 60)],
-            Rooms = [new StorageHolderSnapshot(Guid.CreateVersion7(), "Phòng", 20)],
+            Members = [new StorageHolderSnapshot("An", 60)],
+            Rooms = [new StorageHolderSnapshot("Phòng", 20)],
         }));
         StorageScreen screen = this.Screen();
 

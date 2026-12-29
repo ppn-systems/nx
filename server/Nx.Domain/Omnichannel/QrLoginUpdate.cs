@@ -14,7 +14,6 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="Progress">The login progress.</param>
 /// <param name="QrImagePngBase64">The QR image while <see cref="QrLoginStatus.Pending"/>; otherwise empty.</param>
 /// <param name="ExpiresAtUnixMs">QR expiry in Unix milliseconds, or 0.</param>
-/// <param name="ChannelAccountId">The connected account, or <see cref="Guid.Empty"/>.</param>
 /// <param name="DisplayName">The scanned account display name, or empty.</param>
 /// <param name="ProxyUnavailable">Whether the login failed because its egress proxy could not be used.</param>
 public sealed record QrLoginUpdate(
@@ -22,6 +21,5 @@ public sealed record QrLoginUpdate(
     QrLoginStatus Progress,
     string QrImagePngBase64,
     long ExpiresAtUnixMs,
-    Guid ChannelAccountId,
     string DisplayName,
     bool ProxyUnavailable = false);

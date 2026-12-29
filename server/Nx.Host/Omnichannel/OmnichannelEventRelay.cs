@@ -277,7 +277,6 @@ internal sealed class OmnichannelEventRelay
             progress.Value,
             qr,
             result.ExpiresAtUnixMs,
-            result.ChannelAccountId ?? Guid.Empty,
             result.DisplayName ?? string.Empty,
             string.Equals(result.Reason, "proxy_unavailable", StringComparison.Ordinal));
         await _accountEvents

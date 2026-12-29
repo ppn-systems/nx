@@ -41,6 +41,6 @@ internal sealed class GroupParticipantSocketClient : IGroupParticipantSocketClie
                 w.LastMessageAtUnixMs);
         }
 
-        return new GroupParticipantsOutcome(reply.Status, reply.ConversationId, reply.GroupMemberCount, reply.Truncated, items);
+        return new GroupParticipantsOutcome(reply.Status, reply.GroupMemberCount, reply.Truncated, items);
     }
 }

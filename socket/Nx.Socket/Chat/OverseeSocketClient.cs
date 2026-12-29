@@ -76,8 +76,8 @@ internal sealed class OverseeSocketClient : IOverseeSocketClient
     {
         ArgumentNullException.ThrowIfNull(reply);
         return reply.Status == OpStatus.Ok
-            ? new OverseeHistoryOutcome(reply.Status, reply.RoomId, reply.HasMore, ChatMessageMapper.CopyMessages(reply.Messages))
-            : new OverseeHistoryOutcome(reply.Status, reply.RoomId, false, []);
+            ? new OverseeHistoryOutcome(reply.Status, reply.HasMore, ChatMessageMapper.CopyMessages(reply.Messages))
+            : new OverseeHistoryOutcome(reply.Status, false, []);
     }
 
     private static IReadOnlyList<OverseeRoomSnapshot> CopyOverseeRooms(OverseeRoomWire[]? rooms)
@@ -97,8 +97,7 @@ internal sealed class OverseeSocketClient : IOverseeSocketClient
                 wire.Name ?? string.Empty,
                 wire.Topic ?? string.Empty,
                 wire.LastSeq,
-                wire.MemberCount,
-                wire.IsArchived);
+                wire.MemberCount);
         }
 
         return snapshots;

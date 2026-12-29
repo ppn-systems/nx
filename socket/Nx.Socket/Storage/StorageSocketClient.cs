@@ -47,8 +47,7 @@ internal sealed class StorageSocketClient : IStorageSocketClient
                 reply.Status,
                 reply.ObjectId,
                 reply.SidecarBaseUrl ?? string.Empty,
-                reply.PresignTicket ?? string.Empty,
-                reply.ExpiresAtUnixMs),
+                reply.PresignTicket ?? string.Empty),
             ct);
 
     /// <summary>Marks a pending upload object as committed after S3 upload completes.</summary>
@@ -65,12 +64,8 @@ internal sealed class StorageSocketClient : IStorageSocketClient
             packet => packet.ObjectId = objectId,
             static reply => new ObjectDownloadTicketOutcome(
                 reply.Status,
-                reply.ObjectId,
                 reply.SidecarBaseUrl ?? string.Empty,
-                reply.PresignTicket ?? string.Empty,
-                reply.ContentType ?? string.Empty,
-                reply.SizeBytes,
-                reply.ExpiresAtUnixMs),
+                reply.PresignTicket ?? string.Empty),
             ct);
 
     /// <inheritdoc />
@@ -118,8 +113,8 @@ internal sealed class StorageSocketClient : IStorageSocketClient
                 CeilingBytes = reply.CeilingBytes,
                 Purposes = [.. reply.Purposes.Select(static p => new StoragePurposeSnapshot(p.Purpose, p.SizeBytes))],
                 Months = [.. reply.Months.Select(static m => new StorageMonthSnapshot(m.MonthStartUnixMs, m.SizeBytes))],
-                Members = [.. reply.Members.Select(static h => new StorageHolderSnapshot(h.Id, h.Name, h.SizeBytes))],
-                Rooms = [.. reply.Rooms.Select(static h => new StorageHolderSnapshot(h.Id, h.Name, h.SizeBytes))],
+                Members = [.. reply.Members.Select(static h => new StorageHolderSnapshot(h.Name, h.SizeBytes))],
+                Rooms = [.. reply.Rooms.Select(static h => new StorageHolderSnapshot(h.Name, h.SizeBytes))],
                 AsOfUnixMs = reply.AsOfUnixMs,
             };
 }

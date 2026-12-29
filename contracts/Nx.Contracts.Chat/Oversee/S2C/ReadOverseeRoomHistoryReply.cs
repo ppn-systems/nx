@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -25,15 +24,11 @@ public sealed partial class ReadOverseeRoomHistoryReply : PacketBase<ReadOversee
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Target room identifier.</summary>
-    [SerializeOrder(1)]
-    public Guid RoomId { get; set; }
-
     /// <summary>Whether older messages exist before the earliest item in <see cref="Messages"/>.</summary>
-    [SerializeOrder(2)]
+    [SerializeOrder(1)]
     public bool HasMore { get; set; }
 
     /// <summary>Messages returned in ascending <see cref="MessageWire.RoomSeq"/> order.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public MessageWire[] Messages { get; set; } = [];
 }

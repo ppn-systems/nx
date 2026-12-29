@@ -35,15 +35,11 @@ public sealed partial class QrLoginUpdatedEvent : PacketBase<QrLoginUpdatedEvent
     [SerializeOrder(3)]
     public long ExpiresAtUnixMs { get; set; }
 
-    /// <summary>Resulting channel account once connected, else <see cref="Guid.Empty"/>.</summary>
-    [SerializeOrder(4)]
-    public Guid ChannelAccountId { get; set; }
-
     /// <summary>Account display name once connected, else empty.</summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(4)]
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>Whether the login failed because the egress proxy could not be used.</summary>
-    [SerializeOrder(6)]
+    [SerializeOrder(5)]
     public bool ProxyUnavailable { get; set; }
 }

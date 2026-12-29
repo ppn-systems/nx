@@ -176,7 +176,7 @@ public sealed class OmnichannelRealtimeNotifierTests
         TestConnection own = _kit.Connect(organization, requester);
         TestConnection otherMember = _kit.Connect(organization, RealtimeIds.NewMember());
         TestConnection foreignSameId = _kit.Connect(otherOrganization, requester);
-        QrLoginUpdate update = new(Guid.NewGuid(), QrLoginStatus.Pending, string.Empty, 0, Guid.NewGuid(), string.Empty);
+        QrLoginUpdate update = new(Guid.NewGuid(), QrLoginStatus.Pending, string.Empty, 0, string.Empty);
 
         await this.Create().ChannelAccounts.PublishQrLoginUpdatedAsync(organization, requester, update, CancellationToken.None);
 

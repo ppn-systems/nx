@@ -59,7 +59,6 @@ public sealed class StorageHandlers
                 reply.ObjectId = res.ObjectId.Value;
                 reply.SidecarBaseUrl = res.SidecarBaseUrl;
                 reply.PresignTicket = res.PresignTicket;
-                reply.ExpiresAtUnixMs = res.ExpiresAtUnixMs;
             },
             static (reply, _) =>
             {
@@ -67,7 +66,6 @@ public sealed class StorageHandlers
                 reply.ObjectId = Guid.Empty;
                 reply.SidecarBaseUrl = string.Empty;
                 reply.PresignTicket = string.Empty;
-                reply.ExpiresAtUnixMs = 0L;
             });
     }
 
@@ -110,22 +108,14 @@ public sealed class StorageHandlers
             static (reply, res) =>
             {
                 reply.Status = res.Status;
-                reply.ObjectId = res.ObjectId.Value;
                 reply.SidecarBaseUrl = res.SidecarBaseUrl;
                 reply.PresignTicket = res.PresignTicket;
-                reply.ContentType = res.ContentType;
-                reply.SizeBytes = res.SizeBytes;
-                reply.ExpiresAtUnixMs = res.ExpiresAtUnixMs;
             },
             static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
-                reply.ObjectId = Guid.Empty;
                 reply.SidecarBaseUrl = string.Empty;
                 reply.PresignTicket = string.Empty;
-                reply.ContentType = string.Empty;
-                reply.SizeBytes = 0L;
-                reply.ExpiresAtUnixMs = 0L;
             });
     }
 

@@ -615,6 +615,9 @@
   <data name="QuoteOriginalAuthorFallback" xml:space="preserve">
     <value>Tin nhắn gốc</value>
   </data>
+  <data name="QuoteOriginalNotLoaded" xml:space="preserve">
+    <value>Tin nhắn trước đó</value>
+  </data>
   <data name="QuoteOriginalSnippetFallback" xml:space="preserve">
     <value>Xem tin nhắn được trích dẫn</value>
   </data>
@@ -3146,5 +3149,11 @@
   </data>
   <data name="UpdateBannerReady" xml:space="preserve">
     <value>Bản cập nhật đã sẵn sàng để cài đặt</value>
+  </data>
+  <data name="OverseeLoadMore" xml:space="preserve">
+    <value>Tải thêm phòng</value>
+  </data>
+  <data name="SettingsUpdateReleaseNotes" xml:space="preserve">
+    <value>Có gì mới</value>
   </data>
 </root>

@@ -344,7 +344,6 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         QrLoginUpdate connected = _realtime.QrUpdates[1].Update;
         Assert.Equal(QrLoginStatus.Connected, connected.Progress);
         Assert.Equal(string.Empty, connected.QrImagePngBase64);
-        Assert.Equal(connectedAccount, connected.ChannelAccountId);
         Assert.Equal("Zalo CSKH", connected.DisplayName);
         Assert.All(_realtime.QrUpdates, update => Assert.Equal(admin, update.RequestedBy));
 
@@ -2068,7 +2067,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Status = source.Status,
             QrImagePngBase64 = source.QrImagePngBase64,
             ExpiresAtUnixMs = source.ExpiresAtUnixMs,
-            ChannelAccountId = source.ChannelAccountId,
             DisplayName = source.DisplayName,
         };
 

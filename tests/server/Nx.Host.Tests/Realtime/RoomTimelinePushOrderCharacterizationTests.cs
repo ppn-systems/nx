@@ -35,7 +35,7 @@ public sealed class RoomTimelinePushOrderCharacterizationTests
         Task second = notifier.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, 5), null, CancellationToken.None);
         await Task.WhenAll(first, second).ConfigureAwait(true);
 
-        List<long> delivered = [.. reader.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).RoomSeq)];
+        List<long> delivered = [.. reader.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).Message.RoomSeq)];
         Assert.Equal([6L, 5L], delivered);
     }
 }

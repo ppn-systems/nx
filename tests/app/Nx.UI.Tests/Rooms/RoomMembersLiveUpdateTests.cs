@@ -490,7 +490,7 @@ public sealed class RoomMembersLiveUpdateTests
                 .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
             // The history answers, so the room counts as loaded and its rows are rebuilt as in the app.
             _ = scene._harness.Socket.Messages.SyncRoomAsync(default, default)
-                .ReturnsForAnyArgs(new SyncRoomOutcome(OpStatus.Ok, s_room, HasMore: false, Messages: []));
+                .ReturnsForAnyArgs(new SyncRoomOutcome(OpStatus.Ok, HasMore: false, Messages: []));
             _ = scene._harness.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, []));
             scene.Vm = new WorkspaceViewModel(
@@ -511,10 +511,7 @@ public sealed class RoomMembersLiveUpdateTests
 
         public void Receive(Guid senderId, MessageKind kind = MessageKind.User)
             => _harness.PushTimeline(new ChatTimelinePush(
-                s_room,
-                ++_seq + 1,
-                RoomTimelineEventKind.MessageCreated,
-                new ChatMessageSnapshot(Guid.CreateVersion7(), s_room, _seq + 1, _seq + 1, senderId, Guid.CreateVersion7(), kind, Guid.Empty, "chào", [], false, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, false)));
+                new ChatMessageSnapshot(Guid.CreateVersion7(), s_room, ++_seq + 1, _seq + 1, senderId, Guid.CreateVersion7(), kind, Guid.Empty, "chào", [], false, _time.GetUtcNow().ToUnixTimeMilliseconds(), 0, false)));
 
         public TaskCompletionSource HoldNextLoad() => _hold = new TaskCompletionSource();
 

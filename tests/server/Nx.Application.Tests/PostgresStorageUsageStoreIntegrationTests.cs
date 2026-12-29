@@ -84,13 +84,13 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(
             [("2026-03", 1000L), ("2026-04", 200L + 300 + 40 + 5 + 800)],
             figures.Months.Select(static m => (m.MonthStartUtc.ToString("yyyy-MM", CultureInfo.InvariantCulture), m.SizeBytes)));
-        Assert.Equal([(caller.Value, 1245L), (colleague.Value, 300L)], figures.Members.Select(static m => (m.Id, m.SizeBytes)));
-        Assert.Equal([(open, "Open", 1005L), (mine, "Mine", 200L)], figures.Rooms.Select(static r => (r.Id, r.Name, r.SizeBytes)));
+        Assert.Equal([1245L, 300L], figures.Members.Select(static m => m.SizeBytes));
+        Assert.Equal([("Open", 1005L), ("Mine", 200L)], figures.Rooms.Select(static r => (r.Name, r.SizeBytes)));
         Assert.Equal(300, figures.OtherRoomBytes);
         Assert.Equal(40, figures.DirectMessageBytes);
 
         StorageUsageFigures outsider = await this.FiguresAsync(organization, MemberId.NewVersion7()).ConfigureAwait(true);
-        Assert.Equal([open], outsider.Rooms.Select(static r => r.Id));
+        Assert.Equal(["Open"], outsider.Rooms.Select(static r => r.Name));
         Assert.Equal(500, outsider.OtherRoomBytes);
     }
 
@@ -170,7 +170,7 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
         StorageHolderNames names = await _store
             .GetHolderNamesAsync(organization, caller, [.. sums.Members.Select(static m => m.Id)], [.. sums.Rooms.Select(static r => r.Id)], default)
             .ConfigureAwait(false);
-        StorageHolderUsage[] rooms = [.. sums.Rooms.Where(r => names.Rooms.ContainsKey(r.Id)).Select(r => new StorageHolderUsage(r.Id, names.Rooms[r.Id], r.SizeBytes))];
+        StorageHolderUsage[] rooms = [.. sums.Rooms.Where(r => names.Rooms.ContainsKey(r.Id)).Select(r => new StorageHolderUsage(names.Rooms[r.Id], r.SizeBytes))];
         return new StorageUsageFigures(
             sums.TotalBytes,
             sums.PendingBytes,
@@ -179,7 +179,7 @@ public sealed class PostgresStorageUsageStoreIntegrationTests : IAsyncLifetime
             sums.Rooms.Sum(static r => r.SizeBytes) - rooms.Sum(static r => r.SizeBytes),
             sums.Purposes,
             sums.Months,
-            [.. sums.Members.Select(m => new StorageHolderUsage(m.Id, names.Members[m.Id], m.SizeBytes))],
+            [.. sums.Members.Select(m => new StorageHolderUsage(names.Members[m.Id], m.SizeBytes))],
             rooms);
     }
 
