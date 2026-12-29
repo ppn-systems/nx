@@ -2,7 +2,7 @@
 # Runs ON the deploy host (copied by .github/workflows/deploy.yml).
 # Usage: remote-deploy.sh <deploy_path> <version> <staging|production> <environment>
 # <environment> is the GitHub environment of this deploy; <deploy_path>/.environment keeps it, and a deploy of
-# another environment is refused before anything changes (docs/deploy/brand-server.md).
+# another environment is refused before .env or a container changes (docs/deploy/brand-server.md).
 # Reads (and then deletes) .env.fragment and .ghcr-login in <deploy_path>.
 set -euo pipefail
 
@@ -43,9 +43,10 @@ umask 077
 . ./deploy-lib.sh
 
 # A wrong server address in a GitHub environment must not replace another environment's installation: the compose
-# project is always nx and .env is upserted key by key. These checks run before anything is changed.
+# project is always nx and .env is upserted key by key. These checks run before .env, a container or an image is changed;
+# the workflow has uploaded the stack files by then.
 refuse() {
-  echo "Deploy of '$environment' refused: $1 Nothing was changed." >&2
+  echo "Deploy of '$environment' refused: $1 .env, containers and images were not changed. The stack files in $deploy_path were already replaced by this version: deploy the right environment again before starting anything by hand." >&2
   exit 1
 }
 

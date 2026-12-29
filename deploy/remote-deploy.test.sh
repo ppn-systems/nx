@@ -1040,7 +1040,7 @@ refused() {
   run_deploy "$@"
   [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return 1; }
   check "$n" "reason" has "$reason" "$C/err" || return 1
-  check "$n" "message" has 'Nothing was changed\.$' "$C/err" || return 1
+  check "$n" "message" has '\.env, containers and images were not changed\. The stack files in .* were already replaced by this version: deploy the right environment again before starting anything by hand\.$' "$C/err" || return 1
   [ "$(snapshot)" = "$before" ] || { fail "$n" "files changed"; return 1; }
   if grep -qvE '^(ps |logout )' "$C/docker.log"; then fail "$n" "docker was used: $(tr '\n' ';' < "$C/docker.log")"; return 1; fi
   if grep -rqF -- VALUE-SENTINEL "$C/out" "$C/err"; then fail "$n" "a value of .env was printed"; return 1; fi

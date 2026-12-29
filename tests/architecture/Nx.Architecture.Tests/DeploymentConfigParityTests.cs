@@ -169,14 +169,22 @@ public sealed partial class DeploymentConfigParityTests
     [GeneratedRegex(@"^\s+(?:- |source:\s+)[""']?\./(?<path>[^:\s""']+)", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex RelativeBindMount();
 
-    // A file that compose mounts and the workflow does not upload becomes a directory on a new server.
+    [GeneratedRegex(@"(?:^|[;(]|\s)(?:\.|source|sh)\s+\./(?<path>[\w./-]+\.sh)\b", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex ScriptRunByRemoteDeploy();
+
+    // A file that compose mounts or remote-deploy.sh reads and the workflow does not upload becomes a directory on a new server.
     [Fact]
-    public void UploadStackFiles_HoldsEveryFileComposeMountsFromTheDeployPath()
+    public void UploadStackFiles_HoldsEveryFileTheHostReadsFromTheDeployPath()
     {
         string[] mounted = [.. RelativeBindMount().Matches(Read("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal))
             .Select(m => m.Groups["path"].Value)];
         Assert.Contains("postgres/runtime-role.sql", mounted);
         Assert.Contains("seaweedfs/entrypoint.sh", mounted);
+
+        string[] scripts = [.. ScriptRunByRemoteDeploy().Matches(Read("deploy/remote-deploy.sh").Replace("\r", string.Empty, StringComparison.Ordinal))
+            .Select(m => m.Groups["path"].Value)];
+        Assert.Contains("deploy-lib.sh", scripts);
+        Assert.Contains("backup/check-config.sh", scripts);
 
         // The step itself runs, with ssh and scp that only say what they were asked to do.
         const string Stubs = """
@@ -203,7 +211,8 @@ public sealed partial class DeploymentConfigParityTests
             _ = uploaded.Add(copy[2]["/srv/nx/".Length..] + Path.GetFileName(copy[1]));
         }
 
-        AssertNone(mounted.Where(m => !uploaded.Contains(m)), "files docker-compose.yml mounts that 'Upload stack files' does not upload");
+        string[] read = [.. mounted, .. scripts, "docker-compose.yml", "remote-deploy.sh"];
+        AssertNone(read.Where(m => !uploaded.Contains(m)), "files the host reads that 'Upload stack files' does not upload");
     }
 
     [Theory]
