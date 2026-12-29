@@ -1151,7 +1151,8 @@ public sealed class CustomerAccessTests
 
             h.PushConversationRemoved(unknown);
 
-            Assert.Empty(gone);
+            // Announced, because the filtered inbox may show it; the store is left alone.
+            Assert.Equal([unknown], gone);
             Assert.Equal(0, store.RemoveRoomCalls);
         }
     }

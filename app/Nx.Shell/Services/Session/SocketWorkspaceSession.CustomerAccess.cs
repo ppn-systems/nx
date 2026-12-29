@@ -48,6 +48,7 @@ public sealed partial class SocketWorkspaceSession : ICustomerAccessWorkspaceSes
             {
                 _store.Withhold(_channelRoomStore.Entries.Select(static p => p.Key));
                 _channelRoomStore.Close();
+                _inbox.ForgetAll();
                 this.StartPurge();
             }
             else

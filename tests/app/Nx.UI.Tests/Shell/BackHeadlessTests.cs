@@ -82,6 +82,24 @@ public sealed class BackHeadlessTests
     ];
 
     [Fact]
+    public Task TheInboxFilters_GoInOnePress_BeforeTheTab()
+        => RunAsync(Phone, scene =>
+        {
+            scene.SwitchTo(WorkspaceSection.Omnichannel);
+            InboxFilterViewModel inbox = scene.Vm.ConversationList.Inbox;
+            scene.Vm.ConversationList.FilterTabs.First(t => t.Kind == ConversationFilterKind.Unread).SelectCommand.Execute(null);
+            inbox.PhoneChoices[1].SelectCommand.Execute(null);
+            inbox.ChargeChoices[1].SelectCommand.Execute(null);
+            scene.Pump();
+
+            Assert.True(scene.Back());
+            Assert.False(inbox.HasChoices);
+            Assert.Equal(ConversationFilterKind.Unread, scene.Vm.ConversationList.ActiveFilter);
+            Assert.True(scene.Back());
+            Assert.Equal(ConversationFilterKind.All, scene.Vm.ConversationList.ActiveFilter);
+        });
+
+    [Fact]
     public Task EveryLayerOfTheList_IsClosedByOnePress_AndTheBareListLeavesTheApp()
         => RunAsync(Phone, scene =>
         {

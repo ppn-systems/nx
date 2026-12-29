@@ -105,6 +105,13 @@ public sealed partial class ConversationListViewModel
             return ConversationListEmptyState.None;
         }
 
+        if (this.Inbox.IsActive)
+        {
+            return this.Inbox.HasFailed ? ConversationListEmptyState.LoadFailed
+                : this.Inbox.IsLoading ? ConversationListEmptyState.Loading
+                : ConversationListEmptyState.NothingMatches;
+        }
+
         (bool any, bool allHidden) = this.RoomsInSection();
         if (any)
         {
@@ -165,11 +172,13 @@ public sealed partial class ConversationListViewModel
     private void ClearListFilters()
     {
         this.SearchQuery = string.Empty;
+        this.Inbox.ClearCommand.Execute(null);
         this.ActiveLabels.ClearFiltersCommand.Execute(null);
         this.SelectFilter(ConversationFilterKind.All);
     }
 
     /// <summary>Asks the server for the workspace again after the first load got no answer.</summary>
     [RelayCommand]
-    private Task RetryLoadAsync() => this.Reload?.Invoke() ?? Task.CompletedTask;
+    private Task RetryLoadAsync()
+        => this.Inbox.IsActive ? this.Inbox.RetryCommand.ExecuteAsync(null) : this.Reload?.Invoke() ?? Task.CompletedTask;
 }

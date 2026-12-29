@@ -30,7 +30,8 @@ internal sealed class OmnichannelRoomSessionService(
     ChannelAccountRegistry channelAccounts,
     MemberDirectoryService memberDirectory,
     LocalizationService loc,
-    IWorkspaceSessionState state) : IAsyncDisposable
+    IWorkspaceSessionState state,
+    InboxSessionService inbox) : IAsyncDisposable
 {
     private const int ConversationSyncLimit = 200;
     private const int MaxPages = 5;
@@ -78,6 +79,7 @@ internal sealed class OmnichannelRoomSessionService(
             if (outcome.Status == OpStatus.Forbidden)
             {
                 channelRooms.Clear();
+                inbox.ForgetAll();
                 _unstored.Clear();
                 this.LastListFailed = false;
                 return;
@@ -278,18 +280,21 @@ internal sealed class OmnichannelRoomSessionService(
     }
 
     /// <summary>
-    /// The server says the member can no longer see the conversation: it goes as a gone one does. Nothing happens for a
-    /// conversation that is not held.
+    /// The server says the member can no longer see the conversation: it goes as a gone one does. One that is not held
+    /// is announced too, because the filtered inbox may show it.
     /// </summary>
     public async Task DropRemovedAsync(Guid roomId)
     {
-        if (!channelRooms.Take(roomId))
+        bool announced = channelRooms.IsTaken(roomId);
+        bool held = channelRooms.Take(roomId);
+        bool listed = inbox.Forget(roomId);
+        if (!held && !listed && announced)
         {
             return;
         }
 
         // Asked of the store before anything of a later push, so that a conversation given back at once stays.
-        Task removal = this.RemoveStoredAsync(roomId);
+        Task removal = held ? this.RemoveStoredAsync(roomId) : Task.CompletedTask;
         if (!state.IsDisposed)
         {
             this.ConversationGone?.Invoke(roomId);
@@ -320,6 +325,7 @@ internal sealed class OmnichannelRoomSessionService(
         }
 
         channelRooms.Remove(roomId);
+        _ = inbox.Forget(roomId);
         await this.RemoveStoredAsync(roomId).ConfigureAwait(false);
         if (!state.IsDisposed && !ct.IsCancellationRequested)
         {
