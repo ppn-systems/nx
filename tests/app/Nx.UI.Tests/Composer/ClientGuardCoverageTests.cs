@@ -15,6 +15,7 @@ using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Contracts.Omnichannel.Deals.C2S;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.UI.ViewModels.Workspace.Composer;
@@ -74,6 +75,7 @@ public sealed class ClientGuardCoverageTests
         ["RoutingSettingsWire.MaxAgents"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["RoutingSettingsWire.MaxWorkingDays"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
         ["QuickReplyWire.MaxAttachmentObjectIds"] = "guarded in the omnichannel settings view models, not by ComposerLimits",
+        [$"{nameof(ReorderDealStages)}.{nameof(ReorderDealStages.MaxStageIds)}"] = "no screen reorders the steps of a deal yet; the screen of a later prompt guards it",
     };
 
     [Fact]
