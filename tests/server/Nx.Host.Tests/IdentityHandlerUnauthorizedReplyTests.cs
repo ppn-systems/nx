@@ -170,9 +170,9 @@ public sealed class IdentityHandlerUnauthorizedReplyTests
         IDataSubjectService svc = Substitute.For<IDataSubjectService>();
         DataSubjectHandlers handlers = new(svc, NewRegistry());
 
-        (OpStatus status, string url, string fileName) = await RunAsync<GetDataSubjectExportDownload, GetDataSubjectExportDownloadReply, (OpStatus, string, string)>(
+        (OpStatus status, string url) = await RunAsync<GetDataSubjectExportDownload, GetDataSubjectExportDownloadReply, (OpStatus, string)>(
             static p => p.RequestId = Guid.CreateVersion7(), handlers.HandleGetDataSubjectExportDownloadAsync,
-            x => (x.Status, x.Url, x.FileName));
+            x => (x.Status, x.Url));
 
         Assert.Equal(OpStatus.Unauthorized, status);
         Assert.Equal(string.Empty, url);

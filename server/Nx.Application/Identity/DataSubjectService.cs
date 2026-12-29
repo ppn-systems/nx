@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
@@ -314,13 +313,13 @@ public sealed class DataSubjectService : IDataSubjectService
 
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failed audit write must fail closed without surfacing details.")]
-    public async Task<(OpStatus Status, string Url, string FileName)> GetExportDownloadAsync(
+    public async Task<(OpStatus Status, string Url)> GetExportDownloadAsync(
         RequestContext context,
         Guid requestId,
         CancellationToken ct = default)
     {
-        static (OpStatus Status, string Url, string FileName) none(OpStatus status)
-            => (status, string.Empty, string.Empty);
+        static (OpStatus Status, string Url) none(OpStatus status)
+            => (status, string.Empty);
 
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
@@ -380,10 +379,7 @@ public sealed class DataSubjectService : IDataSubjectService
             return none(OpStatus.Unavailable);
         }
 
-        string fileName = request.Kind == DataSubjectRequestKind.GroupSenderExport
-            ? string.Create(CultureInfo.InvariantCulture, $"group-sender-export-{request.Id:N}.zip")
-            : string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
-        return (OpStatus.Ok, url, fileName);
+        return (OpStatus.Ok, url);
     }
 
     private async Task<OpStatus> GuardMemberErasureAsync(

@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -182,7 +181,7 @@ public sealed class GroupSenderDataSubjectServiceTests
     }
 
     [Fact]
-    public async Task Download_GroupSenderExport_NamesGroupSenderZip()
+    public async Task Download_GroupSenderExport_IsAuditedWithoutATargetMember()
     {
         Fixture f = new();
         StorageObjectId objectId = StorageObjectId.NewVersion7();
@@ -222,11 +221,10 @@ public sealed class GroupSenderDataSubjectServiceTests
             },
             audit: null).ConfigureAwait(true);
 
-        (OpStatus status, string url, string fileName) = await f.Service.GetExportDownloadAsync(f.Owner, requestId).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, requestId).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.NotEmpty(url);
-        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"group-sender-export-{requestId:N}.zip"), fileName);
         AuditLogListItem audit = Assert.Single(await f.Identity.ListAuditLogAsync(organization, new AuditLogQuery { Action = AuditAction.DataSubjectExportDownloaded, Limit = 10 }).ConfigureAwait(true));
         Assert.Equal(AuditAction.DataSubjectExportDownloaded, audit.Entry.Action);
         Assert.Null(audit.Entry.TargetMemberId);

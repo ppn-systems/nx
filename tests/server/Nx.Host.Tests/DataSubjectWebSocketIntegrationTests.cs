@@ -216,7 +216,6 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, status);
             Assert.NotNull(download);
             Assert.StartsWith("https://objects.test/", download.Url, StringComparison.Ordinal);
-            Assert.EndsWith(".zip", download.FileName, StringComparison.Ordinal);
         }
     }
 

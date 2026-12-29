@@ -75,7 +75,7 @@ internal static class LocalObjectStorageEndpoints
                 return Results.NotFound();
             }
 
-            return Results.File(filePath, verified.ContentType);
+            return Results.File(filePath, verified.ContentType, DownloadFileName.For(verified));
         });
     }
 

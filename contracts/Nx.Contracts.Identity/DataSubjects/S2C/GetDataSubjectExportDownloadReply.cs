@@ -27,7 +27,4 @@ public sealed partial class GetDataSubjectExportDownloadReply : PacketBase<GetDa
     [SerializeOrder(1)]
     public string Url { get; set; } = string.Empty;
 
-    /// <summary>Suggested file name (<c>member-export-&lt;requestId&gt;.zip</c>).</summary>
-    [SerializeOrder(2)]
-    public string FileName { get; set; } = string.Empty;
 }

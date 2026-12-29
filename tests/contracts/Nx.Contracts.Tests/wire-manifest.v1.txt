@@ -48,7 +48,7 @@
 0x104C Nx.Contracts.Identity.DataSubjects.C2S.ListDataSubjectRequests | 0:Limit:Int32 | 1:BeforeRequestId:Guid
 0x104D Nx.Contracts.Identity.DataSubjects.S2C.ListDataSubjectRequestsReply | 0:Status:OpStatus | 1:Items:DataSubjectRequestWire[]
 0x104E Nx.Contracts.Identity.DataSubjects.C2S.GetDataSubjectExportDownload | 0:RequestId:Guid
-0x104F Nx.Contracts.Identity.DataSubjects.S2C.GetDataSubjectExportDownloadReply | 0:Status:OpStatus | 1:Url:String | 2:FileName:String
+0x104F Nx.Contracts.Identity.DataSubjects.S2C.GetDataSubjectExportDownloadReply | 0:Status:OpStatus | 1:Url:String
 0x1050 Nx.Contracts.Identity.Settings.C2S.GetOrganizationChatSettings | 
 0x1051 Nx.Contracts.Identity.Settings.S2C.GetOrganizationChatSettingsReply | 0:Status:OpStatus | 1:ChatReceiptsEnabled:Boolean
 0x1052 Nx.Contracts.Identity.Settings.C2S.SetChatReceiptsEnabled | 0:Enabled:Boolean

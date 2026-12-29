@@ -127,7 +127,6 @@ internal static class DeadMemberAllowList
         ["Nx.Socket.Connection.SocketSession.IsAuthenticated"] = "Tests wait for or watch the connection being signed in or not through it.",
         ["Nx.Socket.Identity.AuditEntrySnapshot.TargetId"] = "What an audit row names as acted on. No screen shows it yet, and audit data is not removed from the reply.",
         ["Nx.Socket.Identity.AuditEntrySnapshot.TargetKind"] = "What kind of thing an audit row acted on. No screen shows it yet, and audit data is not removed from the reply.",
-        ["Nx.Socket.Identity.DataSubjectExportDownloadSnapshot.FileName"] = "The name the export should be saved under. Nothing sets it on the download, so the file arrives named by its object id: reported for its own fix.",
         ["Nx.Socket.Identity.SignInWithPasswordOutcome.HomeNodeWebSocketUrl"] = "The node an organization lives on (one organization, one node). The server fills it from the organization; no client moves there yet.",
         ["Nx.UI.Components.Media.ThumbnailCache.Count"] = "Tests watch the cache staying bounded through it.",
         ["Nx.UI.Components.Views.Timeline.MessageActionsBar.MenuPlacement"] = "XAML sets it; only the setter is used.",
@@ -158,14 +157,7 @@ internal static class DeadMemberAllowList
         ["Nx.UI.ViewModels.Workspace.SharedMedia.SharedMediaSenderOption.IsMine"] = "Marks the member's own entry of the sender filter; tests read it. Follow-up.",
         ["Nx.UI.ViewModels.Workspace.Timeline.ReactionChoiceViewModel.IsSelected"] = "The member's own reaction, checked by the Zalo picker tests; the picker does not draw it yet. Follow-up.",
         ["Nx.Web.ViewModels.Configuration.ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
-        ["Nx.Web.ViewModels.Screens.AvailabilityScreen.IsLoading"] = "Loading state of the screen; its page does not draw it yet, tests read it. Follow-up.",
         ["Nx.Web.ViewModels.Screens.MembersScreen.Check"] = "The page writes it from the address; the screen filters on its own field.",
-        ["Nx.Web.ViewModels.Screens.OrganizationSettingsScreen.IsLoading"] = "Loading state of the screen; its page does not draw it yet, tests read it. Follow-up.",
-        ["Nx.Web.ViewModels.Screens.OrganizationUnitRow.RoomId"] = "Room of the unit; no page links to it yet. Follow-up.",
-        ["Nx.Web.ViewModels.Screens.ProxyDirectory.IsLoading"] = "Loading state of the list; its page does not draw it yet, tests read it. Follow-up.",
-        ["Nx.Web.ViewModels.Screens.QuickRepliesScreen.Placeholders"] = "The placeholders a reply may hold; its tests read them. Follow-up.",
-        ["Nx.Web.ViewModels.Screens.RoutingScreen.AvailableMembers"] = "Search results without the pool; tests of the member search read it. Follow-up: the page lists every result.",
-        ["Nx.Web.ViewModels.Session.ServerTrust.WarnsAboutMissingKey"] = "Says the portal runs without a configured key (D12); its tests pin that rule. Follow-up: the start-up log warns, no page reads this.",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)
