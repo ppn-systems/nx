@@ -4,20 +4,13 @@
 # Smoke test: starts each satellite from deploy/docker-compose.yml on a database migrated by migrate-init, requires it
 # to stay up, then stops it and requires exit code 0. Needs Docker with compose and openssl, so run.sh does not include
 # it. Usage: bash tests/deploy/satellite-smoke.sh [service ...]   (default: every satellite)
-#            bash tests/deploy/satellite-smoke.sh --list          (the satellites as a JSON array; CI builds its matrix from it)
 # NX_SMOKE_IMAGE names an already built Host image and NX_SMOKE_SATELLITE_IMAGE an already built satellite image, where
 # {} stands for the service name; without them the images are built from deploy/docker.
 set -euo pipefail
 
 # Every satellite of the compose file. Each is the name of its compose service, its Dockerfile and its image (nx-<name>).
-# A new one needs the values that bring it to its idle state before it is added here.
+# A new one needs the values that bring it to its idle state before it is added here, and in satellite-smoke.hcl.
 satellites=(connector-messenger connector-zalo fcm sidecar)
-
-if [ "${1:-}" = "--list" ]; then
-  json="$(printf '"%s",' "${satellites[@]}")"
-  echo "[${json%,}]"
-  exit 0
-fi
 
 # shellcheck source=smoke-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/smoke-lib.sh"

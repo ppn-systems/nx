@@ -97,7 +97,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .btn--sm { padding: 0 var(--space-3); font-size: 0.8125rem; }
 .btn--block { display: flex; width: 100%; }
 .btn--icon { width: var(--control-height); padding: 0; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 
 /* Loading state: keeps its width, the label is hidden by transparent colour and a CSS spinner takes its place. */
 .btn.is-loading { color: transparent; pointer-events: none; }
@@ -152,6 +152,8 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 var(--space-4); }
 .field__label { font-size: 0.8125rem; font-weight: 600; margin: 0; }
 .field__help { font-size: 0.8125rem; color: var(--text-secondary); margin: 0; }
+/* The field of a confirm dialog stands apart from the sentence that asks for it. */
+.field__help + .field { margin-top: var(--space-3); }
 p.error { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--danger-soft); color: var(--danger); font-weight: 500; }
 
 input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"], select {
