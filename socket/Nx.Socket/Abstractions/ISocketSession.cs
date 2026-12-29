@@ -75,6 +75,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Follow-ups.</summary>
     IFollowUpSocketClient FollowUps { get; }
 
+    /// <summary>Gets the client of the list of customers in care.</summary>
+    ICustomerSocketClient Customers { get; }
+
     /// <summary>Quick replies.</summary>
     IQuickReplySocketClient QuickReplies { get; }
 

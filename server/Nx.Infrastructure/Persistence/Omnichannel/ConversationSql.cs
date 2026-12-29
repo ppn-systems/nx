@@ -1,8 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using static Nx.Infrastructure.Persistence.SqlEnumValues;
-
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>Hand-written PostgreSQL statements for conversation reads, the member inbox, read position and assignees.</summary>
@@ -54,13 +52,9 @@ internal static class ConversationSql
         FROM (
             SELECT c.*
             FROM omni_conversation AS c
-            LEFT JOIN omni_routing_settings AS rs
-              ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
+            {ConversationVisibilitySqlColumns.RoutingJoin}
             WHERE c.organization_id = $1
-              AND (NOT $4
-                   OR COALESCE(rs.visibility, {VisibilityModeAll}) = {VisibilityModeAll}
-                   OR c.assignee_member_ids @> ARRAY[$2]::uuid[]
-                   OR (COALESCE(rs.visibility, {VisibilityModeAll}) = {VisibilityModeAssignedAndUnassigned} AND cardinality(c.assignee_member_ids) = 0))
+              AND (NOT $4 OR {ConversationVisibilitySqlColumns.VisibleToMember})
             ORDER BY c.last_message_at DESC NULLS LAST, c.id
             LIMIT $3
         ) AS c

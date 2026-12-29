@@ -57,7 +57,8 @@ internal static class Startup
         Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null,
         ILocalDataKeyShareService? localDataKeyShareService = null,
         Func<OmnichannelNotifiers, IDealService>? omniDealFactory = null,
-        Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null)
+        Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null,
+        ICustomerListService? customerListService = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -126,6 +127,7 @@ internal static class Startup
             StorageUsage = storageUsageService,
             Omnichannel = omnichannelService,
             CareReports = careReportService,
+            CustomerList = customerListService,
             OmnichannelRouting = omniRoutingService,
             OmnichannelTags = omniTagService,
             OmnichannelDeals = omniDealService,
