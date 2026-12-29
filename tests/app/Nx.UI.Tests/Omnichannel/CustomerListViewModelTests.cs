@@ -33,7 +33,7 @@ public sealed class CustomerListViewModelTests
     private static readonly Guid s_picture = Guid.Parse("01930000-0000-7000-8000-00000000f900");
     private static readonly Guid s_gone = Guid.Parse("01930000-0000-7000-8000-00000000e299");
 
-    private readonly FakeTimeProvider _time = new(s_now);
+    private readonly CountingTimeProvider _time = new(s_now);
     private readonly FakeCustomerCareClient _care = new();
     private readonly LocalizationService _loc = new();
     private IWorkspaceSession _session = null!;
@@ -96,7 +96,7 @@ public sealed class CustomerListViewModelTests
 
         vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
 
-        Assert.Equal(CustomerListFilter.Overdue, this._care.Requests[^1].Request.Filter);
+        Assert.Equal(CustomerListFilter.Overdue, this.Listed.Filter);
         Assert.True(vm.Customers.Chips[1].IsSelected);
         Assert.False(vm.Customers.Chips[0].IsSelected);
         await Task.CompletedTask.ConfigureAwait(true);
@@ -114,7 +114,7 @@ public sealed class CustomerListViewModelTests
 
         vm.Customers.ChooseStepCommand.Execute(vm.Customers.Steps[2]);
 
-        Assert.Equal(FakeCustomerCareClient.Quoting, this._care.Requests[^1].Request.StageId);
+        Assert.Equal(FakeCustomerCareClient.Quoting, this.Listed.StageId);
         Assert.True(vm.Customers.HasExtraFilter);
         Assert.Equal("Báo giá", vm.Customers.FilterText);
 
@@ -707,7 +707,7 @@ public sealed class CustomerListViewModelTests
 
         this._care.PushStages(this._care.Stages[0], this._care.Stages[1] with { IsArchived = true });
 
-        Assert.Equal(Guid.Empty, this._care.Requests[^1].Request.StageId);
+        Assert.Equal(Guid.Empty, this.Listed.StageId);
         Assert.False(vm.Customers.HasExtraFilter);
         Assert.Equal(2, vm.Customers.Steps.Count);
         await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
@@ -749,6 +749,294 @@ public sealed class CustomerListViewModelTests
         Assert.Contains(this._loc.Get("CareOpenDeal"), this._loc.Get("CustomerEmptyHint"), StringComparison.Ordinal);
     }
 
+    // Today's read finds a due time the rows do not hold; its task then passes its time.
+    [Fact]
+    public Task UnderOverdue_ATaskThatPassesItsTime_ArrivesWithoutBeingListedBefore() => this.RunAsync(async vm =>
+    {
+        this.ServeByFilter();
+        this._care.Customers[0] = Entry("Lan", ChannelVmFixture.Contact, due: s_now.AddMinutes(30));
+        Show(vm);
+        this._time.Advance(TimeSpan.FromSeconds(3));
+
+        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
+
+        Assert.Empty(vm.Customers.Rows);
+        Assert.Contains(this._care.Requests, static r => r.Request is { Filter: CustomerListFilter.Today } && r.Request.StageId == Guid.Empty);
+        int asked = this._care.TotalsRequests.Count;
+
+        this._time.Advance(TimeSpan.FromMinutes(31));
+        await UntilAsync(() => vm.Customers.Rows.Count == 1).ConfigureAwait(true);
+
+        Assert.True(this._care.TotalsRequests.Count > asked);
+    });
+
+    [Fact]
+    public Task APushedTaskDueSooner_IsWaitedForToo() => this.RunAsync(async vm =>
+    {
+        this.ServeByFilter();
+        Show(vm);
+        this._time.Advance(TimeSpan.FromSeconds(3));
+        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
+        // Past the throttle, so that the push asks at once and only the clock is left to fire on another thread.
+        this._time.Advance(TimeSpan.FromSeconds(3));
+        CustomerTask task = TaskFor(ChannelVmFixture.Contact, this._time.GetUtcNow().AddMinutes(20), version: 2);
+
+        this._care.PushTask(ChannelVmFixture.Contact, task);
+        this._care.Customers[0] = this._care.Customers[0] with { Task = task };
+        this._time.Advance(TimeSpan.FromMinutes(21));
+
+        await UntilAsync(() => vm.Customers.Rows.Count == 1).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TodaysRead_IsMadeOnlyWhenTheRowsCannotSay_AndNotTwiceInTwoSeconds() => this.RunAsync(async vm =>
+    {
+        this.ServeByFilter();
+        int Today() => this._care.Requests.Count(static r => r.Request.Filter == CustomerListFilter.Today);
+        Show(vm);
+        Assert.Equal(0, Today());
+
+        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
+        Assert.Equal(1, Today());
+        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[3]);
+        Assert.Equal(1, Today());
+
+        this._time.Advance(TimeSpan.FromSeconds(2));
+        await UntilAsync(() => Today() == 2).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ANewTime_IsStillSaved_WhenTheRowLeftUnderTheForm() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        Show(vm);
+        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
+        this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Room(ChannelVmFixture.Contact));
+        Assert.Equal(["Minh"], Names(vm));
+
+        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
+
+        _ = Assert.Single(this._care.Calls, static c => c.StartsWith("set", StringComparison.Ordinal));
+        Assert.False(vm.Customers.TaskForm.IsOpen);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    // After a reconnect no push says what a colleague changed: the read does.
+    [Fact]
+    public Task ATaskChangedByAReadUnderTheForm_ClosesIt_AndSaysWhy() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        Show(vm);
+        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
+        this._care.Customers[0] = this._care.Customers[0] with { Task = TaskFor(ChannelVmFixture.Contact, s_now.AddDays(2), version: 2) };
+
+        await vm.Customers.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.False(vm.Customers.TaskForm.IsOpen);
+        Assert.Equal("Lan: " + this._loc.Get("CareStale"), vm.Customers.Notice);
+    });
+
+    [Fact]
+    public Task ARefusedFinish_ReadsTheTaskAgain() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        Show(vm);
+        this._care.Tasks[0] = TaskFor(ChannelVmFixture.Contact, s_now.AddDays(3), version: 2);
+        this._care.Refusal = OpStatus.Stale;
+
+        await vm.Customers.FinishCommand.ExecuteAsync(vm.Customers.Rows[0]).ConfigureAwait(true);
+
+        await UntilAsync(() => vm.Customers.Rows[0].TaskText.Contains("21/12", StringComparison.Ordinal)).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task APushNewerThanTheAnswer_Wins() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        Show(vm);
+        TaskCompletionSource hold = new();
+        this._care.HoldSet = hold;
+        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
+        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
+        this._care.PushTask(ChannelVmFixture.Contact, TaskFor(ChannelVmFixture.Contact, s_now.AddDays(5), version: 5));
+
+        hold.SetResult();
+        await UntilAsync(() => !vm.Customers.TaskForm.IsOpen).ConfigureAwait(true);
+
+        Assert.Contains("23/12", vm.Customers.Rows[0].TaskText, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task AfterANewTime_TheCustomerCanBeWrittenAgain() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        Show(vm);
+        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
+        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
+
+        await vm.Customers.FinishCommand.ExecuteAsync(vm.Customers.Rows[0]).ConfigureAwait(true);
+
+        _ = Assert.Single(this._care.Calls, static c => c.StartsWith("finish", StringComparison.Ordinal));
+        Assert.False(vm.Customers.HasNotice);
+    });
+
+    [Fact]
+    public Task TheLastTapWins_AlsoOverAConversationStillBeingLookedFor() => this.RunAsync(async vm =>
+    {
+        Guid contact = Guid.NewGuid();
+        Guid room = Guid.NewGuid();
+        this._care.Customers.Add(Entry("Xa", contact) with { ConversationId = room });
+        Show(vm);
+        IReadOnlyList<ConversationRoomItem> held = await this._session.LoadRoomsAsync().ConfigureAwait(true);
+        TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> read = new();
+        _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(read.Task);
+
+        System.Threading.Tasks.Task first = vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[^1]);
+        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[1]).ConfigureAwait(true);
+        read.SetResult([.. held, held[0] with { RoomId = room, Title = "Xa", ChannelContactId = contact }]);
+        await first.ConfigureAwait(true);
+
+        Assert.Equal(Room(s_minh), vm.Room.ActiveRoomId);
+    });
+
+    [Fact]
+    public Task ARefusalThatArrivesAfterTheRightWasWithdrawn_IsNotSaid() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        Show(vm);
+        TaskCompletionSource hold = new();
+        this._care.HoldSet = hold;
+        this._care.Refusal = OpStatus.Forbidden;
+        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
+        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
+        this.Withdraw();
+
+        hold.SetResult();
+        await Task.Yield();
+
+        Assert.Equal(string.Empty, vm.ActionBanner.Text);
+        Assert.False(vm.Customers.HasNotice);
+    });
+
+    [Fact]
+    public async System.Threading.Tasks.Task AnAnswerAfterTheWorkspaceIsGone_SaysNothing()
+    {
+        TaskCompletionSource hold = new();
+        WorkspaceViewModel? closed = null;
+        await this.RunAsync(async vm =>
+        {
+            this.WithTask();
+            Show(vm);
+            this._care.HoldSet = hold;
+            this._care.Refusal = OpStatus.Stale;
+            vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
+            vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
+            closed = vm;
+            await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
+        }).ConfigureAwait(true);
+
+        hold.SetResult();
+        await System.Threading.Tasks.Task.Yield();
+
+        Assert.Equal(string.Empty, closed!.ActionBanner.Text);
+    }
+
+    [Fact]
+    public Task LeavingTheList_EndsEveryTimer() => this.RunAsync(async vm =>
+    {
+        this.ServeByFilter();
+        this.WithTask();
+        int before = this._time.Live;
+        Show(vm);
+        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[1]);
+        vm.Customers.ChooseChipCommand.Execute(vm.Customers.Chips[3]);
+        this._care.PushDeal(Deal(ChannelVmFixture.Contact, version: 2));
+        Assert.True(this._time.Live > before);
+
+        vm.Customers.ShowConversationsCommand.Execute(null);
+
+        Assert.Equal(before, this._time.Live);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task WhileARefreshIsUnderWay_NoNextPageIsAsked() => this.RunAsync(async vm =>
+    {
+        // Enough rows that the list does not ask for the next page by itself.
+        for (int i = 0; i < 25; i++)
+        {
+            this._care.Customers.Add(Entry($"Khách {i}", Guid.NewGuid()));
+        }
+
+        this._care.Page = (_, after) => new(OpStatus.Ok, after is null ? [.. this._care.Customers] : [], after is null ? this._care.Customers[^1].Key : null);
+        Show(vm);
+        TaskCompletionSource hold = new();
+        this._care.HoldList = hold;
+        System.Threading.Tasks.Task refresh = vm.Customers.RetryCommand.ExecuteAsync(null);
+        int after = this._care.Requests.Count(static r => r.After is not null);
+
+        await vm.Customers.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal(after, this._care.Requests.Count(static r => r.After is not null));
+        hold.SetResult();
+        await refresh.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task OlderTotals_NeverLandOverNewerOnes() => this.RunAsync(async vm =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.HoldTotals = hold;
+        this._care.Totals = new(OpStatus.Ok, 1, 0, 0, 0, []);
+        Show(vm);
+        this._care.Totals = new(OpStatus.Ok, 2, 0, 0, 0, []);
+        await vm.Customers.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        hold.SetResult();
+        await Task.Yield();
+
+        Assert.Equal("2", vm.Customers.Chips[0].CountText);
+    });
+
+    // A computer that slept, or a phone in the background: no timer fired, and the app is back in front.
+    [Fact]
+    public Task BackInView_AfterADueTimePassedUnnoticed_TheListIsReadAgain() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        Show(vm);
+        int reads = this._care.Requests.Count;
+        vm.Navigation.IsInView = false;
+
+        this._time.Slept = TimeSpan.FromMinutes(1);
+        vm.Navigation.IsInView = true;
+        Assert.Equal(reads, this._care.Requests.Count);
+
+        vm.Navigation.IsInView = false;
+        this._time.Slept = TimeSpan.FromHours(4);
+        vm.Navigation.IsInView = true;
+
+        Assert.True(this._care.Requests.Count > reads);
+        Assert.True(vm.Customers.Rows[0].IsOverdue);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    // Something re-arms the clock after the due time and before the tick: the passed time is still acted on.
+    [Fact]
+    public Task APushBetweenADueTimeAndItsTick_DoesNotLoseTheDueTime() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        Show(vm);
+        int reads = this._care.Requests.Count;
+
+        this._time.Slept = TimeSpan.FromHours(4);
+        this._care.PushDeal(Deal(s_minh, version: 2));
+        vm.Navigation.IsInView = false;
+        vm.Navigation.IsInView = true;
+
+        Assert.True(this._care.Requests.Count > reads);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
     // Lets a timer that fired run what it posts.
     private static System.Threading.Tasks.Task SettleAsync() => System.Threading.Tasks.Task.Delay(100);
 
@@ -784,6 +1072,71 @@ public sealed class CustomerListViewModelTests
         }
 
         Assert.True(done());
+    }
+
+    // The request of the list itself, not the read of today's first customer beside it.
+    private CustomerListRequest Listed => this._care.Requests.Last(static r => r.Request.Filter != CustomerListFilter.Today).Request;
+
+    private void Withdraw()
+    {
+        _ = this._session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Empty);
+        this._session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.Empty);
+    }
+
+    // What the server would answer to each filter of the chips.
+    private void ServeByFilter()
+        => this._care.Page = (request, _) => new(
+            OpStatus.Ok,
+            [
+                .. this._care.Customers.Where(c => request.Filter switch
+                {
+                    CustomerListFilter.Overdue => c.Task is { } late && late.DueAtUtc <= this._time.GetUtcNow(),
+                    CustomerListFilter.Today => c.Task is { } due && due.DueAtUtc > this._time.GetUtcNow(),
+                    CustomerListFilter.WithoutFollowUp => c.Task is null,
+                    CustomerListFilter.All or _ => true,
+                }),
+            ],
+            null);
+
+    // FakeTimeProvider that can tell how many timers live, and can let time pass while none fires.
+    private sealed class CountingTimeProvider(DateTimeOffset start) : FakeTimeProvider(start)
+    {
+        private int _live;
+
+        public int Live => _live;
+
+        public TimeSpan Slept { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + this.Slept;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _ = Interlocked.Increment(ref _live);
+            return new Counted(this, base.CreateTimer(callback, state, dueTime, period));
+        }
+
+        private sealed class Counted(CountingTimeProvider owner, ITimer timer) : ITimer
+        {
+            private int _disposed;
+
+            public bool Change(TimeSpan dueTime, TimeSpan period) => timer.Change(dueTime, period);
+
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref _disposed, 1) == 0)
+                {
+                    _ = Interlocked.Decrement(ref owner._live);
+                }
+
+                timer.Dispose();
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                this.Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 
     // The first customer gets a task for later today.

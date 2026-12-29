@@ -76,6 +76,9 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     /// <summary>Holds the next setting of a task.</summary>
     public TaskCompletionSource? HoldSet { get; set; }
 
+    /// <summary>Holds the next read of the totals; it answers with what was set when it was asked.</summary>
+    public TaskCompletionSource? HoldTotals { get; set; }
+
     public int DealListeners => _deal?.GetInvocationList().Length ?? 0;
 
     public int TaskListeners => _task?.GetInvocationList().Length ?? 0;
@@ -97,7 +100,20 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     public Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, CancellationToken ct = default)
     {
         this.TotalsRequests.Add((mine, endOfDayUtc));
-        return Task.FromResult(this.Totals);
+        CustomerTotals answer = this.Totals;
+        if (this.HoldTotals is not { } hold)
+        {
+            return Task.FromResult(answer);
+        }
+
+        this.HoldTotals = null;
+        return HeldAsync();
+
+        async Task<CustomerTotals> HeldAsync()
+        {
+            await hold.Task.ConfigureAwait(true);
+            return answer;
+        }
     }
 
     public Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default)

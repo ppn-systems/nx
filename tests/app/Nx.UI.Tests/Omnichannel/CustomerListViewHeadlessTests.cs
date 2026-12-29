@@ -33,6 +33,7 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -82,7 +83,7 @@ public sealed class CustomerListViewHeadlessTests
         Assert.Equal("Tất cả: 3 khách, Đã chọn", AutomationProperties.GetName(chips[0]));
 
         Press(window, chips[1]);
-        Assert.Equal(Nx.Contracts.Omnichannel.Customers.CustomerListFilter.Overdue, this._care.Requests[^1].Request.Filter);
+        Assert.Contains(this._care.Requests, static r => r.Request.Filter == Nx.Contracts.Omnichannel.Customers.CustomerListFilter.Overdue);
 
         ListBoxItem lan = Items(view)[0];
         Assert.Equal(["Lan", "Mới", "Gọi · Hôm nay 13:00"], Texts(lan, "CustomerName", "CustomerStep", "CustomerTask"));
@@ -201,6 +202,11 @@ public sealed class CustomerListViewHeadlessTests
         first.Close();
         Dispatcher.UIThread.RunJobs();
 
+        // Another conversation is open, so that opening this one would show.
+        await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[2]).ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+        open = vm.Room.ActiveRoomId;
+
         // A finger that stays down; the mouse stands in for it, as the headless platform has no touch.
         foreach (InputElement part in lan.GetVisualDescendants().OfType<InputElement>().Prepend(lan))
         {
@@ -214,10 +220,14 @@ public sealed class CustomerListViewHeadlessTests
             Dispatcher.UIThread.RunJobs();
         }
 
-        window.MouseUp(centre, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
         Assert.NotSame(first, list.RowMenu);
         Assert.True(list.RowMenu!.IsOpen);
+
+        // The lift opens nothing, also when the menu is already gone.
+        list.RowMenu.Close();
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(centre, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
         // Neither opens the conversation.
         Assert.Equal(open, vm.Room.ActiveRoomId);
     });
@@ -302,6 +312,46 @@ public sealed class CustomerListViewHeadlessTests
         Assert.Same(vm.Customers.LoadMoreCommand, ScrollEndBehavior.GetCommand(scroll));
         other.Close();
         await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TheSelectedRow_StaysSelected_WhenAReadMovesIt_AndTheListDoesNotJump() => this.RunAsync(320, async (vm, window, view) =>
+    {
+        List<CustomerListEntry> many = [.. Enumerable.Range(0, 60).Select(i => Entry($"Khách {i}", Guid.CreateVersion7(), Guid.Empty))];
+        this._care.Page = (_, _) => new(OpStatus.Ok, many, null);
+        Press(window, Find<Button>(view, "CustomersViewButton"));
+        ListBox box = Find<ListBox>(view, "CustomerListBox");
+        CustomerRowViewModel chosen = vm.Customers.Rows[12];
+        vm.Customers.SelectedRow = chosen;
+        Dispatcher.UIThread.RunJobs();
+        ScrollViewer scroll = box.GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroll.Offset = scroll.Offset.WithY(0);
+        Dispatcher.UIThread.RunJobs();
+
+        int[] places = [50, 12, 40, 12];
+        foreach (int to in places)
+        {
+            CustomerListEntry moved = many.Single(e => e.Name == "Khách 12");
+            _ = many.Remove(moved);
+            many.Insert(to, moved);
+            await vm.Customers.RetryCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Same(chosen, vm.Customers.SelectedRow);
+            Assert.Same(chosen, box.SelectedItem);
+            Assert.Equal(0, scroll.Offset.Y);
+        }
+
+        // The keyboard still brings the row it reaches into sight.
+        _ = Items(view)[0].Focus();
+        for (int i = 0; i < 30; i++)
+        {
+            window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(scroll.Offset.Y > 0);
     });
 
     [Fact]

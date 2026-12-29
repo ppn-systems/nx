@@ -115,7 +115,8 @@ public sealed partial class AppShellView
             return true;
         }
 
-        if ((chats && ClearListFilter(workspace)) || (navigation.IsContactsSection && ClearContactsSearch(workspace)))
+        // With the customer list on screen the conversation list's search and filters are out of sight.
+        if ((chats && !workspace.Customers.IsShown && ClearListFilter(workspace)) || (navigation.IsContactsSection && ClearContactsSearch(workspace)))
         {
             return true;
         }

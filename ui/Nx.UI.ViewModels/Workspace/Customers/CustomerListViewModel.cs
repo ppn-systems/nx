@@ -72,7 +72,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private bool _open;
     private bool _disposed;
     private DateTimeOffset _boundary = DateTimeOffset.MaxValue;
-    private (Guid ContactId, CustomerTask Task)? _rescheduled;
+    private (Guid ContactId, string Name, CustomerTask Task)? _rescheduled;
+
+    // The next task of today that the rows may not hold, and what reads it.
+    private DateTimeOffset? _dueElsewhere;
+    private DateTimeOffset _dueAskedAt = DateTimeOffset.MinValue;
+    private CancellationTokenSource? _dueTimer;
+    private int _dueGeneration;
     private (string Name, string Key)? _notice;
 
     internal CustomerListViewModel(
@@ -439,7 +445,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task FinishAsync(CustomerRowViewModel? row)
     {
-        if (row?.NextTask is not { } task || !_permissions().CanHandle || !this.TryBegin(row))
+        if (row?.NextTask is not { } task || !_permissions().CanHandle || !this.TryBegin(row.ContactId, row.Name))
         {
             return;
         }
@@ -460,7 +466,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        _rescheduled = (row.ContactId, task);
+        _rescheduled = (row.ContactId, row.Name, task);
         this.RescheduleTitle = _loc.Format("CustomerRescheduleTitleFormat", row.Name);
         this.TaskForm.Close();
         this.TaskForm.Open(canChooseMember: false, preset: task.DueAtUtc > _time.GetUtcNow() ? task.DueAtUtc : null);
@@ -476,9 +482,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     private async Task RescheduleToAsync(CustomerTaskDraft draft)
     {
-        if (_rescheduled is not { } held
-            || !_byContact.TryGetValue(held.ContactId, out CustomerRowViewModel? row)
-            || !this.TryBegin(row))
+        // The row may have left the list since the form opened; the task is still the one to move.
+        if (_rescheduled is not { } held || !this.TryBegin(held.ContactId, held.Name))
         {
             return;
         }
@@ -496,14 +501,14 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             this.TaskForm.Close();
         }
 
-        this.Settle(held.ContactId, row.Name, answer, since);
+        this.Settle(held.ContactId, held.Name, answer, since);
     }
 
-    private bool TryBegin(CustomerRowViewModel row)
+    private bool TryBegin(Guid contactId, string name)
     {
-        if (!_busy.Add(row.ContactId))
+        if (!_busy.Add(contactId))
         {
-            this.Tell(row.Name, "CareBusy");
+            this.Tell(name, "CareBusy");
             return false;
         }
 
@@ -581,16 +586,25 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        // A colleague finished or moved the task under the form: saving it would bring the old one back.
+        this.CloseStaleForm(contactId, task);
+        if (task is not null && task.DueAtUtc > _time.GetUtcNow() && !(_dueElsewhere <= task.DueAtUtc))
+        {
+            _dueElsewhere = task.DueAtUtc;
+        }
+
+        this.TakeTask(contactId, task);
+    }
+
+    // A colleague finished or moved the task under the form: saving it would bring the old one back.
+    private void CloseStaleForm(Guid contactId, CustomerTask? task)
+    {
         if (_rescheduled is { } held && held.ContactId == contactId && !_busy.Contains(contactId) && this.TaskForm.IsOpen
             && (task is null || task.TaskId != held.Task.TaskId || task.Version != held.Task.Version))
         {
             _rescheduled = null;
             this.TaskForm.Close();
-            this.Tell(_byContact.GetValueOrDefault(contactId)?.Name ?? string.Empty, "CareStale");
+            this.Tell(held.Name, "CareStale");
         }
-
-        this.TakeTask(contactId, task);
     }
 
     private void OnDealPush(CustomerDeal deal)
@@ -632,6 +646,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (e.PropertyName == nameof(WorkspaceNavigationViewModel.ActiveSection))
         {
             this.ShowTabs();
+        }
+        else if (e.PropertyName == nameof(WorkspaceNavigationViewModel.IsInView) && _navigation.IsInView)
+        {
+            // A computer that slept or a phone in the background may have missed its clock.
+            this.OnClock();
         }
     }
 
@@ -680,6 +699,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _subscriptions.Clear();
         _pushed.Clear();
         this.StopTotalsTimer();
+        this.ForgetNextDue();
         _boundary = DateTimeOffset.MaxValue;
         _clock.Rearm();
         _rescheduled = null;
@@ -696,6 +716,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _failure = null;
         _next = null;
         _totals = null;
+        this.ForgetNextDue();
         this.SelectedRow = null;
         this.Rows.Clear();
         _byContact.Clear();
@@ -711,6 +732,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         _mine = _mineChosen ?? this.MineByDefault;
         _totals = null;
+        this.ForgetNextDue();
         this.OnPropertyChanged(nameof(this.IsMineOnly));
         this.StartOver();
     }
@@ -798,13 +820,25 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             _byContact[row.ContactId] = row;
         }
 
+        // A list control drops its selection when a row moves, and writes that back.
+        CustomerRowViewModel? selected = this.SelectedRow;
         this.Rows.SynchronizeTo(target);
-        if (this.SelectedRow is { } selected && !_byContact.ContainsKey(selected.ContactId))
+        if (selected is not null)
         {
-            this.SelectedRow = null;
+            this.SelectedRow = _byContact.ContainsKey(selected.ContactId) ? selected : null;
+        }
+
+        // Without a push, after a reconnect, only this read says that the task under the form changed.
+        foreach (CustomerListEntry entry in page.Customers)
+        {
+            if (_byContact.TryGetValue(entry.Key.ContactId, out CustomerRowViewModel? row))
+            {
+                this.CloseStaleForm(row.ContactId, row.NextTask);
+            }
         }
 
         this.AfterRowsChanged();
+        this.AskNextDue();
     }
 
     private bool WasPushedSince(Guid contactId, long since)
@@ -1048,6 +1082,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             {
                 this.StopTotalsTimer();
                 _ = this.ReadTotalsAsync();
+                this.AskNextDue();
             }
         });
     }
@@ -1057,6 +1092,76 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _totalsTimer?.Cancel();
         _totalsTimer?.Dispose();
         _totalsTimer = null;
+    }
+
+    // The rows say when the next task of today passes only when they are ordered by time and hold one, or hold everybody.
+    private bool RowsGiveNextDue()
+        => _stageId == Guid.Empty && _filter is CustomerListFilter.All or CustomerListFilter.Today
+            && (_next is null || this.Rows.Any(r => r.NextTask is { } task && task.DueAtUtc > _time.GetUtcNow()));
+
+    // Otherwise the first customer of today is read, at most once in two seconds like the totals.
+    private void AskNextDue()
+    {
+        if (!_open || _dueTimer is not null || this.RowsGiveNextDue())
+        {
+            return;
+        }
+
+        TimeSpan wait = _dueAskedAt + s_totalsGap - _time.GetUtcNow();
+        if (wait <= TimeSpan.Zero)
+        {
+            _ = this.ReadNextDueAsync();
+            return;
+        }
+
+        _dueTimer = new CancellationTokenSource();
+        _ = this.ReadNextDueAfterAsync(wait, _dueTimer.Token);
+    }
+
+    private async Task ReadNextDueAfterAsync(TimeSpan wait, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(wait, _time, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        _dispatcher.Post(() =>
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _dueTimer?.Dispose();
+                _dueTimer = null;
+                _ = this.ReadNextDueAsync();
+            }
+        });
+    }
+
+    private async Task ReadNextDueAsync()
+    {
+        _dueAskedAt = _time.GetUtcNow();
+        int generation = ++_dueGeneration;
+        CustomerListRequest request = this.Request() with { Filter = CustomerListFilter.Today, StageId = Guid.Empty };
+        CustomerListPage page = await SaveCall
+            .RunAsync(() => _client!.LoadCustomersAsync(request, null), new CustomerListPage(OpStatus.Unavailable, [], null))
+            .ConfigureAwait(true);
+        if (generation == _dueGeneration && page.Status == OpStatus.Ok)
+        {
+            _dueElsewhere = page.Customers.Count > 0 ? page.Customers[0].Task?.DueAtUtc : null;
+            this.ArmClock();
+        }
+    }
+
+    private void ForgetNextDue()
+    {
+        _dueGeneration++;
+        _dueElsewhere = null;
+        _dueTimer?.Cancel();
+        _dueTimer?.Dispose();
+        _dueTimer = null;
     }
 
     private DateTimeOffset? ArmedBoundary() => _open && _boundary != DateTimeOffset.MaxValue ? _boundary : null;
@@ -1069,7 +1174,14 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        // A moment that passed and was not acted on yet stays: moving on would lose what it changes.
         DateTimeOffset now = _time.GetUtcNow();
+        if (_boundary <= now)
+        {
+            _clock.Rearm();
+            return;
+        }
+
         DateTimeOffset next = CustomerListText.NextMidnight(_time);
         foreach (CustomerRowViewModel row in this.Rows)
         {
@@ -1077,6 +1189,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             {
                 next = task.DueAtUtc;
             }
+        }
+
+        if (_dueElsewhere is { } elsewhere && elsewhere > now && elsewhere < next)
+        {
+            next = elsewhere;
         }
 
         _boundary = next;
@@ -1091,6 +1208,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        _boundary = DateTimeOffset.MaxValue;
         foreach (CustomerRowViewModel row in this.Rows.ToArray())
         {
             this.Refit(row);
@@ -1132,9 +1250,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             this.Notice = _loc.Format("CustomerNoticeFormat", notice.Name, _loc.Get(notice.Key));
         }
 
-        if (_rescheduled is { } held && _byContact.TryGetValue(held.ContactId, out CustomerRowViewModel? row))
+        if (_rescheduled is { } held)
         {
-            this.RescheduleTitle = _loc.Format("CustomerRescheduleTitleFormat", row.Name);
+            this.RescheduleTitle = _loc.Format("CustomerRescheduleTitleFormat", held.Name);
             this.TaskForm.Refill();
         }
 
@@ -1221,6 +1339,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     // Said on the list while it is on screen, and in the workspace's notice once it is not.
     private void Tell(string name, string key)
     {
+        // Without the right to read, not even the name of a customer is said.
+        if (!this.IsAvailable)
+        {
+            return;
+        }
+
         if (_open)
         {
             _notice = (name, key);

@@ -20,14 +20,12 @@ namespace Nx.UI.Components.Views.Customers;
 public partial class CustomerListView : UserControl
 {
     private ScrollViewer? _scroll;
-    private bool _held;
 
     /// <summary>Creates the view.</summary>
     public CustomerListView()
     {
         this.InitializeComponent();
         CustomerListBox.TemplateApplied += this.OnListTemplateApplied;
-        CustomerListBox.AddHandler(PointerPressedEvent, (_, _) => _held = false, RoutingStrategies.Tunnel);
         CustomerListBox.AddHandler(TappedEvent, this.OnTapped);
         CustomerListBox.AddHandler(KeyDownEvent, this.OnListKeyDown, RoutingStrategies.Tunnel);
         CustomerListBox.AddHandler(HoldingEvent, this.OnHolding, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -53,7 +51,7 @@ public partial class CustomerListView : UserControl
 
     private void OnTapped(object? sender, TappedEventArgs e)
     {
-        if (!_held && ItemOf(e.Source) is { DataContext: CustomerRowViewModel row })
+        if (ItemOf(e.Source) is { DataContext: CustomerRowViewModel row })
         {
             this.Open(row);
         }
@@ -75,8 +73,6 @@ public partial class CustomerListView : UserControl
     {
         if (e.HoldingState == HoldingState.Started && this.ShowMenu(ItemOf(e.Source)))
         {
-            // The lift of the finger is not a tap that opens the conversation.
-            _held = true;
             e.Handled = true;
         }
     }

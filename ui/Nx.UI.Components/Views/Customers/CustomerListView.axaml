@@ -183,7 +183,7 @@
                      SelectedItem="{Binding Customers.SelectedRow, Mode=TwoWay}"
                      SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="6,6,6,8"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ScrollViewer.BringIntoViewOnFocusChange="False">
+                     AutoScrollToSelectedItem="False">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel CacheLength="1.5" />
