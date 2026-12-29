@@ -18,6 +18,10 @@ namespace Nx.Web.Tests;
 /// </summary>
 public sealed partial class PortalStyleTests
 {
+    private const string LightBlock = "\n:root {";
+    private const string SystemDarkBlock = "\n@media (prefers-color-scheme: dark) {\n    :root:not([data-theme=\"light\"]) {";
+    private const string ChosenDarkBlock = "\n:root[data-theme=\"dark\"] {";
+
     [Fact]
     public void Css_EveryUrlPointsToAFileOfThePortal()
     {
@@ -187,6 +191,7 @@ public sealed partial class PortalStyleTests
             ("surface-1", "danger", 4.5),
             ("hero-text", "hero-bg", 4.5), ("hero-muted", "hero-bg", 4.5),
             ("control-border", "surface-1", 3), ("control-border", "surface-page", 3), ("control-border", "surface-2", 3),
+            ("control-border", "state-hover", 3), ("accent", "state-hover", 3),
             ("accent", "surface-1", 3), ("accent", "surface-page", 3), ("accent", "surface-2", 3),
         ]);
 
@@ -284,11 +289,8 @@ public sealed partial class PortalStyleTests
 
     private static Dictionary<string, string> Theme(bool dark)
     {
-        string css = Comment().Replace(PortalAssets.ReadWwwroot("css/tokens.css"), string.Empty);
-        int split = css.IndexOf("@media (prefers-color-scheme: dark)", StringComparison.Ordinal);
-        Assert.True(split > 0);
         Dictionary<string, string> theme = [];
-        foreach (string block in (string[])(dark ? [css[..split], css[split..]] : [css[..split]]))
+        foreach (string block in (string[])(dark ? [Block(LightBlock), Block(ChosenDarkBlock)] : [Block(LightBlock)]))
         {
             foreach (Match m in HexToken().Matches(block))
             {
@@ -298,6 +300,51 @@ public sealed partial class PortalStyleTests
 
         return theme;
     }
+
+    // The body of the one rule of tokens.css that starts with this text.
+    private static string Block(string opening)
+    {
+        string css = Comment().Replace(PortalAssets.ReadWwwroot("css/tokens.css"), string.Empty).ReplaceLineEndings("\n");
+        int start = css.IndexOf(opening, StringComparison.Ordinal);
+        Assert.True(start >= 0 && css.IndexOf(opening, start + 1, StringComparison.Ordinal) < 0, "tokens.css needs one " + opening);
+        start += opening.Length;
+        return css[start..css.IndexOf('}', start)];
+    }
+
+    private static Dictionary<string, string> Declarations(string block)
+        => block.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(static d => d.Split(':', 2, StringSplitOptions.TrimEntries))
+            .ToDictionary(static d => d[0], static d => d[1], StringComparer.Ordinal);
+
+    // Without the attribute the media rule decides, with it the attribute: the two dark blocks say the same.
+    [Fact]
+    public void Tokens_TheTwoDarkBlocksAreEqual()
+    {
+        Dictionary<string, string> system = Declarations(Block(SystemDarkBlock));
+        Dictionary<string, string> chosen = Declarations(Block(ChosenDarkBlock));
+
+        Assert.True(chosen.Remove("color-scheme", out string? scheme) && scheme == "dark");
+        Assert.NotEmpty(system);
+        Assert.Equal(system.OrderBy(static d => d.Key, StringComparer.Ordinal), chosen.OrderBy(static d => d.Key, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(LightBlock, "light dark")]
+    [InlineData("\n:root[data-theme=\"light\"] {", "light")]
+    [InlineData(ChosenDarkBlock, "dark")]
+    public void Tokens_FormControlsAndScrollBarsFollowTheChoice(string block, string scheme)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+
+        Assert.Equal(scheme, Declarations(Block(block))["color-scheme"]);
+    }
+
+    // The white logo sits on the brand tile in both themes.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Tokens_TheLogoShowsOnItsTile(bool dark)
+        => Assert.True(Contrast("#ffffff", Theme(dark)["brand-tile"]) >= 3);
 
     private static double Contrast(string first, string second)
     {

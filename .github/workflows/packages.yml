@@ -24,8 +24,8 @@ on:
         default: true
         type: boolean
       prerelease:
-        description: "Prerelease (always one when the version has a -)"
-        default: false
+        description: "Test build (prerelease). Untick ONLY for the official release: it becomes Latest and apps update to it"
+        default: true
         type: boolean
       brand:
         description: "Client brand slug under brands/ (empty = every brand; e.g. sto)"
@@ -82,6 +82,8 @@ jobs:
 
       - id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
@@ -402,7 +404,7 @@ jobs:
           $run.WaitForExit()
 
           $msiOut = "$env:RUNNER_TEMP/$appName-$env:VERSION-windows-x64.msi"
-          pwsh scripts/build-windows-msi.ps1 -Brand "$env:BRAND" -Version "$env:VERSION" -PayloadDir "$app" -OutputMsi "$msiOut"
+          pwsh scripts/build-windows-msi.ps1 -Brand "$env:BRAND" -Version "$env:VERSION" -InstallerExe "$installOut/$appName-Install.exe" -OutputMsi "$msiOut"
 
           if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_B64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_PFX_PASSWORD)) {
             $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
@@ -476,7 +478,7 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/files
 
-      - name: Put them on the release and update channel-stable manifests
+      - name: Put them on the release, with the update manifests on an official one
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -73,6 +74,7 @@ public abstract class ManifestUpdateService : IAppUpdateService
         }
 
         string? failure;
+        bool nothingPublished = false;
         try
         {
             (ReleaseChannelManifest? manifest, string? error) = await ReleaseManifestClient
@@ -122,6 +124,12 @@ public abstract class ManifestUpdateService : IAppUpdateService
 
             throw;
         }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // The newest official release has no app of this brand, or does not have it yet.
+            nothingPublished = true;
+            failure = ex.Message;
+        }
         catch (Exception ex)
         {
             failure = ex.Message;
@@ -129,13 +137,19 @@ public abstract class ManifestUpdateService : IAppUpdateService
 
         if (mayReplace)
         {
-            this.Publish(current => current.Status != AppUpdateStatus.Checking
-                ? current
-                : previous with
+            this.Publish(current =>
+            {
+                if (current.Status != AppUpdateStatus.Checking)
                 {
-                    Status = userInitiated ? AppUpdateStatus.Failed : AppUpdateStatus.Idle,
-                    ErrorMessage = userInitiated ? failure : null,
-                });
+                    return current;
+                }
+
+                // An app the server refuses is not up to date, whatever is published.
+                AppUpdateStatus ended = !userInitiated ? AppUpdateStatus.Idle
+                    : nothingPublished && !_protocolMismatch ? AppUpdateStatus.UpToDate
+                    : AppUpdateStatus.Failed;
+                return previous with { Status = ended, ErrorMessage = ended == AppUpdateStatus.Failed ? failure : null };
+            });
         }
     }
 

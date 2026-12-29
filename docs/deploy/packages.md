@@ -6,7 +6,7 @@
 2. `packages.yml` build 6 image và hai app song song, rồi deploy staging tự động.
 3. Kiểm tra staging, sau đó chạy tay `deploy.yml` cho production.
 
-Ghi chú phát hành do release-drafter viết từ các pull request đã merge, theo `.github/release-drafter.yml`, tính từ bản đã publish có phiên bản cao nhất (kể cả prerelease; `channel-stable` không tính). Bản draft được cập nhật mỗi lần `master` đổi; release mà một lần chạy tay tạo mới cũng dùng cấu hình đó.
+Ghi chú phát hành do release-drafter viết từ các pull request đã merge, theo `.github/release-drafter.yml`, tính từ bản đã publish có phiên bản cao nhất (kể cả prerelease). Bản draft được cập nhật mỗi lần `master` đổi; release mà một lần chạy tay tạo mới cũng dùng cấu hình đó.
 
 ## Build tay
 
@@ -17,15 +17,17 @@ Actions → **Packages** → Run workflow. Build tay không deploy.
 | `version` | bắt buộc | `1.2.3` hoặc `v1.2.3` |
 | `server` | bật | Mọi image của server; đủ để chạy **Deploy** |
 | `android`, `windows` | bật | App tương ứng |
-| `prerelease` | tắt | Đánh dấu prerelease. Phiên bản có dấu `-` luôn là prerelease |
+| `prerelease` | bật | Bản thử. Bỏ tick để ra bản chính thức. Phiên bản có dấu `-` luôn là prerelease |
 | `brand` | rỗng | Chỉ dựng app của một brand; rỗng là mọi brand |
 | `image` | `none` | Chọn một image thì **chỉ** dựng image đó, các ô chọn ở trên bị bỏ qua |
 
 Không chọn gì thì lần chạy dừng ngay ở bước **Plan**. Server và mọi app phải cùng một phiên bản. Các image của một phiên bản phải có đủ thì mới deploy được phiên bản đó.
 
-Chạy tay mà không tick `prerelease` (và phiên bản không có `-`) thì phiên bản đó là bản phát hành thường và là bản mới nhất (`latest`).
+- **Bản thử** (mặc định): release mang nhãn *Pre-release*, không thành **Latest**, app đã cài không tự cập nhật lên. Vẫn chạy **Deploy** được với phiên bản đó.
+- **Bản chính thức**: bỏ tick `prerelease` (và phiên bản không có `-`). Release thành **Latest**, và app đã cài được mời cập nhật.
+- **Đưa bản thử thành bản chính thức**: chạy lại **Packages** cùng phiên bản, bỏ tick `prerelease`. App được dựng lại từ commit đang chạy.
 
-Prerelease hay không được quyết định một lần cho cả release, tag image `latest` và `channel-stable`; release đã có sẵn được sửa cờ prerelease cho khớp.
+Prerelease hay không được quyết định một lần cho cả release, tag image `latest` và manifest cập nhật; release đã có sẵn được sửa cờ prerelease cho khớp.
 
 Đưa app lên release:
 
@@ -34,21 +36,24 @@ Prerelease hay không được quyết định một lần cho cả release, tag
 - Có bản draft cùng tag: file được đưa lên rồi draft được publish, giữ nguyên ghi chú. Lần publish này không khởi động thêm lần chạy nào và không deploy.
 - Đã publish: file cùng tên được thay bằng bản dựng từ commit đang chạy.
 - `SHA256SUMS.txt` liệt kê digest của mọi file trên release.
-- Manifest trên `channel-stable` liệt kê mọi file app mà release của phiên bản đó đang có, nên dựng Android và Windows ở hai lần chạy vẫn đủ cả hai.
-- `channel-stable` chỉ được đổi sau khi job tải được các file mà không cần đăng nhập.
-- Không chạy lại **Packages** cho phiên bản stable hiện hành mà tick `prerelease`: file trên release bị thay, còn `channel-stable` không được cập nhật.
-- Nếu một lần chạy cho phiên bản đã publish dừng giữa chừng, hãy chạy lại: cho đến lúc đó kênh cập nhật vẫn ghi digest cũ.
+- Manifest `<slug>-latest.json` trên release chính thức liệt kê mọi file app mà release của phiên bản đó đang có, nên dựng Android và Windows ở hai lần chạy vẫn đủ cả hai.
+- Manifest chỉ được đưa lên sau khi job tải được các file mà không cần đăng nhập. App hỏi `releases/latest/download/<slug>-latest.json`, tức là manifest của bản **Latest**.
+- Bản chính thức nên dựng đủ các thương hiệu đang dùng: thương hiệu nào không có trong bản Latest thì app của nó không thấy bản mới.
+- Phiên bản đã là bản chính thức thì không chạy bản thử được nữa: lần chạy dừng ngay ở bước **Plan**. Dùng phiên bản mới, hoặc bỏ tick `prerelease` để dựng lại.
+- Nếu một lần chạy cho phiên bản đã publish dừng giữa chừng, hãy chạy lại: cho đến lúc đó manifest vẫn ghi digest cũ.
 - Hai lần chạy cùng một phiên bản không chạy song song. Trang của lần chạy có bản tóm tắt: phiên bản, commit, file và image.
 
 ## App Windows & Bộ cài đặt theo brand
 
 Mỗi lần **Packages** chạy có app Windows, CI dựng song song cho tất cả brand (`nx` và mọi folder trong `brands/`):
 
-- `<Brand>-<version>-windows-x64.msi` (bộ cài đặt chính chuẩn Windows Installer / WiX v5, cài Offline 100% qua `msiexec.exe` chính chủ của Microsoft; bao gồm giao diện đọc và chấp nhận Điều khoản sử dụng & Chính sách bảo vệ dữ liệu cá nhân song ngữ Việt/Anh, tùy chọn thư mục cài đặt mặc định `C:\Program Files\<Brand>`, và hỗ trợ cài âm thầm `/qn` cho doanh nghiệp / Group Policy / Intune).
-- `<Brand>-Install.exe` (Native AOT gọn nhẹ dùng cho cài nhanh từ kênh `channel-stable` hoặc GitHub Releases: khi mở trực tiếp sẽ cho chọn phiên bản phát hành và phạm vi cài đặt `%LocalAppData%\Programs\<Brand>` hoặc `C:\Program Files\<Brand>`, hỗ trợ `--silent` / `--version <ver>` để cài tự động, `--apply-staged` để cập nhật trong app với rollback an toàn, và `--uninstall` để gỡ cài đặt mà vẫn giữ nguyên dữ liệu mã hóa).
-- `<Brand>-<version>-windows-x64.zip` (gói portable kèm sẵn `<Brand>-Install.exe` để tự cập nhật trong app với cơ chế rollback tự động).
-- Khi gỡ cài đặt (`--uninstall`), dữ liệu chat đã mã hóa của người dùng tại `%LocalAppData%\<Company>\<Product>` luôn được giữ nguyên.
-- Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và cập nhật lên release cố định `channel-stable` để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
+- `<Brand>-<version>-windows-x64.msi`: MSI nhỏ, chỉ đặt `<Brand>-Install.exe` vào `%ProgramFiles%\<Brand> Setup` sau khi người dùng chấp nhận điều khoản tiếng Anh, rồi mở bộ cài đặt khi bấm Finish. MSI không có mục riêng trong Installed apps.
+- `<Brand>-Install.exe`: cửa sổ cài đặt tiếng Việt và tiếng Anh, chọn phiên bản và lối tắt. App luôn nằm ở `%ProgramFiles%\<Brand>`, không chọn được thư mục khác. Cửa sổ chạy bằng quyền người dùng; chỉ tiến trình chép tệp xin quyền quản trị. Cài hay cập nhật không xong thì bản cũ được khôi phục; nếu khôi phục không đủ tệp, bộ cài báo thư mục giữ bản sao (`%ProgramFiles%\<Brand>.backup`) và lần cài sau khôi phục tiếp. Mỗi lúc chỉ một lượt cài hoặc gỡ chạy trên máy. Chưa có máy nào kiểm tra hộp xin quyền quản trị và SmartScreen.
+- `<Brand>-<version>-windows-x64.zip`: gói mà bộ cài đặt và bản cập nhật trong app tải về, kèm `<Brand>-Install.exe`.
+- Cài âm thầm từ dấu nhắc đã nâng quyền: `<Brand>-Install.exe --install --silent [--version <phiên bản>]` và `<Brand>-Install.exe --uninstall --silent`. `msiexec /qn` một mình chỉ đặt bộ cài đặt, không cài app; nếu máy còn MSI đầy đủ cũ thì MSI mới gỡ app đó, nên phải chạy tiếp lệnh cài âm thầm.
+- Cài đè lên bản cài theo người dùng ở `%LocalAppData%\Programs\<Brand>` thì bản cũ được gỡ.
+- Gỡ cài đặt giữ lại dữ liệu ở `%LocalAppData%\<Company>\<Product>`, trừ khi người dùng đánh dấu ô xóa dữ liệu.
+- Khi release không phải prerelease, CI tự tạo manifest `<slug>-latest.json` và đưa lên chính release đó để client kiểm tra cập nhật không bị giới hạn rate limit của GitHub API.
 - Để ký manifest bằng ECDSA P-256: chạy `python scripts/build-release-manifest.py --keygen`, lưu private key PEM vào secret `RELEASE_MANIFEST_SIGNING_KEY_PEM` và public key SPKI base64 vào `releasePublicKeySpkiBase64` trong `brands/<slug>/brand.json`.
 - Để ký số Authenticode cho file Windows `.exe`: thêm cặp secret tùy chọn `WINDOWS_PFX_B64` (file `.pfx` dạng base64) và `WINDOWS_PFX_PASSWORD`.
 

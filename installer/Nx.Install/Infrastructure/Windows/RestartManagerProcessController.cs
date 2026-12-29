@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -43,17 +44,16 @@ public sealed partial class RestartManagerProcessController : IProcessController
     }
 
     /// <inheritdoc />
-    public void StopProcessesInDirectory(string installDir)
+    public void StopProcessesInDirectory(string directory, string installerFileName)
     {
-        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir))
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
         {
             return;
         }
 
-        string? selfPath = Environment.ProcessPath is { Length: > 0 } p ? Path.GetFullPath(p) : null;
         List<string> binaries = [];
 
-        foreach (string file in Directory.EnumerateFiles(installDir, "*.*", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(directory, "*.*", SearchOption.AllDirectories))
         {
             if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                 && !file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
@@ -61,13 +61,11 @@ public sealed partial class RestartManagerProcessController : IProcessController
                 continue;
             }
 
-            string full = Path.GetFullPath(file);
-            if (selfPath is not null && string.Equals(full, selfPath, StringComparison.OrdinalIgnoreCase))
+            // The installer's own windows and workers run from these folders too.
+            if (!string.Equals(Path.GetFileName(file), installerFileName, StringComparison.OrdinalIgnoreCase))
             {
-                continue;
+                binaries.Add(Path.GetFullPath(file));
             }
-
-            binaries.Add(full);
         }
 
         if (binaries.Count == 0)
@@ -104,47 +102,62 @@ public sealed partial class RestartManagerProcessController : IProcessController
     }
 
     /// <inheritdoc />
-    public async Task LaunchAndVerifyAsync(string executablePath, bool verifyHealthyStartup, CancellationToken cancellationToken)
+    public async Task<bool> LaunchAsync(string executablePath, bool verify, CancellationToken cancellationToken)
     {
-        (Process? launched, bool delegatedToShell) = LaunchProcess(executablePath);
-        using (launched)
+        ArgumentNullException.ThrowIfNull(executablePath);
+        bool throughShell = WindowsElevationService.IsProcessElevated() && OperatingSystem.IsWindows();
+        ProcessStartInfo start = BuildLaunch(executablePath, throughShell, Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+
+        using Process? launched = Process.Start(start);
+        if (!verify || throughShell || launched is null)
         {
-            if (!delegatedToShell && verifyHealthyStartup && launched is not null)
+            return true;
+        }
+
+        await Task.Delay(_healthyStartupWindowMs, cancellationToken).ConfigureAwait(false);
+        return !launched.HasExited || launched.ExitCode == 0;
+    }
+
+    /// <inheritdoc />
+    public bool IsRunning(string executablePath)
+    {
+        foreach (Process process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executablePath)))
+        {
+            using (process)
             {
-                await Task.Delay(_healthyStartupWindowMs, cancellationToken).ConfigureAwait(false);
-                if (launched.HasExited && launched.ExitCode != 0)
+                try
                 {
-                    throw new InvalidOperationException($"Updated application exited immediately with code {launched.ExitCode}.");
+                    if (string.Equals(process.MainModule?.FileName, executablePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+                {
+                    // Ended meanwhile, or not to be looked into.
                 }
             }
         }
+
+        return false;
     }
 
-    private static (Process? Process, bool DelegatedToShell) LaunchProcess(string exePath)
+    // An elevated process hands the path to the shell's own, so that nothing is started or opened as administrator.
+    // A document is opened by its handler; a program is started directly.
+    internal static ProcessStartInfo BuildLaunch(string path, bool elevated, string windowsDirectory)
     {
-        if (OperatingSystem.IsWindows() && WindowsElevationService.IsProcessElevated())
+        ProcessStartInfo start = new()
         {
-            string explorerPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
-            if (File.Exists(explorerPath))
-            {
-                Process? shellProcess = Process.Start(new ProcessStartInfo
-                {
-                    FileName = explorerPath,
-                    Arguments = WindowsElevationService.QuoteArgument(exePath),
-                    UseShellExecute = false,
-                });
-                shellProcess?.Dispose();
-                return (null, true);
-            }
+            FileName = elevated ? Path.Combine(windowsDirectory, "explorer.exe") : path,
+            WorkingDirectory = Path.GetDirectoryName(path) ?? string.Empty,
+            UseShellExecute = !elevated && !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase),
+        };
+        if (elevated)
+        {
+            start.ArgumentList.Add(path);
         }
 
-        Process? started = Process.Start(new ProcessStartInfo
-        {
-            FileName = exePath,
-            WorkingDirectory = Path.GetDirectoryName(exePath) ?? string.Empty,
-            UseShellExecute = true,
-        });
-        return (started, false);
+        return start;
     }
 
     [LibraryImport("rstrtmgr.dll", StringMarshalling = StringMarshalling.Utf16)]

@@ -1,5 +1,6 @@
-/* Design tokens. Light theme in :root, dark theme through prefers-color-scheme (no JS toggle). The interface is ink on
-   neutral grey; saturated colour only says a state. Surfaces are told apart by lightness, not by borders or shadows. */
+/* Design tokens. Light in :root. Dark when <html data-theme="dark">, or through prefers-color-scheme when the attribute
+   is absent (js/theme.js sets it). CSS cannot name a block twice, so the dark values stand in two blocks that
+   PortalStyleTests keeps equal. The interface is ink on neutral grey; saturated colour only says a state. Surfaces are told apart by lightness, not by borders or shadows. */
 :root {
     color-scheme: light dark;
 
@@ -69,8 +70,13 @@
     --font-sans: "Be Vietnam Pro", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
+/* A chosen theme also turns form controls and scroll bars. */
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
 @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
         --surface-page: #0b0d0e;
         --surface-1: #15181a;
         --surface-2: #23282b;
@@ -99,6 +105,38 @@
         --scrim: rgb(0 0 0 / 0.62);
         --shadow-float: 0 20px 56px rgb(0 0 0 / 0.6);
     }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --surface-page: #0b0d0e;
+    --surface-1: #15181a;
+    --surface-2: #23282b;
+    --state-hover: #1c2023;
+    --border-subtle: #262b2e;
+    --control-border: #69747a;
+
+    --text-primary: #eceff0;
+    --text-secondary: #a7b1b6;
+
+    --accent: #eceff0;
+    --accent-hover: #ffffff;
+    --accent-contrast: #101415;
+    --link: #82b6f2;
+
+    --success: #4ade80;
+    --success-soft: #14271b;
+    --warning: #fbbf24;
+    --warning-soft: #2b2210;
+    --danger: #f87171;
+    --danger-soft: #351b1b;
+    --info: #82b6f2;
+    --info-soft: #14202e;
+
+    --brand-tile: #1c2023;
+    --scrim: rgb(0 0 0 / 0.62);
+    --shadow-float: 0 20px 56px rgb(0 0 0 / 0.6);
 }
 
 @media (pointer: coarse) {
