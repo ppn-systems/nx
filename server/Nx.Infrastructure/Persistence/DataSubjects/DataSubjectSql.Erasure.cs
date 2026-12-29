@@ -248,6 +248,17 @@ internal static partial class DataSubjectSql
           AND contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2));
         """;
 
+    // $3 now. The note goes and the open follow-up is cancelled; the rows stay without the customer's data.
+    internal const string ScrubContactFollowUps = """
+        UPDATE omni_follow_up
+        SET note = '',
+            cancelled_at = CASE WHEN done_at IS NULL THEN COALESCE(cancelled_at, $3) ELSE cancelled_at END,
+            version = version + 1
+        WHERE organization_id = $1
+          AND contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+          AND (note <> '' OR (done_at IS NULL AND cancelled_at IS NULL));
+        """;
+
     // $2 contact, $3 batch. Notes (direction 3) and outbound messages are never selected.
     internal const string BlankInboundMessages = $"""
         WITH victims AS (

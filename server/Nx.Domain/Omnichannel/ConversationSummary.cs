@@ -37,6 +37,9 @@ public sealed record ConversationSummary
     /// <summary>Gets the platform of the channel account that owns the conversation; <c>default</c> (0, no platform) only for a hand-built summary.</summary>
     public ChannelKind ChannelKind { get; init; }
 
+    /// <summary>Gets the due time of the contact's open follow-up; <see langword="null"/> when there is none.</summary>
+    public DateTimeOffset? FollowUpDueAt { get; init; }
+
     /// <summary>Gets the ids of the active and archived tags currently applied to the conversation, ordered by id.</summary>
     public IReadOnlyList<Guid> TagIds { get; init; } = [];
 }

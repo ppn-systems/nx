@@ -266,7 +266,7 @@ public sealed class InboxServiceTests
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
         CapturingInboxLogger logger = new();
-        InboxService service = new(_inbox, _identity, _realtime, _time, logger);
+        InboxService service = new(_inbox, _identity, _realtime, _realtime, _time, logger);
         (_, Guid target) = this.Seed([]);
         (_, Guid source) = this.Seed([]);
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, source, "Nguyễn Thị Hương", "0912345678").ConfigureAwait(true));
@@ -464,7 +464,7 @@ public sealed class InboxServiceTests
             CreatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _identity, _realtime, _time, NullLogger<InboxService>.Instance);
+        _service = new InboxService(_inbox, _identity, _realtime, _realtime, _time, NullLogger<InboxService>.Instance);
         return _service;
     }
 

@@ -48,6 +48,8 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["InboundEventSql.AwaitsMedia"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["RetentionSql.NotHeldByAny"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["RetentionSql.AsListed"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["FollowUpSql.Columns"] = "Column list, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["FollowUpSql.IsOpen"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
     };
 
     [Fact]

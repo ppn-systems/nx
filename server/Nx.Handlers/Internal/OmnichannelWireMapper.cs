@@ -8,12 +8,14 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
@@ -142,6 +144,37 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
+    public static FollowUpWire ToWire(FollowUpRecord? followUp)
+        => followUp is null
+            ? new FollowUpWire()
+            : new FollowUpWire
+            {
+                FollowUpId = followUp.Id,
+                ContactId = followUp.ContactId,
+                ConversationId = followUp.ConversationId,
+                Kind = followUp.Kind,
+                Note = followUp.Note,
+                DueAtUnixMs = followUp.DueAt.ToUnixTimeMilliseconds(),
+                MemberId = followUp.MemberId,
+                CreatedByMemberId = followUp.CreatedByMemberId,
+                CreatedAtUnixMs = followUp.CreatedAt.ToUnixTimeMilliseconds(),
+                Version = followUp.Version,
+                DoneAtUnixMs = followUp.DoneAt?.ToUnixTimeMilliseconds() ?? 0,
+                DoneByMemberId = followUp.DoneByMemberId ?? Guid.Empty,
+            };
+
+    public static FollowUpWire[] ToWire(IReadOnlyList<FollowUpRecord> followUps)
+    {
+        ArgumentNullException.ThrowIfNull(followUps);
+        FollowUpWire[] result = new FollowUpWire[followUps.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = ToWire(followUps[i]);
+        }
+
+        return result;
+    }
+
     public static ConversationWire ToWire(ConversationSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
@@ -184,6 +217,7 @@ internal static class OmnichannelWireMapper
             ManualUnread = summary.Marker.ManualUnread,
             // 0 means "no window" on the wire, so the "never written" deadline (the epoch) travels as 1.
             ReplyDeadlineAtUnixMs = replyDeadline is DateTimeOffset deadline ? Math.Max(1, deadline.ToUnixTimeMilliseconds()) : 0,
+            FollowUpDueAtUnixMs = summary.FollowUpDueAt?.ToUnixTimeMilliseconds() ?? 0,
         };
     }
 

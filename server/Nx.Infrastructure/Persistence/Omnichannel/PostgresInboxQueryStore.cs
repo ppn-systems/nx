@@ -13,6 +13,7 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Persistence.Identity;
 
@@ -323,6 +324,10 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 _ = await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
+            (bool followUpsChanged, FollowUpRecord? followUp) = await FollowUpSessionQueries
+                .MergeAsync(session, organizationId, survivorId, sourceRoots, now, ct)
+                .ConfigureAwait(false);
+
             // Ids and counts only: never names, phones or provider ids.
             string detail = string.Concat(
                 "{\"survivorId\":\"",
@@ -344,7 +349,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
 
             ContactProfile? profile = await ReadProfileAsync(session, organizationId, survivorId, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new MergeContactsOutcome(OpStatus.Ok, profile, movedConversations, sourceRoots);
+            return new MergeContactsOutcome(OpStatus.Ok, profile, movedConversations, sourceRoots, followUpsChanged, followUp);
         }
     }
 

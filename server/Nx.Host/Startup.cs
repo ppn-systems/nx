@@ -55,7 +55,8 @@ internal static class Startup
         Action<OmnichannelNotifiers>? omniNotifiersCreated = null,
         ICareReportService? careReportService = null,
         Func<IAnnouncementRealtimeNotifier, IAnnouncementService>? announcementFactory = null,
-        ILocalDataKeyShareService? localDataKeyShareService = null)
+        ILocalDataKeyShareService? localDataKeyShareService = null,
+        Func<OmnichannelNotifiers, IMemberPermissionResolver, IFollowUpService>? omniFollowUpFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -82,6 +83,7 @@ internal static class Startup
         OmnichannelNotifiers notifiers = new(
             collaborators.Conversations,
             collaborators.Contacts,
+            collaborators.FollowUps,
             collaborators.Catalogs,
             collaborators.Routing,
             collaborators.ChannelAccounts);
@@ -106,6 +108,9 @@ internal static class Startup
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(notifiers) : null;
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
         IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
+        IFollowUpService? omniFollowUpService = omniFollowUpFactory is not null && identityServices is not null
+            ? omniFollowUpFactory(notifiers, identityServices.PermissionResolver)
+            : null;
         IChannelFriendRequestService? omniFriendRequestService = omniFriendRequestFactory?.Invoke();
         IEgressProxyService? omniProxyService = omniProxyFactory?.Invoke();
         IDataSubjectService? dataSubjectService = dataSubjectFactory is not null ? dataSubjectFactory(realtimePublisher) : null;
@@ -122,6 +127,7 @@ internal static class Startup
             OmnichannelTags = omniTagService,
             OmnichannelQuickReplies = omniQuickReplyService,
             OmnichannelInbox = omniInboxService,
+            OmnichannelFollowUps = omniFollowUpService,
             OmnichannelFriendRequests = omniFriendRequestService,
             OmnichannelProxies = omniProxyService,
             PushDevices = pushDeviceService,

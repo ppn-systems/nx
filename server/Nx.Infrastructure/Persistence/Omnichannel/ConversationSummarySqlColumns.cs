@@ -9,7 +9,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// The projection of a conversation summary that the conversation and inbox statements select, in the column order of
 /// <c>OmnichannelDataReaderMapper.ReadSummaryAsync</c>: <see cref="Head"/>, then the two read-state columns (14 = last
 /// read sequence, 15 = unread count), then <see cref="Tail"/> (16 = preview, 21 = kind, 22 = group member count,
-/// 23 = pinned, 24 = muted until, 25 = manual unread, 26 = channel kind, 27 = change cursor). Every fragment reads a source aliased <c>c</c> that holds <c>omni_conversation</c> rows.
+/// 23 = pinned, 24 = muted until, 25 = manual unread, 26 = channel kind, 27 = change cursor, 28 = due time of the contact's open follow-up). Every fragment reads a source aliased <c>c</c> that holds <c>omni_conversation</c> rows.
 /// </summary>
 internal static class ConversationSummarySqlColumns
 {
@@ -46,7 +46,8 @@ internal static class ConversationSummarySqlColumns
                COALESCE(mk.pinned, false), mk.muted_until, COALESCE(mk.manual_unread, false),
                a.channel_kind,
                (SELECT COALESCE(max(mm.mod_seq), 0) FROM omni_message_change AS mm
-                 WHERE mm.organization_id = c.organization_id AND mm.conversation_id = c.id)
+                 WHERE mm.organization_id = c.organization_id AND mm.conversation_id = c.id),
+               fu.due_at
         """;
 
     internal const string Joins = """
@@ -61,6 +62,9 @@ internal static class ConversationSummarySqlColumns
           ON a.organization_id = c.organization_id AND a.id = c.channel_account_id
         LEFT JOIN omni_conversation_marker AS mk
           ON mk.organization_id = c.organization_id AND mk.conversation_id = c.id
+        LEFT JOIN omni_follow_up AS fu
+          ON fu.organization_id = c.organization_id AND fu.contact_id = c.contact_id
+         AND fu.done_at IS NULL AND fu.cancelled_at IS NULL
         """;
 
     // $2 = the member whose read state is selected.

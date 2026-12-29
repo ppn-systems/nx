@@ -163,6 +163,16 @@ internal static class PostgresHost
                     stores.InboxQuery,
                     stores.Members,
                     notifiers.Contacts,
+                    notifiers.FollowUps,
+                    TimeProvider.System,
+                    loggerFactory),
+                omniFollowUpFactory: (notifiers, permissions) => OmnichannelComposition.CreateFollowUpService(
+                    stores.Omnichannel,
+                    stores.FollowUps,
+                    stores.InboxQuery,
+                    stores.Members,
+                    permissions,
+                    notifiers.FollowUps,
                     TimeProvider.System,
                     loggerFactory),
                 omniFriendRequestFactory: () => OmnichannelComposition.CreateFriendRequestService(

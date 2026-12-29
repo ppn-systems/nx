@@ -195,7 +195,7 @@ public sealed class InboxServiceVisibilityBatchTests
             CreatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _identity, _realtime, _time, NullLogger<InboxService>.Instance);
+        _service = new InboxService(_inbox, _identity, _realtime, _realtime, _time, NullLogger<InboxService>.Instance);
         return _service;
     }
 

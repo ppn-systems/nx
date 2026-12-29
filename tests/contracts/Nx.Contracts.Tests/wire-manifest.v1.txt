@@ -227,6 +227,13 @@
 0x4094 Nx.Contracts.Omnichannel.Proxies.C2S.DeleteEgressProxy | 0:ProxyId:Guid
 0x4096 Nx.Contracts.Omnichannel.Proxies.C2S.SetChannelAccountProxy | 0:ChannelAccountId:Guid | 1:ProxyId:Guid
 0x4098 Nx.Contracts.Omnichannel.Proxies.C2S.CheckEgressProxy | 0:ProxyId:Guid
+0x40B0 Nx.Contracts.Omnichannel.FollowUps.C2S.GetFollowUps | 0:ContactId:Guid
+0x40B1 Nx.Contracts.Omnichannel.FollowUps.S2C.GetFollowUpsReply | 0:Status:OpStatus | 1:Open:FollowUpWire | 2:Finished:FollowUpWire[]
+0x40B2 Nx.Contracts.Omnichannel.FollowUps.C2S.SetFollowUp | 0:ConversationId:Guid | 1:Kind:FollowUpKind | 2:Note:String | 3:DueAtUnixMs:Int64 | 4:MemberId:Guid
+0x40B3 Nx.Contracts.Omnichannel.FollowUps.S2C.SetFollowUpReply | 0:Status:OpStatus | 1:FollowUp:FollowUpWire
+0x40B4 Nx.Contracts.Omnichannel.FollowUps.C2S.FinishFollowUp | 0:FollowUpId:Guid | 1:Version:Int32 | 2:NextKind:FollowUpKind | 3:NextNote:String | 4:NextDueAtUnixMs:Int64 | 5:NextMemberId:Guid
+0x40B5 Nx.Contracts.Omnichannel.FollowUps.S2C.FinishFollowUpReply | 0:Status:OpStatus | 1:Open:FollowUpWire
+0x40B6 Nx.Contracts.Omnichannel.FollowUps.C2S.CancelFollowUp | 0:FollowUpId:Guid | 1:Version:Int32
 0x40C0 Nx.Contracts.Omnichannel.Reports.C2S.GetCareReport | 0:FromUnixMs:Int64 | 1:ToUnixMs:Int64 | 2:UtcOffsetMinutes:Int32 | 3:ChannelAccountId:Guid
 0x40C1 Nx.Contracts.Omnichannel.Reports.S2C.GetCareReportReply | 0:Status:OpStatus | 1:OpenNow:Int32 | 2:UnassignedNow:Int32 | 3:WaitingNow:Int32 | 4:LongestWaitSinceAtUnixMs:Int64 | 5:Totals:CareFiguresWire | 6:Days:CareDayWire[] | 7:Members:CareMemberWire[] | 8:MembersTruncated:Boolean
 0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:DisplayName:String | 5:ProxyUnavailable:Boolean
@@ -241,6 +248,8 @@
 0x4809 Nx.Contracts.Omnichannel.Conversations.S2C.ConversationMarkerChangedEvent | 0:ConversationId:Guid | 1:Pinned:Boolean | 2:MutedUntilUnixMs:Int64 | 3:ManualUnread:Boolean
 0x480A Nx.Contracts.Omnichannel.Conversations.S2C.ConversationHistoryFetchFinishedEvent | 0:CommandId:Guid | 1:Outcome:ConversationHistoryFetchOutcome
 0x480B Nx.Contracts.Omnichannel.Conversations.S2C.ConversationRemovedEvent | 0:ConversationId:Guid
+0x4818 Nx.Contracts.Omnichannel.FollowUps.S2C.FollowUpChangedEvent | 0:ContactId:Guid | 1:Open:FollowUpWire
+0x4819 Nx.Contracts.Omnichannel.FollowUps.S2C.FollowUpDueEvent | 0:FollowUp:FollowUpWire
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
 0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid

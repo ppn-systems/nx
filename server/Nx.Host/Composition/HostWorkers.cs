@@ -27,7 +27,7 @@ using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Starts and owns the nine background workers of the PostgreSQL-backed host.</summary>
+/// <summary>Starts and owns the ten background workers of the PostgreSQL-backed host.</summary>
 internal sealed class HostWorkers : IDisposable
 {
     private readonly OmnichannelInboundWorker _inboundWorker;
@@ -40,6 +40,7 @@ internal sealed class HostWorkers : IDisposable
     private readonly Task _openSessionTask;
     private readonly Task _announcementTask;
     private readonly Task _reminderTask;
+    private readonly Task _followUpTask;
 
     private HostWorkers(
         OmnichannelInboundWorker inboundWorker,
@@ -51,7 +52,8 @@ internal sealed class HostWorkers : IDisposable
         Task dataSubjectTask,
         Task openSessionTask,
         Task announcementTask,
-        Task reminderTask)
+        Task reminderTask,
+        Task followUpTask)
     {
         _inboundWorker = inboundWorker;
         _inboundTask = inboundTask;
@@ -63,9 +65,10 @@ internal sealed class HostWorkers : IDisposable
         _openSessionTask = openSessionTask;
         _announcementTask = announcementTask;
         _reminderTask = reminderTask;
+        _followUpTask = followUpTask;
     }
 
-    /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement, reminder.</summary>
+    /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
     /// <param name="options">The host options.</param>
     /// <param name="loggerFactory">The logger factory.</param>
     /// <param name="dataSource">The PostgreSQL data source.</param>
@@ -199,12 +202,19 @@ internal sealed class HostWorkers : IDisposable
             TimeProvider.System,
             loggerFactory.CreateLogger<ReminderWorker>()).RunAsync(ct);
 
-        return new HostWorkers(inboundWorker, inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask, announcementTask, reminderTask);
+        Task followUpTask = new FollowUpWorker(
+            stores.FollowUps,
+            notifiers.FollowUps,
+            stores.StorageObjects.ListOrganizationIdsAsync,
+            TimeProvider.System,
+            loggerFactory.CreateLogger<FollowUpWorker>()).RunAsync(ct);
+
+        return new HostWorkers(inboundWorker, inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask, announcementTask, reminderTask, followUpTask);
     }
 
-    /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement, reminder.</summary>
+    /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
     internal Task WhenAllAsync()
-        => Task.WhenAll(_inboundTask, _relayTask, _routingTask, _storageSweepTask, _retentionTask, _dataSubjectTask, _openSessionTask, _announcementTask, _reminderTask);
+        => Task.WhenAll(_inboundTask, _relayTask, _routingTask, _storageSweepTask, _retentionTask, _dataSubjectTask, _openSessionTask, _announcementTask, _reminderTask, _followUpTask);
 
     /// <inheritdoc />
     public void Dispose() => _inboundWorker.Dispose();
