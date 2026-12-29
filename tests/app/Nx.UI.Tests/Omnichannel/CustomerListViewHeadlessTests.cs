@@ -21,6 +21,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Shell.Platform;
+using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.Core.Abstractions;
@@ -221,6 +222,25 @@ public sealed class CustomerListViewHeadlessTests
 
         Assert.Contains(this._care.Requests, r => r.After is not null);
         Assert.InRange(Items(view).Length, 1, 40);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    // The app gives a view its workspace after it is built, and another one when the account is switched.
+    [Fact]
+    public Task TheEndOfTheList_FollowsTheWorkspaceTheViewIsGiven() => this.RunAsync(320, async (vm, window, view) =>
+    {
+        CustomerListView list = new();
+        Window other = new() { Width = 320, Height = 600, Content = list };
+        _ = other.Themed();
+        other.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        list.DataContext = vm;
+        Dispatcher.UIThread.RunJobs();
+
+        ScrollViewer scroll = Find<ListBox>(list, "CustomerListBox").GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.Same(vm.Customers.LoadMoreCommand, ScrollEndBehavior.GetCommand(scroll));
+        other.Close();
         await Task.CompletedTask.ConfigureAwait(true);
     });
 

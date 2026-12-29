@@ -30,6 +30,7 @@ public sealed class CustomerListViewModelTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid s_minh = Guid.Parse("01930000-0000-7000-8000-00000000e302");
     private static readonly Guid s_colleague = Guid.Parse("01930000-0000-7000-8000-00000000f109");
+    private static readonly Guid s_picture = Guid.Parse("01930000-0000-7000-8000-00000000f900");
     private static readonly Guid s_gone = Guid.Parse("01930000-0000-7000-8000-00000000e299");
 
     private readonly FakeTimeProvider _time = new(s_now);
@@ -665,6 +666,63 @@ public sealed class CustomerListViewModelTests
         Assert.False(vm.Customers.HasNotice);
     });
 
+    [Fact]
+    public Task WithheldAccess_TakesTheRowsAway_AndTheyAreReadWhenItIsBack() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)this._session;
+
+        access.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+
+        Assert.Empty(vm.Customers.Rows);
+        int reads = this._care.Requests.Count;
+
+        access.CustomerAccessChanged += Raise.Event<Action<bool>>(false);
+
+        Assert.True(this._care.Requests.Count > reads);
+        Assert.Equal(["Lan", "Minh"], Names(vm));
+        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task TheCustomersPicture_IsTheOneOfTheConversation() => this.RunAsync(async vm =>
+    {
+        byte[] picture = [1, 2, 3];
+        _ = this._session.DownloadObjectBytesAsync(s_picture, Arg.Any<CancellationToken>()).Returns(System.Threading.Tasks.Task.FromResult<byte[]?>(picture));
+        Show(vm);
+
+        await UntilAsync(() => vm.Customers.Rows[0].AvatarBytes is not null).ConfigureAwait(true);
+
+        Assert.Equal(picture, vm.Customers.Rows[0].AvatarBytes);
+        Assert.Null(vm.Customers.Rows[1].AvatarBytes);
+    });
+
+    [Fact]
+    public Task AnArchivedStep_LeavesTheFilter() => this.RunAsync(async vm =>
+    {
+        Show(vm);
+        vm.Customers.ChooseStepCommand.Execute(vm.Customers.Steps[2]);
+
+        this._care.PushStages(this._care.Stages[0], this._care.Stages[1] with { IsArchived = true });
+
+        Assert.Equal(Guid.Empty, this._care.Requests[^1].Request.StageId);
+        Assert.False(vm.Customers.HasExtraFilter);
+        Assert.Equal(2, vm.Customers.Steps.Count);
+        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public async System.Threading.Tasks.Task ClosingTheWorkspace_EndsTheListening()
+    {
+        await this.RunAsync(async vm =>
+        {
+            Show(vm);
+            await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
+        }).ConfigureAwait(true);
+
+        Assert.Equal((0, 0), (this._care.DealListeners, this._care.TaskListeners));
+    }
+
     // Lets a timer that fired run what it posts.
     private static System.Threading.Tasks.Task SettleAsync() => System.Threading.Tasks.Task.Delay(100);
 
@@ -716,7 +774,7 @@ public sealed class CustomerListViewModelTests
         this._care.Customers.Add(Entry("Lan", ChannelVmFixture.Contact));
         this._care.Customers.Add(Entry("Minh", s_minh));
         this._session = ChannelVmFixture.CreateSession(
-            OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true);
+            OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true, withAccess: true);
         IReadOnlyList<ConversationRoomItem> rooms =
         [
             .. new[] { (ChannelVmFixture.Contact, "Lan"), (s_minh, "Minh") }.Select(c => new ConversationRoomItem
@@ -727,6 +785,7 @@ public sealed class CustomerListViewModelTests
                 ExternalChannel = ChannelKind.ZaloPersonal,
                 Title = c.Item2,
                 ChannelContactId = c.Item1,
+                AvatarObjectId = c.Item1 == s_minh ? Guid.Empty : s_picture,
                 LastSeq = 1,
                 LastActivityAtUtc = s_now,
             }),
