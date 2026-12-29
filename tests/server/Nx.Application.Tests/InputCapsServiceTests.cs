@@ -8,30 +8,22 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Nalix.Abstractions.Security;
 using NSubstitute;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
-using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
-using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.Accounts;
-using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
-using Nx.Domain.Omnichannel.Routing;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -237,49 +229,6 @@ public sealed class InputCapsServiceTests
         Assert.Null(result.Label);
     }
 
-    // ---- Omnichannel counts ------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task SetSettingsAsync_WorkingDays28_IsAccepted_And_29_ReturnsInvalid()
-    {
-        InMemoryOmnichannelStore store = new();
-        InMemoryRoutingStore routing = new(store, _time);
-        InMemoryIdentityStore identity = new();
-        RecordingOmnichannelRealtimeNotifier notifier = new();
-        OrganizationId organization = OrganizationId.NewVersion7();
-        MemberId admin = MemberId.NewVersion7();
-        Guid account = Guid.CreateVersion7();
-        await SeedProvisionedAsync(identity, organization, admin, _time).ConfigureAwait(true);
-        store.SeedAccount(new ChannelAccountRecord
-        {
-            OrganizationId = organization,
-            Id = account,
-            Kind = ChannelKind.ZaloPersonal,
-            DisplayName = "Shop",
-            State = ChannelAccountState.Active,
-            CreatedByMemberId = admin,
-            CreatedAt = s_now,
-            UpdatedAt = s_now,
-        });
-
-        RoutingService service = RoutingServiceComposer.Create(store, routing, identity, notifier, Substitute.For<IAgentPresence>(), _time);
-        RequestContext ctx = OmniCtx(organization, admin, Permissions.OmnichannelChannelAccountManage, Permissions.OmnichannelConversationRead);
-
-        SetRoutingSettingsCommand Command(int days) => new(
-            new RoutingSettings
-            {
-                ChannelAccountId = account,
-                Mode = RoutingMode.RoundRobin,
-                OnlinePolicy = OnlinePolicy.IgnoreOnline,
-                WorkingDays = [.. Enumerable.Range(0, days).Select(static i => new WorkingDay((byte)(i % 7), 480, 1020))],
-            },
-            [],
-            false);
-
-        Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(ctx, Command(28)).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(ctx, Command(29)).ConfigureAwait(true));
-    }
-
     // ---- Helpers -----------------------------------------------------------------------------------------------
 
     private async Task<RoomId> CreateRoomAsync(OrganizationId organization, MemberId owner)
@@ -370,53 +319,4 @@ public sealed class InputCapsServiceTests
             1,
             CancellationToken.None);
     }
-
-    private static RequestContext OmniCtx(OrganizationId organization, MemberId member, params string[] permissions)
-        => new()
-        {
-            OrganizationId = organization,
-            MemberId = member,
-            ConnectionKey = 1,
-            Permissions = EffectivePermissionSet.FromDefinitions(
-            [
-                new OrganizationRoleDefinition
-                {
-                    OrganizationId = organization,
-                    Id = RoleId.NewVersion7(),
-                    Slug = "test",
-                    DisplayName = "Test",
-                    Priority = 10,
-                    AuthorityTier = PermissionLevel.USER,
-                    IsSystem = false,
-                    Permissions = [.. permissions],
-                    Inherits = [],
-                    CreatedAt = DateTimeOffset.UnixEpoch,
-                },
-            ]),
-        };
-
-    private static Task SeedProvisionedAsync(InMemoryIdentityStore identity, OrganizationId organization, MemberId member, TimeProvider time)
-        => identity.CreateProvisionedMemberAsync(
-            organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = $"{member.Value:N}@example.test",
-                PasswordHash = "unused",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                CreatedAt = time.GetUtcNow(),
-            },
-            [],
-            new AuditLogEntry
-            {
-                OrganizationId = organization,
-                Id = Guid.CreateVersion7(),
-                ActorMemberId = member,
-                TargetMemberId = member,
-                Action = AuditAction.MemberProvisioned,
-                CreatedAt = time.GetUtcNow(),
-            });
 }

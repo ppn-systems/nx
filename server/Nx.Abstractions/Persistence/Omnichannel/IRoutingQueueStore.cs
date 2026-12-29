@@ -11,7 +11,7 @@ using Nx.Domain.Omnichannel.Routing;
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
 /// <summary>
-/// Persistence port for routing work discovery: the unassigned queue, auto-routed accounts and escalation candidates.
+/// Persistence port for routing work discovery: the unassigned queue and auto-routed accounts.
 /// Every method is scoped by <see cref="OrganizationId"/>.
 /// </summary>
 public interface IRoutingQueueStore
@@ -25,11 +25,4 @@ public interface IRoutingQueueStore
 
     /// <summary>Lists channel accounts of the organization with routing mode round-robin or load-balanced.</summary>
     Task<IReadOnlyList<Guid>> ListAutoRoutedAccountsAsync(OrganizationId organizationId, CancellationToken ct = default);
-
-    /// <summary>Lists open assigned conversations whose assignees did not read them within the configured escalation delay.</summary>
-    Task<IReadOnlyList<EscalationCandidate>> ListEscalationCandidatesAsync(
-        OrganizationId organizationId,
-        DateTimeOffset now,
-        int limit,
-        CancellationToken ct = default);
 }

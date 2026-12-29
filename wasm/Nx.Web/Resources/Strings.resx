@@ -537,7 +537,7 @@
   <data name="Availability_NoLists" xml:space="preserve"><value>Con số này chưa xét mỗi người đang được xếp vào kênh nào.</value></data>
   <data name="Availability_NoNames" xml:space="preserve"><value>Chưa xem được tên thành viên.</value></data>
   <data name="Availability_SomeNamesMissing" xml:space="preserve"><value>Tổ chức có nhiều thành viên nên chưa đọc được hết tên.</value></data>
-  <data name="Availability_Caveat" xml:space="preserve"><value>Chưa tính giờ làm việc của kênh. Khách cũ quay lại vẫn có thể được giao cho nhân viên cũ.</value></data>
+  <data name="Availability_Caveat" xml:space="preserve"><value>Khách cũ quay lại vẫn có thể được giao cho nhân viên cũ.</value></data>
   <data name="Availability_ConfirmList" xml:space="preserve"><value>Sau thay đổi này kênh {0} không còn ai nhận khách mới. Vẫn đổi?</value></data>
   <data name="Availability_ConfirmUnknown" xml:space="preserve"><value>Chưa đọc được hết danh sách các kênh, nên không biết còn ai nhận khách mới hay không. Vẫn đổi?</value></data>
   <data name="Availability_NoNameRight" xml:space="preserve"><value>Bạn không có quyền xem tên thành viên, nên tài khoản đã khóa cũng có thể đang được tính.</value></data>

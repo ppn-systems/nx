@@ -195,7 +195,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 notifiers.Conversations,
                 notifiers.Routing,
                 presence,
-                _time,
                 NullLoggerFactory.Instance),
             omniAudienceResolver: audience,
             omniNotifiersCreated: created => _notifiers = created);
@@ -293,7 +292,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 Mode = RoutingMode.RoundRobin,
                 Visibility = VisibilityMode.AssignedOnly,
                 OnlinePolicy = OnlinePolicy.IgnoreOnline,
-                OffHoursPolicy = OffHoursPolicy.AssignAnyway,
                 KeepReturningCustomerAgent = true,
                 Agents =
                 [
@@ -381,7 +379,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 Mode = RoutingMode.Manual,
                 Visibility = VisibilityMode.AssignedAndUnassigned,
                 OnlinePolicy = OnlinePolicy.IgnoreOnline,
-                OffHoursPolicy = OffHoursPolicy.AssignAnyway,
             };
             using MutationResult saved = await CallAsync<SetRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, saved.Status);
@@ -423,7 +420,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 Mode = RoutingMode.Manual,
                 Visibility = mode,
                 OnlinePolicy = OnlinePolicy.IgnoreOnline,
-                OffHoursPolicy = OffHoursPolicy.AssignAnyway,
             };
             using MutationResult saved = await CallAsync<SetRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, saved.Status);
@@ -589,7 +585,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             Mode = mode,
             Visibility = VisibilityMode.AssignedAndUnassigned,
             OnlinePolicy = OnlinePolicy.IgnoreOnline,
-            OffHoursPolicy = OffHoursPolicy.AssignAnyway,
             KeepReturningCustomerAgent = true,
             Agents = agents,
         };
@@ -645,7 +640,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             _notifiers!.Conversations,
             _notifiers.Routing,
             new AlwaysOnlinePresence(),
-            _time,
             NullLoggerFactory.Instance);
         using OmnichannelInboundWorker worker = new(
             _omniStore,

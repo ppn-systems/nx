@@ -47,8 +47,6 @@ public sealed record ConversationRecord
     /// <summary>Gets the agents previously assigned (used to keep a returning customer with the same agent).</summary>
     public IReadOnlyList<Guid> PreviousAssigneeMemberIds { get; init; } = [];
 
-    /// <summary>Gets the number of extra agents added by escalation.</summary>
-    public int EscalationCount { get; init; }
 
     /// <summary>Gets whether the conversation is a direct thread or a group.</summary>
     public ChannelConversationKind Kind { get; init; }

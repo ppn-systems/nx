@@ -45,6 +45,20 @@ public sealed class OmnichannelRoutingWorkerFriendExpiryTests
     }
 
     [Fact]
+    public async Task Sweep_DrainsTheQueue_AndExpiresFriendCommands_OfEveryOrganization()
+    {
+        (OmnichannelRoutingWorker worker, IChannelFriendRequestStore friends, IRoutingService routing) = this.CreateWithRouting();
+
+        await worker.SweepAsync(CancellationToken.None).ConfigureAwait(true);
+
+        foreach (OrganizationId organization in new[] { s_first, s_second })
+        {
+            _ = await routing.Received(1).DrainQueueAsync(organization, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await friends.Received(1).ExpireStaleAsync(organization, null, Arg.Any<DateTimeOffset>(), Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task Sweep_WhenTheExpiryFailsForOneOrganization_StillSweepsTheNext()
     {
         (OmnichannelRoutingWorker worker, IChannelFriendRequestStore friends) = this.Create();
@@ -58,14 +72,19 @@ public sealed class OmnichannelRoutingWorkerFriendExpiryTests
 
     private (OmnichannelRoutingWorker Worker, IChannelFriendRequestStore Friends) Create()
     {
+        (OmnichannelRoutingWorker worker, IChannelFriendRequestStore friends, _) = this.CreateWithRouting();
+        return (worker, friends);
+    }
+
+    private (OmnichannelRoutingWorker Worker, IChannelFriendRequestStore Friends, IRoutingService Routing) CreateWithRouting()
+    {
         IChannelRegistryStore registry = Substitute.For<IChannelRegistryStore>();
         _ = registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([s_first, s_second]));
         IRoutingService routing = Substitute.For<IRoutingService>();
         _ = routing.DrainQueueAsync(Arg.Any<OrganizationId>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(0));
-        _ = routing.EscalateAsync(Arg.Any<OrganizationId>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(0));
         IChannelFriendRequestStore friends = Substitute.For<IChannelFriendRequestStore>();
         _ = friends.ExpireStaleAsync(default, default, default, default, default, default).ReturnsForAnyArgs(Task.FromResult(0));
         OmnichannelRoutingWorker worker = new(registry, routing, _time, TimeSpan.FromSeconds(15), NullLogger.Instance, friends);
-        return (worker, friends);
+        return (worker, friends, routing);
     }
 }

@@ -83,36 +83,4 @@ public sealed class PostgresRoutingQueueStore : IRoutingQueueStore
             return rows;
         }
     }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<EscalationCandidate>> ListEscalationCandidatesAsync(
-        OrganizationId organizationId,
-        DateTimeOffset now,
-        int limit,
-        CancellationToken ct = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
-
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ListEscalationCandidates);
-            RoutingSessionQueries.Add(first, organizationId.Value);
-            RoutingSessionQueries.Add(first, now.ToUniversalTime());
-            RoutingSessionQueries.Add(first, limit);
-
-            List<EscalationCandidate> rows = [];
-            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    Guid[] assignees = await reader.GetFieldValueAsync<Guid[]>(3, ct).ConfigureAwait(false);
-                    rows.Add(new EscalationCandidate(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2), assignees));
-                }
-            }
-
-            return rows;
-        }
-    }
 }

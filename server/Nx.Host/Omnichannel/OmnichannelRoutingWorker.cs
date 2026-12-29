@@ -16,7 +16,7 @@ namespace Nx.Host.Omnichannel;
 
 /// <summary>
 /// Periodic omnichannel routing sweep: drains queued (unassigned, waiting) conversations because an agent may have
-/// come online or become available, and escalates conversations nobody read in time by adding another agent.
+/// come online or become available.
 /// Skipped when there is no PostgreSQL store; cancellation-safe; realtime events are published by the service
 /// after each committed change.
 /// </summary>
@@ -81,7 +81,7 @@ internal sealed class OmnichannelRoutingWorker
         }
     }
 
-    /// <summary>Runs one drain and escalation pass for every organization.</summary>
+    /// <summary>Runs one drain pass for every organization.</summary>
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
@@ -95,7 +95,6 @@ internal sealed class OmnichannelRoutingWorker
             try
             {
                 _ = await _routing.DrainQueueAsync(organizations[i], ct).ConfigureAwait(false);
-                _ = await _routing.EscalateAsync(organizations[i], ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {

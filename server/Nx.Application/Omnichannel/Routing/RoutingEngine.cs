@@ -19,13 +19,12 @@ using Nx.Domain.Omnichannel.Routing;
 namespace Nx.Application.Omnichannel.Routing;
 
 /// <summary>
-/// Automatic distribution engine: weighted round-robin and load-based assignment, queue draining and escalation.
+/// Automatic distribution engine: weighted round-robin and load-based assignment and queue draining.
 /// Used by the inbound pipeline, the availability service and the background routing worker.
 /// </summary>
 public sealed class RoutingEngine : IRoutingEngine
 {
     private const int DrainBatchSize = 100;
-    private const int EscalationBatchSize = 100;
 
     private readonly IConversationStore _conversations;
     private readonly IRoutingSettingsStore _settings;
@@ -35,7 +34,6 @@ public sealed class RoutingEngine : IRoutingEngine
     private readonly IMemberDirectoryReader _members;
     private readonly IAgentPresence _presence;
     private readonly RoutingEventPublisher _events;
-    private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new <see cref="RoutingEngine"/>.</summary>
@@ -48,7 +46,6 @@ public sealed class RoutingEngine : IRoutingEngine
         IMemberDirectoryReader members,
         IAgentPresence presence,
         RoutingEventPublisher events,
-        TimeProvider time,
         ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(conversations);
@@ -59,7 +56,6 @@ public sealed class RoutingEngine : IRoutingEngine
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(presence);
         ArgumentNullException.ThrowIfNull(events);
-        ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
         _conversations = conversations;
@@ -70,7 +66,6 @@ public sealed class RoutingEngine : IRoutingEngine
         _members = members;
         _presence = presence;
         _events = events;
-        _time = time;
         _logger = logger;
     }
 
@@ -105,7 +100,7 @@ public sealed class RoutingEngine : IRoutingEngine
             for (int j = 0; j < queued.Count; j++)
             {
                 ct.ThrowIfCancellationRequested();
-                if (this.CannotRouteNow(pass, account, settings, _time.GetUtcNow()))
+                if (this.CannotRouteNow(pass, account, settings))
                 {
                     continue;
                 }
@@ -115,61 +110,13 @@ public sealed class RoutingEngine : IRoutingEngine
                 {
                     assigned++;
 
-                    // Only an unassigned conversation is assigned here, so it replaced nobody. An escalation only adds, so nobody loses one.
+                    // Only an unassigned conversation is assigned here, so it replaced nobody.
                     await _events.PublishConversationRemovedAsync(organizationId, queued[j].ConversationId, [], ct).ConfigureAwait(false);
                 }
             }
         }
 
         return assigned;
-    }
-
-    /// <inheritdoc />
-    public async Task<int> EscalateAsync(OrganizationId organizationId, CancellationToken ct = default)
-    {
-        IReadOnlyList<EscalationCandidate> candidates = await _queue
-            .ListEscalationCandidatesAsync(organizationId, _time.GetUtcNow(), EscalationBatchSize, ct)
-            .ConfigureAwait(false);
-        RoutingPass pass = new(organizationId);
-        int escalated = 0;
-        for (int i = 0; i < candidates.Count; i++)
-        {
-            ct.ThrowIfCancellationRequested();
-            EscalationCandidate candidate = candidates[i];
-            AccountRouting account = pass.Account(candidate.ChannelAccountId);
-            RoutingSettings settings = await this.GetSettingsAsync(pass, account, ct).ConfigureAwait(false);
-            if ((await this.GetPoolAsync(pass, account, ct).ConfigureAwait(false)).Count == 0)
-            {
-                continue;
-            }
-
-            await this.EnsureEligibleAsync(pass, account, settings, ct).ConfigureAwait(false);
-            HashSet<Guid> current = [.. candidate.AssigneeMemberIds];
-            List<Guid> eligible = await this
-                .ApplyLoadAndPresenceAsync(organizationId, account.Available.FindAll(id => !current.Contains(id)), settings, settings.OnlinePolicy == OnlinePolicy.OnlineOnly, ct)
-                .ConfigureAwait(false);
-            if (eligible.Count == 0)
-            {
-                continue;
-            }
-
-            AutoAssignRequest request = BuildRequest(settings, eligible, null) with
-            {
-                Mode = settings.Mode == RoutingMode.LoadBalanced ? RoutingMode.LoadBalanced : RoutingMode.RoundRobin,
-            };
-            AutoAssignResult result = await _autoAssign
-                .TryEscalateAsync(organizationId, candidate.ConversationId, request, ct)
-                .ConfigureAwait(false);
-            if (result.AssignedMemberId is { } extra)
-            {
-                escalated++;
-                _logger.ConversationEscalated(organizationId.Value, candidate.ConversationId, extra);
-                await _events.PublishConversationChangedAsync(organizationId, candidate.ConversationId, ct).ConfigureAwait(false);
-            }
-        }
-
-        _logger.RoutingPass(organizationId.Value, 0, escalated);
-        return escalated;
     }
 
     private static AutoAssignRequest BuildRequest(RoutingSettings settings, List<Guid> candidates, Guid? sticky)
@@ -213,18 +160,12 @@ public sealed class RoutingEngine : IRoutingEngine
             return null;
         }
 
-        // Evaluated per conversation with a fresh clock reading: working hours can end in the middle of a pass.
-        if (!RoutingEligibility.TryResolveOnlineOnly(settings, _time.GetUtcNow(), out bool onlineOnly))
-        {
-            return null;
-        }
-
         await this.EnsureEligibleAsync(pass, account, settings, ct).ConfigureAwait(false);
         // StickyEligible stays empty unless the account keeps returning customers with their agent.
         Guid? sticky = RoutingEligibility.PickSticky(conversation.PreviousAssigneeMemberIds, account.StickyEligible);
 
         List<Guid> candidates = await this
-            .ApplyLoadAndPresenceAsync(organizationId, account.Available, settings, onlineOnly, ct)
+            .ApplyLoadAndPresenceAsync(organizationId, account.Available, settings, ct)
             .ConfigureAwait(false);
         if (candidates.Count == 0 && sticky is null)
         {
@@ -244,8 +185,8 @@ public sealed class RoutingEngine : IRoutingEngine
         return new MemberId(assigned);
     }
 
-    private bool CannotRouteNow(RoutingPass pass, AccountRouting account, RoutingSettings settings, DateTimeOffset now)
-        => RoutingEligibility.IsStalled(settings, now, account.EligibleLoaded, account.Available, account.StickyEligible.Count, this.PresenceProbe(pass.OrganizationId));
+    private bool CannotRouteNow(RoutingPass pass, AccountRouting account, RoutingSettings settings)
+        => RoutingEligibility.IsStalled(settings, account.EligibleLoaded, account.Available, account.StickyEligible.Count, this.PresenceProbe(pass.OrganizationId));
 
     private Func<Guid, bool> PresenceProbe(OrganizationId organizationId)
         => id => _presence.IsOnline(organizationId, new MemberId(id));
@@ -315,11 +256,10 @@ public sealed class RoutingEngine : IRoutingEngine
         OrganizationId organizationId,
         List<Guid> available,
         RoutingSettings settings,
-        bool onlineOnly,
         CancellationToken ct)
     {
         Func<Guid, bool> isOnline = this.PresenceProbe(organizationId);
-        if (available.Count == 0 || (onlineOnly && !RoutingEligibility.AnyOnline(available, isOnline)))
+        if (available.Count == 0 || (settings.OnlinePolicy == OnlinePolicy.OnlineOnly && !RoutingEligibility.AnyOnline(available, isOnline)))
         {
             return [];
         }
@@ -331,7 +271,7 @@ public sealed class RoutingEngine : IRoutingEngine
             underCap = RoutingEligibility.FilterUnderUnrepliedCap(available, loads, settings.MaxUnrepliedPerAgent);
         }
 
-        return RoutingEligibility.ApplyPresence(underCap, isOnline, onlineOnly, settings.OnlinePolicy);
+        return RoutingEligibility.ApplyPresence(underCap, isOnline, settings.OnlinePolicy);
     }
 
     private sealed class RoutingPass(OrganizationId organizationId)

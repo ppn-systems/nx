@@ -64,8 +64,4 @@ public sealed class RoutingService : IRoutingService
     /// <inheritdoc />
     public Task<int> DrainQueueAsync(OrganizationId organizationId, CancellationToken ct = default)
         => _engine.DrainQueueAsync(organizationId, ct);
-
-    /// <inheritdoc />
-    public Task<int> EscalateAsync(OrganizationId organizationId, CancellationToken ct = default)
-        => _engine.EscalateAsync(organizationId, ct);
 }
