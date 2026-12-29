@@ -109,7 +109,15 @@ internal static class CustomerPushSessionQueries
             return;
         }
 
-        List<Guid> members = await KeepReadersAsync(session, organizationId, candidates, now, ct).ConfigureAwait(false);
+        List<Guid> members = [];
+        foreach ((Guid member, EffectivePermissionSet permissions) in await ComposeAsync(session, organizationId, candidates, now, ct).ConfigureAwait(false))
+        {
+            if (permissions.HasPermission(Permissions.OmnichannelConversationRead))
+            {
+                members.Add(member);
+            }
+        }
+
         if (members.Count == 0)
         {
             return;
@@ -131,8 +139,25 @@ internal static class CustomerPushSessionQueries
         _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The effective permissions of one member, or <see langword="null"/> when assigned roles cannot be evaluated. Run
+    /// inside the caller's transaction.
+    /// </summary>
+    internal static async Task<EffectivePermissionSet?> ReadPermissionsAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid memberId,
+        OrganizationRole role,
+        OrganizationCapabilities capabilities,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        List<(Guid, EffectivePermissionSet)> composed = await ComposeAsync(session, organizationId, [new Candidate(memberId, role, capabilities)], now, ct).ConfigureAwait(false);
+        return composed.Count == 0 ? null : composed[0].Item2;
+    }
+
     // One round trip for all candidates.
-    private static async Task<List<Guid>> KeepReadersAsync(
+    private static async Task<List<(Guid MemberId, EffectivePermissionSet Permissions)>> ComposeAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         List<Candidate> candidates,
@@ -160,7 +185,7 @@ internal static class CustomerPushSessionQueries
 
         Dictionary<string, CompiledRole>? compiled = byMember.Count > 0 ? TryCompile(catalog) : [];
 
-        List<Guid> readers = [];
+        List<(Guid, EffectivePermissionSet)> composed = [];
         foreach (Candidate candidate in candidates)
         {
             List<MemberAssignedRole> assignments = byMember.TryGetValue(candidate.MemberId, out List<MemberAssignedRole>? assigned) ? assigned : [];
@@ -171,13 +196,10 @@ internal static class CustomerPushSessionQueries
 
             EffectivePermissionSet permissions = MemberPermissionComposer.Compose(
                 organizationId, candidate.Role, candidate.Capabilities, assignments, compiled ?? [], now);
-            if (permissions.HasPermission(Permissions.OmnichannelConversationRead))
-            {
-                readers.Add(candidate.MemberId);
-            }
+            composed.Add((candidate.MemberId, permissions));
         }
 
-        return readers;
+        return composed;
     }
 
     // Null for a stored catalog that cannot be compiled: an inheritance cycle, or a NULL among the parents. Nothing is

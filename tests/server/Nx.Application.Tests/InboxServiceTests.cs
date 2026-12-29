@@ -286,7 +286,7 @@ public sealed class InboxServiceTests
         _ = inbox.GetRowsAsync(s_organization, Arg.Any<MemberId>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
         _ = inbox.MergeContactsAsync(s_organization, Arg.Any<MemberId>(), survivorId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(new MergeContactsOutcome(OpStatus.Ok, survivor, [], [sourceId], [deal]));
-        InboxService service = new(inbox, _identity, _realtime, _deals, _time, NullLogger<InboxService>.Instance);
+        InboxService service = new(inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<InboxService>.Instance);
 
         Assert.Equal(OpStatus.Ok, await service.MergeContactsAsync(AdminCtx, survivorId, [sourceId]).ConfigureAwait(true));
 
@@ -304,7 +304,7 @@ public sealed class InboxServiceTests
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
         CapturingInboxLogger logger = new();
-        InboxService service = new(_inbox, _identity, _realtime, _deals, _time, logger);
+        InboxService service = new(_inbox, _identity, _realtime, _deals, _realtime, _time, logger);
         (_, Guid target) = this.Seed([]);
         (_, Guid source) = this.Seed([]);
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, source, "Nguyễn Thị Hương", "0912345678").ConfigureAwait(true));
@@ -502,7 +502,7 @@ public sealed class InboxServiceTests
             CreatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _identity, _realtime, _deals, _time, NullLogger<InboxService>.Instance);
+        _service = new InboxService(_inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<InboxService>.Instance);
         return _service;
     }
 

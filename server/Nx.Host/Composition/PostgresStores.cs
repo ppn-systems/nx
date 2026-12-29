@@ -49,6 +49,9 @@ internal sealed record PostgresStores
     /// <summary>Gets the inbox query store.</summary>
     public required PostgresInboxQueryStore InboxQuery { get; init; }
 
+    /// <summary>Gets the follow-up store.</summary>
+    public required PostgresFollowUpStore FollowUps { get; init; }
+
     /// <summary>Gets the push delivery store.</summary>
     public required PostgresPushDeliveryStore Push { get; init; }
 
@@ -84,6 +87,7 @@ internal sealed record PostgresStores
             DealStages = new PostgresDealStageStore(dataSource),
             QuickReplies = quickReplies,
             InboxQuery = inboxQuery,
+            FollowUps = new PostgresFollowUpStore(dataSource),
             Push = push,
             Audience = audience,
         };
