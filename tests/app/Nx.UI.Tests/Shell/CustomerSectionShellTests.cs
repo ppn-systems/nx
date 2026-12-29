@@ -1,0 +1,194 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Customers;
+using Nx.UI.Core.Models;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests.Shell;
+
+/// <summary>The customers section in the whole app: its place in the navigation, Back, and what the device keeps.</summary>
+[Collection("Headless")]
+public sealed class CustomerSectionShellTests
+{
+    [Fact]
+    public Task TheRail_HasTheSectionAfterTheInbox_WithTheOverdueNumber()
+        => RunAsync(1320, (window, view, shell) =>
+        {
+            Button inbox = view.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible
+                && AutomationProperties.GetName(b) == shell.L.RailOmnichannelTooltip);
+            Button crm = Named<Button>(view, "RailCustomersButton");
+
+            Assert.True(crm.IsEffectivelyVisible);
+            Assert.True(crm.TranslatePoint(default, window)!.Value.Y > inbox.TranslatePoint(default, window)!.Value.Y);
+            Assert.Equal(shell.ActiveWorkspace!.CustomerDue.AccessibleName, AutomationProperties.GetName(crm));
+            Assert.StartsWith("CRM, ", AutomationProperties.GetName(crm), StringComparison.Ordinal);
+            Assert.True(Named<Control>(view, "RailCustomersBadge").IsEffectivelyVisible);
+
+            Press(window, crm);
+
+            Assert.Equal(WorkspaceSection.Crm, shell.ActiveWorkspace.Navigation.ActiveSection);
+            Assert.True(view.GetVisualDescendants().OfType<CustomerSectionView>().Single().IsEffectivelyVisible);
+            ViewPictures.Save(window, "desktop-section");
+        });
+
+    [Theory]
+    [InlineData(320)]
+    [InlineData(390)]
+    [InlineData(560)]
+    public Task TheFiveTabs_FitTheBar_AndTheSectionStandsBetweenSupportAndMe(int width)
+        => RunAsync(width, (window, view, shell) =>
+        {
+            Border bar = Named<Border>(view, "MobileBottomTabBar");
+            Button[] tabs = [.. bar.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
+
+            Assert.Equal(
+                ["MobileTabMessagesButton", "MobileTabContactsButton", "MobileTabSupportButton", "MobileTabCustomersButton", "MobileTabMeButton"],
+                tabs.Select(static b => b.Name));
+            Assert.All(tabs, tab =>
+            {
+                double left = tab.TranslatePoint(default, window)!.Value.X;
+                Assert.True(left >= 0 && left + tab.Bounds.Width <= width + 0.5, $"{tab.Name} at {left}, {tab.Bounds.Width} wide");
+                Assert.True(tab.Bounds is { Width: >= 44, Height: >= 44 }, $"{tab.Name} is {tab.Bounds.Size}");
+                TextBlock label = tab.GetVisualDescendants().OfType<TextBlock>().First(static t => t.IsEffectivelyVisible);
+                Assert.True(label.DesiredSize.Width <= tab.Bounds.Width, $"{label.Text} needs {label.DesiredSize.Width}");
+            });
+            Assert.True(Named<Control>(view, "MobileTabCustomersBadge").IsEffectivelyVisible);
+        });
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(1320)]
+    public Task Back_AndAltLeft_CloseTheRecordFirst_AndThenLeaveTheSection(int width)
+        => RunAsync(width, (window, view, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+            vm.Customers.ShowListCommand.Execute(null);
+            Pump();
+
+            foreach (bool byKey in (bool[])[false, true])
+            {
+                vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+                Pump();
+                Assert.True(vm.Customers.Record.IsOpen);
+
+                Assert.True(Back(window, byKey));
+
+                Assert.False(vm.Customers.Record.IsOpen);
+                Assert.Equal(WorkspaceSection.Crm, vm.Navigation.ActiveSection);
+            }
+
+            Assert.True(Back(window, byKey: false));
+            Assert.Equal(WorkspaceSection.InternalChat, vm.Navigation.ActiveSection);
+        });
+
+    [Fact]
+    public Task TheViewChosen_IsKeptForTheAccount_UntilItSignsOut()
+        => RunAsync(1320, async (window, view, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            string scope = vm.Account.ScopeKey;
+            vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+
+            vm.Customers.ShowListCommand.Execute(null);
+
+            Assert.False(shell.Settings.ToPreferences().CustomerBoardChoices[scope]);
+
+            await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.DoesNotContain(scope, shell.Settings.ToPreferences().CustomerBoardChoices.Keys);
+        });
+
+    private static T Named<T>(Control root, string name)
+        where T : Control
+        => root.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
+
+    private static void Press(Window window, Button button)
+    {
+        _ = button.Focus();
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Pump();
+    }
+
+    private static bool Back(Window window, bool byKey)
+    {
+        if (byKey)
+        {
+            window.KeyPress(Key.Left, RawInputModifiers.Alt, PhysicalKey.ArrowLeft, null);
+            Pump();
+            return true;
+        }
+
+        Avalonia.Interactivity.RoutedEventArgs e = new(TopLevel.BackRequestedEvent);
+        window.RaiseEvent(e);
+        Pump();
+        return e.Handled;
+    }
+
+    private static void Pump()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+        }
+    }
+
+    private static Task RunAsync(int width, Action<Window, AppShellView, AppShellViewModel> body)
+        => RunAsync(width, (window, view, shell) =>
+        {
+            body(window, view, shell);
+            return Task.CompletedTask;
+        });
+
+    private static async Task RunAsync(int width, Func<Window, AppShellView, AppShellViewModel, Task> body)
+        => _ = await SharedHeadlessSession.Instance.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time);
+                await using (shell.ConfigureAwait(true))
+                {
+                    AppShellView view = new() { DataContext = shell };
+                    Window window = HeadlessWindows.Track(new Window { Width = width, Height = 840, Content = view });
+                    window.Show();
+                    try
+                    {
+                        Pump();
+                        if (width < 700)
+                        {
+                            shell.ActiveWorkspace!.BackToConversationListCommand.Execute(null);
+                            Pump();
+                        }
+
+                        await body(window, view, shell).ConfigureAwait(true);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+}
