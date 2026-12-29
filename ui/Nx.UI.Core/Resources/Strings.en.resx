@@ -3676,7 +3676,7 @@
     <value>Clear filters</value>
   </data>
   <data name="BookTagLimit" xml:space="preserve">
-    <value>At most {0} tags</value>
+    <value>Choose at most {0} tags</value>
   </data>
   <data name="BookAccountLimit" xml:space="preserve">
     <value>At most {0} channels</value>

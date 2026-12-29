@@ -162,7 +162,7 @@
                         <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
                             <Border x:Name="BookFilterPanel" Width="292" Margin="4" Padding="6" Classes.touch="{Binding Navigation.IsCompactLayout}"
                                     Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1"
-                                    CornerRadius="{DynamicResource Nx.Radius}" BoxShadow="{DynamicResource Nx.ShadowFloat}">
+                                    CornerRadius="{DynamicResource Nx.Radius}">
                                 <Grid RowDefinitions="*,Auto">
                                     <ScrollViewer x:Name="BookFilterScroll" MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel Spacing="4">

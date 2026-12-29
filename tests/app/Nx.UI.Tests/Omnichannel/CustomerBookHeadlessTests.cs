@@ -252,7 +252,7 @@ public sealed class CustomerBookHeadlessTests
         Button now = Find<ItemsControl>(panel, "BookPhoneChoices").GetVisualDescendants().OfType<Button>().ElementAt(1);
         Assert.Equal("Có số, Đã chọn", AutomationProperties.GetName(now));
         Assert.Equal("1", Find<TextBlock>(view, "BookFilterCount").Text);
-        Assert.Equal("Lọc, 1 đang chọn", AutomationProperties.GetName(filter));
+        Assert.Equal("Lọc, đang chọn 1", AutomationProperties.GetName(filter));
 
         Press(window, Find<Button>(panel, "BookClearButton"));
 
@@ -351,10 +351,19 @@ public sealed class CustomerBookHeadlessTests
     [InlineData("filter")]
     [InlineData("add")]
     [InlineData("record")]
+    [InlineData("offline")]
     [InlineData("edit")]
     public Task OnAPhone_EverythingToPressIsTallEnough(string page) => this.ShowAsync(390, async (vm, window, view) =>
     {
         Control root = view;
+        if (page == "offline")
+        {
+            this._book.Status = OpStatus.Unavailable;
+            vm.CustomerBook.RetryCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(Find<Button>(view, "BookRetryButton").IsEffectivelyVisible);
+        }
+
         if (page == "filter")
         {
             Button filter = Find<Button>(view, "BookFilterButton");

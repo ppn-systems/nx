@@ -3553,7 +3553,7 @@
     <value>Lọc</value>
   </data>
   <data name="BookFilterChosenName" xml:space="preserve">
-    <value>Lọc, {0} đang chọn</value>
+    <value>Lọc, đang chọn {0}</value>
   </data>
   <data name="BookCountFormat" xml:space="preserve">
     <value>{0} khách</value>
@@ -3676,7 +3676,7 @@
     <value>Xóa lọc</value>
   </data>
   <data name="BookTagLimit" xml:space="preserve">
-    <value>Tối đa {0} thẻ</value>
+    <value>Chỉ chọn được {0} thẻ</value>
   </data>
   <data name="BookAccountLimit" xml:space="preserve">
     <value>Tối đa {0} kênh</value>

@@ -242,7 +242,7 @@ public sealed class CustomerBookViewModelTests
         // Seven things narrow the question: step, tag, nobody, phone, bought, account, and then the dates.
         Choose(book.DateChoices, "Hôm nay");
         Assert.Equal(7, book.ChoiceCount);
-        Assert.Equal("Lọc, 7 đang chọn", book.FilterName);
+        Assert.Equal("Lọc, đang chọn 7", book.FilterName);
         DateTimeOffset midnight = Midnight(this._time, 0);
         Assert.Equal((midnight.ToUnixTimeMilliseconds(), Midnight(this._time, 1).ToUnixTimeMilliseconds()), (this.Asked.AddedFromUnixMs, this.Asked.AddedToUnixMs));
         Choose(book.DateChoices, "7 ngày");
@@ -301,7 +301,7 @@ public sealed class CustomerBookViewModelTests
         }
 
         Assert.Equal(10, this.Asked.TagIds.Count);
-        Assert.Equal("Tối đa 10 thẻ", vm.CustomerBook.LimitNotice);
+        Assert.Equal("Chỉ chọn được 10 thẻ", vm.CustomerBook.LimitNotice);
         return Task.CompletedTask;
     });
 
@@ -500,6 +500,55 @@ public sealed class CustomerBookViewModelTests
         Assert.Equal(2, vm.CustomerBook.Rows.Count);
         this._time.Advance(TimeSpan.FromSeconds(2));
         await UntilAsync(() => this._book.Requests.Count == 2).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task CustomersGivenBack_AreReadAgain() => this.RunAsync(vm =>
+    {
+        this.Show(vm);
+        ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)this._session;
+        access.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+        Assert.True(vm.CustomerBook.IsRefused);
+        Assert.False(vm.CustomerBook.IsLoading);
+        this._book.Requests.Clear();
+
+        // Leaving the view and coming back while they are withheld asks nothing.
+        vm.SwitchSectionCommand.Execute(WorkspaceSection.Omnichannel);
+        vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+        Assert.Empty(this._book.Requests);
+
+        access.CustomerAccessChanged += Raise.Event<Action<bool>>(false);
+
+        Assert.False(vm.CustomerBook.IsRefused);
+        Assert.Equal(["Lan", "Minh"], Names(vm));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task TheGapBetweenRereads_GrowsWithThePagesReadAgain() => this.RunAsync(async vm =>
+    {
+        this._book.Page = (_, after) => after is null
+            ? new(OpStatus.Ok, [Lan], new CustomerBookKey(ChannelVmFixture.Contact, 1, "Lan"))
+            : new(OpStatus.Ok, [Minh], null);
+        this.Show(vm);
+        await vm.CustomerBook.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
+        this._book.Requests.Clear();
+        CustomerDeal deal = new(Guid.CreateVersion7(), ChannelVmFixture.Contact, FakeCustomerCareClient.New, string.Empty, null, DealOutcome.Open, DealLostReason.None, s_now, 2);
+        CustomerDeal other = deal with { DealId = Guid.CreateVersion7(), ContactId = s_minh };
+
+        this._care.PushDeal(deal);
+        this._care.PushDeal(deal with { Version = 3 });
+        this._care.PushDeal(other);
+        this._time.Advance(TimeSpan.FromSeconds(2));
+        await UntilAsync(() => this._book.Requests.Count == 3).ConfigureAwait(true);
+
+        // Two pages were read, so the next read is four seconds off.
+        this._care.PushDeal(deal with { Version = 4 });
+        this._time.Advance(TimeSpan.FromSeconds(3));
+        await Task.Delay(100).ConfigureAwait(true);
+        Assert.Equal(3, this._book.Requests.Count);
+        this._time.Advance(TimeSpan.FromSeconds(1));
+        await UntilAsync(() => this._book.Requests.Count == 4).ConfigureAwait(true);
     });
 
     [Fact]

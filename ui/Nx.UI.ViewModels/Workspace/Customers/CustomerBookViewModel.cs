@@ -72,11 +72,15 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private bool _typing;
     private bool _open;
     private bool _locked;
+    private bool _withheld;
     private bool _disposed;
     private OpStatus? _failure;
     private CancellationTokenSource? _typingTimer;
     private CancellationTokenSource? _rereadTimer;
     private DateTimeOffset _rereadAt = DateTimeOffset.MinValue;
+
+    // Longer after a read of more pages, so that the requests of a time stay as few.
+    private TimeSpan _rereadWait = s_rereadGap;
 
     internal CustomerBookViewModel(
         IWorkspaceSession session,
@@ -203,7 +207,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     public string LastMessageHead => _loc.Get("BookColumnLastMessage");
 
     private bool IsWanted
-        => !_disposed && !_locked && this.IsAvailable && _navigation.IsCrmSection && _list.IsBook;
+        => !_disposed && !_locked && !_withheld && this.IsAvailable && _navigation.IsCrmSection && _list.IsBook;
 
     /// <summary>The lock empties the book; unlocking reads it again.</summary>
     internal void SetLocked(bool locked)
@@ -265,13 +269,22 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
     internal void OnAccessChanged(bool withheld)
     {
+        _withheld = withheld;
         if (withheld)
         {
             this.Forget();
+            _failure = OpStatus.Forbidden;
+            this.ShowState();
         }
         else if (_open)
         {
             this.StartOver();
+        }
+        else
+        {
+            _failure = null;
+            this.ShowState();
+            this.Follow();
         }
     }
 
@@ -921,7 +934,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        TimeSpan wait = _rereadAt + s_rereadGap - _time.GetUtcNow();
+        TimeSpan wait = _rereadAt + _rereadWait - _time.GetUtcNow();
         if (wait <= TimeSpan.Zero)
         {
             _ = this.RereadAsync();
@@ -977,6 +990,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         }
 
         _rereadAt = _time.GetUtcNow();
+        _rereadWait = s_rereadGap * pages.Count;
         int generation = _generation;
         foreach (CustomerBookKey? after in pages)
         {
