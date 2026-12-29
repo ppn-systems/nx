@@ -19,7 +19,7 @@ internal sealed class RoomCloser
     private readonly MessageTimelineViewModel _timeline;
     private readonly MessageComposerViewModel _composer;
     private readonly ConversationListViewModel _list;
-    private readonly RemovedRoomNoticeViewModel _removedNotice;
+    private readonly TransientNoticeViewModel _removedNotice;
     private readonly CustomerInfoViewModel _customerInfo;
 
     public RoomCloser(
@@ -29,7 +29,7 @@ internal sealed class RoomCloser
         MessageTimelineViewModel timeline,
         MessageComposerViewModel composer,
         ConversationListViewModel list,
-        RemovedRoomNoticeViewModel removedNotice,
+        TransientNoticeViewModel removedNotice,
         CustomerInfoViewModel customerInfo)
     {
         _cache = cache;

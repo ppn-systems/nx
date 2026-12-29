@@ -97,6 +97,18 @@ public sealed class RoomListMembershipTests
     }
 
     [Fact]
+    public async Task Dispose_StopsTheTimerOfTheRemovedRoomNotice()
+    {
+        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        this.Remove(s_first);
+        await vm.DisposeAsync().ConfigureAwait(true);
+
+        this._time.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.True(vm.RemovedRoomNotice.IsVisible);
+    }
+
+    [Fact]
     public async Task TheActiveRoomRemovedWhileOnTheCompactList_OpensAndMarksNothing()
     {
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
