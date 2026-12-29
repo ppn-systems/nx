@@ -65,6 +65,14 @@ public sealed class CustomerCarePictureTests
                     Assert.True(care.HasTask);
                     ViewPictures.Save(window, $"{device}-open-deal");
 
+                    care.EditNeedCommand.Execute(null);
+                    care.AmountInput = "45";
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Equal(3, care.AmountSuggestions.Count);
+                    ViewPictures.Save(window, $"{device}-typing");
+                    care.CancelEditorCommand.Execute(null);
+
+
                     vm.Room.DetailsDrawer.ToggleCareCommand.Execute(null);
                     Dispatcher.UIThread.RunJobs();
                     Assert.True(care.HasFoldedLine);
@@ -91,6 +99,7 @@ public sealed class CustomerCarePictureTests
                     care.ToggleHistoryCommand.Execute(null);
                     Dispatcher.UIThread.RunJobs();
                     Assert.NotEmpty(care.History);
+                    Assert.True(care.HasBought);
                     ViewPictures.Save(window, $"{device}-history");
 
                     await vm.SelectRoomAsync(s_overdue).ConfigureAwait(true);
