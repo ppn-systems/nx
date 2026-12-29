@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -34,14 +33,8 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     private readonly MessageJumpCoordinator _jump;
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly Func<WorkspaceSection> _activeSection;
-    private CancellationTokenSource? _inFlight;
+    private readonly MessageSearchRun _run;
     private string _query = string.Empty;
-
-    // The last hit the server returned, shown or not: the next page follows it.
-    private MessageSearchCursor? _next;
-
-    // What left the member's view while the running request was out: its answer can predate that.
-    private List<MessageRemoval>? _missed;
 
     /// <summary>Creates the sidebar message search.</summary>
     public SidebarMessageSearchViewModel(
@@ -64,6 +57,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         _jump = jump;
         _findRoom = findRoom;
         _activeSection = activeSection;
+        _run = new MessageSearchRun(PageSize, value => this.IsSearching = value);
     }
 
     /// <summary>Message hits shown under the room-title matches.</summary>
@@ -103,7 +97,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     // Messages that left the member's view since the search.
     internal void Remove(MessageRemoval removal)
     {
-        _missed?.Add(removal);
+        _run.Left(removal);
         bool removed = false;
         for (int i = this.Results.Count - 1; i >= 0; i--)
         {
@@ -124,7 +118,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     /// <summary>Applies the raw sidebar query: short queries deactivate, longer ones start a debounced search.</summary>
     public void SetQuery(string? raw)
     {
-        this.CancelInFlight();
+        _run.Cancel();
         string trimmed = (raw ?? string.Empty).Trim();
         string query = trimmed.Length > RoomInChatSearchViewModel.MaxQueryLength ? trimmed[..RoomInChatSearchViewModel.MaxQueryLength] : trimmed;
         if (query.Length < RoomInChatSearchViewModel.MinQueryLength)
@@ -153,7 +147,6 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         if (this.IsNotSearched)
         {
             this.Results.Clear();
-            this.IsSearching = false;
             this.Settled = Task.CompletedTask;
             return;
         }
@@ -165,7 +158,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     /// <summary>Clears the in-memory results and cancels any search; never touches local data.</summary>
     public void Reset()
     {
-        this.CancelInFlight();
+        _run.Cancel();
         this.ClearState();
     }
 
@@ -173,16 +166,15 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     [RelayCommand]
     private void Retry()
     {
-        this.CancelInFlight();
         this.HasFailed = false;
         // A further page that failed is asked for again; what is shown stays.
-        this.Start(TimeSpan.Zero, this.CanLoadMore ? _next : null);
+        this.Start(TimeSpan.Zero, this.CanLoadMore ? _run.Next : null);
     }
 
     [RelayCommand]
     private void LoadMore()
     {
-        if (!this.CanLoadMore || this.IsSearching || _next is not { } next)
+        if (!this.CanLoadMore || this.IsSearching || _run.Next is not { } next)
         {
             return;
         }
@@ -193,95 +185,68 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
 
     private void Start(TimeSpan delay, MessageSearchCursor? before)
     {
-        this.IsSearching = true;
-        CancellationTokenSource cts = new();
-        _inFlight = cts;
-        this.Settled = this.RunAsync(_query, delay, before, cts);
+        string query = _query;
+        this.Settled = _run.RunAsync(
+            async ct =>
+            {
+                await Task.Delay(delay, _time, ct).ConfigureAwait(true);
+                return await _session
+                    .SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, PageSize, before, ct)
+                    .ConfigureAwait(true);
+            },
+            (page, more) => this.Show(page, more, query, append: before is not null));
     }
 
-    private async Task RunAsync(string query, TimeSpan delay, MessageSearchCursor? before, CancellationTokenSource cts)
+    private void Show(MessageSearchPage page, bool more, string query, bool append)
     {
-        List<MessageRemoval> missed = [];
-        try
+        if (page.Status != OpStatus.Ok)
         {
-            await Task.Delay(delay, _time, cts.Token).ConfigureAwait(true);
-            _missed = missed;
-            MessageSearchPage page = await _session
-                .SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, PageSize, before, cts.Token)
-                .ConfigureAwait(true);
-            if (cts.IsCancellationRequested)
+            // The hits on screen answered an earlier query, unless it was a further page of this one.
+            if (!append)
             {
-                return;
+                this.Results.Clear();
             }
 
-            if (page.Status != OpStatus.Ok)
-            {
-                // The hits on screen answered an earlier query, unless it was a further page of this one.
-                if (before is null)
-                {
-                    this.Results.Clear();
-                }
-
-                this.HasFailed = true;
-                return;
-            }
-
-            IReadOnlyList<ChatMessageItem> hits = page.Messages;
-            DateTimeOffset now = _time.GetUtcNow();
-            WorkspaceSection section = _activeSection();
-            List<SidebarMessageHitViewModel> vms = new(hits.Count);
-            for (int i = 0; i < hits.Count; i++)
-            {
-                ChatMessageItem hit = hits[i];
-                ConversationRoomItem? room = _findRoom(hit.RoomId);
-                if (room is null || room.Section != section || missed.Exists(r => r.Covers(hit.RoomId, hit.MessageId, hit.RoomSeq)))
-                {
-                    continue;
-                }
-
-                vms.Add(new SidebarMessageHitViewModel(
-                    hit.RoomId,
-                    hit.MessageId,
-                    hit.RoomSeq,
-                    room.Title,
-                    hit.SenderName,
-                    SearchSnippetBuilder.Build(MessageBodyDisplay.Resolve(hit.Body, room.ExternalChannel, _loc), query),
-                    RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
-                    this.OnJump));
-            }
-
-            if (before is null)
-            {
-                this.Results.ReplaceAll(vms);
-            }
-            else
-            {
-                foreach (SidebarMessageHitViewModel vm in vms)
-                {
-                    this.Results.Add(vm);
-                }
-            }
-
-            // From what the server returned: a page of which nothing is shown still leads to the next one.
-            _next = hits.Count > 0 ? new MessageSearchCursor(hits[^1].CreatedAtUtc, hits[^1].MessageId) : null;
-            this.CanLoadMore = hits.Count >= PageSize;
-            this.HasNoResults = this.Results.Count == 0 && !this.CanLoadMore;
+            this.HasFailed = true;
+            return;
         }
-        catch (OperationCanceledException)
+
+        DateTimeOffset now = _time.GetUtcNow();
+        WorkspaceSection section = _activeSection();
+        List<SidebarMessageHitViewModel> vms = new(page.Messages.Count);
+        foreach (ChatMessageItem hit in page.Messages)
         {
-            // Superseded by a newer query or a reset.
-        }
-        finally
-        {
-            if (ReferenceEquals(_inFlight, cts))
+            ConversationRoomItem? room = _findRoom(hit.RoomId);
+            if (room is null || room.Section != section)
             {
-                this.IsSearching = false;
-                _inFlight = null;
-                _missed = null;
+                continue;
             }
 
-            cts.Dispose();
+            vms.Add(new SidebarMessageHitViewModel(
+                hit.RoomId,
+                hit.MessageId,
+                hit.RoomSeq,
+                room.Title,
+                hit.SenderName,
+                SearchSnippetBuilder.Build(MessageBodyDisplay.Resolve(hit.Body, room.ExternalChannel, _loc), query),
+                RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
+                this.OnJump));
         }
+
+        if (append)
+        {
+            foreach (SidebarMessageHitViewModel vm in vms)
+            {
+                this.Results.Add(vm);
+            }
+        }
+        else
+        {
+            this.Results.ReplaceAll(vms);
+        }
+
+        this.CanLoadMore = more;
+        this.HasNoResults = this.Results.Count == 0 && !this.CanLoadMore;
     }
 
     private void OnJump(Guid roomId, Guid messageId, long roomSeq) => _ = this.JumpAsync(roomId, messageId, roomSeq);
@@ -296,18 +261,10 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         }
     }
 
-    private void CancelInFlight()
-    {
-        CancellationTokenSource? previous = _inFlight;
-        _inFlight = null;
-        previous?.Cancel();
-    }
-
     private void ClearState()
     {
         this.Results.Clear();
         this.IsActive = false;
-        this.IsSearching = false;
         this.HasNoResults = false;
         this.HasFailed = false;
         this.IsNotSearched = false;
