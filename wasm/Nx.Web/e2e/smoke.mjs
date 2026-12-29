@@ -1976,6 +1976,114 @@ async function auditFlow(page, base, memberName, watch) {
     await page.locator('tr.audit-row').first().waitFor({ timeout: 30000 });
 }
 
+// The theme (prompt 687): each choice with the system emulated as the opposite, the page's real background after a
+// reload and before the app starts, the second tab, and "system" following the system live. With NX_SMOKE_SHOTS also
+// every screen in the chosen light and dark at 1440 and 390 px.
+const PAGE_BACKGROUND = { light: 'rgb(238, 240, 241)', dark: 'rgb(11, 13, 14)' };
+
+async function themeFlow(browser, base, watch) {
+    const background = page => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const themeColor = page => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')]
+        .find(meta => window.matchMedia(meta.media).matches)?.content);
+    const open = async page => {
+        await page.waitForSelector('#account-menu', { timeout: 60000 });
+        await page.click('#account-menu');
+        await page.waitForSelector('#account-popover:popover-open #theme-system');
+    };
+    for (const [choice, system] of [['light', 'dark'], ['dark', 'light']]) {
+        const context = await browser.newContext({ locale: 'vi-VN', colorScheme: system, serviceWorkers: 'block' });
+        const page = await context.newPage();
+        watch(page);
+        await signIn(page, base);
+        await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+        await open(page);
+        check(`theme: nothing stored follows the ${system} system`,
+            (await page.locator('#theme-system').isChecked()) && (await background(page)) === PAGE_BACKGROUND[system]);
+        const second = await context.newPage();
+        watch(second);
+        await second.goto(`${base}/overview`);
+        await second.waitForSelector('#overview-verdict', { timeout: 60000 });
+
+        await page.check(`#theme-${choice}`);
+        check(`theme: choosing ${choice} shows at once`, (await background(page)) === PAGE_BACKGROUND[choice], await background(page));
+        check(`theme: ${choice} sets the browser's theme colour`, (await themeColor(page)) === (choice === 'light' ? '#eef0f1' : '#0b0d0e'));
+        check(`theme: ${choice} sets the color scheme of controls`,
+            (await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)) === choice);
+        await second.waitForFunction(value => document.documentElement.getAttribute('data-theme') === value, choice);
+        check(`theme: the second tab follows to ${choice}`, (await background(second)) === PAGE_BACKGROUND[choice]
+            && (await second.locator(`#theme-${choice}`).isChecked()));
+        await second.close();
+
+        // With the app's script held back, only the script in <head> can have set the attribute.
+        await page.route('**/_framework/blazor.webassembly.js', route => route.abort());
+        await page.reload();
+        check(`theme: ${choice} is there before the app starts`, (await background(page)) === PAGE_BACKGROUND[choice], await background(page));
+        await page.unroute('**/_framework/blazor.webassembly.js');
+        await page.reload();
+        await open(page);
+        check(`theme: ${choice} is remembered after a reload`, (await background(page)) === PAGE_BACKGROUND[choice]
+            && (await page.locator(`#theme-${choice}`).isChecked()));
+
+        await page.check('#theme-system');
+        check('theme: choosing the system removes the stored value',
+            (await page.evaluate(() => window.localStorage.getItem('nx.admin.theme'))) === null && (await background(page)) === PAGE_BACKGROUND[system]);
+        await page.emulateMedia({ colorScheme: choice });
+        check('theme: with the system chosen a change of the system is followed live', (await background(page)) === PAGE_BACKGROUND[choice]);
+        await page.emulateMedia({ colorScheme: system });
+
+        await page.focus('#theme-system');
+        await page.keyboard.press('ArrowDown');
+        check('theme: the arrow keys move in the radio buttons of the menu',
+            (await page.evaluate(() => document.activeElement?.id)) === 'theme-light' && (await page.locator('#theme-light').isChecked()));
+
+        await page.check(`#theme-${choice}`);
+        await page.click('#sign-out');
+        await page.waitForSelector('#login-submit', { timeout: 30000 });
+        check(`theme: ${choice} stays after signing out`, (await background(page)) === PAGE_BACKGROUND[choice]);
+        if (process.env.NX_SMOKE_SHOTS) { await themeShots(page, base, choice); }
+        await context.close();
+    }
+}
+
+async function themeShots(page, base, theme) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    mkdirSync(dir, { recursive: true });
+    const shoot = async (name, width, fullPage = true) => {
+        await sleep(500);
+        await page.screenshot({ path: join(dir, `theme-${name}-${theme}-${width}.png`), fullPage });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        check(`theme ${name} ${theme} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+    };
+    const sizes = [[1440, 900], [390, 844]];
+    for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await page.waitForSelector('#login-submit', { timeout: 60000 });
+        await shoot('signin', width);
+    }
+    await signIn(page, base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        for (const route of ['overview', 'members', 'roles', 'units', 'sessions', 'channels', 'proxies', 'availability', 'statistics', 'tags',
+            'quick-replies', 'deal-stages', 'settings', 'storage', 'announcements', 'rooms', 'audit', 'data-requests']) {
+            await page.goto(`${base}/${route}`);
+            await page.waitForSelector('main h1', { timeout: 60000 });
+            await sleep(700);
+            await shoot(route, width);
+        }
+        await page.goto(`${base}/members`);
+        await page.waitForSelector('#members-add', { timeout: 60000 });
+        await page.click('#members-add');
+        await page.waitForSelector('.dialog');
+        await shoot('dialog', width, false);
+        await page.keyboard.press('Escape');
+        await page.click('#account-menu');
+        await page.waitForSelector('#account-popover:popover-open #theme-system');
+        await shoot('chooser', width, false);
+        await page.keyboard.press('Escape');
+    }
+}
+
 async function main() {
     const pg = await startPostgres();
     const host = await startHost(pg);
@@ -2612,6 +2720,7 @@ async function main() {
 
         // ---- Administration of chat rooms (prompt 524).
         await roomsFlow(page, pg);
+        await themeFlow(browser, site.base, watch);
 
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();

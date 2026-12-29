@@ -1,0 +1,19 @@
+@inject IJSRuntime Js
+@inject IStringLocalizer<Strings> L
+@* js/theme.js owns the choice: it checks the right button and listens for a change, so nothing is bound here. *@
+<fieldset class="account__theme">
+    <legend>@L["Theme_Label"]</legend>
+    <label class="check"><input id="theme-system" type="radio" name="nx-theme" value="system" /><span>@L["Theme_System"]</span></label>
+    <label class="check"><input id="theme-light" type="radio" name="nx-theme" value="light" /><span>@L["Theme_Light"]</span></label>
+    <label class="check"><input id="theme-dark" type="radio" name="nx-theme" value="dark" /><span>@L["Theme_Dark"]</span></label>
+</fieldset>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Js.InvokeVoidAsync("nxTheme.sync");
+        }
+    }
+}
