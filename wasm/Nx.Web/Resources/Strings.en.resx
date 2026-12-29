@@ -637,6 +637,12 @@
   <data name="Channels_Login_Expired" xml:space="preserve"><value>The QR code expired.</value></data>
   <data name="Channels_Login_Declined" xml:space="preserve"><value>The login was declined on the phone.</value></data>
   <data name="Channels_Login_Failed" xml:space="preserve"><value>The login failed. Please try again.</value></data>
+  <data name="Channels_Login_Unreachable" xml:space="preserve"><value>{0} did not answer. Try again in a few minutes.</value></data>
+  <data name="Channels_Login_Refused" xml:space="preserve"><value>{0} refused this sign-in. Try again in a few minutes.</value></data>
+  <data name="Channels_Login_SessionNotConfirmed" xml:space="preserve"><value>The code was scanned, but {0} did not allow the sign-in. Create a new code and scan again.</value></data>
+  <data name="Channels_Login_StartingLater" xml:space="preserve"><value>Signed in. The account connects in a few minutes.</value></data>
+  <data name="Channels_Login_AccountGone" xml:space="preserve"><value>This account is no longer in the list.</value></data>
+  <data name="Channels_Login_Interrupted" xml:space="preserve"><value>The {0} connector has just restarted. Try again.</value></data>
   <data name="Channels_Login_Cancelled" xml:space="preserve"><value>The login was cancelled.</value></data>
   <data name="Channels_Login_NoResponse" xml:space="preserve"><value>The Zalo connector did not answer. It may not be switched on, or it may be restarting. Ask the person who runs the server.</value></data>
   <data name="Channels_Login_ConnectionLost" xml:space="preserve"><value>The connection was lost during the login. Please try again.</value></data>
