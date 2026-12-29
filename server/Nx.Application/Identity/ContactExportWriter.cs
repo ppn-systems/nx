@@ -467,7 +467,15 @@ internal sealed class ContactExportWriter
         w.WriteString("dealId", d.DealId);
         w.WriteString("contactId", d.ContactId);
         w.WriteString("step", d.Step);
-        w.WriteString("channel", ((ChannelKind)d.ChannelKind).ToString());
+        if (d.ChannelKind == 0)
+        {
+            w.WriteNull("channel");
+        }
+        else
+        {
+            w.WriteString("channel", ((ChannelKind)d.ChannelKind).ToString());
+        }
+
         w.WriteString("need", d.Need);
         if (d.Amount is { } amount)
         {

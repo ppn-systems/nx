@@ -39,6 +39,16 @@ internal sealed class FollowUpSocketClient : IFollowUpSocketClient
     }
 
     /// <inheritdoc />
+    public Task<FollowUpOutcome> SetContactFollowUpAsync(Guid contactId, FollowUpDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        return _channel.RequestPooledAsync<SetContactFollowUp, SetFollowUpReply, FollowUpOutcome>(
+            req => PopulateSetForContact(req, contactId, draft),
+            static reply => new FollowUpOutcome(reply.Status, Copy(reply.FollowUp)),
+            ct);
+    }
+
+    /// <inheritdoc />
     public Task<FollowUpOutcome> FinishFollowUpAsync(Guid followUpId, int version, FollowUpDraft? nextFollowUp, CancellationToken ct = default)
         => _channel.RequestPooledAsync<FinishFollowUp, FinishFollowUpReply, FollowUpOutcome>(
             req => PopulateFinish(req, followUpId, version, nextFollowUp),
@@ -74,6 +84,15 @@ internal sealed class FollowUpSocketClient : IFollowUpSocketClient
     internal static void PopulateSet(SetFollowUp req, Guid conversationId, FollowUpDraft draft)
     {
         req.ConversationId = conversationId;
+        req.Kind = draft.Kind;
+        req.Note = draft.Note ?? string.Empty;
+        req.DueAtUnixMs = draft.DueAtUnixMs;
+        req.MemberId = draft.MemberId;
+    }
+
+    internal static void PopulateSetForContact(SetContactFollowUp req, Guid contactId, FollowUpDraft draft)
+    {
+        req.ContactId = contactId;
         req.Kind = draft.Kind;
         req.Note = draft.Note ?? string.Empty;
         req.DueAtUnixMs = draft.DueAtUnixMs;

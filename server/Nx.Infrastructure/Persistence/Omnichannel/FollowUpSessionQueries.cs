@@ -27,7 +27,7 @@ internal static class FollowUpSessionQueries
         {
             Id = reader.GetGuid(at + 0),
             ContactId = reader.GetGuid(at + 1),
-            ConversationId = reader.GetGuid(at + 2),
+            ConversationId = await reader.ReadNullableGuidAsync(at + 2, ct).ConfigureAwait(false) ?? Guid.Empty,
             Kind = (Nx.Contracts.Omnichannel.FollowUps.FollowUpKind)(byte)reader.GetInt16(at + 3),
             Note = reader.GetString(at + 4),
             DueAt = await reader.GetFieldValueAsync<DateTimeOffset>(at + 5, ct).ConfigureAwait(false),
@@ -69,14 +69,33 @@ internal static class FollowUpSessionQueries
             moved = await move.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
-        if (cancelled == 0 && moved == 0)
+        FollowUpRecord? open = await ReadOpenAsync(session, organizationId, survivorId, ct).ConfigureAwait(false);
+        int placed = 0;
+        if (open is { } && open.ConversationId == Guid.Empty)
         {
-            return (false, null);
+            using NpgsqlCommand place = new(FollowUpSql.SetConversationForMerge, session.Connection, session.Transaction);
+            _ = place.Parameters.AddWithValue(organizationId.Value);
+            _ = place.Parameters.AddWithValue(open.MemberId);
+            _ = place.Parameters.AddWithValue(survivorId);
+            placed = await place.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            if (placed > 0)
+            {
+                open = await ReadOpenAsync(session, organizationId, survivorId, ct).ConfigureAwait(false);
+            }
         }
 
-        using NpgsqlCommand open = new(FollowUpSql.GetOpen, session.Connection, session.Transaction);
-        _ = open.Parameters.AddWithValue(organizationId.Value);
-        _ = open.Parameters.AddWithValue(survivorId);
-        return (true, await ReadOneAsync(open, ct).ConfigureAwait(false));
+        return cancelled == 0 && moved == 0 && placed == 0 ? (false, null) : (true, open);
+    }
+
+    private static async Task<FollowUpRecord?> ReadOpenAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid contactId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(FollowUpSql.GetOpen, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(contactId);
+        return await ReadOneAsync(cmd, ct).ConfigureAwait(false);
     }
 }

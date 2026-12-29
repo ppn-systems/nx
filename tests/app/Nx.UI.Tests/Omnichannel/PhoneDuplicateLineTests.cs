@@ -16,6 +16,7 @@ using Nx.UI.Core.Platform;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -54,6 +55,24 @@ public sealed class PhoneDuplicateLineTests
 
             loc.Locale = AppLocale.English;
             Assert.Equal("Same number as Hoa", line.Text);
+        }
+    }
+
+    // A customer added by hand has no conversation: the name opens their record, under the name the line says.
+    [Fact]
+    public async Task TheNameOfACustomerWithoutAConversation_OpensTheirRecord()
+    {
+        PhoneDuplicateItem byHand = new(Guid.CreateVersion7(), "Chị Mai", Guid.Empty, Guid.Empty, default);
+        IWorkspaceSession session = Session(OmnichannelPermissionSet.All, byHand);
+        _ = session.CustomerCareClient.Returns(new FakeCustomerCareClient());
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.CustomerInfo.PhoneDuplicates.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.True(vm.Navigation.IsCrmSection);
+            Assert.Equal((byHand.ContactId, "Chị Mai"), (vm.Customers.Record.ContactId, vm.Customers.Record.Name));
+            _ = session.DidNotReceive().MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         }
     }
 

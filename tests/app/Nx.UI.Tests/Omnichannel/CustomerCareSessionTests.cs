@@ -116,6 +116,29 @@ public sealed class CustomerCareSessionTests
     }
 
     [Fact]
+    public async Task ACustomerNamedAlone_HasTheirTaskSet_AndTheirNameRead()
+    {
+        ChannelSessionFixture f = Create();
+        await using (f.ConfigureAwait(true))
+        {
+            Guid contact = Guid.CreateVersion7();
+            _ = f.Socket.FollowUps.SetContactFollowUpAsync(Arg.Any<Guid>(), Arg.Any<FollowUpDraft>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new FollowUpOutcome(OpStatus.Ok, OpenTask())));
+            _ = f.Socket.ChannelContacts.GetChannelContactAsync(contact, Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult(new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(contact, "Chị Mai", string.Empty))));
+            ICustomerCareClient care = f.Session.CustomerCareClient;
+
+            CustomerTaskWrite set = await care.SetContactTaskAsync(
+                contact, new CustomerTaskDraft(FollowUpKind.Meet, "Mang báo giá", DateTimeOffset.FromUnixTimeMilliseconds(Due), Guid.Empty)).ConfigureAwait(true);
+
+            _ = await f.Socket.FollowUps.Received(1).SetContactFollowUpAsync(
+                contact, new FollowUpDraft(FollowUpKind.Meet, "Mang báo giá", Due, Guid.Empty), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, set.Status);
+            Assert.Equal((OpStatus.Ok, "Chị Mai"), await care.LoadCustomerNameAsync(contact).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
     public async Task ADealWrite_SendsWhatWasAsked_AndAppliesTheDealOfARefusal()
     {
         ChannelSessionFixture f = Create();

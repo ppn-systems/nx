@@ -205,7 +205,23 @@ public sealed partial class ShowcaseWorkspaceSession
                 return Task.FromResult(new CustomerTaskWrite(OpStatus.NotFound, null));
             }
 
-            Guid contactId = room.ChannelContactId;
+            return Task.FromResult(this.Put(room.ChannelContactId, conversationId, draft));
+        }
+
+        public Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
+            => Task.FromResult(this.Put(
+                contactId, rooms.Values.FirstOrDefault(r => r.ChannelContactId == contactId)?.RoomId ?? Guid.Empty, draft));
+
+        public Task<(OpStatus Status, string Name)> LoadCustomerNameAsync(Guid contactId, CancellationToken ct = default)
+        {
+            string? name = _others.TryGetValue(contactId, out (string Name, Guid AssigneeId) other)
+                ? other.Name
+                : rooms.Values.FirstOrDefault(r => r.ChannelContactId == contactId)?.Title;
+            return Task.FromResult(name is null ? (OpStatus.NotFound, string.Empty) : (OpStatus.Ok, name));
+        }
+
+        private CustomerTaskWrite Put(Guid contactId, Guid conversationId, CustomerTaskDraft draft)
+        {
             _ = _tasks.RemoveAll(t => t.ContactId == contactId && t.DoneAtUtc is null);
             CustomerTask task = new(
                 Guid.CreateVersion7(), contactId, conversationId, draft.Kind, draft.Note.Trim(), draft.DueAtUtc, 1, null)
@@ -215,7 +231,7 @@ public sealed partial class ShowcaseWorkspaceSession
             _tasks.Add(task);
             this.Mirror(contactId);
             this.TaskChanged?.Invoke(contactId, task);
-            return Task.FromResult(new CustomerTaskWrite(OpStatus.Ok, task));
+            return new CustomerTaskWrite(OpStatus.Ok, task);
         }
 
         public Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)

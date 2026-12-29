@@ -26,6 +26,9 @@ public sealed record NotificationOutboxEntry
     /// <summary>Customer conversation identifier; empty when the entry is not about one.</summary>
     public Guid ConversationId { get; init; }
 
+    /// <summary>The customer, for an entry about one who has no conversation; empty otherwise.</summary>
+    public Guid ContactId { get; init; }
+
     /// <summary>Committed room sequence that triggered the notification.</summary>
     public long RoomSeq { get; init; }
 

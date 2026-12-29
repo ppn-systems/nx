@@ -18,6 +18,7 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     private readonly Action _closeSettings;
     private string _targetScopeKey = string.Empty;
     private Guid _targetRoomId;
+    private Func<Task>? _targetOpen;
     private bool _inert;
     private StandingNotice? _standing;
 
@@ -70,7 +71,8 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     /// <param name="title">Toast title.</param>
     /// <param name="subtitle">Toast subtitle.</param>
     /// <param name="playSound">Whether to play the notification sound.</param>
-    public void Show(string scopeKey, Guid roomId, string title, string subtitle, bool playSound)
+    /// <param name="open">Opens what no room stands for, after the scope is active.</param>
+    public void Show(string scopeKey, Guid roomId, string title, string subtitle, bool playSound, Func<Task>? open = null)
     {
         // A notice that is not pinned gives way for good.
         if (_standing is { IsPinned: false } replaced)
@@ -83,6 +85,7 @@ public sealed partial class NotificationToastViewModel : ObservableObject
         _inert = false;
         _targetScopeKey = scopeKey;
         _targetRoomId = roomId;
+        _targetOpen = open;
         this.Title = title;
         this.Subtitle = subtitle;
         this.IsVisible = true;
@@ -102,11 +105,12 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     /// <param name="title">Toast title.</param>
     /// <param name="subtitle">Toast subtitle.</param>
     /// <param name="playSound">Whether to play the notification sound.</param>
-    public void ShowArrival(string scopeKey, Guid roomId, string title, string subtitle, bool playSound)
+    /// <param name="open">Opens what no room stands for, after the scope is active.</param>
+    public void ShowArrival(string scopeKey, Guid roomId, string title, string subtitle, bool playSound, Func<Task>? open = null)
     {
         if (!this.IsStandingNotice || _standing is not { IsPinned: true })
         {
-            this.Show(scopeKey, roomId, title, subtitle, playSound);
+            this.Show(scopeKey, roomId, title, subtitle, playSound, open);
         }
         else if (playSound)
         {
@@ -208,6 +212,7 @@ public sealed partial class NotificationToastViewModel : ObservableObject
 
         // Taken before a pinned notice comes back over it.
         Guid roomId = _targetRoomId;
+        Func<Task>? open = _targetOpen;
         string scopeKey = _targetScopeKey;
         this.IsVisible = false;
         this.RestoreStanding();
@@ -218,7 +223,11 @@ public sealed partial class NotificationToastViewModel : ObservableObject
             _ = _activateScopeIfKnown(scopeKey);
         }
 
-        if (roomId != Guid.Empty)
+        if (open is not null)
+        {
+            await open().ConfigureAwait(true);
+        }
+        else if (roomId != Guid.Empty)
         {
             await _selectRoomInActiveWorkspace(roomId).ConfigureAwait(true);
         }
@@ -237,6 +246,7 @@ public sealed partial class NotificationToastViewModel : ObservableObject
         _inert = false;
         _targetScopeKey = string.Empty;
         _targetRoomId = Guid.Empty;
+        _targetOpen = null;
         this.Title = notice.Title;
         this.Subtitle = notice.Subtitle;
         this.IsStandingNotice = true;

@@ -15,7 +15,7 @@ public sealed record FollowUpRecord
     /// <summary>Gets the contact it belongs to.</summary>
     public required Guid ContactId { get; init; }
 
-    /// <summary>Gets the conversation it was made in.</summary>
+    /// <summary>Gets the conversation it was made in; empty for a customer without one.</summary>
     public required Guid ConversationId { get; init; }
 
     /// <summary>Gets what the agent means to do.</summary>

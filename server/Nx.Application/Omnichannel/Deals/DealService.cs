@@ -210,7 +210,7 @@ public sealed class DealService : IDealService
             return new DealMutationResult(gate, null);
         }
 
-        if (contactId == Guid.Empty || conversationId == Guid.Empty)
+        if (contactId == Guid.Empty)
         {
             return new DealMutationResult(OpStatus.Invalid, null);
         }

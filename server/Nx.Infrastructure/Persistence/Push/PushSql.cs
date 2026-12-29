@@ -56,7 +56,7 @@ internal static class PushSql
         SET state = {PushDeliveryStateSending}, claimed_at = $2, attempts = o.attempts + 1
         FROM due
         WHERE o.organization_id = due.organization_id AND o.id = due.id
-        RETURNING o.organization_id, o.id, o.member_id, o.room_id, o.seq, o.reason, o.attempts, o.conversation_id;
+        RETURNING o.organization_id, o.id, o.member_id, o.room_id, o.seq, o.reason, o.attempts, o.conversation_id, o.contact_id;
         """;
 
     // The session of the device d still signs its member in at $2: the same rule as DeviceSessionRecord.IsExpiredAt. A device

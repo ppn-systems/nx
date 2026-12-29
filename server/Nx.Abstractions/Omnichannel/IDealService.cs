@@ -53,7 +53,10 @@ public interface IDealService
     /// <summary>Lists the deals of one contact.</summary>
     Task<DealListResult> GetContactDealsAsync(RequestContext context, Guid contactId, CancellationToken ct = default);
 
-    /// <summary>Opens a deal that began on a direct conversation of the contact.</summary>
+    /// <summary>
+    /// Opens a deal that began on a direct conversation of the contact; with an empty <paramref name="conversationId"/>, for
+    /// the contact alone.
+    /// </summary>
     Task<DealMutationResult> OpenAsync(RequestContext context, Guid contactId, Guid conversationId, CancellationToken ct = default);
 
     /// <summary>Writes the need and the amount of an open deal.</summary>

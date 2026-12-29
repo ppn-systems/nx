@@ -325,6 +325,7 @@ public sealed class InboxServiceTests
             Arg.Is<IReadOnlyList<DealRecord>>(d => d.Count == 1 && d[0] == deal),
             Arg.Any<IReadOnlyList<ConversationSummary>>(),
             true,
+            Arg.Any<Guid>(),
             Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await inbox.Received().GetRowsAsync(s_organization, MemberId.Empty, survivor.ConversationIds, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }

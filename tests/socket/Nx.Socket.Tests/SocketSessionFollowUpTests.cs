@@ -47,6 +47,21 @@ public sealed class SocketSessionFollowUpTests
     }
 
     [Fact]
+    public void SetForContact_Populate_RoundTrips()
+    {
+        Guid contact = Guid.CreateVersion7();
+        Guid member = Guid.CreateVersion7();
+        using SetContactFollowUp req = new();
+        FollowUpSocketClient.PopulateSetForContact(req, contact, new FollowUpDraft(FollowUpKind.Meet, "gặp phụ huynh", 1_800_000_000_123, member));
+
+        using SetContactFollowUp copy = SetContactFollowUp.Deserialize(req.Serialize());
+
+        Assert.Equal(
+            (contact, FollowUpKind.Meet, "gặp phụ huynh", 1_800_000_000_123L, member),
+            (copy.ContactId, copy.Kind, copy.Note, copy.DueAtUnixMs, copy.MemberId));
+    }
+
+    [Fact]
     public void Finish_Populate_CarriesTheNextOne_OrNoDueTime()
     {
         Guid followUp = Guid.CreateVersion7();

@@ -23,7 +23,10 @@ public sealed partial class OpenDeal : PacketBase<OpenDeal>, IPacketStaticOpcode
     [SerializeOrder(0)]
     public Guid ContactId { get; set; }
 
-    /// <summary>Conversation of the contact the deal begins on; its channel account is kept.</summary>
+    /// <summary>
+    /// Conversation of the contact the deal begins on; its channel account is kept. <see cref="Guid.Empty"/> names the
+    /// contact alone: its newest direct conversation is taken, and none for a contact without a conversation.
+    /// </summary>
     [SerializeOrder(1)]
     public Guid ConversationId { get; set; }
 }

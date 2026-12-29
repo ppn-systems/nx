@@ -39,6 +39,12 @@ public interface IFollowUpService
     /// <summary>Sets the follow-up of the customer of a conversation.</summary>
     Task<FollowUpResult> SetAsync(RequestContext context, Guid conversationId, FollowUpRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Sets the follow-up of a customer named alone. It is made in a conversation of theirs when they have one; without one it
+    /// can only be for the member who added them or for one who may assign conversations.
+    /// </summary>
+    Task<FollowUpResult> SetForContactAsync(RequestContext context, Guid contactId, FollowUpRequest request, CancellationToken ct = default);
+
     /// <summary>Finishes a follow-up, optionally with the next one.</summary>
     Task<FollowUpResult> FinishAsync(RequestContext context, Guid followUpId, int version, FollowUpRequest? following, CancellationToken ct = default);
 

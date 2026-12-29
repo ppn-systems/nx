@@ -238,7 +238,7 @@ public sealed class FollowUpServiceTests
     {
         (Guid conversation, Guid contact) = await this.SeedAsync().ConfigureAwait(true);
         IFollowUpRealtimeNotifier broken = Substitute.For<IFollowUpRealtimeNotifier>();
-        _ = broken.PublishFollowUpChangedAsync(default, default, default, default!, default)
+        _ = broken.PublishFollowUpChangedAsync(default, default, default, default!, default, default)
             .ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("offline")));
         FollowUpService service = new(_followUps, _inbox, _store, _identity, new HandlersResolver(), broken, _time, NullLogger<FollowUpService>.Instance);
 
@@ -352,6 +352,49 @@ public sealed class FollowUpServiceTests
         return id;
     }
 
+    // A customer added by hand by s_a1: seen by who added them and by who assigns.
+    [Fact]
+    public async Task ATaskOfACustomerWithoutAConversation_IsForWhoAddedThemOrAssigns_AndOnlySoSet()
+    {
+        _ = await this.SeedAsync().ConfigureAwait(true);
+        Guid contact = this.SeedByHand(s_a1);
+        FollowUpService service = new(_followUps, _inbox, _store, _identity, new HandlersResolver(s_admin), _realtime, _time, NullLogger<FollowUpService>.Instance);
+        FollowUpRequest For(MemberId member) => new(FollowUpKind.Call, "gọi lại", this.NowMs + 60_000, member.Value);
+
+        FollowUpResult stranger = await service.SetForContactAsync(Agent(s_a2), contact, For(s_a2)).ConfigureAwait(true);
+        FollowUpResult forStranger = await service.SetForContactAsync(Admin, contact, For(s_a2)).ConfigureAwait(true);
+        FollowUpResult forAssigner = await service.SetForContactAsync(Admin, contact, For(s_admin)).ConfigureAwait(true);
+        FollowUpResult forCreator = await service.SetForContactAsync(Agent(s_a1), contact, For(s_a1)).ConfigureAwait(true);
+        FollowUpResult handedToStranger = await service.FinishAsync(Agent(s_a1), forCreator.Open!.Id, forCreator.Open.Version, For(s_a2)).ConfigureAwait(true);
+        FollowUpResult next = await service.FinishAsync(Agent(s_a1), forCreator.Open.Id, forCreator.Open.Version, For(s_a1)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, stranger.Status);
+        Assert.Equal(OpStatus.Invalid, forStranger.Status);
+        Assert.Equal(OpStatus.Ok, forAssigner.Status);
+        Assert.Equal((OpStatus.Ok, Guid.Empty), (forCreator.Status, forCreator.Open.ConversationId));
+        Assert.Equal(OpStatus.Invalid, handedToStranger.Status);
+        Assert.Equal((OpStatus.Ok, Guid.Empty), (next.Status, next.Open!.ConversationId));
+    }
+
+    [Fact]
+    public async Task ATaskNamingTheContactAlone_GoesToItsNewestConversation()
+    {
+        (Guid first, Guid contact) = await this.SeedAsync(s_a1.Value).ConfigureAwait(true);
+        Guid newest = this.SeedAnother(contact, 5, s_a1.Value);
+        _inbox.SeedContact(s_organization, new ContactProfile { Id = contact, DisplayName = "Khách Zalo", ConversationIds = [first, newest] });
+
+        FollowUpResult set = await _service.SetForContactAsync(Agent(s_a1), contact, new FollowUpRequest(FollowUpKind.Call, "gọi lại", this.NowMs + 60_000, Guid.Empty)).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, newest), (set.Status, set.Open!.ConversationId));
+    }
+
+    private Guid SeedByHand(MemberId addedBy)
+    {
+        Guid contact = Guid.CreateVersion7();
+        _inbox.SeedContact(s_organization, new ContactProfile { Id = contact, DisplayName = "Khách mới", CreatedByMemberId = addedBy.Value });
+        return contact;
+    }
+
     private Task<FollowUpResult> SetAsync(RequestContext context, Guid conversation)
         => _service.SetAsync(context, conversation, new FollowUpRequest(FollowUpKind.Call, "gọi lại", this.NowMs + 60_000, Guid.Empty));
 
@@ -453,10 +496,12 @@ public sealed class FollowUpServiceTests
         ]);
 
     // Everybody may handle customers but the reader.
-    private sealed class HandlersResolver : IMemberPermissionResolver
+    private sealed class HandlersResolver(MemberId? assigner = null) : IMemberPermissionResolver
     {
         public Task<EffectivePermissionSet> ResolveEffectivePermissionsAsync(MemberRecord member, CancellationToken ct = default)
-            => Task.FromResult(Permitted(member.Id == s_reader ? Permissions.OmnichannelConversationRead : Permissions.OmnichannelConversationHandle));
+            => Task.FromResult(member.Id == assigner
+                ? Permitted(Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign)
+                : Permitted(member.Id == s_reader ? Permissions.OmnichannelConversationRead : Permissions.OmnichannelConversationHandle));
 
         public Task<EffectivePermissionSet> RefreshMemberPermissionsAsync(OrganizationId organizationId, MemberId memberId, bool forceEmptyWhenNoAssignments, CancellationToken ct = default)
             => throw new NotSupportedException();

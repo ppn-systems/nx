@@ -45,6 +45,7 @@ internal sealed class DealRealtimeNotifier : IDealRealtimeNotifier
         IReadOnlyList<DealRecord> deals,
         IReadOnlyList<ConversationSummary> conversations,
         bool conversationsChanged,
+        Guid addedBy,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(deals);
@@ -52,9 +53,10 @@ internal sealed class DealRealtimeNotifier : IDealRealtimeNotifier
 
         try
         {
-            // The audience of a contact change: who may see one of the contact's conversations, managers when it has none.
+            // The audience of a contact change: who may see one of the contact's conversations. Without one, the managers and
+            // the member who added the contact.
             IReadOnlyList<Audience> audiences = conversations.Count == 0
-                ? [new Audience(VisibilityMode.AssignedOnly, [])]
+                ? [new Audience(VisibilityMode.AssignedOnly, addedBy == Guid.Empty ? [] : [addedBy])]
                 : await _fanOut.ResolveAudiencesAsync(organizationId, [.. conversations.Select(static c => c.Conversation)], ct).ConfigureAwait(false);
 
             foreach (DealRecord deal in deals)

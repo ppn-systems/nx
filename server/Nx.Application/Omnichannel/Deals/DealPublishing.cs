@@ -50,7 +50,7 @@ internal static class DealPublishing
             IReadOnlyList<ConversationSummary> rows = profile is null
                 ? []
                 : await inbox.GetRowsAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct).ConfigureAwait(false);
-            await realtime.PublishDealsChangedAsync(organizationId, deals, rows, conversationsChanged, ct).ConfigureAwait(false);
+            await realtime.PublishDealsChangedAsync(organizationId, deals, rows, conversationsChanged, profile?.CreatedByMemberId ?? Guid.Empty, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
