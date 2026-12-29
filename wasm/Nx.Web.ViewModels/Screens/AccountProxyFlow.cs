@@ -54,7 +54,7 @@ public sealed class AccountProxyFlow
     public string? ErrorKey { get; private set; }
 
     /// <summary>Gets a value indicating whether there is something to send.</summary>
-    public bool CanSave => this.Account is { } account && !this.IsBusy && this.Selected != account.EgressProxyId;
+    public bool CanSave => this.Account is { } account && !this.IsBusy && this.Proxies.IsRead && this.Selected != account.EgressProxyId;
 
     /// <summary>Returns whether the platform of the account takes a proxy.</summary>
     public static bool Supports(ChannelAccountSnapshot account)

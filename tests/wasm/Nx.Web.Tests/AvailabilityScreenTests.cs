@@ -116,6 +116,9 @@ public sealed class AvailabilityScreenTests
         return f;
     }
 
+    // From a pool thread, so that what waits for the answer has run when this returns.
+    private static Task AnswerAsync(Action answer) => Task.Run(answer);
+
     private static AvailabilityRow Row(Fixture f, Guid id) => f.Screen.Rows.Single(r => r.MemberId == id);
 
     [Fact]
@@ -575,12 +578,12 @@ public sealed class AvailabilityScreenTests
         f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 0, s_self);
         held.SetResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot { ChannelAccountId = s_list }));
 
-        Assert.True(f.Screen.ListsIncomplete);
+        Assert.False(f.Screen.ListsIncomplete);
         _ = await f.Accounts.Received(2).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
         TaskCompletionSource read = new();
         f.Screen.Changed += () =>
         {
-            if (!f.Screen.ListsIncomplete)
+            if (!Row(f, s_self).OnNoList)
             {
                 _ = read.TrySetResult();
             }
@@ -597,6 +600,102 @@ public sealed class AvailabilityScreenTests
         Assert.False(Row(f, s_self).OnNoList);
         _ = await f.Accounts.Received(3).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
         _ = await f.Routing.Received(3).GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ListEvent_WhileAWholeAnswerIsShown_KeepsItWithoutAWarning()
+    {
+        Fixture f = await LoadedAsync();
+        (int ready, int online) = (f.Screen.ReadyCount, f.Screen.ReadyOnlineCount);
+        TaskCompletionSource<GetRoutingSettingsOutcome> held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).Returns(held.Task);
+
+        f.ListPushed!(s_list);
+
+        Assert.False(f.Screen.ListsIncomplete);
+        Assert.Equal((ready, online), (f.Screen.ReadyCount, f.Screen.ReadyOnlineCount));
+        Assert.True(Row(f, s_self).OnNoList);
+        Assert.False(Row(f, s_an).OnNoList);
+
+        // What a change would leave cannot be told from a list that is still out.
+        Assert.False(await f.Screen.RequestChangeAsync(s_an, AgentAvailability.Away));
+        Assert.Equal(AvailabilityRisk.Unknown, f.Screen.Pending?.Risk);
+        f.Screen.CancelPending();
+
+        await AnswerAsync(() => held.SetResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot { ChannelAccountId = s_list, Agents = [new(s_self, 1, 0)] })));
+
+        Assert.False(f.Screen.ListsIncomplete);
+        Assert.False(Row(f, s_self).OnNoList);
+        Assert.True(Row(f, s_an).OnNoList);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListEvent_WhoseReadFails_SaysIncomplete_AndKeepsSayingItThroughTheNextOne(bool refused)
+    {
+        Fixture f = await LoadedAsync();
+        TaskCompletionSource<GetRoutingSettingsOutcome> held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).Returns(held.Task);
+        int changes = 0;
+        f.ListPushed!(s_list);
+        f.Screen.Changed += () => changes++;
+
+        if (refused)
+        {
+            await AnswerAsync(() => held.SetResult(new GetRoutingSettingsOutcome(OpStatus.RateLimited, new RoutingSettingsSnapshot())));
+        }
+        else
+        {
+            await AnswerAsync(() => held.SetException(new TimeoutException()));
+        }
+
+        Assert.True(f.Screen.ListsIncomplete);
+        Assert.NotEqual(0, changes);
+
+        // A list is missing now: the next event has no whole answer to keep.
+        held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).Returns(held.Task);
+        f.ListPushed!(s_list);
+        Assert.True(f.Screen.ListsIncomplete);
+        await AnswerAsync(() => held.SetResult(new GetRoutingSettingsOutcome(OpStatus.Ok, new RoutingSettingsSnapshot { ChannelAccountId = s_list })));
+        Assert.False(f.Screen.ListsIncomplete);
+    }
+
+    [Fact]
+    public async Task ListEventRead_FailingWhileANewerReadingIsOnItsWay_LeavesTheEndToThatReading()
+    {
+        Fixture f = await LoadedAsync();
+        TaskCompletionSource<GetRoutingSettingsOutcome> held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).Returns(held.Task);
+        f.ListPushed!(s_list);
+        TaskCompletionSource<(OpStatus, IReadOnlyList<AdminMemberSnapshot>)> names = new();
+        _ = f.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(names.Task);
+        Task reload = f.Screen.LoadAsync();
+
+        await AnswerAsync(() => held.SetException(new TimeoutException()));
+        Assert.False(f.Screen.ListsIncomplete);
+
+        f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 0, s_self);
+        names.SetResult((OpStatus.Ok, []));
+        await reload.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(f.Screen.ListsIncomplete);
+        Assert.False(Row(f, s_self).OnNoList);
+    }
+
+    [Fact]
+    public async Task ListEventRead_FailingAfterANewerReadingFailed_SaysIncomplete()
+    {
+        Fixture f = await LoadedAsync();
+        TaskCompletionSource<GetRoutingSettingsOutcome> held = new();
+        _ = f.Routing.GetRoutingSettingsAsync(s_list, Arg.Any<CancellationToken>()).Returns(held.Task);
+        f.ListPushed!(s_list);
+        _ = f.Routing.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
+        await f.Screen.LoadAsync();
+
+        await AnswerAsync(() => held.SetException(new TimeoutException()));
+
+        Assert.True(f.Screen.ListsIncomplete);
     }
 
     [Theory]

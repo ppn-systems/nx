@@ -136,7 +136,8 @@ public sealed class QrLoginFlow : IDisposable
     public bool MustChooseProxy { get; private set; }
 
     /// <summary>Gets a value indicating whether the login can be started.</summary>
-    public bool CanStart => this.Phase == QrLoginPhase.Warning && this.Acknowledged && !this.MustChooseProxy;
+    public bool CanStart => this.Phase == QrLoginPhase.Warning && this.Acknowledged && !this.MustChooseProxy
+        && (!this.OffersProxy || this.Proxies.IsRead);
 
     /// <summary>Gets the proxy of the account being logged in again, or <see cref="Guid.Empty"/>.</summary>
     public Guid TargetProxyId { get; private set; }
@@ -243,6 +244,10 @@ public sealed class QrLoginFlow : IDisposable
         }
     }
 
+    /// <summary>Reads the proxies again when the open dialog offers a choice of them; call after the list was forgotten.</summary>
+    public Task ReadProxiesAsync()
+        => this.Phase == QrLoginPhase.Warning && this.OffersProxy ? this.Proxies.LoadAsync() : Task.CompletedTask;
+
     /// <summary>Called when the socket connection was replaced: events of the lost connection can never arrive.</summary>
     public void OnConnectionReplaced()
     {
@@ -291,7 +296,15 @@ public sealed class QrLoginFlow : IDisposable
             return;
         }
 
-        if (this.OffersProxy && this.ProxyId != Guid.Empty && this.Proxies.IsLoaded && this.Proxies.NameOf(this.ProxyId) is null)
+        // Only "try again" gets here without the list: back to the step that shows it, and nothing is sent.
+        if (this.OffersProxy && !this.Proxies.IsRead)
+        {
+            this.SetPhase(QrLoginPhase.Warning);
+            await this.Proxies.LoadAsync().ConfigureAwait(false);
+            return;
+        }
+
+        if (this.OffersProxy && this.ProxyId != Guid.Empty && this.Proxies.NameOf(this.ProxyId) is null)
         {
             this.ChooseAgain();
             return;
