@@ -103,7 +103,7 @@ public static partial class WorkerChannel
                     }
                     else if (parts is ["V"])
                     {
-                        bool started = tryStart is null || await tryStart(CancellationToken.None).ConfigureAwait(false);
+                        bool started = tryStart is null || await StartsAsync(tryStart).ConfigureAwait(false);
                         sender.Send(started ? Started : NotStarted);
                     }
                 }
@@ -126,10 +126,12 @@ public static partial class WorkerChannel
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Every failure goes to the window, which shows it.")]
     public static async Task<int> ServeAsync(
         InstallCommand command,
-        Func<IProgress<InstallProgress>, Func<CancellationToken, Task<bool>>?, CancellationToken, Task> operation)
+        Func<IProgress<InstallProgress>, Func<CancellationToken, Task<bool>>?, CancellationToken, Task> operation,
+        Func<bool> appIsRunning)
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(operation);
+        ArgumentNullException.ThrowIfNull(appIsRunning);
         if (!IsPipeName(command.PipeName))
         {
             return Failed;
@@ -142,13 +144,15 @@ public static partial class WorkerChannel
             await pipe.ConnectAsync(10_000, CancellationToken.None).ConfigureAwait(false);
             LineSender sender = new(pipe);
             using CancellationTokenSource cancel = new();
-            TaskCompletionSource<bool> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<bool?> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _ = ListenAsync(pipe, cancel, answer);
 
-            Task<bool> AskToStartAsync(CancellationToken token)
+            // Without an answer, because the window is gone, the new version counts as not started unless it is seen
+            // running: putting the earlier one back is the safe side.
+            async Task<bool> AskToStartAsync(CancellationToken token)
             {
                 sender.Send("V");
-                return answer.Task;
+                return await answer.Task.ConfigureAwait(false) ?? appIsRunning();
             }
 
             Func<CancellationToken, Task<bool>>? tryStart = command.Operation == InstallOperation.ApplyStaged ? AskToStartAsync : null;
@@ -182,7 +186,21 @@ public static partial class WorkerChannel
         };
     }
 
-    private static async Task ListenAsync(Stream pipe, CancellationTokenSource cancel, TaskCompletionSource<bool> answer)
+    // A version that cannot be started at all has not started; the worker must hear that and not a closed pipe.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever stops the start means the same.")]
+    private static async Task<bool> StartsAsync(Func<CancellationToken, Task<bool>> tryStart)
+    {
+        try
+        {
+            return await tryStart(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static async Task ListenAsync(Stream pipe, CancellationTokenSource cancel, TaskCompletionSource<bool?> answer)
     {
         using StreamReader reader = new(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
         while (await ReadAsync(reader).ConfigureAwait(false) is { } line)
@@ -197,8 +215,8 @@ public static partial class WorkerChannel
             }
         }
 
-        // The window is gone: before the new files are in place that cancels, after it they stay.
-        _ = answer.TrySetResult(true);
+        // The window is gone: before the installation is changed that cancels.
+        _ = answer.TrySetResult(null);
         await CancelQuietlyAsync(cancel).ConfigureAwait(false);
     }
 

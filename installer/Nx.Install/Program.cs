@@ -43,7 +43,8 @@ internal static partial class Program
         {
             case StartupKind.Worker:
                 return WorkerChannel.ServeAsync(command, (progress, tryStart, cancellationToken) =>
-                    RunMachineAsync(brand, locations, command, progress, tryStart, cancellationToken)).GetAwaiter().GetResult();
+                    RunMachineAsync(brand, locations, command, progress, tryStart, cancellationToken),
+                    () => new RestartManagerProcessController().IsRunning(locations.ApplicationPath)).GetAwaiter().GetResult();
 
             case StartupKind.Silent:
                 return RunSilentAsync(brand, locations, command).GetAwaiter().GetResult();
@@ -92,8 +93,20 @@ internal static partial class Program
         using Mutex single = new(initiallyOwned: true, @"Local\PPNSystems.Install." + brand.Slug, out bool first);
         if (!first)
         {
-            SetupWindow.FocusExisting(brand.Slug);
-            return WorkerChannel.Succeeded;
+            SetupStrings strings = new(SetupStrings.IsVietnameseLanguage(Win32.GetUserDefaultUILanguage()), brand.DisplayName);
+            RestartManagerProcessController controller = new();
+            return WindowStartup.SecondAsync(
+                command,
+                strings,
+                message => _ = Win32.MessageBoxW(0, message, brand.DisplayName, Win32.MbIconError),
+                () => SetupWindow.FocusExisting(brand.Slug),
+                pid => controller.WaitForExitAsync(pid, CancellationToken.None),
+                () => controller.LaunchAsync(
+                    File.Exists(locations.ApplicationPath)
+                        ? locations.ApplicationPath
+                        : Path.Combine(locations.EarlierUserDirectory, brand.ExecutableFileName),
+                    verify: false,
+                    CancellationToken.None)).GetAwaiter().GetResult();
         }
 
         using HttpClient httpClient = new() { Timeout = TimeSpan.FromMinutes(10) };
@@ -116,7 +129,7 @@ internal static partial class Program
             processes,
             cleanup,
             arguments => WindowsElevationService.StartElevated(worker, arguments) is { } process ? new WindowsWorkerProcess(process) : null,
-            window);
+            window.ChooseFromMenu);
         WizardModel model = new(
             brand,
             command,

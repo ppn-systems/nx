@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
@@ -68,6 +69,9 @@ public sealed class MachineInstaller
         _selfPath = selfPath;
     }
 
+    // Called before each entry of the installation is moved out; a test fails a move halfway with it.
+    internal Action<string> Moving { get; init; } = static _ => { };
+
     /// <summary>
     /// Runs <paramref name="command"/>. <paramref name="tryStart"/> starts the new version as the signed-in user and
     /// says whether it stayed up; an update that did not is put back. Without it nothing is tried.
@@ -79,6 +83,9 @@ public sealed class MachineInstaller
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+
+        // One elevated run at a time on the whole computer: held until the end, and only administrators can write there.
+        using FileStream single = this.TakeLock();
         if (command.Operation == InstallOperation.Uninstall)
         {
             this.Uninstall(progress);
@@ -196,6 +203,9 @@ public sealed class MachineInstaller
             throw new InstallFailedException(InstallFailure.ArchiveRejected, "The archive does not hold the app.");
         }
 
+        // Taken before the swap: the running installer may be the very file the swap replaces.
+        string? own = this.KeepOwnImage(work);
+
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(new InstallProgress(InstallStage.Stopping, 0.84));
         if (command.WaitPid > 0)
@@ -204,22 +214,36 @@ public sealed class MachineInstaller
         }
 
         _processes.StopProcessesInDirectory(_locations.InstallDirectory, _brand.InstallerExecutableFileName);
-        this.RemoveEarlierMsi();
 
+        // The last moment to cancel: from here the installation is changed, and ends new or as it was.
+        cancellationToken.ThrowIfCancellationRequested();
+        progress?.Report(new InstallProgress(InstallStage.Placing, 0.86));
         bool fresh = !_registry.HasMachineEntry(_brand.Slug);
-        string backup = Path.Combine(work, "old");
-        progress?.Report(new InstallProgress(InstallStage.Placing, 0.90));
+        this.BackUp(Path.Combine(work, "aside"));
+
+        bool removedMsi = false;
         try
         {
-            DirectorySwapper.MoveContents(_locations.InstallDirectory, backup);
+            List<string> earlier = this.EarlierMsiProducts();
+            if (earlier.Count > 0)
+            {
+                progress?.Report(new InstallProgress(InstallStage.RemovingEarlier, 0.88));
+                foreach (string product in earlier)
+                {
+                    removedMsi = true;
+                    _products.Uninstall(product);
+                }
+            }
+
+            progress?.Report(new InstallProgress(InstallStage.Placing, 0.90));
+            DirectorySwapper.MoveContents(_locations.InstallDirectory, Path.Combine(work, "old"), this.Moving);
             DirectorySwapper.MoveContents(extracted, _locations.InstallDirectory);
-            this.PlaceInstaller(version);
-            cancellationToken.ThrowIfCancellationRequested();
+            this.PlaceInstaller(version, own);
 
             if (tryStart is not null)
             {
                 progress?.Report(new InstallProgress(InstallStage.Starting, 0.93));
-                if (!await tryStart(cancellationToken).ConfigureAwait(false))
+                if (!await tryStart(CancellationToken.None).ConfigureAwait(false))
                 {
                     _processes.StopProcessesInDirectory(_locations.InstallDirectory, _brand.InstallerExecutableFileName);
                     throw new InstallFailedException(InstallFailure.DidNotStart);
@@ -240,70 +264,119 @@ public sealed class MachineInstaller
             // An update leaves the shortcuts as they are; one that arrives here from a per-user installation has none yet.
             if (command.Operation == InstallOperation.Install || fresh)
             {
-                _shortcuts.SetShortcuts(
-                    _brand.DisplayName,
-                    _locations.ApplicationPath,
-                    _locations.InstallDirectory,
-                    _brand.ApplicationId,
-                    command.StartMenuShortcut,
-                    command.DesktopShortcut);
+                this.SetShortcuts(command);
             }
         }
         catch
         {
-            this.Restore(backup);
+            if (!DirectorySwapper.TryRestore(_locations.BackupDirectory, _locations.InstallDirectory, Path.Combine(work, "aside")))
+            {
+                // The copy and its marker stay: no run clears them before the files are back or replaced.
+                throw new InstallFailedException(InstallFailure.NotRestored, _locations.BackupDirectory);
+            }
+
+            // The removed MSI took its shortcuts with it; the files are back, so the member gets a way to them.
+            if (removedMsi && File.Exists(_locations.ApplicationPath))
+            {
+                this.SetShortcuts(command);
+            }
+
+            this.DropBackup();
             throw;
+        }
+
+        this.DropBackup();
+    }
+
+    // A second open of the file fails while this one is held; a power loss leaves the file, which holds nothing back.
+    private FileStream TakeLock()
+    {
+        try
+        {
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(_locations.LockPath)!);
+            return new FileStream(_locations.LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InstallFailedException(InstallFailure.AlreadyRunning);
         }
     }
 
-    private void RemoveEarlierMsi()
+    // A copy that an interrupted run left is put back first; when it cannot be, it stays the copy of this run too.
+    private void BackUp(string aside)
+    {
+        if (File.Exists(_locations.BackupMarkerPath) && Directory.Exists(_locations.BackupDirectory))
+        {
+            if (!DirectorySwapper.TryRestore(_locations.BackupDirectory, _locations.InstallDirectory, aside))
+            {
+                return;
+            }
+
+            this.DropBackup();
+        }
+
+        // Without a marker the folder is a copy that was never finished, or one that is no longer needed.
+        // Never at the next restart: the new copy takes the same paths.
+        DirectorySwapper.Delete(_locations.BackupDirectory, static _ => { });
+        DirectorySwapper.CopyContents(_locations.InstallDirectory, _locations.BackupDirectory);
+        File.WriteAllText(_locations.BackupMarkerPath, string.Empty);
+    }
+
+    // The marker goes first: a copy that is half deleted must never be put back.
+    private void DropBackup()
+    {
+        IoRetry.Run(() => File.Delete(_locations.BackupMarkerPath));
+        DirectorySwapper.Delete(_locations.BackupDirectory, static _ => { });
+    }
+
+    private List<string> EarlierMsiProducts()
     {
         string? setupProduct = _products.GetSetupProductCode(_brand.Slug);
-        foreach (string product in _products.FindRelated(MsiIdentity.UpgradeCode(_brand.Slug)))
+        return [.. _products.FindRelated(MsiIdentity.UpgradeCode(_brand.Slug))
+            .Where(product => !string.Equals(product, setupProduct, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    private void SetShortcuts(InstallCommand command) => _shortcuts.SetShortcuts(
+        _brand.DisplayName,
+        _locations.ApplicationPath,
+        _locations.InstallDirectory,
+        _brand.ApplicationId,
+        command.StartMenuShortcut,
+        command.DesktopShortcut);
+
+    // Not one that was downloaded into the member's staging folder, where other programs of the member can change it:
+    // then the installer of the verified package is the one that stays.
+    private string? KeepOwnImage(string work)
+    {
+        if (_selfPath is null || !File.Exists(_selfPath) || this.IsStagedDownload(_selfPath))
         {
-            if (!string.Equals(product, setupProduct, StringComparison.OrdinalIgnoreCase))
-            {
-                _products.Uninstall(product);
-            }
+            return null;
         }
+
+        string own = Path.Combine(work, "own-installer");
+        File.Copy(_selfPath, own, overwrite: true);
+        return own;
+    }
+
+    // <company>/<product>/updates, of whichever account: an administrator may elevate for another one.
+    private bool IsStagedDownload(string path)
+    {
+        DirectoryInfo? updates = new FileInfo(path).Directory;
+        return string.Equals(updates?.Name, "updates", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(updates?.Parent?.Name, _brand.StorageProduct, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(updates?.Parent?.Parent?.Name, _brand.StorageCompany, StringComparison.OrdinalIgnoreCase);
     }
 
     // The package of a newer version brings a newer installer, which stays; otherwise the running one is kept, so that
     // an older app never takes the installer back with it.
-    private void PlaceInstaller(string version)
+    private void PlaceInstaller(string version, string? own)
     {
         bool newer = ReleaseVersion.TryParse(version, out ReleaseVersion offered)
-            && ReleaseVersion.TryParse(_brand.BuildVersion, out ReleaseVersion own)
-            && offered > own;
-        if ((newer && File.Exists(_locations.InstallerPath)) || _selfPath is null || !File.Exists(_selfPath))
+            && ReleaseVersion.TryParse(_brand.BuildVersion, out ReleaseVersion running)
+            && offered > running;
+        if (own is not null && !(newer && File.Exists(_locations.InstallerPath)))
         {
-            return;
-        }
-
-        if (!string.Equals(Path.GetFullPath(_selfPath), Path.GetFullPath(_locations.InstallerPath), StringComparison.OrdinalIgnoreCase))
-        {
-            File.Copy(_selfPath, _locations.InstallerPath, overwrite: true);
-        }
-    }
-
-    private void Restore(string backup)
-    {
-        if (Directory.Exists(_locations.InstallDirectory))
-        {
-            foreach (string entry in Directory.GetFileSystemEntries(_locations.InstallDirectory))
-            {
-                DirectorySwapper.Delete(entry, _deleteOnReboot);
-            }
-        }
-
-        if (Directory.Exists(backup))
-        {
-            DirectorySwapper.MoveContents(backup, _locations.InstallDirectory);
-        }
-
-        if (Directory.Exists(_locations.InstallDirectory) && Directory.GetFileSystemEntries(_locations.InstallDirectory).Length == 0)
-        {
-            Directory.Delete(_locations.InstallDirectory);
+            File.Copy(own, _locations.InstallerPath, overwrite: true);
         }
     }
 
@@ -311,23 +384,26 @@ public sealed class MachineInstaller
     {
         progress?.Report(new InstallProgress(InstallStage.Stopping, 0.10));
         this.ClearWork();
-
-        // A running program cannot be deleted but can be moved, so the installer steps out of the folders it removes.
-        this.StepOut();
         _processes.StopProcessesInDirectory(_locations.InstallDirectory, _brand.InstallerExecutableFileName);
 
-        progress?.Report(new InstallProgress(InstallStage.Removing, 0.40));
-        _shortcuts.RemoveShortcuts(_brand.DisplayName, allUsers: true);
-        _registry.RemoveMachineEntry(_brand.Slug);
+        // Windows Installer first: when it fails, everything else is still there, the entry to try again from too.
+        progress?.Report(new InstallProgress(InstallStage.Removing, 0.30));
         foreach (string product in _products.FindRelated(MsiIdentity.UpgradeCode(_brand.Slug)))
         {
             _products.Uninstall(product);
         }
 
+        // A running program cannot be deleted but can be moved, so the installer steps out of the folders it removes.
+        this.StepOut();
+
         progress?.Report(new InstallProgress(InstallStage.Removing, 0.70));
+        _shortcuts.RemoveShortcuts(_brand.DisplayName, allUsers: true);
         DirectorySwapper.Delete(_locations.InstallDirectory, _deleteOnReboot);
         DirectorySwapper.Delete(_locations.SetupDirectory, _deleteOnReboot);
+        DirectorySwapper.Delete(_locations.BackupMarkerPath, _deleteOnReboot);
+        DirectorySwapper.Delete(_locations.BackupDirectory, _deleteOnReboot);
         this.ClearWork();
+        _registry.RemoveMachineEntry(_brand.Slug);
     }
 
     private void StepOut()

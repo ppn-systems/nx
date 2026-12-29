@@ -12,11 +12,13 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Install;
 using Nx.Install.Abstractions;
 using Nx.Install.Application;
 using Nx.Install.Domain;
 using Nx.Install.Infrastructure.Releases;
 using Nx.Install.Infrastructure.Storage;
+using Nx.Install.Infrastructure.Windows;
 using Nx.Install.Presentation;
 using Nx.UI.Core.Updates;
 using Xunit;
@@ -124,6 +126,96 @@ public sealed class InstallerRulesTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData(InstallOperation.ApplyStaged, 1, "show,tell,wait 7,start")]
+    [InlineData(InstallOperation.Install, 0, "show")]
+    public async Task SecondSetupWindow_ShowsTheOpenOne_AndAnUpdateSaysSoAndStartsTheAppAgain(InstallOperation operation, int code, string steps)
+    {
+        List<string> done = [];
+
+        int result = await WindowStartup.SecondAsync(
+            new InstallCommand(operation) { WaitPid = 7 },
+            new SetupStrings(vietnamese: false, "Acme"),
+            _ => done.Add("tell"),
+            () => done.Add("show"),
+            pid =>
+            {
+                done.Add($"wait {pid}");
+                return Task.CompletedTask;
+            },
+            () =>
+            {
+                done.Add("start");
+                return Task.CompletedTask;
+            }).ConfigureAwait(true);
+
+        Assert.Equal((code, steps), (result, string.Join(',', done)));
+    }
+
+    [Theory]
+    [InlineData("terms.txt", false, "terms.txt", true, 0)]
+    [InlineData("Nx.exe", false, "Nx.exe", false, 0)]
+    [InlineData("terms.txt", true, "explorer.exe", false, 1)]
+    [InlineData("Nx.exe", true, "explorer.exe", false, 1)]
+    public void Launch_FromAnElevatedProcessGoesThroughTheShell(string target, bool elevated, string program, bool shell, int arguments)
+    {
+        System.Diagnostics.ProcessStartInfo start = RestartManagerProcessController.BuildLaunch(target, elevated, "windows");
+
+        Assert.Equal(
+            (program, shell, arguments),
+            (Path.GetFileName(start.FileName), start.UseShellExecute, start.ArgumentList.Count));
+    }
+
+    [Fact]
+    public void Terms_AreOpenedThroughTheSameDoorAsTheApp()
+    {
+        using InstallerMachine machine = new();
+        SetupActions actions = new(
+            machine.Brand,
+            machine.Locations,
+            new CachingReleaseCatalog(machine),
+            machine,
+            machine,
+            new UserCleanup(machine.Brand, machine.Locations, machine, machine, machine, machine, selfPath: null),
+            static _ => null,
+            static (_, _, _) => -1);
+
+        actions.ShowTerms();
+
+        Assert.Contains(machine.Calls, static c => c.StartsWith("launch ", StringComparison.Ordinal) && c.Contains("-terms.txt", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Restore_MakesTheFolderWhatItWas_AndKeepsTheCopy()
+    {
+        using InstallerMachine machine = new();
+        string backup = Path.Combine(machine.Root, "backup");
+        string target = Path.Combine(machine.Root, "target");
+        _ = machine.Write("backup/app.exe", "old");
+        _ = machine.Write("backup/sub/kept.dll", "same");
+        _ = machine.Write("target/app.exe", "new");
+        _ = machine.Write("target/sub/kept.dll", "same");
+        _ = machine.Write("target/added/new.dll", "new");
+
+        Assert.True(DirectorySwapper.TryRestore(backup, target, Path.Combine(machine.Root, "aside")));
+
+        Assert.Equal("old", File.ReadAllText(Path.Combine(target, "app.exe")));
+        Assert.Equal("same", File.ReadAllText(Path.Combine(target, "sub", "kept.dll")));
+        Assert.False(Directory.Exists(Path.Combine(target, "added")));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(backup, "app.exe")));
+    }
+
+    [Fact]
+    public void Restore_WithoutACopy_TakesNothingAway()
+    {
+        using InstallerMachine machine = new();
+        string app = machine.Write("target/app.exe", "new");
+
+        Assert.False(DirectorySwapper.TryRestore(Path.Combine(machine.Root, "no-copy"), Path.GetDirectoryName(app)!, Path.Combine(machine.Root, "aside")));
+
+        Assert.True(File.Exists(app));
     }
 
     [Fact]

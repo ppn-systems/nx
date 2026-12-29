@@ -130,7 +130,13 @@ internal sealed class InstallerMachine : IDisposable, IReleaseCatalog, IProcessC
         this.WhenStopping?.Invoke();
     }
 
-    public Task<bool> LaunchAsync(string executablePath, bool verify, CancellationToken cancellationToken) => Task.FromResult(true);
+    public Task<bool> LaunchAsync(string executablePath, bool verify, CancellationToken cancellationToken)
+    {
+        this.Calls.Add($"launch {executablePath} verify={verify}");
+        return Task.FromResult(true);
+    }
+
+    public bool IsRunning(string executablePath) => false;
 
     public string? GetInstalledVersion(string brandSlug) => null;
 
@@ -173,7 +179,13 @@ internal sealed class InstallerMachine : IDisposable, IReleaseCatalog, IProcessC
 
     public string? GetSetupProductCode(string brandSlug) => this.SetupProduct;
 
-    public void Uninstall(string productCode) => this.Calls.Add($"uninstall msi {productCode}");
+    public Action? WhenUninstallingMsi { get; set; }
+
+    public void Uninstall(string productCode)
+    {
+        this.Calls.Add($"uninstall msi {productCode}");
+        this.WhenUninstallingMsi?.Invoke();
+    }
 
     public void SyncEntryIfPresent(string startupWindowsFile, string targetExePath) =>
         this.Calls.Add($"startup {startupWindowsFile} {targetExePath}");

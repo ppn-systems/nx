@@ -413,6 +413,31 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         Assert.True(_service.Current.IsMandatory);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SetupProgram_IsTheOneBesideTheApp_ElseTheCopyTheMsiPlaced(bool beside)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "nx-find-" + Guid.NewGuid().ToString("N"));
+        string app = Path.Combine(root, ClientBrand.AssemblyName);
+        string copy = Path.Combine(root, ClientBrand.AssemblyName + " Setup", ClientBrand.InstallerExecutableFileName);
+        _ = Directory.CreateDirectory(app);
+        try
+        {
+            if (beside)
+            {
+                File.WriteAllText(Path.Combine(app, ClientBrand.InstallerExecutableFileName), "x");
+            }
+
+            string expected = beside ? Path.Combine(app, ClientBrand.InstallerExecutableFileName) : copy;
+            Assert.Equal(expected, DesktopAppUpdateService.FindInstalledSetup(app));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task MissingSetupProgram_IsRecoveredFromTheInstallerArtifactNotTheArchive()
     {

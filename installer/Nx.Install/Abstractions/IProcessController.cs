@@ -20,4 +20,7 @@ public interface IProcessController
     /// <see langword="false"/> when it ends with an error at once.
     /// </summary>
     Task<bool> LaunchAsync(string executablePath, bool verify, CancellationToken cancellationToken);
+
+    /// <summary>Whether a process of the file at <paramref name="executablePath"/> runs.</summary>
+    bool IsRunning(string executablePath);
 }

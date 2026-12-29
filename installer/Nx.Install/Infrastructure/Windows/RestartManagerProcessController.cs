@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -103,19 +104,9 @@ public sealed partial class RestartManagerProcessController : IProcessController
     /// <inheritdoc />
     public async Task<bool> LaunchAsync(string executablePath, bool verify, CancellationToken cancellationToken)
     {
-        // Through the shell's own process when this one is elevated, so that the app never starts as administrator.
+        ArgumentNullException.ThrowIfNull(executablePath);
         bool throughShell = WindowsElevationService.IsProcessElevated() && OperatingSystem.IsWindows();
-        ProcessStartInfo start = new()
-        {
-            FileName = throughShell
-                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")
-                : executablePath,
-            WorkingDirectory = Path.GetDirectoryName(executablePath) ?? string.Empty,
-        };
-        if (throughShell)
-        {
-            start.ArgumentList.Add(executablePath);
-        }
+        ProcessStartInfo start = BuildLaunch(executablePath, throughShell, Environment.GetFolderPath(Environment.SpecialFolder.Windows));
 
         using Process? launched = Process.Start(start);
         if (!verify || throughShell || launched is null)
@@ -125,6 +116,48 @@ public sealed partial class RestartManagerProcessController : IProcessController
 
         await Task.Delay(_healthyStartupWindowMs, cancellationToken).ConfigureAwait(false);
         return !launched.HasExited || launched.ExitCode == 0;
+    }
+
+    /// <inheritdoc />
+    public bool IsRunning(string executablePath)
+    {
+        foreach (Process process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executablePath)))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (string.Equals(process.MainModule?.FileName, executablePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+                {
+                    // Ended meanwhile, or not to be looked into.
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // An elevated process hands the path to the shell's own, so that nothing is started or opened as administrator.
+    // A document is opened by its handler; a program is started directly.
+    internal static ProcessStartInfo BuildLaunch(string path, bool elevated, string windowsDirectory)
+    {
+        ProcessStartInfo start = new()
+        {
+            FileName = elevated ? Path.Combine(windowsDirectory, "explorer.exe") : path,
+            WorkingDirectory = Path.GetDirectoryName(path) ?? string.Empty,
+            UseShellExecute = !elevated && !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase),
+        };
+        if (elevated)
+        {
+            start.ArgumentList.Add(path);
+        }
+
+        return start;
     }
 
     [LibraryImport("rstrtmgr.dll", StringMarshalling = StringMarshalling.Utf16)]

@@ -177,25 +177,20 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
             return false;
         }
 
-        string setupExe = Path.Combine(_installDir, ClientBrand.InstallerExecutableFileName);
+        // Beside the app, else the copy the MSI placed: both are where only administrators write. A download into the
+        // member's own folder is the last resort, and the installer does not keep that file.
+        string setupExe = FindInstalledSetup(_installDir);
         if (!File.Exists(setupExe))
         {
-            bool recovered = await this.TryDownloadSetupExecutableAsync(manifest, setupExe, cancellationToken).ConfigureAwait(false);
-            if (!recovered)
+            setupExe = Path.Combine(_stagingDir, ClientBrand.InstallerExecutableFileName);
+            if (!await this.TryDownloadSetupExecutableAsync(manifest, setupExe, cancellationToken).ConfigureAwait(false))
             {
-                string stagedSetupExe = Path.Combine(_stagingDir, ClientBrand.InstallerExecutableFileName);
-                bool recoveredInStaging = await this.TryDownloadSetupExecutableAsync(manifest, stagedSetupExe, cancellationToken).ConfigureAwait(false);
-                if (!recoveredInStaging)
+                this.Publish(current => current with
                 {
-                    this.Publish(current => current with
-                    {
-                        Status = AppUpdateStatus.Failed,
-                        ErrorMessage = $"Installer '{ClientBrand.InstallerExecutableFileName}' was not found.",
-                    });
-                    return false;
-                }
-
-                setupExe = stagedSetupExe;
+                    Status = AppUpdateStatus.Failed,
+                    ErrorMessage = $"Installer '{ClientBrand.InstallerExecutableFileName}' was not found.",
+                });
+                return false;
             }
         }
 
@@ -207,6 +202,18 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         }
 
         return started;
+    }
+
+    // The installer beside the app, else the one in the MSI's folder next to the app's; the latter may not exist either.
+    internal static string FindInstalledSetup(string installDir)
+    {
+        string beside = Path.Combine(installDir, ClientBrand.InstallerExecutableFileName);
+        return File.Exists(beside)
+            ? beside
+            : Path.Combine(
+                Path.GetDirectoryName(installDir) ?? installDir,
+                ClientBrand.AssemblyName + " Setup",
+                ClientBrand.InstallerExecutableFileName);
     }
 
     // No install folder: the installer has one place. It starts outside the folder it is about to replace.

@@ -22,6 +22,9 @@ public sealed class InstallLocations
         this.InstallDirectory = Path.Combine(programFiles, brand.AssemblyName);
         this.SetupDirectory = Path.Combine(programFiles, brand.AssemblyName + " Setup");
         this.WorkDirectory = Path.Combine(programFiles, brand.AssemblyName + ".work");
+        this.BackupDirectory = Path.Combine(programFiles, brand.AssemblyName + ".backup");
+        this.BackupMarkerPath = this.BackupDirectory + ".needed";
+        this.LockPath = Path.Combine(programFiles, brand.AssemblyName + ".lock");
         this.EarlierUserDirectory = Path.Combine(localAppData, "Programs", brand.AssemblyName);
         this.UserDataDirectory = Path.Combine(localAppData, brand.StorageCompany, brand.StorageProduct);
         this.ApplicationPath = Path.Combine(this.InstallDirectory, brand.ExecutableFileName);
@@ -37,6 +40,15 @@ public sealed class InstallLocations
 
     /// <summary>Downloads, extraction and the earlier files while they are replaced. Only administrators write there.</summary>
     public string WorkDirectory { get; }
+
+    /// <summary>A whole copy of the installation that is being replaced. No run clears it while it is needed.</summary>
+    public string BackupDirectory { get; }
+
+    /// <summary>The file that says the copy is whole and still needed: written after the copy, deleted on success.</summary>
+    public string BackupMarkerPath { get; }
+
+    /// <summary>The file one elevated run holds open, so that there is never a second one at the same time.</summary>
+    public string LockPath { get; }
 
     /// <summary>Where earlier versions installed the app for one user.</summary>
     public string EarlierUserDirectory { get; }

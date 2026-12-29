@@ -35,6 +35,9 @@ public enum InstallStage
 
     /// <summary>Removing the app.</summary>
     Removing = 9,
+
+    /// <summary>Removing the installation of an earlier MSI. It cannot be cancelled from here on.</summary>
+    RemovingEarlier = 10,
 }
 
 /// <summary>One report of the running operation.</summary>

@@ -31,6 +31,12 @@ public enum InstallFailure
 
     /// <summary>The administrator prompt was refused.</summary>
     ElevationRefused = 7,
+
+    /// <summary>Another installation or removal is running.</summary>
+    AlreadyRunning = 8,
+
+    /// <summary>The earlier version could not be put back whole; the detail is the folder of its copy.</summary>
+    NotRestored = 9,
 }
 
 /// <summary>An operation that ended without doing what was asked.</summary>

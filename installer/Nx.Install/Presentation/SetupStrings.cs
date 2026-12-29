@@ -59,6 +59,8 @@ internal sealed class SetupStrings(bool vietnamese, string product)
 
     internal string VersionLine(string version) => version.Length == 0 ? string.Empty : $"{this.Version} {version.TrimStart('v', 'V')}";
 
+    internal string SetupAlreadyOpen => this.Pick("Cửa sổ cài đặt đang mở nên bản cập nhật chưa được cài.", "Setup is already open, so the update was not installed.");
+
     internal string CannotOpen(string detail) => this.Pick("Không mở được cửa sổ cài đặt: ", "The setup window cannot open: ") + detail;
 
     internal string Refused => this.Pick("Bạn đã từ chối quyền quản trị.", "Administrator permission was refused.");
@@ -104,6 +106,7 @@ internal sealed class SetupStrings(bool vietnamese, string product)
         InstallStage.Extracting => this.Pick("Đang giải nén...", "Unpacking..."),
         InstallStage.Stopping => this.Pick("Đang đóng ứng dụng...", "Closing the app..."),
         InstallStage.Placing => this.Pick("Đang chép tệp...", "Copying files..."),
+        InstallStage.RemovingEarlier => this.Pick("Đang gỡ bản cài cũ...", "Removing the earlier installation..."),
         InstallStage.Starting => this.Pick("Đang khởi động thử...", "Starting the new version..."),
         InstallStage.Registering => this.Pick("Đang đăng ký với Windows...", "Registering with Windows..."),
         InstallStage.Removing or _ => this.Pick("Đang gỡ...", "Removing..."),
@@ -126,6 +129,8 @@ internal sealed class SetupStrings(bool vietnamese, string product)
         InstallFailure.DidNotStart => this.Pick("Bản mới không khởi động được. Đã khôi phục bản cũ.", "The new version did not start. The earlier one was restored."),
         InstallFailure.NeedsElevation => this.Pick("Cần chạy bằng quyền quản trị.", "Run this from an elevated prompt."),
         InstallFailure.ElevationRefused => this.Refused,
+        InstallFailure.AlreadyRunning => this.Pick("Một lượt cài đặt hoặc gỡ khác đang chạy. Đợi xong rồi thử lại.", "Another installation or removal is running. Wait for it, then try again."),
+        InstallFailure.NotRestored => this.Pick("Không khôi phục được bản cũ. Bản sao lưu ở: ", "The earlier version could not be restored. Its copy is at: ") + failure.Message,
         InstallFailure.Unexpected or _ => this.Pick("Không hoàn tất được: ", "It did not finish: ") + failure.Message,
     };
 

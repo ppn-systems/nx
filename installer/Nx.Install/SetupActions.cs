@@ -3,9 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,10 +24,9 @@ internal sealed class SetupActions(
     IProcessController processes,
     UserCleanup cleanup,
     Func<string, IWorkerProcess?> startWorker,
-    SetupWindow window) : IWizardActions
+    Func<IReadOnlyList<string>, int, Box, int> menu) : IWizardActions
 {
-    [SupportedOSPlatform("windows")]
-    public int ChooseFromMenu(IReadOnlyList<string> items, int selected, Box anchor) => window.ChooseFromMenu(items, selected, anchor);
+    public int ChooseFromMenu(IReadOnlyList<string> items, int selected, Box anchor) => menu(items, selected, anchor);
 
     public Task<IReadOnlyList<ReleasePackage>> LoadReleasesAsync(bool reload, CancellationToken cancellationToken)
     {
@@ -87,6 +84,8 @@ internal sealed class SetupActions(
     {
         string path = Path.Combine(Path.GetTempPath(), brand.AssemblyName + "-terms.txt");
         File.WriteAllText(path, LegalTerms.Render(brand), Encoding.UTF8);
-        using Process? opened = Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+
+        // Through the same door as the app: an elevated window must not open it with the user's handler as administrator.
+        _ = processes.LaunchAsync(path, verify: false, CancellationToken.None);
     }
 }

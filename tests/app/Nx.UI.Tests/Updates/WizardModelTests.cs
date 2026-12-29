@@ -98,6 +98,28 @@ public sealed class WizardModelTests : IWizardActions
         Assert.True(Control(model, WizardModel.Vietnamese).Checked);
     }
 
+    [Theory]
+    [InlineData(InstallStage.RemovingEarlier)]
+    [InlineData(InstallStage.Placing)]
+    public async Task Installing_PastThePointOfCancelling_TakesNoCancel(InstallStage stage)
+    {
+        WizardModel model = await this.OpenAsync().ConfigureAwait(true);
+        model.KeyDown(SetupKey.Enter);
+        model.KeyDown(SetupKey.Enter);
+        await this.StartedAsync(model).ConfigureAwait(true);
+        model.Activate(WizardModel.Cancel);
+        Assert.Contains(model.Controls, static c => c is { Id: WizardModel.Primary, Danger: true });
+
+        _progress!.Report(new InstallProgress(stage, 0.9));
+        await this.UntilAsync(() => model.Controls.Any(static c => c is { Id: WizardModel.Cancel, Enabled: false })).ConfigureAwait(true);
+
+        // The question is gone, and neither Escape nor the cross brings it back.
+        model.KeyDown(SetupKey.Escape);
+        model.RequestClose();
+        Assert.DoesNotContain(model.Controls, static c => c.Id == WizardModel.Primary);
+        Assert.False(_token.IsCancellationRequested);
+    }
+
     [Fact]
     public async Task Keyboard_WalksFromLanguageToFinishAndOpensTheApp()
     {

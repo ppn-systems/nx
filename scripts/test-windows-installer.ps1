@@ -278,9 +278,13 @@ try {
     Assert-That ($arp.SystemComponent -eq 1) 'the MSI has no entry in Installed apps'
 
     foreach ($upgrade in 'first', 'again', 'higher') {
+        $before = @(Get-MsiProducts)[0]
         Invoke-Msi '/i' $msi[$upgrade] "$upgrade-over"
         Assert-That (Test-Path $setupInstaller) "the installer is there after installing the $upgrade MSI"
         Assert-That (@(Get-MsiProducts).Count -eq 1) "one product after installing the $upgrade MSI"
+        $after = @(Get-MsiProducts)[0]
+        # The same package again repairs; another build takes the earlier product's place.
+        Assert-That (($after -eq $before) -eq ($upgrade -eq 'first')) "the product code after the $upgrade MSI"
     }
 
     # ---- A silent install over an earlier per-user installation --------------------------------------------------------
@@ -315,10 +319,12 @@ try {
     # ---- The update the app downloaded ----------------------------------------------------------------------------------
 
     $published = Publish-Release '1.0.1'
+    # A sound archive that is not the published one, so that only the check against the catalogue can refuse it.
     $changed = Join-Path $work 'changed.zip'
-    $bytes = [System.IO.File]::ReadAllBytes($published)
-    $bytes[$bytes.Length - 1] = $bytes[$bytes.Length - 1] -bxor 1
-    [System.IO.File]::WriteAllBytes($changed, $bytes)
+    $content = Join-Path $work 'changed-content'
+    Copy-Item (Join-Path $work 'release-1.0.1') $content -Recurse -Force
+    Set-Content -Path (Join-Path $content 'version.txt') -Value '6.6.6'
+    Compress-Archive -Path "$content\*" -DestinationPath $changed -Force
     $code = Invoke-Setup $installer '--apply-staged', '--silent', '--staged-zip', "`"$changed`"", '--version', '1.0.1'
     Assert-That ($code -ne 0) 'a changed staged archive is refused'
     Assert-That ((Get-InstalledVersion) -eq '1.0.0') 'the refused archive changed nothing'

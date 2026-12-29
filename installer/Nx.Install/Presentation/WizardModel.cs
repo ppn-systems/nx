@@ -123,6 +123,10 @@ internal sealed class WizardModel
 
     private bool IsUninstall => _command.Operation == InstallOperation.Uninstall;
 
+    // From the removal of an earlier MSI and the placing of the files on, nothing can be cancelled.
+    private bool PastCancelling => _progress.Stage is InstallStage.RemovingEarlier or InstallStage.Placing
+        or InstallStage.Starting or InstallStage.Registering;
+
     internal string Title => this.Step switch
     {
         SetupStep.Language => _strings.LanguageTitle,
@@ -270,7 +274,7 @@ internal sealed class WizardModel
         if (this.IsBusy)
         {
             // Removing cannot be undone halfway; installing is cancelled only after asking.
-            if (this.Step == SetupStep.Installing && !_running!.IsCancellationRequested)
+            if (this.Step == SetupStep.Installing && !_running!.IsCancellationRequested && !this.PastCancelling)
             {
                 _asking = true;
                 this.FocusedId = Secondary;
@@ -437,6 +441,12 @@ internal sealed class WizardModel
         if (_running is not null)
         {
             _progress = progress;
+            if (_asking && this.PastCancelling)
+            {
+                _asking = false;
+                this.FocusedId = Cancel;
+            }
+
             this.Notify();
         }
     }
@@ -618,7 +628,7 @@ internal sealed class WizardModel
         }
         else if (this.Step == SetupStep.Installing)
         {
-            controls.Add(Button(Cancel, _strings.Cancel, 0) with { Enabled = !cancelling });
+            controls.Add(Button(Cancel, _strings.Cancel, 0) with { Enabled = !cancelling && !this.PastCancelling });
         }
 
         return controls;
