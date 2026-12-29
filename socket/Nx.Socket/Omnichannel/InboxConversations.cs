@@ -17,7 +17,7 @@ public sealed record InboxListQuery
     /// <summary>Gets a value indicating whether only unread conversations are wanted.</summary>
     public bool Unread { get; init; }
 
-    /// <summary>Gets whether the contact must have a phone number.</summary>
+    /// <summary>Gets whether the contact must have a phone number; either choice returns no group.</summary>
     public InboxPhoneFilter Phone { get; init; }
 
     /// <summary>Gets the member the conversation must be assigned to; empty = any.</summary>
@@ -35,7 +35,7 @@ public sealed record InboxListQuery
     /// <summary>Gets the earliest instant of the last message; 0 = no bound.</summary>
     public long LastMessageFromUnixMs { get; init; }
 
-    /// <summary>Gets the latest instant of the last message; 0 = no bound.</summary>
+    /// <summary>Gets the instant the last message must be before; 0 = no bound.</summary>
     public long LastMessageToUnixMs { get; init; }
 
     /// <summary>Gets the step the open deal must stand on; empty = any.</summary>

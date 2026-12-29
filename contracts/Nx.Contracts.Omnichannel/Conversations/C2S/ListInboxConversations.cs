@@ -39,7 +39,7 @@ public sealed partial class ListInboxConversations : PacketBase<ListInboxConvers
     [SerializeOrder(1)]
     public bool Unread { get; set; }
 
-    /// <summary>With or without a phone number.</summary>
+    /// <summary>With or without a phone number. Either choice is about people: it returns no group conversation.</summary>
     [SerializeOrder(2)]
     public InboxPhoneFilter Phone { get; set; }
 
@@ -63,7 +63,10 @@ public sealed partial class ListInboxConversations : PacketBase<ListInboxConvers
     [SerializeOrder(7)]
     public long LastMessageFromUnixMs { get; set; }
 
-    /// <summary>Last message at or before this instant, in Unix milliseconds; <c>0</c> = no bound.</summary>
+    /// <summary>
+    /// Last message before this instant, which is itself left out, in Unix milliseconds; <c>0</c> = no bound. For whole days
+    /// send the local midnight after the last one. It must be later than <see cref="LastMessageFromUnixMs"/>.
+    /// </summary>
     [SerializeOrder(8)]
     public long LastMessageToUnixMs { get; set; }
 

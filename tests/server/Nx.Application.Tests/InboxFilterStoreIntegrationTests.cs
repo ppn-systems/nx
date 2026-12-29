@@ -138,12 +138,12 @@ public sealed class InboxFilterStoreIntegrationTests : IAsyncLifetime
         Assert.Equal([b], await this.PageAllAsync(t, new() { ChannelAccountIds = [account] }).ConfigureAwait(true));
         Assert.Equal([b, c], await this.PageAllAsync(t, new() { ChannelAccountIds = [account, third] }).ConfigureAwait(true));
         Assert.Equal([a, b], await this.PageAllAsync(t, new() { LastMessageFrom = s_now.AddDays(-2) }).ConfigureAwait(true));
-        Assert.Equal([c, d, won], await this.PageAllAsync(t, new() { LastMessageTo = s_now.AddDays(-3) }).ConfigureAwait(true));
+        Assert.Equal([d, won], await this.PageAllAsync(t, new() { LastMessageTo = s_now.AddDays(-3) }).ConfigureAwait(true));
         Assert.Equal([a], await this.PageAllAsync(t, new() { StageId = stage }).ConfigureAwait(true));
         Assert.Equal([c], await this.PageAllAsync(t, new() { StageId = next }).ConfigureAwait(true));
 
         // Together every one must hold.
-        Assert.Equal([c], await this.PageAllAsync(t, new() { TagIds = [red], Unassigned = true, LastMessageTo = s_now.AddDays(-3) }).ConfigureAwait(true));
+        Assert.Equal([c], await this.PageAllAsync(t, new() { TagIds = [red], Unassigned = true, LastMessageTo = s_now.AddDays(-2) }).ConfigureAwait(true));
         Assert.Equal([b], await this.PageAllAsync(t, new() { AssigneeMemberId = t.Member, HasPhone = false, TagIds = [blue] }).ConfigureAwait(true));
         Assert.Empty(await this.PageAllAsync(t, new() { AssigneeMemberId = other, HasPhone = true }).ConfigureAwait(true));
 
@@ -151,6 +151,33 @@ public sealed class InboxFilterStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(3, (await this.CountAsync(t).ConfigureAwait(true)).Unassigned);
         Assert.Equal(1, (await this.CountAsync(t, false, third).ConfigureAwait(true)).Unassigned);
         Assert.Equal(0, (await this.CountAsync(t, false, account).ConfigureAwait(true)).Unassigned);
+    }
+
+    [Fact]
+    public async Task TheUpperDateBound_IsLeftOut_AndTheLowerOneIsNot()
+    {
+        Tenant t = await this.SeedTenantAsync("bounds").ConfigureAwait(true);
+        DateTimeOffset midnight = s_now.Date;
+        _ = await this.SeedAsync(t, new() { At = midnight }).ConfigureAwait(true);
+        // One microsecond before.
+        Guid before = await this.SeedAsync(t, new() { At = midnight.AddTicks(-10) }).ConfigureAwait(true);
+        Guid first = await this.SeedAsync(t, new() { At = midnight.AddDays(-1) }).ConfigureAwait(true);
+
+        Assert.Equal([before, first], await this.PageAllAsync(t, new() { LastMessageFrom = midnight.AddDays(-1), LastMessageTo = midnight }).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThePhoneFilter_IsAboutPeople_AndReturnsNoGroup(bool hasPhone)
+    {
+        Tenant t = await this.SeedTenantAsync("people").ConfigureAwait(true);
+        Guid withNumber = await this.SeedAsync(t, new() { At = s_now, Phone = "0900000000" }).ConfigureAwait(true);
+        Guid without = await this.SeedAsync(t, new() { At = s_now.AddMinutes(-1) }).ConfigureAwait(true);
+        _ = await this.SeedAsync(t, new() { At = s_now, Phone = "0900000000", Group = true }).ConfigureAwait(true);
+        _ = await this.SeedAsync(t, new() { At = s_now, Group = true }).ConfigureAwait(true);
+
+        Assert.Equal([hasPhone ? withNumber : without], await this.PageAllAsync(t, new() { HasPhone = hasPhone }).ConfigureAwait(true));
     }
 
     [Fact]

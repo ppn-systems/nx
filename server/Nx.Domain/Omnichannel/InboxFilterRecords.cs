@@ -15,7 +15,7 @@ public sealed record InboxFilter
     /// <summary>Gets a value indicating whether only conversations unread for the member are wanted.</summary>
     public bool Unread { get; init; }
 
-    /// <summary>Gets whether the contact must have a phone number; <see langword="null"/> = either.</summary>
+    /// <summary>Gets whether the contact must have a phone number, in a direct conversation; <see langword="null"/> = not asked.</summary>
     public bool? HasPhone { get; init; }
 
     /// <summary>Gets the member the conversation must be assigned to; <see langword="null"/> = any.</summary>
@@ -33,7 +33,7 @@ public sealed record InboxFilter
     /// <summary>Gets the earliest instant of the last message.</summary>
     public DateTimeOffset? LastMessageFrom { get; init; }
 
-    /// <summary>Gets the latest instant of the last message.</summary>
+    /// <summary>Gets the instant the last message must be before.</summary>
     public DateTimeOffset? LastMessageTo { get; init; }
 
     /// <summary>Gets the step the contact's open deal must stand on; <see langword="null"/> = any.</summary>

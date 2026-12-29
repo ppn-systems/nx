@@ -56,7 +56,7 @@ public sealed class InboxFilterService : IInboxFilterService
             || (request.Unassigned && request.AssigneeMemberId != Guid.Empty)
             || !TryReadBound(request.LastMessageFromUnixMs, out DateTimeOffset? from)
             || !TryReadBound(request.LastMessageToUnixMs, out DateTimeOffset? to)
-            || from > to
+            || from >= to
             || (request.AfterConversationId != Guid.Empty && !TryReadCursor(request, out after)))
         {
             return new InboxListResult(OpStatus.Invalid, [], Guid.Empty, 0);

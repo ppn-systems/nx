@@ -14,7 +14,7 @@
 
 ## Decided
 
-1. **One request** with these filters, all optional and joined by AND: not answered (the customer wrote last and nobody has replied; the rule the care report uses for waiting, not a second one); unread for the caller; phone yes / no; assigned to one member / to nobody; up to 10 tags (any of them); channel accounts, up to 20; last message from / to (instants, sent by the device); step of the open deal. A merged contact counts by its survivor.
+1. **One request** with these filters, all optional and joined by AND: not answered (the customer wrote last and nobody has replied; the rule the care report uses for waiting, not a second one); unread for the caller; phone yes / no (both about people: direct conversations only, never groups); assigned to one member / to nobody; up to 10 tags (any of them); channel accounts, up to 20; last message from / to (instants, sent by the device; from is included, to is not, so a day ends with the next local midnight, and from must be before to); step of the open deal. A merged contact counts by its survivor.
 2. **Order:** newest message first; with "not answered" longest waiting first. Pages by key, at most 50 rows, no OFFSET. A row that moves between two pages is neither an error nor shown twice by the client contract: say in the XML documentation what the caller has to do.
 3. **Rows** are `ConversationWire`, from the same columns as the other lists, so that the app can open and keep them as it does today.
 4. **Counts** in a second request for the filter bar: not answered, unread, nobody assigned, with the same visibility and the account filter. One statement.

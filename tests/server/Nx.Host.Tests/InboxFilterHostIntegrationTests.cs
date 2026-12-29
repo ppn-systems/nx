@@ -135,7 +135,7 @@ public sealed class InboxFilterHostIntegrationTests : IAsyncLifetime
                 Assert.Empty(await Ids(admin, new() { ChannelAccountIds = [Guid.CreateVersion7()] }).ConfigureAwait(true));
                 long secondAt = new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
                 Assert.Equal([one, two], await Ids(admin, new() { LastMessageFromUnixMs = secondAt }).ConfigureAwait(true));
-                Assert.Equal([two, three, four], await Ids(admin, new() { LastMessageToUnixMs = secondAt }).ConfigureAwait(true));
+                Assert.Equal([three, four], await Ids(admin, new() { LastMessageToUnixMs = secondAt }).ConfigureAwait(true));
                 DealWriteOutcome deal = await admin.Deals.OpenDealAsync(await this.ContactOfAsync(three).ConfigureAwait(true), three).ConfigureAwait(true);
                 Assert.Equal([three], await Ids(admin, new() { StageId = deal.Deal!.StageId }).ConfigureAwait(true));
                 Assert.Empty(await Ids(admin, new() { StageId = Guid.CreateVersion7() }).ConfigureAwait(true));

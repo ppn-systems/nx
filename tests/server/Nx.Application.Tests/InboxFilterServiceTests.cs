@@ -130,6 +130,8 @@ public sealed class InboxFilterServiceTests
             Request() with { LastMessageFromUnixMs = -1 },
             Request() with { LastMessageToUnixMs = long.MaxValue },
             Request() with { LastMessageFromUnixMs = 10, LastMessageToUnixMs = 9 },
+            // The upper bound is left out, so this range holds nothing.
+            Request() with { LastMessageFromUnixMs = 9, LastMessageToUnixMs = 9 },
             Request() with { AfterConversationId = id, AfterPosition = long.MaxValue },
             Request() with { AfterConversationId = id, AfterPosition = long.MinValue + 1 },
             // A conversation without a message never waits for a reply.
@@ -142,7 +144,7 @@ public sealed class InboxFilterServiceTests
         }
 
         Assert.Empty(_store.Lists);
-        Assert.Equal(OpStatus.Ok, (await _service.ListAsync(reader, Request() with { LastMessageFromUnixMs = 9, LastMessageToUnixMs = 9 }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await _service.ListAsync(reader, Request() with { LastMessageFromUnixMs = 9, LastMessageToUnixMs = 10 }).ConfigureAwait(true)).Status);
     }
 
     [Fact]

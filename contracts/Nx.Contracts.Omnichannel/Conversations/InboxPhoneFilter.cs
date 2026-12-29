@@ -3,7 +3,7 @@
 
 namespace Nx.Contracts.Omnichannel.Conversations;
 
-/// <summary>Whether a filtered conversation list asks for contacts with or without a phone number.</summary>
+/// <summary>Whether a filtered conversation list asks for people with or without a phone number. Groups are in neither.</summary>
 public enum InboxPhoneFilter : byte
 {
     /// <summary>Both.</summary>

@@ -35,10 +35,10 @@ internal static class InboxFilterSql
         internal const string Filters = $"""
             (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})
             AND (NOT $5::boolean OR {Unread})
-            AND ($6::boolean IS NULL OR $6::boolean = EXISTS (
+            AND ($6::boolean IS NULL OR (c.kind = {ChannelConversationKindDirect} AND $6::boolean = EXISTS (
                     SELECT 1
                     FROM omni_contact AS p
-                    WHERE p.organization_id = c.organization_id AND p.id = c.contact_id AND p.phone <> ''))
+                    WHERE p.organization_id = c.organization_id AND p.id = c.contact_id AND p.phone <> '')))
             AND ($7::uuid IS NULL OR c.assignee_member_ids @> ARRAY[$7::uuid])
             AND (NOT $8::boolean OR cardinality(c.assignee_member_ids) = 0)
             AND ($9::uuid[] IS NULL OR c.id IN (
@@ -47,7 +47,7 @@ internal static class InboxFilterSql
                     WHERE t.organization_id = $1 AND t.tag_id = ANY($9::uuid[])))
             AND ($10::uuid[] IS NULL OR c.channel_account_id = ANY($10::uuid[]))
             AND ($11::timestamptz IS NULL OR c.last_message_at >= $11::timestamptz)
-            AND ($12::timestamptz IS NULL OR c.last_message_at <= $12::timestamptz)
+            AND ($12::timestamptz IS NULL OR c.last_message_at < $12::timestamptz)
             AND ($13::uuid IS NULL OR c.contact_id IN (
                     SELECT d.contact_id
                     FROM omni_deal AS d
