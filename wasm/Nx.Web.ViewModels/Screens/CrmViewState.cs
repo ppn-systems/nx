@@ -2,15 +2,28 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
 /// How the customers page was last looked at, kept in memory while the page is open so that coming back from a record
-/// finds it again. It holds no customer.
+/// finds it again. It holds no customer. Signing out, or another account, forgets it all.
 /// </summary>
 public sealed class CrmViewState
 {
+    private readonly AdminSession _session;
+    private Guid _memberId;
+
+    /// <summary>Initializes the state of the signed-in member.</summary>
+    public CrmViewState(AdminSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        _session = session;
+        _memberId = session.MemberId;
+        session.Changed += this.OnSessionChanged;
+    }
+
     /// <summary>Gets or sets a value indicating whether the list is shown rather than the board.</summary>
     public bool ShowsList { get; set; }
 
@@ -34,4 +47,20 @@ public sealed class CrmViewState
 
     /// <summary>Gets the address of the view looked at last.</summary>
     public string Address => this.ShowsBook ? this.Book.ToAddress() : this.Query.ToAddress();
+
+    private void OnSessionChanged()
+    {
+        if (_session.MemberId == _memberId)
+        {
+            return;
+        }
+
+        _memberId = _session.MemberId;
+        this.ShowsList = false;
+        this.Query = new CrmQuery();
+        this.ShownStageId = Guid.Empty;
+        this.ShowsBook = false;
+        this.Book = new CustomerBookAddress();
+        this.Opened = default;
+    }
 }

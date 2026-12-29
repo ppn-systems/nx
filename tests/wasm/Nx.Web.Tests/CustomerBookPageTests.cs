@@ -17,6 +17,7 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Socket.Omnichannel;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
+using Nx.Contracts.Omnichannel.Customers.C2S;
 using Xunit;
 using static Nx.Web.Tests.DealStagesFake;
 
@@ -418,6 +419,90 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     }
 
     [Fact]
+    public void AnAddress_AsksForNoMoreTagsOrAccountsThanTheWireTakes()
+    {
+        string ids = string.Join(',', Enumerable.Range(0, 30).Select(static _ => Guid.CreateVersion7()));
+
+        CustomerBookAddress read = CustomerBookAddress.Parse($"customers?view=all&tags={ids}&channel={ids}");
+
+        Assert.Equal((ListCustomerBook.MaxTagIds, ListCustomerBook.MaxChannelAccountIds), (read.TagIds.Count, read.ChannelIds.Count));
+    }
+
+    [Theory]
+    [InlineData("tags", ListCustomerBook.MaxTagIds)]
+    [InlineData("channel", ListCustomerBook.MaxChannelAccountIds)]
+    public async Task AFullList_TakesNoFurtherTick_AndATickedBoxCanBeCleared(string list, int most)
+    {
+        Guid[] all = [.. Enumerable.Range(0, most + 1).Select(static _ => Guid.CreateVersion7())];
+        DomRenderer page = await this.ShowBookAsync(
+            Reader,
+            $"{Address}&{list}={string.Join(',', all.Take(most - 1))}",
+            () =>
+            {
+                // The boxes are found by id, so the other list must not hold the same ones.
+                TagSnapshot[] tags = list == "tags" ? [.. all.Select((id, i) => this.Data.Tag with { TagId = id, Name = "Nhãn " + i })] : [];
+                ChannelAccountSnapshot[] accounts = list == "tags" ? [] : [.. all.Select(id => this.Account with { ChannelAccountId = id })];
+                _ = this.Data.Tags.ListTagsAsync(default, default).ReturnsForAnyArgs(Task.FromResult(new ListTagsOutcome(OpStatus.Ok, tags)));
+                _ = this.Session.ChannelAccounts.ListChannelAccountsAsync(default)
+                    .ReturnsForAnyArgs(Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Ok, accounts, false)));
+            }).ConfigureAwait(true);
+        await ClickAsync(page, "book-filter").ConfigureAwait(true);
+        Assert.False(await BoxDisabledAsync(page, all[most]).ConfigureAwait(true));
+
+        await this.CheckAsync(page, all[most - 1]).ConfigureAwait(true);
+
+        Assert.True(await BoxDisabledAsync(page, all[most]).ConfigureAwait(true));
+        Assert.False(await BoxDisabledAsync(page, all[0]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TheDirection_CanBeChangedInTheFilters_WhereTheServerKnowsBoth()
+    {
+        DomRenderer page = await this.ShowBookAsync(Reader).ConfigureAwait(true);
+        await ClickAsync(page, "book-filter").ConfigureAwait(true);
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-direction").ConfigureAwait(true));
+
+        await TypeAsync(page, "book-order", nameof(CustomerBookOrder.Name)).ConfigureAwait(true);
+        await TypeAsync(page, "book-direction", "desc").ConfigureAwait(true);
+        Assert.Equal((CustomerBookOrder.Name, false), (this.LastAsked.Order, this.LastAsked.Ascending));
+
+        await TypeAsync(page, "book-direction", "asc").ConfigureAwait(true);
+        Assert.True(this.LastAsked.Ascending);
+    }
+
+    [Fact]
+    public async Task TheNameOfANewCustomer_IsNoLongerThanTheServerKeeps()
+    {
+        DomRenderer page = await this.ShowBookAsync(Handler).ConfigureAwait(true);
+        await ClickAsync(page, "book-add").ConfigureAwait(true);
+
+        Assert.Equal("100", (await page.ByIdAsync("book-add-name").ConfigureAwait(true)).Attribute("maxlength"));
+    }
+
+    [Fact]
+    public void TheLastMessage_IsNeverAskedOldestFirst()
+        => Assert.False(CustomerBookAddress.Parse("customers?view=all&dir=asc").Ascending);
+
+    [Fact]
+    public async Task SigningOut_ForgetsHowTheCustomersWereLookedAt()
+    {
+        DomRenderer page = await this.ShowBookAsync(Reader, $"{Address}&step={Advise.StageId}").ConfigureAwait(true);
+        CrmViewState view = (CrmViewState)this.Provider.GetService(typeof(CrmViewState))!;
+        view.Opened = (this.Lan.ContactId, this.Lan.ConversationId);
+        view.Query = new CrmQuery { StageId = Advise.StageId };
+        view.ShowsList = true;
+        view.ShownStageId = Advise.StageId;
+        Assert.Equal(Advise.StageId, view.Book.StageId);
+
+        await page.Dispatcher.InvokeAsync(() => this.Admin.SignOutAsync()).ConfigureAwait(true);
+
+        Assert.Equal(new CustomerBookAddress().ToAddress(), view.Book.ToAddress());
+        Assert.Equal(new CrmQuery(), view.Query);
+        Assert.Equal((false, false, Guid.Empty), (view.ShowsBook, view.ShowsList, view.ShownStageId));
+        Assert.Equal(default, view.Opened);
+    }
+
+    [Fact]
     public async Task AReadThatFails_SaysSo_AndShowsNoRows()
     {
         DomRenderer page = await this.ShowBookAsync(Reader).ConfigureAwait(true);
@@ -430,11 +515,11 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
         Assert.Contains("Error_Unavailable", string.Concat((await page.NodesAsync().ConfigureAwait(true))[0].Text), StringComparison.Ordinal);
     }
 
-    private static ConversationSnapshot Conversation(Guid id, Guid contact)
-        => new(id, Guid.CreateVersion7(), ChannelKind.ZaloPersonal, contact, "Khách Lan", Guid.Empty, 1, 1, 0, 0, string.Empty, [], []);
-
     private static async Task<string?> SortOfAsync(DomRenderer page, string button)
         => (await page.NodesAsync().ConfigureAwait(true)).Single(n => n.Tag == "th" && n.All().Any(c => c.Attribute("id") == button)).Attribute("aria-sort");
+
+    private static async Task<bool> BoxDisabledAsync(DomRenderer page, Guid id)
+        => (await page.FindAsync(n => n.Attribute("data-id") == id.ToString()).ConfigureAwait(true))!.Has("disabled");
 
     private async Task CheckAsync(DomRenderer page, Guid id)
         => await page.RaiseAsync(

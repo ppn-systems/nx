@@ -1574,6 +1574,9 @@
   <data name="Book_View" xml:space="preserve"><value>Tất cả khách</value></data>
   <data name="Book_Search" xml:space="preserve"><value>Tìm tên hoặc số điện thoại</value></data>
   <data name="Book_Filter" xml:space="preserve"><value>Lọc</value></data>
+  <data name="Book_Direction" xml:space="preserve"><value>Chiều sắp xếp</value></data>
+  <data name="Book_Ascending" xml:space="preserve"><value>Tăng dần</value></data>
+  <data name="Book_Descending" xml:space="preserve"><value>Giảm dần</value></data>
   <data name="Book_Count" xml:space="preserve"><value>{0} khách</value></data>
   <data name="Book_Add" xml:space="preserve"><value>Thêm khách</value></data>
   <data name="Book_Empty" xml:space="preserve"><value>Không có khách nào</value></data>

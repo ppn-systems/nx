@@ -116,4 +116,7 @@ public abstract class CustomerBookHarness : CrmHarness
 
     /// <summary>Sends a push on the renderer's thread, as the portal has only one.</summary>
     internal static Task PushAsync(DomRenderer page, Action push) => page.Dispatcher.InvokeAsync(push);
+
+    internal static ConversationSnapshot Conversation(Guid id, Guid contact)
+        => new(id, Guid.CreateVersion7(), ChannelKind.ZaloPersonal, contact, "Khách Lan", Guid.Empty, 1, 1, 0, 0, string.Empty, [], []);
 }

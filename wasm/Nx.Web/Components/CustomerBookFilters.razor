@@ -1,6 +1,7 @@
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Omnichannel.Conversations
 @using Nx.Contracts.Omnichannel.Customers
+@using Nx.Contracts.Omnichannel.Customers.C2S
 @using Nx.Contracts.Omnichannel.Deals
 @using Nx.Socket.Omnichannel
 
@@ -65,6 +66,16 @@
                 }
             </select>
         </div>
+        @if (Address.Order != CustomerBookOrder.LastMessage)
+        {
+            <div class="field">
+                <label class="field__label" for="book-direction">@L["Book_Direction"]</label>
+                <select id="book-direction" value="@(Address.Ascending ? "asc" : "desc")" @onchange="ChooseDirection">
+                    <option value="asc">@L["Book_Ascending"]</option>
+                    <option value="desc">@L["Book_Descending"]</option>
+                </select>
+            </div>
+        }
     </div>
 
     @if (Screen.Tags.Count > 0)
@@ -74,7 +85,7 @@
             @foreach (TagSnapshot tag in Screen.Tags)
             {
                 <label @key="tag.TagId" class="check">
-                    <input type="checkbox" data-id="@tag.TagId" checked="@Address.TagIds.Contains(tag.TagId)" @onchange="e => Set(Address with { TagIds = Toggled(Address.TagIds, tag.TagId, e) })" />
+                    <input type="checkbox" data-id="@tag.TagId" checked="@Address.TagIds.Contains(tag.TagId)" disabled="@Full(Address.TagIds, tag.TagId, ListCustomerBook.MaxTagIds)" @onchange="e => Set(Address with { TagIds = Toggled(Address.TagIds, tag.TagId, e) })" />
                     <span>@tag.Name</span>
                 </label>
             }
@@ -87,7 +98,7 @@
             @foreach (ChannelAccountSnapshot account in Screen.Accounts)
             {
                 <label @key="account.ChannelAccountId" class="check">
-                    <input type="checkbox" data-id="@account.ChannelAccountId" checked="@Address.ChannelIds.Contains(account.ChannelAccountId)" @onchange="e => Set(Address with { ChannelIds = Toggled(Address.ChannelIds, account.ChannelAccountId, e) })" />
+                    <input type="checkbox" data-id="@account.ChannelAccountId" checked="@Address.ChannelIds.Contains(account.ChannelAccountId)" disabled="@Full(Address.ChannelIds, account.ChannelAccountId, ListCustomerBook.MaxChannelAccountIds)" @onchange="e => Set(Address with { ChannelIds = Toggled(Address.ChannelIds, account.ChannelAccountId, e) })" />
                     <span>@account.DisplayName</span>
                 </label>
             }
@@ -121,10 +132,15 @@
 
     private string Person => Address.Unassigned ? "none" : Address.PersonId == Guid.Empty ? string.Empty : Address.PersonId.ToString();
 
+    // A list the wire takes no more of takes no further tick.
+    private static bool Full(IReadOnlyList<Guid> ids, Guid id, int most) => ids.Count >= most && !ids.Contains(id);
+
     private Task Set(CustomerBookAddress address) => Ask.InvokeAsync(address);
 
     private Task ChoosePerson(ChangeEventArgs e)
         => Set(Address with { Unassigned = e.Value as string == "none", PersonId = Id(e) });
+
+    private Task ChooseDirection(ChangeEventArgs e) => Set(Address with { Ascending = e.Value as string == "asc" });
 
     private Task PickAsync(Guid memberId) => Set(Address with { Unassigned = false, PersonId = memberId });
 

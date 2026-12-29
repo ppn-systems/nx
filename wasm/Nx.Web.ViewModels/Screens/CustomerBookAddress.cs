@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Linq;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
+using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Socket.Omnichannel;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -108,11 +109,11 @@ public sealed record CustomerBookAddress
             read = parts[0] switch
             {
                 "step" when Guid.TryParse(value, out Guid step) => read with { StageId = step },
-                "tags" => read with { TagIds = Ids(value) },
+                "tags" => read with { TagIds = Ids(value, ListCustomerBook.MaxTagIds) },
                 "person" when value == "none" => read with { Unassigned = true, PersonId = Guid.Empty },
                 "person" when Guid.TryParse(value, out Guid person) => read with { PersonId = person, Unassigned = false },
                 "phone" => read with { Phone = value == "yes" ? InboxPhoneFilter.WithPhone : value == "no" ? InboxPhoneFilter.WithoutPhone : InboxPhoneFilter.Any },
-                "channel" => read with { ChannelIds = Ids(value) },
+                "channel" => read with { ChannelIds = Ids(value, ListCustomerBook.MaxChannelAccountIds) },
                 "bought" => read with { Bought = value == "yes" ? CustomerBoughtFilter.Bought : value == "no" ? CustomerBoughtFilter.NotBought : CustomerBoughtFilter.Any },
                 "from" => read with { From = Day(value) },
                 "to" => read with { To = Day(value) },
@@ -217,11 +218,13 @@ public sealed record CustomerBookAddress
         return start < 0 ? [] : address[(start + 1)..].Split('#')[0].Split('&', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private static Guid[] Ids(string value)
+    // No more ids than the wire takes: the server refuses the whole request otherwise.
+    private static Guid[] Ids(string value, int most)
         => [.. value.Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(static v => Guid.TryParse(v, out Guid id) ? id : Guid.Empty)
             .Where(static id => id != Guid.Empty)
-            .Distinct()];
+            .Distinct()
+            .Take(most)];
 
     private static string Join(IReadOnlyList<Guid> ids) => string.Join(',', ids.Select(static id => id.ToString("D")));
 

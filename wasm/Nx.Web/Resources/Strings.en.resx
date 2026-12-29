@@ -1574,6 +1574,9 @@
   <data name="Book_View" xml:space="preserve"><value>All customers</value></data>
   <data name="Book_Search" xml:space="preserve"><value>Search a name or phone number</value></data>
   <data name="Book_Filter" xml:space="preserve"><value>Filter</value></data>
+  <data name="Book_Direction" xml:space="preserve"><value>Direction</value></data>
+  <data name="Book_Ascending" xml:space="preserve"><value>Ascending</value></data>
+  <data name="Book_Descending" xml:space="preserve"><value>Descending</value></data>
   <data name="Book_Count" xml:space="preserve"><value>{0} customers</value></data>
   <data name="Book_Add" xml:space="preserve"><value>Add customer</value></data>
   <data name="Book_Empty" xml:space="preserve"><value>No customers</value></data>
