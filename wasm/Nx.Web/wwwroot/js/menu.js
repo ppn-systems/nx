@@ -63,6 +63,8 @@
 
     document.addEventListener('keydown', function (event) {
         var menu = openMenu();
+        // A group of radio buttons in a menu keeps its own arrow keys.
+        if (event.target.type === 'radio') { return; }
         if (!menu || !belongsTo(menu, event.target) || ['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(event.key) < 0) { return; }
         var items = Array.prototype.slice.call(menu.querySelectorAll('.menu__item:not(:disabled)'));
         if (items.length === 0) { return; }

@@ -97,6 +97,7 @@
                                     <button id="@(_isEnglish ? null : "lang-switch")" type="button" lang="en" aria-pressed="@(_isEnglish ? "true" : "false")" @onclick="() => SwitchLanguageAsync(true)">@L["Language_En"]</button>
                                 </span>
                             </div>
+                            <ThemeChooser />
                             <button id="sign-out" type="button" class="menu__item" @onclick="SignOutAsync">@L["Layout_SignOut"]</button>
                         </div>
                     </div>
