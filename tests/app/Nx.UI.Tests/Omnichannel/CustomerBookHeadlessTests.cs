@@ -261,6 +261,43 @@ public sealed class CustomerBookHeadlessTests
     });
 
     [Fact]
+    public Task ATagBoxTooMany_IsNotTicked() => this.ShowAsync(1280, async (vm, window, view) =>
+    {
+        Button filter = Find<Button>(view, "BookFilterButton");
+        Press(window, filter);
+        Control panel = (Control)((Flyout)filter.Flyout!).Content!;
+        CheckBox[] boxes = [.. Find<ItemsControl>(panel, "BookTagChoices").GetVisualDescendants().OfType<CheckBox>()];
+        Assert.Equal(CustomerBookViewModel.MaxTags + 1, boxes.Length);
+
+        foreach (CheckBox box in boxes)
+        {
+            Toggle(window, box);
+        }
+
+        Assert.All(boxes[..CustomerBookViewModel.MaxTags], static b => Assert.True(b.IsChecked));
+        Assert.False(boxes[^1].IsChecked);
+        Assert.Equal(CustomerBookViewModel.MaxTags, this._book.Requests[^1].Request.TagIds.Count);
+        Assert.True(Find<TextBlock>(panel, "BookLimitNotice").IsEffectivelyVisible);
+
+        Toggle(window, boxes[0]);
+
+        Assert.False(boxes[0].IsChecked);
+        await Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task OnAPhone_TheFilterIconStandsInTheMiddle() => this.ShowAsync(390, async (vm, window, view) =>
+    {
+        Button filter = Find<Button>(view, "BookFilterButton");
+        PathIcon icon = filter.GetVisualDescendants().OfType<PathIcon>().Single();
+
+        Point middle = icon.TranslatePoint(new Point(icon.Bounds.Width / 2, 0), filter)!.Value;
+
+        Assert.Equal(filter.Bounds.Width / 2, middle.X, 1.0);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, compact: true);
+
+    [Fact]
     public Task TheAddForm_IsFilledAndSentWithEnter_AndEscapeClosesIt() => this.ShowAsync(1280, async (vm, window, view) =>
     {
         Press(window, Find<Button>(view, "BookAddButton"));
@@ -416,10 +453,15 @@ public sealed class CustomerBookHeadlessTests
                     Button filter = Find<Button>(view, "BookFilterButton");
                     Press(window, filter);
                     ViewPictures.Save(window, $"book-{device}-filter");
+                    ScrollViewer scroll = Find<ScrollViewer>((Control)((Flyout)filter.Flyout!).Content!, "BookFilterScroll");
+                    scroll.Offset = new Vector(0, scroll.Extent.Height);
+                    Dispatcher.UIThread.RunJobs();
+                    ViewPictures.Save(window, $"book-{device}-filter-end");
                     ((Flyout)filter.Flyout!).Hide();
                     Dispatcher.UIThread.RunJobs();
 
                     Press(window, Find<Button>(view, "BookAddButton"));
+                    ViewPictures.Save(window, $"book-{device}-add-closed");
                     Press(window, Find<Button>(view, "CustomerAddMore"));
                     ViewPictures.Save(window, $"book-{device}-add");
                     vm.CustomerBook.Add.CloseCommand.Execute(null);
@@ -492,6 +534,14 @@ public sealed class CustomerBookHeadlessTests
     private static bool Cell(Control row, string name)
         => row.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains(name)).IsEffectivelyVisible;
 
+    private static void Toggle(Window window, CheckBox box)
+    {
+        _ = box.Focus();
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private static void Press(Window window, Button button)
     {
         _ = button.Focus();
@@ -530,6 +580,9 @@ public sealed class CustomerBookHeadlessTests
                 OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true);
             _ = session.CustomerBook.Returns(this._book);
             _ = session.CustomerCareClient.Returns(this._care);
+            _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+                [.. Enumerable.Range(1, CustomerBookViewModel.MaxTags + 1)
+                    .Select(static i => new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = $"T{i:00}", SortOrder = i })]));
             WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), this._loc, new InMemoryFilePickerService(), this._time);
             await using (vm.ConfigureAwait(true))
             {

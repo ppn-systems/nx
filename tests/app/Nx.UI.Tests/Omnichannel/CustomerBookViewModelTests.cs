@@ -186,7 +186,7 @@ public sealed class CustomerBookViewModelTests
         Assert.True(vm.CustomerBook.IsLoading);
 
         this._book.Page = (_, _) => new(OpStatus.Ok, [Minh], null, 1);
-        vm.CustomerBook.PhoneChoices[1].ChooseCommand.Execute(null);
+        vm.CustomerBook.PhoneChoices[1].SelectCommand.Execute(null);
         Assert.Equal(["Minh"], Names(vm));
 
         hold.SetResult();
@@ -351,12 +351,12 @@ public sealed class CustomerBookViewModelTests
         await vm.CustomerBook.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.Equal(2, this._book.Requests.Count);
 
-        vm.CustomerBook.PhoneChoices[1].ChooseCommand.Execute(null);
+        vm.CustomerBook.PhoneChoices[1].SelectCommand.Execute(null);
         TaskCompletionSource late = new();
         this._book.HoldPage = late;
         Task more = vm.CustomerBook.LoadMoreCommand.ExecuteAsync(null);
         this._book.Page = (_, _) => new(OpStatus.Ok, [], null);
-        vm.CustomerBook.PhoneChoices[0].ChooseCommand.Execute(null);
+        vm.CustomerBook.PhoneChoices[0].SelectCommand.Execute(null);
         late.SetResult();
         await more.ConfigureAwait(true);
 
@@ -426,7 +426,7 @@ public sealed class CustomerBookViewModelTests
         this.Show(vm);
         Assert.True(vm.CustomerBook.IsEmpty);
 
-        vm.CustomerBook.PhoneChoices[1].ChooseCommand.Execute(null);
+        vm.CustomerBook.PhoneChoices[1].SelectCommand.Execute(null);
 
         Assert.True(vm.CustomerBook.IsNothingFound);
         Assert.False(vm.CustomerBook.IsEmpty);
@@ -601,7 +601,7 @@ public sealed class CustomerBookViewModelTests
         TaskCompletionSource hold = new();
         this.Show(vm);
         vm.CustomerBook.SearchText = "La";
-        vm.CustomerBook.PhoneChoices[1].ChooseCommand.Execute(null);
+        vm.CustomerBook.PhoneChoices[1].SelectCommand.Execute(null);
         this._book.HoldPage = hold;
         Task retry = vm.CustomerBook.RetryCommand.ExecuteAsync(null);
 
@@ -960,7 +960,7 @@ public sealed class CustomerBookViewModelTests
     }
 
     private static void Choose(IEnumerable<CustomerBookChoiceViewModel> choices, string text)
-        => choices.Single(c => c.Text == text).ChooseCommand.Execute(null);
+        => choices.Single(c => c.Text == text).SelectCommand.Execute(null);
 
     private static string[] Names(WorkspaceViewModel vm) => [.. vm.CustomerBook.Rows.Select(static r => r.Name)];
 

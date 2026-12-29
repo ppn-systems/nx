@@ -9,9 +9,8 @@
              x:Class="Nx.UI.Components.Views.Customers.CustomerBookView"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Resources>
-        <DataTemplate x:Key="BookChoice" x:DataType="customers:CustomerBookChoiceViewModel">
-            <Button Classes="quiet choice" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    Command="{Binding ChooseCommand}">
+        <DataTemplate x:Key="BookChip" x:DataType="customers:CustomerBookChoiceViewModel">
+            <Button Classes="chip" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
                 <AutomationProperties.Name>
                     <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
                         <Binding Path="Text" />
@@ -21,19 +20,30 @@
                         </MultiBinding>
                     </MultiBinding>
                 </AutomationProperties.Name>
-                <Grid ColumnDefinitions="Auto,*,14" ColumnSpacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="6">
                     <Ellipse Width="8" Height="8" VerticalAlignment="Center" IsVisible="{Binding HasColor}"
                              Fill="{Binding ColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-                    <PathIcon Grid.Column="2" Data="{DynamicResource Nx.Icon.Check}" Width="12" Height="12" IsVisible="{Binding IsSelected}"
-                              Foreground="{DynamicResource Nx.Accent}" />
-                </Grid>
+                    <TextBlock Text="{Binding Text}" MaxWidth="200" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                </StackPanel>
             </Button>
         </DataTemplate>
+        <DataTemplate x:Key="BookBox" x:DataType="customers:CustomerBookChoiceViewModel">
+            <CheckBox IsChecked="{Binding IsSelected, Mode=OneWay}" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Text}"
+                      Foreground="{DynamicResource Nx.TextPrimary}">
+                <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" MaxWidth="200" AutomationProperties.AccessibilityView="Raw" />
+            </CheckBox>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="BookWrap">
+            <WrapPanel />
+        </ItemsPanelTemplate>
     </UserControl.Resources>
     <UserControl.Styles>
-        <Style Selector="ItemsControl.choices">
-            <Setter Property="ItemTemplate" Value="{StaticResource BookChoice}" />
+        <Style Selector="ItemsControl.chips">
+            <Setter Property="ItemTemplate" Value="{StaticResource BookChip}" />
+            <Setter Property="ItemsPanel" Value="{StaticResource BookWrap}" />
+        </Style>
+        <Style Selector="ItemsControl.boxes">
+            <Setter Property="ItemTemplate" Value="{StaticResource BookBox}" />
         </Style>
         <Style Selector="Button.quiet">
             <Setter Property="Padding" Value="10,6" />
@@ -44,25 +54,16 @@
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
             <Setter Property="FontSize" Value="12.5" />
         </Style>
-        <Style Selector="Button.quiet.choice">
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="Button.quiet.choice.selected">
-            <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
-        </Style>
         <Style Selector="Button.quiet.primary">
             <Setter Property="Background" Value="{DynamicResource Nx.PrimaryButtonBg}" />
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style Selector="TextBlock.group">
-            <Setter Property="Margin" Value="8,6,8,0" />
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
-        </Style>
         <Style Selector=".touch :is(Button):not(RepeatButton), .touch TextBox, .touch CalendarDatePicker">
             <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector="Button.tool">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
         <Style Selector=".touch Button.tool">
             <Setter Property="MinWidth" Value="44" />
@@ -160,70 +161,80 @@
                     </StackPanel>
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
-                            <Border x:Name="BookFilterPanel" Width="292" Margin="4" Padding="6" Classes.touch="{Binding Navigation.IsCompactLayout}"
+                            <Border x:Name="BookFilterPanel" Width="264" Margin="4" Padding="10,4,4,8" Classes.touch="{Binding Navigation.IsCompactLayout}"
                                     Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1"
                                     CornerRadius="{DynamicResource Nx.Radius}">
-                                <Grid RowDefinitions="*,Auto">
-                                    <ScrollViewer x:Name="BookFilterScroll" MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
-                                        <StackPanel Spacing="4">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="group" Text="{Binding CustomerBook.OrderTitle}" />
-                                    <ItemsControl x:Name="BookOrderChoices" Classes="choices" ItemsSource="{Binding CustomerBook.OrderChoices}" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="group" Text="{Binding CustomerBook.StepTitle}" />
-                                    <ItemsControl x:Name="BookStepChoices" Classes="choices" ItemsSource="{Binding CustomerBook.StepChoices}" />
-                                </StackPanel>
-                                <StackPanel Spacing="2" IsVisible="{Binding CustomerBook.HasTagChoices}">
-                                    <TextBlock Classes="group" Text="{Binding CustomerBook.TagsTitle}" />
-                                    <ItemsControl x:Name="BookTagChoices" Classes="choices" ItemsSource="{Binding CustomerBook.TagChoices}" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="group" Text="{Binding CustomerBook.ChargeTitle}" />
-                                    <ItemsControl x:Name="BookChargeChoices" Classes="choices" ItemsSource="{Binding CustomerBook.ChargeChoices}" />
-                                </StackPanel>
-                                <StackPanel Spacing="4" IsVisible="{Binding CustomerBook.IsPickingColleague}">
-                                    <TextBox x:Name="BookColleagueSearch" Text="{Binding CustomerBook.ColleagueQuery, Mode=TwoWay}"
-                                             MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
-                                             PlaceholderText="{Binding L.AddMembersSearchPlaceholder}"
-                                             AutomationProperties.Name="{Binding L.AddMembersSearchPlaceholder}" />
-                                    <ItemsControl x:Name="BookColleagues" Classes="choices" ItemsSource="{Binding CustomerBook.Colleagues}" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="group" Text="{Binding CustomerBook.PhoneTitle}" />
-                                    <ItemsControl x:Name="BookPhoneChoices" Classes="choices" ItemsSource="{Binding CustomerBook.PhoneChoices}" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="group" Text="{Binding CustomerBook.BoughtTitle}" />
-                                    <ItemsControl x:Name="BookBoughtChoices" Classes="choices" ItemsSource="{Binding CustomerBook.BoughtChoices}" />
-                                </StackPanel>
-                                <StackPanel Spacing="2" IsVisible="{Binding CustomerBook.HasAccountChoices}">
-                                    <TextBlock Classes="group" Text="{Binding CustomerBook.AccountTitle}" />
-                                    <ItemsControl x:Name="BookAccountChoices" Classes="choices" ItemsSource="{Binding CustomerBook.AccountChoices}" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="group" Text="{Binding CustomerBook.DateTitle}" />
-                                    <ItemsControl x:Name="BookDateChoices" Classes="choices" ItemsSource="{Binding CustomerBook.DateChoices}" />
-                                </StackPanel>
-                                <StackPanel Spacing="4" IsVisible="{Binding CustomerBook.IsRange}">
-                                    <CalendarDatePicker x:Name="BookFromDate" HorizontalAlignment="Stretch" SelectedDateFormat="Custom"
-                                                        CustomDateFormatString="dd/MM/yyyy" PlaceholderText="{Binding CustomerBook.FromText}"
-                                                        SelectedDate="{Binding CustomerBook.FromDate, Mode=TwoWay}"
-                                                        AutomationProperties.Name="{Binding CustomerBook.FromText}" />
-                                    <CalendarDatePicker x:Name="BookToDate" HorizontalAlignment="Stretch" SelectedDateFormat="Custom"
-                                                        CustomDateFormatString="dd/MM/yyyy" PlaceholderText="{Binding CustomerBook.ToText}"
-                                                        SelectedDate="{Binding CustomerBook.ToDate, Mode=TwoWay}"
-                                                        AutomationProperties.Name="{Binding CustomerBook.ToText}" />
-                                </StackPanel>
-                                <TextBlock x:Name="BookLimitNotice" Text="{Binding CustomerBook.LimitNotice}" IsVisible="{Binding CustomerBook.HasLimitNotice}"
-                                           AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" FontSize="12" Margin="8,0"
-                                           Foreground="{DynamicResource Nx.Danger}" />
+                                <Border.Styles>
+                                    <StyleInclude Source="avares://Nx.UI.Components/Themes/FilterPanelStyles.axaml" />
+                                </Border.Styles>
+                                <ScrollViewer x:Name="BookFilterScroll" MaxHeight="520" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Margin="0,0,6,0">
+                                        <StackPanel>
+                                            <TextBlock Classes="title" Text="{Binding CustomerBook.StepTitle}" />
+                                            <ItemsControl x:Name="BookStepChoices" Classes="chips" ItemsSource="{Binding CustomerBook.StepChoices}" />
                                         </StackPanel>
-                                    </ScrollViewer>
-                                    <Button x:Name="BookClearButton" Grid.Row="1" Classes="quiet" Margin="0,6,0,0" HorizontalAlignment="Right"
-                                            IsVisible="{Binding CustomerBook.HasChoices}" Command="{Binding CustomerBook.ClearFiltersCommand}"
-                                            Content="{Binding CustomerBook.ClearText}" AutomationProperties.Name="{Binding CustomerBook.ClearText}" />
-                                </Grid>
+                                        <StackPanel>
+                                            <TextBlock Classes="title" Text="{Binding CustomerBook.ChargeTitle}" />
+                                            <ItemsControl x:Name="BookChargeChoices" Classes="chips" ItemsSource="{Binding CustomerBook.ChargeChoices}" />
+                                            <StackPanel Spacing="4" IsVisible="{Binding CustomerBook.IsPickingColleague}">
+                                                <TextBox x:Name="BookColleagueSearch" Text="{Binding CustomerBook.ColleagueQuery, Mode=TwoWay}" FontSize="13"
+                                                         MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
+                                                         PlaceholderText="{Binding L.AddMembersSearchPlaceholder}"
+                                                         AutomationProperties.Name="{Binding L.AddMembersSearchPlaceholder}" />
+                                                <ItemsControl x:Name="BookColleagues" ItemsSource="{Binding CustomerBook.Colleagues}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="customers:CustomerBookChoiceViewModel">
+                                                            <Button Classes="row" HorizontalAlignment="Stretch" Command="{Binding SelectCommand}"
+                                                                    AutomationProperties.Name="{Binding Text}">
+                                                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <StackPanel IsVisible="{Binding CustomerBook.HasTagChoices}">
+                                            <TextBlock Classes="title" Text="{Binding CustomerBook.TagsTitle}" />
+                                            <ItemsControl x:Name="BookTagChoices" Classes="boxes" ItemsSource="{Binding CustomerBook.TagChoices}" />
+                                        </StackPanel>
+                                        <StackPanel IsVisible="{Binding CustomerBook.HasAccountChoices}">
+                                            <TextBlock Classes="title" Text="{Binding CustomerBook.AccountTitle}" />
+                                            <ItemsControl x:Name="BookAccountChoices" Classes="boxes" ItemsSource="{Binding CustomerBook.AccountChoices}" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="BookLimitNotice" Text="{Binding CustomerBook.LimitNotice}" IsVisible="{Binding CustomerBook.HasLimitNotice}"
+                                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" FontSize="12"
+                                                   Foreground="{DynamicResource Nx.Danger}" />
+                                        <StackPanel>
+                                            <TextBlock Classes="title" Text="{Binding CustomerBook.PhoneTitle}" />
+                                            <ItemsControl x:Name="BookPhoneChoices" Classes="chips" ItemsSource="{Binding CustomerBook.PhoneChoices}" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Classes="title" Text="{Binding CustomerBook.BoughtTitle}" />
+                                            <ItemsControl x:Name="BookBoughtChoices" Classes="chips" ItemsSource="{Binding CustomerBook.BoughtChoices}" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Classes="title" Text="{Binding CustomerBook.DateTitle}" />
+                                            <ItemsControl x:Name="BookDateChoices" Classes="chips" ItemsSource="{Binding CustomerBook.DateChoices}" />
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding CustomerBook.IsRange}">
+                                                <CalendarDatePicker x:Name="BookFromDate" HorizontalAlignment="Stretch" MinWidth="0" SelectedDateFormat="Custom"
+                                                                    CustomDateFormatString="dd/MM/yyyy" PlaceholderText="{Binding CustomerBook.FromText}"
+                                                                    SelectedDate="{Binding CustomerBook.FromDate, Mode=TwoWay}"
+                                                                    AutomationProperties.Name="{Binding CustomerBook.FromText}" />
+                                                <CalendarDatePicker x:Name="BookToDate" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" SelectedDateFormat="Custom"
+                                                                    CustomDateFormatString="dd/MM/yyyy" PlaceholderText="{Binding CustomerBook.ToText}"
+                                                                    SelectedDate="{Binding CustomerBook.ToDate, Mode=TwoWay}"
+                                                                    AutomationProperties.Name="{Binding CustomerBook.ToText}" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Classes="title" Text="{Binding CustomerBook.OrderTitle}" />
+                                            <ItemsControl x:Name="BookOrderChoices" Classes="chips" ItemsSource="{Binding CustomerBook.OrderChoices}" />
+                                        </StackPanel>
+                                        <Button x:Name="BookClearButton" Classes="chip" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                                IsVisible="{Binding CustomerBook.HasChoices}" Command="{Binding CustomerBook.ClearFiltersCommand}"
+                                                Content="{Binding CustomerBook.ClearText}" AutomationProperties.Name="{Binding CustomerBook.ClearText}" />
+                                    </StackPanel>
+                                </ScrollViewer>
                             </Border>
                         </Flyout>
                     </Button.Flyout>

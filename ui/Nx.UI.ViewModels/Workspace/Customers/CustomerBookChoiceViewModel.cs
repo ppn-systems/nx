@@ -2,19 +2,18 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using Nx.UI.ViewModels.Workspace.Conversations;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;
 
-/// <summary>One choice of the filter panel of the book.</summary>
-public sealed partial class CustomerBookChoiceViewModel : ObservableObject
+/// <summary>A choice of the filter panel of the book, which also knows what it stands for.</summary>
+public sealed class CustomerBookChoiceViewModel : InboxChoiceViewModel
 {
     internal CustomerBookChoiceViewModel(Action choose, Guid id = default, uint colorArgb = 0)
+        : base(choose)
     {
         this.Id = id;
         this.ColorArgb = colorArgb;
-        this.ChooseCommand = new RelayCommand(choose);
     }
 
     /// <summary>The step, tag, member or account it stands for; empty otherwise.</summary>
@@ -25,15 +24,4 @@ public sealed partial class CustomerBookChoiceViewModel : ObservableObject
 
     /// <summary>True when a colour is shown.</summary>
     public bool HasColor => this.ColorArgb != 0;
-
-    /// <summary>Its text.</summary>
-    [ObservableProperty]
-    public partial string Text { get; set; } = string.Empty;
-
-    /// <summary>True when chosen.</summary>
-    [ObservableProperty]
-    public partial bool IsSelected { get; set; }
-
-    /// <summary>Takes or drops the choice.</summary>
-    public IRelayCommand ChooseCommand { get; }
 }

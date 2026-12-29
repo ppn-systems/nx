@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Behaviors;
@@ -43,6 +44,7 @@ public partial class CustomerBookView : UserControl
         BookRows.TemplateApplied += this.OnListTemplateApplied;
         BookRows.AddHandler(TappedEvent, this.OnTapped);
         BookRows.AddHandler(KeyDownEvent, this.OnListKeyDown, RoutingStrategies.Tunnel);
+        BookFilterPanel.AddHandler(ToggleButton.IsCheckedChangedEvent, OnBoxChecked);
         this.DataContextChanged += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.AttachedToVisualTree += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.DetachedFromVisualTree += (_, _) => this.Follow(null);
@@ -60,6 +62,15 @@ public partial class CustomerBookView : UserControl
         this.Classes.Set("no-tags", width < TagsWidth);
         this.Classes.Set("no-bought", width < BoughtWidth);
         this.Classes.Set("no-person", width < PersonWidth);
+    }
+
+    // A tag or channel too many is refused while the box is still telling: the box is set again once it has finished.
+    private static void OnBoxChecked(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is CheckBox { DataContext: CustomerBookChoiceViewModel choice } box)
+        {
+            Dispatcher.UIThread.Post(() => box.SetCurrentValue(ToggleButton.IsCheckedProperty, choice.IsSelected));
+        }
     }
 
     private static CustomerBookRowViewModel? RowOf(object? source)
