@@ -263,9 +263,13 @@ public sealed class WorkspaceReloadTests
     public async Task AnOverseenRoom_StaysOpenAlthoughTheOwnListNeverHoldsIt()
     {
         _rooms = [First() with { IsOverseeReadOnly = true }, Second()];
-        WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
+        WorkspaceViewModel vm = this.Create();
         await using (vm.ConfigureAwait(true))
         {
+            await vm.InitializeAsync().ConfigureAwait(true);
+
+            // An overseen room stands after the member's own, so it is not the one opened at the start.
+            await vm.SelectRoomAsync(s_first).ConfigureAwait(true);
             _rooms = [Second()];
 
             _session.ContactsChanged += Raise.Event<Action>();

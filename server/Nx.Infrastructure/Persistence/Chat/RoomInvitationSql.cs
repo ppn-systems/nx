@@ -10,7 +10,7 @@ internal static class RoomInvitationSql
 {
     internal const string ListPendingRoomInvitations = $"""
         SELECT
-            i.id, i.room_id, COALESCE(r.name, ''), r.avatar_object_id, r.member_count,
+            i.id, i.room_id, COALESCE(r.name, ''), r.member_count,
             i.inviter_id, m.display_name, i.invitee_id, i.status, i.created_at
         FROM room_invitation i
         JOIN room r

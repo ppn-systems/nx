@@ -61,6 +61,7 @@ internal static class ReactionBarBuilder
         ChatMessageItem msg,
         ReactionPalette palette,
         IReadOnlyList<string> choiceNames,
+        string selectedText,
         Func<string, Task> toggleAsync)
     {
         ArgumentNullException.ThrowIfNull(palette);
@@ -83,10 +84,11 @@ internal static class ReactionBarBuilder
         for (int c = 0; c < palette.Choices.Count; c++)
         {
             string emoji = palette.Choices[c].Emoji;
+            bool isMine = string.Equals(mine, emoji, StringComparison.Ordinal);
             choices.Add(new ReactionChoiceViewModel(
                 emoji,
-                choiceNames[c],
-                string.Equals(mine, emoji, StringComparison.Ordinal),
+                isMine ? $"{choiceNames[c]}, {selectedText}" : choiceNames[c],
+                isMine,
                 new AsyncRelayCommand(() => toggleAsync(emoji))));
         }
 

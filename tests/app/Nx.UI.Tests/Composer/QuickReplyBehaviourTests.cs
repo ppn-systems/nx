@@ -2,9 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -70,32 +68,6 @@ public sealed class QuickReplyBehaviourTests
             Assert.Null(thrown);
             Assert.True(called.Task.IsCompleted);
             Assert.Equal(0, Volatile.Read(ref raised));
-        }
-    }
-
-    [Fact]
-    public async Task Load_SharedReplyOfAnotherMember_IsNotMine()
-    {
-        Guid personal = Guid.CreateVersion7();
-        Guid mine = Guid.CreateVersion7();
-        Guid theirs = Guid.CreateVersion7();
-        SessionHarness h = new(s_read);
-        await using (h.ConfigureAwait(true))
-        {
-            _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(
-                OpStatus.Ok,
-                [
-                    new QuickReplySnapshot(personal, QuickReplyScope.Personal, SessionHarness.Other, "/a", "A", "a", false, 0, 0, []),
-                    new QuickReplySnapshot(mine, QuickReplyScope.Organization, SessionHarness.Me, "/b", "B", "b", false, 0, 0, []),
-                    new QuickReplySnapshot(theirs, QuickReplyScope.Organization, SessionHarness.Other, "/c", "C", "c", false, 0, 0, []),
-                ]));
-
-            LoadQuickRepliesResult result = await h.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
-
-            Dictionary<Guid, bool> isMine = result.Templates.ToDictionary(t => t.Id, t => t.IsMine);
-            Assert.True(isMine[personal]);
-            Assert.True(isMine[mine]);
-            Assert.False(isMine[theirs]);
         }
     }
 

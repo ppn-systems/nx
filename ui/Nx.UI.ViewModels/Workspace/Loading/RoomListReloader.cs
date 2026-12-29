@@ -33,6 +33,9 @@ internal sealed class RoomListReloader : IDisposable
         _timeline = timeline;
     }
 
+    /// <summary>Raised after the server's list replaced the one on screen.</summary>
+    public event Action? Reloaded;
+
     /// <inheritdoc cref="RoomListLoads.Abandon" />
     public void Abandon() => _listLoads.Abandon();
 
@@ -82,6 +85,7 @@ internal sealed class RoomListReloader : IDisposable
                     openBefore = _cache.FindRoom(_room.ActiveRoomId);
                     _cache.ReplaceMetadata(this.WithOverseenRoom(_cache.Reconcile(rooms, reload)), _cache.QuickReplies);
                     applied = true;
+                    this.Reloaded?.Invoke();
                 },
                 asksServer: true,
                 ct)

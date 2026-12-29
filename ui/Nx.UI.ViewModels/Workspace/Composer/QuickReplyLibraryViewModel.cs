@@ -261,7 +261,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
         // Optimistic: the list shows the reply while the server call is in flight.
         List<QuickReplyTemplate> previous = [.. _currentReplies()];
         List<QuickReplyTemplate> optimistic = [.. previous];
-        QuickReplyTemplate draft = new(id == Guid.Empty ? Guid.CreateVersion7() : id, scope, shortcut, title, content, true);
+        QuickReplyTemplate draft = new(id == Guid.Empty ? Guid.CreateVersion7() : id, scope, shortcut, title, content);
         int index = id == Guid.Empty ? -1 : optimistic.FindIndex(q => q.Id == id);
         if (index >= 0)
         {

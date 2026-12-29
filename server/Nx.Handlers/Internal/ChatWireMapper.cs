@@ -514,7 +514,6 @@ internal static class ChatWireMapper
                 InvitationId = inv.Id.Value,
                 RoomId = inv.RoomId.Value,
                 RoomName = inv.RoomName,
-                RoomAvatarObjectId = inv.RoomAvatarObjectId?.Value ?? Guid.Empty,
                 MemberCount = inv.MemberCount,
                 InviterMemberId = inv.InviterId.Value,
                 InviterDisplayName = inv.InviterDisplayName,
