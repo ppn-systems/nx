@@ -403,6 +403,9 @@ public sealed class CustomerCareCardHeadlessTests
                     .Select(static c => AutomationProperties.GetName(c)),
             ];
             Assert.Contains("Bước Mới", Names());
+            this._care.PushStages(new CustomerDealStage(FakeCustomerCareClient.New, "Mới", 0xFF3B82F6, 0, true));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("Bước Mới", Names());
             Assert.Contains(this._loc.Get("CareListTaskToday"), Names());
 
             this._time.Advance(TimeSpan.FromHours(1));
@@ -438,6 +441,24 @@ public sealed class CustomerCareCardHeadlessTests
         Assert.StartsWith(this._loc.Get("CareKindCall"), view.Text("CareTaskText"), StringComparison.Ordinal);
         await Task.CompletedTask.ConfigureAwait(true);
     }, deal: Deal(), task: OpenTask(s_now.AddHours(1)));
+
+    [Fact]
+    public Task AnArchivedStep_ReadsTheDealAgain_AndSavesAgainstTheMovedOne() => this.RunAsync(async (vm, view) =>
+    {
+        // The server moved the deal and says only that the steps changed.
+        this._care.Deals[0] = Deal() with { StageId = FakeCustomerCareClient.Quoting, Version = 2 };
+        this._care.PushStages(
+            new CustomerDealStage(FakeCustomerCareClient.New, "Mới", 0xFF3B82F6, 0, true),
+            new CustomerDealStage(FakeCustomerCareClient.Quoting, "Báo giá", 0xFF22C55E, 1, false));
+        await WaitAsync(() => view.Steps().Count == 1).ConfigureAwait(true);
+
+        Assert.Equal(["Bước hiện tại Báo giá"], view.StepNames());
+        view.Press("CareWonButton");
+        view.Box("CareWonAmountBox").Text = "1000";
+        Dispatcher.UIThread.RunJobs();
+        view.Press("CareConfirmWonButton");
+        Assert.Equal("win 2 1000", this._care.Calls[^1]);
+    }, deal: Deal());
 
     [Fact]
     public Task AnotherLanguage_ReachesTheOpenTaskForm() => this.RunAsync(async (vm, view) =>

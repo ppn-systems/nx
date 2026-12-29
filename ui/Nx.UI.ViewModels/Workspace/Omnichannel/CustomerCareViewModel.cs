@@ -77,7 +77,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskChanged(contact, task))));
         }
 
-        _stages.Changed += this.Show;
+        _stages.Changed += this.OnStagesChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
         _room.PropertyChanged += this.OnRoomChanged;
         _room.DetailsDrawer.PropertyChanged += this.OnDrawerChanged;
@@ -273,7 +273,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             subscription.Dispose();
         }
 
-        _stages.Changed -= this.Show;
+        _stages.Changed -= this.OnStagesChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         _room.PropertyChanged -= this.OnRoomChanged;
         _room.DetailsDrawer.PropertyChanged -= this.OnDrawerChanged;
@@ -385,6 +385,17 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         {
             _ = this.LoadAsync();
         }
+    }
+
+    // Archiving a step moves its open deals to another one, and no push says so for each deal: read them again.
+    private void OnStagesChanged()
+    {
+        if (this.OpenDeal is { } deal && _stages.Find(deal.StageId) is { IsArchived: true })
+        {
+            _ = this.LoadAsync();
+        }
+
+        this.Show();
     }
 
     private void Apply(CustomerDeal deal)
