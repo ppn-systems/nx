@@ -261,6 +261,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.RequestAvatar,
             this.ActionBanner.Show,
             customerWrites);
+        (this.CustomerBook, this.RecordDetails) = this.CreateCustomerBook();
         this.CustomerDue = new CustomerDueBadge(
             _session,
             _dispatcher,
@@ -320,7 +321,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _stageCatalog.Reload();
             this.CustomerCare.Follow();
             this.CustomerDue.Reload();
-            this.Customers.OnPermissionsChanged();
+            this.OnCustomerPermissionsChanged();
 
             // Without the right the section is not there, so it is left.
             if (this.Navigation.IsCrmSection && !this.Customers.IsAvailable)
@@ -372,9 +373,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.WireDangerConfirmation();
         this.WireOversee();
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
-        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass, this.Customers.OnConversationGone);
+        _omnichannelEvents = new OmnichannelSessionEvents(_session, _dispatcher, _cache, this.Room, this.CustomerInfo, this.ConversationList, _closer, _opener, this.MessageTimeline.InvalidateListOncePerPass, this.OnCustomerConversationGone);
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _loader.ReloadFromPushAsync);
-        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, this.Customers.OnAccessChanged);
+        _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, this.OnCustomerAccessChanged);
         _sections = new SectionSwitcher(_dispatcher, this.Navigation, this.Room, this.MessageComposer, this.ConversationList, this.Contacts, _opener, _cache, _closer);
         _refresher = new WorkspaceRefresher(_cache, _loc, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList, this.Contacts);
         _loc.LocaleChanged += this.OnServerKeyLocaleChanged;
@@ -390,7 +391,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             {
                 _roomList.Abandon();
                 this.MessageTimeline.ShowPollsOffline();
-                this.Customers.ShowDisconnected();
+                this.ShowCustomersDisconnected();
             },
             ct =>
             {
@@ -398,7 +399,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 _stageCatalog.Reload();
                 this.CustomerCare.Reload();
                 this.CustomerDue.Reload();
-                this.Customers.Reload();
+                this.ReloadCustomers();
                 return _loader.LoadNetworkAsync(true, ct);
             });
         _rateLimited = session as IRateLimitWorkspaceSession;
@@ -492,7 +493,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
 
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
-        this.Customers.RememberView(preferences.CustomerBoardChoices.TryGetValue(this.Account.ScopeKey, out bool board) ? board : null);
+        this.Customers.RememberView(
+            preferences.CustomerBoardChoices.TryGetValue(this.Account.ScopeKey, out bool board) ? board : null,
+            preferences.CustomerBookChoices.GetValueOrDefault(this.Account.ScopeKey));
         _preferences.Current = next;
 
         this.MessageComposer.ApplyPreferences(previous, preferences.SendOnEnter);
@@ -576,6 +579,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.Dispose();
         _dueTasks?.Dispose();
         this.CustomerCare.Dispose();
+        this.DisposeCustomerBook();
         this.Customers.Dispose();
         this.CustomerDue.Dispose();
         _customerMarks.Dispose();

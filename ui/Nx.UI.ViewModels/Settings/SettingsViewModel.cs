@@ -560,17 +560,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     // Board or list in the customers section, for each account that chose.
     private Dictionary<string, bool> _customerBoardChoices = [];
 
-    /// <summary>Keeps what an account chose in the customers section: the board, or else the list.</summary>
-    internal void RememberCustomerView(string scopeKey, bool board)
+    // The accounts whose customers section shows all customers.
+    private Dictionary<string, bool> _customerBookChoices = [];
+
+    /// <summary>Keeps what an account chose in the customers section: the board, the list, or all customers for none.</summary>
+    internal void RememberCustomerView(string scopeKey, bool? board)
     {
-        _customerBoardChoices[scopeKey] = board;
+        if (board is { } shown)
+        {
+            _customerBoardChoices[scopeKey] = shown;
+            _ = _customerBookChoices.Remove(scopeKey);
+        }
+        else
+        {
+            _customerBookChoices[scopeKey] = true;
+        }
+
         this.NotifyAndSave();
     }
 
     /// <summary>Removes that choice, when the member is no longer signed in.</summary>
     internal void ForgetCustomerView(string scopeKey)
     {
-        if (_customerBoardChoices.Remove(scopeKey))
+        if (_customerBoardChoices.Remove(scopeKey) | _customerBookChoices.Remove(scopeKey))
         {
             this.NotifyAndSave();
         }
@@ -638,6 +650,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         => new()
         {
             CustomerBoardChoices = new Dictionary<string, bool>(_customerBoardChoices),
+            CustomerBookChoices = new Dictionary<string, bool>(_customerBookChoices),
             Locale = this.SelectedLanguageIndex == 1 ? AppLocale.English : AppLocale.Vietnamese,
             StartsWithSystem = this.StartOnSystemStartup,
             QuitsOnClose = !this.CloseToTray,
@@ -727,6 +740,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _lastEmail = prefs.RememberLastSignIn ? prefs.LastEmail : string.Empty;
             _lastShownScopeKey = prefs.LastShownScopeKey ?? string.Empty;
             _customerBoardChoices = new Dictionary<string, bool>(prefs.CustomerBoardChoices);
+            _customerBookChoices = new Dictionary<string, bool>(prefs.CustomerBookChoices);
         }
         finally
         {

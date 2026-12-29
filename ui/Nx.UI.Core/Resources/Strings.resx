@@ -3540,4 +3540,217 @@
   <data name="CustomerStartCare" xml:space="preserve">
     <value>Bắt đầu chăm sóc</value>
   </data>
+  <data name="CustomerViewBook" xml:space="preserve">
+    <value>Tất cả khách</value>
+  </data>
+  <data name="BookSearchPlaceholder" xml:space="preserve">
+    <value>Tìm tên hoặc số</value>
+  </data>
+  <data name="BookSearchName" xml:space="preserve">
+    <value>Tìm khách</value>
+  </data>
+  <data name="BookFilterButton" xml:space="preserve">
+    <value>Lọc</value>
+  </data>
+  <data name="BookFilterChosenName" xml:space="preserve">
+    <value>Lọc, {0} đang chọn</value>
+  </data>
+  <data name="BookCountFormat" xml:space="preserve">
+    <value>{0} khách</value>
+  </data>
+  <data name="BookBoughtFormat" xml:space="preserve">
+    <value>{0} lần</value>
+  </data>
+  <data name="BookAdd" xml:space="preserve">
+    <value>Thêm khách</value>
+  </data>
+  <data name="BookColumnCustomer" xml:space="preserve">
+    <value>Khách</value>
+  </data>
+  <data name="BookColumnPhone" xml:space="preserve">
+    <value>Số điện thoại</value>
+  </data>
+  <data name="BookColumnStep" xml:space="preserve">
+    <value>Bước</value>
+  </data>
+  <data name="BookColumnTags" xml:space="preserve">
+    <value>Thẻ</value>
+  </data>
+  <data name="BookColumnPerson" xml:space="preserve">
+    <value>Phụ trách</value>
+  </data>
+  <data name="BookColumnBought" xml:space="preserve">
+    <value>Đã mua</value>
+  </data>
+  <data name="BookColumnLastPurchase" xml:space="preserve">
+    <value>Mua gần nhất</value>
+  </data>
+  <data name="BookColumnLastMessage" xml:space="preserve">
+    <value>Tin gần nhất</value>
+  </data>
+  <data name="BookHeadAscending" xml:space="preserve">
+    <value>{0}, tăng dần</value>
+  </data>
+  <data name="BookHeadDescending" xml:space="preserve">
+    <value>{0}, giảm dần</value>
+  </data>
+  <data name="BookOrderTitle" xml:space="preserve">
+    <value>Sắp xếp</value>
+  </data>
+  <data name="BookOrderNewestMessage" xml:space="preserve">
+    <value>Tin mới nhất</value>
+  </data>
+  <data name="BookOrderNameAz" xml:space="preserve">
+    <value>Tên từ A</value>
+  </data>
+  <data name="BookOrderNameZa" xml:space="preserve">
+    <value>Tên từ Z</value>
+  </data>
+  <data name="BookOrderBoughtMost" xml:space="preserve">
+    <value>Mua nhiều nhất</value>
+  </data>
+  <data name="BookOrderBoughtLeast" xml:space="preserve">
+    <value>Mua ít nhất</value>
+  </data>
+  <data name="BookOrderPurchaseNew" xml:space="preserve">
+    <value>Mua gần đây</value>
+  </data>
+  <data name="BookOrderPurchaseOld" xml:space="preserve">
+    <value>Mua đã lâu</value>
+  </data>
+  <data name="BookOrderAddedNew" xml:space="preserve">
+    <value>Thêm gần đây</value>
+  </data>
+  <data name="BookOrderAddedOld" xml:space="preserve">
+    <value>Thêm đã lâu</value>
+  </data>
+  <data name="BookFilterAccount" xml:space="preserve">
+    <value>Kênh</value>
+  </data>
+  <data name="BookFilterAdded" xml:space="preserve">
+    <value>Ngày thêm</value>
+  </data>
+  <data name="BookAny" xml:space="preserve">
+    <value>Tất cả</value>
+  </data>
+  <data name="BookMe" xml:space="preserve">
+    <value>Tôi</value>
+  </data>
+  <data name="BookNobody" xml:space="preserve">
+    <value>Chưa ai</value>
+  </data>
+  <data name="BookColleague" xml:space="preserve">
+    <value>Đồng nghiệp</value>
+  </data>
+  <data name="BookWithPhone" xml:space="preserve">
+    <value>Có số</value>
+  </data>
+  <data name="BookWithoutPhone" xml:space="preserve">
+    <value>Chưa có số</value>
+  </data>
+  <data name="BookBoughtYes" xml:space="preserve">
+    <value>Đã mua</value>
+  </data>
+  <data name="BookBoughtNo" xml:space="preserve">
+    <value>Chưa mua</value>
+  </data>
+  <data name="BookToday" xml:space="preserve">
+    <value>Hôm nay</value>
+  </data>
+  <data name="BookWeek" xml:space="preserve">
+    <value>7 ngày</value>
+  </data>
+  <data name="BookMonth" xml:space="preserve">
+    <value>30 ngày</value>
+  </data>
+  <data name="BookRange" xml:space="preserve">
+    <value>Chọn ngày</value>
+  </data>
+  <data name="BookFromDate" xml:space="preserve">
+    <value>Từ ngày</value>
+  </data>
+  <data name="BookToDate" xml:space="preserve">
+    <value>Đến ngày</value>
+  </data>
+  <data name="BookClear" xml:space="preserve">
+    <value>Xóa lọc</value>
+  </data>
+  <data name="BookTagLimit" xml:space="preserve">
+    <value>Tối đa {0} thẻ</value>
+  </data>
+  <data name="BookAccountLimit" xml:space="preserve">
+    <value>Tối đa {0} kênh</value>
+  </data>
+  <data name="BookLoading" xml:space="preserve">
+    <value>Đang tải</value>
+  </data>
+  <data name="BookEmpty" xml:space="preserve">
+    <value>Chưa có khách</value>
+  </data>
+  <data name="BookNothing" xml:space="preserve">
+    <value>Không thấy khách nào</value>
+  </data>
+  <data name="BookRefused" xml:space="preserve">
+    <value>Bạn không còn quyền xem</value>
+  </data>
+  <data name="BookOffline" xml:space="preserve">
+    <value>Không tải được</value>
+  </data>
+  <data name="BookAddName" xml:space="preserve">
+    <value>Tên</value>
+  </data>
+  <data name="BookAddMore" xml:space="preserve">
+    <value>Thêm thông tin</value>
+  </data>
+  <data name="BookAddSave" xml:space="preserve">
+    <value>Thêm</value>
+  </data>
+  <data name="BookAddInUse" xml:space="preserve">
+    <value>Số này đã có khách khác</value>
+  </data>
+  <data name="BookAddOpenHolder" xml:space="preserve">
+    <value>Mở khách đó</value>
+  </data>
+  <data name="BookAddInvalid" xml:space="preserve">
+    <value>Kiểm tra lại thông tin</value>
+  </data>
+  <data name="BookAddBirthday" xml:space="preserve">
+    <value>Ngày sinh chưa đúng</value>
+  </data>
+  <data name="BookAddFailed" xml:space="preserve">
+    <value>Chưa thêm được</value>
+  </data>
+  <data name="DetailsBirthday" xml:space="preserve">
+    <value>Ngày sinh</value>
+  </data>
+  <data name="DetailsEmail" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="DetailsGender" xml:space="preserve">
+    <value>Giới tính</value>
+  </data>
+  <data name="DetailsEdit" xml:space="preserve">
+    <value>Sửa</value>
+  </data>
+  <data name="DetailsDay" xml:space="preserve">
+    <value>Ngày</value>
+  </data>
+  <data name="DetailsMonth" xml:space="preserve">
+    <value>Tháng</value>
+  </data>
+  <data name="DetailsYear" xml:space="preserve">
+    <value>Năm</value>
+  </data>
+  <data name="DetailsNone" xml:space="preserve">
+    <value>Chưa có</value>
+  </data>
+  <data name="DetailsStale" xml:space="preserve">
+    <value>Đã có người sửa trước</value>
+  </data>
+  <data name="DetailsFailed" xml:space="preserve">
+    <value>Chưa lưu được</value>
+  </data>
+  <data name="DetailsLoadFailed" xml:space="preserve">
+    <value>Không tải được</value>
+  </data>
 </root>

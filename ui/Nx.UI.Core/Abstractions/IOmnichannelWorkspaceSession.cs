@@ -61,6 +61,9 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Gets the deal and task calls. Null means unsupported and the UI hides sales care.</summary>
     ICustomerCareClient? CustomerCareClient { get; }
 
+    /// <summary>The book of all customers, or <see langword="null"/> where there is none.</summary>
+    ICustomerBook? CustomerBook { get; }
+
     /// <summary>Gets the manual channel friend request calls. Null means unsupported (offline showcase) and the UI hides the entry.</summary>
     IChannelFriendRequestClient? FriendRequestClient { get; }
 

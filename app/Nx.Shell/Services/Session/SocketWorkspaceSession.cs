@@ -130,7 +130,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
         _subscriptions.Add(_socket.Tags.SubscribeTagsChanged(_tags.OnPush));
         _subscriptions.Add(_socket.QuickReplies.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint));
-        _subscriptions.Add(_socket.ChannelContacts.SubscribeChannelContactChanged(_channelContacts.OnPush));
+        CustomerBookSessionService book = new(socket.CustomerBook, socket.ChannelContacts, this, _channelAccounts);
+        this.CustomerBook = book;
+        _subscriptions.Add(_socket.ChannelContacts.SubscribeChannelContactChanged(contact =>
+        {
+            _channelContacts.OnPush(contact);
+            book.OnContactPush(contact);
+        }));
         _subscriptions.Add(_socket.Roles.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
         _subscriptions.Add(_socket.Roles.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
         _subscriptions.Add(_socket.Settings.SubscribeOrganizationProfileChanged(this.OnOrganizationProfilePush));
@@ -185,6 +191,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public ICustomerCareClient CustomerCareClient { get; }
+
+    /// <inheritdoc />
+    public ICustomerBook CustomerBook { get; }
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
