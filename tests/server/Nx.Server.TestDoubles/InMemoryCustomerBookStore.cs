@@ -39,7 +39,7 @@ public sealed class InMemoryCustomerBookStore : ICustomerBookStore
     public CustomerBookCount Count { get; set; } = new(0, false);
 
     /// <summary>Gets or sets the details to answer with.</summary>
-    public CustomerDetails? Details { get; set; }
+    public CustomerDetailsRead? Details { get; set; }
 
     /// <summary>Gets or sets the outcome of a write.</summary>
     public CustomerDetailsWriteResult Written { get; set; } = new(CustomerDetailsWriteStatus.Ok, null);
@@ -68,7 +68,7 @@ public sealed class InMemoryCustomerBookStore : ICustomerBookStore
     }
 
     /// <inheritdoc />
-    public Task<CustomerDetails?> GetDetailsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+    public Task<CustomerDetailsRead?> GetDetailsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
     {
         this.Reads.Add(contactId);
         return Task.FromResult(this.Details);

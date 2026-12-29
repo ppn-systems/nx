@@ -37,6 +37,7 @@ public sealed class OmnichannelCustomerBookHandlerTests
             AfterContactId = Guid.CreateVersion7(),
             AfterPosition = 77,
             Limit = 20,
+            AfterName = "an",
         };
 
         CustomerBookRequest asked = OmnichannelWireMapper.ToRequest(packet);
@@ -57,7 +58,8 @@ public sealed class OmnichannelCustomerBookHandlerTests
                 true,
                 packet.AfterContactId,
                 77,
-                20),
+                20,
+                "an"),
             asked);
         Assert.Equal(
             new CustomerDetailsInput(3, 4, 2000, "a@b.vn", MemberGender.Male),

@@ -14,7 +14,7 @@ namespace Nx.Contracts.Omnichannel.Customers.C2S;
 /// <summary>
 /// Reads one page of the book of customers: every person who is a contact of the organization, that the caller may see, and that
 /// passes every filter set. Groups are not people and are not in it. The next page starts after the last row of this one, with
-/// the <c>NextPosition</c> of the reply, sent with the same filters and order.
+/// the <c>NextPosition</c> and <c>NextName</c> of the reply, sent with the same filters and order.
 /// </summary>
 [Packet]
 [GenerateFormatter]
@@ -23,6 +23,9 @@ public sealed partial class ListCustomerBook : PacketBase<ListCustomerBook>, IPa
 {
     /// <summary>Wire-level bound for <see cref="Text"/>; the service trims before checking.</summary>
     public const int MaxText = 100 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="AfterName"/>: 200 characters, each at most two code units.</summary>
+    public const int MaxAfterName = 400;
 
     /// <summary>Most tags a request may name.</summary>
     public const int MaxTagIds = 10;
@@ -93,10 +96,14 @@ public sealed partial class ListCustomerBook : PacketBase<ListCustomerBook>, IPa
     [SerializeOrder(14)]
     public int Limit { get; set; }
 
+    /// <summary><c>NextName</c> of the page before, unchanged.</summary>
+    [SerializeOrder(15)]
+    public string AfterName { get; set; } = string.Empty;
+
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {
-        if (!WireBounds.Within(this.Text, MaxText) || !WireBounds.Within(this.TagIds, MaxTagIds) || !WireBounds.Within(this.ChannelAccountIds, MaxChannelAccountIds))
+        if (!WireBounds.Within(this.Text, MaxText) || !WireBounds.Within(this.AfterName, MaxAfterName) || !WireBounds.Within(this.TagIds, MaxTagIds) || !WireBounds.Within(this.ChannelAccountIds, MaxChannelAccountIds))
         {
             failureReason = "A field exceeds the wire bound.";
             return false;

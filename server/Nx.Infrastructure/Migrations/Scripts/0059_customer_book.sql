@@ -14,7 +14,8 @@ ALTER TABLE omni_contact
     ADD COLUMN IF NOT EXISTS last_message_at      timestamptz NULL,
     -- The name as the book orders and searches it. A column and not an expression index: under row-level security a clause
     -- that calls a function which is not leakproof is never an index condition.
-    ADD COLUMN IF NOT EXISTS name_folded          text        GENERATED ALWAYS AS (lower(nx_unaccent(display_name))) STORED;
+    -- Cut to what a page cursor carries (CustomerBookRules.NameKeyLength).
+    ADD COLUMN IF NOT EXISTS name_folded          text        GENERATED ALWAYS AS (left(lower(nx_unaccent(display_name)), 200)) STORED;
 
 -- A trigger and not the statements that append: every writer of a conversation is covered, a contact merge that moves
 -- conversations too, and a release that does not know the column. It takes the contact after the conversation, the lock

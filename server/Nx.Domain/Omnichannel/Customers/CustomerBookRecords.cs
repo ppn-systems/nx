@@ -61,7 +61,8 @@ public sealed record CustomerBookQuery
 /// Its place in the order: a time in microseconds since 1970 (0 = it has none), the times bought, or for the name order 1
 /// when it has no name.
 /// </param>
-public sealed record CustomerBookCursor(Guid ContactId, long Position);
+/// <param name="Name">For the name order, the row's name as it was ordered by; empty otherwise. Personal data: never logged.</param>
+public sealed record CustomerBookCursor(Guid ContactId, long Position, string Name = "");
 
 /// <summary>One customer of the book.</summary>
 public sealed record CustomerBookRow
@@ -107,7 +108,8 @@ public sealed record CustomerBookRow
 /// <param name="Customers">The rows, in order.</param>
 /// <param name="HasMore">Whether more follow.</param>
 /// <param name="NextPosition">The place of the last row, see <see cref="CustomerBookCursor"/>.</param>
-public sealed record CustomerBookPage(IReadOnlyList<CustomerBookRow> Customers, bool HasMore, long NextPosition);
+/// <param name="NextName">The name of the last row, see <see cref="CustomerBookCursor"/>.</param>
+public sealed record CustomerBookPage(IReadOnlyList<CustomerBookRow> Customers, bool HasMore, long NextPosition, string NextName = "");
 
 /// <summary>How many customers match.</summary>
 /// <param name="Total">The count, at most <see cref="CustomerBookRules.CountCap"/>.</param>
@@ -123,6 +125,11 @@ public sealed record CustomerBookCount(int Total, bool IsMore);
 /// <param name="Gender">Gender.</param>
 public sealed record CustomerDetails(long Version, byte BirthDay, byte BirthMonth, short BirthYear, string Email, MemberGender Gender);
 
+/// <summary>The details of a contact as stored.</summary>
+/// <param name="Details">The details.</param>
+/// <param name="IsGroup">Whether the contact is a group, about which nothing is recorded.</param>
+public sealed record CustomerDetailsRead(CustomerDetails Details, bool IsGroup);
+
 /// <summary>What a write of details did.</summary>
 public enum CustomerDetailsWriteStatus
 {
@@ -137,6 +144,9 @@ public enum CustomerDetailsWriteStatus
 
     /// <summary>The details changed since the version named.</summary>
     Stale = 3,
+
+    /// <summary>The contact is a group.</summary>
+    Group = 4,
 }
 
 /// <summary>A write of details.</summary>

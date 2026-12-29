@@ -76,14 +76,14 @@ public sealed class CustomerBookServiceTests
 
         CustomerBookResult first = await _service.ListAsync(Context(s_member, Permissions.OmnichannelConversationRead), request).ConfigureAwait(true);
         CustomerBookResult next = await _service
-            .ListAsync(Context(s_member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), request with { AfterContactId = after, AfterPosition = 42 })
+            .ListAsync(Context(s_member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), request with { AfterContactId = after, AfterPosition = 42, AfterName = "an" })
             .ConfigureAwait(true);
 
         Assert.Equal((OpStatus.Ok, _store.Count), (first.Status, first.Count));
         Assert.Equal((OpStatus.Ok, null), (next.Status, next.Count));
         Assert.Same(_store.Page, next.Page);
         Assert.Equal((new CustomerBookScope(s_member.Value, false), null, 20), (_store.Lists[0].Scope, _store.Lists[0].After, _store.Lists[0].Limit));
-        Assert.Equal((new CustomerBookScope(s_member.Value, true), new CustomerBookCursor(after, 42)), (_store.Lists[1].Scope, _store.Lists[1].After));
+        Assert.Equal((new CustomerBookScope(s_member.Value, true), new CustomerBookCursor(after, 42, "an")), (_store.Lists[1].Scope, _store.Lists[1].After));
         CustomerBookQuery query = Assert.Single(_store.Counts).Query;
         Assert.Equal(
             ("An", stage, s_member.Value, false, InboxPhoneFilter.WithPhone, CustomerBoughtFilter.NotBought, CustomerBookOrder.Name, true),
@@ -140,8 +140,8 @@ public sealed class CustomerBookServiceTests
     {
         await this.SeedAsync().ConfigureAwait(true);
         RequestContext agent = Context(s_member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
-        _store.Details = new CustomerDetails(3, 1, 2, 0, "a@b.vn", MemberGender.Male);
-        _store.Written = new CustomerDetailsWriteResult(CustomerDetailsWriteStatus.Ok, _store.Details);
+        _store.Details = new CustomerDetailsRead(new CustomerDetails(3, 1, 2, 0, "a@b.vn", MemberGender.Male), IsGroup: false);
+        _store.Written = new CustomerDetailsWriteResult(CustomerDetailsWriteStatus.Ok, _store.Details.Details);
 
         Assert.Equal((OpStatus.NotFound, null), Outcome(await _service.GetDetailsAsync(agent, s_unseen).ConfigureAwait(true)));
         Assert.Equal((OpStatus.NotFound, null), Outcome(await _service.SetDetailsAsync(agent, s_unseen, 3, Input()).ConfigureAwait(true)));
@@ -150,12 +150,12 @@ public sealed class CustomerBookServiceTests
         Assert.Empty(_store.Reads);
         Assert.Empty(_store.Writes);
 
-        Assert.Equal((OpStatus.Ok, _store.Details), Outcome(await _service.GetDetailsAsync(agent, s_own).ConfigureAwait(true)));
+        Assert.Equal((OpStatus.Ok, _store.Details.Details), Outcome(await _service.GetDetailsAsync(agent, s_own).ConfigureAwait(true)));
         CustomerDetailsResult written = await _service
             .SetDetailsAsync(agent, s_own, 3, new CustomerDetailsInput(29, 2, 2000, " An@Example.VN ", MemberGender.Female))
             .ConfigureAwait(true);
 
-        Assert.Equal((OpStatus.Ok, _store.Details), Outcome(written));
+        Assert.Equal((OpStatus.Ok, _store.Details.Details), Outcome(written));
         (Guid contact, CustomerDetails details, DateTimeOffset at) = Assert.Single(_store.Writes);
         Assert.Equal((s_own, _time.GetUtcNow()), (contact, at));
         Assert.Equal((3L, (byte)29, (byte)2, (short)2000, MemberGender.Female), (details.Version, details.BirthDay, details.BirthMonth, details.BirthYear, details.Gender));
@@ -163,10 +163,22 @@ public sealed class CustomerBookServiceTests
         Assert.DoesNotContain(" ", details.Email, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task TheDetailsOfAGroup_AreNotRead()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        _store.Details = new CustomerDetailsRead(new CustomerDetails(0, 0, 0, 0, string.Empty, MemberGender.Unspecified), IsGroup: true);
+
+        CustomerDetailsResult result = await _service.GetDetailsAsync(Context(s_member, Permissions.OmnichannelConversationRead), s_own).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Invalid, null), Outcome(result));
+    }
+
     [Theory]
     [InlineData(CustomerDetailsWriteStatus.Stale, OpStatus.Stale)]
     [InlineData(CustomerDetailsWriteStatus.Merged, OpStatus.Conflict)]
     [InlineData(CustomerDetailsWriteStatus.NotFound, OpStatus.NotFound)]
+    [InlineData(CustomerDetailsWriteStatus.Group, OpStatus.Invalid)]
     public async Task ARefusedWrite_SaysWhy(CustomerDetailsWriteStatus stored, OpStatus answered)
     {
         await this.SeedAsync().ConfigureAwait(true);

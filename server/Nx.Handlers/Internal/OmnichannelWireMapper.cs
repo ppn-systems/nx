@@ -355,7 +355,8 @@ internal static class OmnichannelWireMapper
             packet.Ascending,
             packet.AfterContactId,
             packet.AfterPosition,
-            packet.Limit);
+            packet.Limit,
+            packet.AfterName);
     }
 
     public static CustomerStageTotalWire[] ToWire(IReadOnlyList<CustomerStageTotal> stages)

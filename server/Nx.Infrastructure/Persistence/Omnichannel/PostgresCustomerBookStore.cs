@@ -52,12 +52,10 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
             Add(command, limit + 1);
             Add(command, after?.ContactId);
             Add(command, after is not null && InSecondSegment(query, after.Position));
-            if (query.Order != CustomerBookOrder.Name)
-            {
-                Add(command, ValueOf(query.Order, after));
-            }
+            Add(command, query.Order == CustomerBookOrder.Name ? after?.Name : ValueOf(query.Order, after));
 
             List<CustomerBookRow> rows = [];
+            List<string> names = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -66,6 +64,7 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
                     rows.Add(await ReadRowAsync(reader, ct).ConfigureAwait(false));
+                    names.Add(reader.GetString(12));
                 }
             }
 
@@ -75,7 +74,9 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
                 rows.RemoveAt(limit);
             }
 
-            return new CustomerBookPage(rows, more, rows.Count == 0 ? 0 : PositionOf(query.Order, rows[^1]));
+            string lastName = query.Order == CustomerBookOrder.Name && rows.Count > 0 ? names[rows.Count - 1] : string.Empty;
+            long position = rows.Count == 0 ? 0 : PositionOf(query.Order, rows[^1], lastName);
+            return new CustomerBookPage(rows, more, position, lastName);
         }
     }
 
@@ -110,7 +111,7 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
     }
 
     /// <inheritdoc />
-    public async Task<CustomerDetails?> GetDetailsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+    public async Task<CustomerDetailsRead?> GetDetailsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenReadAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
@@ -121,7 +122,7 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
-                return await reader.ReadAsync(ct).ConfigureAwait(false) ? ReadDetails(reader) : null;
+                return await reader.ReadAsync(ct).ConfigureAwait(false) ? new CustomerDetailsRead(ReadDetails(reader), reader.GetBoolean(7)) : null;
             }
         }
     }
@@ -177,6 +178,11 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
                 if (!await current.ReadAsync(ct).ConfigureAwait(false))
                 {
                     return new CustomerDetailsWriteResult(CustomerDetailsWriteStatus.NotFound, null);
+                }
+
+                if (current.GetBoolean(7))
+                {
+                    return new CustomerDetailsWriteResult(CustomerDetailsWriteStatus.Group, null);
                 }
 
                 return current.GetBoolean(6)
@@ -292,11 +298,11 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         return DateTimeOffset.UnixEpoch.AddTicks(ticks * TimeSpan.TicksPerMicrosecond);
     }
 
-    private static long PositionOf(CustomerBookOrder order, CustomerBookRow row)
+    private static long PositionOf(CustomerBookOrder order, CustomerBookRow row, string name)
         => order switch
         {
             CustomerBookOrder.LastMessage => ToPosition(row.LastMessageAt),
-            CustomerBookOrder.Name => row.DisplayName.Length == 0 ? 1 : 0,
+            CustomerBookOrder.Name => name.Length == 0 ? 1 : 0,
             CustomerBookOrder.TimesBought => row.TimesBought,
             CustomerBookOrder.LastPurchase => ToPosition(row.LastPurchaseAt),
             CustomerBookOrder.Added => ToPosition(row.AddedAt),

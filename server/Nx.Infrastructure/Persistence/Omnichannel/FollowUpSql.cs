@@ -8,7 +8,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// Hand-written PostgreSQL statements for follow-ups. Every statement is scoped by <c>organization_id</c>. A writer locks
-/// the conversation, then the contact, then follow-up rows: the order of a contact merge and of erasure.
+/// its conversations, in id order, then the contact, then follow-up rows: the order of a contact merge and of erasure.
 /// </summary>
 internal static class FollowUpSql
 {
@@ -39,6 +39,14 @@ internal static class FollowUpSql
         FROM omni_conversation
         WHERE organization_id = $1 AND id = $2
         FOR NO KEY UPDATE;
+        """;
+
+    // $2 a conversation the next follow-up points at. The lock its foreign key takes, taken before the contact's.
+    internal const string HoldConversation = """
+        SELECT 1
+        FROM omni_conversation
+        WHERE organization_id = $1 AND id = $2
+        FOR KEY SHARE;
         """;
 
     // $2 contact. True when nothing may be written for it: merged away or erased.

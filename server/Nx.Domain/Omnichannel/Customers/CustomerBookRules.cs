@@ -15,6 +15,9 @@ public static class CustomerBookRules
     /// <summary>How far matching customers are counted.</summary>
     public const int CountCap = 1_000;
 
+    /// <summary>Most characters of a name the book orders and searches by; the column <c>name_folded</c> is cut to it.</summary>
+    public const int NameKeyLength = 200;
+
     /// <summary>Fewest digits of a search that looks in phone numbers.</summary>
     public const int MinPhoneDigits = 4;
 

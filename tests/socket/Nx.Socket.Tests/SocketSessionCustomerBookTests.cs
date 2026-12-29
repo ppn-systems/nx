@@ -28,7 +28,7 @@ public sealed class SocketSessionCustomerBookTests
         CustomerBookClient.PopulateList(
             req,
             new CustomerBookFilter("an", stage, [tag], member, true, InboxPhoneFilter.WithoutPhone, [account], CustomerBoughtFilter.NotBought, 5, 9, CustomerBookOrder.Name, true, 20),
-            new CustomerBookPageKey(contact, 77));
+            new CustomerBookPageKey(contact, 77, "an"));
 
         using ListCustomerBook copy = ListCustomerBook.Deserialize(req.Serialize());
 
@@ -37,6 +37,7 @@ public sealed class SocketSessionCustomerBookTests
             (copy.Text, copy.StageId, copy.AssigneeMemberId, copy.Unassigned, copy.Phone, copy.Bought, copy.AddedFromUnixMs, copy.AddedToUnixMs, copy.Order, copy.Ascending, copy.AfterContactId, copy.AfterPosition, copy.Limit));
         Assert.Equal([tag], copy.TagIds);
         Assert.Equal([account], copy.ChannelAccountIds);
+        Assert.Equal("an", copy.AfterName);
 
         CustomerBookClient.PopulateList(req, new CustomerBookFilter(), null);
 
@@ -45,6 +46,7 @@ public sealed class SocketSessionCustomerBookTests
             (req.Text, req.StageId, req.AssigneeMemberId, req.Unassigned, req.Phone, req.Bought, req.AddedFromUnixMs, req.AddedToUnixMs, req.Order, req.Ascending, req.AfterContactId, req.AfterPosition, req.Limit));
         Assert.Empty(req.TagIds);
         Assert.Empty(req.ChannelAccountIds);
+        Assert.Empty(req.AfterName);
     }
 
     [Fact]
@@ -86,12 +88,12 @@ public sealed class SocketSessionCustomerBookTests
             AddedAtUnixMs = 6,
             ConversationId = Guid.CreateVersion7(),
         };
-        using ListCustomerBookReply reply = new() { Status = OpStatus.Ok, Customers = [full], HasMore = true, NextPosition = 42, Total = 7, TotalIsMore = true };
+        using ListCustomerBookReply reply = new() { Status = OpStatus.Ok, Customers = [full], HasMore = true, NextPosition = 42, Total = 7, TotalIsMore = true, NextName = "phu huynh" };
         using ListCustomerBookReply roundTripped = ListCustomerBookReply.Deserialize(reply.Serialize());
 
         CustomerBookOutcome outcome = CustomerBookClient.CopyList(roundTripped);
 
-        Assert.Equal((OpStatus.Ok, 7, true, new CustomerBookPageKey(full.ContactId, 42)), (outcome.Status, outcome.Total, outcome.TotalIsMore, outcome.Next));
+        Assert.Equal((OpStatus.Ok, 7, true, new CustomerBookPageKey(full.ContactId, 42, "phu huynh")), (outcome.Status, outcome.Total, outcome.TotalIsMore, outcome.Next));
         CustomerBookEntry row = Assert.Single(outcome.Customers);
         Assert.Equal(
             (full.ContactId, "Phụ huynh", "•••567", full.StageId, 3, 4L, 5L, 6L, full.ConversationId),

@@ -43,7 +43,8 @@ public sealed record CustomerBookFilter(
 /// <summary>Where a page ended, to ask for the next one.</summary>
 /// <param name="ContactId">Contact of the last row.</param>
 /// <param name="Position">Its place in the order, as the server gave it.</param>
-public sealed record CustomerBookPageKey(Guid ContactId, long Position);
+/// <param name="Name">Its name in the name order, as the server gave it; empty otherwise.</param>
+public sealed record CustomerBookPageKey(Guid ContactId, long Position, string Name = "");
 
 /// <summary>Immutable copy of one customer of the book.</summary>
 /// <param name="ContactId">Contact identifier.</param>

@@ -19,6 +19,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -132,6 +133,19 @@ public sealed class CustomerBookHostIntegrationTests : IAsyncLifetime
                 while (after is not null && everyone.Count < 10);
 
                 Assert.Equal(5, everyone.Select(static c => c.ContactId).Distinct().Count());
+
+                // By name, where the page key carries the name of the last row through the reply and back in the request.
+                List<Guid> byName = [];
+                CustomerBookPageKey? next = null;
+                do
+                {
+                    CustomerBookOutcome page = await admin.CustomerBook.ListAsync(new CustomerBookFilter(Order: CustomerBookOrder.Name, Ascending: true, Limit: 2), next).ConfigureAwait(true);
+                    byName.AddRange(page.Customers.Select(static c => c.ContactId));
+                    next = page.Next;
+                }
+                while (next is not null && byName.Count < 10);
+
+                Assert.Equal(everyone.Select(static c => c.ContactId).Order(), byName.Order());
                 foreach (CustomerBookEntry entry in everyone)
                 {
                     Assert.DoesNotContain("987654", entry.DisplayName + entry.MaskedPhone, StringComparison.Ordinal);

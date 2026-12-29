@@ -56,6 +56,7 @@ public sealed class OmnichannelCustomerBookHandlers
                 reply.Customers = OmnichannelWireMapper.ToWire(state.Page?.Customers ?? []);
                 reply.HasMore = state.Page?.HasMore ?? false;
                 reply.NextPosition = state.Page?.NextPosition ?? 0;
+                reply.NextName = state.Page?.NextName ?? string.Empty;
                 reply.Total = state.Count?.Total ?? 0;
                 reply.TotalIsMore = state.Count?.IsMore ?? false;
             },

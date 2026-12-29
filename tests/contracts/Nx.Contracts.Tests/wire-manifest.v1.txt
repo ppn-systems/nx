@@ -262,8 +262,8 @@
 0x40E3 Nx.Contracts.Omnichannel.Conversations.S2C.GetInboxCountsReply | 0:Status:OpStatus | 1:NotAnswered:Int32 | 2:Unread:Int32 | 3:Unassigned:Int32
 0x40F0 Nx.Contracts.Omnichannel.Contacts.C2S.ListPhoneDuplicates | 0:ContactId:Guid
 0x40F1 Nx.Contracts.Omnichannel.Contacts.S2C.ListPhoneDuplicatesReply | 0:Status:OpStatus | 1:Duplicates:PhoneDuplicateWire[]
-0x40F2 Nx.Contracts.Omnichannel.Customers.C2S.ListCustomerBook | 0:Text:String | 1:StageId:Guid | 2:TagIds:Guid[] | 3:AssigneeMemberId:Guid | 4:Unassigned:Boolean | 5:Phone:InboxPhoneFilter | 6:ChannelAccountIds:Guid[] | 7:Bought:CustomerBoughtFilter | 8:AddedFromUnixMs:Int64 | 9:AddedToUnixMs:Int64 | 10:Order:CustomerBookOrder | 11:Ascending:Boolean | 12:AfterContactId:Guid | 13:AfterPosition:Int64 | 14:Limit:Int32
-0x40F3 Nx.Contracts.Omnichannel.Customers.S2C.ListCustomerBookReply | 0:Status:OpStatus | 1:Customers:CustomerBookRowWire[] | 2:HasMore:Boolean | 3:NextPosition:Int64 | 4:Total:Int32 | 5:TotalIsMore:Boolean
+0x40F2 Nx.Contracts.Omnichannel.Customers.C2S.ListCustomerBook | 0:Text:String | 1:StageId:Guid | 2:TagIds:Guid[] | 3:AssigneeMemberId:Guid | 4:Unassigned:Boolean | 5:Phone:InboxPhoneFilter | 6:ChannelAccountIds:Guid[] | 7:Bought:CustomerBoughtFilter | 8:AddedFromUnixMs:Int64 | 9:AddedToUnixMs:Int64 | 10:Order:CustomerBookOrder | 11:Ascending:Boolean | 12:AfterContactId:Guid | 13:AfterPosition:Int64 | 14:Limit:Int32 | 15:AfterName:String
+0x40F3 Nx.Contracts.Omnichannel.Customers.S2C.ListCustomerBookReply | 0:Status:OpStatus | 1:Customers:CustomerBookRowWire[] | 2:HasMore:Boolean | 3:NextPosition:Int64 | 4:Total:Int32 | 5:TotalIsMore:Boolean | 6:NextName:String
 0x40F4 Nx.Contracts.Omnichannel.Customers.C2S.CreateCustomer | 0:DisplayName:String | 1:PhoneNumber:String | 2:BirthDay:Byte | 3:BirthMonth:Byte | 4:BirthYear:Int16 | 5:Email:String | 6:Gender:MemberGender
 0x40F5 Nx.Contracts.Omnichannel.Customers.S2C.CreateCustomerReply | 0:Status:OpStatus | 1:ContactId:Guid
 0x40F6 Nx.Contracts.Omnichannel.Customers.C2S.GetCustomerDetails | 0:ContactId:Guid

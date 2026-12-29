@@ -65,7 +65,7 @@ public sealed class CustomerBookService : ICustomerBookService
         CustomerBookScope scope = new(context.MemberId.Value, context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign));
         CustomerBookCursor? after = request.AfterContactId == Guid.Empty
             ? null
-            : new CustomerBookCursor(request.AfterContactId, request.AfterPosition);
+            : new CustomerBookCursor(request.AfterContactId, request.AfterPosition, request.AfterName ?? string.Empty);
         CustomerBookPage page = await _book
             .ListAsync(context.OrganizationId, scope, query, after, CustomerBookRules.ClampLimit(request.Limit), ct)
             .ConfigureAwait(false);
@@ -91,12 +91,14 @@ public sealed class CustomerBookService : ICustomerBookService
 
         // The survivor of a merge: that is where the details are.
         if (await this.SeenContactAsync(context, contactId, ct).ConfigureAwait(false) is not { } profile
-            || await _book.GetDetailsAsync(context.OrganizationId, profile.Id, ct).ConfigureAwait(false) is not { } details)
+            || await _book.GetDetailsAsync(context.OrganizationId, profile.Id, ct).ConfigureAwait(false) is not { } read)
         {
             return new CustomerDetailsResult(OpStatus.NotFound, null);
         }
 
-        return new CustomerDetailsResult(OpStatus.Ok, details);
+        return read.IsGroup
+            ? new CustomerDetailsResult(OpStatus.Invalid, null)
+            : new CustomerDetailsResult(OpStatus.Ok, read.Details);
     }
 
     /// <inheritdoc />
@@ -135,6 +137,7 @@ public sealed class CustomerBookService : ICustomerBookService
             CustomerDetailsWriteStatus.Stale => OpStatus.Stale,
             CustomerDetailsWriteStatus.Merged => OpStatus.Conflict,
             CustomerDetailsWriteStatus.NotFound => OpStatus.NotFound,
+            CustomerDetailsWriteStatus.Group => OpStatus.Invalid,
             _ => OpStatus.NotFound,
         };
         return new CustomerDetailsResult(status, written.Details);

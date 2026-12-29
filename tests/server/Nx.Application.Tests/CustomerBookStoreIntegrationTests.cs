@@ -372,7 +372,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
             Assert.Equal(CustomerDetailsWriteStatus.NotFound, (await store.SetDetailsAsync(mine.Id, foreign, changed, s_now).ConfigureAwait(true)).Status);
         }
 
-        Assert.Equal(new CustomerDetails(0, 0, 0, 0, string.Empty, MemberGender.Unspecified), await _store!.GetDetailsAsync(theirs.Id, foreign).ConfigureAwait(true));
+        Assert.Equal(new CustomerDetails(0, 0, 0, 0, string.Empty, MemberGender.Unspecified), (await _store!.GetDetailsAsync(theirs.Id, foreign).ConfigureAwait(true))?.Details);
 
         // The same number in another organization is no obstacle.
         Guid other = await this.SeedContactAsync(theirs, "Khác", "0977000111", s_now).ConfigureAwait(true);
@@ -391,7 +391,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
         CustomerBookRow row = Assert.Single((await _store.ListAsync(tenant.Id, Assigner(tenant), new CustomerBookQuery(), null, 10).ConfigureAwait(true)).Customers);
         Assert.Equal((first.ContactId, "Khách mới", "•••567", s_now), (row.ContactId, row.DisplayName, row.MaskedPhone, row.AddedAt));
         Assert.Equal((null, Guid.Empty), (row.LastMessageAt, row.ConversationId));
-        Assert.Equal(new CustomerDetails(0, 29, 2, 1996, "An@vn.vn", MemberGender.Male), await _store.GetDetailsAsync(tenant.Id, first.ContactId).ConfigureAwait(true));
+        Assert.Equal(new CustomerDetails(0, 29, 2, 1996, "An@vn.vn", MemberGender.Male), (await _store.GetDetailsAsync(tenant.Id, first.ContactId).ConfigureAwait(true))?.Details);
         Assert.Equal("Khách mới|0901234567|2|" + tenant.Member, await this.ScalarAsync($"SELECT display_name_override || '|' || phone || '|' || phone_source || '|' || created_by_member_id FROM omni_contact WHERE id = '{first.ContactId}'").ConfigureAwait(true));
 
         NewCustomer again = New(tenant, "0901234567");
@@ -448,7 +448,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
 
         Assert.Equal(CustomerDetailsWriteStatus.Ok, written.Status);
         Assert.Equal(first with { Version = 1 }, written.Details);
-        Assert.Equal(first with { Version = 1 }, await _store.GetDetailsAsync(tenant.Id, contact).ConfigureAwait(true));
+        Assert.Equal(first with { Version = 1 }, (await _store.GetDetailsAsync(tenant.Id, contact).ConfigureAwait(true))?.Details);
         Assert.Equal(s_now.AddHours(1), await this.TimeAsync($"SELECT updated_at FROM omni_contact WHERE id = '{contact}'").ConfigureAwait(true));
 
         CustomerDetailsWriteResult stale = await _store.SetDetailsAsync(tenant.Id, contact, first with { Email = "c@d.vn" }, s_now.AddHours(2)).ConfigureAwait(true);
@@ -460,7 +460,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
 
         await this.ExecAsync($"UPDATE omni_contact SET erased_at = now() WHERE id = '{into}'").ConfigureAwait(true);
         Assert.Equal(CustomerDetailsWriteStatus.NotFound, (await _store.SetDetailsAsync(tenant.Id, into, first, s_now).ConfigureAwait(true)).Status);
-        Assert.Null(await _store.GetDetailsAsync(tenant.Id, into).ConfigureAwait(true));
+        Assert.Null((await _store.GetDetailsAsync(tenant.Id, into).ConfigureAwait(true))?.Details);
         Assert.Equal(CustomerDetailsWriteStatus.NotFound, (await _store.SetDetailsAsync(tenant.Id, Guid.CreateVersion7(), first, s_now).ConfigureAwait(true)).Status);
     }
 
@@ -482,7 +482,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
-        CustomerDetails merged = (await _store.GetDetailsAsync(tenant.Id, survivor).ConfigureAwait(true))!;
+        CustomerDetails merged = ((await _store.GetDetailsAsync(tenant.Id, survivor).ConfigureAwait(true))?.Details)!;
         // The birthday comes whole from one of them: the one with the smaller id.
         CustomerDetails expected = source.CompareTo(other) < 0
             ? new CustomerDetails(2, 1, 2, 1990, "keep@vn.vn", MemberGender.Female)
@@ -495,7 +495,57 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
         Guid late = await this.SeedContactAsync(tenant, "Gộp 3", null, s_now).ConfigureAwait(true);
         _ = await _store.SetDetailsAsync(tenant.Id, late, new CustomerDetails(0, 9, 9, 1999, "late@vn.vn", MemberGender.Male), s_now).ConfigureAwait(true);
         _ = await new PostgresInboxQueryStore(_runtime!).MergeContactsAsync(tenant.Id, new MemberId(tenant.Member), survivor, [late], s_now).ConfigureAwait(true);
-        Assert.Equal(expected, await _store.GetDetailsAsync(tenant.Id, survivor).ConfigureAwait(true));
+        Assert.Equal(expected, (await _store.GetDetailsAsync(tenant.Id, survivor).ConfigureAwait(true))?.Details);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ByName_TheNextPage_StartsWhereThePageBeforeEnded_WhateverHappensToItsLastRow(bool ascending, bool erased)
+    {
+        Tenant tenant = await this.SeedTenantAsync("moved").ConfigureAwait(true);
+        List<Guid> ids = [];
+        foreach (char letter in "abcdef")
+        {
+            // As long as a name is ordered by, in characters of two code units: the longest key a page can end on.
+            string name = letter + string.Concat(Enumerable.Repeat("😀", CustomerBookRules.NameKeyLength - 1));
+            ids.Add(await this.SeedContactAsync(tenant, name, null, s_now).ConfigureAwait(true));
+        }
+
+        if (!ascending)
+        {
+            ids.Reverse();
+        }
+
+        CustomerBookQuery query = new() { Order = CustomerBookOrder.Name, Ascending = ascending };
+        CustomerBookPage first = await _store!.ListAsync(tenant.Id, Assigner(tenant), query, null, 2).ConfigureAwait(true);
+        Assert.Equal(ids.Take(2), first.Customers.Select(static c => c.ContactId));
+        Assert.Equal(399, first.NextName.Length);
+
+        await this.ExecAsync(erased
+            ? $"UPDATE omni_contact SET display_name = '', erased_at = now() WHERE id = '{ids[1]}'"
+            : $"UPDATE omni_contact SET display_name = '{(ascending ? "zz" : "0")}' WHERE id = '{ids[1]}'").ConfigureAwait(true);
+        CustomerBookCursor after = new(first.Customers[^1].ContactId, first.NextPosition, first.NextName);
+        CustomerBookPage second = await _store.ListAsync(tenant.Id, Assigner(tenant), query, after, 2).ConfigureAwait(true);
+
+        Assert.Equal(ids.Skip(2).Take(2), second.Customers.Select(static c => c.ContactId));
+    }
+
+    [Fact]
+    public async Task AGroup_HasNoDetails_AndNoneCanBeWritten()
+    {
+        Tenant tenant = await this.SeedTenantAsync("group-details").ConfigureAwait(true);
+        Guid group = await this.SeedContactAsync(tenant, "Nhóm", null, s_now).ConfigureAwait(true);
+        Guid talk = await this.SeedConversationAsync(tenant, group, tenant.Account, []).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET kind = 1 WHERE id = '{talk}'").ConfigureAwait(true);
+
+        CustomerDetailsWriteResult written = await _store!.SetDetailsAsync(tenant.Id, group, new CustomerDetails(0, 1, 1, 2000, "g@vn.vn", MemberGender.Male), s_now).ConfigureAwait(true);
+
+        Assert.Equal((CustomerDetailsWriteStatus.Group, null), (written.Status, written.Details));
+        CustomerDetailsRead read = (await _store.GetDetailsAsync(tenant.Id, group).ConfigureAwait(true))!;
+        Assert.Equal((true, new CustomerDetails(0, 0, 0, 0, string.Empty, MemberGender.Unspecified)), (read.IsGroup, read.Details));
     }
 
     [Fact]
@@ -589,7 +639,7 @@ public sealed class CustomerBookStoreIntegrationTests : IAsyncLifetime
                 return ids;
             }
 
-            after = new CustomerBookCursor(page.Customers[^1].ContactId, page.NextPosition);
+            after = new CustomerBookCursor(page.Customers[^1].ContactId, page.NextPosition, page.NextName);
         }
 
         throw new InvalidOperationException("The paging does not end.");

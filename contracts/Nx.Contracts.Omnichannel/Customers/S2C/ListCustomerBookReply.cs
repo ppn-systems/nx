@@ -42,4 +42,8 @@ public sealed partial class ListCustomerBookReply : PacketBase<ListCustomerBookR
     /// <summary>Whether more than <see cref="Total"/> match.</summary>
     [SerializeOrder(5)]
     public bool TotalIsMore { get; set; }
+
+    /// <summary>What to send as <c>AfterName</c> for the next page; empty except in the name order.</summary>
+    [SerializeOrder(6)]
+    public string NextName { get; set; } = string.Empty;
 }

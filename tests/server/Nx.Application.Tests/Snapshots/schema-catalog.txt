@@ -272,7 +272,7 @@ column | omni_contact.gender smallint notnull=true gen= ident= default=0 collati
 column | omni_contact.id uuid notnull=true gen= ident= default= collation=-
 column | omni_contact.last_message_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_contact.merged_into_id uuid notnull=false gen= ident= default= collation=-
-column | omni_contact.name_folded text notnull=false gen=s ident= default=lower(nx_unaccent(display_name)) collation="default"
+column | omni_contact.name_folded text notnull=false gen=s ident= default="left"(lower(nx_unaccent(display_name)), 200) collation="default"
 column | omni_contact.organization_id uuid notnull=true gen= ident= default= collation=-
 column | omni_contact.phone text notnull=false gen= ident= default= collation="default"
 column | omni_contact.phone_digits text notnull=false gen=s ident= default=regexp_replace(COALESCE(phone, ''::text), '\D'::text, ''::text, 'g'::text) collation="default"

@@ -10,21 +10,33 @@ internal static class CustomerDetailsSql
 {
     private static class Returned
     {
-        internal const string Columns = "details_version, birth_day, birth_month, birth_year, email, gender, merged_into_id IS NOT NULL";
+        private const string Group = $"""
+            EXISTS (SELECT 1 FROM omni_conversation AS g
+                    WHERE g.organization_id = $1 AND g.contact_id = ct.id AND g.kind = {ChannelConversationKindGroup})
+            """;
+
+        internal const string Columns = $"""
+            ct.details_version, ct.birth_day, ct.birth_month, ct.birth_year, ct.email, ct.gender, ct.merged_into_id IS NOT NULL,
+            {Group}
+            """;
+
+        // A group is not a person: nothing is recorded about it.
+        internal const string IsPerson = $"NOT {Group}";
     }
 
     internal const string Get = $"""
         SELECT {Returned.Columns}
-        FROM omni_contact
-        WHERE organization_id = $1 AND id = $2 AND erased_at IS NULL;
+        FROM omni_contact AS ct
+        WHERE ct.organization_id = $1 AND ct.id = $2 AND ct.erased_at IS NULL;
         """;
 
     // $3 the version read, $4 to $8 the details, $9 now.
     internal const string Set = $"""
-        UPDATE omni_contact
+        UPDATE omni_contact AS ct
         SET birth_day = $4, birth_month = $5, birth_year = $6, email = $7, gender = $8,
             details_version = details_version + 1, updated_at = $9
-        WHERE organization_id = $1 AND id = $2 AND merged_into_id IS NULL AND erased_at IS NULL AND details_version = $3
+        WHERE ct.organization_id = $1 AND ct.id = $2 AND ct.merged_into_id IS NULL AND ct.erased_at IS NULL AND ct.details_version = $3
+          AND {Returned.IsPerson}
         RETURNING {Returned.Columns};
         """;
 

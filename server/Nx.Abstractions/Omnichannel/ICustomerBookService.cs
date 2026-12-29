@@ -29,7 +29,8 @@ public sealed record CustomerBookRequest(
     bool Ascending,
     Guid AfterContactId,
     long AfterPosition,
-    int Limit);
+    int Limit,
+    string AfterName = "");
 
 /// <summary>The details as a client sends them.</summary>
 public sealed record CustomerDetailsInput(byte BirthDay, byte BirthMonth, short BirthYear, string Email, MemberGender Gender);

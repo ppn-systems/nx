@@ -33,7 +33,7 @@ public interface ICustomerBookStore
         CancellationToken ct = default);
 
     /// <summary>Reads the details of a contact that is not erased; <see langword="null"/> when there is none.</summary>
-    Task<CustomerDetails?> GetDetailsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
+    Task<CustomerDetailsRead?> GetDetailsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
 
     /// <summary>Replaces the details, when the contact still has the version <paramref name="details"/> names.</summary>
     Task<CustomerDetailsWriteResult> SetDetailsAsync(

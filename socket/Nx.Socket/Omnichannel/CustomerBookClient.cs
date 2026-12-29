@@ -76,6 +76,7 @@ internal sealed class CustomerBookClient : ICustomerBookClient
         req.Ascending = query.Ascending;
         req.AfterContactId = after?.ContactId ?? Guid.Empty;
         req.AfterPosition = after?.Position ?? 0;
+        req.AfterName = after?.Name ?? string.Empty;
         req.Limit = query.Limit;
     }
 
@@ -110,7 +111,7 @@ internal sealed class CustomerBookClient : ICustomerBookClient
             rows[i] = Copy(wires[i]);
         }
 
-        CustomerBookPageKey? next = reply.HasMore && rows.Length > 0 ? new CustomerBookPageKey(rows[^1].ContactId, reply.NextPosition) : null;
+        CustomerBookPageKey? next = reply.HasMore && rows.Length > 0 ? new CustomerBookPageKey(rows[^1].ContactId, reply.NextPosition, reply.NextName) : null;
         return new CustomerBookOutcome(reply.Status, rows, next, reply.Total, reply.TotalIsMore);
     }
 

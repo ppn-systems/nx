@@ -15,7 +15,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// <c>$6</c> step, <c>$7</c> tags, <c>$8</c> member in charge, <c>$9</c> nobody in charge, <c>$10</c> has a phone,
 /// <c>$11</c> channel accounts, <c>$12</c> has bought, <c>$13</c> added from, <c>$14</c> added to; a NULL or false leaves its
 /// condition out of the plan. In a page: <c>$15</c> limit, <c>$16</c> contact of the last row read (NULL = the first page),
-/// <c>$17</c> that row was in the second segment, <c>$18</c> its value in the order. Two segments, each walked from where
+/// <c>$17</c> that row was in the second segment, <c>$18</c> its value in the order, as it was when the page was read. Two segments, each walked from where
 /// the page starts: customers with a value and then those without one.
 /// </remarks>
 internal static class CustomerBookSql
@@ -25,11 +25,6 @@ internal static class CustomerBookSql
     private static class Conditions
     {
         internal const string Name = "ct.name_folded";
-
-        // The name the last row of the page before has now.
-        internal const string AfterName = """
-            (SELECT a.name_folded FROM omni_contact AS a WHERE a.organization_id = $1 AND a.id = $16::uuid)
-            """;
 
         // The conversations of the contact that the member sees.
         private const string Seen = $"""
@@ -125,7 +120,8 @@ internal static class CustomerBookSql
                    (SELECT count(*)::integer {Won}),
                    (SELECT max(w.closed_at) {Won}),
                    ct.last_message_at, ct.created_at,
-                   (SELECT c.id {Seen} ORDER BY c.last_message_at DESC NULLS LAST, c.id LIMIT 1)
+                   (SELECT c.id {Seen} ORDER BY c.last_message_at DESC NULLS LAST, c.id LIMIT 1),
+                   ct.name_folded
             FROM page AS p
             JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = p.contact_id
             """;
@@ -177,7 +173,7 @@ internal static class CustomerBookSql
              FROM omni_contact AS ct
              WHERE {Conditions.Filters}
                AND {Conditions.Name} <> '' AND NOT $17::boolean
-               AND ($16::uuid IS NULL OR ({Conditions.Name}, ct.id) > ({Conditions.AfterName}, $16::uuid))
+               AND ($16::uuid IS NULL OR ({Conditions.Name}, ct.id) > ($18::text, $16::uuid))
              ORDER BY {Conditions.Name}, ct.id
              LIMIT $15)
             UNION ALL
@@ -219,7 +215,7 @@ internal static class CustomerBookSql
              FROM omni_contact AS ct
              WHERE {Conditions.Filters}
                AND {Conditions.Name} <> '' AND NOT $17::boolean
-               AND ($16::uuid IS NULL OR ({Conditions.Name}, ct.id) < ({Conditions.AfterName}, $16::uuid))
+               AND ($16::uuid IS NULL OR ({Conditions.Name}, ct.id) < ($18::text, $16::uuid))
              ORDER BY {Conditions.Name} DESC, ct.id DESC
              LIMIT $15)
             UNION ALL
