@@ -1226,6 +1226,12 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(conversation.Id, listed.ConversationId);
             Assert.Contains(_agentA.Value, listed.AssigneeMemberIds);
 
+            using GetConversationReply one = await CallAsync<GetConversation, GetConversationReply>(agent, p => p.ConversationId = conversation.Id).ConfigureAwait(true);
+            Assert.Equal((OpStatus.Ok, conversation.Id), (one.Status, one.Conversation.ConversationId));
+            Assert.Equal(listed.AssigneeMemberIds, one.Conversation.AssigneeMemberIds);
+            using GetConversationReply noOne = await CallAsync<GetConversation, GetConversationReply>(agent, p => p.ConversationId = Guid.CreateVersion7()).ConfigureAwait(true);
+            Assert.Equal((OpStatus.NotFound, Guid.Empty), (noOne.Status, noOne.Conversation.ConversationId));
+
             using SyncConversationReply sync = await CallAsync<SyncConversation, SyncConversationReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;

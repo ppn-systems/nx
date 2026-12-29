@@ -42,6 +42,7 @@ internal sealed class OmnichannelRoomSessionService(
     private readonly CancellationTokenSource _catchUpStop = new();
     private Guid _lastOpened;
     private readonly ConcurrentDictionary<Guid, bool> _failedLoads = new();
+    private readonly ConcurrentDictionary<Guid, Lazy<Task<(OpStatus Status, ConversationRoomItem? Room)>>> _asked = new();
 
     // What the server answered and the store did not take; a later load without the server keeps to it.
     private readonly ConcurrentDictionary<Guid, UnstoredMessages> _unstored = new();
@@ -181,6 +182,68 @@ internal sealed class OmnichannelRoomSessionService(
 
         this.LastListFailed = true;
         await this.AppendCachedRoomsAsync(rooms, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Makes one conversation known: a held one is returned at once, any other is asked for and added as a pushed one
+    /// is. Callers asking at the same time share one request. A conversation removed while it was asked for is
+    /// <see cref="OpStatus.NotFound"/>; no answer and a closing session are <see cref="OpStatus.Unavailable"/>.
+    /// </summary>
+    public async Task<(OpStatus Status, ConversationRoomItem? Room)> MakeKnownAsync(Guid roomId, CancellationToken ct)
+    {
+        if (channelRooms.TryGet(roomId, out ConversationRoomItem? held))
+        {
+            return (OpStatus.Ok, held);
+        }
+
+        if (state.IsDisposed)
+        {
+            return (OpStatus.Unavailable, null);
+        }
+
+        Lazy<Task<(OpStatus Status, ConversationRoomItem? Room)>> asked = _asked.GetOrAdd(
+            roomId, id => new(() => this.AskAsync(id, _catchUpStop.Token)));
+        return await asked.Value.WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task<(OpStatus Status, ConversationRoomItem? Room)> AskAsync(Guid roomId, CancellationToken ct)
+    {
+        try
+        {
+            long askedAt = channelRooms.RemovalMark;
+            GetConversationOutcome outcome = await SocketCallGuard
+                .AnsweredAsync(() => conversations.GetConversationAsync(roomId, ct), static refused => new GetConversationOutcome(refused, null), ct)
+                .ConfigureAwait(false);
+            if (outcome.Conversation is not { } conversation)
+            {
+                return (outcome.Status, null);
+            }
+
+            IReadOnlyDictionary<Guid, string> names = await memberDirectory.GetMemberNamesAsync(conversation.AssigneeMemberIds, ct).ConfigureAwait(false);
+            if (state.IsDisposed)
+            {
+                return (OpStatus.Unavailable, null);
+            }
+
+            ConversationRoomItem mapped = OmnichannelModelMapper.MapConversation(
+                conversation, names, loc, channelAccounts.IsSendUnavailable(conversation.ChannelAccountId));
+            if (channelRooms.Add(mapped, askedAt) is not { } added)
+            {
+                return (OpStatus.NotFound, null);
+            }
+
+            await channelRooms.PersistAsync(added).ConfigureAwait(false);
+            channelRooms.RaiseRoomChanged(added);
+            return (OpStatus.Ok, added);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return (OpStatus.Unavailable, null);
+        }
+        finally
+        {
+            _ = _asked.TryRemove(roomId, out _);
+        }
     }
 
     // The open conversation first, then the most recently active ones, up to the limit.

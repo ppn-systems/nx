@@ -158,7 +158,11 @@ internal sealed class DesktopAlerts
 
         if (!_alerts.TryGetValue((scopeKey, roomId, kind), out Alert? alert))
         {
-            alert = new Alert(_notifier.Create(), new RoomPushTarget(subject.OrganizationId, roomId));
+            // A task names a customer's conversation, which the list may not hold; a tap then asks for it.
+            PushTarget target = kind == AlertKind.Task
+                ? new ConversationPushTarget(subject.OrganizationId, roomId)
+                : new RoomPushTarget(subject.OrganizationId, roomId);
+            alert = new Alert(_notifier.Create(), target);
             _alerts.Add((scopeKey, roomId, kind), alert);
         }
 

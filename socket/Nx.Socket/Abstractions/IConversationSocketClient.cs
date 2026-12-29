@@ -17,6 +17,9 @@ public interface IConversationSocketClient
     /// <summary>Synchronizes the conversations visible to the caller.</summary>
     Task<SyncConversationsOutcome> SyncConversationsAsync(int limit, CancellationToken ct = default);
 
+    /// <summary>Reads one conversation visible to the caller.</summary>
+    Task<GetConversationOutcome> GetConversationAsync(Guid conversationId, CancellationToken ct = default);
+
     /// <summary>Replaces the assignee list of a conversation.</summary>
     Task<OpStatus> SetConversationAssigneesAsync(
         Guid conversationId,

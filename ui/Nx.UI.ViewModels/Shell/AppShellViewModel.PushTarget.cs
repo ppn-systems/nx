@@ -55,7 +55,8 @@ public sealed partial class AppShellViewModel
         this.DropPushTarget();
     }
 
-    // What covers the workspace closes, as for a tapped push. A room the list does not have changes nothing here.
+    // What covers the workspace closes, as for a tapped push. A toast that names a conversation the list does not have
+    // is a customer's task, which is asked for.
     private Task OpenToastRoomAsync(Guid roomId)
     {
         if (this.ActiveWorkspace is not { } workspace)
@@ -63,7 +64,7 @@ public sealed partial class AppShellViewModel
             return Task.CompletedTask;
         }
 
-        if (workspace.HasRoom(roomId))
+        if (roomId != Guid.Empty)
         {
             this.CloseWhatCoversTheWorkspace();
         }
@@ -164,7 +165,14 @@ public sealed partial class AppShellViewModel
                 await chosen.ShowRoomAsync(roomId.GetValueOrDefault()).ConfigureAwait(true);
                 break;
 
-            case RoomPushTarget or ConversationPushTarget:
+            case ConversationPushTarget:
+                // Older than the loaded page, perhaps: it is asked for over the customer list.
+                this.DropPushTarget();
+                chosen.ShowConversationList(section);
+                await chosen.OpenCustomerConversationAsync(roomId.GetValueOrDefault()).ConfigureAwait(true);
+                break;
+
+            case RoomPushTarget:
                 // A room the list does not have is never asked for: it is opened only if the list brings it.
                 chosen.ShowConversationList(section);
                 this.WaitForRoom(pending, chosen);

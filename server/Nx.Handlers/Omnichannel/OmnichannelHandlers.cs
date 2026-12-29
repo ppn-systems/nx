@@ -215,6 +215,30 @@ public sealed class OmnichannelHandlers
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
+    /// <summary>Opcode <c>0x401E</c>. Returns one conversation the caller may see.</summary>
+    [PacketOpcode(OmnichannelOpCode.GetConversation)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
+    public ValueTask HandleGetConversationAsync(IPacketContext<GetConversation> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid conversationId = context.Packet.ConversationId;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync(
+            context,
+            _registry,
+            (_service, conversationId),
+            static (rc, state, ct) => state._service.GetConversationAsync(rc, state.conversationId, ct),
+            static (GetConversationReply reply, GetConversationResult state) =>
+            {
+                reply.Status = state.Status;
+                reply.Conversation = OmnichannelWireMapper.ToWireOrEmpty(state.Conversation);
+            },
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
+    }
+
     /// <summary>Opcode <c>0x4012</c>. Returns the messages of one conversation that changed after a cursor.</summary>
     [PacketOpcode(OmnichannelOpCode.SyncConversation)]
     [PacketPermission(PermissionLevel.GUEST)]

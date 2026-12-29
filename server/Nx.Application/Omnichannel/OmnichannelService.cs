@@ -96,6 +96,10 @@ public sealed class OmnichannelService : IOmnichannelService
         => _sync.SyncConversationsAsync(context, limit, ct);
 
     /// <inheritdoc />
+    public Task<GetConversationResult> GetConversationAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
+        => _sync.GetConversationAsync(context, conversationId, ct);
+
+    /// <inheritdoc />
     public Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,

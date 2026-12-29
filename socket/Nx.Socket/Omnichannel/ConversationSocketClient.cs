@@ -28,6 +28,16 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
             ct);
 
     /// <inheritdoc />
+    public Task<GetConversationOutcome> GetConversationAsync(Guid conversationId, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<GetConversation, GetConversationReply, GetConversationOutcome>(
+            req => req.ConversationId = conversationId,
+            static reply => CopyOutcome(reply),
+            ct);
+
+    internal static GetConversationOutcome CopyOutcome(GetConversationReply reply)
+        => new(reply.Status, reply.Status == OpStatus.Ok ? CopyConversation(reply.Conversation) : null);
+
+    /// <inheritdoc />
     public Task<OpStatus> SetConversationAssigneesAsync(
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
