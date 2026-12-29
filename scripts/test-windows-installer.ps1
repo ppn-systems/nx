@@ -210,9 +210,10 @@ function Save-ScreenPicture {
     param([IntPtr]$Window, [string]$Name)
     $rect = New-Object Setup.Native+RECT
     $null = [Setup.Native]::GetWindowRect($Window, [ref]$rect)
-    $bitmap = [System.Drawing.Bitmap]::new($rect.Right - $rect.Left, $rect.Bottom - $rect.Top)
+    # The rectangle includes an unseen resize border at the sides and below, which would show what is behind.
+    $bitmap = [System.Drawing.Bitmap]::new($rect.Right - $rect.Left - 16, $rect.Bottom - $rect.Top - 8)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
+    $graphics.CopyFromScreen($rect.Left + 8, $rect.Top, 0, 0, $bitmap.Size)
     $bitmap.Save((Join-Path $pictures "$Name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose()
     $bitmap.Dispose()
