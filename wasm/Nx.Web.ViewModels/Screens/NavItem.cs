@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;
@@ -12,6 +13,17 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed record NavItem(string Href, string LabelKey)
 {
+    /// <summary>
+    /// Whether the member sees the availability, tags and quick replies pages: reading conversations alone opens the
+    /// CRM only.
+    /// </summary>
+    public static bool SeesInboxSettings(Func<string, bool> can)
+    {
+        ArgumentNullException.ThrowIfNull(can);
+        return can(AdminPermissions.ConversationRead)
+            && AdminPermissions.AccessNodes.Any(node => node != AdminPermissions.ConversationRead && can(node));
+    }
+
     /// <summary>Returns the entries the signed-in member may see, in display order.</summary>
     public static NavItem[] For(Func<string, bool> can)
     {
@@ -54,12 +66,18 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("proxies", "Nav_Proxies"));
         }
 
+        if (can(AdminPermissions.ConversationRead))
+        {
+            items.Add(new NavItem("customers", "Nav_Customers"));
+            items.Add(new NavItem("tasks", "Nav_Tasks"));
+        }
+
         if (can(AdminPermissions.ReportRead))
         {
             items.Add(new NavItem("statistics", "Nav_Statistics"));
         }
 
-        if (can(AdminPermissions.ConversationRead))
+        if (SeesInboxSettings(can))
         {
             items.Add(new NavItem("availability", "Nav_Availability"));
             items.Add(new NavItem("tags", "Nav_Tags"));

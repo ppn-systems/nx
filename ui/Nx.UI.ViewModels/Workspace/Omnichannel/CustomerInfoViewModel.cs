@@ -147,7 +147,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     {
         if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsCompactLayout)
             or nameof(WorkspaceNavigationViewModel.IsDetailsPaneOpen)
-            or nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen))
+            or nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen)
+            or nameof(WorkspaceNavigationViewModel.ActiveSection)
+            or nameof(WorkspaceNavigationViewModel.IsCustomerRecordOpen))
         {
             this.FollowCardOnScreen();
         }
@@ -162,11 +164,14 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         }
     }
 
-    // The customer card is the details pane: a column of the wide layout, its own screen on the compact one.
+    // The customer card is in the record of the customers section, and elsewhere in the details pane: a column of the
+    // wide layout, its own screen on the compact one.
     private void FollowCardOnScreen()
     {
         this.PhoneDuplicates.IsCompact = _navigation.IsCompactLayout;
-        this.PhoneDuplicates.SetShown(_navigation.IsCompactLayout ? _navigation.IsMobileDetailsOpen : _navigation.IsDetailsPaneOpen);
+        this.PhoneDuplicates.SetShown(_navigation.IsCrmSection
+            ? _navigation.IsCustomerRecordOpen
+            : _navigation.IsCompactLayout ? _navigation.IsMobileDetailsOpen : _navigation.IsDetailsPaneOpen);
     }
 
     // The strip of the conversation or of the list; on the compact details screen only the errors shown inline there.

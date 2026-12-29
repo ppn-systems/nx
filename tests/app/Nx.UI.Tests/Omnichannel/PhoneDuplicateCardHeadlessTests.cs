@@ -132,6 +132,9 @@ public sealed class PhoneDuplicateCardHeadlessTests
 
                     double touch = compact ? 44 : 0;
                     Assert.True(merge.Bounds.Height >= touch);
+
+                    // Drawn as low as the other small buttons of the pane, whatever the touch height.
+                    Assert.True(merge.FindControl<Border>("PhoneDuplicateMergePill")!.Bounds.Height < 34);
                     Assert.True(count > 1 || name.Bounds.Height >= touch);
 
                     Assert.DoesNotContain(Number, $"{text.Text} {AutomationProperties.GetName(name)} {AutomationProperties.GetName(merge)}", StringComparison.Ordinal);
@@ -170,6 +173,17 @@ public sealed class PhoneDuplicateCardHeadlessTests
                     Assert.Equal(count, counts.Length);
                     Assert.All(counts, static t => Assert.False(t.IsVisible));
                     Assert.Equal(count, panel.GetVisualDescendants().OfType<CheckBox>().Count(static c => c.IsChecked == true));
+
+                    // Each name is level with its check box and keeps off the channel's name.
+                    foreach (CheckBox box in panel.GetVisualDescendants().OfType<CheckBox>())
+                    {
+                        Grid row = box.FindAncestorOfType<Grid>()!;
+                        StackPanel words2 = Assert.Single(row.Children.OfType<StackPanel>());
+                        TextBlock shown = Assert.Single(words2.Children.OfType<TextBlock>(), static t => t.IsVisible);
+                        TextBlock channel = Assert.Single(row.Children.OfType<TextBlock>());
+                        Assert.InRange(Within(shown, row).Center.Y - Within(box, row).Center.Y, -1.5, 1.5);
+                        Assert.True(Within(channel, row).Left - Within(words2, row).Right >= 8);
+                    }
                     if (height > 600)
                     {
                         ViewPictures.Save(window, $"{shot}-merge");

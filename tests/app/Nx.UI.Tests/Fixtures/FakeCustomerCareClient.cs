@@ -230,8 +230,8 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
     public IDisposable SubscribeTaskDue(Action<CustomerTask> onDue)
     {
-        _due = onDue;
-        return new Subscription(static () => { });
+        _due += onDue;
+        return new Subscription(() => _due -= onDue);
     }
 
     private static Guid ChannelVmContact => Omnichannel.ChannelVmFixture.Contact;

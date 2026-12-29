@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -556,6 +557,25 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    // Board or list in the customers section, for each account that chose.
+    private Dictionary<string, bool> _customerBoardChoices = [];
+
+    /// <summary>Keeps what an account chose in the customers section: the board, or else the list.</summary>
+    internal void RememberCustomerView(string scopeKey, bool board)
+    {
+        _customerBoardChoices[scopeKey] = board;
+        this.NotifyAndSave();
+    }
+
+    /// <summary>Removes that choice, when the member is no longer signed in.</summary>
+    internal void ForgetCustomerView(string scopeKey)
+    {
+        if (_customerBoardChoices.Remove(scopeKey))
+        {
+            this.NotifyAndSave();
+        }
+    }
+
     /// <summary>Returns <see langword="true"/> the first time ever, when the member is to be told that the app keeps running.</summary>
     internal bool TakeKeepsRunningHint()
     {
@@ -617,6 +637,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public UserPreferences ToPreferences()
         => new()
         {
+            CustomerBoardChoices = new Dictionary<string, bool>(_customerBoardChoices),
             Locale = this.SelectedLanguageIndex == 1 ? AppLocale.English : AppLocale.Vietnamese,
             StartsWithSystem = this.StartOnSystemStartup,
             QuitsOnClose = !this.CloseToTray,
@@ -705,6 +726,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _lastOrganizationSlug = prefs.RememberLastSignIn ? prefs.LastOrganizationSlug : string.Empty;
             _lastEmail = prefs.RememberLastSignIn ? prefs.LastEmail : string.Empty;
             _lastShownScopeKey = prefs.LastShownScopeKey ?? string.Empty;
+            _customerBoardChoices = new Dictionary<string, bool>(prefs.CustomerBoardChoices);
         }
         finally
         {

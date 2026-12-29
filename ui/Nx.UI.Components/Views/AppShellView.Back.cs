@@ -115,8 +115,12 @@ public sealed partial class AppShellView
             return true;
         }
 
-        // With the customer list on screen the conversation list's search and filters are out of sight.
-        if ((chats && !workspace.Customers.IsShown && ClearListFilter(workspace)) || (navigation.IsContactsSection && ClearContactsSearch(workspace)))
+        if (navigation.IsCrmSection && workspace.Customers.Record.IsOpen)
+        {
+            return Press(workspace.Customers.Record.CloseCommand);
+        }
+
+        if ((chats && ClearListFilter(workspace)) || (navigation.IsContactsSection && ClearContactsSearch(workspace)))
         {
             return true;
         }

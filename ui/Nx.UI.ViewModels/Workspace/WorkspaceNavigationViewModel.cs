@@ -37,8 +37,17 @@ public sealed partial class WorkspaceNavigationViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsOmnichannelSection))]
     [NotifyPropertyChangedFor(nameof(IsContactsSection))]
     [NotifyPropertyChangedFor(nameof(IsPersonalMeSection))]
+    [NotifyPropertyChangedFor(nameof(IsCrmSection))]
     [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
     public partial WorkspaceSection ActiveSection { get; set; } = WorkspaceSection.InternalChat;
+
+    /// <summary>True while a customer's record is open in the customers section.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMobileBottomBarVisible))]
+    public partial bool IsCustomerRecordOpen { get; set; }
+
+    /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.Crm"/>.</summary>
+    public bool IsCrmSection => this.ActiveSection == WorkspaceSection.Crm;
 
     /// <summary>True when the right contextual details drawer is open.</summary>
     [ObservableProperty]
@@ -78,6 +87,7 @@ public sealed partial class WorkspaceNavigationViewModel : ObservableObject
     /// <summary>True when the mobile bottom tab bar should be visible.</summary>
     public bool IsMobileBottomBarVisible
         => this.IsCompactLayout
-           && (!this.IsMobileConversationOpen || this.IsContactsSection || this.IsPersonalMeSection)
-           && !this.IsMobileDetailsOpen;
+           && (!this.IsMobileConversationOpen || this.IsContactsSection || this.IsPersonalMeSection || this.IsCrmSection)
+           && !this.IsMobileDetailsOpen
+           && !(this.IsCrmSection && this.IsCustomerRecordOpen);
 }

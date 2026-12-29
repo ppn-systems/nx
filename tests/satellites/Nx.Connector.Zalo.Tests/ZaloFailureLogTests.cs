@@ -96,11 +96,8 @@ public sealed class ZaloFailureLogTests
         client.Dispose();
     }
 
-    [Theory]
-    [InlineData("Unexpected confirm error_code -1025", "code -1025 ")]
-    [InlineData(Sentinel, "code 0 ")]
-    [InlineData(null, "code 0 ")]
-    public async Task RefusedScan_LogsZalosCodeAndNoText(string? message, string expected)
+    [Fact]
+    public async Task RefusedScan_LogsWhereItEndedAndNoText()
     {
         IZaloClient client = Substitute.For<IZaloClient>();
         IZaloClientFactory clients = Substitute.For<IZaloClientFactory>();
@@ -109,7 +106,7 @@ public sealed class ZaloFailureLogTests
         _ = client.StartQrLoginAsync(Arg.Any<CancellationToken>())
             .Returns(new ZaloQrSession(qrSession, "qr", "code", _time.GetUtcNow().AddSeconds(100)));
         _ = client.PollQrStatusAsync(qrSession, Arg.Any<CancellationToken>())
-            .Returns(new ZaloLoginState(qrSession, ZaloLoginStatus.Failed, Sentinel, null, message));
+            .Returns(new ZaloLoginState(qrSession, ZaloLoginStatus.Failed, Sentinel, null, Sentinel, new ZaloLoginFailure(ZaloLoginStep.Confirm, -1025, 403, "ZaloApiException")));
         using SessionMaterialProtector protector = new(TestData.NewKey());
         ZaloLoginCommandHandler handler = new(
             Substitute.For<IChannelAccountStore>(),
@@ -124,7 +121,7 @@ public sealed class ZaloFailureLogTests
 
         await handler.StartAsync(this.Command(ConnectorCommandKind.BeginLogin, "{}"), default).ConfigureAwait(true);
 
-        _ = Assert.Single(_logger.Lines, l => l.Contains(expected, StringComparison.Ordinal));
+        _ = Assert.Single(_logger.Lines, l => l.Contains("at step Confirm (Zalo code -1025, HTTP 403, ZaloApiException)", StringComparison.Ordinal));
         Assert.DoesNotContain(_logger.Lines, l => l.Contains(Sentinel, StringComparison.Ordinal));
         client.Dispose();
     }

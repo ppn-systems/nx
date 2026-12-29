@@ -105,6 +105,10 @@ Processing personal data of people in Vietnam outside Vietnam requires a transfe
 
 Self-hosting in Vietnam removes the Nx-side flows except push, Facebook and Zalo.
 
+## Customers on the admin portal
+
+The portal's CRM (permission `omnichannel.conversation.read`; changes need `omnichannel.conversation.handle`) shows the customers in care that the server already lets that member see: name, channel, tags, deals, follow-ups and, on one customer's record only, the phone number, masked until the member asks for it. It shows no message or conversation content. Nothing about a customer is written to browser storage, a page title or an address, and it is dropped from memory when the member leaves the CRM, signs out, is locked or loses the permission. The same export and erasure as above cover what it shows.
+
 ## Figures about employees at work
 
 The customer-care figures of the portal (permission `omnichannel.report.read`: owner, administrator, supervisor) are personal data about employees: how many replies a member sent, how long customers waited for them and how many conversations they hold. The organization is the controller and should tell its staff that these figures exist, who reads them and why. Nx does not rank or rate anyone.
