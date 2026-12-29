@@ -238,11 +238,22 @@ public sealed class AppUpdateViewModelTests
         Assert.Equal(0, service.BackgroundCheckCount);
     }
 
-    [Fact]
-    public async Task DesktopAppUpdateService_StagesVerifiedZipAndSelfHealsMissingSetupExe()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DesktopAppUpdateService_StagesVerifiedZipAndSelfHealsMissingSetupExe(bool setupCopy)
     {
-        string installDir = Path.Combine(Path.GetTempPath(), "nx-selfheal-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "nx-selfheal-" + Guid.NewGuid().ToString("N"));
+        string installDir = Path.Combine(root, ClientBrand.AssemblyName);
+        string stagingDir = Path.Combine(root, "updates");
+        string copy = Path.Combine(root, ClientBrand.AssemblyName + " Setup", ClientBrand.InstallerExecutableFileName);
+        string staged = Path.Combine(stagingDir, ClientBrand.InstallerExecutableFileName);
         _ = Directory.CreateDirectory(installDir);
+        if (setupCopy)
+        {
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            await File.WriteAllTextAsync(copy, "setup copy").ConfigureAwait(true);
+        }
 
         try
         {
@@ -311,7 +322,7 @@ public sealed class AppUpdateViewModelTests
                     launched = info;
                     return true;
                 },
-                stagingDirOverride: Path.Combine(installDir, "updates"));
+                stagingDirOverride: stagingDir);
 
             await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
 
@@ -334,19 +345,23 @@ public sealed class AppUpdateViewModelTests
                 Assert.True(applied);
                 Assert.True(shutdownRequested);
                 Assert.NotNull(launched);
-                Assert.Equal(
-                    setupPayload,
-                    await File.ReadAllBytesAsync(Path.Combine(installDir, "updates", ClientBrand.InstallerExecutableFileName)).ConfigureAwait(true));
-                Assert.Equal(Path.Combine(installDir, "updates", ClientBrand.InstallerExecutableFileName), launched.FileName);
+                Assert.Equal(setupCopy ? copy : staged, launched.FileName);
+                Assert.Equal(!setupCopy, File.Exists(staged));
+                if (!setupCopy)
+                {
+                    Assert.Equal(setupPayload, await File.ReadAllBytesAsync(staged).ConfigureAwait(true));
+                }
+
+                Assert.Empty(Directory.GetFileSystemEntries(installDir));
                 Assert.StartsWith("--apply-staged --staged-zip ", launched.Arguments, StringComparison.Ordinal);
-                Assert.Contains(Path.Combine(installDir, "updates"), launched.Arguments, StringComparison.Ordinal);
+                Assert.Contains(stagingDir, launched.Arguments, StringComparison.Ordinal);
             }
         }
         finally
         {
-            if (Directory.Exists(installDir))
+            if (Directory.Exists(root))
             {
-                Directory.Delete(installDir, recursive: true);
+                Directory.Delete(root, recursive: true);
             }
         }
     }
