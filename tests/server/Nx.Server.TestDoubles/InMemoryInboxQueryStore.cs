@@ -29,9 +29,12 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _providerNames = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), Guid> _merged = [];
 
-    /// <summary>Initializes a new <see cref="InMemoryInboxQueryStore"/>.</summary>
-    public InMemoryInboxQueryStore(InMemoryOmnichannelStore conversations)
+    private readonly InMemoryFollowUpStore? _followUps;
+
+    /// <summary>Initializes a new <see cref="InMemoryInboxQueryStore"/>; a merge moves the follow-ups of <paramref name="followUps"/>.</summary>
+    public InMemoryInboxQueryStore(InMemoryOmnichannelStore conversations, InMemoryFollowUpStore? followUps = null)
     {
+        _followUps = followUps;
         ArgumentNullException.ThrowIfNull(conversations);
         _conversations = conversations;
     }
@@ -278,7 +281,10 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
             _conversations.MoveContact(organizationId, root, target.Id);
         }
 
-        return new MergeContactsOutcome(OpStatus.Ok, target, moved, [.. roots]);
+        (bool changed, Nx.Domain.Omnichannel.FollowUps.FollowUpRecord? open) = _followUps?.Merge(organizationId, target.Id, [.. roots]) ?? (false, null);
+        // As the real store: the survivor is read after the move.
+        ContactProfile? survivor = await this.GetContactAsync(organizationId, target.Id, ct).ConfigureAwait(false);
+        return new MergeContactsOutcome(OpStatus.Ok, survivor, moved, [.. roots], FollowUpsChanged: changed, OpenFollowUp: open);
     }
 
     private async Task<bool> HasGroupConversationAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct)

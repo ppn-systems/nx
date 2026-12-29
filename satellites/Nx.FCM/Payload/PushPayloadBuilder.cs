@@ -30,7 +30,7 @@ internal static class PushPayloadBuilder
         // An announcement and a customer conversation belong to no chat room.
         KeyValuePair<string, string>[] data = entry.Reason == NotificationReason.Announcement
             ? [version, new("kind", "announcement"), organization, reason]
-            : entry.Reason is NotificationReason.CustomerMessage or NotificationReason.ConversationAssigned
+            : entry.Reason is NotificationReason.CustomerMessage or NotificationReason.ConversationAssigned or NotificationReason.FollowUpDue
             ? [version, new("kind", "conversation"), organization, new("conversation", entry.ConversationId.ToString("D")), reason]
             :
             [
@@ -55,6 +55,7 @@ internal static class PushPayloadBuilder
         NotificationReason.CustomerMessage => "Khách hàng vừa gửi tin nhắn mới",
         NotificationReason.ConversationAssigned => "Bạn được giao một cuộc trò chuyện với khách hàng",
         NotificationReason.ReminderDue => "Đã đến giờ một lời nhắc",
+        NotificationReason.FollowUpDue => "Đã đến giờ chăm sóc khách hàng",
         _ => "Bạn có thông báo mới",
     };
 
@@ -69,6 +70,7 @@ internal static class PushPayloadBuilder
         NotificationReason.CustomerMessage => "A customer sent a new message",
         NotificationReason.ConversationAssigned => "A customer conversation was assigned to you",
         NotificationReason.ReminderDue => "A reminder is due",
+        NotificationReason.FollowUpDue => "A customer follow-up is due",
         _ => "You have a new notification",
     };
 }

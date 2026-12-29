@@ -72,6 +72,9 @@ public interface ISocketSession : ISocketConnection
     /// <summary>Deals of customers and their steps.</summary>
     IDealSocketClient Deals { get; }
 
+    /// <summary>Follow-ups.</summary>
+    IFollowUpSocketClient FollowUps { get; }
+
     /// <summary>Quick replies.</summary>
     IQuickReplySocketClient QuickReplies { get; }
 

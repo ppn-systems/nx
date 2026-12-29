@@ -10,6 +10,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Tags;
 
@@ -19,6 +20,7 @@ namespace Nx.Server.TestDoubles;
 public sealed class RecordingOmnichannelRealtimeNotifier :
     IConversationRealtimeNotifier,
     IContactRealtimeNotifier,
+    IFollowUpRealtimeNotifier,
     ICatalogRealtimeNotifier,
     IRoutingRealtimeNotifier,
     IChannelAccountRealtimeNotifier
@@ -58,6 +60,44 @@ public sealed class RecordingOmnichannelRealtimeNotifier :
 
         this.SignalChange();
         return Task.FromResult(false);
+    }
+
+    private readonly List<(OrganizationId OrganizationId, Guid ContactId, FollowUpRecord? Open, IReadOnlyList<ConversationSummary> Conversations)> _followUpChanges = [];
+    private readonly List<(OrganizationId OrganizationId, FollowUpRecord FollowUp)> _followUpsDue = [];
+
+    /// <summary>Gets the published follow-up changes.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, Guid ContactId, FollowUpRecord? Open, IReadOnlyList<ConversationSummary> Conversations)> FollowUpChanges
+        => this.Snapshot(_followUpChanges);
+
+    /// <summary>Gets the follow-ups told as due.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, FollowUpRecord FollowUp)> FollowUpsDue
+        => this.Snapshot(_followUpsDue);
+
+    public Task PublishFollowUpChangedAsync(
+        OrganizationId organizationId,
+        Guid contactId,
+        FollowUpRecord? open,
+        IReadOnlyList<ConversationSummary> conversations,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _followUpChanges.Add((organizationId, contactId, open, conversations));
+        }
+
+        this.SignalChange();
+        return Task.CompletedTask;
+    }
+
+    public Task PublishFollowUpDueAsync(OrganizationId organizationId, FollowUpRecord followUp, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _followUpsDue.Add((organizationId, followUp));
+        }
+
+        this.SignalChange();
+        return Task.CompletedTask;
     }
 
     /// <summary>Gets the published contact changes.</summary>

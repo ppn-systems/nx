@@ -1,29 +1,27 @@
 name: "Release: Drafter"
 
+# The draft of the next release follows master. No run for pull requests, and none for tags: publishing the draft
+# creates its tag, and a run for that tag would draft the same version a second time.
 on:
   push:
     branches:
       - master
-    tags:
-      - "v*"
-  pull_request:
-    branches:
-      - master
   workflow_dispatch:
+
+concurrency:
+  group: release-drafter-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
   update_release_draft:
+    name: Update the draft release notes
     permissions:
       contents: write
-      pull-requests: write
+      pull-requests: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
-        with:
-          tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          name: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: release-drafter/release-drafter@a8c0645c9a394340fc4c35b945a4c5d227fd82da # v8.1.0

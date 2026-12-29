@@ -141,6 +141,12 @@ jobs:
         timeout-minutes: 2
         run: bash deploy/resolve-features.test.sh
 
+      - name: Release script tests
+        if: matrix.shard == 'satellites'
+        shell: bash
+        timeout-minutes: 2
+        run: bash scripts/release.test.sh
+
       # The identity volume test builds an image on the postgres base. The tests' images are pulled after the build, below.
       - name: Pull the images of the deploy tests
         if: matrix.shard == 'satellites'

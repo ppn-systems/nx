@@ -106,4 +106,8 @@ public sealed partial class ConversationWire
     /// <summary>Step of the contact's open deal; <see cref="Guid.Empty"/> = no open deal.</summary>
     [SerializeOrder(21)]
     public Guid OpenDealStageId { get; set; }
+
+    /// <summary>Due time of the contact's open follow-up in Unix milliseconds; <c>0</c> = none.</summary>
+    [SerializeOrder(22)]
+    public long FollowUpDueAtUnixMs { get; set; }
 }
