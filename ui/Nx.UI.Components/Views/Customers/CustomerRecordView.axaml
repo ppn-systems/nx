@@ -24,7 +24,8 @@
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
         </Style>
         <!-- Also the buttons of the card and the panels the record borrows from the details pane. -->
-        <Style Selector=".touch :is(Button)">
+        <!-- Not the repeat buttons: they are the scroll bar's, which they would widen over the content. -->
+        <Style Selector=".touch :is(Button):not(RepeatButton)">
             <Setter Property="MinHeight" Value="44" />
             <Setter Property="MinWidth" Value="44" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -69,6 +70,8 @@
                             <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}" ColorIndex="{Binding Room.ActiveRoomColorIndex}"
                                                          ImageBytes="{Binding Room.ActiveRoomAvatarBytes}" ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
                                                          AvatarSize="56" InitialsFontSize="18" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="CustomerRecordFullName" Text="{Binding Customers.Record.Name}" TextWrapping="Wrap"
+                                       TextAlignment="Center" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <details:CustomerEditorView IsVisible="{Binding CustomerInfo.IsEditingCustomerInfo}" />
                             <details:CustomerMergeView />
                             <ItemsControl x:Name="CustomerRecordTags" ItemsSource="{Binding Room.QuickLabels.Items}">

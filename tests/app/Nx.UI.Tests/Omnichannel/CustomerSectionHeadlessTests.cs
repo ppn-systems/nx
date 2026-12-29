@@ -500,6 +500,23 @@ public sealed class CustomerSectionHeadlessTests
     });
 
     [Theory]
+    [InlineData(1440)]
+    [InlineData(700)]
+    public Task TheColumnsOfTheBoard_ShareItsWidth_AndNoneIsTooNarrowOrTooWide(int width)
+        => this.RunAsync(width, async (vm, _, view) =>
+        {
+            this.WithDeals();
+            Open(vm, list: false);
+
+            ScrollViewer board = Find<ScrollViewer>(view, "CustomerBoard");
+            double[] widths = [.. Columns(view).Select(static c => c.Bounds.Width)];
+            double shared = (board.Viewport.Width - 12 - ((widths.Length - 1) * 6)) / widths.Length;
+            Assert.All(widths, w => Assert.InRange(w, Math.Clamp(shared, 264, 440) - 1, Math.Clamp(shared, 264, 440)));
+            Assert.Equal(shared < 264, board.Extent.Width > board.Viewport.Width);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public Task TheTab_IsThereOnlyWithTheRightToRead_AndTheOthersShareTheBar(bool mayRead)

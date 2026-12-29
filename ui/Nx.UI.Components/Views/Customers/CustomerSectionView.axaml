@@ -229,15 +229,15 @@
 
                 <ScrollViewer x:Name="CustomerBoard" IsVisible="{Binding Customers.ShowsColumns}"
                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding Customers.Columns}" Margin="6,4">
+                    <ItemsControl ItemsSource="{Binding Customers.Columns}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                                <controls:SharedColumnsPanel Margin="6,4" SharedWidth="{Binding $parent[ScrollViewer].Viewport.Width}" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="customers:CustomerColumnViewModel">
-                                <Border Width="264" Background="{DynamicResource Nx.Surface}" CornerRadius="{DynamicResource Nx.Radius}">
+                                <Border Background="{DynamicResource Nx.Surface}" CornerRadius="{DynamicResource Nx.Radius}">
                                     <customerViews:CustomerColumnView Classes="board" ShowsStep="True" />
                                 </Border>
                             </DataTemplate>

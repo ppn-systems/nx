@@ -43,8 +43,10 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Text="{Binding Room.QuickLabels.Notice.Text}" IsVisible="{Binding Room.QuickLabels.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="8,0" />
-            <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
+            <Border x:Name="ManageRoomLabelsLine" Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2"
+                    IsVisible="{Binding Room.QuickLabels.Manager.CanManage}" />
             <Button x:Name="ManageRoomLabelsButton" Command="{Binding Room.QuickLabels.Manager.OpenManageModalCommand}"
+                    IsVisible="{Binding Room.QuickLabels.Manager.CanManage}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
                     Padding="8,6"

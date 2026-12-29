@@ -8,8 +8,11 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
@@ -165,6 +168,63 @@ public sealed class CustomerSectionShellTests
                 .Single(static m => m.IsEffectivelyVisible).DataContext == opened);
             host.Close();
         });
+
+    [Fact]
+    public Task ManageLabels_IsOfferedOnlyToWhoMayManageTheTags()
+        => RunAsync(1320, (window, _, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            vm.SwitchSectionCommand.Execute(WorkspaceSection.Omnichannel);
+            Pump();
+            QuickLabelsPanelView panel = new() { DataContext = vm };
+            Window host = HeadlessWindows.Track(new Window { Width = 300, Height = 500, Content = panel });
+            host.Show();
+            Pump();
+            Assert.True(Named<Button>(panel, "ManageRoomLabelsButton").IsVisible);
+
+            vm.ConversationList.OmnichannelLabels.CanManage = false;
+            Pump();
+
+            Assert.False(Named<Button>(panel, "ManageRoomLabelsButton").IsVisible);
+            Assert.False(Named<Border>(panel, "ManageRoomLabelsLine").IsVisible);
+            host.Close();
+        });
+
+    [Theory]
+    [InlineData(390)]
+    [InlineData(1320)]
+    public Task TheRecord_NamesTheCustomerInFull(int width)
+        => RunAsync(width, (_, view, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            OpenRecordOfLan(vm);
+
+            TextBlock name = Named<TextBlock>(view, "CustomerRecordFullName");
+            Assert.True(name.IsEffectivelyVisible);
+            Assert.Equal("Chị Lan Anh (Công ty Minh Tâm)", name.Text);
+            Assert.Equal(TextWrapping.Wrap, name.TextWrapping);
+        });
+
+    [Fact]
+    public Task OnAPhone_TheScrollBarOfTheRecord_StaysAtTheEdge()
+        => RunAsync(390, (_, view, shell) =>
+        {
+            OpenRecordOfLan(shell.ActiveWorkspace!);
+
+            ScrollViewer scroll = Named<ScrollViewer>(view, "CustomerRecordScroll");
+            ScrollBar bar = scroll.GetVisualDescendants().OfType<ScrollBar>()
+                .First(b => b.Orientation == Orientation.Vertical && ReferenceEquals(b.TemplatedParent, scroll));
+            Assert.All(bar.GetVisualDescendants().OfType<RepeatButton>(), static b => Assert.True(b.MinWidth < 44, $"{b.Name}: {b.MinWidth}"));
+        });
+
+    private static void OpenRecordOfLan(WorkspaceViewModel vm)
+    {
+        vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+        Pump();
+        vm.Customers.ShowListCommand.Execute(null);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows.First(static r => r.Name.StartsWith("Chị Lan", StringComparison.Ordinal)));
+        Pump();
+    }
 
     [Fact]
     public Task CtrlV_AttachesNothingInTheSection()
