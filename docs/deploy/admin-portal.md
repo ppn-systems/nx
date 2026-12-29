@@ -37,6 +37,10 @@ Trình duyệt gửi header `Origin` (ví dụ `https://admin-staging.example.co
 
 Cổng quản trị cho phép người dùng nhập máy chủ khác ngay trên màn hình đăng nhập. Mọi `Nx.Host` mà cổng có thể kết nối tới đều phải liệt kê origin của cổng trong `NX_WS_ALLOWED_ORIGINS`. `ADMIN_WEBSOCKET_URL` giờ chỉ là máy chủ mặc định; CSP production là `connect-src 'self' wss:`, và khóa máy chủ cũng như phiên đăng nhập được lưu riêng cho từng máy chủ.
 
+## CRM trên cổng
+
+Mục `CRM` gồm `Khách hàng` (bảng theo bước và danh sách, mỗi khách có một hồ sơ), `Việc cần làm`, `Số liệu` và `Các bước`. Ai có quyền `omnichannel.conversation.read` đều vào được cổng và thấy CRM; không có `omnichannel.conversation.handle` thì chỉ xem. Máy chủ kiểm tra mọi quyền và quyết định ai thấy khách nào. Cổng không hiện tin nhắn hay nội dung trò chuyện, không lưu gì về khách trong trình duyệt, và chỉ hiện số điện thoại trên hồ sơ, sau khi bấm "Hiện số". Máy chủ và giao thức không đổi, nên chỉ cần deploy lại cổng.
+
 ## Trang pháp lý (Privacy Policy và Data Deletion Instructions)
 
 > **Bắt buộc: luật sư phải rà soát `/privacy/` và `/data-deletion/` trước khi gửi hai URL cho Meta.** Cảnh báo này chỉ nằm ở tài liệu này và mô tả PR, không nằm trên trang công khai.

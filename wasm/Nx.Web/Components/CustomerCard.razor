@@ -1,0 +1,56 @@
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Socket.Omnichannel
+
+<li class="crm-card" draggable="@(CanMove ? "true" : "false")" data-contact="@Row.ContactId" @ondragstart="() => OnDrag.InvokeAsync(Row.ContactId)" @ondragend="() => OnDrag.InvokeAsync(Guid.Empty)">
+    <div class="crm-card__head">
+        @* A link is draggable on its own and would be dragged in place of the card. *@
+        <a @ref="Link" class="crm-card__name" href="@($"customers/{Row.ContactId}")" draggable="false">@Row.DisplayName</a>
+        @if (CanMove)
+        {
+            <ActionMenu Id="@($"move-{Row.ContactId}")" Label="@string.Format(CultureInfo.CurrentCulture, L["Crm_MoveName"].Value, Row.DisplayName)">
+                @foreach (DealStageSnapshot stage in Stages)
+                {
+                    if (stage.StageId != Row.Deal?.StageId)
+                    {
+                        <button @key="stage.StageId" type="button" class="menu__item act-move" data-stage="@stage.StageId" @onclick="() => OnMove.InvokeAsync(stage.StageId)">@string.Format(CultureInfo.CurrentCulture, L["Crm_MoveTo"].Value, stage.Name)</button>
+                    }
+                }
+            </ActionMenu>
+        }
+    </div>
+    <p class="crm-card__line muted">@L[ChannelPresentationTable.For(Row.ChannelKind).KindLabelKey]</p>
+    @if (Row.FollowUp is { } task)
+    {
+        CrmDay day = CrmText.DayOf(task.DueAtUnixMs, Time);
+        <p class="crm-card__line">
+            @if (day == CrmDay.Overdue)
+            {
+                <span class="badge badge--danger">@L["Crm_Overdue"]</span>
+            }
+            @L[CrmText.KindKey(task.Kind)] · @CrmText.Due(task.DueAtUnixMs, Time)
+        </p>
+    }
+    @if (Row.AssigneeMemberIds.Count > 0)
+    {
+        <p class="crm-card__line muted">@Names.Of(Row.AssigneeMemberIds)</p>
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public CustomerSnapshot Row { get; set; } = default!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<DealStageSnapshot> Stages { get; set; } = [];
+
+    [Parameter, EditorRequired] public CrmNames Names { get; set; } = default!;
+
+    [Parameter] public bool CanMove { get; set; }
+
+    [Parameter] public EventCallback<Guid> OnMove { get; set; }
+
+    [Parameter] public EventCallback<Guid> OnDrag { get; set; }
+
+    /// <summary>The link to the record, which takes the focus back after a move.</summary>
+    public ElementReference Link { get; private set; }
+}

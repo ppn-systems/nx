@@ -40,8 +40,14 @@ public static class AdminPermissions
     /// <summary>Connect, disconnect and configure omnichannel channel accounts.</summary>
     public const string ChannelAccountManage = "omnichannel.channel_account.manage";
 
-    /// <summary>Read conversations: see and set availability, and read the tag catalog and the quick replies.</summary>
+    /// <summary>
+    /// Read conversations: see the customers in care, see and set availability, and read the tag catalog and the quick
+    /// replies.
+    /// </summary>
     public const string ConversationRead = "omnichannel.conversation.read";
+
+    /// <summary>Change the deals and tasks of customers.</summary>
+    public const string ConversationHandle = "omnichannel.conversation.handle";
 
     /// <summary>Create, rename and delete organization units and assign their members.</summary>
     public const string UnitManage = "organization.unit.manage";
@@ -71,5 +77,5 @@ public static class AdminPermissions
     public const string ChatRoomAdminister = "chat.room.administer";
 
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
-    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead, AnnouncementManage, UnitManage];
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember, ConversationAssign, QuickReplyManage, ChatRoomAdminister, ReportRead, AnnouncementManage, UnitManage, ConversationRead];
 }

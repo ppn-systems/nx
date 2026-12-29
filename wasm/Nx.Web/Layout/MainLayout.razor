@@ -193,7 +193,7 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
-        else if (Session.State == AdminState.SignedIn && relative == "availability" && !Session.Can(AdminPermissions.ConversationRead))
+        else if (Session.State == AdminState.SignedIn && relative == "availability" && !NavItem.SeesInboxSettings(Session.Can))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
@@ -207,7 +207,13 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
-        else if (Session.State == AdminState.SignedIn && relative is "tags" or "quick-replies" && !Session.Can(AdminPermissions.ConversationRead))
+        else if (Session.State == AdminState.SignedIn
+            && (relative is "customers" or "tasks" || relative.StartsWith("customers/", StringComparison.Ordinal))
+            && !Session.Can(AdminPermissions.ConversationRead))
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+        }
+        else if (Session.State == AdminState.SignedIn && relative is "tags" or "quick-replies" && !NavItem.SeesInboxSettings(Session.Can))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }

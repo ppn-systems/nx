@@ -12,6 +12,7 @@ using Nx.Socket.Connection;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Screens;
 
 namespace Nx.Web.ViewModels.Session;
 
@@ -206,6 +207,18 @@ public sealed class AdminSession : IAsyncDisposable
 
     /// <summary>Gets the deal client of the live connection, or null.</summary>
     public IDealSocketClient? Deals => _session?.Deals;
+
+    /// <summary>Gets the clients of the customer records, or null while not connected.</summary>
+    public CrmClients? Crm
+        => _session is { } live
+            ? new CrmClients(live.ChannelContacts, live.Customers, live.Deals, live.FollowUps, live.Conversations, live.Tags)
+            : null;
+
+    /// <summary>Gets the customer-list client of the live connection, or null.</summary>
+    public ICustomerSocketClient? Customers => _session?.Customers;
+
+    /// <summary>Gets the task client of the live connection, or null.</summary>
+    public IFollowUpSocketClient? FollowUps => _session?.FollowUps;
 
     /// <summary>Gets the announcement client of the live session, or null.</summary>
     public IAnnouncementSocketClient? Announcements => _session?.Announcements;
