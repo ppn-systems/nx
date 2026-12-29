@@ -90,7 +90,19 @@
                                                 FontSize="20"
                                                 HorizontalContentAlignment="Center"
                                                 VerticalContentAlignment="Center"
-                                                Background="Transparent" />
+                                                Classes.mine="{Binding IsSelected}">
+                                            <Button.Styles>
+                                                <Style Selector="Button">
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                </Style>
+                                                <!-- The member's own reaction: a ring, so that colour is not the only mark. -->
+                                                <Style Selector="Button.mine">
+                                                    <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
+                                                    <Setter Property="BorderThickness" Value="2" />
+                                                </Style>
+                                            </Button.Styles>
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

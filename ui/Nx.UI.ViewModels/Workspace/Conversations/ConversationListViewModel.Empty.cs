@@ -12,6 +12,10 @@ namespace Nx.UI.ViewModels.Workspace.Conversations;
 
 public sealed partial class ConversationListViewModel
 {
+    /// <summary>True when the list shows a room that is only overseen.</summary>
+    [ObservableProperty]
+    public partial bool HasOverseeRows { get; private set; }
+
     /// <summary>What the list says instead of conversations.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasEmptyState))]

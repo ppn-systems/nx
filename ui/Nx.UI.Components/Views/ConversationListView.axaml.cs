@@ -3,6 +3,7 @@
 
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -25,6 +26,7 @@ public sealed partial class ConversationListView : UserControl
     private WorkspaceViewModel? _workspace;
     private ConversationLabelManagerViewModel? _labels;
     private BrowseGroupsModalViewModel? _browse;
+    private OverseeViewModel? _oversee;
     private SmoothWheelScrollBehavior? _smoothScroll;
     private ScrollViewer? _scrollViewer;
     private readonly SectionEntrance _entrance;
@@ -84,6 +86,27 @@ public sealed partial class ConversationListView : UserControl
         _browse?.PropertyChanged -= this.OnBrowsePropertyChanged;
         _browse = _workspace?.BrowseGroupsModal;
         _browse?.PropertyChanged += this.OnBrowsePropertyChanged;
+
+        _oversee?.Listed -= this.OnOverseeListed;
+        _oversee = _workspace?.Oversee;
+        _oversee?.Listed += this.OnOverseeListed;
+    }
+
+    // The overseen rooms stand after the member's own: opening them goes to the end of the list, then back up to the
+    // first of them where they do not all fit. Once layout has run: a row added just now has no place to scroll to yet.
+    private void OnOverseeListed()
+    {
+        if (_workspace!.ConversationList.Conversations.FirstOrDefault(static c => c.IsOverseeReadOnly) is { } first)
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    _scrollViewer?.ScrollToEnd();
+                    ConversationsListBox.UpdateLayout();
+                    ConversationsListBox.ScrollIntoView(first);
+                },
+                DispatcherPriority.Background);
+        }
     }
 
     // Below layout and render: what waits for this runs when they are done.

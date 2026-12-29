@@ -50,6 +50,7 @@ public sealed partial class WorkspaceViewModel
 
         // The permissions arrive with the sign-in, which raises the same event.
         this.CanBrowseGroups = this.Account.EffectivePermissions.Contains(BrowseGroupsModalViewModel.Permission);
+        this.Oversee.RightsChanged();
         Guid logo = this.Account.OrganizationLogoObjectId;
         this.HasOrganizationLogo = logo != Guid.Empty;
         if (logo != _organizationLogoId)

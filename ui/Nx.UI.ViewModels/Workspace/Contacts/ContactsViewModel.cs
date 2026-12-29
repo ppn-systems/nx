@@ -83,6 +83,7 @@ public sealed partial class ContactsViewModel : ObservableObject
         this.Requests = new ContactRequestsViewModel(
             localization,
             time,
+            avatars,
             onOpenDirectChat,
             this.RespondFriendRequestCoreAsync,
             this.CancelFriendRequestCoreAsync,

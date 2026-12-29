@@ -100,7 +100,7 @@ public sealed class WorkspaceCrossAreaNotificationTests
             List<string?> room = Listen(vm.Room);
 
             session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(
-                (IReadOnlyList<ChannelAccountNoticeItem>)[new(Guid.NewGuid(), "Shop A")]);
+                (IReadOnlyList<ChannelAccountNoticeItem>)[new("Shop A")]);
 
             AssertRaised(room, ["CanSetActiveRoomMarkers"]);
         });

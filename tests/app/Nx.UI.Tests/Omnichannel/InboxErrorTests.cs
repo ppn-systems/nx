@@ -44,7 +44,7 @@ public sealed class InboxErrorTests
     private static readonly Guid s_other = Guid.Parse("01930000-0000-7000-8000-00000000e2ff");
     private static readonly Guid s_tag = Guid.Parse("01930000-0000-7000-8000-00000000f4ff");
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 13, 15, 0, TimeSpan.Zero);
-    private static readonly QuickReplyTemplate s_reply = new(Guid.Parse("01930000-0000-7000-8000-00000000a0ff"), QuickReplyScope.Personal, "/chao", "Chào", "Xin chào", true);
+    private static readonly QuickReplyTemplate s_reply = new(Guid.Parse("01930000-0000-7000-8000-00000000a0ff"), QuickReplyScope.Personal, "/chao", "Chào", "Xin chào");
 
     /// <summary>Every place that writes the inbox error.</summary>
     public enum Writer
