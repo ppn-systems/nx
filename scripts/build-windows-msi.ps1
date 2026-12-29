@@ -30,7 +30,7 @@ function ConvertTo-RtfText {
                 $null = $escaped.Append('\').Append($ch)
             } elseif ($code -gt 127) {
                 if ($code -gt 32767) { $code -= 65536 }
-                $null = $escaped.Append("\u$code?")
+                $null = $escaped.Append("\u$($code)?")
             } else {
                 $null = $escaped.Append($ch)
             }

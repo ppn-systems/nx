@@ -69,9 +69,17 @@ function Invoke-Msi {
     Assert-That ($process.ExitCode -eq 0) "msiexec $Name ended with 0, not $($process.ExitCode)"
 }
 
+Add-Type -Namespace Setup -Name Msi -MemberDefinition @'
+[DllImport("msi.dll", CharSet = CharSet.Unicode)]
+public static extern uint MsiEnumRelatedProductsW(string upgradeCode, uint reserved, uint index, System.Text.StringBuilder product);
+'@
+
+# The installed products of the brand. Callers wrap it in @(), so that none and one stay a list.
 function Get-MsiProducts {
-    $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
-    return @($windowsInstaller.RelatedProducts($upgradeCode))
+    $product = [System.Text.StringBuilder]::new(39)
+    for ($index = 0; [Setup.Msi]::MsiEnumRelatedProductsW($upgradeCode, 0, $index, $product) -eq 0; $index++) {
+        $product.ToString()
+    }
 }
 
 # ---- Build ------------------------------------------------------------------------------------------------------------
@@ -216,7 +224,7 @@ function Wait-SetupClosed {
 try {
     $null = Publish-Release '1.0.0'
     Wait-Until { (Test-NetConnection localhost -Port 8443 -InformationLevel Quiet -WarningAction SilentlyContinue) } 'the release channel' 30
-    Assert-That ((Get-MsiProducts).Count -eq 0) 'no MSI of the brand is installed to begin with'
+    Assert-That (@(Get-MsiProducts).Count -eq 0) 'no MSI of the brand is installed to begin with'
 
     # ---- The MSI places the installer and keeps it through every upgrade ------------------------------------------------
 
@@ -238,7 +246,7 @@ try {
     foreach ($upgrade in 'first', 'again', 'higher') {
         Invoke-Msi '/i' $msi[$upgrade] "$upgrade-over"
         Assert-That (Test-Path $setupInstaller) "the installer is there after installing the $upgrade MSI"
-        Assert-That ((Get-MsiProducts).Count -eq 1) "one product after installing the $upgrade MSI"
+        Assert-That (@(Get-MsiProducts).Count -eq 1) "one product after installing the $upgrade MSI"
     }
 
     # ---- A silent install over an earlier per-user installation --------------------------------------------------------
@@ -267,7 +275,7 @@ try {
     Assert-That (-not (Test-Path "HKCU:\$entry")) 'the per-user entry is gone'
     Assert-That (-not (Test-Path $userLink)) 'the per-user shortcut is gone'
     Assert-That ((Get-ItemPropertyValue $runKey 'PPNSystems.Nx') -eq "`"$app`" --tray") 'start with Windows points to the new place'
-    Assert-That ((Get-MsiProducts).Count -eq 1) 'the MSI that placed the installer stays'
+    Assert-That (@(Get-MsiProducts).Count -eq 1) 'the MSI that placed the installer stays'
     Assert-That (-not (Test-Path (Join-Path $env:ProgramFiles 'Nx.work'))) 'no work folder is left'
 
     # ---- The update the app downloaded ----------------------------------------------------------------------------------
@@ -295,7 +303,7 @@ try {
     Assert-That (-not (Test-Path $setupDir)) 'the folder of the MSI installer is gone'
     Assert-That (-not (Test-Path "HKLM:\$entry")) 'the entry of Installed apps is gone'
     Assert-That (-not (Test-Path $startMenuLink) -and -not (Test-Path $desktopLink)) 'the shortcuts are gone'
-    Assert-That ((Get-MsiProducts).Count -eq 0) 'the MSI product is gone'
+    Assert-That (@(Get-MsiProducts).Count -eq 0) 'the MSI product is gone'
     Assert-That (Test-Path (Join-Path $dataDir 'keep.txt')) 'the data stays'
     Assert-That ($null -eq (Get-ItemProperty $runKey).PSObject.Properties['PPNSystems.Nx']) 'start with Windows is removed'
 
