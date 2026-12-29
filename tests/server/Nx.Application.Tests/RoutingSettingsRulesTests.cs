@@ -23,7 +23,7 @@ public sealed class RoutingSettingsRulesTests
     public void IsValid_BaselineSettings_ReturnsTrue() => Assert.True(Valid(Baseline()));
 
     [Fact]
-    public void IsValid_NoAgentsAndNoWorkingDays_ReturnsTrue() => Assert.True(Valid(Baseline(), []));
+    public void IsValid_NoAgents_ReturnsTrue() => Assert.True(Valid(Baseline(), []));
 
     [Fact]
     public void IsValid_EmptyChannelAccountId_ReturnsFalse()
@@ -35,7 +35,6 @@ public sealed class RoutingSettingsRulesTests
         Assert.False(Valid(Baseline() with { Mode = (RoutingMode)42 }));
         Assert.False(Valid(Baseline() with { OnlinePolicy = (OnlinePolicy)42 }));
         Assert.False(Valid(Baseline() with { Visibility = (VisibilityMode)42 }));
-        Assert.False(Valid(Baseline() with { OffHoursPolicy = (OffHoursPolicy)42 }));
     }
 
     [Theory]
@@ -45,61 +44,6 @@ public sealed class RoutingSettingsRulesTests
     [InlineData(10_001, false)]
     public void IsValid_MaxUnrepliedPerAgent_Boundaries(int value, bool expected)
         => Assert.Equal(expected, Valid(Baseline() with { MaxUnrepliedPerAgent = value }));
-
-    [Theory]
-    [InlineData(-1, false)]
-    [InlineData(0, true)]
-    [InlineData(RoutingSettingsRules.MaxEscalationMinutes, true)]
-    [InlineData(RoutingSettingsRules.MaxEscalationMinutes + 1, false)]
-    public void IsValid_EscalateUnreadAfterMinutes_Boundaries(int value, bool expected)
-        => Assert.Equal(expected, Valid(Baseline() with { EscalateUnreadAfterMinutes = value }));
-
-    [Theory]
-    [InlineData(-1, false)]
-    [InlineData(0, true)]
-    [InlineData(10, true)]
-    [InlineData(11, false)]
-    public void IsValid_EscalationMaxExtraAgents_Boundaries(int value, bool expected)
-        => Assert.Equal(expected, Valid(Baseline() with { EscalationMaxExtraAgents = value }));
-
-    [Theory]
-    [InlineData(-721, false)]
-    [InlineData(-720, true)]
-    [InlineData(840, true)]
-    [InlineData(841, false)]
-    public void IsValid_UtcOffsetMinutes_Boundaries(int value, bool expected)
-        => Assert.Equal(expected, Valid(Baseline() with { UtcOffsetMinutes = (short)value }));
-
-    [Theory]
-    [InlineData(7, 0, 60, false)]
-    [InlineData(6, 0, 60, true)]
-    [InlineData(1, -1, 60, false)]
-    [InlineData(1, 0, 60, true)]
-    [InlineData(1, 1440, 60, true)]
-    [InlineData(1, 1441, 60, false)]
-    [InlineData(1, 0, -1, false)]
-    [InlineData(1, 0, 0, true)]
-    [InlineData(1, 0, 1440, true)]
-    [InlineData(1, 0, 1441, false)]
-    public void IsValid_WorkingDayWindow_Boundaries(int day, int start, int end, bool expected)
-    {
-        RoutingSettings settings = Baseline() with { WorkingDays = [new WorkingDay((byte)day, (short)start, (short)end)] };
-        Assert.Equal(expected, Valid(settings));
-    }
-
-    [Theory]
-    [InlineData(28, true)]
-    [InlineData(29, false)]
-    public void IsValid_WorkingDayCount_Boundaries(int count, bool expected)
-    {
-        WorkingDay[] days = new WorkingDay[count];
-        for (int i = 0; i < count; i++)
-        {
-            days[i] = new WorkingDay((byte)(i % 7), 0, 60);
-        }
-
-        Assert.Equal(expected, Valid(Baseline() with { WorkingDays = days }));
-    }
 
     [Theory]
     [InlineData(0, false)]

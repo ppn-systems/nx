@@ -161,7 +161,7 @@ public sealed class OmnichannelGroupInboundWorkerTests
             _store,
             new IdleListener(),
             _realtime,
-            _realtime,
+            _realtime, Substitute.For<IDealRealtimeNotifier>(),
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,

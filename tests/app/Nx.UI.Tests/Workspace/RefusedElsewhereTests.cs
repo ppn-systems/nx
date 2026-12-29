@@ -102,7 +102,7 @@ public sealed class RefusedElsewhereTests
         await vm.Contacts.RefreshAsync().ConfigureAwait(true);
         if (act == Act.OverseeLoadMore)
         {
-            await vm.Oversee.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
         }
 
         int overseen = vm.Oversee.Rooms.Count;
@@ -117,7 +117,7 @@ public sealed class RefusedElsewhereTests
             Act.RejectInvitation => vm.Contacts.Requests.GroupInvitations.Single().RejectCommand.ExecuteAsync(null),
             Act.Pin => PinAsync(vm),
             Act.DeleteForMe => Run(Row(vm).DeleteForMeCommand),
-            Act.OverseeOpen => vm.Oversee.OpenCommand.ExecuteAsync(null),
+            Act.OverseeOpen => vm.Oversee.ToggleCommand.ExecuteAsync(null),
             _ => vm.Oversee.LoadMoreCommand.ExecuteAsync(null),
         }).ConfigureAwait(true);
 

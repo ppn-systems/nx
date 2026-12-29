@@ -223,4 +223,7 @@ public enum AuditAction : byte
 
     /// <summary>A room owner or an organization administrator dissolved a room.</summary>
     RoomDeleted = 76,
+
+    /// <summary>A step of the sales plan was created, changed, archived, restored or moved in the order.</summary>
+    DealStagesChanged = 77,
 }

@@ -35,6 +35,9 @@ internal sealed record HostServices
     /// <summary>Gets the omnichannel tag service.</summary>
     public ITagService? OmnichannelTags { get; init; }
 
+    /// <summary>Gets the omnichannel deal service.</summary>
+    public IDealService? OmnichannelDeals { get; init; }
+
     /// <summary>Gets the omnichannel quick-reply service.</summary>
     public IQuickReplyService? OmnichannelQuickReplies { get; init; }
 

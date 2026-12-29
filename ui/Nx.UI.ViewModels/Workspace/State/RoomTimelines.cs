@@ -607,6 +607,14 @@ internal sealed class RoomTimelines(KeptMessages kept)
         _ = _coverage.Remove(roomId);
         _kept.DropRoom(roomId);
         _ = _ended.Remove(roomId);
+        foreach (RoomLoad load in _loads)
+        {
+            if (load.RoomId == roomId)
+            {
+                load.IsVoid = true;
+            }
+        }
+
         this.Retrack(roomId);
     }
 

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -19,10 +20,16 @@ namespace Nx.Application.Omnichannel.Inbound;
 /// <summary>Auto-assign trigger plus realtime publish of one committed inbound message (see <see cref="IInboundMessageFanOut"/>).</summary>
 public sealed class InboundMessageFanOut : IInboundMessageFanOut
 {
+    private static readonly Action<ILogger, Guid, Guid, string, Exception?> s_dealNotOpened = LoggerMessage.Define<Guid, Guid, string>(
+        LogLevel.Warning,
+        new EventId(2272, "DealNotOpened"),
+        "A deal could not be opened OrganizationId={OrganizationId}, ConversationId={ConversationId}, SqlState={SqlState}.");
+
     private readonly IConversationStore _conversations;
     private readonly IMessageStore _messages;
     private readonly IConversationRealtimeNotifier _realtime;
     private readonly IContactRealtimeNotifier _contacts;
+    private readonly IDealRealtimeNotifier _deals;
     private readonly ILogger _logger;
     private readonly IRoutingService _routing;
     private readonly IInboxQueryStore _inbox;
@@ -33,6 +40,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         IMessageStore messages,
         IConversationRealtimeNotifier realtime,
         IContactRealtimeNotifier contacts,
+        IDealRealtimeNotifier deals,
         ILogger logger,
         IRoutingService routing,
         IInboxQueryStore inbox)
@@ -41,6 +49,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(contacts);
+        ArgumentNullException.ThrowIfNull(deals);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(inbox);
@@ -49,6 +58,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         _messages = messages;
         _realtime = realtime;
         _contacts = contacts;
+        _deals = deals;
         _logger = logger;
         _routing = routing;
         _inbox = inbox;
@@ -68,7 +78,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         bool taken = false;
         if (result.Kind == ChannelConversationKind.Direct && !result.FromAccount)
         {
-            // Groups are receive-only: never auto-distributed or escalated. Nobody waits after the account's own message.
+            // Groups are receive-only: never auto-distributed. Nobody waits after the account's own message.
             taken = await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);
         }
 
@@ -88,6 +98,19 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         if (result.ContactChanged)
         {
             await this.PublishContactAsync(organizationId, result, ct).ConfigureAwait(false);
+        }
+
+        if (result.DealFailure is { } failure)
+        {
+            s_dealNotOpened(_logger, organizationId.Value, result.ConversationId, failure, null);
+        }
+
+        // After the message, which nothing may hold up. The contact's other rows show the step of the new deal too.
+        if (result.OpenedDeal is { } deal)
+        {
+            await DealPublishing
+                .PublishAsync(_inbox, _deals, _logger, organizationId, deal.ContactId, [deal], conversationsChanged: true, ct)
+                .ConfigureAwait(false);
         }
     }
 

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
+using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel.Inbox;
@@ -42,6 +43,7 @@ public sealed class InboxServiceVisibilityBatchTests
     private readonly InMemoryRoutingStore _routing;
     private readonly InMemoryInboxQueryStore _inbox;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
+    private readonly IDealRealtimeNotifier _deals = Substitute.For<IDealRealtimeNotifier>();
 
     private InboxService? _service;
 
@@ -195,7 +197,7 @@ public sealed class InboxServiceVisibilityBatchTests
             CreatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _identity, _realtime, _time, NullLogger<InboxService>.Instance);
+        _service = new InboxService(_inbox, _identity, _realtime, _deals, _time, NullLogger<InboxService>.Instance);
         return _service;
     }
 

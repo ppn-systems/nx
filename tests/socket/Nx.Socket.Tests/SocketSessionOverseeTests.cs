@@ -73,12 +73,12 @@ public sealed class SocketSessionOverseeTests
         using ListOverseeRoomsReply rooms = new()
         {
             Status = OpStatus.Ok,
-            Rooms = [new OverseeRoomWire { RoomId = roomId, Kind = RoomKind.PrivateChannel, Name = "ops", MemberCount = 3 }],
+            Rooms = [new OverseeRoomWire { RoomId = roomId, Kind = RoomKind.PrivateChannel, Name = "ops", MemberCount = 3, IsDeleted = true }],
         };
         OverseeRoomSnapshot room = Assert.Single(OverseeSocketClient.ToOverseeRoomsOutcome(rooms).Rooms);
         Assert.Equal(roomId, room.RoomId);
         Assert.Equal("ops", room.Name);
-        Assert.Equal((RoomKind.PrivateChannel, 3), (room.Kind, room.MemberCount));
+        Assert.Equal((RoomKind.PrivateChannel, 3, true), (room.Kind, room.MemberCount, room.IsDeleted));
     }
 
     [Fact]

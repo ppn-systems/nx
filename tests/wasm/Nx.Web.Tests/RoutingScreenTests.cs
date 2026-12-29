@@ -36,12 +36,6 @@ public sealed class RoutingScreenTests
         AutoAssignFirstReplier = true,
         MaxUnrepliedPerAgent = 5,
         KeepReturningCustomerAgent = false,
-        EscalateUnreadAfterMinutes = 17,
-        EscalationMaxExtraAgents = 3,
-        UseWorkingHours = true,
-        UtcOffsetMinutes = 420,
-        WorkingDays = [new WorkingDaySnapshot(2, 480, 1020)],
-        OffHoursPolicy = OffHoursPolicy.Queue,
         Agents = [new RoutingAgentSnapshot(s_m1, 2, 0), new RoutingAgentSnapshot(s_gone, 4, 1)],
     };
 
@@ -81,12 +75,6 @@ public sealed class RoutingScreenTests
         Assert.True(ok);
         RoutingSettingsSnapshot sent = LastSaved(omni);
         Assert.Equal(s_loaded.Visibility, sent.Visibility);
-        Assert.Equal(s_loaded.WorkingDays, sent.WorkingDays);
-        Assert.Equal(s_loaded.UseWorkingHours, sent.UseWorkingHours);
-        Assert.Equal(s_loaded.UtcOffsetMinutes, sent.UtcOffsetMinutes);
-        Assert.Equal(s_loaded.OffHoursPolicy, sent.OffHoursPolicy);
-        Assert.Equal(s_loaded.EscalateUnreadAfterMinutes, sent.EscalateUnreadAfterMinutes);
-        Assert.Equal(s_loaded.EscalationMaxExtraAgents, sent.EscalationMaxExtraAgents);
         Assert.Equal(s_loaded.OnlinePolicy, sent.OnlinePolicy);
         Assert.Equal(s_loaded.AutoAssignFirstReplier, sent.AutoAssignFirstReplier);
         Assert.Equal(RoutingMode.LoadBalanced, sent.Mode);

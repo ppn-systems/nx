@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Abstractions.Persistence.Omnichannel;
@@ -17,11 +18,13 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// <param name="Survivor">The surviving profile after the merge; <see langword="null"/> unless <paramref name="Status"/> is <see cref="OpStatus.Ok"/>.</param>
 /// <param name="MovedConversationIds">Conversations whose <c>contact_id</c> moved to the survivor.</param>
 /// <param name="MergedContactIds">Roots that were folded into the survivor.</param>
+/// <param name="ChangedDeals">The deals the merge moved or closed, as they stand; publish them after commit.</param>
 public sealed record MergeContactsOutcome(
     OpStatus Status,
     ContactProfile? Survivor,
     IReadOnlyList<Guid> MovedConversationIds,
-    IReadOnlyList<Guid> MergedContactIds);
+    IReadOnlyList<Guid> MergedContactIds,
+    IReadOnlyList<DealRecord>? ChangedDeals = null);
 
 /// <summary>Result of writing the agent-edited name and phone of a contact.</summary>
 /// <param name="Status"><see cref="OpStatus.Ok"/>, <see cref="OpStatus.NotFound"/> (unknown or other-organization id) or <see cref="OpStatus.Conflict"/> (the named contact was merged into another one).</param>

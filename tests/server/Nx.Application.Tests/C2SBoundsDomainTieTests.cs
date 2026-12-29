@@ -90,7 +90,6 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("SetConversationAssignees.AssigneeMemberIds", SetConversationAssignees.MaxAssigneeMemberIds, Private(typeof(ConversationWorkflowService), "MaxAssignees"), false);
         rows.Add("SetConversationTags.TagIds", SetConversationTags.MaxTagIds, TagService.MaxTagsPerConversation, false);
         rows.Add("RoutingSettingsWire.Agents", RoutingSettingsWire.MaxAgents, RoutingSettingsRules.MaxAgents, false);
-        rows.Add("RoutingSettingsWire.WorkingDays", RoutingSettingsWire.MaxWorkingDays, RoutingSettingsRules.MaxWorkingDays, false);
         rows.Add("QuickReplyWire.Body", QuickReplyWire.MaxBody, QuickReplyRules.BodyMaxLength, false);
         rows.Add("QuickReplyWire.AttachmentObjectIds", QuickReplyWire.MaxAttachmentObjectIds, QuickReplyRules.MaxAttachments, false);
         rows.Add("RequestObjectUpload.ContentType", RequestObjectUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);

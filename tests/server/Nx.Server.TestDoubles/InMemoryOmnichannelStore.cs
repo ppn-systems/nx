@@ -1022,7 +1022,6 @@ public sealed class InMemoryOmnichannelStore :
                 State = input.IsSelf ? conversation.State : ConversationState.Open,
                 AssigneeMemberIds = cleared is null ? conversation.AssigneeMemberIds : [],
                 PreviousAssigneeMemberIds = resolved && conversation.AssigneeMemberIds.Count > 0 ? conversation.AssigneeMemberIds : conversation.PreviousAssigneeMemberIds,
-                EscalationCount = resolved ? 0 : conversation.EscalationCount,
                 GroupMemberCount = input.Kind == ChannelConversationKind.Group && input.GroupMemberCount > 0 ? input.GroupMemberCount : conversation.GroupMemberCount,
                 LastSeq = seq,
                 LastMessageAt = input.SentAt,
@@ -1820,14 +1819,6 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             return action(_conversations);
-        }
-    }
-
-    internal IReadOnlyDictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long> ReadsSnapshot()
-    {
-        lock (_gate)
-        {
-            return new Dictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long>(_reads);
         }
     }
 

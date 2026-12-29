@@ -71,6 +71,25 @@ public sealed class ChatOverseeServiceTests
     }
 
     [Fact]
+    public async Task ListOverseeRooms_MarksOnlyTheDeletedChannel()
+    {
+        MemberId auditor = this.SeedMember(_organization, "Auditor");
+        (RoomId live, _) = this.SeedRoom(_organization, RoomKind.PublicChannel, "live");
+        (RoomId deleted, List<MemberId> deletedMembers) = this.SeedRoom(_organization, RoomKind.PublicChannel, "deleted");
+        (RoomId closed, List<MemberId> closedMembers) = this.SeedRoom(_organization, RoomKind.PrivateChannel, "closed");
+        _ = await _chat.DeleteRoomAsync(_organization, deleted, deletedMembers[0], _time.GetUtcNow()).ConfigureAwait(true);
+        _ = await _chat.SetClosedAsync(_organization, closed, closedMembers[0], true, _time.GetUtcNow()).ConfigureAwait(true);
+
+        OverseeRoomsResult result = await _service
+            .ListOverseeRoomsAsync(this.Context(_organization, auditor, SystemRoleCatalog.AuditorSlug), RoomId.Empty, 50)
+            .ConfigureAwait(true);
+
+        Assert.Equal(
+            new Dictionary<RoomId, bool> { [live] = false, [deleted] = true, [closed] = false },
+            result.Rooms.ToDictionary(static r => r.RoomId, static r => r.IsDeleted));
+    }
+
+    [Fact]
     public async Task ListOverseeRooms_WildcardOwnerWithoutOversee_IsForbiddenAndWritesNoAudit()
     {
         MemberId owner = this.SeedMember(_organization, "Owner");

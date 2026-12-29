@@ -16,6 +16,9 @@ internal sealed class RoomLoad(Guid roomId, List<RoomLoad> open, Func<ChatMessag
 
     public Guid RoomId { get; } = roomId;
 
+    /// <summary>True when the room was dropped since the load began: its answer is not for a row listed later.</summary>
+    public bool IsVoid { get; set; }
+
     /// <summary>Messages removed on this device since the load began.</summary>
     public HashSet<Guid> Removed { get; } = [];
 

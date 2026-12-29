@@ -60,7 +60,6 @@ internal static class MessageAppendSql
                       AND rs.mode IN ({{RoutingModeRoundRobin}}, {{RoutingModeLoadBalanced}}))
                 THEN '{}'::uuid[]
                 ELSE assignee_member_ids END,
-            escalation_count = CASE WHEN $5 AND state = {{ConversationStateResolved}} THEN 0 ELSE escalation_count END,
             state = CASE WHEN $5 AND state <> {{ConversationStateOpen}} THEN {{ConversationStateOpen}} ELSE state END,
             updated_at = $6
         WHERE organization_id = $1 AND id = $2

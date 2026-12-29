@@ -12,8 +12,8 @@ using Nx.Domain.Identifiers;
 namespace Nx.Abstractions.Omnichannel;
 
 /// <summary>
-/// Omnichannel auto-distribution: routing settings, agent availability, self-claim, automatic assignment,
-/// queue draining and escalation. Request operations re-check permissions server-side.
+/// Omnichannel auto-distribution: routing settings, agent availability, self-claim, automatic assignment
+/// and queue draining. Request operations re-check permissions server-side.
 /// </summary>
 public interface IRoutingService
 {
@@ -40,7 +40,4 @@ public interface IRoutingService
 
     /// <summary>Distributes queued conversations of the organization; returns how many were assigned.</summary>
     Task<int> DrainQueueAsync(OrganizationId organizationId, CancellationToken ct = default);
-
-    /// <summary>Adds an extra agent to conversations nobody read in time; returns how many were escalated.</summary>
-    Task<int> EscalateAsync(OrganizationId organizationId, CancellationToken ct = default);
 }
