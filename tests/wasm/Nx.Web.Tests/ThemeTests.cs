@@ -162,6 +162,7 @@ public sealed partial class ThemeTests
         Assert.Equal([false, true], page.Prevented);
     }
 
+    // The tests below read files: this project has no component renderer. smoke.mjs proves the behaviour in a browser.
     [Fact]
     public void Index_LoadsTheScriptInTheHeadBeforeTheStyleSheets()
     {
@@ -188,6 +189,25 @@ public sealed partial class ThemeTests
         string component = PortalAssets.ReadSource("Components/ThemeChooser.razor");
         Assert.Equal(["system", "light", "dark"], Radio().Matches(component).Select(static m => m.Groups[1].Value));
         Assert.Contains("InvokeVoidAsync(\"nxTheme.sync\")", component, StringComparison.Ordinal);
+        Assert.Contains("catch (JSException)", component, StringComparison.Ordinal);
+    }
+
+    // What session.js, theme.js and update.js keep in the browser, as the privacy page tells it.
+    [Theory]
+    [InlineData("session token")]
+    [InlineData("trusted server key")]
+    [InlineData("server address")]
+    [InlineData("as a device")]
+    [InlineData("chosen language")]
+    [InlineData("chosen theme")]
+    [InlineData("updates itself")]
+    public void PrivacyPage_NamesWhatTheBrowserKeeps(string kept)
+    {
+        string page = PortalAssets.ReadWwwroot("privacy/index.html");
+        int start = page.IndexOf("<h2 id=\"cookies-and-storage\">", StringComparison.Ordinal);
+        int end = page.IndexOf("<h2 id=\"disclaimers\">", StringComparison.Ordinal);
+
+        Assert.Contains(kept, page[start..end], StringComparison.Ordinal);
     }
 
     // One pill group like the language's: the radio buttons stay, unseen over their segments.

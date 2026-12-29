@@ -15,7 +15,14 @@
     {
         if (firstRender)
         {
-            await Js.InvokeVoidAsync("nxTheme.sync");
+            try
+            {
+                await Js.InvokeVoidAsync("nxTheme.sync");
+            }
+            catch (JSException)
+            {
+                // theme.js did not load: the page follows the system and no button is checked.
+            }
         }
     }
 }
