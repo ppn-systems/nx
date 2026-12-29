@@ -51,7 +51,7 @@ public sealed class ProfileSessionServiceTests
         _ = socket.Storage.RequestObjectDownloadAsync(avatar, Arg.Any<CancellationToken>()).Returns(ci =>
         {
             nameWhenDownloadStarted = state.Account.DisplayName;
-            return new ObjectDownloadTicketOutcome(OpStatus.Fault, avatar, string.Empty, string.Empty, string.Empty, 0, 0);
+            return new ObjectDownloadTicketOutcome(OpStatus.Fault, string.Empty, string.Empty);
         });
 
         (OpStatus status, _) = await Update(service, "Tên mới", avatar).ConfigureAwait(true);

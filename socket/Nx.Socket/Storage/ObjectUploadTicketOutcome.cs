@@ -13,8 +13,7 @@ public sealed record ObjectUploadTicketOutcome(
     OpStatus Status,
     Guid ObjectId,
     string SidecarBaseUrl,
-    string PresignTicket,
-    long ExpiresAtUnixMs)
+    string PresignTicket)
 {
     /// <summary>True when <see cref="Status"/> is <see cref="OpStatus.Ok"/>.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

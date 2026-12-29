@@ -313,13 +313,13 @@ public sealed class DataSubjectService : IDataSubjectService
 
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failed audit write must fail closed without surfacing details.")]
-    public async Task<(OpStatus Status, string Url, DateTimeOffset ExpiresAt)> GetExportDownloadAsync(
+    public async Task<(OpStatus Status, string Url)> GetExportDownloadAsync(
         RequestContext context,
         Guid requestId,
         CancellationToken ct = default)
     {
-        static (OpStatus Status, string Url, DateTimeOffset ExpiresAt) none(OpStatus status)
-            => (status, string.Empty, default);
+        static (OpStatus Status, string Url) none(OpStatus status)
+            => (status, string.Empty);
 
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
@@ -379,8 +379,7 @@ public sealed class DataSubjectService : IDataSubjectService
             return none(OpStatus.Unavailable);
         }
 
-        DateTimeOffset urlExpires = now.Add(StorageDomainPolicy.TicketLifetime);
-        return (OpStatus.Ok, url, urlExpires);
+        return (OpStatus.Ok, url);
     }
 
     private async Task<OpStatus> GuardMemberErasureAsync(

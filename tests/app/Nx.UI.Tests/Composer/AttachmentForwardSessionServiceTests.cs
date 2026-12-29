@@ -98,7 +98,7 @@ public sealed class AttachmentForwardSessionServiceTests
             => _ = this.Socket.Messages.SendMessageAsync(
                     s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid[]?>(),
                     Arg.Any<bool>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-                .Returns(new SendMessageOutcome(status, s_room, clientId, Guid.CreateVersion7(), 7, 1_700_000_000_000));
+                .Returns(new SendMessageOutcome(status, Guid.CreateVersion7(), 7, 1_700_000_000_000));
 
         public void Dispose()
         {

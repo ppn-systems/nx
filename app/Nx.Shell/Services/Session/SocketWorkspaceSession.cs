@@ -122,7 +122,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         }).OnPush));
         _subscriptions.Add(_socket.Rooms.SubscribeRoomMembersChanges(roomId => this.RoomMembersChanged?.Invoke(roomId)));
         _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
-        _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnPush));
+        _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnContactsChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationChanges(this.OnConversationPush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationRemovals(this.OnConversationRemovedPush));

@@ -252,7 +252,7 @@ public sealed class CustomerUnreadTests
 
             if (contact)
             {
-                w.Harness.PushChannelContact(new ChannelContactSnapshot(s_contact, "Lan", string.Empty, Guid.Empty, 1));
+                w.Harness.PushChannelContact(new ChannelContactSnapshot(s_contact, "Lan", string.Empty));
             }
             else
             {
@@ -484,7 +484,7 @@ public sealed class CustomerUnreadTests
                 .Returns(Task.FromResult(OpStatus.Ok));
             // A history that loads: it has nothing beyond what was pushed.
             _ = w.Harness.Socket.ChannelMessages.SyncConversationAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-                .Returns(call => new SyncConversationOutcome(OpStatus.Ok, call.Arg<Guid>(), false, call.Arg<long>(), []));
+                .Returns(call => new SyncConversationOutcome(OpStatus.Ok, false, call.Arg<long>(), []));
             _ = w.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())
                 .Returns(new SyncContactsOutcome(OpStatus.Ok, true, [], [], [], []));
             _ = w.Harness.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())

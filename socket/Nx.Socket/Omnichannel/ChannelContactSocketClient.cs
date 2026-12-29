@@ -64,7 +64,5 @@ internal sealed class ChannelContactSocketClient : IChannelContactSocketClient
         => new(
             w.ContactId,
             w.DisplayName ?? string.Empty,
-            w.Phone ?? string.Empty,
-            w.AvatarObjectId,
-            w.UpdatedAtUnixMs);
+            w.Phone ?? string.Empty);
 }

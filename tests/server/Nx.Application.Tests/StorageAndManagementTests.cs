@@ -17,7 +17,6 @@ using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
 using Nx.Application.Storage;
 using Nx.Contracts.Chat.Board;
-using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -410,7 +409,6 @@ public sealed class StorageAndManagementTests
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, assignee.Status);
-        Assert.Equal("image/png", assignee.ContentType);
         Assert.Equal(OpStatus.NotFound, notAssigned.Status);
         Assert.Equal(OpStatus.Ok, supervisor.Status);
         Assert.Equal(OpStatus.NotFound, noReadPermission.Status);
@@ -800,7 +798,6 @@ public sealed class StorageAndManagementTests
         public Task PublishContactsChangedAsync(
             OrganizationId organizationId,
             MemberId memberId,
-            ContactsChangeKind changeKind,
             CancellationToken ct = default)
             => Task.CompletedTask;
 

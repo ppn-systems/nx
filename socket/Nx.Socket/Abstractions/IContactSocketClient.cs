@@ -44,5 +44,5 @@ public interface IContactSocketClient
     Task<OpStatus> SetStrangerMessagingPrivacyAsync(bool allowStrangerMessages, CancellationToken ct = default);
 
     /// <summary>Subscribes to unsolicited contacts, request, invitation, or privacy change pushes.</summary>
-    IDisposable SubscribeContactsChanged(Action<ContactsChangedPush> handler);
+    IDisposable SubscribeContactsChanged(Action handler);
 }

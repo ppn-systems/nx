@@ -18,8 +18,4 @@ public sealed partial class ContactsChangedEvent : PacketBase<ContactsChangedEve
 {
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.ContactsChangedEvent;
-
-    /// <summary>Kind of contact relationship change.</summary>
-    [SerializeOrder(0)]
-    public ContactsChangeKind ChangeKind { get; set; }
 }

@@ -32,7 +32,7 @@ public sealed class RoomTimelineDispatchTests
 
     private ChatRealtimeNotifier Notifier() => new(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry);
 
-    private static long[] Seqs(TestConnection c) => [.. c.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).RoomSeq)];
+    private static long[] Seqs(TestConnection c) => [.. c.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).Message.RoomSeq)];
 
     private void Gate(OrganizationId organization, RoomId room)
     {

@@ -212,7 +212,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         ISocketSession session = SessionFactoryFake.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
-                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Owner", ["owner"], permissions)));
+                OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Owner", permissions)));
         long seen = this._time.GetUtcNow().ToUnixTimeMilliseconds();
         IReadOnlyList<AdminMemberSnapshot> members =
         [

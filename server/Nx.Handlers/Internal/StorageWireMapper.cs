@@ -54,5 +54,5 @@ internal static class StorageWireMapper
     }
 
     private static StorageHolderUsageWire[] Holders(IReadOnlyList<StorageHolderUsage> holders)
-        => [.. holders.Select(static h => new StorageHolderUsageWire { Id = h.Id, Name = h.Name, SizeBytes = h.SizeBytes })];
+        => [.. holders.Select(static h => new StorageHolderUsageWire { Name = h.Name, SizeBytes = h.SizeBytes })];
 }

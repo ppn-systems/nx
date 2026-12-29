@@ -103,19 +103,17 @@ public sealed class SocketSessionQrLoginTests
     {
         Assert.Equal(OmnichannelOpCode.QrLoginUpdatedEvent, QrLoginUpdatedEvent.StaticOpCode);
         Guid loginId = Guid.CreateVersion7();
-        Guid accountId = Guid.CreateVersion7();
         using QrLoginUpdatedEvent evt = new()
         {
             LoginId = loginId,
             Status = QrLoginStatus.Pending,
             QrImagePngBase64 = "iVBORw0KGgo=",
             ExpiresAtUnixMs = 1_700_000_180_000,
-            ChannelAccountId = accountId,
             DisplayName = "Zalo B",
         };
         using QrLoginUpdatedEvent rc = QrLoginUpdatedEvent.Deserialize(evt.Serialize());
         Assert.Equal(
-            new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", 1_700_000_180_000, accountId, "Zalo B"),
+            new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", 1_700_000_180_000, "Zalo B"),
             ChannelAccountSocketClient.CopyQrLogin(rc));
     }
 

@@ -13,7 +13,6 @@ namespace Nx.Socket.Omnichannel;
 /// </summary>
 public sealed record ConversationHistoryOutcome(
     OpStatus Status,
-    Guid ConversationId,
     ConversationHistoryLoadState State,
     Guid CommandId,
     IReadOnlyList<ChannelMessageSnapshot> Messages)

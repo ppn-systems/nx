@@ -142,7 +142,6 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
 
             ObjectDownloadTicketOutcome download = await session.Storage.RequestObjectDownloadAsync(Guid.NewGuid()).ConfigureAwait(true);
             Assert.Equal(OpStatus.Unavailable, download.Status);
-            Assert.Equal(Guid.Empty, download.ObjectId);
             Assert.Empty(download.PresignTicket);
         }
         finally

@@ -45,13 +45,13 @@ public sealed class MemberNameTests
         Directory(h);
         ChatMessageSnapshot sent = Snapshot(1, s_lan);
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [sent]));
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, false, [sent]));
         _ = h.Socket.Messages.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[sent]));
         _ = h.Socket.Messages.GetRoomHistoryAsync(default, default, default, default)
-            .ReturnsForAnyArgs(new RoomHistoryOutcome(OpStatus.Ok, s_room, false, [sent]));
+            .ReturnsForAnyArgs(new RoomHistoryOutcome(OpStatus.Ok, false, [sent]));
         _ = h.Socket.Oversee.ReadOverseeRoomHistoryAsync(default, default, default, default)
-            .ReturnsForAnyArgs(new OverseeHistoryOutcome(OpStatus.Ok, s_room, false, [sent]));
+            .ReturnsForAnyArgs(new OverseeHistoryOutcome(OpStatus.Ok, false, [sent]));
 
         // Search does not follow later renames, so it waits for the names; after it they are known.
         Assert.Equal("Lan", Assert.Single((await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
@@ -68,7 +68,7 @@ public sealed class MemberNameTests
         Directory(h);
         ChatMessageSnapshot line = Snapshot(1, s_lan) with { Kind = MessageKind.System, Body = RoomSystemEventCodes.HistoryCleared };
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [line]));
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, false, [line]));
         _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
 
         ChatMessageItem shown = Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true));
@@ -87,7 +87,7 @@ public sealed class MemberNameTests
         Directory(h);
         ChatMessageSnapshot line = Snapshot(1, s_lan) with { Kind = MessageKind.System, Body = RoomSystemEventCodes.HistoryCleared };
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [line]));
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, false, [line]));
         List<ChatMessageItem> shown = [];
         h.Session.MessageReceived += shown.Add;
         Task named = NamesChanged(h.Session);
@@ -231,7 +231,7 @@ public sealed class MemberNameTests
         TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [Snapshot(1, s_lan)]));
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, false, [Snapshot(1, s_lan)]));
 
         ChatMessageItem opened = Assert.Single(await h.Session.LoadMessagesAsync(s_room).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true));
         Assert.StartsWith(Placeholder, opened.SenderName, StringComparison.Ordinal);
@@ -255,7 +255,7 @@ public sealed class MemberNameTests
                 : Task.FromResult(NameDirectory.Page(OpStatus.Forbidden, [])));
         ChatMessageSnapshot sent = Snapshot(1, s_lan);
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncRoomOutcome(OpStatus.Ok, s_room, false, [sent]));
+            .Returns(new SyncRoomOutcome(OpStatus.Ok, false, [sent]));
         _ = h.Socket.Messages.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[sent]));
 
@@ -499,5 +499,5 @@ public sealed class MemberNameTests
     private static ChatMessageSnapshot Snapshot(long seq, Guid sender)
         => new(Guid.CreateVersion7(), s_room, seq, seq, sender, Guid.Empty, MessageKind.User, Guid.Empty, "noi dung", [], false, seq, 0, false);
 
-    private static ChatTimelinePush Push(ChatMessageSnapshot message) => new(s_room, message.RoomSeq, RoomTimelineEventKind.MessageCreated, message);
+    private static ChatTimelinePush Push(ChatMessageSnapshot message) => new(message);
 }

@@ -248,7 +248,6 @@ public sealed class GroupParticipantsServiceTests
         GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
 
         Assert.Equal(42, result.GroupMemberCount);
-        Assert.Equal(s_groupA, result.ConversationId);
     }
 
     private static RequestContext Reader()

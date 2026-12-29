@@ -30,29 +30,25 @@ public sealed partial class SyncRoomReply : PacketBase<SyncRoomReply>, IPacketSt
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Target room identifier.</summary>
-    [SerializeOrder(1)]
-    public Guid RoomId { get; set; }
-
     /// <summary>
     /// <see langword="true"/> when more changes than the requested limit existed: <see cref="Messages"/> is then
     /// the newest page, not a contiguous delta, and the client replaces its local copy.
     /// </summary>
-    [SerializeOrder(2)]
+    [SerializeOrder(1)]
     public bool HasMore { get; set; }
 
     /// <summary>Messages returned in ascending <see cref="MessageWire.RoomSeq"/> order.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(2)]
     public MessageWire[] Messages { get; set; } = [];
 
     /// <summary>The caller cleared the room's history up to this sequence; 0 when never.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public long ClearedUpToSeq { get; set; }
 
     /// <summary>
     /// Messages the caller hid at or above <see cref="C2S.SyncRoom.LowestHeldSeq"/>, also when <see cref="HasMore"/>; empty when
     /// there are more than <see cref="MaxHiddenMessageIds"/>.
     /// </summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(4)]
     public Guid[] HiddenMessageIds { get; set; } = [];
 }

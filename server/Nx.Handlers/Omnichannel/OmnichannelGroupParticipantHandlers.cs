@@ -54,16 +54,11 @@ public sealed class OmnichannelGroupParticipantHandlers
             static (GetGroupParticipantsReply reply, GroupParticipantsResult state) =>
             {
                 reply.Status = state.Status;
-                reply.ConversationId = state.ConversationId;
                 reply.GroupMemberCount = state.GroupMemberCount;
                 reply.Truncated = state.Truncated;
                 reply.Participants = state.Status == OpStatus.Ok ? ToWire(state.Participants) : [];
             },
-            static (reply, state) =>
-            {
-                reply.Status = OpStatus.Unauthorized;
-                reply.ConversationId = state.conversationId;
-            });
+            static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 
     private static GroupParticipantWire[] ToWire(IReadOnlyList<GroupParticipant> participants)

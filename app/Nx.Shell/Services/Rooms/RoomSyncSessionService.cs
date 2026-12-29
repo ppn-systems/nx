@@ -442,7 +442,7 @@ internal sealed class RoomSyncSessionService(
         OpenRoomOutcome outcome = await SocketCallGuard
             .RefusableAsync(
                 () => roomClient.OpenDirectRoomAsync(peerMemberId, ct),
-                static status => new OpenRoomOutcome(status, Guid.Empty, RoomKind.Direct, 0))
+                static status => new OpenRoomOutcome(status, Guid.Empty, 0))
             .ConfigureAwait(false);
         if (!outcome.IsOk || outcome.RoomId == Guid.Empty)
         {

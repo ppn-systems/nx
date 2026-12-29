@@ -12,7 +12,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity;
-using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -191,7 +190,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice@reacta.vn").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob@reacta.vn").ConfigureAwait(true);
             TaskCompletionSource<ChatTimelinePush> bobPush = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageReactionsChanged) { _ = bobPush.TrySetResult(p); } });
+            using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p => { if (p.Message.Reactions is { Count: > 0 }) { _ = bobPush.TrySetResult(p); } });
             OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
             SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
             Assert.True(sent.IsOk);
@@ -200,12 +199,10 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.Equal(OpStatus.Ok, status);
             ChatTimelinePush push = await bobPush.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-            Assert.Equal(RoomTimelineEventKind.MessageReactionsChanged, push.Kind);
-            Assert.Equal((byte)4, (byte)push.Kind);
             Assert.Equal(sent.MessageId, push.Message.MessageId);
             Assert.Equal(_chatStore.GetStoredMessage(_organizationA, new RoomId(dm.RoomId), new MessageId(sent.MessageId))!.ModSeq, push.Message.ModSeq);
             Assert.Equal(2L, push.Message.ModSeq);
-            Assert.Equal(1L, push.RoomSeq);
+            Assert.Equal(1L, push.Message.RoomSeq);
             ChatReactionSnapshot chip = Assert.Single(push.Message.Reactions!);
             Assert.Equal(Like, chip.Emoji);
             Assert.Equal(1, chip.Count);
@@ -235,7 +232,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(alice, "alice@reacta.vn").ConfigureAwait(true);
             _ = await this.SignInAsync(bob, "bob@reacta.vn").ConfigureAwait(true);
             TaskCompletionSource<ChatTimelinePush> alicePush = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable aliceSub = alice.Messages.SubscribeRoomTimeline(p => { if (p.Kind == RoomTimelineEventKind.MessageReactionsChanged) { _ = alicePush.TrySetResult(p); } });
+            using IDisposable aliceSub = alice.Messages.SubscribeRoomTimeline(p => { if (p.Message.Reactions is { Count: > 0 }) { _ = alicePush.TrySetResult(p); } });
             OpenRoomOutcome dm = await alice.Rooms.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
             SendMessageOutcome sent = await alice.Messages.SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true);
 
@@ -289,7 +286,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             TaskCompletionSource<ChatTimelinePush> second = new(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable bobSub = bob.Messages.SubscribeRoomTimeline(p =>
             {
-                if (p.Kind == RoomTimelineEventKind.MessageReactionsChanged)
+                if (p.Message.ModSeq > p.Message.RoomSeq)
                 {
                     lock (pushes)
                     {

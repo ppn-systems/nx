@@ -32,23 +32,19 @@ public sealed partial class SessionPrincipalWire
     [SerializeOrder(3)]
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>Assigned RBAC role slugs for this member (empty on failure).</summary>
-    [SerializeOrder(4)]
-    public string[] RoleSlugs { get; set; } = [];
-
     /// <summary>Flattened effective RBAC permission nodes for UI gating (empty on failure).</summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(4)]
     public string[] EffectivePermissions { get; set; } = [];
 
     /// <summary>Server-computed organization Admin/Owner flag (false on failure); clients never derive it from role slugs.</summary>
-    [SerializeOrder(6)]
+    [SerializeOrder(5)]
     public bool IsOrganizationAdmin { get; set; }
 
     /// <summary>Display name of the organization (empty on failure).</summary>
-    [SerializeOrder(7)]
+    [SerializeOrder(6)]
     public string OrganizationName { get; set; } = string.Empty;
 
     /// <summary>Storage object of the organization logo, or <see cref="Guid.Empty"/> when there is none.</summary>
-    [SerializeOrder(8)]
+    [SerializeOrder(7)]
     public Guid OrganizationLogoObjectId { get; set; }
 }

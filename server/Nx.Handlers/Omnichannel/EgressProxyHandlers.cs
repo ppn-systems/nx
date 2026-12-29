@@ -75,11 +75,7 @@ public sealed class EgressProxyHandlers
             _registry,
             (_service, packet),
             static (rc, state, ct) => state._service.UpsertAsync(rc, ToCommand(state.packet), ct),
-            static (UpsertEgressProxyReply reply, UpsertEgressProxyResult state) =>
-            {
-                reply.Status = state.Status;
-                reply.ProxyId = state.ProxyId;
-            },
+            static (UpsertEgressProxyReply reply, OpStatus status) => reply.Status = status,
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }
 

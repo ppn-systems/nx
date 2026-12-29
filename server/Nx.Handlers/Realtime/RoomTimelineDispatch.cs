@@ -62,9 +62,6 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
             RoomTimelineEvent packet = lease.Value;
             MessageRecord message = item.Message;
 
-            packet.RoomId = message.RoomId.Value;
-            packet.RoomSeq = message.RoomSeq;
-            packet.Kind = item.Kind;
             packet.Message = ChatWireMapper.ToWireMessage(message);
             // Assigned for every event, as the packet is pooled. Only the announcement of a new message says it.
             packet.QuotedSenderMemberId = item.Kind == RoomTimelineEventKind.MessageCreated

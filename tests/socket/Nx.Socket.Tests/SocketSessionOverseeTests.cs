@@ -29,7 +29,6 @@ public sealed class SocketSessionOverseeTests
         using ReadOverseeRoomHistoryReply reply = new()
         {
             Status = status,
-            RoomId = roomId,
             HasMore = true,
             Messages = [new MessageWire { RoomId = roomId, RoomSeq = 1, Body = "must not surface" }],
         };
@@ -63,7 +62,6 @@ public sealed class SocketSessionOverseeTests
         using ReadOverseeRoomHistoryReply history = new()
         {
             Status = OpStatus.Ok,
-            RoomId = roomId,
             HasMore = true,
             Messages = [new MessageWire { RoomId = roomId, RoomSeq = 7, Body = "hi" }],
         };
@@ -75,12 +73,12 @@ public sealed class SocketSessionOverseeTests
         using ListOverseeRoomsReply rooms = new()
         {
             Status = OpStatus.Ok,
-            Rooms = [new OverseeRoomWire { RoomId = roomId, Kind = RoomKind.PrivateChannel, Name = "ops", MemberCount = 3, IsArchived = true }],
+            Rooms = [new OverseeRoomWire { RoomId = roomId, Kind = RoomKind.PrivateChannel, Name = "ops", MemberCount = 3 }],
         };
         OverseeRoomSnapshot room = Assert.Single(OverseeSocketClient.ToOverseeRoomsOutcome(rooms).Rooms);
         Assert.Equal(roomId, room.RoomId);
         Assert.Equal("ops", room.Name);
-        Assert.True(room.IsArchived);
+        Assert.Equal((RoomKind.PrivateChannel, 3), (room.Kind, room.MemberCount));
     }
 
     [Fact]

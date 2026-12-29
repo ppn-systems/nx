@@ -93,6 +93,14 @@ public sealed class ContactNotificationHostIntegrationTests : IAsyncLifetime
 
                 TaskCompletionSource<ChannelContactSnapshot> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 using IDisposable subscription = session.ChannelContacts.SubscribeChannelContactChanged(contact => received.TrySetResult(contact));
+                TaskCompletionSource<Guid> pictured = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                using IDisposable rows = session.Conversations.SubscribeConversationChanges(row =>
+                {
+                    if (row.ContactAvatarObjectId != Guid.Empty)
+                    {
+                        _ = pictured.TrySetResult(row.ContactAvatarObjectId);
+                    }
+                });
 
                 // As a connector process writes: its own stores on its own connections.
                 PostgresInboundMessageStore messages = new(_dataSource!);
@@ -128,7 +136,8 @@ public sealed class ContactNotificationHostIntegrationTests : IAsyncLifetime
 
                 ChannelContactSnapshot published = await received.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
                 Assert.Equal(contactId, published.ContactId);
-                Assert.Contains(published.AvatarObjectId, pictures);
+                // The picture reaches the client on the conversation row that goes out with the contact.
+                Assert.Contains(await pictured.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true), pictures);
             }
         }
         finally

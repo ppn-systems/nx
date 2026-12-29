@@ -223,7 +223,6 @@ public sealed class StorageService : IStorageService
             ObjectId = objectId,
             SidecarBaseUrl = _sidecarBaseUrl,
             PresignTicket = ticket,
-            ExpiresAtUnixMs = expiresUnixMs,
         };
     }
 
@@ -384,12 +383,8 @@ public sealed class StorageService : IStorageService
         return new RequestObjectDownloadOutcome
         {
             Status = OpStatus.Ok,
-            ObjectId = record.Id,
             SidecarBaseUrl = _sidecarBaseUrl,
             PresignTicket = ticket,
-            ContentType = record.ContentType,
-            SizeBytes = record.SizeBytes,
-            ExpiresAtUnixMs = expiresUnixMs,
         };
     }
 }

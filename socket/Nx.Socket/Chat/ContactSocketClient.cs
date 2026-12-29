@@ -111,11 +111,10 @@ internal sealed class ContactSocketClient : IContactSocketClient
         => _channel.SendMutationAsync<SetStrangerMessagingPrivacy>(p => p.AllowStrangerMessages = allowStrangerMessages, ct);
 
     /// <inheritdoc />
-    public IDisposable SubscribeContactsChanged(Action<ContactsChangedPush> handler)
+    public IDisposable SubscribeContactsChanged(Action handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return _channel.Subscribe<ContactsChangedEvent>(
-            packet => handler(new ContactsChangedPush(packet.ChangeKind)));
+        return _channel.Subscribe<ContactsChangedEvent>(_ => handler());
     }
 
     private static FriendContactSnapshot[] MapFriendContacts(FriendContactWire[]? wires)

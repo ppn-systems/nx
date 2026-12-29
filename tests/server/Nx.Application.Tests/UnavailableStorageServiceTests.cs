@@ -35,7 +35,6 @@ public sealed class UnavailableStorageServiceTests
         Assert.Equal(Guid.Empty, outcome.ObjectId.Value);
         Assert.Empty(outcome.SidecarBaseUrl);
         Assert.Empty(outcome.PresignTicket);
-        Assert.Equal(0L, outcome.ExpiresAtUnixMs);
     }
 
     [Fact]
@@ -43,16 +42,12 @@ public sealed class UnavailableStorageServiceTests
         => Assert.Equal(OpStatus.Unavailable, await _service.CompleteUploadAsync(default, s_objectId));
 
     [Fact]
-    public async Task RequestDownload_RepliesUnavailableWithoutObjectOrTicket()
+    public async Task RequestDownload_RepliesUnavailableWithoutTicket()
     {
         RequestObjectDownloadOutcome outcome = await _service.RequestDownloadAsync(default, s_objectId);
 
         Assert.Equal(OpStatus.Unavailable, outcome.Status);
-        Assert.Equal(Guid.Empty, outcome.ObjectId.Value);
         Assert.Empty(outcome.SidecarBaseUrl);
         Assert.Empty(outcome.PresignTicket);
-        Assert.Empty(outcome.ContentType);
-        Assert.Equal(0L, outcome.SizeBytes);
-        Assert.Equal(0L, outcome.ExpiresAtUnixMs);
     }
 }

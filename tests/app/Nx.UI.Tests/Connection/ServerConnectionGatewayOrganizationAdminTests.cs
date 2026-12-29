@@ -65,7 +65,6 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["member"],
                 [],
                 false,
                 string.Empty,
@@ -104,7 +103,6 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["member"],
                 [],
                 false,
                 string.Empty)
@@ -196,7 +194,6 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["member"],
                 [OmnichannelPermissions.Read],
                 IsOrganizationAdmin: flag));
             await authenticated.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -341,7 +338,6 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["member"],
                 [],
                 false,
                 string.Empty));
@@ -384,7 +380,6 @@ public sealed class ServerConnectionGatewayOrganizationAdminTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tôi",
-                ["member"],
                 [],
                 true,
                 string.Empty));

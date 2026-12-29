@@ -390,7 +390,7 @@ public sealed class ChannelAccountsScreenTests
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
             .Returns<Task<ListChannelAccountsOutcome>>(_ => throw new TaskCanceledException());
 
-        emit!(new QrLoginSnapshot(loginId, QrLoginStatus.Connected, string.Empty, 0, Guid.Empty, "Zalo Shop"));
+        emit!(new QrLoginSnapshot(loginId, QrLoginStatus.Connected, string.Empty, 0, "Zalo Shop"));
 
         Assert.Equal(QrLoginPhase.Connected, screen.QrLogin.Phase);
         _ = Assert.Single(screen.Rows);
@@ -691,7 +691,7 @@ public sealed class ChannelAccountsScreenTests
         screen.QrLogin.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty);
         screen.QrLogin.Acknowledged = true;
         await screen.QrLogin.StartAsync();
-        emit!(new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", time.GetUtcNow().AddSeconds(120).ToUnixTimeMilliseconds(), Guid.Empty, string.Empty));
+        emit!(new QrLoginSnapshot(loginId, QrLoginStatus.Pending, "iVBORw0KGgo=", time.GetUtcNow().AddSeconds(120).ToUnixTimeMilliseconds(), string.Empty));
         int raised = 0;
         screen.Changed += () => raised++;
 
@@ -700,7 +700,7 @@ public sealed class ChannelAccountsScreenTests
         Assert.Equal(119, screen.QrLogin.SecondsLeft);
         Assert.Equal(0, raised);
 
-        emit(new QrLoginSnapshot(loginId, QrLoginStatus.Scanned, string.Empty, 0, Guid.Empty, string.Empty));
+        emit(new QrLoginSnapshot(loginId, QrLoginStatus.Scanned, string.Empty, 0, string.Empty));
 
         Assert.Equal(1, raised);
     }

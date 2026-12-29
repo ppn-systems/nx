@@ -63,13 +63,13 @@ public sealed class EgressProxyService : IEgressProxyService
     }
 
     /// <inheritdoc />
-    public async Task<UpsertEgressProxyResult> UpsertAsync(RequestContext context, UpsertEgressProxyCommand command, CancellationToken ct = default)
+    public async Task<OpStatus> UpsertAsync(RequestContext context, UpsertEgressProxyCommand command, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
         OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new UpsertEgressProxyResult(gate, Guid.Empty);
+            return gate;
         }
 
         bool replaces = command.UserName.Length > 0 || command.Password.Length > 0;
@@ -79,7 +79,7 @@ public sealed class EgressProxyService : IEgressProxyService
             || command.Port is < 1 or > 65535
             || (replaces && (command.RemoveCredentials || !EgressProxyRules.AreValidCredentials(command.Kind, command.UserName, command.Password))))
         {
-            return new UpsertEgressProxyResult(OpStatus.Invalid, Guid.Empty);
+            return OpStatus.Invalid;
         }
 
         EgressProxyRecord? existing = null;
@@ -88,7 +88,7 @@ public sealed class EgressProxyService : IEgressProxyService
             existing = await _proxies.GetEgressProxyAsync(context.OrganizationId, command.ProxyId, ct).ConfigureAwait(false);
             if (existing is null)
             {
-                return new UpsertEgressProxyResult(OpStatus.NotFound, Guid.Empty);
+                return OpStatus.NotFound;
             }
         }
 
@@ -97,12 +97,12 @@ public sealed class EgressProxyService : IEgressProxyService
         // A stored password is never sent to a new address: the administrator types it again or removes it.
         if (moved && existing!.EncryptedCredentials is not null && !replaces && !command.RemoveCredentials)
         {
-            return new UpsertEgressProxyResult(OpStatus.Invalid, Guid.Empty);
+            return OpStatus.Invalid;
         }
 
         if (replaces && _protector is null)
         {
-            return new UpsertEgressProxyResult(OpStatus.Unavailable, Guid.Empty);
+            return OpStatus.Unavailable;
         }
 
         Guid id = existing?.Id ?? Guid.CreateVersion7();
@@ -126,7 +126,7 @@ public sealed class EgressProxyService : IEgressProxyService
             ? await _proxies.CreateEgressProxyAsync(proxy, context.MemberId, _time.GetUtcNow(), ct).ConfigureAwait(false)
             : await _proxies.UpdateEgressProxyAsync(proxy, existing.Revision, context.MemberId, _time.GetUtcNow(), ct).ConfigureAwait(false);
         OpStatus status = ToStatus(change);
-        return new UpsertEgressProxyResult(status, status == OpStatus.Ok ? id : Guid.Empty);
+        return status;
     }
 
     /// <inheritdoc />

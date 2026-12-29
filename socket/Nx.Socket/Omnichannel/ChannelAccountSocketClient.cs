@@ -76,7 +76,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
         ArgumentNullException.ThrowIfNull(proxy);
         return _channel.RequestPooledAsync<UpsertEgressProxy, UpsertEgressProxyReply, UpsertEgressProxyOutcome>(
             req => PopulateUpsertEgressProxy(req, proxy),
-            static reply => new UpsertEgressProxyOutcome(reply.Status, reply.ProxyId),
+            static reply => new UpsertEgressProxyOutcome(reply.Status),
             ct);
     }
 
@@ -179,7 +179,6 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
             evt.Status,
             evt.QrImagePngBase64 ?? string.Empty,
             evt.ExpiresAtUnixMs,
-            evt.ChannelAccountId,
             evt.DisplayName ?? string.Empty,
             evt.ProxyUnavailable);
 

@@ -74,7 +74,6 @@ internal static class IdentityWireMapper
             MemberId = memberId,
             DeviceSessionId = deviceSessionId,
             DisplayName = displayName,
-            RoleSlugs = [.. permissions.RoleSlugs],
             EffectivePermissions = [.. permissions.FlattenedPermissions],
             IsOrganizationAdmin = permissions.IsOrganizationAdminOrOwner,
             OrganizationName = organizationName,
@@ -194,7 +193,6 @@ internal static class IdentityWireMapper
                 MemberId = member.Id.Value,
                 DisplayName = member.DisplayName,
                 Email = member.EmailNormalized ?? string.Empty,
-                AvatarObjectId = member.AvatarObjectId?.Value ?? Guid.Empty,
             };
         }
 

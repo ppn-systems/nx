@@ -19,26 +19,14 @@ public sealed partial class RoomTimelineEvent : PacketBase<RoomTimelineEvent>, I
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.RoomTimelineEvent;
 
-    /// <summary>Target room identifier.</summary>
-    [SerializeOrder(0)]
-    public Guid RoomId { get; set; }
-
-    /// <summary>Assigned monotonic room sequence for this timeline change.</summary>
-    [SerializeOrder(1)]
-    public long RoomSeq { get; set; }
-
-    /// <summary>Timeline event kind.</summary>
-    [SerializeOrder(2)]
-    public RoomTimelineEventKind Kind { get; set; } = RoomTimelineEventKind.MessageCreated;
-
     /// <summary>Full current message snapshot for this event.</summary>
-    [SerializeOrder(3)]
+    [SerializeOrder(0)]
     public MessageWire Message { get; set; } = new();
 
     /// <summary>
     /// Writer of the message this one quotes, set on the push that announces a new message.
     /// <see cref="Guid.Empty"/> without a quote, when that writer's personal data was erased, and on every other push.
     /// </summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(1)]
     public Guid QuotedSenderMemberId { get; set; }
 }

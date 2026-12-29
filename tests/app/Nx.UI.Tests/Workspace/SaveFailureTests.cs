@@ -469,7 +469,7 @@ public sealed class SaveFailureTests
     {
         IRoomSocketClient rooms = Substitute.For<IRoomSocketClient>();
         _ = rooms.CreateChannelAsync(default, default!, default!).ReturnsForAnyArgs(
-            Task.FromResult(new OpenRoomOutcome(OpStatus.Forbidden, Guid.Empty, RoomKind.PrivateChannel, 0)));
+            Task.FromResult(new OpenRoomOutcome(OpStatus.Forbidden, Guid.Empty, 0)));
         RoomSyncSessionService service = new(rooms, null!, null!, null!, TimeProvider.System, null!, null!, null!);
 
         Assert.Null(await service.CreateChannelAsync("Team", string.Empty, isPrivate: true, null, CancellationToken.None).ConfigureAwait(true));
