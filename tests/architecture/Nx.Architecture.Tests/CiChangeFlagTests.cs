@@ -48,6 +48,33 @@ public sealed partial class CiChangeFlagTests
         Assert.Equal((path, host, satellites), (path, flags["smoke"] == "true", flags["satellite_smoke"] == "true"));
     }
 
+    /// <summary>The installer is checked on Windows for what it is made of, and for nothing else.</summary>
+    [Theory]
+    [InlineData("installer/Nx.Install/Program.cs", "true")]
+    [InlineData("installer/msi/Package.wxs", "true")]
+    [InlineData("scripts/test-windows-installer.ps1", "true")]
+    [InlineData("scripts/build-windows-msi.ps1", "true")]
+    [InlineData("app/Nx.Shell/Updates/DesktopAppUpdateService.cs", "true")]
+    [InlineData("brands/Brand.props", "true")]
+    [InlineData("ui/Nx.UI.Core/Updates/VerifiedArtifactDownloader.cs", "true")]
+    [InlineData("ui/Nx.UI.Core/Branding/ClientBrand.cs", "true")]
+    [InlineData("Directory.Build.props", "true")]
+    [InlineData("Directory.Packages.props", "true")]
+    [InlineData("ui/Nx.UI.Core/Theme.cs", "false")]
+    [InlineData("app/Nx.Shell/ShellApplication.cs", "false")]
+    [InlineData("server/Nx.Host/A.cs", "false")]
+    public async Task TheInstallerCheckRunsForTheInstallerItsScriptsItsBrandsAndTheUpdateCode(string path, string installer)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Dictionary<string, string> flags = await DetectAsync("pull_request", path).ConfigureAwait(true);
+
+        Assert.Equal((path, installer), (path, flags["installer"]));
+    }
+
     /// <summary>The head is compiled once: by the emulator job when it runs, else by the compile-only leg.</summary>
     [Theory]
     [InlineData("pull_request", "ui/Nx.UI.Components/A.axaml", "false", """[{"name":"android","os":"ubuntu-latest"}]""")]

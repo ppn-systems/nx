@@ -3,16 +3,19 @@
 
 namespace Nx.Install.Abstractions;
 
-/// <summary>Manages Windows Add/Remove Programs uninstall registration.</summary>
+/// <summary>The entries of the app in Windows' list of installed apps.</summary>
 public interface IUninstallRegistry
 {
-    /// <summary>Returns <see langword="true"/> when a machine-wide HKLM uninstall entry exists.</summary>
+    /// <summary>The version the machine entry names, else the one of the current user's entry, else <see langword="null"/>.</summary>
+    string? GetInstalledVersion(string brandSlug);
+
+    /// <summary>Whether the machine entry exists.</summary>
     bool HasMachineEntry(string brandSlug);
 
-    /// <summary>Returns <see langword="true"/> when any HKCU or HKLM custom uninstall entry exists.</summary>
-    bool HasAnyEntry(string brandSlug);
+    /// <summary>Whether the current user has an entry, which only an earlier per-user installation wrote.</summary>
+    bool HasUserEntry(string brandSlug);
 
-    /// <summary>Registers or updates the uninstall entry in HKCU or HKLM.</summary>
+    /// <summary>Writes the machine entry.</summary>
     void Register(
         string brandSlug,
         string displayName,
@@ -21,9 +24,17 @@ public interface IUninstallRegistry
         string installDir,
         string exePath,
         string installerExePath,
-        string? defaultServerHost,
-        bool machineScope);
+        string? defaultServerHost);
 
-    /// <summary>Removes uninstall entries from accessible registry hives.</summary>
-    void Remove(string brandSlug);
+    /// <summary>Removes the machine entry.</summary>
+    void RemoveMachineEntry(string brandSlug);
+
+    /// <summary>Removes the current user's entry.</summary>
+    void RemoveUserEntry(string brandSlug);
+
+    /// <summary>The setup language the current user keeps, <c>vi</c> or <c>en</c>, else <see langword="null"/>.</summary>
+    string? GetSetupLanguage(string brandSlug);
+
+    /// <summary>Keeps the current user's setup language; <see langword="null"/> forgets it.</summary>
+    void SetSetupLanguage(string brandSlug, string? language);
 }

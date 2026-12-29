@@ -2,232 +2,196 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Install.Abstractions;
 using Nx.Install.Application;
 using Nx.Install.Domain;
 using Nx.Install.Infrastructure.Releases;
-using Nx.Install.Infrastructure.Storage;
 using Nx.Install.Infrastructure.Windows;
 using Nx.Install.Presentation;
 
+// Libraries are looked for in System32 only: the installer is often started from a folder anyone can write to.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace Nx.Install;
 
-/// <summary>Composition Root for the standalone per-brand Windows quick installer, updater, and uninstaller.</summary>
-internal static class Program
+/// <summary>Composition root of the per-brand installer, updater and uninstaller.</summary>
+internal static partial class Program
 {
+    private const uint LoadLibrarySearchSystem32 = 0x00000800;
+
     [STAThread]
     private static int Main(string[] args)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return WorkerChannel.Failed;
+        }
+
+        _ = SetDefaultDllDirectories(LoadLibrarySearchSystem32);
         BrandInstallProfile brand = BrandInstallProfile.FromCurrentBrand();
-        string defaultInstallDir = InstallLayoutPolicy.GetDefaultInstallDirectory(brand.AssemblyName);
-        InstallCommand command = InstallCommand.Parse(args, defaultInstallDir);
+        InstallLocations locations = InstallLocations.Current(brand);
+        InstallCommand command = InstallCommand.Parse(args);
+        string? selfPath = Environment.ProcessPath;
 
-        if (OperatingSystem.IsWindows() && command.Operation == InstallOperation.Uninstall && !command.Silent && !command.Confirmed)
+        switch (StartupRoute.Decide(command, locations, selfPath, WindowsElevationService.IsProcessElevated()))
         {
-            if (!WindowsProgressWindow.ConfirmUninstall())
-            {
-                return 0;
-            }
-        }
+            case StartupKind.Worker:
+                return WorkerChannel.ServeAsync(command, (progress, tryStart, cancellationToken) =>
+                    RunMachineAsync(brand, locations, command, progress, tryStart, cancellationToken),
+                    () => new RestartManagerProcessController().IsRunning(locations.ApplicationPath)).GetAwaiter().GetResult();
 
-        bool promptVersionSelection = OperatingSystem.IsWindows()
-            && command.Operation == InstallOperation.Install
-            && !command.Silent
-            && !command.Confirmed
-            && string.IsNullOrWhiteSpace(command.TargetVersion);
+            case StartupKind.Silent:
+                return RunSilentAsync(brand, locations, command).GetAwaiter().GetResult();
 
-        if (OperatingSystem.IsWindows()
-            && !promptVersionSelection
-            && !WindowsElevationService.IsProcessElevated()
-            && (command.MachineScope || WindowsElevationService.RequiresElevation(command.InstallDir)))
-        {
-            string forwardedArgs = BuildForwardedArguments(args, appendConfirmed: command.Operation == InstallOperation.Uninstall && !command.Confirmed);
-            return WindowsElevationService.TryStartElevated(forwardedArgs, out _) ? 0 : 1;
-        }
+            case StartupKind.RefuseSilent:
+                Console.Error.WriteLine(new SetupStrings(vietnamese: false, brand.DisplayName).Error(new InstallFailedException(InstallFailure.NeedsElevation)));
+                return WorkerChannel.Failed;
 
-        using Mutex singleInstance = new(initiallyOwned: false, InstallLayoutPolicy.GetInstallerMutexName(brand.Slug));
-        bool acquired = false;
-        try
-        {
-            TimeSpan wait = command.Operation == InstallOperation.Install && !command.Confirmed
-                ? TimeSpan.Zero
-                : TimeSpan.FromSeconds(10);
-            try
-            {
-                acquired = singleInstance.WaitOne(wait);
-            }
-            catch (AbandonedMutexException)
-            {
-                acquired = true;
-            }
-
-            if (!acquired)
-            {
-                if (OperatingSystem.IsWindows() && !command.Silent)
+            case StartupKind.Relocate:
+                return ShowFailure(brand, () =>
                 {
-                    if (!WindowsVersionSelectorWindow.TryFocusExistingWindow())
-                    {
-                        WindowsProgressWindow.FocusExistingWindow();
-                    }
-                }
+                    Relocate(command, selfPath!);
+                    return WorkerChannel.Succeeded;
+                });
 
-                return 0;
-            }
-
-            using HttpClient httpClient = new() { Timeout = TimeSpan.FromMinutes(10) };
-            CachingReleaseCatalog releaseCatalog = ComposeReleaseCatalog(httpClient);
-
-            if (OperatingSystem.IsWindows() && promptVersionSelection)
-            {
-                bool isElevated = WindowsElevationService.IsProcessElevated();
-                while (true)
-                {
-                    InstallSelection? selection = WindowsVersionSelectorWindow.SelectRelease(
-                        brand,
-                        releaseCatalog,
-                        command.InstallDir,
-                        command.MachineScope,
-                        isElevated,
-                        releaseCatalog.Invalidate);
-                    if (selection is null)
-                    {
-                        return 0;
-                    }
-
-                    command = command with
-                    {
-                        TargetVersion = selection.TargetVersion,
-                        InstallDir = selection.InstallDir,
-                        MachineScope = selection.MachineScope,
-                        Confirmed = true,
-                    };
-
-                    if (!isElevated && (command.MachineScope || WindowsElevationService.RequiresElevation(command.InstallDir)))
-                    {
-                        singleInstance.ReleaseMutex();
-                        acquired = false;
-
-                        string elevatedArgs = command.ToElevatedInstallArguments(WindowsElevationService.QuoteArgument);
-                        if (WindowsElevationService.TryStartElevated(elevatedArgs, out bool cancelledByUser))
-                        {
-                            return 0;
-                        }
-
-                        if (!cancelledByUser)
-                        {
-                            return 1;
-                        }
-
-                        try
-                        {
-                            acquired = singleInstance.WaitOne(TimeSpan.FromSeconds(2));
-                        }
-                        catch (AbandonedMutexException)
-                        {
-                            acquired = true;
-                        }
-
-                        continue;
-                    }
-
-                    break;
-                }
-            }
-
-            InstallCoordinator coordinator = ComposeCoordinator(httpClient, releaseCatalog);
-
-            if (command.Silent || !OperatingSystem.IsWindows())
-            {
-                return RunHeadlessAsync(coordinator, brand, command).GetAwaiter().GetResult();
-            }
-
-            return WindowsProgressWindow.Run((progress, ct) => coordinator.ExecuteAsync(brand, command, progress, ct));
+            case StartupKind.Window:
+            default:
+                return ShowFailure(brand, () => OperatingSystem.IsWindows() ? RunWindow(brand, locations, command, selfPath) : WorkerChannel.Failed);
         }
-        finally
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static int ShowFailure(BrandInstallProfile brand, Func<int> open) => WindowStartup.Run(
+        open,
+        new SetupStrings(SetupStrings.IsVietnameseLanguage(Win32.GetUserDefaultUILanguage()), brand.DisplayName),
+        message => _ = Win32.MessageBoxW(0, message, brand.DisplayName, Win32.MbIconError));
+
+    // The window of an uninstaller runs from the temporary folder, so that nothing of it keeps the install folder.
+    private static void Relocate(InstallCommand command, string selfPath)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "ppn-uninstall-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(folder);
+        string copy = Path.Combine(folder, Path.GetFileName(selfPath));
+        File.Copy(selfPath, copy);
+        using Process? started = Process.Start(new ProcessStartInfo
         {
-            if (acquired)
-            {
-                singleInstance.ReleaseMutex();
-            }
-        }
+            FileName = copy,
+            Arguments = (command with { FromTemp = true }).ToArguments(),
+            WorkingDirectory = folder,
+        });
     }
 
-    private static CachingReleaseCatalog ComposeReleaseCatalog(HttpClient httpClient)
+    [SupportedOSPlatform("windows")]
+    private static int RunWindow(BrandInstallProfile brand, InstallLocations locations, InstallCommand command, string? selfPath)
     {
-        return new CachingReleaseCatalog(
-            new FallbackReleaseCatalog(
-                new ManifestReleaseCatalog(httpClient),
-                new GitHubReleasesApiCatalog(httpClient)));
-    }
-
-    private static InstallCoordinator ComposeCoordinator(HttpClient httpClient, IReleaseCatalog releaseCatalog)
-    {
-        ZipArchiveExtractor extractor = new();
-        FileSystemDirectorySwapper swapper = new();
-        RestartManagerProcessController processController = new();
-        WindowsUninstallRegistry uninstallRegistry = new();
-        WindowsShellShortcutManager shortcutManager = new();
-        WindowsStartupRegistrar startupRegistrar = new();
-
-        PackageDeploymentService deploymentService = new(
-            extractor,
-            swapper,
-            processController,
-            uninstallRegistry,
-            shortcutManager,
-            startupRegistrar);
-
-        InstallFromChannelUseCase installUseCase = new(
-            releaseCatalog,
-            httpClient,
-            processController,
-            swapper,
-            deploymentService);
-
-        ApplyStagedUpdateUseCase updateUseCase = new(
-            processController,
-            uninstallRegistry,
-            swapper,
-            deploymentService);
-
-        UninstallUseCase uninstallUseCase = new(
-            processController,
-            uninstallRegistry,
-            shortcutManager,
-            startupRegistrar,
-            WindowsElevationService.ScheduleDeleteOnReboot);
-
-        return new InstallCoordinator(installUseCase, updateUseCase, uninstallUseCase);
-    }
-
-    private static string BuildForwardedArguments(string[] args, bool appendConfirmed)
-    {
-        string joined = string.Join(' ', Array.ConvertAll(args, WindowsElevationService.QuoteArgument));
-        if (!appendConfirmed)
+        using Mutex single = new(initiallyOwned: true, @"Local\PPNSystems.Install." + brand.Slug, out bool first);
+        if (!first)
         {
-            return joined;
+            SetupStrings strings = new(SetupStrings.IsVietnameseLanguage(Win32.GetUserDefaultUILanguage()), brand.DisplayName);
+            RestartManagerProcessController controller = new();
+            return WindowStartup.SecondAsync(
+                command,
+                strings,
+                message => _ = Win32.MessageBoxW(0, message, brand.DisplayName, Win32.MbIconError),
+                () => SetupWindow.FocusExisting(brand.Slug),
+                pid => controller.WaitForExitAsync(pid, CancellationToken.None),
+                () => controller.LaunchAsync(
+                    File.Exists(locations.ApplicationPath)
+                        ? locations.ApplicationPath
+                        : Path.Combine(locations.EarlierUserDirectory, brand.ExecutableFileName),
+                    verify: false,
+                    CancellationToken.None)).GetAwaiter().GetResult();
         }
 
-        return string.IsNullOrEmpty(joined) ? "--confirmed" : $"{joined} --confirmed";
+        using HttpClient httpClient = new() { Timeout = TimeSpan.FromMinutes(10) };
+        CachingReleaseCatalog catalog = ComposeCatalog(httpClient);
+        WindowsUninstallRegistry registry = new();
+        RestartManagerProcessController processes = new();
+        UserCleanup cleanup = new(brand, locations, registry, new WindowsShellShortcutManager(), processes, new WindowsStartupRegistrar(), selfPath);
+
+        // The copy in the temporary folder is in a place anyone can write, so it elevates an installed one.
+        string worker = !command.FromTemp
+            ? selfPath!
+            : File.Exists(locations.InstallerPath) ? locations.InstallerPath : locations.SetupInstallerPath;
+
+        using SetupWindow window = new(brand);
+        SetupActions actions = new(
+            brand,
+            locations,
+            catalog,
+            registry,
+            processes,
+            cleanup,
+            arguments => WindowsElevationService.StartElevated(worker, arguments) is { } process ? new WindowsWorkerProcess(process) : null,
+            window.ChooseFromMenu);
+        WizardModel model = new(
+            brand,
+            command,
+            actions,
+            window.Post,
+            SetupStrings.IsVietnameseLanguage(Win32.GetUserDefaultUILanguage()),
+            locations.InstallDirectory);
+        return window.Run(brand.Slug, model);
     }
 
-    private static async Task<int> RunHeadlessAsync(
-        InstallCoordinator coordinator,
-        BrandInstallProfile brand,
-        InstallCommand command)
+    private static async Task<int> RunSilentAsync(BrandInstallProfile brand, InstallLocations locations, InstallCommand command)
     {
         try
         {
-            await coordinator.ExecuteAsync(brand, command, progress: null, CancellationToken.None).ConfigureAwait(false);
-            return 0;
+            await RunMachineAsync(brand, locations, command, progress: null, tryStart: null, CancellationToken.None).ConfigureAwait(false);
+            UserCleanup cleanup = new(brand, locations, new WindowsUninstallRegistry(), new WindowsShellShortcutManager(), new RestartManagerProcessController(), new WindowsStartupRegistrar(), Environment.ProcessPath);
+            if (command.Operation == InstallOperation.Uninstall)
+            {
+                cleanup.AfterUninstall(deleteData: false);
+            }
+            else
+            {
+                cleanup.AfterInstall(command);
+            }
+
+            return WorkerChannel.Succeeded;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await Console.Error.WriteLineAsync(InstallStrings.FormatError(ex, brand.DisplayName)).ConfigureAwait(false);
-            return 1;
+            SetupStrings strings = new(vietnamese: false, brand.DisplayName);
+            await Console.Error.WriteLineAsync(strings.Error(WorkerChannel.Describe(ex))).ConfigureAwait(false);
+            return WorkerChannel.Failed;
         }
     }
+
+    // Elevated: one at a time on the whole computer.
+    private static async Task RunMachineAsync(
+        BrandInstallProfile brand,
+        InstallLocations locations,
+        InstallCommand command,
+        IProgress<InstallProgress>? progress,
+        Func<CancellationToken, Task<bool>>? tryStart,
+        CancellationToken cancellationToken)
+    {
+        using HttpClient httpClient = new() { Timeout = TimeSpan.FromMinutes(10) };
+        MachineInstaller installer = new(
+            brand,
+            locations,
+            ComposeCatalog(httpClient),
+            httpClient,
+            new RestartManagerProcessController(),
+            new WindowsUninstallRegistry(),
+            new WindowsShellShortcutManager(),
+            new WindowsMsiProducts(),
+            WindowsElevationService.ScheduleDeleteOnReboot,
+            Environment.ProcessPath);
+        await installer.RunAsync(command, progress, tryStart, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static CachingReleaseCatalog ComposeCatalog(HttpClient httpClient) => new(
+        new FallbackReleaseCatalog(new ManifestReleaseCatalog(httpClient), new GitHubReleasesApiCatalog(httpClient)));
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial int SetDefaultDllDirectories(uint directoryFlags);
 }
