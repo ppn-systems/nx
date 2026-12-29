@@ -201,7 +201,7 @@ internal sealed class AttachmentSessionService
         SendChannelMessageOutcome outcome;
         try
         {
-            outcome = await _channelMessages.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, [], ct).ConfigureAwait(false);
+            outcome = await _channelMessages.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, [], quoteReply?.TargetMessageId, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (RequestRejectionMapper.TryMap(ex, out OpStatus rejection))
         {

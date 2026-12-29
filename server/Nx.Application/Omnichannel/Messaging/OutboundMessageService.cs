@@ -170,6 +170,12 @@ public sealed class OutboundMessageService : IOutboundMessageService
         }
 
         // A provider that accepts replies only for a while after the customer's last message would fail the job later.
+        if (quotedMessageId is not null && !ChannelCapabilitiesTable.For(account.Kind).Quotes)
+        {
+            // Refused rather than sent without its context: the connector of the platform would drop the quote.
+            return Failed(OpStatus.Invalid);
+        }
+
         if (!ReplyWindowPolicy.AllowsReply(ChannelCapabilitiesTable.For(account.Kind), conversation.LastInboundAt, _time.GetUtcNow()))
         {
             // A repeat of a send that is already stored (its reply was lost) is answered as stored, not as "nothing was stored".

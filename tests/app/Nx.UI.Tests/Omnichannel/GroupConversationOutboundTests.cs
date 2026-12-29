@@ -123,13 +123,13 @@ public sealed class GroupConversationOutboundTests
                 Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, objectId, "https://sidecar.example.test", "ticket", 0));
         _ = zaloSocket.Storage.CompleteObjectUploadAsync(objectId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        _ = zaloSocket.ChannelMessages.SendChannelMessageAsync(s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+        _ = zaloSocket.ChannelMessages.SendChannelMessageAsync(s_room, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Ok, Guid.CreateVersion7(), 9, 1_700_000_000_000));
 
         ChatMessageItem sent = await zalo.SendAsync(s_room, clientId, file, string.Empty, null, [], false, default).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
-        _ = await zaloSocket.ChannelMessages.Received(1).SendChannelMessageAsync(s_room, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await zaloSocket.ChannelMessages.Received(1).SendChannelMessageAsync(s_room, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         using HttpClient httpFacebook = new(new FakeSidecarHandler());
         (AttachmentSessionService facebook, ISocketSession facebookSocket) = AttachmentService(ChannelKind.FacebookPage, httpFacebook);

@@ -77,7 +77,7 @@ public sealed class AttachmentSessionServiceTests
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, file, "  ", null, [], false, default).ConfigureAwait(true);
 
         _ = await f.Socket.Storage.Received(1).RequestObjectUploadAsync(StorageObjectPurpose.ChatAttachment, Guid.Empty, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, string.Empty, objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await f.Socket.Messages.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default, default, default).ConfigureAwait(true);
         Assert.Equal(objectId, sent.Attachment!.ObjectId);
         Assert.Equal(string.Empty, sent.Body);
@@ -132,7 +132,7 @@ public sealed class AttachmentSessionServiceTests
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), "  chú thích ", null, [], false, default).ConfigureAwait(true);
 
         // One packet carries file and caption: the server splits it into ordered jobs, the client shows one bubble.
-        _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal("chú thích", sent.Body);
         Assert.Equal(objectId, sent.Attachment!.ObjectId);
     }
@@ -268,6 +268,24 @@ public sealed class AttachmentSessionServiceTests
         Assert.Equal(objectId, stored.Attachment!.ObjectId);
     }
 
+    // The one way a quoted file reaches the socket: a first send is held back, a repeat leaves the answer to the server.
+    [Fact]
+    public async Task Repeat_OfAQuotedFileToACustomer_PutsTheQuoteOnThePacket()
+    {
+        using Fixture f = new();
+        f.Channel(ChannelKind.ZaloPersonal);
+        Guid objectId = Guid.CreateVersion7();
+        Guid clientId = Guid.CreateVersion7();
+        f.ArrangeUpload(objectId);
+        f.ArrangeChannelSend(clientId, OpStatus.Invalid);
+        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "Khách", "câu hỏi");
+
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(16), "chú thích", quote, [], false, CancellationToken.None, repeat: true).ConfigureAwait(true);
+
+        _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), quote.TargetMessageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
+    }
+
     private static PickedMediaFile Png(int size) => new() { FileName = "a.png", ContentType = "image/png", Data = new byte[size] };
 
     private sealed class Fixture : IDisposable
@@ -313,7 +331,7 @@ public sealed class AttachmentSessionServiceTests
         }
 
         public void ArrangeChannelSend(Guid clientId, OpStatus status)
-            => _ = this.Socket.ChannelMessages.SendChannelMessageAsync(s_conversation, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
+            => _ = this.Socket.ChannelMessages.SendChannelMessageAsync(s_conversation, clientId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
                 .Returns(new SendChannelMessageOutcome(status, Guid.CreateVersion7(), 9, 1_700_000_000_000));
 
         public void AssertRefused(ChatMessageItem sent)

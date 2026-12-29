@@ -77,9 +77,10 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
         string body,
         Guid? attachmentObjectId,
         IReadOnlyList<ChannelMentionWire> mentions,
+        Guid? quotedMessageId,
         CancellationToken ct = default)
         => _channel.RequestPooledAsync<SendChannelMessage, SendChannelMessageReply, SendChannelMessageOutcome>(
-            req => PopulateSendChannelMessage(req, conversationId, clientMessageId, body, attachmentObjectId, mentions),
+            req => PopulateSendChannelMessage(req, conversationId, clientMessageId, body, attachmentObjectId, mentions, quotedMessageId),
             static reply => CopySendOutcome(reply),
             ct);
 
@@ -110,13 +111,14 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
     public Task<OpStatus> RecallChannelMessageAsync(Guid conversationId, Guid messageId, CancellationToken ct = default)
         => _channel.SendMutationAsync<RecallChannelMessage>(req => PopulateRecallChannelMessage(req, conversationId, messageId), ct);
 
-    internal static void PopulateSendChannelMessage(SendChannelMessage req, Guid conversationId, Guid clientMessageId, string? body, Guid? attachmentObjectId, IReadOnlyList<ChannelMentionWire> mentions)
+    internal static void PopulateSendChannelMessage(SendChannelMessage req, Guid conversationId, Guid clientMessageId, string? body, Guid? attachmentObjectId, IReadOnlyList<ChannelMentionWire> mentions, Guid? quotedMessageId)
     {
         ArgumentNullException.ThrowIfNull(mentions);
         req.ConversationId = conversationId;
         req.ClientMessageId = clientMessageId;
         req.Body = body ?? string.Empty;
         req.AttachmentObjectId = attachmentObjectId ?? Guid.Empty;
+        req.QuotedMessageId = quotedMessageId ?? Guid.Empty;
         req.Mentions = mentions.Count == 0 ? [] : [.. mentions];
     }
 

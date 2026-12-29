@@ -27,6 +27,7 @@ public sealed record ChannelCapabilities
     /// How long after the customer's last message the provider accepts a normal reply, or <see langword="null"/> when it has no such limit.
     /// </param>
     /// <param name="egressProxy">Whether the connector of the platform can send its traffic through a proxy of the account.</param>
+    /// <param name="quotes">Whether a reply can quote a message of the conversation.</param>
     /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive, or <paramref name="replyWindow"/> is.</exception>
@@ -44,7 +45,8 @@ public sealed record ChannelCapabilities
         ExternalAccountIdFormat externalAccountIdFormat,
         bool unofficialInterface,
         TimeSpan? replyWindow = null,
-        bool egressProxy = false)
+        bool egressProxy = false,
+        bool quotes = false)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         if (maxTextChars is int cap && cap <= 0)
@@ -86,6 +88,7 @@ public sealed record ChannelCapabilities
         this.UnofficialInterface = unofficialInterface;
         this.ReplyWindow = replyWindow;
         this.EgressProxy = egressProxy;
+        this.Quotes = quotes;
     }
 
     /// <summary>Gets the platform.</summary>
@@ -134,6 +137,9 @@ public sealed record ChannelCapabilities
 
     /// <summary>Gets a value indicating whether an account of the platform may be given an egress proxy.</summary>
     public bool EgressProxy { get; }
+
+    /// <summary>Gets a value indicating whether a reply can quote a message of the conversation.</summary>
+    public bool Quotes { get; }
 
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>
