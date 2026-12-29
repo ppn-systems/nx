@@ -533,6 +533,11 @@ textarea:focus { border-color: var(--accent); }
 /* ---- CRM: the table of all customers. A row opens its record: the link of the name is stretched over it. ---- */
 .book-bar { align-items: center; }
 .book-bar__count { margin: 0 auto 0 0; }
+.book-bar__files { display: contents; }
+.file-pick { position: relative; cursor: pointer; }
+.file-pick:focus-within { box-shadow: var(--focus-ring); }
+.file-row__name { min-width: 0; overflow-wrap: anywhere; }
+.btn--link.file-row__sample { padding-inline: 0; }
 .book-filters { margin-bottom: var(--space-4); }
 .book-filters__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); column-gap: var(--space-3); }
 .book-filters__checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
@@ -564,6 +569,8 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; }
     .crm-filters .segmented button { flex: 1 0 auto; padding-inline: var(--space-3); white-space: nowrap; }
     .crm-filters .field { flex: 1 1 0; }
     .crm-filters__step--board { display: none; }
+    .book-bar__files { display: grid; flex: 1 1 100%; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); }
+    .book-bar__add { flex: 1 1 100%; }
     .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
     .board__col:not(.board__col--shown) { display: none; }
 }

@@ -25,11 +25,14 @@
                     break;
                 default:
                     <p>@Format("Book_Import_Help", CustomerFile.MaxLines)</p>
-                    <div class="field">
-                        <label class="field__label" for="book-import-file">@L["Import_File"]</label>
-                        <InputFile id="book-import-file" accept=".csv,text/csv" OnChange="ReadAsync" />
+                    <div class="cluster file-row">
+                        <label class="btn btn--secondary btn--sm file-pick">
+                            @L["Import_File"]
+                            <InputFile id="book-import-file" class="visually-hidden" accept=".csv,text/csv" aria-describedby="book-import-filename" OnChange="ReadAsync" />
+                        </label>
+                        <span id="book-import-filename" class="file-row__name">@_fileName</span>
+                        <button id="book-import-sample" type="button" class="btn btn--link btn--sm file-row__sample" @onclick="SaveSampleAsync">@L["Import_Sample"]</button>
                     </div>
-                    <button id="book-import-sample" type="button" class="btn btn--link btn--sm" @onclick="SaveSampleAsync">@L["Import_Sample"]</button>
                     @if (Import.ErrorKey is not null)
                     {
                         <p id="book-import-error" class="error" role="alert">@Format(Import.ErrorKey, CustomerFile.MaxLines)</p>
@@ -85,6 +88,7 @@
 
 @code {
     private int _reading;
+    private string _fileName = string.Empty;
 
     [Parameter, EditorRequired] public CustomerImport Import { get; set; } = default!;
 
@@ -106,6 +110,7 @@
     private async Task ReadAsync(InputFileChangeEventArgs e)
     {
         _reading++;
+        _fileName = e.File.Name;
         try
         {
             if (e.File.Size > CustomerFile.MaxBytes)

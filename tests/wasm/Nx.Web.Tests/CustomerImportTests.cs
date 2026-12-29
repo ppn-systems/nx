@@ -101,7 +101,7 @@ public sealed class CustomerImportTests
 
         Assert.Equal((1, 3), (import.AddedCount, import.SkippedCount));
         Assert.Equal(
-            ["Binh|0900 000 002|NumberInUse/", "Chi||Invalid/", "|0900 000 003|Invalid/Import_Problem_NoName"],
+            ["Binh|0900 000 002|NumberInUse/", "Chi||Invalid/", "|0900 000 003|Invalid/Book_Import_NoName"],
             rows.Skip(1).Select(static r => $"{r[0]}|{r[1]}|{r[5]}"));
     }
 

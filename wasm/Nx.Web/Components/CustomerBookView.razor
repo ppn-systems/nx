@@ -23,17 +23,22 @@
         }
     </button>
     <p id="book-count" class="muted book-bar__count" role="status">@Count</p>
-    @if (_import.CanImport)
+    @if (_import.CanImport || _export.CanExport)
     {
-        <button id="book-import" type="button" class="btn btn--secondary" @onclick="_import.Open">@L["Book_Import"]</button>
-    }
-    @if (_export.CanExport && _screen.IsLoaded && _screen.Customers.Count > 0)
-    {
-        <button id="book-export" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="AskExport">@L["Book_Export"]</button>
+        <span class="book-bar__files">
+            @if (_import.CanImport)
+            {
+                <button id="book-import" type="button" class="btn btn--secondary" @onclick="_import.Open">@L["Book_Import"]</button>
+            }
+            @if (_export.CanExport && _screen.IsLoaded && _screen.Customers.Count > 0)
+            {
+                <button id="book-export" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="AskExport">@L["Book_Export"]</button>
+            }
+        </span>
     }
     @if (_add.CanAdd)
     {
-        <button id="book-add" type="button" class="btn btn--primary" @onclick="_add.Open">@L["Book_Add"]</button>
+        <button id="book-add" type="button" class="btn btn--primary book-bar__add" @onclick="_add.Open">@L["Book_Add"]</button>
     }
 </div>
 

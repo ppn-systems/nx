@@ -1617,11 +1617,12 @@
   <data name="Book_SeeHolder" xml:space="preserve"><value>Xem khách đó</value></data>
   <data name="Book_Import" xml:space="preserve"><value>Nhập từ tệp</value></data>
   <data name="Book_Import_Title" xml:space="preserve"><value>Thêm khách từ tệp</value></data>
-  <data name="Book_Import_Help" xml:space="preserve"><value>Tệp CSV có các cột Tên khách, Số điện thoại, Ngày sinh, Email và Giới tính. Chỉ cần cột Tên khách. Tối đa {0} dòng và 1 MB. Tệp được đọc trên máy này, không gửi đi</value></data>
+  <data name="Book_Import_Help" xml:space="preserve"><value>Cần cột Tên khách. Có thể thêm Số điện thoại, Ngày sinh, Email, Giới tính. Tối đa {0:N0} dòng, 1 MB.</value></data>
   <data name="Book_Import_SampleName" xml:space="preserve"><value>Nguyễn Văn An</value></data>
   <data name="Book_Import_Header" xml:space="preserve"><value>Dòng đầu cần có cột Tên khách. Xem tệp mẫu</value></data>
-  <data name="Book_Import_TooManyLines" xml:space="preserve"><value>Tệp có quá {0} dòng. Hãy chia thành nhiều tệp</value></data>
+  <data name="Book_Import_TooManyLines" xml:space="preserve"><value>Tệp có quá {0:N0} dòng. Hãy chia thành nhiều tệp</value></data>
   <data name="Book_Import_TooBig" xml:space="preserve"><value>Tệp lớn hơn 1 MB. Hãy chia thành nhiều tệp</value></data>
+  <data name="Book_Import_NoName" xml:space="preserve"><value>Thiếu tên khách</value></data>
   <data name="Book_Import_BadPhone" xml:space="preserve"><value>Số điện thoại chưa đúng</value></data>
   <data name="Book_Import_BadBirthday" xml:space="preserve"><value>Ngày sinh chưa đúng</value></data>
   <data name="Book_Import_BadGender" xml:space="preserve"><value>Giới tính chỉ ghi Nam, Nữ hoặc Khác</value></data>

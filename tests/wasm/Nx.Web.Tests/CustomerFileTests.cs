@@ -33,7 +33,7 @@ public sealed class CustomerFileTests
     }
 
     [Theory]
-    [InlineData(",0900000001,,,", "Import_Problem_NoName")]
+    [InlineData(",0900000001,,,", "Book_Import_NoName")]
     [InlineData("An,12345,,,", "Book_Import_BadPhone")]
     [InlineData("An,abc,,,", "Book_Import_BadPhone")]
     [InlineData("An,,31/02,,", "Book_Import_BadBirthday")]

@@ -105,7 +105,7 @@ public static class CustomerFile
 
         if (name.Length == 0)
         {
-            return Problem("Import_Problem_NoName");
+            return Problem("Book_Import_NoName");
         }
 
         if (name.Length > MaxName)

@@ -51,8 +51,9 @@ public sealed class CustomerBookTransferPageTests : CustomerBookHarness
         DomRenderer page = await this.ShowImportAsync("name,phone\nAn,0900000001\n,0900000002").ConfigureAwait(true);
 
         Assert.Empty(_sent);
+        Assert.Equal("customers.csv", (await page.ByIdAsync("book-import-filename").ConfigureAwait(true)).Text.Trim());
         string problems = (await page.ByIdAsync("book-import-problems").ConfigureAwait(true)).Text;
-        Assert.Contains("Import_Problem_NoName", problems, StringComparison.Ordinal);
+        Assert.Contains("Book_Import_NoName", problems, StringComparison.Ordinal);
         Assert.Contains("0900000002", problems, StringComparison.Ordinal);
         Assert.DoesNotContain("0900000001", problems, StringComparison.Ordinal);
         int reads = this.Asked.Count;

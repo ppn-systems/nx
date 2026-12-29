@@ -2009,7 +2009,7 @@ async function bookFileFlow(page, pg) {
     const summary = await page.locator('#book-import-summary').innerText();
     const problems = await page.locator('#book-import-problems tbody').innerText();
     check('a file is previewed: what will be added and each problem, with nothing written', summary.includes('Sẽ thêm 3 khách')
-        && problems.includes('Thiếu họ tên') && problems.includes('Trùng số với dòng 2') && fromFile() === '', `${summary} / ${problems}`);
+        && problems.includes('Thiếu tên khách') && problems.includes('Trùng số với dòng 2') && fromFile() === '', `${summary} / ${problems}`);
     await page.click('#book-import-confirm');
     await page.waitForSelector('#book-import-result', { timeout: 30000 });
     const result = await page.locator('#book-import-result').innerText();

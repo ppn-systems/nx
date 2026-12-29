@@ -1617,11 +1617,12 @@
   <data name="Book_SeeHolder" xml:space="preserve"><value>Open that customer</value></data>
   <data name="Book_Import" xml:space="preserve"><value>Import from a file</value></data>
   <data name="Book_Import_Title" xml:space="preserve"><value>Add customers from a file</value></data>
-  <data name="Book_Import_Help" xml:space="preserve"><value>A CSV file with the columns Customer name, Phone, Birthday, Email and Gender. Only Customer name is required. At most {0} lines and 1 MB. The file is read on this computer and not sent</value></data>
+  <data name="Book_Import_Help" xml:space="preserve"><value>The Customer name column is required. Phone, Birthday, Email and Gender may be added. At most {0:N0} lines, 1 MB.</value></data>
   <data name="Book_Import_SampleName" xml:space="preserve"><value>An Nguyen</value></data>
   <data name="Book_Import_Header" xml:space="preserve"><value>The first line needs a Customer name column. See the sample file</value></data>
-  <data name="Book_Import_TooManyLines" xml:space="preserve"><value>The file has more than {0} lines. Split it into several files</value></data>
+  <data name="Book_Import_TooManyLines" xml:space="preserve"><value>The file has more than {0:N0} lines. Split it into several files</value></data>
   <data name="Book_Import_TooBig" xml:space="preserve"><value>The file is over 1 MB. Split it into several files</value></data>
+  <data name="Book_Import_NoName" xml:space="preserve"><value>No customer name</value></data>
   <data name="Book_Import_BadPhone" xml:space="preserve"><value>The phone number is not valid</value></data>
   <data name="Book_Import_BadBirthday" xml:space="preserve"><value>The birthday is not valid</value></data>
   <data name="Book_Import_BadGender" xml:space="preserve"><value>Gender is Male, Female or Other</value></data>
