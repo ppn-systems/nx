@@ -47,6 +47,15 @@ public interface ICustomerCareClient
     /// <summary>Finishes a task.</summary>
     Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default);
 
+    /// <summary>Reads one page of the customers in care, the most urgent first.</summary>
+    Task<CustomerListPage> LoadCustomersAsync(CustomerListRequest request, CustomerListKey? after, CancellationToken ct = default);
+
+    /// <summary>Reads how many customers in care there are, by next task and by step.</summary>
+    Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, CancellationToken ct = default);
+
+    /// <summary>Names members of the organization; a member without a name maps to an empty text or is left out.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default);
+
     /// <summary>Changed deals; raised on any thread.</summary>
     IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged);
 
