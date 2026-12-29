@@ -67,6 +67,8 @@ public sealed class ClientGuardCoverageTests
         ["ListInboxConversations.MaxTagIds"] = "no screen sends it yet; prompt 698 (the app's filter bar) adds the client limit and removes this entry",
         ["ListInboxConversations.MaxChannelAccountIds"] = "no screen sends it yet; prompt 698 (the app's filter bar) adds the client limit and removes this entry",
         ["GetInboxCounts.MaxChannelAccountIds"] = "no screen sends it yet; prompt 698 (the app's filter bar) adds the client limit and removes this entry",
+        ["ListCustomerBook.MaxTagIds"] = "no screen sends it yet; prompts 704 and 705 build the filter of the book of customers, add the client limit and remove this entry",
+        ["ListCustomerBook.MaxChannelAccountIds"] = "no screen sends it yet; prompts 704 and 705 build the filter of the book of customers, add the client limit and remove this entry",
         ["AddAdministeredRoomMembers.MaxMemberIds"] = "the Blazor portal adds one person at a time",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxAddMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxRemoveMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",
