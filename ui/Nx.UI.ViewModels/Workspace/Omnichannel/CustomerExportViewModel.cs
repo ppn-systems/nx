@@ -44,9 +44,13 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
-    /// <summary>Gets a value indicating whether the open conversation offers the export to this member.</summary>
+    /// <summary>
+    /// Gets a value indicating whether the open conversation offers the export to this member. The server asks for the
+    /// right and for an administrator's rank, so a role that holds only the right is not offered what it would be refused.
+    /// </summary>
     public bool CanOffer
         => _session is ICustomerExportSource
+            && _session.Account.IsOrganizationAdmin
             && _session.Account.EffectivePermissions.Contains(Permission)
             && this.CustomerOfActiveRoom() != Guid.Empty;
 
@@ -92,10 +96,10 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
     /// <inheritdoc />
     public void Dispose() => _loc.PropertyChanged -= this.OnLocaleChanged;
 
-    /// <summary>Re-reads what is offered after the conversation or the member's rights changed; another customer closes the confirmation.</summary>
+    /// <summary>Re-reads what is offered after the conversation or the member's rights changed; another customer or a lost right closes the confirmation.</summary>
     internal void Refresh()
     {
-        if (this.IsOpen && this.CustomerOfActiveRoom() != _contactId)
+        if (this.IsOpen && (!this.CanOffer || this.CustomerOfActiveRoom() != _contactId))
         {
             this.IsOpen = false;
         }

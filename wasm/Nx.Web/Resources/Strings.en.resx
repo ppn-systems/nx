@@ -190,7 +190,7 @@
   <data name="Perm_Name_compliance_audit_read" xml:space="preserve"><value>Read the audit log</value></data>
   <data name="Perm_Text_compliance_audit_read" xml:space="preserve"><value>See the log of administrative and security actions.</value></data>
   <data name="Perm_Name_compliance_export" xml:space="preserve"><value>Export personal data</value></data>
-  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Export the personal data of a member, or of a sender in a Zalo group, on request. Works only in a role of priority 200 or higher.</value></data>
+  <data name="Perm_Text_compliance_export" xml:space="preserve"><value>Export the personal data of a member, a customer, or a sender in a Zalo group, on request. Works only in a role of priority 200 or higher.</value></data>
   <data name="Perm_Risk_compliance_export" xml:space="preserve"><value>Takes other people’s personal data out of the system.</value></data>
   <data name="Perm_Name_compliance_erase" xml:space="preserve"><value>Erase personal data</value></data>
   <data name="Perm_Text_compliance_erase" xml:space="preserve"><value>Permanently erase the personal data of a member, a customer contact or a sender in a Zalo group. Works only in a role of priority 200 or higher.</value></data>
