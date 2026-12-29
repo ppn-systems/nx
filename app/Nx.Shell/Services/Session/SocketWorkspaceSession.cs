@@ -142,7 +142,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         this.FriendRequestClient = new ChannelFriendRequestSessionService(socket.ChannelFriends);
         this.GroupParticipantClient = new GroupParticipantSessionService(socket.GroupParticipants);
         this.ConversationHistoryClient = history;
-        CustomerCareSessionService care = new(socket.Deals, socket.FollowUps, this, _channelRoomStore);
+        CustomerCareSessionService care = new(
+            socket.Deals, socket.FollowUps, this, _channelRoomStore, socket.Customers, _memberDirectory.ResolveNamesAsync);
         this.CustomerCareClient = care;
         _subscriptions.Add(_socket.Deals.SubscribeDealChanged(care.OnDealPush));
         _subscriptions.Add(_socket.FollowUps.SubscribeFollowUpChanged(care.OnTaskPush));

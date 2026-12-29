@@ -133,7 +133,8 @@ internal static class ChannelVmFixture
         IReadOnlyList<QuickReplyTemplate>? replies = null,
         IReadOnlyList<ConversationLabelItem>? labels = null,
         IReadOnlyList<Guid>? assignees = null,
-        bool withConnection = false)
+        bool withConnection = false,
+        bool withAccess = false)
     {
         ConversationRoomItem room = new()
         {
@@ -149,11 +150,18 @@ internal static class ChannelVmFixture
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
 
-        IWorkspaceSession session = withConnection
-            ? (IWorkspaceSession)Substitute.For(
-                [typeof(IWorkspaceSession), typeof(IRoomHistoryWorkspaceSession), typeof(IMemberNameWorkspaceSession), typeof(ISessionConnectionWorkspaceSession)],
-                [])
-            : Substitute.For<IWorkspaceSession, IRoomHistoryWorkspaceSession, IMemberNameWorkspaceSession>();
+        List<Type> ports = [typeof(IWorkspaceSession), typeof(IRoomHistoryWorkspaceSession), typeof(IMemberNameWorkspaceSession)];
+        if (withConnection)
+        {
+            ports.Add(typeof(ISessionConnectionWorkspaceSession));
+        }
+
+        if (withAccess)
+        {
+            ports.Add(typeof(ICustomerAccessWorkspaceSession));
+        }
+
+        IWorkspaceSession session = (IWorkspaceSession)Substitute.For([.. ports], []);
         IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
         _ = names.WithMemberName(Arg.Any<ConversationRoomItem>()).Returns(static call => call.Arg<ConversationRoomItem>());
         _ = names.WithMemberName(Arg.Any<ChatMessageItem>()).Returns(static call => call.Arg<ChatMessageItem>());

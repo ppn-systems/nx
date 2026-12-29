@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.UI.Core.Abstractions;
@@ -21,15 +22,16 @@ public sealed partial class ShowcaseWorkspaceSession
     /// <inheritdoc />
     public ICustomerCareClient? CustomerCareClient => _customerCare;
 
-    // One customer with an open deal and a task for today, one without a deal whose task is overdue.
+    // Two customers with a conversation, and a few more so that every filter of the list has something.
     private void SeedCustomerCare(DateTimeOffset now)
     {
-        _customerCare = new ShowcaseCustomerCareClient(_time, _rooms, room => this.OmnichannelConversationChanged?.Invoke(room));
+        _customerCare = new ShowcaseCustomerCareClient(_time, _meId, _rooms, room => this.OmnichannelConversationChanged?.Invoke(room));
         _customerCare.Seed(now);
     }
 
     private sealed class ShowcaseCustomerCareClient(
         TimeProvider time,
+        Guid me,
         Dictionary<Guid, ConversationRoomItem> rooms,
         Action<ConversationRoomItem> raise) : ICustomerCareClient
     {
@@ -42,6 +44,11 @@ public sealed partial class ShowcaseWorkspaceSession
 
         private readonly List<CustomerDeal> _deals = [];
         private readonly List<CustomerTask> _tasks = [];
+
+        // Customers without a conversation here: their name and who looks after them.
+        private readonly Dictionary<Guid, (string Name, Guid AssigneeId)> _others = [];
+
+        private static readonly Guid s_colleague = Guid.Parse("01930000-0000-7000-8000-000000000105");
 
         private event Action<CustomerDeal>? DealChanged;
 
@@ -62,10 +69,92 @@ public sealed partial class ShowcaseWorkspaceSession
             _deals.Add(new(Guid.CreateVersion7(), lanAnh, _stages[2].StageId, "Gói dùng thử", 5_000_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-40), 3));
             _deals.Add(new(Guid.CreateVersion7(), lanAnh, _stages[2].StageId, "Gói 80 nhân sự", 85_000_000, DealOutcome.Won, DealLostReason.None, now.AddDays(-200), 2));
             _deals.Add(new(Guid.CreateVersion7(), tuanKiet, _stages[1].StageId, "Ứng dụng điện thoại", null, DealOutcome.Lost, DealLostReason.NotNow, now.AddDays(-12), 2));
-            _tasks.Add(new(Guid.CreateVersion7(), lanAnh, lanAnhRoom, FollowUpKind.Call, "Gửi báo giá", now.AddMinutes(90), 1, null));
-            _tasks.Add(new(Guid.CreateVersion7(), tuanKiet, tuanKietRoom, FollowUpKind.Message, string.Empty, now.AddHours(-20), 1, null));
+            _tasks.Add(new(Guid.CreateVersion7(), lanAnh, lanAnhRoom, FollowUpKind.Call, "Gửi báo giá", now.AddMinutes(90), 1, null) { MemberId = me });
+            _tasks.Add(new(Guid.CreateVersion7(), tuanKiet, tuanKietRoom, FollowUpKind.Message, string.Empty, now.AddHours(-20), 1, null) { MemberId = me });
+            this.Seed("Cô Thu Hà", _stages[0].StageId, null, now.AddDays(-2), me);
+            this.Seed("Anh Minh Đức", _stages[1].StageId, 12_000_000, now.AddDays(3), s_colleague);
+            this.Seed("Chị Bích Ngọc", _stages[2].StageId, 80_000_000, null, me);
             this.Mirror(lanAnh);
             this.Mirror(tuanKiet);
+        }
+
+        private void Seed(string name, Guid stageId, long? amount, DateTimeOffset? due, Guid assignee)
+        {
+            Guid contactId = Guid.CreateVersion7();
+            _others[contactId] = (name, assignee);
+            _deals.Add(new(Guid.CreateVersion7(), contactId, stageId, string.Empty, amount, DealOutcome.Open, DealLostReason.None, null, 1));
+            if (due is { } at)
+            {
+                _tasks.Add(new(Guid.CreateVersion7(), contactId, Guid.Empty, FollowUpKind.Call, string.Empty, at, 1, null) { MemberId = assignee });
+            }
+        }
+
+        public Task<CustomerListPage> LoadCustomersAsync(CustomerListRequest request, CustomerListKey? after, CancellationToken ct = default)
+        {
+            DateTimeOffset now = time.GetUtcNow();
+            List<CustomerListEntry> all = [.. this.InCare(request.Mine)
+                .Where(e => request.StageId == Guid.Empty || e.Deal?.StageId == request.StageId)
+                .Where(e => request.Filter switch
+                {
+                    CustomerListFilter.Overdue => e.Task is { } task && task.DueAtUtc < now,
+                    CustomerListFilter.Today => e.Task is { } task && task.DueAtUtc >= now && task.DueAtUtc <= request.EndOfDayUtc,
+                    CustomerListFilter.WithoutFollowUp => e.Task is null,
+                    CustomerListFilter.All => true,
+                    _ => true,
+                })
+                .OrderBy(static e => !e.Key.HasTask)
+                .ThenBy(static e => e.Key.AtUnixMs)
+                .ThenBy(static e => e.Key.ContactId)];
+
+            // The whole list is one page: a showcase holds a handful of customers.
+            return Task.FromResult(new CustomerListPage(OpStatus.Ok, after is null ? all : [], null));
+        }
+
+        public Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, CancellationToken ct = default)
+        {
+            DateTimeOffset now = time.GetUtcNow();
+            List<CustomerListEntry> all = [.. this.InCare(mine)];
+            return Task.FromResult(new CustomerTotals(
+                OpStatus.Ok,
+                all.Count,
+                all.Count(e => e.Task is { } task && task.DueAtUtc < now),
+                all.Count(e => e.Task is { } task && task.DueAtUtc >= now && task.DueAtUtc <= endOfDayUtc),
+                all.Count(static e => e.Task is null),
+                [.. all.Where(static e => e.Deal is not null)
+                    .GroupBy(static e => e.Deal!.StageId)
+                    .Select(static g => new CustomerStageTotal(g.Key, g.Count(), g.Sum(static e => e.Deal!.Amount ?? 0)))]));
+        }
+
+        public Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+                memberIds.Distinct().ToDictionary(static id => id, static id => id == s_colleague ? "Anh Tuấn Lê" : string.Empty));
+
+        // A customer is in care with an open deal or an open task.
+        private IEnumerable<CustomerListEntry> InCare(bool mine)
+        {
+            foreach (Guid contactId in _deals.Where(static d => d.Outcome == DealOutcome.Open).Select(static d => d.ContactId)
+                         .Union(_tasks.Where(static t => t.DoneAtUtc is null).Select(static t => t.ContactId)))
+            {
+                CustomerDeal? deal = _deals.Find(d => d.ContactId == contactId && d.Outcome == DealOutcome.Open);
+                CustomerTask? task = _tasks.Find(t => t.ContactId == contactId && t.DoneAtUtc is null);
+                ConversationRoomItem? room = rooms.Values.FirstOrDefault(r => r.ChannelContactId == contactId);
+                bool other = _others.TryGetValue(contactId, out (string Name, Guid AssigneeId) held);
+                IReadOnlyList<Guid> assignees = other ? [held.AssigneeId] : room?.AssigneeMemberIds ?? [];
+                if (mine && !assignees.Contains(me) && task?.MemberId != me)
+                {
+                    continue;
+                }
+
+                // Without a task the order goes by the deal; a showcase has no change times, so by its identifier.
+                yield return new CustomerListEntry(
+                    other ? held.Name : room?.Title ?? string.Empty,
+                    room?.RoomId ?? Guid.Empty,
+                    room?.ExternalChannel ?? default,
+                    assignees,
+                    deal,
+                    task,
+                    new CustomerListKey(contactId, task is not null, task?.DueAtUtc.ToUnixTimeMilliseconds() ?? 0));
+            }
         }
 
         public Task<(OpStatus Status, IReadOnlyList<CustomerDealStage> Stages)> LoadStagesAsync(CancellationToken ct = default)
@@ -119,7 +208,10 @@ public sealed partial class ShowcaseWorkspaceSession
             Guid contactId = room.ChannelContactId;
             _ = _tasks.RemoveAll(t => t.ContactId == contactId && t.DoneAtUtc is null);
             CustomerTask task = new(
-                Guid.CreateVersion7(), contactId, conversationId, draft.Kind, draft.Note.Trim(), draft.DueAtUtc, 1, null);
+                Guid.CreateVersion7(), contactId, conversationId, draft.Kind, draft.Note.Trim(), draft.DueAtUtc, 1, null)
+            {
+                MemberId = draft.MemberId == Guid.Empty ? me : draft.MemberId,
+            };
             _tasks.Add(task);
             this.Mirror(contactId);
             this.TaskChanged?.Invoke(contactId, task);

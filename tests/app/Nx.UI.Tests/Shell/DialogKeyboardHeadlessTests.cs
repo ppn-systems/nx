@@ -154,12 +154,13 @@ public sealed class DialogKeyboardHeadlessTests
                 Assert.True(ReferenceEquals(composer, scene.Focused), $"{dialog.Name}: focus did not return");
             }
 
-            // The list is all of them: what is left are the gates, and the trust question of the server screen.
+            // The list is all of them: what is left are the gates, the trust question of the server screen, and the new
+            // time of a customer's task, which CustomerListViewHeadlessTests holds in the customer list.
             KeptParts.BuildAll(scene.View);
             scene.Pump();
             Control[] others = [.. scene.Roots().Except(seen)];
             Assert.Equal(
-                ["Border", "Border", "PrivacyNoticeGateView", "RequiredPasswordView"],
+                ["Border", "Border", "Border", "PrivacyNoticeGateView", "RequiredPasswordView"],
                 others.Select(static other => other.GetType().Name).Order(StringComparer.Ordinal));
         });
 
@@ -313,7 +314,7 @@ public sealed class DialogKeyboardHeadlessTests
             ];
 
             // A scrim that takes no pointer input, like the drop hint, covers nothing and is no dialog.
-            Assert.Equal(23, scrims.Length);
+            Assert.Equal(24, scrims.Length);
             Assert.All(scrims, border => Assert.True(
                 DialogBehavior.GetIsDialog(border),
                 $"a scrim in {border.FindLogicalAncestorOfType<UserControl>()?.GetType().Name} has no dialog behaviour"));
