@@ -527,6 +527,7 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     [InlineData(HttpStatusCode.BadRequest, 10, 2018278)]
     [InlineData(HttpStatusCode.BadRequest, 100, 2018001)]
     [InlineData(HttpStatusCode.BadRequest, 4, 0)]
+    [InlineData(HttpStatusCode.BadRequest, 3, 0)]
     public async Task AnyOtherFailureOfAQuotedReply_IsNotSentAgain(HttpStatusCode status, int code, int subcode)
     {
         _ = this.QueueQuoting("m_quoted");
