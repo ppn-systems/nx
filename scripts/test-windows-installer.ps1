@@ -216,14 +216,17 @@ function Send-Key {
     }
 }
 
+# [NullString]: PowerShell would pass $null as an empty title, which no window of the installer has.
+function Find-SetupWindow { return [Setup.Native]::FindWindowW('PPNSystems.Install.nx', [NullString]::Value) }
+
 function Wait-SetupWindow {
-    Wait-Until { [Setup.Native]::FindWindowW('PPNSystems.Install.nx', $null) -ne [IntPtr]::Zero } 'the setup window'
+    Wait-Until { (Find-SetupWindow) -ne [IntPtr]::Zero } 'the setup window'
     Start-Sleep -Seconds 3
-    return [Setup.Native]::FindWindowW('PPNSystems.Install.nx', $null)
+    return Find-SetupWindow
 }
 
 function Wait-SetupClosed {
-    Wait-Until { [Setup.Native]::FindWindowW('PPNSystems.Install.nx', $null) -eq [IntPtr]::Zero } 'the setup window to close'
+    Wait-Until { (Find-SetupWindow) -eq [IntPtr]::Zero } 'the setup window to close'
 }
 
 try {
