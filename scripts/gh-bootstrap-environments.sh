@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Creates the GitHub Environments (staging, production) and prompts for every
+# Creates GitHub Environments (staging and production, or the one named) and prompts for every
 # secret/variable documented in docs/deploy/secrets-and-variables.md.
-# Usage: scripts/gh-bootstrap-environments.sh [--env staging|production|both]
+# Usage: scripts/gh-bootstrap-environments.sh [--env <environment>|both]
 #                                             [--only-required] [--list]
 # Requires: gh (authenticated, admin on the repository). Never prints values.
 set -euo pipefail
@@ -121,12 +121,14 @@ if $list; then
   exit 0
 fi
 
-case "$target" in
-  staging) envs=(staging) ;;
-  production) envs=(production) ;;
-  both) envs=(staging production) ;;
-  *) echo "--env must be staging, production or both" >&2; exit 2 ;;
-esac
+if [ "$target" = both ]; then
+  envs=(staging production)
+elif [[ $target =~ ^[a-z][a-z0-9-]{0,31}$ ]]; then
+  envs=("$target")
+else
+  echo "--env must be both or an environment name (a-z first, then a-z, 0-9 or -, at most 32)" >&2
+  exit 2
+fi
 
 command -v gh >/dev/null || { echo "gh CLI is required" >&2; exit 1; }
 repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
@@ -151,4 +153,4 @@ for env in "${envs[@]}"; do
     echo "  set ${kind} ${name}"
   done
 done
-echo "Reminder: add required reviewers to the 'production' environment (Settings > Environments)."
+echo "Reminder: add required reviewers to 'production' and to every customer environment (Settings > Environments)."

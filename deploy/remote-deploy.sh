@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Runs ON the deploy host (copied by .github/workflows/deploy.yml).
-# Usage: remote-deploy.sh <deploy_path> <version> <staging|production>
+# Usage: remote-deploy.sh <deploy_path> <version> <staging|production> <environment>
+# <environment> is the GitHub environment of this deploy; <deploy_path>/.environment keeps it, and a deploy of
+# another environment is refused before anything changes (docs/deploy/brand-server.md).
 # Reads (and then deletes) .env.fragment and .ghcr-login in <deploy_path>.
 set -euo pipefail
 
-deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version> <staging|production>}"
+deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version> <staging|production> <environment>}"
 
 # Installed before anything else can fail (version check, cd, sourcing the lib, login): runs on every
 # exit path so the registry credential and the config fragment never stay on the host.
@@ -22,17 +24,53 @@ cleanup() {
 }
 trap cleanup EXIT
 
-version="${2:?usage: remote-deploy.sh <deploy_path> <version> <staging|production>}"
+version="${2:?usage: remote-deploy.sh <deploy_path> <version> <staging|production> <environment>}"
 cd "$deploy_path"
 # The target decides whether a database backup is mandatory (production) or optional (staging).
 target="${3:-}"
 if [ "$target" != staging ] && [ "$target" != production ]; then
-  echo "usage: remote-deploy.sh <deploy_path> <version> <staging|production>" >&2
+  echo "usage: remote-deploy.sh <deploy_path> <version> <staging|production> <environment>" >&2
+  exit 2
+fi
+environment="${4:-}"
+environment_name='^[a-z][a-z0-9-]{0,31}$'
+if ! [[ $environment =~ $environment_name ]]; then
+  echo "usage: remote-deploy.sh <deploy_path> <version> <staging|production> <environment>" >&2
   exit 2
 fi
 umask 077
 # shellcheck disable=SC1091
 . ./deploy-lib.sh
+
+# A wrong server address in a GitHub environment must not replace another environment's installation: the compose
+# project is always nx and .env is upserted key by key. These checks run before anything is changed.
+refuse() {
+  echo "Deploy of '$environment' refused: $1 Nothing was changed." >&2
+  exit 1
+}
+
+if [ -e .environment ]; then
+  marked="$(cat .environment)"
+  if [ "$marked" != "$environment" ]; then
+    [[ $marked =~ $environment_name ]] || marked="(not a valid name)"
+    refuse "$deploy_path/.environment says that this installation belongs to the environment '$marked'."
+  fi
+# Installations made before .environment belong to staging or production.
+elif [ "$environment" != staging ] && [ "$environment" != production ]; then
+  if [ -s .env.previous ] || { [ -f .env ] && [ -n "$(rollback_tag_of .env)" ]; }; then
+    refuse "$deploy_path holds an installation without a .environment file, which only 'staging' or 'production' may take over."
+  fi
+fi
+
+here="$(pwd -P)"
+directories="$(docker ps -a --filter label=com.docker.compose.project=nx --format '{{.Label "com.docker.compose.project.working_dir"}}')" \
+  || refuse "the containers of this host could not be listed."
+while IFS= read -r directory; do
+  [ -n "$directory" ] || continue
+  resolved="$(cd -- "$directory" 2>/dev/null && pwd -P)" || resolved="$directory"
+  [ "$resolved" = "$here" ] || refuse "this host has containers of the compose project nx from $directory, not from $deploy_path."
+done <<<"$directories"
+printf '%s\n' "$environment" > .environment
 
 touch .env
 # .env.previous always holds the last HEALTHY configuration: it is refreshed only
@@ -329,6 +367,9 @@ env_unapplied=0
 if start_stack "$(time_left $((migration_started + up_timeout)))" && gate "$(env_value NX_WS_PORT)"; then
   cp .env .env.previous
   prune_unused_images "$(rollback_tag_of .env)" "$(rollback_tag_of .env.previous)"
+  # For the summary of the workflow run. A log without it, or one that cannot be read, fails nothing.
+  public_key="$(host_public_key)" || public_key=""
+  if [ -n "$public_key" ]; then echo "Server public key: $public_key"; fi
   echo "Deployed version $version: healthy."
   exit 0
 fi

@@ -57,12 +57,25 @@ case "$1" in
       *) exit 1 ;;
     esac
     exit 0 ;;
+  ps)
+    # The containers of the compose project: ps.txt holds the working directory of each.
+    [ "${STUB_PS_FAIL:-0}" = 1 ] && exit 1
+    case "$*" in
+      "ps -a --filter label=com.docker.compose.project=nx "*'.Label "com.docker.compose.project.working_dir"'*)
+        cat "$STUB_LOG_DIR/ps.txt" 2>/dev/null ;;
+    esac
+    exit 0 ;;
+  logs)
+    [ "${STUB_HOST_LOG_FAIL:-0}" = 1 ] && exit 1
+    [ -f "$STUB_LOG_DIR/host.log" ] && cat "$STUB_LOG_DIR/host.log" >&2
+    exit 0 ;;
   volume) [ -f "$STUB_LOG_DIR/volumes.txt" ] && cat "$STUB_LOG_DIR/volumes.txt"; exit 0 ;;
   inspect)
     cid="$4"
     # As docker does: two ids in one argument name no object.
     case "$cid" in *$'\n'*) exit 1 ;; esac
     case "$3" in
+      *State.StartedAt*) echo "2026-01-02T03:04:05.000000000Z" ;;
       *compose.oneoff*) case "$cid" in cid-oneoff-*) echo True ;; *) echo False ;; esac ;;
       *State.Status*)
         if [ "$cid" = cid-migrate-init ]; then echo exited
@@ -219,10 +232,12 @@ new_case() {
   : > "$C/docker.log"
 }
 
-# run_deploy [VAR=value ...]: runs the real remote-deploy.sh (target staging unless DEPLOY_TARGET is set); sets RC; stdout/stderr in $C/out, $C/err.
+# run_deploy [VAR=value ...]: runs the real remote-deploy.sh (target staging unless DEPLOY_TARGET is set, environment
+# DEPLOY_ENVIRONMENT or else the target, path DEPLOY_DIR or else C); sets RC; stdout/stderr in $C/out, $C/err.
 run_deploy() {
   RC=0
-  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" "$@" bash ./remote-deploy.sh "$C" 2.0.0 "${DEPLOY_TARGET:-staging}" >"$C/out" 2>"$C/err" </dev/null ) || RC=$?
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" "$@" bash ./remote-deploy.sh "${DEPLOY_DIR:-$C}" 2.0.0 "${DEPLOY_TARGET:-staging}" \
+      "${DEPLOY_ENVIRONMENT:-${DEPLOY_TARGET:-staging}}" >"$C/out" 2>"$C/err" </dev/null ) || RC=$?
 }
 
 count() { grep -cE -- "$1" "$2" 2>/dev/null || true; }
@@ -471,9 +486,9 @@ backup_fragment() { # backup_fragment: the five required keys (fake values) appe
 
 case_target_argument_is_required() {
   local n=target_argument_is_required; new_case $n
-  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" bash ./remote-deploy.sh "$C" 2.0.0 >"$C/out" 2>"$C/err" </dev/null ) && RC=0 || RC=$?
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" bash ./remote-deploy.sh "$C" 2.0.0 "" staging >"$C/out" 2>"$C/err" </dev/null ) && RC=0 || RC=$?
   [ "$RC" = 2 ] || { fail $n "missing target exit $RC"; return; }
-  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" bash ./remote-deploy.sh "$C" 2.0.0 prod >"$C/out" 2>"$C/err" </dev/null ) && RC=0 || RC=$?
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" bash ./remote-deploy.sh "$C" 2.0.0 prod staging >"$C/out" 2>"$C/err" </dev/null ) && RC=0 || RC=$?
   [ "$RC" = 2 ] || { fail $n "bad target exit $RC"; return; }
   if has ' (pull|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
   check $n "files left" files_gone || return
@@ -824,7 +839,7 @@ case_changed_runtime_password_waits_for_the_full_up() {
 lost_connection_case() { # lost_connection_case <name> <exit code of the migration>
   local n="$1" code="$2" rc; new_case "$n"
   ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" STUB_MIGRATE_HANGS=1 STUB_SHORT_WAIT=2 STUB_MIGRATE_EXIT="$code" \
-      bash ./remote-deploy.sh "$C" 2.0.0 staging 2>&1 </dev/null ) | sed '/Migrating the database/q' > "$C/out"
+      bash ./remote-deploy.sh "$C" 2.0.0 staging staging 2>&1 </dev/null ) | sed '/Migrating the database/q' > "$C/out"
   rc="${PIPESTATUS[0]}"
   [ "$rc" != 0 ] || { fail "$n" "exit 0"; return; }
   check "$n" "old containers touched" old_containers_untouched || return
@@ -1004,6 +1019,162 @@ case_reason_stopped_beside_oneoff() { reason_case reason_stopped_beside_oneoff s
 case_reason_only_oneoff() { reason_case reason_only_oneoff only_oneoff '^host: no container$'; }
 case_reason_services_fail() { reason_case reason_services_fail services_fail '^compose: the services of the project could not be listed$'; }
 case_reason_no_services() { reason_case reason_no_services no_services '^compose: the services of the project could not be listed$'; }
+
+# ---- prompt 685: a deploy does not take over another environment's installation ----
+# fresh_host: nothing is installed in C.
+fresh_host() { rm "$C/.env.previous"; : > "$C/.env"; }
+# snapshot: what a refused deploy must leave as it is.
+snapshot() { cat "$C/.env" "$C/.env.previous" "$C/.environment" 2>&1 | sed "s|$C|C|"; }
+# next_run: the two files every deploy brings.
+next_run() {
+  printf 'NX_IMAGE_TAG=2.0.0\n' > "$C/.env.fragment"
+  printf 'GHCR_USER=ci\nGHCR_TOKEN=%s\n' "$SENTINEL" > "$C/.ghcr-login"
+  : > "$C/docker.log"
+}
+
+# refused <case> <reason pattern> [env...]: the deploy stops with the reason; .env, containers and images are untouched.
+refused() {
+  local n="$1" reason="$2" before; shift 2
+  printf "SECRET_VALUE='VALUE-SENTINEL'\n" >> "$C/.env"
+  before="$(snapshot)"
+  run_deploy "$@"
+  [ "$RC" = 1 ] || { fail "$n" "exit $RC"; return 1; }
+  check "$n" "reason" has "$reason" "$C/err" || return 1
+  check "$n" "message" has 'Nothing was changed\.$' "$C/err" || return 1
+  [ "$(snapshot)" = "$before" ] || { fail "$n" "files changed"; return 1; }
+  if grep -qvE '^(ps |logout )' "$C/docker.log"; then fail "$n" "docker was used: $(tr '\n' ';' < "$C/docker.log")"; return 1; fi
+  if grep -rqF -- VALUE-SENTINEL "$C/out" "$C/err"; then fail "$n" "a value of .env was printed"; return 1; fi
+  check "$n" "files left" files_gone || return 1
+  pass "$n"
+}
+
+marked_as() { [ "$(cat "$C/.environment")" = "$1" ]; }
+
+case_first_install_writes_the_environment_and_it_passes_again() {
+  local n=first_install_writes_the_environment_and_it_passes_again; new_case $n; fresh_host
+  DEPLOY_ENVIRONMENT=sto DEPLOY_TARGET=production run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  check $n "marker" marked_as sto || return
+  next_run; echo "$C" > "$C/ps.txt"
+  DEPLOY_ENVIRONMENT=sto DEPLOY_TARGET=production run_deploy
+  [ "$RC" = 0 ] || { fail $n "second deploy: exit $RC: $(cat "$C/err")"; return; }
+  check $n "marker after the second deploy" marked_as sto || return
+  pass $n
+}
+
+case_failed_first_install_is_already_marked() {
+  local n=failed_first_install_is_already_marked; new_case $n; fresh_host
+  DEPLOY_ENVIRONMENT=sto DEPLOY_TARGET=production run_deploy STUB_MIGRATE_EXIT=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "marker" marked_as sto || return
+  next_run
+  DEPLOY_ENVIRONMENT=sto DEPLOY_TARGET=production run_deploy
+  [ "$RC" = 0 ] || { fail $n "retry: exit $RC: $(cat "$C/err")"; return; }
+  pass $n
+}
+
+case_old_installation_is_marked_by_staging_or_production() {
+  local n environment
+  for environment in staging production; do
+    n="old_installation_is_marked_by_$environment"; new_case "$n"
+    DEPLOY_TARGET="$environment" run_deploy
+    [ "$RC" = 0 ] || { fail "$n" "exit $RC: $(cat "$C/err")"; continue; }
+    check "$n" "marker" marked_as "$environment" || continue
+    pass "$n"
+  done
+}
+
+case_another_environment_is_refused() {
+  new_case another_environment_is_refused; echo sto > "$C/.environment"
+  DEPLOY_TARGET=production refused another_environment_is_refused "belongs to the environment 'sto'\."
+}
+
+case_a_customer_marker_refuses_an_empty_installation_too() {
+  new_case a_customer_marker_refuses_an_empty_installation_too; fresh_host; echo sto > "$C/.environment"
+  DEPLOY_ENVIRONMENT=acme DEPLOY_TARGET=production refused a_customer_marker_refuses_an_empty_installation_too "belongs to the environment 'sto'\."
+}
+
+case_a_damaged_marker_is_refused() {
+  new_case a_damaged_marker_is_refused; printf 'VALUE-SENTINEL\nstaging\n' > "$C/.environment"
+  refused a_damaged_marker_is_refused "belongs to the environment '\(not a valid name\)'\."
+}
+
+# Either file alone shows an installation.
+case_unmarked_env_with_an_image_tag_refuses_a_new_environment() {
+  local n=unmarked_env_with_an_image_tag_refuses_a_new_environment; new_case $n; rm "$C/.env.previous"
+  DEPLOY_ENVIRONMENT=sto DEPLOY_TARGET=production refused $n 'installation without a \.environment file'
+}
+case_unmarked_previous_env_refuses_a_new_environment() {
+  local n=unmarked_previous_env_refuses_a_new_environment; new_case $n; : > "$C/.env"
+  DEPLOY_ENVIRONMENT=sto DEPLOY_TARGET=production refused $n 'installation without a \.environment file'
+}
+
+case_project_from_another_directory_is_refused() {
+  local n=project_from_another_directory_is_refused; new_case $n; mkdir "$C/other"
+  printf '%s\n' "$C" "$C/other" > "$C/ps.txt"
+  refused $n "compose project nx from $C/other, not from $C\."
+}
+case_project_from_a_removed_directory_is_refused() {
+  local n=project_from_a_removed_directory_is_refused; new_case $n; echo "$C/gone" > "$C/ps.txt"
+  refused $n "compose project nx from $C/gone,"
+}
+case_unlisted_containers_are_refused() {
+  local n=unlisted_containers_are_refused; new_case $n
+  refused $n 'could not be listed' STUB_PS_FAIL=1
+}
+
+# The same directory under two names: the label of the containers and the deploy path are both resolved.
+case_same_directory_through_a_link_passes() {
+  local n=same_directory_through_a_link_passes; new_case $n; ln -s "$C" "$C.link"
+  echo "$C.link" > "$C/ps.txt"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "linked label: exit $RC: $(cat "$C/err")"; return; }
+  next_run; echo "$C" > "$C/ps.txt"
+  DEPLOY_DIR="$C.link" run_deploy
+  [ "$RC" = 0 ] || { fail $n "linked deploy path: exit $RC: $(cat "$C/err")"; return; }
+  pass $n
+}
+
+case_environment_name_is_required_and_checked() {
+  local n=environment_name_is_required_and_checked name long
+  long="a$(printf '%032d' 0)"
+  new_case $n
+  for name in '' Sto 1sto -sto sto_a 'st o' 'sto/..' $'sto\nx' "$long"; do
+    next_run
+    ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" bash ./remote-deploy.sh "$C" 2.0.0 production "$name" >"$C/out" 2>"$C/err" </dev/null ) && RC=0 || RC=$?
+    [ "$RC" = 2 ] || { fail $n "'$name': exit $RC"; return; }
+    [ ! -e "$C/.environment" ] || { fail $n "'$name' was written"; return; }
+    if grep -qvE '^logout ' "$C/docker.log"; then fail $n "'$name': docker was used"; return; fi
+    check $n "files left" files_gone || return
+  done
+  next_run
+  DEPLOY_ENVIRONMENT="${long%0}" run_deploy
+  check $n "32 characters are refused only for the marker rule" has 'installation without a \.environment file' "$C/err" || return
+  pass $n
+}
+
+case_public_key_of_this_start_is_printed() {
+  local n=public_key_of_this_start_is_printed key; new_case $n
+  key="$(printf '0123456789abcdef%.0s' 1 2 3 4)"
+  printf 'Nx.Host listening on ws://*:57300/ws/ (ServerPublicKeyHex=%s)\n' "$key" > "$C/host.log"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  check $n "key" has "^Server public key: $key$" "$C/out" || return
+  check $n "log of this start only" has '^logs --since 2026-01-02T03:04:05\.000000000Z cid-host$' "$C/docker.log" || return
+  pass $n
+}
+
+case_no_public_key_fails_nothing() {
+  local n=no_public_key_fails_nothing; new_case $n; echo 'nothing of interest' > "$C/host.log"
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  if has 'Server public key' "$C/out"; then fail $n "a key was printed"; return; fi
+  new_case ${n}_unreadable
+  run_deploy STUB_HOST_LOG_FAIL=1
+  [ "$RC" = 0 ] || { fail $n "unreadable log: exit $RC"; return; }
+  check $n "success line" has '^Deployed version 2\.0\.0: healthy\.$' "$C/out" || return
+  pass $n
+}
 
 for fn in $(compgen -A function | grep '^case_'); do "$fn"; done
 
