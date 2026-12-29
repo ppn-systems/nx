@@ -336,7 +336,8 @@ public sealed class AppUpdateViewModelTests
                 Assert.NotNull(launched);
                 Assert.Equal(
                     setupPayload,
-                    await File.ReadAllBytesAsync(Path.Combine(installDir, ClientBrand.InstallerExecutableFileName)).ConfigureAwait(true));
+                    await File.ReadAllBytesAsync(Path.Combine(installDir, "updates", ClientBrand.InstallerExecutableFileName)).ConfigureAwait(true));
+                Assert.Equal(Path.Combine(installDir, "updates", ClientBrand.InstallerExecutableFileName), launched.FileName);
                 Assert.StartsWith("--apply-staged --staged-zip ", launched.Arguments, StringComparison.Ordinal);
                 Assert.Contains(Path.Combine(installDir, "updates"), launched.Arguments, StringComparison.Ordinal);
             }
