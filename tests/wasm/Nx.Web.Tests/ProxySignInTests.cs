@@ -164,6 +164,61 @@ public sealed class ProxySignInTests : IAsyncDisposable
         _ = await this._client.Received(2).StartQrLoginAsync(ChannelKind.ZaloPersonal, Guid.Empty, s_office, Arg.Any<CancellationToken>());
     }
 
+    // A login the connector still holds, and a "try again" whose cancel is not answered yet.
+    private async Task<(Task Retry, TaskCompletionSource<OpStatus> Cancel)> RetryWithTheCancelOutAsync()
+    {
+        this.OpenNew();
+        await this.Flow.StartAsync().ConfigureAwait(false);
+        this.Flow.OnConnectionReplaced();
+        TaskCompletionSource<OpStatus> cancel = new();
+        _ = this._client.CancelQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(cancel.Task);
+        return (this.Flow.RetryAsync(), cancel);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TryAgain_OvertakenByAnotherDialog_SendsNothingForIt(bool forAnAccount)
+    {
+        (Task retry, TaskCompletionSource<OpStatus> cancel) = await this.RetryWithTheCancelOutAsync();
+
+        await this.Flow.CloseAsync();
+        this.Flow.Open(ChannelKind.ZaloPersonal, forAnAccount ? Guid.CreateVersion7() : Guid.Empty, "Shop");
+        await AnswerAsync(() => cancel.SetResult(OpStatus.Ok));
+        await retry.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal((QrLoginPhase.Warning, false, 1), (this.Flow.Phase, this.Flow.Acknowledged, this.Starts()));
+    }
+
+    [Fact]
+    public async Task TryAgain_PressedTwice_SendsOneStart()
+    {
+        (Task first, TaskCompletionSource<OpStatus> cancel) = await this.RetryWithTheCancelOutAsync();
+        Task second = this.Flow.RetryAsync();
+
+        await AnswerAsync(() => cancel.SetResult(OpStatus.Ok));
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal((QrLoginPhase.Starting, 2), (this.Flow.Phase, this.Starts()));
+    }
+
+    [Fact]
+    public async Task AStartAnsweredForADialogOpenedOver_IsCancelledAndChangesNothing()
+    {
+        TaskCompletionSource<StartQrLoginOutcome> held = new();
+        _ = this._client.StartQrLoginAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(held.Task);
+        this.OpenNew();
+        Task start = this.Flow.StartAsync();
+        this.Flow.Open(ChannelKind.ZaloPersonal, Guid.CreateVersion7(), "Shop");
+        Guid late = Guid.CreateVersion7();
+
+        await AnswerAsync(() => held.SetResult(new StartQrLoginOutcome(OpStatus.Ok, late)));
+        await start.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal((QrLoginPhase.Warning, Guid.Empty), (this.Flow.Phase, this.Flow.LoginId));
+        _ = await this._client.Received(1).CancelQrLoginAsync(late, Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

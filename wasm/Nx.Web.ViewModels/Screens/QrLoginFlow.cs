@@ -179,6 +179,8 @@ public sealed class QrLoginFlow : IDisposable
             return;
         }
 
+        // Whatever is still out belongs to the dialog that was here before.
+        _generation++;
         this.Reset();
         this.Kind = kind;
         this.TargetAccountId = targetAccountId;
@@ -215,10 +217,15 @@ public sealed class QrLoginFlow : IDisposable
 
         Guid previous = this.LoginId;
         bool unfinished = previous != Guid.Empty && !_serverTerminal;
-        _generation++;
+        int generation = ++_generation;
         if (unfinished)
         {
             await this.CancelQuietlyAsync(previous).ConfigureAwait(false);
+            // Closed, opened again or pressed twice meanwhile: this press no longer stands for anything.
+            if (generation != _generation)
+            {
+                return;
+            }
         }
 
         await this.StartCoreAsync().ConfigureAwait(false);
