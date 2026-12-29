@@ -2183,6 +2183,35 @@ async function main() {
             check('empty PublicKeyHex shows no sign-in form before confirmation', (await page.locator('#login-email, form input[type=password]').count()) === 0);
             check('nothing is stored before confirmation', (await page.evaluate(k => window.localStorage.getItem(k), storageKey)) === null);
 
+            // Language and theme can be chosen before there is a server or an account.
+            await page.click('#lang-switch');
+            await page.waitForSelector('html[lang="en"] #trust-fingerprint', { timeout: 60000 });
+            check('before sign-in the language can be changed', (await page.textContent('#trust-confirm'))?.includes('Trust') ?? false,
+                String(await page.textContent('#trust-confirm')));
+            await page.check('#theme-dark');
+            check('before sign-in the theme can be changed',
+                (await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) === 'dark');
+            await page.check('#theme-system');
+            for (const width of [1440, 900, 360]) {
+                await page.setViewportSize({ width, height: 800 });
+                const places = await page.evaluate(() => {
+                    const boxes = [...document.querySelectorAll('.auth__preferences .segmented')].map(e => e.getBoundingClientRect());
+                    const title = document.querySelector('.auth h1').getBoundingClientRect();
+                    return {
+                        inside: boxes.length === 2 && boxes.every(b => b.left >= 0 && b.right <= window.innerWidth && b.bottom <= title.top),
+                        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                    };
+                });
+                check(`before sign-in ${width}px: both choices stand above the form`, places.inside && places.sideways <= 0, JSON.stringify(places));
+                if (process.env.NX_SMOKE_SHOTS) {
+                    mkdirSync(process.env.NX_SMOKE_SHOTS, { recursive: true });
+                    await page.screenshot({ path: join(process.env.NX_SMOKE_SHOTS, `entry-${width}.png`) });
+                }
+            }
+            await page.setViewportSize({ width: 1280, height: 720 });
+            await page.click('#lang-switch');
+            await page.waitForSelector('html[lang="vi"] #trust-fingerprint', { timeout: 60000 });
+
             await page.click('#trust-confirm');
             await page.waitForSelector('input[type=password]', { timeout: 60000 });
             const stored = await page.evaluate(k => window.localStorage.getItem(k), storageKey);
