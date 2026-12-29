@@ -170,7 +170,7 @@
   <data name="Perm_Name_chat_mention_all" xml:space="preserve"><value>Nhắc tất cả</value></data>
   <data name="Perm_Text_chat_mention_all" xml:space="preserve"><value>Dùng @all để báo cho mọi người trong phòng.</value></data>
   <data name="Perm_Name_omnichannel_conversation_read" xml:space="preserve"><value>Xem hội thoại khách hàng</value></data>
-  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>Xem hộp thư hội thoại Zalo và Messenger với khách. Vào cổng quản trị, xem khách đang chăm sóc, đơn và việc của họ.</value></data>
+  <data name="Perm_Text_omnichannel_conversation_read" xml:space="preserve"><value>Xem hộp thư hội thoại Zalo và Messenger với khách. Vào cổng quản trị, xem khách đang chăm sóc và việc của họ.</value></data>
   <data name="Perm_Name_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời khách hàng</value></data>
   <data name="Perm_Text_omnichannel_conversation_handle" xml:space="preserve"><value>Trả lời, thả cảm xúc ở hội thoại được giao cho mình (hoặc nhận hội thoại chưa ai nhận, nếu kênh cho phép) và thu hồi tin mình đã gửi. Gắn thẻ, sửa và gộp liên hệ khách không chỉ ở hội thoại được giao.</value></data>
   <data name="Perm_Name_omnichannel_conversation_assign" xml:space="preserve"><value>Phân công hội thoại</value></data>
@@ -1541,7 +1541,7 @@
   <data name="Crm_Won" xml:space="preserve"><value>Có đơn</value></data>
   <data name="Crm_Lost" xml:space="preserve"><value>Không mua</value></data>
   <data name="Crm_Start" xml:space="preserve"><value>Bắt đầu chăm sóc</value></data>
-  <data name="Crm_NoDeal" xml:space="preserve"><value>Chưa có đơn đang chăm sóc</value></data>
+  <data name="Crm_NoDeal" xml:space="preserve"><value>Chưa bắt đầu chăm sóc</value></data>
   <data name="Crm_NoTask" xml:space="preserve"><value>Chưa hẹn việc nào</value></data>
   <data name="Crm_CancelTask" xml:space="preserve"><value>Hủy việc</value></data>
   <data name="Crm_NewTask" xml:space="preserve"><value>Thêm việc</value></data>
