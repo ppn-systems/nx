@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Collections.Generic;
 using Nx.UI.Core.Platform;
 
 namespace Nx.UI.Core.Models;
@@ -123,4 +124,16 @@ public sealed record UserPreferences
     /// <see cref="RememberLastSignIn"/> says: it only orders accounts that are stored anyway.
     /// </summary>
     public string LastShownScopeKey { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Per scope key, whether the customers section was last shown as a board rather than a list. An entry goes when
+    /// that account is signed out.
+    /// </summary>
+    public IReadOnlyDictionary<string, bool> CustomerBoardChoices
+    {
+        get;
+
+        // The source-generated reader hands an absent property null, not the initializer.
+        init => field = value ?? new Dictionary<string, bool>();
+    } = new Dictionary<string, bool>();
 }

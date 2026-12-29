@@ -3369,12 +3369,6 @@
   <data name="CareAmountRefused" xml:space="preserve">
     <value>Không dán được: số tiền là số đồng nguyên, nhiều nhất 13 chữ số</value>
   </data>
-  <data name="CustomerTabConversations" xml:space="preserve">
-    <value>Hội thoại</value>
-  </data>
-  <data name="CustomerTabCustomers" xml:space="preserve">
-    <value>Khách hàng</value>
-  </data>
   <data name="CustomerViewName" xml:space="preserve">
     <value>Danh sách khách</value>
   </data>
@@ -3506,5 +3500,38 @@
   </data>
   <data name="ConversationOpenFailedNotice" xml:space="preserve">
     <value>Chưa mở được cuộc trò chuyện. Hãy kiểm tra kết nối.</value>
+  </data>
+  <data name="CustomerSectionTitle" xml:space="preserve">
+    <value>CRM</value>
+  </data>
+  <data name="CustomerViewBoard" xml:space="preserve">
+    <value>Bảng</value>
+  </data>
+  <data name="CustomerViewList" xml:space="preserve">
+    <value>Danh sách</value>
+  </data>
+  <data name="CustomerStepsName" xml:space="preserve">
+    <value>Các bước</value>
+  </data>
+  <data name="CustomerMessage" xml:space="preserve">
+    <value>Nhắn tin</value>
+  </data>
+  <data name="CustomerRecordBack" xml:space="preserve">
+    <value>Quay lại</value>
+  </data>
+  <data name="CustomerRecordClose" xml:space="preserve">
+    <value>Đóng hồ sơ</value>
+  </data>
+  <data name="CustomerTabDueFormat" xml:space="preserve">
+    <value>CRM, {0} việc quá hẹn</value>
+  </data>
+  <data name="CustomerNoStepFormat" xml:space="preserve">
+    <value>{0} khách chưa vào bước nào</value>
+  </data>
+  <data name="CustomerMoveToFormat" xml:space="preserve">
+    <value>Chuyển sang {0}</value>
+  </data>
+  <data name="CustomerStartCare" xml:space="preserve">
+    <value>Bắt đầu chăm sóc</value>
   </data>
 </root>

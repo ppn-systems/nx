@@ -648,6 +648,27 @@ public sealed class RestoreEveryAccountShellTests
     }
 
     [SingleThreadFact]
+    public async Task AnAccountTheServerEnds_LosesItsChoiceOfCustomerView()
+    {
+        Stored a = this.Add("a");
+        Stored b = this.Add("b");
+        await _preferences.SaveAsync(new UserPreferences
+        {
+            CustomerBoardChoices = new Dictionary<string, bool> { [a.ScopeKey] = true, [b.ScopeKey] = false },
+        }).ConfigureAwait(true);
+        AppShellViewModel shell = this.CreateShell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.Settings.LoadAsync().ConfigureAwait(true);
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+
+            b.Probe.EndSession();
+
+            Assert.Equal([a.ScopeKey], shell.Settings.ToPreferences().CustomerBoardChoices.Keys);
+        }
+    }
+
+    [SingleThreadFact]
     public async Task SigningOutAfterARestart_ForgetsTheRememberedAccount()
     {
         _ = this.Add("a");

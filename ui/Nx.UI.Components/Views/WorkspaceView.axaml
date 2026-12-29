@@ -9,6 +9,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Workspace"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
              x:Class="Nx.UI.Components.Views.WorkspaceView"
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
@@ -84,6 +85,15 @@
                 </DataTemplate>
             </controls:KeptPart>
 
+            <!-- The customers section (CRM): board, list and record. Built when first opened. -->
+            <controls:KeptPart x:Name="CustomerPaneHost"
+                               Grid.Column="1"
+                               Grid.ColumnSpan="3">
+                <DataTemplate x:DataType="shell:AppShellViewModel">
+                    <customerViews:CustomerSectionView DataContext="{Binding ActiveWorkspace}" />
+                </DataTemplate>
+            </controls:KeptPart>
+
             <!-- 6. Mobile Personal Hub (Cá nhân) -->
             <controls:KeptPart x:Name="MobileMePaneHost"
                                Grid.Column="1"
@@ -119,9 +129,9 @@
         </controls:KeptPart>
 
         <!-- Manage / Add / Edit Conversation Labels Modal Overlay -->
-        <controls:KeptPart IsShown="{Binding ActiveWorkspace.ConversationList.ActiveLabels.IsModalOpen, FallbackValue=False}">
+        <controls:KeptPart IsShown="{Binding ActiveWorkspace.ConversationList.DialogLabels.IsModalOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-            <Border DataContext="{Binding ActiveWorkspace.ConversationList.ActiveLabels}"
+            <Border DataContext="{Binding ActiveWorkspace.ConversationList.DialogLabels}"
                     x:DataType="conversations:ConversationLabelManagerViewModel"
                     Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseModalCommand}" behaviors:DialogBehavior.Confirm="{Binding SaveLabelCommand}">
                 <views:ManageLabelsModalView />

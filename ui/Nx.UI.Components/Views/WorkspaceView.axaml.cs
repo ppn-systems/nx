@@ -138,7 +138,7 @@ public sealed partial class WorkspaceView : UserControl
         if (e.Key == Key.V
             && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
             && e.Source is not TextBox
-            && _workspace is not null)
+            && _workspace is { Navigation.IsCrmSection: false })
         {
             _ = _workspace.MessageComposer.Attachments.TryPasteMediaFromClipboardAsync();
             e.Handled = true;
@@ -258,6 +258,7 @@ public sealed partial class WorkspaceView : UserControl
         if (_workspace?.Navigation.IsPersonalMeSection == true)
         {
             MobileMePaneHost.IsShown = true;
+            CustomerPaneHost.IsShown = false;
             ContactsPaneHost.IsShown = false;
             ListPaneHost.IsVisible = false;
             TimelinePaneHost.IsVisible = false;
@@ -266,6 +267,18 @@ public sealed partial class WorkspaceView : UserControl
         }
 
         MobileMePaneHost.IsShown = false;
+
+        if (_workspace?.Navigation.IsCrmSection == true)
+        {
+            CustomerPaneHost.IsShown = true;
+            ContactsPaneHost.IsShown = false;
+            ListPaneHost.IsVisible = false;
+            TimelinePaneHost.IsVisible = false;
+            DetailsPaneHost.IsVisible = false;
+            return;
+        }
+
+        CustomerPaneHost.IsShown = false;
 
         if (_workspace?.Navigation.IsContactsSection == true)
         {

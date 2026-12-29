@@ -27,6 +27,7 @@ public sealed class WorkspaceFactory
     private readonly Action<string, Guid, string> _dueReminder;
     private readonly Action<string, Guid, string, string> _dueTask;
     private readonly PictureBudget _pictures;
+    private readonly Action<string, bool> _customerViewChosen;
 
     /// <summary>Initializes a new <see cref="WorkspaceFactory"/>.</summary>
     /// <param name="dispatcher">The UI dispatcher.</param>
@@ -42,6 +43,7 @@ public sealed class WorkspaceFactory
     /// <param name="dueReminder">Invoked with scope key, room id and room title when a reminder's time came.</param>
     /// <param name="dueTask">Invoked with scope key, room id, customer name and kind when a customer task became due.</param>
     /// <param name="pictures">The limit on picture bytes that every workspace shares.</param>
+    /// <param name="customerViewChosen">Invoked with scope key and whether the board was chosen in the customers section.</param>
     public WorkspaceFactory(
         IUIDispatcher dispatcher,
         LocalizationService localization,
@@ -55,8 +57,11 @@ public sealed class WorkspaceFactory
         Func<bool, Task> captureScreen,
         Action<string, Guid, string> dueReminder,
         Action<string, Guid, string, string> dueTask,
-        PictureBudget pictures)
+        PictureBudget pictures,
+        Action<string, bool> customerViewChosen)
     {
+        ArgumentNullException.ThrowIfNull(customerViewChosen);
+        _customerViewChosen = customerViewChosen;
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(filePicker);
@@ -114,6 +119,7 @@ public sealed class WorkspaceFactory
             (roomId, roomTitle) => _dueReminder(scopeKey, roomId, roomTitle),
             (roomId, customer, kind) => _dueTask(scopeKey, roomId, customer, kind),
             _pictures);
+        workspace.Customers.ViewChosen += board => _customerViewChosen(scopeKey, board);
         workspace.ApplyPreferences(preferences);
         workspace.SetCompactLayout(isCompactLayout);
         return workspace;

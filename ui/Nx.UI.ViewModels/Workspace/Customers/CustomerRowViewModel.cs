@@ -37,6 +37,13 @@ public sealed partial class CustomerRowViewModel : ObservableObject
 
     internal CustomerDeal? Deal { get; set; }
 
+    // The list or the column the row stands in.
+    internal CustomerColumnViewModel? Bucket { get; set; }
+
+    /// <summary>True when the record beside the rows is this customer's.</summary>
+    [ObservableProperty]
+    public partial bool IsRecordOpen { get; set; }
+
     internal CustomerTask? NextTask { get; set; }
 
     /// <summary>Name of the customer.</summary>

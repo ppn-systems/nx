@@ -401,8 +401,7 @@ public sealed class BackHeadlessTests
         {
             scene.SwitchTo(WorkspaceSection.Omnichannel);
             scene.Vm.ConversationList.SearchQuery = "an";
-            scene.Vm.Customers.ShowCustomerListCommand.Execute(null);
-            scene.Pump();
+            scene.SwitchTo(WorkspaceSection.Crm);
             Assert.True(scene.Vm.Customers.IsShown);
 
             _ = scene.Back();

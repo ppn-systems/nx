@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -18,7 +19,7 @@ namespace Nx.UI.ViewModels.Workspace.Rooms;
 /// The quick-assign label toggles of the active room: personal labels for an internal room, organization tags for a
 /// customer conversation.
 /// </summary>
-public sealed class RoomQuickLabelsViewModel
+public sealed partial class RoomQuickLabelsViewModel : ObservableObject
 {
     private readonly IWorkspaceSession _session;
     private readonly Func<ConversationRoomItem?> _activeRoom;
@@ -68,11 +69,16 @@ public sealed class RoomQuickLabelsViewModel
         _clearOmnichannelError = clearOmnichannelError;
         _refuseOmnichannel = refuseOmnichannel;
         _failOmnichannelSave = failOmnichannelSave;
+        this.Manager = labels;
         this.Notice = new ActionNotice(localization);
     }
 
     /// <summary>Why the personal labels of the room were not saved.</summary>
     public ActionNotice Notice { get; }
+
+    /// <summary>The manager of the labels the room takes: what "manage labels" opens, in whatever section.</summary>
+    [ObservableProperty]
+    public partial ConversationLabelManagerViewModel Manager { get; private set; }
 
     /// <summary>One toggle for each label that fits the room.</summary>
     public ObservableRangeList<QuickLabelAssignmentItemViewModel> Items { get; } = [];
@@ -84,6 +90,7 @@ public sealed class RoomQuickLabelsViewModel
         ConversationLabelManagerViewModel manager = room.Section == WorkspaceSection.Omnichannel
             ? _omnichannelLabels
             : _labels;
+        this.Manager = manager;
 
         List<QuickLabelAssignmentItemViewModel> allOptions = new(manager.Items.Count);
         for (int i = 0; i < manager.Items.Count; i++)

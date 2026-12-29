@@ -28,6 +28,7 @@ public sealed class WorkspaceFactoryTests
     public async Task Create_AppliesTheLayout_AndForwardsScreenCapture()
     {
         List<bool> captures = [];
+        List<(string ScopeKey, bool Board)> chosen = [];
         WorkspaceFactory factory = new(
             new SynchronousUIDispatcher(),
             new LocalizationService(),
@@ -45,9 +46,11 @@ public sealed class WorkspaceFactoryTests
             },
             static (_, _, _) => { },
             static (_, _, _, _) => { },
-            new PictureBudget());
+            new PictureBudget(),
+            (scopeKey, board) => chosen.Add((scopeKey, board)));
         ShowcaseWorkspaceSession session = new(_time);
-        WorkspaceViewModel workspace = factory.Create(session, new UserPreferences(), isCompactLayout: true);
+        UserPreferences preferences = new() { CustomerBoardChoices = new Dictionary<string, bool> { [session.Account.ScopeKey] = true } };
+        WorkspaceViewModel workspace = factory.Create(session, preferences, isCompactLayout: true);
         await using (workspace.ConfigureAwait(true))
         {
             await workspace.MessageComposer.Attachments.SelectAndCaptureScreenCommand.ExecuteAsync(false).ConfigureAwait(true);
@@ -55,6 +58,12 @@ public sealed class WorkspaceFactoryTests
             Assert.Same(session, workspace.Session);
             Assert.True(workspace.Navigation.IsCompactLayout);
             Assert.False(Assert.Single(captures));
+
+            // The choice kept for the account wins over the width, and a new one is reported with it.
+            Assert.True(workspace.Customers.IsBoard);
+            Assert.Empty(chosen);
+            workspace.Customers.ShowListCommand.Execute(null);
+            Assert.Equal((session.Account.ScopeKey, false), Assert.Single(chosen));
         }
     }
 }
