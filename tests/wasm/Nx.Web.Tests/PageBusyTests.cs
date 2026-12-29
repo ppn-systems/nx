@@ -52,6 +52,7 @@ public sealed class PageBusyTests : IAsyncLifetime
     {
         [typeof(Announcements)] = static (page, _) => Field<AnnouncementsScreen>(page, "_screen").OpenCreate(),
         [typeof(Availability)] = static (page, _) => Occupy(Field<AvailabilityScreen>(page, "_screen")),
+        [typeof(CustomerRecord)] = static (page, _) => Occupy(Field<CustomerRecordScreen>(page, "_screen")),
         [typeof(ChannelRouting)] = static (page, _) => Field<RoutingScreen>(page, "_screen").Mode = RoutingMode.RoundRobin,
         [typeof(Channels)] = static (_, fixture) => fixture.Accounts.QrLogin.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty),
         [typeof(DealStages)] = static (page, _) => Field<DealStagesScreen>(page, "_screen").OpenCreate(),
@@ -66,6 +67,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(Settings)] = static (page, _) => SetField(page, "_name", "Truong moi"),
         [typeof(Storage)] = static (page, _) => Field<StorageScreen>(page, "_screen").LimitInput = "5",
         [typeof(Tags)] = static (page, _) => Field<TagsScreen>(page, "_screen").OpenCreate(),
+        [typeof(Tasks)] = static (page, _) => SetField(page, "_moving", Guid.CreateVersion7()),
         [typeof(UnitMembers)] = static (page, _) => Field<OrganizationUnitMembersScreen>(page, "_screen").Add(Guid.CreateVersion7()),
         [typeof(Units)] = static (page, _) => Field<OrganizationUnitsScreen>(page, "_screen").OpenCreate(),
     };
@@ -200,9 +202,9 @@ public sealed class PageBusyTests : IAsyncLifetime
     private static void Render(object page) => _ = typeof(ComponentBase).GetMethod("StateHasChanged", Members)!.Invoke(page, null);
 
     // A command that never answers: the only unfinished work of a screen without a form.
-    private static void Occupy(AvailabilityScreen screen)
+    private static void Occupy(object screen)
     {
-        object command = typeof(AvailabilityScreen).GetField("_command", Members)!.GetValue(screen)!;
+        object command = screen.GetType().GetField("_command", Members)!.GetValue(screen)!;
         MethodInfo run = command.GetType().GetMethod("RunAsync", Members)!;
         object?[] arguments = [.. run.GetParameters().Select(static p => (object?)null)];
         arguments[0] = new Func<Task<OpStatus>>(static () => new TaskCompletionSource<OpStatus>().Task);
@@ -221,6 +223,10 @@ public sealed class PageBusyTests : IAsyncLifetime
         else if (page == typeof(Member))
         {
             values[nameof(Member.MemberIdText)] = s_id.ToString();
+        }
+        else if (page == typeof(CustomerRecord))
+        {
+            values[nameof(CustomerRecord.ContactId)] = s_id;
         }
         else if (page == typeof(ChannelRouting))
         {
@@ -286,6 +292,7 @@ public sealed class PageBusyTests : IAsyncLifetime
             _ = services.AddSingleton<IJSRuntime>(this.Js);
             _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
             _ = services.AddSingleton(this.Accounts);
+            _ = services.AddSingleton<CrmViewState>();
             _ = services.AddSingleton(Bridge());
             _ = services.AddSingleton(typeof(Tags).Assembly.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
             this._provider = services.BuildServiceProvider();

@@ -1,0 +1,160 @@
+@page "/tasks"
+@inherits CrmPage
+@inject TimeProvider Time
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Socket.Omnichannel
+
+<div class="page-header">
+    <h1>@L["Nav_Tasks"]</h1>
+</div>
+
+@if (_screen.ActionErrorKey is not null && _moving == Guid.Empty)
+{
+    <p id="tasks-error" class="error" role="alert">@L[_screen.ActionErrorKey]</p>
+}
+
+@{
+    List<CustomerSnapshot> mine = [.. Mine];
+}
+@foreach ((CrmDay day, string key) in Days)
+{
+    List<CustomerSnapshot> rows = [.. mine.Where(r => CrmText.DayOf(r.FollowUp!.DueAtUnixMs, Time) == day)];
+    if (rows.Count > 0)
+    {
+        <h2 class="section-title">@L[key]</h2>
+        <ul class="task-list" id="@("tasks-" + day)">
+            @foreach (CustomerSnapshot row in rows)
+            {
+                FollowUpSnapshot task = row.FollowUp!;
+                <li @key="row.ContactId" class="task-row">
+                    <div class="task-row__text">
+                        <a class="task-row__name" href="@($"customers/{row.ContactId}")">@row.DisplayName</a>
+                        <span>@L[CrmText.KindKey(task.Kind)] · @CrmText.Due(task.DueAtUnixMs, Time)</span>
+                        @if (task.Note.Length > 0)
+                        {
+                            <span class="muted">@task.Note</span>
+                        }
+                    </div>
+                    @if (_screen.CanHandle)
+                    {
+                        <div class="cluster">
+                            <button type="button" class="btn btn--primary btn--sm act-done" disabled="@_screen.IsBusy" aria-label="@Named("Crm_DoneName", row)" @onclick="() => DoneAsync(row.ContactId)">@L["Crm_Done"]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-reschedule" disabled="@_screen.IsBusy" aria-label="@Named("Crm_RescheduleName", row)" @onclick="() => AskMove(row.ContactId)">@L["Crm_Reschedule"]</button>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+}
+
+<ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
+           IsEmpty="_screen.IsLoaded && mine.Count == 0" EmptyText="@L["Crm_NoTasks"]" />
+
+@if (_screen.HasMore)
+{
+    <p><button type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="() => _screen.LoadMoreAsync()">@L["Crm_More"]</button></p>
+}
+
+@if (_moving != Guid.Empty && _screen.CanHandle)
+{
+    <div class="backdrop">
+        <form class="dialog dialog--sm" role="dialog" aria-modal="true" aria-labelledby="move-title" @onsubmit="MoveAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="move-title">@L["Crm_Reschedule"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="move-due">@L["Crm_Due"]</label>
+                    <input id="move-due" type="datetime-local" value="@_due" @onchange="e => _due = e.Value as string ?? string.Empty" />
+                </div>
+                @if ((_error ?? _screen.ActionErrorKey) is { } error)
+                {
+                    <p class="error" role="alert">@L[error]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="() => _moving = Guid.Empty">@L["Common_Cancel"]</button>
+                <button id="move-save" type="submit" class="btn btn--primary" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@code {
+    private static readonly (CrmDay, string)[] Days = [(CrmDay.Overdue, "Crm_Overdue"), (CrmDay.Today, "Crm_Today"), (CrmDay.Later, "Crm_Later")];
+
+    private CustomerListScreen _screen = default!;
+    private Guid _moving;
+    private string _due = string.Empty;
+    private string? _error;
+
+    protected override string BusyKey => "tasks";
+
+    protected override bool HasUnfinishedWork => _moving != Guid.Empty || _screen.IsBusy;
+
+    protected override Task ReloadAsync() => _screen.ReloadAsync();
+
+    protected override void Forget()
+    {
+        _moving = Guid.Empty;
+        _screen.Clear();
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new CustomerListScreen(
+            () => Session.Customers, () => Session.Deals, () => Session.FollowUps,
+            new CrmNames(() => Session.Members, Session.Can), Session.Can, Time);
+        _screen.Changed += OnScreenChanged;
+        await _screen.LoadAsync(new CrmQuery(Mine: true));
+    }
+
+    // "Mine" on the server also holds customers assigned to the member whose task is somebody else's.
+    private IEnumerable<CustomerSnapshot> Mine => _screen.Customers.Where(r => r.FollowUp?.MemberId == Session.MemberId);
+
+    private string Named(string key, CustomerSnapshot row) => string.Format(CultureInfo.CurrentCulture, L[key].Value, row.DisplayName);
+
+    private void AskMove(Guid contactId)
+    {
+        _moving = contactId;
+        _error = null;
+        _due = CrmText.InputTime(Time, 1, 9);
+    }
+
+    private async Task DoneAsync(Guid contactId)
+    {
+        if (await _screen.FinishAsync(contactId))
+        {
+            Toasts.Show("Toast_TaskDone");
+        }
+    }
+
+    private async Task MoveAsync()
+    {
+        _error = null;
+        if (!CrmText.TryReadDue(_due, Time, out long due))
+        {
+            _error = "Crm_Error_Due";
+            return;
+        }
+
+        if (await _screen.RescheduleAsync(_moving, due))
+        {
+            _moving = Guid.Empty;
+            Toasts.Show("Toast_TaskMoved");
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _screen.Changed -= OnScreenChanged;
+            _screen.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

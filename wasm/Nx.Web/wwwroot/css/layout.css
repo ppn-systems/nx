@@ -47,6 +47,8 @@
 .strip a[href="availability"] { --nav-icon: url(../img/nav-availability.svg); }
 .strip a[href="tags"] { --nav-icon: url(../img/nav-tags.svg); }
 .strip a[href="deal-stages"] { --nav-icon: url(../img/nav-deal-stages.svg); }
+.strip a[href="customers"], .area--crm { --nav-icon: url(../img/nav-customers.svg); }
+.strip a[href="tasks"] { --nav-icon: url(../img/nav-tasks.svg); }
 .strip a[href="announcements"] { --nav-icon: url(../img/nav-announcements.svg); }
 .strip a[href="quick-replies"] { --nav-icon: url(../img/nav-quick-replies.svg); }
 .strip a[href="audit"], .area--oversight { --nav-icon: url(../img/nav-audit.svg); }

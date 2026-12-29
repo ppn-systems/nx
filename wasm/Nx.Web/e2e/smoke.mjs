@@ -1642,7 +1642,7 @@ async function dealStagesFlow(page, context, pg, base) {
         await page.setViewportSize(before);
     };
 
-    await page.click('nav a[href="channels"]');
+    await page.click('nav a[href="customers"]');
     await page.click('nav a[href="deal-stages"]');
     await listed(['Mới', 'Tư vấn', 'Báo giá']);
     check('the steps of a deal start as three, and the two outcomes are said to be there',
@@ -1733,6 +1733,244 @@ async function dealStagesFlow(page, context, pg, base) {
         DELETE FROM omni_deal;
         DELETE FROM omni_contact WHERE display_name = 'Khách thử';
         DELETE FROM omni_channel_account WHERE external_account_uid = 'deal-smoke'`);
+    await page.click('nav a[href="members"]');
+    await page.waitForSelector('#members-table');
+}
+
+// The CRM on the web (prompt 701). The portal writes no customer, so they are written through the database.
+const CRM_PHONE = '0912345123';
+const CRM_SECRETS = ['Zyx', CRM_PHONE, 'zyx-note', 'zyx-need'];
+
+function seedCustomers(pg) {
+    insertAccount(pg, 'Trang CRM', 'crm-smoke', 1);
+    psql(pg, 'nx_admin_smoke', `
+        WITH o AS (SELECT m.organization_id, m.id AS member_id, a.id AS account_id
+                   FROM member m JOIN omni_channel_account a ON a.organization_id = m.organization_id AND a.external_account_uid = 'crm-smoke'
+                   WHERE m.email_normalized = '${OWNER_EMAIL}'),
+             v(name, step, note, hours) AS (VALUES ('Zyx Lan', 'Mới', 'zyx-note gọi lại', -2), ('Zyx Minh', 'Tư vấn', '', 30), ('Zyx Nam', 'Báo giá', '', NULL::int)),
+             c AS (INSERT INTO omni_contact (organization_id, id, display_name, phone)
+                   SELECT o.organization_id, gen_random_uuid(), v.name, '${CRM_PHONE}' FROM o, v
+                   RETURNING organization_id, id, display_name),
+             t AS (INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_message_at, assignee_member_ids)
+                   SELECT c.organization_id, gen_random_uuid(), o.account_id, c.id, 'crm-' || c.display_name, 1, now(), ARRAY[o.member_id] FROM c, o
+                   RETURNING organization_id, id, contact_id),
+             d AS (INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, need, amount, opened_at, changed_at)
+                   SELECT c.organization_id, gen_random_uuid(), c.id, s.id, o.account_id, 'zyx-need', 1500000, now(), now()
+                   FROM c JOIN o ON o.organization_id = c.organization_id JOIN v ON v.name = c.display_name
+                   JOIN omni_deal_stage s ON s.organization_id = c.organization_id AND s.name = v.step AND NOT s.archived)
+        INSERT INTO omni_follow_up (organization_id, id, contact_id, conversation_id, kind, note, due_at, member_id, created_by_member_id, created_at)
+        SELECT c.organization_id, gen_random_uuid(), c.id, t.id, 2, v.note, now() + make_interval(hours => v.hours), o.member_id, o.member_id, now()
+        FROM c JOIN t ON t.contact_id = c.id JOIN o ON o.organization_id = c.organization_id JOIN v ON v.name = c.display_name
+        WHERE v.hours IS NOT NULL`);
+}
+
+// A member who may read conversations and do nothing about them, with the owner's password.
+function seedReader(pg) {
+    psql(pg, 'nx_admin_smoke', `
+        WITH m AS (INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, password_hash)
+                   SELECT o.organization_id, gen_random_uuid(), 'Người Đọc', 'reader@acme.test', s.organization_role, o.status, o.password_hash
+                   FROM member o JOIN member s ON s.organization_id = o.organization_id AND s.email_normalized = 'smoke.member@acme.test'
+                   WHERE o.email_normalized = '${OWNER_EMAIL}'
+                   RETURNING organization_id, id),
+             r AS (INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
+                   SELECT m.organization_id, gen_random_uuid(), 'crm-reader', 'CRM reader', 105, b.authority_tier,
+                          ARRAY['omnichannel.conversation.read']
+                   FROM m JOIN organization_role b ON b.organization_id = m.organization_id AND b.slug = 'member'
+                   RETURNING organization_id, id)
+        INSERT INTO member_role (organization_id, member_id, role_id)
+        SELECT m.organization_id, m.id, r.id FROM m JOIN r ON r.organization_id = m.organization_id`);
+}
+
+function removeCustomers(pg) {
+    psql(pg, 'nx_admin_smoke', `
+        DELETE FROM omni_follow_up;
+        DELETE FROM omni_deal_step;
+        DELETE FROM omni_deal;
+        DELETE FROM omni_conversation WHERE provider_thread_id LIKE 'crm-%';
+        DELETE FROM omni_contact WHERE display_name LIKE 'Zyx %';
+        DELETE FROM omni_channel_account WHERE external_account_uid = 'crm-smoke';
+        DELETE FROM device_session WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
+        DELETE FROM member_privacy_ack WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
+        DELETE FROM local_data_key_share WHERE member_id IN (SELECT id FROM member WHERE email_normalized = 'reader@acme.test');
+        DELETE FROM member WHERE email_normalized = 'reader@acme.test';
+        DELETE FROM organization_role WHERE slug = 'crm-reader'`);
+}
+
+async function customerFound(page) {
+    return page.evaluate(async secrets => {
+        const found = [];
+        const look = (where, text) => { for (const secret of secrets) { if (text.includes(secret)) { found.push(`${where}: ${secret}`); } } };
+        look('localStorage', JSON.stringify({ ...localStorage }));
+        look('sessionStorage', JSON.stringify({ ...sessionStorage }));
+        look('title', document.title);
+        look('address', decodeURIComponent(location.href));
+        look('cookie', document.cookie);
+        for (const { name } of await indexedDB.databases()) {
+            const db = await new Promise((done, fail) => { const open = indexedDB.open(name); open.onsuccess = () => done(open.result); open.onerror = fail; });
+            for (const store of db.objectStoreNames) {
+                const rows = await new Promise((done, fail) => { const all = db.transaction(store).objectStore(store).getAll(); all.onsuccess = () => done(all.result); all.onerror = fail; });
+                look(`indexedDB ${name}`, JSON.stringify(rows));
+            }
+            db.close();
+        }
+        for (const key of await caches.keys()) {
+            const cache = await caches.open(key);
+            for (const request of await cache.keys()) { look(`cache ${key}`, decodeURIComponent(request.url)); }
+        }
+        return found;
+    }, CRM_SECRETS);
+}
+
+async function crmShots(browser, base, watch) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    if (!dir) { return; }
+    mkdirSync(dir, { recursive: true });
+    for (const colorScheme of ['light', 'dark']) {
+        for (const width of [1440, 360]) {
+            const context = await browser.newContext({ locale: 'vi-VN', colorScheme, viewport: { width, height: 800 }, deviceScaleFactor: 2 });
+            const page = await context.newPage();
+            watch(page);
+            await signIn(page, base);
+            await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+            const shoot = async name => {
+                await page.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
+                await sleep(600);
+                check(`crm ${name} ${colorScheme} ${width}px has no horizontal overflow`,
+                    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+                await page.screenshot({ path: join(dir, `crm-${name}-${colorScheme}-${width}.png`), fullPage: width !== 360 });
+            };
+            await page.goto(`${base}/customers`);
+            await page.waitForSelector('#crm-board', { timeout: 60000 });
+            await shoot('board');
+            await page.click('#crm-view-list');
+            await page.waitForSelector('#crm-list');
+            await shoot('list');
+            await page.locator('#crm-list a:has-text("Zyx Lan")').click();
+            await page.waitForSelector('#record-name');
+            await shoot('record');
+            await page.goto(`${base}/tasks`);
+            await page.waitForSelector('.task-list', { timeout: 60000 });
+            await shoot('tasks');
+            await context.close();
+        }
+    }
+}
+
+async function crmFlow(browser, page, pg, base, watch) {
+    seedCustomers(pg);
+    const logged = [];
+    const listen = message => logged.push(message.text());
+    page.on('console', listen);
+    const column = name => page.locator(`#crm-board .board__col:has(.board__name:text-is("${name}"))`);
+    const card = name => page.locator(`#crm-board .crm-card:has(.crm-card__name:text-is("${name}"))`);
+    const stepOf = name => psqlScalar(pg, 'nx_admin_smoke', `
+        SELECT s.name FROM omni_deal d JOIN omni_deal_stage s ON s.organization_id = d.organization_id AND s.id = d.stage_id
+        JOIN omni_contact c ON c.organization_id = d.organization_id AND c.id = d.contact_id WHERE c.display_name = '${name}'`);
+    const openTasks = name => psqlScalar(pg, 'nx_admin_smoke', `
+        SELECT count(*) FROM omni_follow_up f JOIN omni_contact c ON c.organization_id = f.organization_id AND c.id = f.contact_id
+        WHERE c.display_name = '${name}' AND f.done_at IS NULL AND f.cancelled_at IS NULL`);
+
+    await page.click('nav a[href="customers"]');
+    await column('Mới').locator('.crm-card').waitFor({ timeout: 30000 });
+    check('the board has a column for each step in use', (await page.locator('#crm-board .board__col').count()) === 3);
+    check('a card shows no amount and no phone number', !(await card('Zyx Lan').innerText()).includes('₫')
+        && !(await page.locator('#crm-board').innerText()).includes(CRM_PHONE));
+
+    const middles = await page.locator('.crm-filters .segmented, #crm-step, .crm-filters label.check')
+        .evaluateAll(items => items.map(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2; }));
+    check('the filters stand on one line, centred on each other', middles.length === 3 && Math.max(...middles) - Math.min(...middles) <= 1.5, middles.join());
+
+    await openRowMenu(card('Zyx Lan'));
+    await card('Zyx Lan').locator('.act-move:has-text("Tư vấn")').click();
+    await column('Tư vấn').locator('.crm-card__name:text-is("Zyx Lan")').waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => document.activeElement?.classList.contains('crm-card__name'), null, { timeout: 15000 });
+    check('a card moves through its menu and keeps the focus', stepOf('Zyx Lan') === 'Tư vấn');
+
+    await card('Zyx Minh').dragTo(column('Báo giá'));
+    await column('Báo giá').locator('.crm-card__name:text-is("Zyx Minh")').waitFor({ timeout: 15000 });
+    for (let attempt = 0; attempt < 50 && stepOf('Zyx Minh') !== 'Báo giá'; attempt++) { await sleep(200); }
+    check('a card moves by dragging, and the server holds the step', stepOf('Zyx Minh') === 'Báo giá');
+
+    await page.click('#crm-filter-Overdue');
+    await column('Tư vấn').locator('.crm-card__name:text-is("Zyx Lan")').waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => location.search === '?filter=overdue');
+    await page.reload();
+    await page.waitForSelector('#crm-filter-Overdue[aria-pressed="true"]', { timeout: 60000 });
+    await column('Tư vấn').locator('.crm-card').waitFor({ timeout: 30000 });
+    check('a reload keeps the filter and its cards', (await page.locator('#crm-board .crm-card').count()) === 1);
+    await page.click('#crm-filter-All');
+
+    await card('Zyx Lan').locator('.crm-card__name').click();
+    await page.waitForSelector('#record-task-done', { timeout: 30000 });
+    check('the record shows no amount at sight', !(await page.locator('main').innerText()).includes('₫'));
+    check('the record masks the phone number', (await page.locator('#record-phone').innerText()).trim() === '09•• ••• 123');
+    await page.click('#record-show-phone');
+    check('the number is shown when asked for', (await page.locator('#record-phone').innerText()).trim() === CRM_PHONE);
+    await page.click('#record-task-done');
+    await page.waitForSelector('#record-task-new', { timeout: 30000 });
+    check('a task is finished from the record', openTasks('Zyx Lan') === '0');
+    await page.click('#record-task-new');
+    await page.fill('#task-note', 'zyx-note hẹn mới');
+    await page.click('#task-save');
+    await closed(page);
+    await page.waitForSelector('#record-task', { timeout: 30000 });
+    check('a task is added from the record', openTasks('Zyx Lan') === '1');
+
+    await page.click('.strip a[href="tasks"]');
+    const taskRow = page.locator('.task-row:has(.task-row__name:text-is("Zyx Lan"))');
+    await taskRow.waitFor({ timeout: 30000 });
+    await taskRow.locator('.act-done').click();
+    await taskRow.waitFor({ state: 'detached', timeout: 15000 });
+    check('a task is finished from the list of tasks', openTasks('Zyx Lan') === '0');
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.click('nav a[href="customers"]');
+    await page.waitForSelector('#crm-board .crm-card', { state: 'attached', timeout: 30000 });
+    check('at 360 px one step shows at a time', (await page.locator('#crm-board .board__col:visible').count()) === 1
+        && (await page.locator('.board-steps').isVisible()));
+    const tops = await page.locator('.crm-filters .segmented button').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+    check('at 360 px the filter chips stay on one row', tops.length === 4 && new Set(tops).size === 1, tops.join());
+    check('at 360 px the board has no step select', !(await page.locator('#crm-step').isVisible()));
+    await page.click('.board-steps button:has-text("Báo giá")');
+    check('at 360 px the step is chosen above the board', (await column('Báo giá').isVisible()) && !(await column('Mới').isVisible()));
+    check('at 360 px the customers page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    check('no customer data in any browser store, the title or the address', (await customerFound(page)).length === 0,
+        (await customerFound(page)).join('; '));
+    page.off('console', listen);
+    check('no customer data on the console', !logged.some(text => CRM_SECRETS.some(secret => text.includes(secret))));
+    await crmShots(browser, base, watch);
+
+    seedReader(pg);
+    const context = await browser.newContext({ locale: 'vi-VN' });
+    const reader = await context.newPage();
+    watch(reader);
+    await reader.goto(`${base}/login`);
+    await reader.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await reader.locator('#login-organization').count()) { await reader.fill('#login-organization', ORGANIZATION); }
+    await reader.fill('#login-email', 'reader@acme.test');
+    await reader.fill('#login-password', OWNER_PASSWORD);
+    await reader.click('#login-submit');
+    await reader.waitForSelector('#pn-accept, .areas', { timeout: 60000 });
+    if (await reader.locator('#pn-accept').count()) {
+        await reader.check('#pn-accept');
+        await reader.click('#pn-continue');
+    }
+    await reader.locator('.areas a[href="customers"]').click();
+    await reader.waitForSelector('#crm-board .crm-card', { timeout: 60000 });
+    check('a member who only reads conversations reaches the customers', reader.url().endsWith('/customers'), reader.url());
+    const offered = await reader.locator('.areas a, .strip a').evaluateAll(links => links.map(a => a.getAttribute('href')));
+    check('a member who only reads conversations is offered the CRM pages only',
+        offered.join() === ['customers', 'customers', 'tasks'].join(), offered.join());
+    check('a reader can move nothing', (await reader.locator('#crm-board .crm-card[draggable="true"], #crm-board .act-move').count()) === 0);
+    await reader.locator('#crm-board .crm-card__name').first().click();
+    await reader.waitForSelector('#record-name', { timeout: 30000 });
+    check('a reader changes nothing on a record', (await reader.locator('main button:not(#record-show-phone):not(.act-amount), main select').count()) === 0);
+    check('a reader leaves no customer data in the browser', (await customerFound(reader)).length === 0);
+    await context.close();
+
+    removeCustomers(pg);
     await page.click('nav a[href="members"]');
     await page.waitForSelector('#members-table');
 }
@@ -2101,7 +2339,7 @@ async function themeShots(page, base, theme) {
     await page.waitForSelector('#overview-verdict', { timeout: 60000 });
     for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
-        for (const route of ['overview', 'members', 'roles', 'units', 'sessions', 'channels', 'proxies', 'availability', 'statistics', 'tags',
+        for (const route of ['overview', 'customers', 'tasks', 'members', 'roles', 'units', 'sessions', 'channels', 'proxies', 'availability', 'statistics', 'tags',
             'quick-replies', 'deal-stages', 'settings', 'storage', 'announcements', 'rooms', 'audit', 'data-requests']) {
             await page.goto(`${base}/${route}`);
             await page.waitForSelector('main h1', { timeout: 60000 });
@@ -2587,7 +2825,7 @@ async function main() {
                 `INSERT INTO omni_care_count (organization_id, bucket_at, channel_account_id, member_id, customer_messages, replies)
                  SELECT a.organization_id, ${careDay}, a.id, '00000000-0000-0000-0000-000000000000', 12 + (d * 5) % 9, 0 ${careSeed}
                  UNION ALL SELECT a.organization_id, ${careDay}, a.id, m.id, 0, 9 + (d * 3) % 7 ${careSeed}`);
-            await page.click('nav a[href="channels"]');
+            await page.click('nav a[href="customers"]');
             await page.click('.strip a[href="statistics"]');
             await page.waitForSelector('#stats-members tbody tr', { timeout: 30000 });
             check('the statistics page shows a week, one bar column per day', (await page.locator('#stats-day-table tbody tr').count()) === 7
@@ -2611,7 +2849,7 @@ async function main() {
                 check(`${width}px: the statistics page does not scroll sideways`, overflow <= 0, `${overflow}px`);
             }
             await page.setViewportSize({ width: 1280, height: 800 });
-            await page.click('.strip a[href="channels"]');
+            await page.click('nav a[href="channels"]');
             await page.waitForSelector('#channels-table');
 
             // Responsive navigation: nothing past the viewport edge, no horizontal scroll, breakpoint exactly at 900 px.
@@ -2779,6 +3017,7 @@ async function main() {
         // ---- Tags and shared quick replies (prompt 508).
         await catalogFlow(page, context, site.base);
         await dealStagesFlow(page, context, pg, site.base);
+        await crmFlow(browser, page, pg, site.base, watch);
         await announcementsFlow(page, site.base);
         await disconnectFlow(page, pg);
         await tallDialogClearOfToasts(page);
