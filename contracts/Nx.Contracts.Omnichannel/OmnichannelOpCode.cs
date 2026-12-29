@@ -236,6 +236,27 @@ public static class OmnichannelOpCode
     /// <summary>Client request reopening a deal. Replies with <c>DealWriteReply</c>.</summary>
     public const ushort ReopenDeal = 0x40AD;
 
+    /// <summary>Client request reading the follow-ups of a contact.</summary>
+    public const ushort GetFollowUps = 0x40B0;
+
+    /// <summary>Reply to <c>GetFollowUps</c>.</summary>
+    public const ushort GetFollowUpsReply = 0x40B1;
+
+    /// <summary>Client request setting the follow-up of a customer.</summary>
+    public const ushort SetFollowUp = 0x40B2;
+
+    /// <summary>Reply to <c>SetFollowUp</c>.</summary>
+    public const ushort SetFollowUpReply = 0x40B3;
+
+    /// <summary>Client request finishing a follow-up, optionally with the next one.</summary>
+    public const ushort FinishFollowUp = 0x40B4;
+
+    /// <summary>Reply to <c>FinishFollowUp</c>.</summary>
+    public const ushort FinishFollowUpReply = 0x40B5;
+
+    /// <summary>Client request cancelling a follow-up. Replies with <c>MutationResult</c>.</summary>
+    public const ushort CancelFollowUp = 0x40B6;
+
     /// <summary>Client request reading the customer-care figures of a period.</summary>
     public const ushort GetCareReport = 0x40C0;
 
@@ -283,4 +304,10 @@ public static class OmnichannelOpCode
 
     /// <summary>Unsolicited server push reporting changed steps of deals.</summary>
     public const ushort DealStagesChangedEvent = 0x4811;
+
+    /// <summary>Unsolicited server push reporting the changed open follow-up of a contact.</summary>
+    public const ushort FollowUpChangedEvent = 0x4818;
+
+    /// <summary>Unsolicited server push telling a member that a follow-up is due.</summary>
+    public const ushort FollowUpDueEvent = 0x4819;
 }
