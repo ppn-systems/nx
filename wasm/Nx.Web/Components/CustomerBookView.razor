@@ -157,6 +157,7 @@
         _import = new CustomerImport(() => Session.CustomerBook, Session.Can);
         _import.Changed += OnScreenChanged;
         _export = new CustomerExport(() => Session.CustomerBook, Session.Can);
+        _export.Changed += OnScreenChanged;
         _members = new MemberSearch(() => Session.Members, Time);
     }
 
@@ -273,6 +274,7 @@
             _add.Close();
             _import.Changed -= OnScreenChanged;
             _import.Abort();
+            _export.Changed -= OnScreenChanged;
             _export.Abort();
             _members.Dispose();
         }

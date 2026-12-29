@@ -83,6 +83,26 @@ public sealed class CustomerExportTests
     }
 
     [Fact]
+    public async Task ACustomerOnTwoPages_IsWrittenOnce_AndTheTotalIsSaidWhileReading()
+    {
+        CustomerExportPage first = Page(true, "c1");
+        TaskCompletionSource<CustomerExportPage> held = new();
+        _page = n => n == 1 ? Task.FromResult(first) : held.Task;
+        CustomerExport export = this.NewExport();
+        export.Ask(new CustomerBookFilter());
+        int said = 0;
+        export.Changed += () => said = export.Total;
+
+        Task<bool> run = export.ConfirmAsync(this.SaveAsync);
+
+        Assert.Equal((2, 2), (export.Total, said));
+        held.SetResult(first with { HasMore = false });
+        Assert.True(await run.ConfigureAwait(true));
+        Assert.Equal(["c1"], _saved);
+        Assert.Equal(0, export.Total);
+    }
+
+    [Fact]
     public async Task TooMany_SavesNothing_AndAsksToFilter()
     {
         _page = static _ => Task.FromResult(new CustomerExportPage(OpStatus.Ok, Guid.Empty, [], false, 10_001, true));

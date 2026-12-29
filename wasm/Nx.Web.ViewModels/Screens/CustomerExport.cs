@@ -68,6 +68,12 @@ public sealed class CustomerExport
     /// <summary>Gets the localization key of why no file was saved, or null.</summary>
     public string? ErrorKey { get; private set; }
 
+    /// <summary>Gets how many customers the file being read will hold, or 0 while not known.</summary>
+    public int Total { get; private set; }
+
+    /// <summary>Raised when a reading moved on.</summary>
+    public event Action? Changed;
+
     /// <summary>Asks to agree to a file of the customers of <paramref name="filter"/>.</summary>
     public void Ask(CustomerBookFilter filter)
     {
@@ -87,6 +93,7 @@ public sealed class CustomerExport
         _abort?.Cancel();
         _abort = null;
         _filter = new CustomerBookFilter();
+        this.Total = 0;
         this.ErrorKey = null;
         this.Phase = CustomerExportPhase.Closed;
     }
@@ -107,11 +114,15 @@ public sealed class CustomerExport
         using CancellationTokenSource abort = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _abort = abort;
         this.ErrorKey = null;
+        this.Total = 0;
         this.Phase = CustomerExportPhase.Running;
 
         // Empty asks for the first page. The server names the export, and every later page is asked for by that name.
         Guid exportId = Guid.Empty;
         List<CustomerExportEntry> entries = [];
+
+        // A customer who writes while the pages are read can turn up on two of them.
+        HashSet<Guid> held = [];
         string? error = null;
         try
         {
@@ -151,8 +162,14 @@ public sealed class CustomerExport
                 }
                 else
                 {
+                    if (exportId == Guid.Empty)
+                    {
+                        this.Total = page.Total;
+                        this.Changed?.Invoke();
+                    }
+
                     exportId = page.ExportId;
-                    entries.AddRange(page.Customers);
+                    entries.AddRange(page.Customers.Where(c => held.Add(c.ContactId)));
                     more = page.HasMore;
                 }
             }
