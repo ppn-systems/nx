@@ -13,7 +13,7 @@ group "default" {
   targets = ["host", "satellite"]
 }
 
-# Read what the Host smoke job and Packages cached; write nothing.
+# Read what the Host smoke job and Server images cached; write nothing.
 target "host" {
   context    = "."
   dockerfile = "deploy/docker/host.Dockerfile"
@@ -21,7 +21,7 @@ target "host" {
   cache-from = ["type=gha,scope=host-smoke", "type=gha,scope=host"]
 }
 
-# Cached as the Host image is, and what a Packages run started by hand on master cached is read too.
+# Cached as the Host image is, and what a run of Server images started by hand on master cached is read too.
 target "satellite" {
   name = service
   matrix = {

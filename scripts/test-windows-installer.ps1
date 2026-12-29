@@ -353,12 +353,12 @@ try {
     # github.com and api.github.com of this computer pointing to a server here until the script ends.
     $publicPublish = Join-Path $work 'installer-public'
     dotnet publish (Join-Path $repoRoot 'installer\Nx.Install\Nx.Install.csproj') -c Release -r win-x64 -o $publicPublish `
-        -p:Version=1.0.0 -p:BrandReleaseBaseUrl=https://github.com/ppn-systems/nx/releases/download/channel-stable
+        -p:Version=1.0.0 -p:BrandReleaseBaseUrl=https://github.com/ppn-systems/nx/releases/latest/download
     Assert-That ($LASTEXITCODE -eq 0) 'the installer publishes with the released address'
     $built = Join-Path $publicPublish 'Nx-Install.exe'
 
     $githubRoot = Join-Path $work 'github'
-    $downloads = Join-Path $githubRoot 'ppn-systems\nx\releases\download\channel-stable'
+    $downloads = Join-Path $githubRoot 'ppn-systems\nx\releases\latest\download'
     $api = Join-Path $githubRoot 'repos\ppn-systems\nx'
     $null = New-Item -ItemType Directory -Path $downloads, $api -Force
     $releases = foreach ($version in '1.0.0', '1.1.0') {
@@ -372,7 +372,7 @@ try {
             html_url   = "https://github.com/ppn-systems/nx/releases/tag/v$version"
             assets     = @(@{
                     name                 = $name
-                    browser_download_url = "https://github.com/ppn-systems/nx/releases/download/channel-stable/$name"
+                    browser_download_url = "https://github.com/ppn-systems/nx/releases/latest/download/$name"
                     size                 = (Get-Item $zip).Length
                     digest               = 'sha256:' + (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
                 })
@@ -382,7 +382,7 @@ try {
     # The manifest names the newest, as the last release published.
     (Get-Content (Join-Path $channel 'nx-latest.json') -Raw).Replace(
         'https://localhost:8443/channel/Nx-1.1.0.zip',
-        'https://github.com/ppn-systems/nx/releases/download/channel-stable/Nx-1.1.0-windows-x64.zip') |
+        'https://github.com/ppn-systems/nx/releases/latest/download/Nx-1.1.0-windows-x64.zip') |
         Set-Content -Path (Join-Path $downloads 'nx-latest.json') -Encoding utf8
 
     $github = Start-Server $githubRoot 443 'github.log'

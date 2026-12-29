@@ -28,7 +28,6 @@ case "$1 $2" in
     echo "$TAG_COMMIT"
     ;;
   "release view")
-    if [ "$3" = channel-stable ]; then [ "$CHANNEL" = exists ]; exit; fi
     case "$STATE" in
       missing) echo "release not found" >&2; exit 1 ;;
       broken) echo "HTTP 502: Bad Gateway" >&2; exit 1 ;;
@@ -43,11 +42,9 @@ case "$1 $2" in
     cp "$ASSETS/$5" "$7/$5"
     ;;
   "release upload" | "release create")
-    # What is uploaded is on the release for the next run; what goes to channel-stable is kept apart.
-    into="$ASSETS"
-    [ "$3" = channel-stable ] && into="$CHANNEL_FILES"
+    # What is uploaded is on the release for the next run.
     for arg in "${@:4}"; do
-      [ -f "$arg" ] && [ "${take:-}" != notes ] && [ "${arg##*/}" != notes.md ] && cp "$arg" "$into/"
+      [ -f "$arg" ] && [ "${take:-}" != notes ] && [ "${arg##*/}" != notes.md ] && cp "$arg" "$ASSETS/"
       if [ "${arg##*/}" = SHA256SUMS.txt ]; then cp "$arg" "$UPLOADED_SUMS"; fi
       if [ "$arg" = --notes-file ]; then take=notes; elif [ "${take:-}" = notes ]; then cp "$arg" "$UPLOADED_NOTES"; take=; fi
     done
@@ -74,16 +71,15 @@ run() {
   : > "$ROOT/log"
   : > "$ROOT/outputs"
   : > "$ROOT/summary"
-  rm -rf "$ROOT/sums" "$ROOT/notes" "$ROOT/channel"
-  mkdir -p "$ROOT/channel"
+  rm -rf "$ROOT/sums" "$ROOT/notes"
   RC=0
   (cd "$ROOT/repo" && env -i PATH="$ROOT/bin:$PATH" HOME="$ROOT" RUNNER_TEMP="$ROOT" \
-    LOG="$ROOT/log" ASSETS="$ROOT/assets" CHANNEL_FILES="$ROOT/channel" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
+    LOG="$ROOT/log" ASSETS="$ROOT/assets" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
     GITHUB_OUTPUT="$ROOT/outputs" GITHUB_STEP_SUMMARY="$ROOT/summary" GITHUB_SHA=abc123 GH_REPO=o/r \
-    STATE=missing CHANNEL=exists DOWNLOAD=ok TAG_COMMIT= \
-    EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3 INPUT_SERVER=true INPUT_ANDROID=true INPUT_WINDOWS=true \
-    INPUT_IMAGE=none INPUT_PRERELEASE=false INPUT_BRAND= ALL_SERVICES='["host","fcm"]' \
-    TAG=v1.2.3 VERSION=1.2.3 PRERELEASE=false ANDROID=true WINDOWS=true ANDROID_RESULT=success ANDROID_BUILT=true \
+    STATE=missing DOWNLOAD=ok TAG_COMMIT= \
+    EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3 INPUT_ANDROID=true INPUT_WINDOWS=true \
+    INPUT_IMAGE=all INPUT_PRERELEASE=false INPUT_BRAND= ALL_SERVICES='["host","fcm"]' \
+    TAG=v1.2.3 VERSION=1.2.3 PRERELEASE=false ANDROID=true WINDOWS=true ANDROID_CHECK_RESULT=success ANDROID_RESULT=success ANDROID_BUILT=true \
     WINDOWS_RESULT=success BRANDS_MATRIX='["nx","sto"]' NOTES="the notes" FILES_DIR="$ROOT/files" \
     "$@" bash "$SRC/release.sh" "$command") > "$ROOT/out" 2>&1 || RC=$?
 }
@@ -108,36 +104,64 @@ ok() { [ "$RC" = 0 ] || { fail "$1" "exit $RC: $(cat "$ROOT/out")"; return 1; };
 
 # ---- plan
 
-run plan INPUT_VERSION=v1.2.3
-ok plan_by_hand && got version 1.2.3 && got tag v1.2.3 && got prerelease false && got matrix '["host","fcm"]' &&
+run plan-apps INPUT_VERSION=v1.2.3
+ok plan_by_hand && got version 1.2.3 && got tag v1.2.3 && got prerelease false &&
   got android true && got windows true && got brands_matrix '["nx","sto"]' &&
   pass plan_by_hand || fail plan_by_hand "$(cat "$ROOT/outputs")"
 
-run plan INPUT_VERSION=1.2.3-rc.1
+run plan-apps INPUT_VERSION=1.2.3-rc.1
 ok plan_dash && got prerelease true && pass plan_dash_is_prerelease || fail plan_dash_is_prerelease
 
-run plan INPUT_PRERELEASE=true
+run plan-apps INPUT_PRERELEASE=true
 ok plan_box && got prerelease true && pass plan_prerelease_box || fail plan_prerelease_box
 
-run plan INPUT_IMAGE=fcm INPUT_BRAND=STO
-ok plan_image && got matrix '["fcm"]' && got android false && got windows false && got brands_matrix '["sto"]' &&
-  pass plan_single_image || fail plan_single_image "$(cat "$ROOT/outputs")"
+mkdir -p "$ROOT/assets"
+run plan-apps INPUT_PRERELEASE=true STATE=published
+[ "$RC" != 0 ] && grep -q "already an official release" "$ROOT/out" && pass plan_test_over_official || fail plan_test_over_official
 
-run plan INPUT_SERVER=false INPUT_ANDROID=false
-ok plan_windows && got matrix '[]' && got windows true && pass plan_one_app || fail plan_one_app
+run plan-apps INPUT_PRERELEASE=true STATE=broken
+[ "$RC" != 0 ] && grep -q "Cannot read release" "$ROOT/out" && pass plan_unreadable_release || fail plan_unreadable_release
 
-run plan INPUT_SERVER=false INPUT_ANDROID=false INPUT_WINDOWS=false
+for state in draft prerelease; do
+  run plan-apps INPUT_PRERELEASE=true STATE="$state"
+  ok "plan_test_over_$state" && got prerelease true && pass "plan_test_over_$state" || fail "plan_test_over_$state"
+done
+
+run plan-apps STATE=published
+ok plan_official_again && got prerelease false && pass plan_official_again || fail plan_official_again
+
+run plan-apps INPUT_BRAND=STO
+ok plan_brand && got brands_matrix '["sto"]' && pass plan_one_brand || fail plan_one_brand "$(cat "$ROOT/outputs")"
+
+run plan-apps INPUT_ANDROID=false
+ok plan_windows && got android false && got windows true && pass plan_one_app || fail plan_one_app
+
+run plan-apps INPUT_ANDROID=false INPUT_WINDOWS=false
 [ "$RC" != 0 ] && grep -q "Nothing is selected" "$ROOT/out" && pass plan_nothing || fail plan_nothing
 
-run plan INPUT_IMAGE=nope
-[ "$RC" != 0 ] && pass plan_unknown_image || fail plan_unknown_image
-
-run plan INPUT_VERSION=latest
+run plan-apps INPUT_VERSION=latest
 [ "$RC" != 0 ] && pass plan_windows_version || fail plan_windows_version
 
-run plan EVENT_NAME=release RELEASE_TAG=v2.0.0 RELEASE_PRERELEASE=true
-ok plan_release && got version 2.0.0 && got tag v2.0.0 && got prerelease true && got matrix '["host","fcm"]' &&
+run plan-apps EVENT_NAME=release RELEASE_TAG=v2.0.0 RELEASE_PRERELEASE=true
+ok plan_release && got version 2.0.0 && got tag v2.0.0 && got prerelease true && got android true && got windows true &&
   pass plan_published_release || fail plan_published_release "$(cat "$ROOT/outputs")"
+
+# ---- plan of the images
+
+run plan-images INPUT_VERSION=v1.2.3
+ok images_all && got version 1.2.3 && got matrix '["host","fcm"]' && [ ! -s "$ROOT/log" ] && pass images_all || fail images_all
+
+run plan-images INPUT_IMAGE=fcm
+ok images_one && got matrix '["fcm"]' && pass images_one || fail images_one "$(cat "$ROOT/outputs")"
+
+run plan-images INPUT_IMAGE=nope
+[ "$RC" != 0 ] && grep -q "No image is called" "$ROOT/out" && pass images_unknown || fail images_unknown
+
+run plan-images INPUT_VERSION="1.2.3 x"
+[ "$RC" != 0 ] && grep -q "Invalid version" "$ROOT/out" && pass images_version || fail images_version
+
+run plan-images EVENT_NAME=release RELEASE_TAG=v2.0.0 INPUT_VERSION= INPUT_IMAGE=
+ok images_release && got version 2.0.0 && got matrix '["host","fcm"]' && pass images_release || fail images_release
 
 # ---- publish
 
@@ -146,15 +170,11 @@ run publish
 ok new_release && logged "gh release create v1.2.3 " && logged "--latest$" && ! logged "--prerelease " &&
   grep -q "the notes" "$ROOT/notes" && [ "$(wc -l < "$ROOT/sums")" = 8 ] &&
   [ "$(line_of 'gh release create v1.2.3')" -lt "$(line_of '^curl ')" ] &&
-  [ "$(line_of '^curl ')" -lt "$(line_of 'gh release upload channel-stable')" ] &&
-  logged "gh release upload channel-stable .*sto-latest.json" &&
+  [ "$(line_of '^curl ')" -lt "$(line_of 'gh release upload v1.2.3 .*-latest.json')" ] &&
+  logged "gh release upload v1.2.3 .*nx-latest.json .*sto-latest.json" && ! logged "gh release .* channel" &&
   grep -q '^files<<' "$ROOT/outputs" &&
   pass new_release || fail new_release "$(cat "$ROOT/log" "$ROOT/out")"
 (cd "$ROOT/files" && sha256sum -c --quiet "$ROOT/sums") && pass sums_match_the_files || fail sums_match_the_files
-
-run publish CHANNEL=missing
-ok new_channel && logged "gh release create channel-stable .*--latest=false" &&
-  pass channel_is_never_newest || fail channel_is_never_newest "$(cat "$ROOT/log")"
 
 # An existing release holds a file with a line, a file without one, a file this run replaces and a line of a file
 # that is gone.
@@ -162,13 +182,14 @@ built
 echo kept > "$ROOT/assets/kept.zip"
 echo unlisted > "$ROOT/assets/unlisted.zip"
 echo old > "$ROOT/assets/Nx-1.2.3-android.apk"
+echo '{}' > "$ROOT/assets/nx-latest.json"
 printf '%s\n' "1111  kept.zip" "2222  Nx-1.2.3-android.apk" "3333  gone.zip" > "$ROOT/assets/SHA256SUMS.txt"
 run publish STATE=published
 ok existing && logged "gh release upload v1.2.3 " && ! logged "gh release create v1.2.3" && ! logged "gh release edit" &&
   grep -qx "1111  kept.zip" "$ROOT/sums" &&
   grep -qx "$(sha256sum "$ROOT/assets/unlisted.zip" | cut -d' ' -f1)  unlisted.zip" "$ROOT/sums" &&
   grep -qx "$(sha256sum "$ROOT/files/Nx-1.2.3-android.apk" | cut -d' ' -f1)  Nx-1.2.3-android.apk" "$ROOT/sums" &&
-  ! grep -q gone.zip "$ROOT/sums" && [ "$(wc -l < "$ROOT/sums")" = 10 ] &&
+  ! grep -q -e gone.zip -e latest.json "$ROOT/sums" && [ "$(wc -l < "$ROOT/sums")" = 10 ] &&
   pass existing_release || fail existing_release "$(cat "$ROOT/log" "$ROOT/out")"
 
 built
@@ -180,7 +201,7 @@ run publish STATE=draft
 ok draft && logged "gh release edit v1.2.3 --draft=false --target abc123 --prerelease=false --latest$" &&
   [ ! -e "$ROOT/notes" ] &&
   [ "$(line_of 'gh release upload v1.2.3')" -lt "$(line_of 'gh release edit')" ] &&
-  [ "$(line_of 'gh release edit')" -lt "$(line_of 'gh release upload channel-stable')" ] &&
+  [ "$(line_of 'gh release edit')" -lt "$(line_of 'gh release upload v1.2.3 .*-latest.json')" ] &&
   pass existing_draft || fail existing_draft "$(cat "$ROOT/log" "$ROOT/out")"
 
 run publish STATE=draft TAG_COMMIT=def456
@@ -193,7 +214,7 @@ ok draft_tag_here && ! grep -q "::warning::" "$ROOT/out" &&
   pass draft_with_a_tag_on_the_built_commit || fail draft_with_a_tag_on_the_built_commit "$(cat "$ROOT/out")"
 
 run publish PRERELEASE=true
-ok pre && logged "gh release create v1.2.3 .*--prerelease --latest=false" && ! logged channel-stable && ! logged "^curl" &&
+ok pre && logged "gh release create v1.2.3 .*--prerelease --latest=false" && ! logged latest.json && ! logged "^curl" &&
   pass prerelease || fail prerelease "$(cat "$ROOT/log" "$ROOT/out")"
 
 run publish ANDROID_RESULT=failure ANDROID_BUILT=
@@ -204,9 +225,10 @@ run publish WINDOWS_RESULT=failure
 [ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && pass windows_failed || fail windows_failed "$(cat "$ROOT/log" "$ROOT/out")"
 built
 
-# The Android job is skipped when the check before it failed.
-run publish ANDROID_RESULT=skipped ANDROID_BUILT=
-[ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && pass android_check_failed || fail android_check_failed
+# The signed file is there, but the same app did not start in the emulator.
+run publish ANDROID_CHECK_RESULT=failure
+[ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && grep -q "failed: Android in the emulator" "$ROOT/out" &&
+  pass android_check_failed || fail android_check_failed "$(cat "$ROOT/log" "$ROOT/out")"
 
 rm "$ROOT"/files/*.apk
 run publish ANDROID_BUILT=false
@@ -219,7 +241,7 @@ ok only_apk_no_key && [ ! -s "$ROOT/log" ] && pass only_android_without_key || f
 
 built
 run publish DOWNLOAD=no
-[ "$RC" != 0 ] && ! logged channel-stable && pass files_not_downloadable || fail files_not_downloadable "$(cat "$ROOT/log")"
+[ "$RC" != 0 ] && ! logged latest.json && pass files_not_downloadable || fail files_not_downloadable "$(cat "$ROOT/log")"
 
 run publish STATE=broken
 [ "$RC" != 0 ] && ! logged "gh release create" && ! logged "gh release upload" &&
@@ -230,7 +252,7 @@ run publish NOTES=
 
 # ---- one version built in two runs
 
-manifest() { jq -r '.artifacts | keys | join(" ")' "$ROOT/channel/$1-latest.json"; }
+manifest() { jq -r '.artifacts | keys | join(" ")' "$ROOT/assets/$1-latest.json"; }
 
 built
 rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip "$ROOT"/files/*.exe
@@ -242,7 +264,7 @@ for app in Nx STO; do
   echo "$app zip" > "$ROOT/files/$app-1.2.3-windows-x64.zip"
   echo "$app exe" > "$ROOT/files/$app-1.2.3-Install.exe"
 done
-run publish STATE=published ANDROID=false ANDROID_RESULT=skipped ANDROID_BUILT=
+run publish STATE=published ANDROID=false ANDROID_CHECK_RESULT=skipped ANDROID_RESULT=skipped ANDROID_BUILT=
 ok second_run && [ "$(manifest nx)" = "android-apk win-x64 win-x64-install win-x64-msi" ] &&
   [ "$(manifest sto)" = "android-apk win-x64 win-x64-install win-x64-msi" ] &&
   logged "^curl .*/Nx-1.2.3-android.apk" &&
@@ -259,15 +281,22 @@ built
 rm "$ROOT"/files/*.apk
 echo changed > "$ROOT/assets/Nx-1.2.3-android.apk"
 echo "1111  Nx-1.2.3-android.apk" > "$ROOT/assets/SHA256SUMS.txt"
-run publish STATE=published ANDROID=false ANDROID_RESULT=skipped
-[ "$RC" != 0 ] && grep -q "does not match SHA256SUMS" "$ROOT/out" && ! logged "upload channel-stable" &&
+run publish STATE=published ANDROID=false ANDROID_CHECK_RESULT=skipped ANDROID_RESULT=skipped
+[ "$RC" != 0 ] && grep -q "does not match SHA256SUMS" "$ROOT/out" && ! logged latest.json &&
   pass held_file_must_match || fail held_file_must_match "$(cat "$ROOT/log" "$ROOT/out")"
 
 # ---- summary
 
-run summary OWNER=Acme MATRIX='["host"]' IMAGES_RESULT=success FILES='| a.zip | 1 | `sha256:00` |'
-ok summary && grep -q "abc123" "$ROOT/summary" && grep -q "a.zip" "$ROOT/summary" &&
-  grep -q "ghcr.io/acme/nx-host:1.2.3" "$ROOT/summary" && pass summary || fail summary "$(cat "$ROOT/summary" "$ROOT/out")"
+run summary-apps FILES='| a.zip | 1 | `sha256:00` |'
+ok summary_apps && grep -q "abc123" "$ROOT/summary" && grep -q "a.zip" "$ROOT/summary" &&
+  pass summary_apps || fail summary_apps "$(cat "$ROOT/summary" "$ROOT/out")"
+
+run summary-apps APPS_RESULT=failure
+ok summary_none && grep -q "No file was put on a release (apps: failure)" "$ROOT/summary" && pass summary_none || fail summary_none
+
+run summary-images OWNER=Acme MATRIX='["host"]' IMAGES_RESULT=success
+ok summary_images && grep -q "abc123" "$ROOT/summary" && grep -q "ghcr.io/acme/nx-host:1.2.3" "$ROOT/summary" &&
+  pass summary_images || fail summary_images "$(cat "$ROOT/summary" "$ROOT/out")"
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures test(s) failed"

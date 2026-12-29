@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# What .github/workflows/packages.yml decides, in one place so that it can be tested (scripts/release.test.sh).
+# What the workflows packages.yml (apps) and images.yml (server images) decide, in one place so that it can be tested
+# (scripts/release.test.sh).
 #
-#   release.sh plan      what a run builds, its version and whether that is a prerelease
-#   release.sh publish   puts the apps on the release of the version, then updates channel-stable
-#   release.sh summary   writes the summary of the run
+#   release.sh plan-images      the version and the images a run builds
+#   release.sh summary-images   writes the summary of that run
+#   release.sh plan-apps        the version, the apps and brands a run builds, and whether that is a prerelease
+#   release.sh publish          puts the apps on the release of the version, with the update manifests on an official one
+#   release.sh summary-apps     writes the summary of that run
 #
 # Every command takes its values from the environment, as the workflow sets them, and runs at the repository root.
 set -euo pipefail
@@ -15,34 +18,44 @@ die() {
 
 output() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
 
-plan() {
-  local version tag server android windows image brand asked prerelease matrix='[]' brands_matrix
+check_version() {
+  [[ "$1" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$ ]] || die "Invalid version '$1'"
+}
+
+plan_images() {
+  local version image matrix
+  if [ "$EVENT_NAME" = release ]; then
+    version="${RELEASE_TAG#v}" image=all
+  else
+    version="${INPUT_VERSION#v}" image="${INPUT_IMAGE:-all}"
+  fi
+  check_version "$version"
+
+  matrix="$(jq -c --arg s "$image" 'map(select($s == "all" or . == $s))' <<<"$ALL_SERVICES")"
+  [ "$matrix" != '[]' ] || die "No image is called '$image'"
+
+  output version "$version"
+  output matrix "$matrix"
+}
+
+plan_apps() {
+  local version tag android windows brand asked prerelease brands_matrix
   if [ "$EVENT_NAME" = "release" ]; then
     tag="$RELEASE_TAG"
     version="${RELEASE_TAG#v}"
-    server=true android=true windows=true image=none brand="" asked="$RELEASE_PRERELEASE"
+    android=true windows=true brand="" asked="$RELEASE_PRERELEASE"
   else
     version="${INPUT_VERSION#v}"
     tag="v$version"
-    server="$INPUT_SERVER" android="$INPUT_ANDROID" windows="$INPUT_WINDOWS"
-    image="${INPUT_IMAGE:-none}" asked="$INPUT_PRERELEASE"
+    android="$INPUT_ANDROID" windows="$INPUT_WINDOWS" asked="$INPUT_PRERELEASE"
     brand="${INPUT_BRAND:-}"
     brand="${brand,,}"
   fi
 
-  [[ "$version" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$ ]] || die "Invalid version '$version'"
+  check_version "$version"
   [[ "$brand" =~ ^([a-z0-9]+(-[a-z0-9]+)*)?$ ]] || die "Invalid brand '$brand'"
-
-  # One single image stands for itself: the check boxes are not read then.
-  if [ "$image" != none ]; then
-    matrix="$(jq -c --arg s "$image" 'map(select(. == $s))' <<<"$ALL_SERVICES")"
-    [ "$matrix" != '[]' ] || die "No image is called '$image'"
-    android=false windows=false
-  elif [ "$server" = true ]; then
-    matrix="$(jq -c . <<<"$ALL_SERVICES")"
-  fi
-  if [ "$matrix" = '[]' ] && [ "$android" != true ] && [ "$windows" != true ]; then
-    die "Nothing is selected: tick server, android or windows, or choose one image"
+  if [ "$android" != true ] && [ "$windows" != true ]; then
+    die "Nothing is selected: tick android or windows"
   fi
 
   # The Windows program carries its version, and .NET takes no other form. Said here, before anything is published.
@@ -50,10 +63,22 @@ plan() {
     die "The Windows app needs a version like 1.2.3 or 1.2.3-rc.1, not '$version'"
   fi
 
-  # The one answer to "is it a prerelease": for the release, the image tag latest and channel-stable.
+  # The one answer to "is it a prerelease": for the release and the update manifests.
   prerelease=false
   if [ "$asked" = true ] || [[ "$version" == *-* ]]; then
     prerelease=true
+  fi
+
+  # A test build would replace the files under the official release and take Latest away from it.
+  if [ "$EVENT_NAME" != release ] && [ "$prerelease" = true ]; then
+    local state error
+    error="$(mktemp)"
+    if state="$(gh release view "$tag" --json isDraft,isPrerelease 2> "$error")"; then
+      [ "$(jq -r '.isDraft or .isPrerelease' <<<"$state")" = true ] ||
+        die "$tag is already an official release: use a new version, or untick prerelease to build it again"
+    else
+      grep -q "release not found" "$error" || die "Cannot read release $tag: $(cat "$error")"
+    fi
   fi
 
   if [ -n "$brand" ]; then
@@ -71,7 +96,6 @@ plan() {
   output version "$version"
   output tag "$tag"
   output prerelease "$prerelease"
-  output matrix "$matrix"
   output android "$android"
   output windows "$windows"
   output brand "$brand"
@@ -80,7 +104,8 @@ plan() {
 
 digest_of() { sha256sum "$1" | cut -d' ' -f1; }
 
-# Writes SHA256SUMS.txt over every file the release will hold: those uploaded now and those that stay.
+# Writes SHA256SUMS.txt over every app file the release will hold: those uploaded now and those that stay. The update
+# manifests are left out: they are written after it.
 # $1: the release as `gh release view` gave it, or empty. $2: the file to write. Then the files to upload.
 checksums() {
   local state="$1" target="$2" file name hash
@@ -103,7 +128,7 @@ checksums() {
       fi
     done <<<"$assets"
     while IFS= read -r name; do
-      if [ -z "$name" ] || [ "$name" = SHA256SUMS.txt ] || [ -n "${lines[$name]:-}" ]; then
+      if [ -z "$name" ] || [ "$name" = SHA256SUMS.txt ] || [[ "$name" == *-latest.json ]] || [ -n "${lines[$name]:-}" ]; then
         continue
       fi
       if [ -n "${listed[$name]:-}" ]; then
@@ -120,14 +145,14 @@ checksums() {
   done | LC_ALL=C sort -k2 > "$target"
 }
 
-# Nobody who updates an app is signed in: channel-stable must not name a file they cannot fetch.
+# Nobody who updates an app is signed in: a manifest must not name a file they cannot fetch.
 downloadable() {
   local file url
   for file in "$@"; do
     url="https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$file")"
     curl --fail --silent --show-error --location --range 0-0 --output /dev/null \
       --retry 5 --retry-delay 5 --retry-all-errors "$url" ||
-      die "$url cannot be downloaded without signing in: channel-stable is left as it is"
+      die "$url cannot be downloaded without signing in: no update manifest is published"
   done
 }
 
@@ -152,7 +177,7 @@ app_files() {
       gh release download "$TAG" --pattern "$name" --dir "$target" --clobber
       expected="$(awk -v name="$name" '$2 == name { print $1 }' "$sums")"
       [ "$(digest_of "$target/$name")" = "$expected" ] ||
-        die "$name on release $TAG does not match SHA256SUMS.txt: channel-stable is left as it is"
+        die "$name on release $TAG does not match SHA256SUMS.txt: no update manifest is published"
     done
   done
 }
@@ -165,32 +190,29 @@ app_name_of() {
   fi
 }
 
+# Apps read releases/latest/download/<brand>-latest.json, which GitHub serves from the newest official release.
 # $1: the directory with the app files of the version.
-update_channel() {
+publish_manifests() {
   local apps="$1"
-  local channel_dir="$work/channel-stable" brand app_name file key ext
-  local channel_files=() artifact_args
-  mkdir -p "$channel_dir"
+  local dir="$work/manifests" brand app_name file key ext
+  local manifests=() artifact_args
+  mkdir -p "$dir"
   if [ -n "${RELEASE_MANIFEST_SIGNING_KEY_PEM:-}" ]; then
     python3 -m pip install --quiet cryptography
   fi
   for brand in $(jq -r '.[]' <<<"$BRANDS_MATRIX"); do
     app_name="$(app_name_of "$brand")"
     artifact_args=()
-    # manifest key | name of the file after <App>-<version> | name on channel-stable after <App>
-    while IFS='|' read -r key ext evergreen; do
+    # manifest key | name of the file after <App>-<version>
+    while IFS='|' read -r key ext; do
       file="$apps/${app_name}-${VERSION}${ext}"
       [ -f "$file" ] || continue
       artifact_args+=(--artifact "${key}=${file}|https://github.com/${GH_REPO}/releases/download/${TAG}/$(basename "$file")")
-      if [ -n "$evergreen" ]; then
-        cp "$file" "$channel_dir/${app_name}${evergreen}"
-        channel_files+=("$channel_dir/${app_name}${evergreen}")
-      fi
     done <<'TARGETS'
-win-x64|-windows-x64.zip|
-win-x64-install|-Install.exe|-Install.exe
-win-x64-msi|-windows-x64.msi|.msi
-android-apk|-android.apk|-android.apk
+win-x64|-windows-x64.zip
+win-x64-install|-Install.exe
+win-x64-msi|-windows-x64.msi
+android-apk|-android.apk
 TARGETS
     if [ "${#artifact_args[@]}" -gt 0 ]; then
       python3 scripts/build-release-manifest.py --generate \
@@ -198,18 +220,13 @@ TARGETS
         --version "$VERSION" \
         --release-notes-url "https://github.com/${GH_REPO}/releases/tag/${TAG}" \
         "${artifact_args[@]}" \
-        --output "$channel_dir/${brand}-latest.json"
-      channel_files+=("$channel_dir/${brand}-latest.json")
+        --output "$dir/${brand}-latest.json"
+      manifests+=("$dir/${brand}-latest.json")
     fi
   done
 
-  [ "${#channel_files[@]}" -gt 0 ] || return 0
-  if gh release view channel-stable > /dev/null 2>&1; then
-    gh release upload channel-stable "${channel_files[@]}" --clobber
-  else
-    gh release create channel-stable "${channel_files[@]}" --title "Stable release channel" \
-      --notes "Automated release channel manifests and evergreen installers." --target "$GITHUB_SHA" --latest=false
-  fi
+  [ "${#manifests[@]}" -gt 0 ] || return 0
+  gh release upload "$TAG" "${manifests[@]}" --clobber
 }
 
 # The files of this run are from GITHUB_SHA. Says so when the tag of the release is already on another commit.
@@ -225,6 +242,7 @@ warn_of_another_commit() {
 
 publish() {
   local failed=()
+  if [ "$ANDROID" = true ] && [ "$ANDROID_CHECK_RESULT" != success ]; then failed+=("Android in the emulator"); fi
   if [ "$ANDROID" = true ] && [ "$ANDROID_RESULT" != success ]; then failed+=("Android"); fi
   if [ "$WINDOWS" = true ] && [ "$WINDOWS_RESULT" != success ]; then failed+=("Windows"); fi
   [ "${#failed[@]}" -eq 0 ] ||
@@ -288,43 +306,46 @@ publish() {
   if [ "$PRERELEASE" != true ]; then
     app_files "$work/apps" "$state" "$sums" "${files[@]}"
     downloadable "$work/apps"/*
-    update_channel "$work/apps"
+    publish_manifests "$work/apps"
   fi
 }
 
-summary() {
+summary_apps() {
   {
-    echo "## Packages $VERSION"
+    echo "## Apps $VERSION"
     echo
     echo "- Commit: \`$GITHUB_SHA\`"
     echo "- Prerelease: $PRERELEASE"
-    echo
-    echo "### Files"
     echo
     if [ -n "${FILES:-}" ]; then
       echo "| File | Bytes | Digest |"
       echo "|:--|--:|:--|"
       echo "$FILES"
     else
-      echo "None was put on a release (apps: ${APPS_RESULT:-skipped})."
-    fi
-    echo
-    echo "### Images"
-    echo
-    if [ "$MATRIX" = '[]' ]; then
-      echo "None."
-    else
-      echo "Build: $IMAGES_RESULT"
-      echo
-      local service
-      for service in $(jq -r '.[]' <<<"$MATRIX"); do
-        echo "- \`ghcr.io/${OWNER,,}/nx-${service}:${VERSION}\`"
-      done
+      echo "No file was put on a release (apps: ${APPS_RESULT:-skipped})."
     fi
   } >> "$GITHUB_STEP_SUMMARY"
 }
 
+summary_images() {
+  {
+    echo "## Server images $VERSION"
+    echo
+    echo "- Commit: \`$GITHUB_SHA\`"
+    echo "- Build: $IMAGES_RESULT"
+    echo
+    local service
+    for service in $(jq -r '.[]' <<<"$MATRIX"); do
+      echo "- \`ghcr.io/${OWNER,,}/nx-${service}:${VERSION}\`"
+    done
+  } >> "$GITHUB_STEP_SUMMARY"
+}
+
 case "${1:-}" in
-  plan | publish | summary) "$1" ;;
-  *) die "Usage: release.sh plan|publish|summary" ;;
+  plan-images) plan_images ;;
+  summary-images) summary_images ;;
+  plan-apps) plan_apps ;;
+  publish) publish ;;
+  summary-apps) summary_apps ;;
+  *) die "Usage: release.sh plan-images|summary-images|plan-apps|publish|summary-apps" ;;
 esac
