@@ -178,7 +178,6 @@ public sealed class CustomerListViewModelTests
         CustomerRowViewModel lan = vm.Customers.Rows[0];
         Assert.Equal("LA", lan.Initials);
         Assert.Equal("Mới", lan.StepName);
-        Assert.Equal("45.000.000 đ", lan.AmountText);
         Assert.Equal("Gọi · Quá hẹn 2 ngày", lan.TaskText);
         Assert.True(lan.IsOverdue);
         Assert.True(lan.HasAssignee);
@@ -187,9 +186,11 @@ public sealed class CustomerListViewModelTests
         Assert.EndsWith("Gọi · Quá hẹn 2 ngày, Giao cho Trần Bảo", lan.AccessibleName, StringComparison.Ordinal);
         Assert.DoesNotContain("0901234567", lan.AccessibleName, StringComparison.Ordinal);
 
+        // The row's deal has an amount, and the row does not say it.
+        Assert.DoesNotContain("45.000.000", lan.AccessibleName, StringComparison.Ordinal);
+
         CustomerRowViewModel minh = vm.Customers.Rows[1];
         Assert.Equal("Chưa hẹn", minh.TaskText);
-        Assert.Equal(string.Empty, minh.AmountText);
         Assert.False(minh.IsOverdue);
         Assert.False(minh.HasAssignee);
         Assert.False(minh.HasActions);
@@ -310,14 +311,15 @@ public sealed class CustomerListViewModelTests
         Task read = vm.Customers.RetryCommand.ExecuteAsync(null);
 
         this._care.PushTask(ChannelVmFixture.Contact, TaskFor(ChannelVmFixture.Contact, s_now.AddDays(3), version: 2));
-        this._care.PushDeal(Deal(ChannelVmFixture.Contact, amount: 9_000_000, version: 2));
+        this._care.PushDeal(Deal(ChannelVmFixture.Contact, amount: 9_000_000, version: 2) with { StageId = FakeCustomerCareClient.Quoting });
 
         hold.SetResult();
         await read.ConfigureAwait(true);
 
         Assert.Same(lan, vm.Customers.Rows[0]);
         Assert.Same(lan, vm.Customers.SelectedRow);
-        Assert.Equal("9.000.000 đ", lan.AmountText);
+        Assert.Equal("Báo giá", lan.StepName);
+        Assert.DoesNotContain("9.000.000", lan.AccessibleName, StringComparison.Ordinal);
         Assert.Contains("21/12", lan.TaskText, StringComparison.Ordinal);
     });
 

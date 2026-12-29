@@ -917,7 +917,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         row.HasStep = stage is not null;
         row.StepName = stage?.Name ?? string.Empty;
         row.StepColorArgb = stage?.ColorArgb ?? 0;
-        row.AmountText = deal?.Amount is { } amount ? this.Money(amount) : string.Empty;
 
         CustomerTask? task = row.NextTask;
         row.IsOverdue = task is not null && task.DueAtUtc <= _time.GetUtcNow();
@@ -938,7 +937,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             row.Name,
             channelKey.Length == 0 ? string.Empty : _loc.Get(channelKey),
             row.StepName,
-            row.AmountText,
             row.TaskText,
             row.HasAssignee ? _loc.Format("CustomerAssignedFormat", name) : string.Empty,
         }.Where(static t => t.Length > 0));
@@ -1167,7 +1165,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
     }
 
-    // The one place the list writes money, for the rows and for the step menu.
+    // The one place the list writes money: the sums of the step menu. A row shows no amount.
     private string Money(long amount) => _loc.Format("CustomerAmountFormat", CustomerCareText.Amount(amount));
 
     private void ShowSteps()

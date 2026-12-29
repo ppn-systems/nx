@@ -81,9 +81,12 @@ public sealed class CustomerListViewHeadlessTests
         Assert.Equal(Nx.Contracts.Omnichannel.Customers.CustomerListFilter.Overdue, this._care.Requests[^1].Request.Filter);
 
         ListBoxItem lan = Items(view)[0];
-        Assert.Equal(["Lan", "45.000.000 đ", "Mới", "Gọi · Hôm nay 13:00"], Texts(lan, "CustomerName", "CustomerAmount", "CustomerStep", "CustomerTask"));
+        Assert.Equal(["Lan", "Mới", "Gọi · Hôm nay 13:00"], Texts(lan, "CustomerName", "CustomerStep", "CustomerTask"));
+
+        // The customer has an amount, and the row says it neither on screen nor to a screen reader.
+        Assert.DoesNotContain(lan.GetVisualDescendants().OfType<TextBlock>(), static t => t.Text?.Contains("45.000.000", StringComparison.Ordinal) == true);
         string said = AutomationProperties.GetName(lan.GetVisualDescendants().OfType<Border>().First())!;
-        Assert.Equal("Lan, Zalo, Mới, 45.000.000 đ, Gọi · Hôm nay 13:00, Giao cho Trần Bảo", said);
+        Assert.Equal("Lan, Zalo, Mới, Gọi · Hôm nay 13:00, Giao cho Trần Bảo", said);
 
         TextBlock overdue = Find<TextBlock>(Items(view)[1], "CustomerTask");
         Assert.Contains("overdue", overdue.Classes);

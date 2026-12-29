@@ -185,13 +185,11 @@
                                                              ColorIndex="{Binding ColorIndex}" ChannelBadgeText="{Binding ChannelBadgeText}"
                                                              AvatarSize="44" InitialsFontSize="14" />
                                 <Grid Grid.Column="2" RowDefinitions="Auto,4,Auto" VerticalAlignment="Center">
-                                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                         <TextBlock x:Name="CustomerName" Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw"
                                                    FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                    VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                        <TextBlock x:Name="CustomerAmount" Grid.Column="1" Text="{Binding AmountText}" AutomationProperties.AccessibilityView="Raw"
-                                                   FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
-                                        <controls:AvatarBadgeControl x:Name="CustomerAssignee" Grid.Column="2" IsVisible="{Binding HasAssignee}"
+                                        <controls:AvatarBadgeControl x:Name="CustomerAssignee" Grid.Column="1" IsVisible="{Binding HasAssignee}"
                                                                      Initials="{Binding AssigneeInitials}" ColorIndex="{Binding AssigneeColorIndex}"
                                                                      AvatarSize="18" InitialsFontSize="8" />
                                     </Grid>

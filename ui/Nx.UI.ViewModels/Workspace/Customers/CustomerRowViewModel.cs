@@ -71,10 +71,6 @@ public sealed partial class CustomerRowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasStep { get; set; }
 
-    /// <summary>The amount of the open deal; empty when there is none.</summary>
-    [ObservableProperty]
-    public partial string AmountText { get; set; } = string.Empty;
-
     /// <summary>The next task and its time, or that there is none.</summary>
     [ObservableProperty]
     public partial string TaskText { get; set; } = string.Empty;
