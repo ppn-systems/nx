@@ -896,9 +896,12 @@ public sealed class CustomerCareCardHeadlessTests
 
         Assert.Equal("Mang báo giá", view.Form().FindControl<TextBox>("CareTaskNoteBox")!.Text);
         Assert.Equal(FollowUpKind.Meet, vm.CustomerCare.TaskForm.Kinds.Single(static k => k.IsSelected).Value);
+        DateTime? preset = vm.CustomerCare.TaskForm.Own.Date;
+        vm.CustomerCare.TaskForm.Own.Date = new DateTime(2027, 2, 1);
         view.Press(view.Buttons(this._loc.Get("CareCancel")).Single());
         view.Press("CareAddTaskButton");
         Assert.Equal(string.Empty, vm.CustomerCare.TaskForm.Note);
+        Assert.Equal(preset, vm.CustomerCare.TaskForm.Own.Date);
         await Task.CompletedTask.ConfigureAwait(true);
     });
 
@@ -984,6 +987,8 @@ public sealed class CustomerCareCardHeadlessTests
     [InlineData("5000000đ", "5.000.000")]
     [InlineData("5,000,000.00", null)]
     [InlineData("5000000,50", null)]
+    [InlineData("5.5", null)]
+    [InlineData("1.000.00", null)]
     [InlineData("12345678901234", null)]
     public Task APastedAmount_IsTakenWhole_OrLeavesTheOldOneAndSaysWhy(string pasted, string? taken) => this.RunAsync(async (vm, view) =>
     {
