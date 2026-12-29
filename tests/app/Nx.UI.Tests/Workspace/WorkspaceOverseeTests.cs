@@ -16,6 +16,7 @@ using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests.Workspace;
@@ -90,7 +91,7 @@ public sealed class WorkspaceOverseeTests
     private static readonly ConversationRoomItem s_own = EmptyListSession.Chat("kênh của tôi", 1) with { UnreadCount = 3, LastSeq = 3 };
     private static readonly ConversationRoomItem s_other = EmptyListSession.Chat("kênh khác", 2) with { LastActivityAtUtc = EmptyListSession.Chat().LastActivityAtUtc.AddHours(1) };
     private static readonly ConversationRoomItem s_seen = EmptyListSession.Chat("Phòng 1", 3) with { IsOverseeReadOnly = true };
-    private static readonly ConversationRoomItem s_gone = EmptyListSession.Chat("Phòng 2", 4) with { IsOverseeReadOnly = true, IsDeleted = true };
+    private static readonly ConversationRoomItem s_gone = EmptyListSession.Chat("Phòng 2", 4) with { IsOverseeReadOnly = true, IsDeleted = true, LastMessageSenderPrefix = "Quốc Bảo: " };
 
     private static void Pages(EmptyListSession list, Guid after, bool hasMore, params ConversationRoomItem[] rooms)
         => _ = list.Session.ListOverseeRoomsAsync(after, 50, Arg.Any<CancellationToken>())
@@ -171,7 +172,8 @@ public sealed class WorkspaceOverseeTests
         await WithListAsync(async (_, ws) =>
         {
             await ToggleAsync(ws).ConfigureAwait(true);
-            Assert.Equal(ws.L.OverseeDeletedRoom, ws.ConversationList.Conversations.Single(static c => c.RoomId == s_gone.RoomId).PreviewText);
+            ConversationListItemViewModel row = ws.ConversationList.Conversations.Single(static c => c.RoomId == s_gone.RoomId);
+            Assert.Equal((string.Empty, ws.L.OverseeDeletedRoom), (row.PreviewPrefix, row.PreviewText));
             Assert.Equal(string.Empty, ws.ConversationList.Conversations.Single(static c => c.RoomId == s_seen.RoomId).PreviewText);
 
             await ws.SelectRoomAsync(s_gone.RoomId).ConfigureAwait(true);
@@ -242,6 +244,120 @@ public sealed class WorkspaceOverseeTests
             Assert.False(ws.Oversee.IsOpen);
         }).ConfigureAwait(true);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReloadThatDropsAnOverseenRoom_ForgetsIt_SoThatItIsReadAgain(bool keepsOneOpen)
+    {
+        await WithListAsync(async (list, ws) =>
+        {
+            Reads(list, s_gone.RoomId);
+            await ToggleAsync(ws).ConfigureAwait(true);
+            await ws.SelectRoomAsync(s_gone.RoomId).ConfigureAwait(true);
+            await ws.SelectRoomAsync(keepsOneOpen ? s_seen.RoomId : s_own.RoomId).ConfigureAwait(true);
+
+            list.Session.ContactsChanged += Raise.Event<Action>();
+
+            // Once for each room that went with none left; saying it again changes nothing.
+            Assert.Equal(!keepsOneOpen, list.Session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == "CloseOverseeRooms"));
+            Assert.Equal(keepsOneOpen, ws.Oversee.IsOpen);
+            Assert.False(ws.Oversee.HasMore);
+            if (keepsOneOpen)
+            {
+                await ToggleAsync(ws).ConfigureAwait(true);
+                list.Session.Received(1).CloseOverseeRooms();
+            }
+
+            await ToggleAsync(ws).ConfigureAwait(true);
+            await ws.SelectRoomAsync(s_gone.RoomId).ConfigureAwait(true);
+            _ = list.Session.Received(2).LoadMessagesAsync(s_gone.RoomId, Arg.Any<CancellationToken>());
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ReloadThatMakesAnOverseenRoomTheMembersOwn_LeavesNothingOverseen()
+    {
+        await WithListAsync(async (list, ws) =>
+        {
+            // The only room listed: it stays in the list, joined meanwhile.
+            Pages(list, Guid.Empty, false, s_seen);
+            await ToggleAsync(ws).ConfigureAwait(true);
+            list.Served(s_own, s_other, s_seen with { IsOverseeReadOnly = false });
+
+            list.Session.ContactsChanged += Raise.Event<Action>();
+
+            list.Session.Received().CloseOverseeRooms();
+            Assert.False(ws.Oversee.IsOpen);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task HistoryAskedForBeforeAClose_IsNotAppliedToTheRoomListedAgain()
+    {
+        await WithListAsync(async (list, ws) =>
+        {
+            TaskCompletionSource<IReadOnlyList<ChatMessageItem>> late = new();
+            _ = list.Session.LoadMessagesAsync(s_seen.RoomId, Arg.Any<CancellationToken>()).Returns(late.Task);
+            await ToggleAsync(ws).ConfigureAwait(true);
+            Task opening = ws.SelectRoomAsync(s_seen.RoomId);
+            await ToggleAsync(ws).ConfigureAwait(true);
+            await ToggleAsync(ws).ConfigureAwait(true);
+
+            late.SetResult([]);
+            await opening.ConfigureAwait(true);
+            Reads(list, s_seen.RoomId);
+            await ws.SelectRoomAsync(s_seen.RoomId).ConfigureAwait(true);
+
+            _ = list.Session.Received(2).LoadMessagesAsync(s_seen.RoomId, Arg.Any<CancellationToken>());
+            Assert.NotEmpty(ws.MessageTimeline.TimelineEntries);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task HistoryReadAgainBeforeAClose_IsNotAppliedToTheRoomListedAgain()
+    {
+        await WithListAsync(async (list, ws) =>
+        {
+            Reads(list, s_seen.RoomId);
+            await ToggleAsync(ws).ConfigureAwait(true);
+            await ws.SelectRoomAsync(s_seen.RoomId).ConfigureAwait(true);
+            TaskCompletionSource<IReadOnlyList<ChatMessageItem>> late = new();
+            _ = list.Session.LoadMessagesAsync(s_seen.RoomId, Arg.Any<CancellationToken>()).Returns(late.Task);
+            list.Connect(WorkspaceConnectionState.Reconnecting);
+            list.Connect(WorkspaceConnectionState.Connected);
+
+            await ToggleAsync(ws).ConfigureAwait(true);
+            await ToggleAsync(ws).ConfigureAwait(true);
+            Reads(list, s_seen.RoomId);
+            await ws.SelectRoomAsync(s_seen.RoomId).ConfigureAwait(true);
+            int shown = ws.MessageTimeline.TimelineEntries.Count;
+            // One row more than the room shows, so that an applied answer is seen.
+            late.SetResult([Said(s_seen.RoomId, s_seen.RoomId, 1), Said(s_seen.RoomId, Guid.CreateVersion7(), 2)]);
+            // The reconnect that asked is not handed out as a task; its continuations are posted.
+            await Task.Delay(TimeSpan.FromMilliseconds(200)).ConfigureAwait(true);
+
+            Assert.NotEqual(0, shown);
+            Assert.Equal(shown, ws.MessageTimeline.TimelineEntries.Count);
+        }).ConfigureAwait(true);
+    }
+
+    // The same message at every read, so that nothing but the reading changes.
+    private static void Reads(EmptyListSession list, Guid roomId)
+        => _ = list.Session.LoadMessagesAsync(roomId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Said(roomId, roomId, 1)]));
+
+    private static ChatMessageItem Said(Guid roomId, Guid messageId, long roomSeq)
+        => new()
+        {
+            MessageId = messageId,
+            RoomId = roomId,
+            RoomSeq = roomSeq,
+            SenderId = roomId,
+            SenderName = "Quốc Bảo",
+            Body = "Đối soát xong",
+            CreatedAtUtc = new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero),
+        };
 
     [Theory]
     [InlineData("room")]

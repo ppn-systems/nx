@@ -64,16 +64,29 @@ internal sealed class RoomList : IRoomMuteStore
     /// <summary>Raised for each room that left the list: removed, or missing from the list that replaced it.</summary>
     public event Action<Guid>? Gone;
 
+    /// <summary>Raised for each overseen row that left the list, or that a member's own row took the place of.</summary>
+    public event Action<Guid>? OverseenGone;
+
     public void Replace(IReadOnlyList<ConversationRoomItem> rooms)
     {
         if (!ReferenceEquals(rooms, _rooms))
         {
             HashSet<Guid> gone = [.. _rooms.Select(static r => r.RoomId)];
+            HashSet<Guid> overseen = [.. _rooms.Where(static r => r.IsOverseeReadOnly).Select(static r => r.RoomId)];
             _rooms.Clear();
             for (int i = 0; i < rooms.Count; i++)
             {
                 _rooms.Add(this.Named(rooms[i]));
                 _ = gone.Remove(rooms[i].RoomId);
+                if (rooms[i].IsOverseeReadOnly)
+                {
+                    _ = overseen.Remove(rooms[i].RoomId);
+                }
+            }
+
+            foreach (Guid roomId in overseen)
+            {
+                this.OverseenGone?.Invoke(roomId);
             }
 
             foreach (Guid roomId in gone)
@@ -559,7 +572,13 @@ internal sealed class RoomList : IRoomMuteStore
         }
 
         _ = _countedByList.Remove(roomId);
+        bool overseen = this.FindRoom(roomId) is { IsOverseeReadOnly: true };
         _ = _rooms.RemoveAll(r => r.RoomId == roomId);
+        if (overseen)
+        {
+            this.OverseenGone?.Invoke(roomId);
+        }
+
         this.Gone?.Invoke(roomId);
     }
 

@@ -72,7 +72,7 @@ public sealed class OverseeViewHeadlessTests
     public async Task Entry_OpensAndClosesTheListing_AndSaysWhich(bool compact)
     {
         EmptyListSession list = new(Permission);
-        Pages(list, (false, [Overseen(1), Overseen(2) with { IsDeleted = true }]));
+        Pages(list, (false, [Overseen(1), Overseen(2) with { IsDeleted = true, LastMessageSenderPrefix = "Quốc Bảo: " }]));
 
         await RunAsync(list, compact, async (vm, view, window) =>
         {
@@ -108,7 +108,8 @@ public sealed class OverseeViewHeadlessTests
                 Assert.Equal(open ? 2 : 0, Titles(vm).Count());
                 if (open)
                 {
-                    Assert.Equal([vm.L.OverseeDeletedRoom], Lines(rows, "Phòng 2").Where(t => t == vm.L.OverseeDeletedRoom));
+                    // The whole preview line: no sender before the label.
+                    Assert.Contains(vm.L.OverseeDeletedRoom, WholeLines(rows, "Phòng 2"));
                     Assert.DoesNotContain(vm.L.OverseeDeletedRoom, Lines(rows, "Phòng 1"));
                 }
             }
@@ -453,6 +454,14 @@ public sealed class OverseeViewHeadlessTests
             .OfType<TextBlock>()
             .Where(static t => t.IsEffectivelyVisible)
             .SelectMany(static t => t.Inlines is { Count: > 0 } runs ? runs.OfType<Run>().Select(static r => r.Text) : [t.Text]);
+
+    private static IEnumerable<string?> WholeLines(ListBox rows, string title)
+        => rows.GetRealizedContainers()
+            .Single(row => row.DataContext is ConversationListItemViewModel item && item.Title == title)
+            .GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Where(static t => t.IsEffectivelyVisible)
+            .Select(static t => t.Inlines is { Count: > 0 } runs ? string.Concat(runs.OfType<Run>().Select(static r => r.Text)) : t.Text);
 
     private static OverseeRoomsOutcome Answer(bool hasMore, params Guid[] ids)
         => new(

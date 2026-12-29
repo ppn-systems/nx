@@ -23,6 +23,7 @@ public sealed partial class WorkspaceViewModel
         this.ConversationList.PropertyChanged += this.OnOverseeLeftBehind;
         this.Navigation.PropertyChanged += this.OnOverseeLeftBehind;
         this.ConversationList.ConversationPicked += _ => this.Oversee.DismissStatus();
+        _cache.RoomList.OverseenGone += this.ForgetOverseenRoom;
     }
 
     private void OnOverseeLeftBehind(object? sender, PropertyChangedEventArgs e)
@@ -51,6 +52,17 @@ public sealed partial class WorkspaceViewModel
         this.RefreshConversationList();
     }
 
+    // Every way an overseen row goes, a reload too: what was read of it goes, so that it is read again, and audited.
+    private void ForgetOverseenRoom(Guid roomId)
+    {
+        _cache.RemoveTimeline(roomId);
+        _closer.ForgetReadRefusal(roomId);
+        if (!_cache.Rooms.Any(static r => r.IsOverseeReadOnly))
+        {
+            _session.CloseOverseeRooms();
+        }
+    }
+
     // The member's own rooms are not touched. An open overseen room is left as a room that was left is.
     private void CloseOverseeRooms()
     {
@@ -64,8 +76,5 @@ public sealed partial class WorkspaceViewModel
         {
             _closer.Forget(roomId);
         }
-
-        // Last, so that the session still knows these as overseen while the rows go.
-        _session.CloseOverseeRooms();
     }
 }
