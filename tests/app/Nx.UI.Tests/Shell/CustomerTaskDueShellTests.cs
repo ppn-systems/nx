@@ -320,6 +320,7 @@ public sealed class CustomerTaskDueShellTests
             await shell.AttachSessionAsync(_account.Session).ConfigureAwait(true);
             shell.SetAppInFront(!fromTheOperatingSystem);
             CustomerTask task = this.DueTaskByHand();
+            _care.Names[task.ContactId] = "Chị Mai";
             _care.PushDue(task);
             shell.Settings.OpenAt(SettingsSection.General);
 
@@ -329,6 +330,7 @@ public sealed class CustomerTaskDueShellTests
             Assert.False(shell.Settings.IsOpen);
             Assert.True(workspace.Navigation.IsCrmSection);
             Assert.Equal((task.ContactId, false), (workspace.Customers.Record.ContactId, workspace.Customers.Record.HasConversation));
+            Assert.Equal("Chị Mai", workspace.Customers.Record.Name);
         }
     }
 

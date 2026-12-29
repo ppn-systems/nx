@@ -27,6 +27,7 @@ internal sealed class CustomerCareSessionService(
     IWorkspaceSessionState state,
     ChannelRoomStore rooms,
     ICustomerSocketClient customers,
+    IChannelContactSocketClient contacts,
     Func<IReadOnlyList<Guid>, CancellationToken, Task<IReadOnlyDictionary<Guid, string>>> memberNames) : ICustomerCareClient
 {
     /// <inheritdoc />
@@ -105,6 +106,29 @@ internal sealed class CustomerCareSessionService(
         Guid contactId = rooms.TryGet(conversationId, out ConversationRoomItem? room) ? room.ChannelContactId : Guid.Empty;
         FollowUpDraft wire = new(draft.Kind, draft.Note, draft.DueAtUtc.ToUnixTimeMilliseconds(), draft.MemberId);
         return this.TaskWriteAsync(contactId, () => followUps.SetFollowUpAsync(conversationId, wire, ct), ct);
+    }
+
+    /// <inheritdoc />
+    public Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        FollowUpDraft wire = new(draft.Kind, draft.Note, draft.DueAtUtc.ToUnixTimeMilliseconds(), draft.MemberId);
+        return this.TaskWriteAsync(contactId, () => followUps.SetContactFollowUpAsync(contactId, wire, ct), ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, string Name)> LoadCustomerNameAsync(Guid contactId, CancellationToken ct = default)
+    {
+        if (!state.OmnichannelPermissions.CanRead)
+        {
+            return (OpStatus.Forbidden, string.Empty);
+        }
+
+        GetChannelContactOutcome outcome = await SocketCallGuard.AnsweredAsync(
+            () => contacts.GetChannelContactAsync(contactId, ct),
+            static status => new GetChannelContactOutcome(status, null),
+            ct).ConfigureAwait(false);
+        return (outcome.Status, outcome.Contact?.DisplayName ?? string.Empty);
     }
 
     /// <inheritdoc />

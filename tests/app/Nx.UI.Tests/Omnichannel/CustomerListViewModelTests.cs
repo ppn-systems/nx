@@ -528,6 +528,39 @@ public sealed partial class CustomerListViewModelTests
         await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
     });
 
+    // The server refuses a task written through no conversation, so it is written for the customer named alone.
+    [Fact]
+    public Task MovingATaskWithoutAConversation_NamesTheCustomer() => this.RunAsync(async vm =>
+    {
+        this.WithTask();
+        CustomerListEntry row = this._care.Customers[0];
+        this._care.Customers[0] = row with { ConversationId = Guid.Empty, Task = row.Task! with { ConversationId = Guid.Empty } };
+        Show(vm);
+
+        vm.Customers.RescheduleCommand.Execute(vm.Customers.Rows[0]);
+        vm.Customers.TaskForm.ChooseTimeCommand.Execute(vm.Customers.TaskForm.Times[^1]);
+
+        Assert.Equal($"set contact {ChannelVmFixture.Contact}", this._care.Calls.Single(static c => c.StartsWith("set", StringComparison.Ordinal)));
+        Assert.False(vm.Customers.TaskForm.IsOpen);
+        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task ATaskAddedOnARecordWithoutAConversation_NamesTheCustomer() => this.RunAsync(async vm =>
+    {
+        this._care.Customers.Clear();
+        this._care.Customers.Add(Entry("Minh", s_minh) with { ConversationId = Guid.Empty });
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+
+        vm.CustomerCare.AddTaskCommand.Execute(null);
+        vm.CustomerCare.TaskForm.ChooseTimeCommand.Execute(vm.CustomerCare.TaskForm.Times[^1]);
+
+        Assert.Equal($"set contact {s_minh}", this._care.Calls.Single(static c => c.StartsWith("set", StringComparison.Ordinal)));
+        Assert.False(vm.CustomerCare.TaskForm.IsOpen);
+        await System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(true);
+    });
+
     [Fact]
     public Task ARefusedTime_StaysInTheForm() => this.RunAsync(async vm =>
     {

@@ -191,6 +191,24 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         return new CustomerTaskWrite(OpStatus.Ok, task);
     }
 
+    public Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
+    {
+        this.Calls.Add($"set contact {contactId}");
+        this.Draft = draft;
+        if (this.Refusal != OpStatus.Ok)
+        {
+            return Task.FromResult(new CustomerTaskWrite(this.Refusal, null));
+        }
+
+        CustomerTask task = new(Guid.CreateVersion7(), contactId, Guid.Empty, draft.Kind, draft.Note, draft.DueAtUtc, 1, null);
+        _ = this.Tasks.RemoveAll(t => t.ContactId == contactId && t.DoneAtUtc is null);
+        this.Tasks.Add(task);
+        return Task.FromResult(new CustomerTaskWrite(OpStatus.Ok, task));
+    }
+
+    public Task<(OpStatus Status, string Name)> LoadCustomerNameAsync(Guid contactId, CancellationToken ct = default)
+        => Task.FromResult((this.LoadStatus, this.LoadStatus == OpStatus.Ok ? this.Names.GetValueOrDefault(contactId, string.Empty) : string.Empty));
+
     public async Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
     {
         this.Calls.Add($"finish {task.Version}");

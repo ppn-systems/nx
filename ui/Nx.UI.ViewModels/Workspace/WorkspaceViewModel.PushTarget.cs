@@ -95,15 +95,15 @@ public sealed partial class WorkspaceViewModel
                 return;
             }
 
-            CustomerTasks tasks = await SaveCall
-                .RunAsync(() => client.LoadTasksAsync(contactId), new CustomerTasks(OpStatus.Unavailable, null, []))
+            (OpStatus status, string found) = await SaveCall
+                .RunAsync(() => client.LoadCustomerNameAsync(contactId), (OpStatus.Unavailable, string.Empty))
                 .ConfigureAwait(true);
-            if (tasks.Status != OpStatus.Ok || !this.Navigation.IsCrmSection)
+            if (status != OpStatus.Ok || !this.Navigation.IsCrmSection)
             {
                 return;
             }
 
-            name = _loc.Get("CareCustomerFallback");
+            name = found.Length == 0 ? _loc.Get("CareCustomerFallback") : found;
         }
 
         if (!_disposed && wish == _wishes)

@@ -832,8 +832,11 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     private async Task SaveTaskAsync(CustomerTaskDraft draft)
     {
+        Guid contact = _contactId;
         Guid conversation = _conversationId;
-        if (await this.WriteTaskAsync(client => client.SetTaskAsync(conversation, draft)).ConfigureAwait(true))
+        if (await this.WriteTaskAsync(client => conversation == Guid.Empty
+                ? client.SetContactTaskAsync(contact, draft)
+                : client.SetTaskAsync(conversation, draft)).ConfigureAwait(true))
         {
             this.TaskForm.Close();
         }

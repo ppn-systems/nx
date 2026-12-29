@@ -148,7 +148,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         this.GroupParticipantClient = new GroupParticipantSessionService(socket.GroupParticipants);
         this.ConversationHistoryClient = history;
         CustomerCareSessionService care = new(
-            socket.Deals, socket.FollowUps, this, _channelRoomStore, socket.Customers, _memberDirectory.ResolveNamesAsync);
+            socket.Deals, socket.FollowUps, this, _channelRoomStore, socket.Customers, socket.ChannelContacts, _memberDirectory.ResolveNamesAsync);
         this.CustomerCareClient = care;
         _subscriptions.Add(_socket.Deals.SubscribeDealChanged(care.OnDealPush));
         _subscriptions.Add(_socket.FollowUps.SubscribeFollowUpChanged(care.OnTaskPush));
