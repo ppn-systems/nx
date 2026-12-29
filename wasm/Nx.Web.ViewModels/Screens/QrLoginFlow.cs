@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -43,6 +44,9 @@ public enum QrLoginPhase
 
     /// <summary>The login failed.</summary>
     Failed,
+
+    /// <summary>The account is signed in and connects by itself a little later.</summary>
+    StartingLater,
 
     /// <summary>The login was cancelled.</summary>
     Cancelled,
@@ -159,6 +163,14 @@ public sealed class QrLoginFlow : IDisposable
 
     /// <summary>Gets the localization key of the failure, or null.</summary>
     public string? ErrorKey { get; private set; }
+
+    /// <summary>Gets the text of the failure; a text that names the platform takes its label.</summary>
+    /// <param name="localize">Reads the text of a resource key.</param>
+    public string ErrorText(Func<string, string> localize)
+    {
+        ArgumentNullException.ThrowIfNull(localize);
+        return string.Format(CultureInfo.CurrentCulture, localize(this.ErrorKey ?? "Channels_Login_Failed"), localize(ChannelPresentationTable.For(this.Kind).KindLabelKey));
+    }
 
     /// <summary>Gets the id of the running login, or <see cref="Guid.Empty"/>.</summary>
     public Guid LoginId { get; private set; }
@@ -470,11 +482,33 @@ public sealed class QrLoginFlow : IDisposable
             case QrLoginStatus.NotFound:
             default:
                 _serverTerminal = true;
-                this.FailedOnProxy = evt.ProxyUnavailable;
-                this.ErrorKey = evt.ProxyUnavailable ? "Channels_Login_ProxyUnavailable" : "Channels_Login_Failed";
-                this.SetPhase(QrLoginPhase.Failed);
+                this.Fail(evt.Failure);
                 break;
         }
+    }
+
+    private void Fail(QrLoginFailure failure)
+    {
+        // Not a failure for the person: the account is stored, so the list has it.
+        if (failure == QrLoginFailure.StartingLater)
+        {
+            this.SetPhase(QrLoginPhase.StartingLater);
+            _ = this.ReloadAsync();
+            return;
+        }
+
+        this.FailedOnProxy = failure == QrLoginFailure.ProxyUnavailable;
+        this.ErrorKey = failure switch
+        {
+            QrLoginFailure.ProxyUnavailable => "Channels_Login_ProxyUnavailable",
+            QrLoginFailure.ZaloUnreachable => "Channels_Login_Unreachable",
+            QrLoginFailure.ZaloRefused => "Channels_Login_Refused",
+            QrLoginFailure.SessionNotConfirmed => "Channels_Login_SessionNotConfirmed",
+            QrLoginFailure.AccountGone => "Channels_Login_AccountGone",
+            QrLoginFailure.Interrupted => "Channels_Login_Interrupted",
+            QrLoginFailure.None or QrLoginFailure.StartingLater or _ => "Channels_Login_Failed",
+        };
+        this.SetPhase(QrLoginPhase.Failed);
     }
 
     private async Task ReloadAsync()

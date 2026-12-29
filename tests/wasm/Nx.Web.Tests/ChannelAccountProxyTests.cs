@@ -178,7 +178,7 @@ public sealed class ChannelAccountProxyTests
         flow.ProxyId = s_office;
         await StartAsync(flow);
 
-        emit(new QrLoginSnapshot(loginId, QrLoginStatus.Failed, string.Empty, 0, string.Empty, ProxyUnavailable: true));
+        emit(new QrLoginSnapshot(loginId, QrLoginStatus.Failed, string.Empty, 0, string.Empty, QrLoginFailure.ProxyUnavailable));
 
         Assert.Equal(QrLoginPhase.Failed, flow.Phase);
         Assert.True(flow.FailedOnProxy);

@@ -99,7 +99,7 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
                 packet.QrImagePngBase64 = value.QrImagePngBase64 ?? string.Empty;
                 packet.ExpiresAtUnixMs = value.ExpiresAtUnixMs;
                 packet.DisplayName = value.DisplayName ?? string.Empty;
-                packet.ProxyUnavailable = value.ProxyUnavailable;
+                packet.Failure = value.Failure;
             },
             null,
             ct).ConfigureAwait(false);

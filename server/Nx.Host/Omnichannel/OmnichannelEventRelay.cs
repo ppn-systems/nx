@@ -138,6 +138,20 @@ internal sealed class OmnichannelEventRelay
         await queue.WhenIdleAsync().ConfigureAwait(false);
     }
 
+    /// <summary>Maps a connector's reason string to what the requester is told; an unknown one says nothing more.</summary>
+    internal static QrLoginFailure MapFailure(string? reason)
+        => reason switch
+        {
+            "proxy_unavailable" => QrLoginFailure.ProxyUnavailable,
+            "provider_unreachable" => QrLoginFailure.ZaloUnreachable,
+            "provider_refused" => QrLoginFailure.ZaloRefused,
+            "material_missing" or "login_failed" => QrLoginFailure.SessionNotConfirmed,
+            "listener_unavailable" => QrLoginFailure.StartingLater,
+            "account_not_found" => QrLoginFailure.AccountGone,
+            "stopped" => QrLoginFailure.Interrupted,
+            _ => QrLoginFailure.None,
+        };
+
     /// <summary>Maps a connector status string to a login progress; <see langword="null"/> when it is not a QR login status.</summary>
     internal static QrLoginStatus? MapStatus(string? status)
         => status?.ToUpperInvariant() switch
@@ -278,7 +292,7 @@ internal sealed class OmnichannelEventRelay
             qr,
             result.ExpiresAtUnixMs,
             result.DisplayName ?? string.Empty,
-            string.Equals(result.Reason, "proxy_unavailable", StringComparison.Ordinal));
+            MapFailure(result.Reason));
         await _accountEvents
             .PublishQrLoginUpdatedAsync(organizationId, command.RequestedByMemberId, update, ct)
             .ConfigureAwait(false);
