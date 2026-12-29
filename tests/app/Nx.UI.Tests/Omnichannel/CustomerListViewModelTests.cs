@@ -599,7 +599,7 @@ public sealed class CustomerListViewModelTests
         await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[0]).ConfigureAwait(true);
 
         _ = await this._session.Received(1).LoadRoomsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Equal("Lan: " + this._loc.Get("CustomerConversationTooOld"), vm.Customers.Notice);
+        Assert.Equal(this._loc.Get("CustomerConversationTooOld"), vm.ActionBanner.Text);
 
         await vm.Customers.OpenCommand.ExecuteAsync(vm.Customers.Rows[1]).ConfigureAwait(true);
 

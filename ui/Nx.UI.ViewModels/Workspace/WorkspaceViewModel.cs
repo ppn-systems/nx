@@ -559,7 +559,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private int _customerOpens;
 
     // A tap on a customer. A conversation the list does not hold is looked for once; the last tap wins.
-    private async Task<bool> OpenCustomerConversationAsync(Guid roomId)
+    private async Task OpenCustomerConversationAsync(Guid roomId)
     {
         int opened = ++_customerOpens;
         if (_cache.FindRoom(roomId) is null)
@@ -567,13 +567,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             await this.ReadRowsAsync().ConfigureAwait(true);
             if (_disposed || opened != _customerOpens || !this.Customers.IsShown)
             {
-                return true;
+                return;
             }
         }
 
         if (_cache.FindRoom(roomId) is null)
         {
-            return false;
+            this.ActionBanner.Show(_loc.Get("CustomerConversationTooOld"));
+            return;
         }
 
         if (this.Room.ActiveRoomId != roomId)
@@ -585,8 +586,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.Navigation.IsMobileDetailsOpen = false;
             this.Navigation.IsMobileConversationOpen = true;
         }
-
-        return true;
     }
 
     private void RefreshConversationList() => this.ConversationList.RefreshConversationList();

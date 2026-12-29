@@ -237,55 +237,59 @@
             </Border>
         </Grid>
 
-        <!-- A new time for the task of a row. -->
-        <Border x:Name="CustomerRescheduleDialog" Background="{DynamicResource Nx.BackdropScrim}" IsVisible="{Binding Customers.TaskForm.IsOpen}"
-                behaviors:DialogBehavior.IsDialog="True"
-                behaviors:DialogBehavior.Close="{Binding Customers.TaskForm.DismissCommand}"
-                behaviors:DialogBehavior.CloseOnTapBeside="True">
-            <Border Margin="12" Padding="12" MaxWidth="320" VerticalAlignment="Center"
-                    Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1"
-                    CornerRadius="{DynamicResource Nx.RadiusLarge}" BoxShadow="{DynamicResource Nx.ShadowFloat}">
-                <ScrollViewer>
-                    <StackPanel Spacing="8">
-                        <TextBlock x:Name="CustomerRescheduleTitle" Text="{Binding Customers.RescheduleTitle}" TextWrapping="Wrap"
-                                   FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <ItemsControl x:Name="CustomerRescheduleTimes" ItemsSource="{Binding Customers.TaskForm.Times}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="omnichannel:CustomerChoice">
-                                    <Button Classes="quiet" Margin="0,0,4,4" Content="{Binding Label}" AutomationProperties.Name="{Binding Label}"
-                                            Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.TaskForm.ChooseTimeCommand}"
-                                            CommandParameter="{Binding}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="{Binding L.CareTimeOwn}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
-                        <CalendarDatePicker x:Name="CustomerRescheduleDate" HorizontalAlignment="Stretch" BorderBrush="{DynamicResource Nx.Border}"
-                                            SelectedDate="{Binding Customers.TaskForm.Own.Date, Mode=TwoWay}" SelectedDateFormat="Custom"
-                                            CustomDateFormatString="dd/MM/yyyy" AutomationProperties.Name="{Binding L.CareTaskDate}" />
-                        <TimePicker x:Name="CustomerRescheduleTime" HorizontalAlignment="Stretch" BorderBrush="{DynamicResource Nx.Border}" MinWidth="0"
-                                    ClockIdentifier="24HourClock" SelectedTime="{Binding Customers.TaskForm.Own.Time, Mode=TwoWay}"
-                                    AutomationProperties.Name="{Binding L.CareTaskTime}" />
-                        <TextBlock Text="{Binding L.CareReplyWindowNotice}" IsVisible="{Binding Customers.TaskForm.IsAfterReplyWindow}"
-                                   FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBlock x:Name="CustomerRescheduleRefusal" Text="{Binding Customers.TaskForm.Refusal}"
-                                   IsVisible="{Binding Customers.TaskForm.HasRefusal}" AutomationProperties.LiveSetting="Polite"
-                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
-                        <TextBlock Text="{Binding Customers.Notice}" IsVisible="{Binding Customers.HasNotice}"
-                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-                            <Button x:Name="CustomerRescheduleCancel" Classes="quiet" Command="{Binding Customers.TaskForm.DismissCommand}"
-                                    Content="{Binding L.CareCancel}" />
-                            <Button x:Name="CustomerRescheduleSave" Classes="quiet primary" Command="{Binding Customers.TaskForm.SaveOwnCommand}"
-                                    Content="{Binding L.CareSave}" />
-                        </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-            </Border>
-        </Border>
+        <!-- A new time for the task of a row. Built when it is first asked for. -->
+        <controls:KeptPart IsShown="{Binding Customers.TaskForm.IsOpen}">
+            <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                <Border x:Name="CustomerRescheduleDialog" Background="{DynamicResource Nx.BackdropScrim}" IsVisible="{Binding Customers.TaskForm.IsOpen}"
+                        behaviors:DialogBehavior.IsDialog="True"
+                        behaviors:DialogBehavior.Close="{Binding Customers.TaskForm.DismissCommand}"
+                        behaviors:DialogBehavior.CloseOnTapBeside="True">
+                    <Border Margin="12" Padding="12" MaxWidth="320" VerticalAlignment="Center"
+                            Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1"
+                            CornerRadius="{DynamicResource Nx.RadiusLarge}" BoxShadow="{DynamicResource Nx.ShadowFloat}">
+                        <ScrollViewer>
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="CustomerRescheduleTitle" Text="{Binding Customers.RescheduleTitle}" TextWrapping="Wrap"
+                                           FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <ItemsControl x:Name="CustomerRescheduleTimes" ItemsSource="{Binding Customers.TaskForm.Times}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="omnichannel:CustomerChoice">
+                                            <Button Classes="quiet" Margin="0,0,4,4" Content="{Binding Label}" AutomationProperties.Name="{Binding Label}"
+                                                    Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.TaskForm.ChooseTimeCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding L.CareTimeOwn}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                <CalendarDatePicker x:Name="CustomerRescheduleDate" HorizontalAlignment="Stretch" BorderBrush="{DynamicResource Nx.Border}"
+                                                    SelectedDate="{Binding Customers.TaskForm.Own.Date, Mode=TwoWay}" SelectedDateFormat="Custom"
+                                                    CustomDateFormatString="dd/MM/yyyy" AutomationProperties.Name="{Binding L.CareTaskDate}" />
+                                <TimePicker x:Name="CustomerRescheduleTime" HorizontalAlignment="Stretch" BorderBrush="{DynamicResource Nx.Border}" MinWidth="0"
+                                            ClockIdentifier="24HourClock" SelectedTime="{Binding Customers.TaskForm.Own.Time, Mode=TwoWay}"
+                                            AutomationProperties.Name="{Binding L.CareTaskTime}" />
+                                <TextBlock Text="{Binding L.CareReplyWindowNotice}" IsVisible="{Binding Customers.TaskForm.IsAfterReplyWindow}"
+                                           FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                                <TextBlock x:Name="CustomerRescheduleRefusal" Text="{Binding Customers.TaskForm.Refusal}"
+                                           IsVisible="{Binding Customers.TaskForm.HasRefusal}" AutomationProperties.LiveSetting="Polite"
+                                           FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                                <TextBlock Text="{Binding Customers.Notice}" IsVisible="{Binding Customers.HasNotice}"
+                                           FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                                    <Button x:Name="CustomerRescheduleCancel" Classes="quiet" Command="{Binding Customers.TaskForm.DismissCommand}"
+                                            Content="{Binding L.CareCancel}" />
+                                    <Button x:Name="CustomerRescheduleSave" Classes="quiet primary" Command="{Binding Customers.TaskForm.SaveOwnCommand}"
+                                            Content="{Binding L.CareSave}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Border>
+            </DataTemplate>
+        </controls:KeptPart>
     </Panel>
 </UserControl>

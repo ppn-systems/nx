@@ -39,7 +39,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private readonly CustomerStageCatalog _stages;
     private readonly Func<OmnichannelPermissionSet> _permissions;
     private readonly Func<Guid, ConversationRoomItem?> _room;
-    private readonly Func<Guid, Task<bool>> _openConversation;
+    private readonly Func<Guid, Task> _openConversation;
     private readonly Action<Guid, Action<byte[]>> _requestAvatar;
     private readonly Action<string> _late;
     private readonly DeadlineTimer _clock;
@@ -83,7 +83,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerStageCatalog stages,
         Func<OmnichannelPermissionSet> permissions,
         Func<Guid, ConversationRoomItem?> room,
-        Func<Guid, Task<bool>> openConversation,
+        Func<Guid, Task> openConversation,
         Action<Guid, Action<byte[]>> requestAvatar,
         Action<string> late,
         HashSet<Guid> busy)
@@ -429,9 +429,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             this.Tell(row.Name, "CustomerNoConversation");
         }
-        else if (!await _openConversation(row.ConversationId).ConfigureAwait(true))
+        else
         {
-            this.Tell(row.Name, "CustomerConversationTooOld");
+            await _openConversation(row.ConversationId).ConfigureAwait(true);
         }
     }
 
@@ -917,7 +917,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         row.HasStep = stage is not null;
         row.StepName = stage?.Name ?? string.Empty;
         row.StepColorArgb = stage?.ColorArgb ?? 0;
-        row.AmountText = deal?.Amount is { } amount ? _loc.Format("CustomerAmountFormat", CustomerCareText.Amount(amount)) : string.Empty;
+        row.AmountText = deal?.Amount is { } amount ? this.Money(amount) : string.Empty;
 
         CustomerTask? task = row.NextTask;
         row.IsOverdue = task is not null && task.DueAtUtc <= _time.GetUtcNow();
@@ -1167,6 +1167,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
     }
 
+    // The one place the list writes money, for the rows and for the step menu.
+    private string Money(long amount) => _loc.Format("CustomerAmountFormat", CustomerCareText.Amount(amount));
+
     private void ShowSteps()
     {
         List<CustomerStepOptionViewModel> steps = [new(Guid.Empty, _loc.Get("CustomerAllSteps"), 0, _stageId == Guid.Empty)];
@@ -1175,7 +1178,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             CustomerStageTotal? total = _totals?.Stages.FirstOrDefault(s => s.StageId == stage.StageId);
             string text = _totals is null
                 ? stage.Name
-                : _loc.Format("CustomerStepTotalFormat", stage.Name, total?.OpenDeals ?? 0, _loc.Format("CustomerAmountFormat", CustomerCareText.Amount(total?.Amount ?? 0)));
+                : _loc.Format("CustomerStepTotalFormat", stage.Name, total?.OpenDeals ?? 0, this.Money(total?.Amount ?? 0));
             steps.Add(new(stage.StageId, text, stage.ColorArgb, stage.StageId == _stageId));
         }
 

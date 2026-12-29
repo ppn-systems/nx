@@ -151,6 +151,20 @@ public sealed class CustomerListViewHeadlessTests
         Assert.True(Find<Control>(list, "CustomerRescheduleDialog").IsEffectivelyVisible);
         Assert.Equal("Dời hẹn: Lan", Find<TextBlock>(list, "CustomerRescheduleTitle").Text);
 
+        // Tab stays inside, in both directions.
+        Control dialog = Find<Control>(list, "CustomerRescheduleDialog");
+        foreach (RawInputModifiers modifiers in new[] { RawInputModifiers.None, RawInputModifiers.Shift })
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
+                window.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
+                Dispatcher.UIThread.RunJobs();
+                Visual focused = Assert.IsType<Visual>(window.FocusManager.GetFocusedElement(), exactMatch: false);
+                Assert.Contains(dialog, focused.GetVisualAncestors());
+            }
+        }
+
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 

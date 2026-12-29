@@ -11,7 +11,7 @@
              Background="{DynamicResource Nx.SidebarBg}">
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
         <!-- The two views of the omnichannel section: conversations, or the customers in care. -->
-        <Border x:Name="CustomerViewSwitch" Grid.Row="0" IsVisible="{Binding Customers.ShowsSwitch}" Margin="12,10,12,0" Padding="3"
+        <Border x:Name="CustomerViewSwitch" Grid.Row="0" IsVisible="{Binding Customers.ShowsSwitch, FallbackValue=False}" Margin="12,10,12,0" Padding="3"
                 Background="{DynamicResource Nx.SurfacePill}" CornerRadius="{DynamicResource Nx.RadiusMedium}">
             <Border.Styles>
                 <Style Selector="Button.view">
@@ -63,7 +63,7 @@
             </Border>
         </Border>
 
-        <customerViews:CustomerListView x:Name="CustomerList" Grid.Row="1" Grid.RowSpan="3" IsVisible="{Binding Customers.IsShown}" />
+        <customerViews:CustomerListView x:Name="CustomerList" Grid.Row="1" Grid.RowSpan="3" IsVisible="{Binding Customers.IsShown, FallbackValue=False}" />
 
         <!-- Search Box + Desktop New Chat/Group OR Mobile Unified + Menu -->
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="12,12,12,8" IsVisible="{Binding !Customers.IsShown}">
