@@ -436,6 +436,168 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
                 r.IsDBNull(5) ? null : r.GetInt16(5)),
             ct);
 
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContact>> ListExportContactsAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContacts,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactId);
+            },
+            static r => new DataSubjectExportContact(
+                r.GetGuid(0),
+                r.IsDBNull(1) ? null : r.GetGuid(1),
+                r.GetString(2),
+                r.IsDBNull(3) ? null : r.GetString(3),
+                r.GetString(4),
+                r.IsDBNull(5) ? null : r.GetString(5),
+                r.GetInt16(6),
+                r.GetBoolean(7),
+                r.GetFieldValue<DateTimeOffset>(8),
+                r.GetFieldValue<DateTimeOffset>(9)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactIdentity>> ListExportContactIdentitiesAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContactIdentities,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactIds);
+            },
+            static r => new DataSubjectExportContactIdentity(r.GetGuid(0), r.GetInt16(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), r.GetFieldValue<DateTimeOffset>(5)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactConversation>> ListExportContactConversationsAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContactConversations,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactIds);
+            },
+            static r => new DataSubjectExportContactConversation(r.GetGuid(0), r.GetGuid(1), r.GetInt16(2), r.GetFieldValue<DateTimeOffset>(3), r.IsDBNull(4) ? null : r.GetFieldValue<DateTimeOffset>(4)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactMessage>> ListExportContactMessagesAsync(OrganizationId organizationId, Guid[] conversationIds, bool internalNotes, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContactMessages,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(conversationIds);
+                _ = cmd.Parameters.AddWithValue(afterConversationId);
+                _ = cmd.Parameters.AddWithValue(afterSeq);
+                _ = cmd.Parameters.AddWithValue(limit);
+                _ = cmd.Parameters.AddWithValue(internalNotes);
+            },
+            static r => new DataSubjectExportContactMessage(
+                r.GetGuid(0),
+                r.GetInt64(1),
+                r.GetGuid(2),
+                r.GetInt16(3),
+                r.GetFieldValue<DateTimeOffset>(4),
+                r.IsDBNull(5) ? null : r.GetFieldValue<DateTimeOffset>(5),
+                r.GetString(6),
+                r.GetInt16(7)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactAttachment>> ListExportContactAttachmentsAsync(OrganizationId organizationId, Guid[] conversationIds, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContactAttachments,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(conversationIds);
+                _ = cmd.Parameters.AddWithValue(afterConversationId);
+                _ = cmd.Parameters.AddWithValue(afterSeq);
+                _ = cmd.Parameters.AddWithValue(limit);
+            },
+            static r => new DataSubjectExportContactAttachment(r.GetGuid(0), r.GetInt64(1), r.GetGuid(2), r.IsDBNull(3) ? null : r.GetGuid(3), r.GetString(4), r.GetString(5), r.GetInt64(6)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactTag>> ListExportContactTagsAsync(OrganizationId organizationId, Guid[] conversationIds, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContactTags,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(conversationIds);
+            },
+            static r => new DataSubjectExportContactTag(r.GetGuid(0), r.GetString(1), r.GetFieldValue<DateTimeOffset>(2)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactDeal>> ListExportContactDealsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterDealId, int limit, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContactDeals,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactIds);
+                _ = cmd.Parameters.AddWithValue(afterDealId);
+                _ = cmd.Parameters.AddWithValue(limit);
+            },
+            static r => new DataSubjectExportContactDeal(
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetString(2),
+                r.GetInt16(3),
+                r.GetString(4),
+                r.IsDBNull(5) ? null : r.GetInt64(5),
+                r.GetInt16(6),
+                r.GetInt16(7),
+                r.GetFieldValue<DateTimeOffset>(8),
+                r.GetFieldValue<DateTimeOffset>(9),
+                r.IsDBNull(10) ? null : r.GetFieldValue<DateTimeOffset>(10)),
+            ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactFollowUp>> ListExportContactFollowUpsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterFollowUpId, int limit, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContactFollowUps,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactIds);
+                _ = cmd.Parameters.AddWithValue(afterFollowUpId);
+                _ = cmd.Parameters.AddWithValue(limit);
+            },
+            static r => new DataSubjectExportContactFollowUp(
+                r.GetGuid(0),
+                r.GetGuid(1),
+                r.GetGuid(2),
+                r.GetInt16(3),
+                r.GetString(4),
+                r.GetFieldValue<DateTimeOffset>(5),
+                r.GetFieldValue<DateTimeOffset>(6),
+                r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7),
+                r.IsDBNull(8) ? null : r.GetFieldValue<DateTimeOffset>(8),
+                r.IsDBNull(9) ? null : r.GetFieldValue<DateTimeOffset>(9)),
+            ct);
+
     private static DataSubjectExportProfile MapProfile(NpgsqlDataReader r)
         => new(
             r.GetGuid(0),

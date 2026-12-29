@@ -163,6 +163,31 @@ internal static partial class DataSubjectSql
         WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2) AND avatar_object_id IS NOT NULL;
         """;
 
+    // The zip objects of the exports of this customer (and of contacts merged into it), for physical deletion. $3 now.
+    internal const string QueueContactExportObjects = $"""
+        UPDATE storage_object s
+        SET status = {StorageObjectStatusPendingDelete},
+            purge_requested_at = COALESCE(s.purge_requested_at, $3),
+            purge_attempts = CASE WHEN s.status = {StorageObjectStatusPendingDelete} THEN s.purge_attempts ELSE 0 END,
+            purge_next_attempt_at = COALESCE(s.purge_next_attempt_at, $3)
+        WHERE s.organization_id = $1
+          AND s.purpose = {StorageObjectPurposeDataExport}
+          AND s.id IN (SELECT COALESCE(r.result_object_id, r.id)
+                       FROM data_subject_request r
+                       WHERE r.organization_id = $1 AND r.kind = {DataSubjectRequestKindContactExport}
+                         AND r.subject_contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2)));
+        """;
+
+    internal const string CancelContactExports = $"""
+        UPDATE data_subject_request
+        SET status = CASE WHEN status = {DataSubjectRequestStatusCompleted} THEN {DataSubjectRequestStatusExpired} ELSE {DataSubjectRequestStatusFailed} END,
+            failure_code = CASE WHEN status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}) THEN {DataSubjectFailureCodeCancelled} ELSE failure_code END,
+            locked_until = NULL
+        WHERE organization_id = $1 AND kind = {DataSubjectRequestKindContactExport}
+          AND subject_contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+          AND status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}, {DataSubjectRequestStatusCompleted});
+        """;
+
     internal const string ScrubContact = """
         UPDATE omni_contact
         SET display_name = '',

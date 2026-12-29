@@ -109,6 +109,7 @@ public sealed class DataSubjectJobRunner
         try
         {
             outcome = claimed.Kind is DataSubjectRequestKind.Export or DataSubjectRequestKind.GroupSenderExport
+                or DataSubjectRequestKind.ContactExport
                 ? await this.RunExportAsync(claimed, ct).ConfigureAwait(false)
                 : await _erasureRunner.RunAsync(claimed, ct).ConfigureAwait(false);
         }
@@ -133,8 +134,14 @@ public sealed class DataSubjectJobRunner
     {
         OrganizationId organization = request.OrganizationId;
         bool groupSender = request.Kind == DataSubjectRequestKind.GroupSenderExport;
+        bool contact = request.Kind == DataSubjectRequestKind.ContactExport;
+        Guid contactId = Guid.Empty;
         MemberId subject = default;
-        if (groupSender)
+        if (contact)
+        {
+            contactId = request.SubjectContactId ?? throw new InvalidOperationException("A contact export needs a subject contact.");
+        }
+        else if (groupSender)
         {
             if (request.SubjectChannelAccountId is null || string.IsNullOrEmpty(request.SubjectProviderUserId))
             {
@@ -149,10 +156,15 @@ public sealed class DataSubjectJobRunner
         StorageObjectId objectId = request.ResultObjectId ?? new StorageObjectId(request.Id);
         string fileName = groupSender
             ? string.Create(CultureInfo.InvariantCulture, $"group-sender-export-{request.Id:N}.zip")
-            : string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
+            : contact
+                ? string.Create(CultureInfo.InvariantCulture, $"customer-export-{request.Id:N}.zip")
+                : string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
 
         // An erased subject never gets a new export (the erasure also cancels exports already queued).
-        if (!groupSender && await _state.IsMemberErasedAsync(organization, subject, ct).ConfigureAwait(false))
+        bool erased = contact
+            ? await this.IsContactErasedAsync(organization, contactId, ct).ConfigureAwait(false)
+            : !groupSender && await _state.IsMemberErasedAsync(organization, subject, ct).ConfigureAwait(false);
+        if (erased)
         {
             DataSubjectRequest cancelled = request with
             {
@@ -228,7 +240,7 @@ public sealed class DataSubjectJobRunner
                 request.RequestedBy,
                 AuditAction.DataSubjectExportGenerated,
                 now,
-                targetMemberId: groupSender ? null : subject,
+                targetMemberId: groupSender || contact ? null : subject,
                 detailJson: AuditDetail.DataSubjectRequestId(request.Id),
                 targetKind: AuditTargetKind.DataSubjectRequest,
                 targetId: request.Id);
@@ -247,6 +259,13 @@ public sealed class DataSubjectJobRunner
 
             return completed;
         }
+    }
+
+    // Merged since the request was made: the contact that holds the data now is the one that may have been erased.
+    private async Task<bool> IsContactErasedAsync(OrganizationId organization, Guid contactId, CancellationToken ct)
+    {
+        Guid root = await _state.GetContactMergeRootAsync(organization, contactId, ct).ConfigureAwait(false);
+        return (await _state.GetContactStateAsync(organization, root, ct).ConfigureAwait(false)).Erased;
     }
 
     private async Task<DataSubjectRequest> FailAsync(DataSubjectRequest claimed, DataSubjectFailureCode code, bool permanent, string exceptionType, CancellationToken ct)

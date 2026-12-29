@@ -244,6 +244,8 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
                 _ = await ExecAsync(db, DataSubjectSql.RedactContactInboundEvents, ct, organizationId.Value, providerIds.ToArray()).ConfigureAwait(false);
             }
 
+            _ = await ExecAsync(db, DataSubjectSql.QueueContactExportObjects, ct, organizationId.Value, contactId, nowUtc).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.CancelContactExports, ct, organizationId.Value, contactId).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubContactConversationThreads, ct, organizationId.Value, contactId).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubContact, ct, organizationId.Value, contactId, nowUtc).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.ScrubContactIdentities, ct, organizationId.Value, contactId).ConfigureAwait(false);

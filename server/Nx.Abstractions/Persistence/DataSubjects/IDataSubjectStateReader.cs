@@ -29,4 +29,7 @@ public interface IDataSubjectStateReader
 
     /// <summary>Returns the organization-level legal hold flag.</summary>
     Task<bool> IsOrganizationOnLegalHoldAsync(OrganizationId organizationId, CancellationToken ct = default);
+
+    /// <summary>Returns the contact that <paramref name="contactId"/> was merged into, or the id itself (also when it does not exist).</summary>
+    Task<Guid> GetContactMergeRootAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
 }
