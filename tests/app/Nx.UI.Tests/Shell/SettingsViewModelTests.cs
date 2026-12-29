@@ -199,6 +199,36 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task APreferencesFileWrittenBeforeTheCustomersSection_Loads()
+    {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"nx-prefs-{Guid.NewGuid():N}.json");
+        try
+        {
+            JsonFileUserPreferencesStore store = new(tempPath);
+            await store.SaveAsync(new UserPreferences { Theme = ThemePreference.Dark }).ConfigureAwait(true);
+            System.Text.Json.Nodes.JsonObject written = System.Text.Json.Nodes.JsonNode.Parse(
+                await File.ReadAllTextAsync(tempPath).ConfigureAwait(true))!.AsObject();
+            string property = written.Single(static p => p.Key.Equals("customerBoardChoices", StringComparison.OrdinalIgnoreCase)).Key;
+            _ = written.Remove(property);
+            await File.WriteAllTextAsync(tempPath, written.ToJsonString()).ConfigureAwait(true);
+
+            Assert.Empty((await store.LoadAsync().ConfigureAwait(true)).CustomerBoardChoices);
+            AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), preferencesStore: store);
+            await using (shell.ConfigureAwait(true))
+            {
+                await shell.Settings.LoadAsync().ConfigureAwait(true);
+
+                Assert.Equal(ThemePreference.Dark, shell.Settings.ToPreferences().Theme);
+                Assert.Empty(shell.Settings.ToPreferences().CustomerBoardChoices);
+            }
+        }
+        finally
+        {
+            File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
     public async Task JsonFileUserPreferencesStore_RoundTripsWithoutReflection()
     {
         string tempPath = Path.Combine(Path.GetTempPath(), $"nx-prefs-{Guid.NewGuid():N}.json");

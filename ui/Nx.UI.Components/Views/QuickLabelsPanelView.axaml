@@ -44,13 +44,13 @@
             </ItemsControl>
             <TextBlock Text="{Binding Room.QuickLabels.Notice.Text}" IsVisible="{Binding Room.QuickLabels.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" Margin="8,0" />
             <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
-            <Button Command="{Binding ConversationList.ActiveLabels.OpenManageModalCommand}"
+            <Button x:Name="ManageRoomLabelsButton" Command="{Binding Room.QuickLabels.Manager.OpenManageModalCommand}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
                     Padding="8,6"
                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                     Background="Transparent">
-                <TextBlock Text="{Binding ConversationList.ActiveLabels.ManageButtonLabel}"
+                <TextBlock Text="{Binding Room.QuickLabels.Manager.ManageButtonLabel}"
                            FontSize="12.5"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource Nx.Accent}" />

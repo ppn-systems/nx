@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.UI.Core.Abstractions;
@@ -345,6 +346,64 @@ public sealed partial class CustomerListViewModelTests
 
         Assert.NotEqual(Room(s_minh), vm.Room.ActiveRoomId);
         _ = await this._session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    });
+
+    [Fact]
+    public Task Message_PressedWhileTheRecordStillOpensItsConversation_GoesToTheInbox() => this.RunAsync(async vm =>
+    {
+        Guid older = Guid.NewGuid();
+        ConversationRoomItem room = new()
+        {
+            RoomId = older,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            ExternalChannel = ChannelKind.ZaloPersonal,
+            Title = "Vy",
+            ChannelContactId = Guid.NewGuid(),
+            LastActivityAtUtc = s_now,
+        };
+        TaskCompletionSource<(OpStatus, ConversationRoomItem?)> known = new();
+        _ = this._session.MakeOmnichannelConversationKnownAsync(older, Arg.Any<CancellationToken>()).Returns(known.Task);
+        this._care.Customers.Clear();
+        this._care.Customers.Add(Entry("Vy", room.ChannelContactId) with { ConversationId = older });
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows[0]);
+
+        System.Threading.Tasks.Task message = vm.Customers.Record.MessageCommand.ExecuteAsync(null);
+        known.SetResult((OpStatus.Ok, room));
+        await message.ConfigureAwait(true);
+
+        await UntilAsync(() => vm.Navigation.ActiveSection == WorkspaceSection.Omnichannel).ConfigureAwait(true);
+        Assert.Equal(older, vm.Room.ActiveRoomId);
+    });
+
+    [Fact]
+    public Task OnAPhone_LeavingTheRecordForTheInbox_LeavesItsConversation() => this.RunAsync(async vm =>
+    {
+        vm.Navigation.IsCompactLayout = true;
+        Show(vm);
+        vm.Customers.OpenCommand.Execute(vm.Customers.Rows.Single(static r => r.Name == "Minh"));
+        await UntilAsync(() => vm.Customers.Record.IsReady).ConfigureAwait(true);
+
+        await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+        // Left open, a tap on its row would only bring it on screen instead of opening it.
+        Assert.Equal(Guid.Empty, vm.Room.ActiveRoomId);
+    });
+
+    [Fact]
+    public Task TheNumberOnTheTab_GoesWithTheRightToRead() => this.RunAsync(async vm =>
+    {
+        this._care.Customers.Clear();
+        this._care.Customers.Add(Entry("Lan", ChannelVmFixture.Contact, due: s_now.AddHours(-1), taskMember: ChannelSessionFixture.Me));
+        this._care.PushDue(TaskFor(ChannelVmFixture.Contact, s_now));
+        this._time.Advance(TimeSpan.FromSeconds(2));
+        await UntilAsync(() => vm.CustomerDue.HasAny).ConfigureAwait(true);
+
+        _ = this._session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Empty);
+        this._session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.Empty);
+
+        await UntilAsync(() => !vm.CustomerDue.HasAny).ConfigureAwait(true);
     });
 
     private static CustomerListEntry OnStep(string name, Guid contact, Guid stage)

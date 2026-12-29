@@ -20,6 +20,7 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;
@@ -132,6 +133,37 @@ public sealed class CustomerSectionShellTests
             Assert.NotEqual(vm.Room.QuickLabels.Items.Count, held.Length);
             Assert.Equal(held, Named<ItemsControl>(view, "CustomerRecordTags").GetVisualDescendants().OfType<TextBlock>()
                 .Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text));
+        });
+
+    [Theory]
+    [InlineData(WorkspaceSection.Crm, true)]
+    [InlineData(WorkspaceSection.Omnichannel, true)]
+    [InlineData(WorkspaceSection.InternalChat, false)]
+    public Task ManageLabels_OpensTheLabelsOfTheOpenConversation(WorkspaceSection section, bool ofCustomers)
+        => RunAsync(1320, (window, view, shell) =>
+        {
+            WorkspaceViewModel vm = shell.ActiveWorkspace!;
+            vm.SwitchSectionCommand.Execute(section);
+            Pump();
+            if (section == WorkspaceSection.Crm)
+            {
+                vm.Customers.ShowListCommand.Execute(null);
+                vm.Customers.OpenCommand.Execute(vm.Customers.Rows.First(static r => r.Name.StartsWith("Chị Lan", StringComparison.Ordinal)));
+                Pump();
+            }
+
+            QuickLabelsPanelView panel = new() { DataContext = vm };
+            Window host = HeadlessWindows.Track(new Window { Width = 300, Height = 500, Content = panel });
+            host.Show();
+            Pump();
+
+            Press(host, Named<Button>(panel, "ManageRoomLabelsButton"));
+
+            ConversationLabelManagerViewModel opened = ofCustomers ? vm.ConversationList.OmnichannelLabels : vm.ConversationList.Labels;
+            Assert.True(opened.IsModalOpen);
+            Assert.True(view.GetVisualDescendants().OfType<ManageLabelsModalView>()
+                .Single(static m => m.IsEffectivelyVisible).DataContext == opened);
+            host.Close();
         });
 
     [Fact]

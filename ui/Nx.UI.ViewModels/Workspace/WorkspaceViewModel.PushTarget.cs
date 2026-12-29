@@ -85,7 +85,9 @@ public sealed partial class WorkspaceViewModel
         (OpStatus status, ConversationRoomItem? room) = await _session.MakeOmnichannelConversationKnownAsync(roomId).ConfigureAwait(true);
 
         // The member asked for something newer or went elsewhere while the answer was on its way, or the account is gone.
-        if (_disposed || wish != _wishes || this.WhatIsShown() != shownBefore)
+        // A record opening this very conversation behind itself meanwhile is neither.
+        (Guid, WorkspaceSection, bool, Guid) shown = this.WhatIsShown();
+        if (_disposed || wish != _wishes || (shown != shownBefore && shown != (shownBefore with { Item1 = roomId })))
         {
             return;
         }

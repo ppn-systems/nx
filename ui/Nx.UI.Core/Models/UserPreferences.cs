@@ -129,5 +129,11 @@ public sealed record UserPreferences
     /// Per scope key, whether the customers section was last shown as a board rather than a list. An entry goes when
     /// that account is signed out.
     /// </summary>
-    public IReadOnlyDictionary<string, bool> CustomerBoardChoices { get; init; } = new Dictionary<string, bool>();
+    public IReadOnlyDictionary<string, bool> CustomerBoardChoices
+    {
+        get;
+
+        // The source-generated reader hands an absent property null, not the initializer.
+        init => field = value ?? new Dictionary<string, bool>();
+    } = new Dictionary<string, bool>();
 }
