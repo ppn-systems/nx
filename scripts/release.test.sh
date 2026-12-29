@@ -19,6 +19,14 @@ cat > "$ROOT/bin/gh" <<'GH'
 #!/usr/bin/env bash
 echo "gh $*" >> "$LOG"
 case "$1 $2" in
+  "api repos/o/r/git/matching-refs/tags/v1.2.3")
+    # A tag whose name only starts the same is listed too.
+    echo refs/tags/v1.2.30
+    if [ -n "$TAG_COMMIT" ]; then echo refs/tags/v1.2.3; fi
+    ;;
+  "api repos/o/r/commits/tags/v1.2.3")
+    echo "$TAG_COMMIT"
+    ;;
   "release view")
     if [ "$3" = channel-stable ]; then [ "$CHANNEL" = exists ]; exit; fi
     case "$STATE" in
@@ -72,7 +80,7 @@ run() {
   (cd "$ROOT/repo" && env -i PATH="$ROOT/bin:$PATH" HOME="$ROOT" RUNNER_TEMP="$ROOT" \
     LOG="$ROOT/log" ASSETS="$ROOT/assets" CHANNEL_FILES="$ROOT/channel" UPLOADED_SUMS="$ROOT/sums" UPLOADED_NOTES="$ROOT/notes" \
     GITHUB_OUTPUT="$ROOT/outputs" GITHUB_STEP_SUMMARY="$ROOT/summary" GITHUB_SHA=abc123 GH_REPO=o/r \
-    STATE=missing CHANNEL=exists DOWNLOAD=ok \
+    STATE=missing CHANNEL=exists DOWNLOAD=ok TAG_COMMIT= \
     EVENT_NAME=workflow_dispatch INPUT_VERSION=1.2.3 INPUT_SERVER=true INPUT_ANDROID=true INPUT_WINDOWS=true \
     INPUT_IMAGE=none INPUT_PRERELEASE=false INPUT_BRAND= ALL_SERVICES='["host","fcm"]' \
     TAG=v1.2.3 VERSION=1.2.3 PRERELEASE=false ANDROID=true WINDOWS=true ANDROID_RESULT=success ANDROID_BUILT=true \
@@ -175,12 +183,26 @@ ok draft && logged "gh release edit v1.2.3 --draft=false --target abc123 --prere
   [ "$(line_of 'gh release edit')" -lt "$(line_of 'gh release upload channel-stable')" ] &&
   pass existing_draft || fail existing_draft "$(cat "$ROOT/log" "$ROOT/out")"
 
+run publish STATE=draft TAG_COMMIT=def456
+ok draft_tag_elsewhere && grep -q "::warning::.*v1.2.3.*def456.*abc123" "$ROOT/out" &&
+  logged "gh release edit v1.2.3 --draft=false" &&
+  pass draft_with_a_tag_elsewhere || fail draft_with_a_tag_elsewhere "$(cat "$ROOT/log" "$ROOT/out")"
+
+run publish STATE=draft TAG_COMMIT=abc123
+ok draft_tag_here && ! grep -q "::warning::" "$ROOT/out" &&
+  pass draft_with_a_tag_on_the_built_commit || fail draft_with_a_tag_on_the_built_commit "$(cat "$ROOT/out")"
+
 run publish PRERELEASE=true
 ok pre && logged "gh release create v1.2.3 .*--prerelease --latest=false" && ! logged channel-stable && ! logged "^curl" &&
   pass prerelease || fail prerelease "$(cat "$ROOT/log" "$ROOT/out")"
 
 run publish ANDROID_RESULT=failure ANDROID_BUILT=
 [ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && pass one_app_failed || fail one_app_failed "$(cat "$ROOT/log" "$ROOT/out")"
+
+rm "$ROOT"/files/*.msi "$ROOT"/files/*.zip "$ROOT"/files/*.exe
+run publish WINDOWS_RESULT=failure
+[ "$RC" != 0 ] && [ ! -s "$ROOT/log" ] && pass windows_failed || fail windows_failed "$(cat "$ROOT/log" "$ROOT/out")"
+built
 
 # The Android job is skipped when the check before it failed.
 run publish ANDROID_RESULT=skipped ANDROID_BUILT=

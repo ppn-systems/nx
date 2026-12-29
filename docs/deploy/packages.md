@@ -36,6 +36,8 @@ Prerelease hay không được quyết định một lần cho cả release, tag
 - `SHA256SUMS.txt` liệt kê digest của mọi file trên release.
 - Manifest trên `channel-stable` liệt kê mọi file app mà release của phiên bản đó đang có, nên dựng Android và Windows ở hai lần chạy vẫn đủ cả hai.
 - `channel-stable` chỉ được đổi sau khi job tải được các file mà không cần đăng nhập.
+- Không chạy lại **Packages** cho phiên bản stable hiện hành mà tick `prerelease`: file trên release bị thay, còn `channel-stable` không được cập nhật.
+- Nếu một lần chạy cho phiên bản đã publish dừng giữa chừng, hãy chạy lại: cho đến lúc đó kênh cập nhật vẫn ghi digest cũ.
 - Hai lần chạy cùng một phiên bản không chạy song song. Trang của lần chạy có bản tóm tắt: phiên bản, commit, file và image.
 
 ## App Windows & Bộ cài đặt theo brand

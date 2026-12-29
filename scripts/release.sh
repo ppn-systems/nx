@@ -212,6 +212,17 @@ TARGETS
   fi
 }
 
+# The files of this run are from GITHUB_SHA. Says so when the tag of the release is already on another commit.
+warn_of_another_commit() {
+  local refs commit
+  refs="$(gh api "repos/${GH_REPO}/git/matching-refs/tags/${TAG}" --jq '.[].ref')"
+  grep -qxF -- "refs/tags/${TAG}" <<<"$refs" || return 0
+  commit="$(gh api "repos/${GH_REPO}/commits/tags/${TAG}" --jq .sha)"
+  if [ "$commit" != "$GITHUB_SHA" ]; then
+    echo "::warning::Tag $TAG stays on commit $commit, but the files of this run were built from commit $GITHUB_SHA"
+  fi
+}
+
 publish() {
   local failed=()
   if [ "$ANDROID" = true ] && [ "$ANDROID_RESULT" != success ]; then failed+=("Android"); fi
@@ -257,7 +268,8 @@ publish() {
   else
     gh release upload "$TAG" "${files[@]}" "$sums" --clobber
     if [ "$(jq -r .isDraft <<<"$state")" = true ]; then
-      # Its notes stay. The tag it gets is on the commit that was built.
+      # Its notes stay. --target places a tag that does not exist yet; one that does stays where it is.
+      warn_of_another_commit
       gh release edit "$TAG" --draft=false --target "$GITHUB_SHA" "${flags[@]}"
     elif [ "$(jq -r .isPrerelease <<<"$state")" != "$PRERELEASE" ]; then
       gh release edit "$TAG" "${flags[@]}"
