@@ -6,8 +6,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Shell.Services.Omnichannel;
+using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;
@@ -128,6 +133,39 @@ public sealed partial class UnansweredSendTests
             await h.TypeAndSendAsync("trả lời").ConfigureAwait(true);
 
             Assert.Equal(s_loc.Get("DeliveryFailureQuoteRefused"), Assert.Single(h.Rows).FailureReasonText);
+        },
+        customer: ChannelKind.ZaloPersonal);
+
+    [Fact]
+    public Task AQuoteWeSent_IsStillShown_OnceTheServersRowReplacedOurs() => RunAsync(
+        async h =>
+        {
+            await h.OpenAsync(s_customer).ConfigureAwait(true);
+            h.Push(Customer(h, Quoted.FromTheCustomer));
+            Guid quoted = h.Rows.Single().MessageId;
+            h.Rows.Single().ReplyCommand.Execute(null);
+            await h.TypeAndSendAsync("trả lời").ConfigureAwait(true);
+            ChatMessageItem sent = h.Rows.Last().Message;
+
+            // What the server stored says only which message was quoted.
+            ChannelMessageSnapshot stored = new(
+                Guid.CreateVersion7(), s_customer, 3, MessageDirection.Outbound, Guid.Empty, sent.ClientMessageId, "trả lời",
+                Guid.Empty, string.Empty, string.Empty, 0, DeliveryState.Sent, 1_700_000_000_000, quoted, false, Reaction.None, Reaction.None);
+            ConversationRoomItem room = new()
+            {
+                RoomId = s_customer,
+                Section = WorkspaceSection.Omnichannel,
+                Kind = ConversationKind.ExternalCustomer,
+                ExternalChannel = ChannelKind.ZaloPersonal,
+                Title = "Khách",
+            };
+            h.Push(OmnichannelModelMapper.MapMessage(stored, room, ChannelSessionFixture.Me, "Tôi", new Dictionary<Guid, string>()) with { ChangeSeq = 2 });
+
+            MessageEntryViewModel row = h.Rows.Last();
+            Assert.Equal(2, h.Rows.Count());
+            Assert.Equal(string.Empty, row.Message.QuoteReply?.Snippet);
+            Assert.True(row.HasQuoteReply);
+            Assert.Equal("câu hỏi", row.QuoteSnippet);
         },
         customer: ChannelKind.ZaloPersonal);
 

@@ -86,7 +86,7 @@ public sealed class FailureReasonDeliveryTests
         [MessageFailureReason.OutcomeUnknown] = "Tin nhắn có thể đã đến nơi. Hãy kiểm tra trước khi gửi lại.",
         [MessageFailureReason.Other] = "Tin nhắn chưa gửi được.",
         [MessageFailureReason.StorageFull] = "Tổ chức đã hết dung lượng.",
-        [MessageFailureReason.QuoteRefused] = "Không trích dẫn được tin này",
+        [MessageFailureReason.QuoteRefused] = "Không trích dẫn được tin này.",
     };
 
     [Theory]

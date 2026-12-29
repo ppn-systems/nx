@@ -1951,7 +1951,7 @@
     <value>The organization has no storage space left.</value>
   </data>
   <data name="DeliveryFailureQuoteRefused" xml:space="preserve">
-    <value>This message can't be quoted</value>
+    <value>This message can't be quoted.</value>
   </data>
   <data name="DeliveryFailureOutcomeUnknown" xml:space="preserve">
     <value>The message may have arrived. Check before sending it again.</value>
