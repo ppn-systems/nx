@@ -1484,4 +1484,7 @@
   <data name="Toast_DealStageSavedArchived" xml:space="preserve"><value>Step saved; it stays archived</value></data>
   <data name="Toast_DealStageArchived" xml:space="preserve"><value>Step archived</value></data>
   <data name="Toast_DealStageRestored" xml:space="preserve"><value>Step restored</value></data>
+  <data name="Dsr_Kind_ContactExport" xml:space="preserve">
+    <value>Customer data export</value>
+  </data>
 </root>

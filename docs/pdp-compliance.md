@@ -67,6 +67,12 @@ Left out on purpose:
 - Names and topics of rooms the member created or changed: the room records only who created it, so a later edit cannot be attributed.
 - Which conversations the member filed under each private label: the file holds the labels only.
 
+## Export of one customer's data
+
+A member with `compliance.export` asks for it from the customer's details in the app and, like a member export, downloads it on the portal's data-requests page (the requester only). It is refused for an erased contact and allowed under a legal hold. A contact merged into another is exported as that one, with everything merged into it.
+
+It holds the contact's fields and channel identities, the direct conversations, their messages and attachment metadata, internal notes, tags, deals and follow-ups. Members appear as "agent", without name or id. Left out: group conversations, channel account secrets, and the text of recalled messages.
+
 ## Residual data, for counsel to confirm
 
 - A literal "@Name" typed into a message, and personal data typed into other people's messages, are not scrubbed by erasure.

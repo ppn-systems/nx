@@ -1484,4 +1484,7 @@
   <data name="Toast_DealStageSavedArchived" xml:space="preserve"><value>Đã lưu bước; bước này vẫn được lưu trữ</value></data>
   <data name="Toast_DealStageArchived" xml:space="preserve"><value>Đã lưu trữ bước</value></data>
   <data name="Toast_DealStageRestored" xml:space="preserve"><value>Đã đưa bước vào dùng lại</value></data>
+  <data name="Dsr_Kind_ContactExport" xml:space="preserve">
+    <value>Xuất dữ liệu khách hàng</value>
+  </data>
 </root>

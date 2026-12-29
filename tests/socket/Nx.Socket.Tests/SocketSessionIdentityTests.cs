@@ -149,6 +149,22 @@ public sealed class SocketSessionIdentityTests
     }
 
     [Fact]
+    public void PopulateCreateDataSubjectRequest_CarriesAContactExport()
+    {
+        Guid contact = Guid.NewGuid();
+
+        using CreateDataSubjectRequest packet = new();
+        ComplianceSocketClient.PopulateCreateDataSubjectRequest(packet, DataSubjectRequestKind.ContactExport, Guid.Empty, contact, null);
+        using CreateDataSubjectRequest copy = CreateDataSubjectRequest.Deserialize(packet.Serialize());
+
+        Assert.Equal(DataSubjectRequestKind.ContactExport, copy.Kind);
+        Assert.Equal(contact, copy.TargetContactId);
+        Assert.Equal(Guid.Empty, copy.TargetMemberId);
+        Assert.Equal(string.Empty, copy.Confirmation);
+        Assert.True(copy.Validate(out string? reason), reason);
+    }
+
+    [Fact]
     public void PopulateCreateGroupSenderRequest_SetsGroupFieldsAndClearsMemberAndContact()
     {
         Guid account = Guid.NewGuid();

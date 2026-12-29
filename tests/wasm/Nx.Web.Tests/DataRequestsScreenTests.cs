@@ -75,6 +75,21 @@ public sealed class DataRequestsScreenTests
     }
 
     [Fact]
+    public async Task ContactExport_IsNamedAsItsOwnKind_AboutAContactWithoutAName_AndDownloads()
+    {
+        DataSubjectRequestSnapshot ready = About(Guid.Empty, DataSubjectRequestKind.ContactExport) with { ExpiresAtUnixMs = Ms(TimeSpan.FromDays(3)) };
+        (ISocketSession client, DataRequestsScreen screen) = NewScreen(ready);
+        _ = client.Compliance.GetDataSubjectExportDownloadAsync(ready.RequestId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, (DataSubjectExportDownloadSnapshot?)new DataSubjectExportDownloadSnapshot("https://example.test/customer"))));
+        await screen.LoadAsync();
+
+        Assert.Equal("Dsr_Kind_ContactExport", DataRequestsScreen.KindKey(ready.Kind));
+        Assert.Equal("Dsr_Subject_Contact", DataRequestsScreen.SubjectKey(ready.Kind));
+        Assert.True(screen.CanDownload(ready));
+        Assert.Equal("https://example.test/customer", await screen.GetDownloadUrlAsync(ready));
+    }
+
+    [Fact]
     public async Task Download_DisabledForGroupSenderErasure()
     {
         DataSubjectRequestSnapshot erased = Item(DataSubjectRequestKind.GroupSenderErasure, DataSubjectRequestStatus.Completed, TimeSpan.Zero, Ms(TimeSpan.FromDays(3)));

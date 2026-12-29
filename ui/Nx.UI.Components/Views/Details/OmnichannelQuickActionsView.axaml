@@ -80,6 +80,31 @@
                     <TextBlock Text="{Binding L.FriendRequestEntryLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
+
+            <!-- What is rarely done with a customer. -->
+            <Button x:Name="CustomerMoreActions"
+                    IsVisible="{Binding CustomerInfo.Export.CanOffer}"
+                    AutomationProperties.Name="{Binding CustomerInfo.Export.MenuText}"
+                    MaxWidth="72"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalAlignment="Top"
+                    Padding="2,6"
+                    Background="Transparent">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <Border Width="36" Height="36" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Border>
+                    <TextBlock Text="{Binding CustomerInfo.Export.MenuText}" AutomationProperties.AccessibilityView="Raw" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                </StackPanel>
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem x:Name="CustomerExportEntry"
+                                  Header="{Binding CustomerInfo.Export.EntryText}"
+                                  Command="{Binding CustomerInfo.Export.OpenCommand}" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
         </UniformGrid>
         <TextBlock x:Name="MuteStateText"
                    Text="{Binding Room.ActiveRoomMuteText}"

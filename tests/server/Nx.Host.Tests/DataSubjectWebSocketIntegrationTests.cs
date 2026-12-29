@@ -203,6 +203,33 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Create_ContactExport_QueuesTheRequestForThatContact()
+    {
+        Guid contact = Guid.CreateVersion7();
+        SocketSession admin = await this.SignInAsync("ds-organization-a", "admin@ds.vn").ConfigureAwait(true);
+        await using (admin.ConfigureAwait(true))
+        {
+            (OpStatus status, Guid requestId) = await admin
+                .Compliance.CreateDataSubjectRequestAsync(DataSubjectRequestKind.ContactExport, Guid.Empty, contact, string.Empty)
+                .ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            DataSubjectRequest stored = Assert.Single(_ds!.Requests);
+            Assert.Equal(requestId, stored.Id);
+            Assert.Equal(DataSubjectRequestKind.ContactExport, stored.Kind);
+            Assert.Equal(contact, stored.SubjectContactId);
+
+            (OpStatus listStatus, IReadOnlyList<DataSubjectRequestSnapshot> items) = await admin
+                .Compliance.ListDataSubjectRequestsAsync(50, Guid.Empty)
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, listStatus);
+            DataSubjectRequestSnapshot row = Assert.Single(items);
+            Assert.Equal(DataSubjectRequestKind.ContactExport, row.Kind);
+            Assert.Equal(Guid.Empty, row.SubjectMemberId);
+        }
+    }
+
+    [Fact]
     public async Task Download_ReturnsUrlWithinTicketLifetime()
     {
         Guid requestId = await this.AddCompletedExportAsync().ConfigureAwait(true);

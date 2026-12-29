@@ -3162,4 +3162,37 @@
   <data name="SettingsUpdateReleaseNotes" xml:space="preserve">
     <value>Có gì mới</value>
   </data>
+  <data name="CustomerExportMenu" xml:space="preserve">
+    <value>Thêm</value>
+  </data>
+  <data name="CustomerExportEntry" xml:space="preserve">
+    <value>Xuất dữ liệu khách</value>
+  </data>
+  <data name="CustomerExportExplanation" xml:space="preserve">
+    <value>Máy chủ sẽ tạo tệp dữ liệu cá nhân của khách này ở chế độ nền. Khi tệp sẵn sàng, bạn tải ở cổng quản trị, mục Yêu cầu dữ liệu.</value>
+  </data>
+  <data name="CustomerExportConfirm" xml:space="preserve">
+    <value>Tạo tệp</value>
+  </data>
+  <data name="CustomerExportClose" xml:space="preserve">
+    <value>Đóng</value>
+  </data>
+  <data name="CustomerExportSending" xml:space="preserve">
+    <value>Đang gửi yêu cầu…</value>
+  </data>
+  <data name="CustomerExportRequested" xml:space="preserve">
+    <value>Đã nhận yêu cầu. Tệp đang được tạo.</value>
+  </data>
+  <data name="CustomerExportForbidden" xml:space="preserve">
+    <value>Bạn không có quyền xuất dữ liệu khách.</value>
+  </data>
+  <data name="CustomerExportNotFound" xml:space="preserve">
+    <value>Không tìm thấy khách này.</value>
+  </data>
+  <data name="CustomerExportErased" xml:space="preserve">
+    <value>Dữ liệu của khách này đã được xóa nên không xuất được.</value>
+  </data>
+  <data name="CustomerExportFailed" xml:space="preserve">
+    <value>Không gửi được yêu cầu. Hãy thử lại.</value>
+  </data>
 </root>
