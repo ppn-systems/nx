@@ -295,6 +295,80 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Vietnamese_SaysTheOutcomesAreThere_CountsTheSteps_AndNamesEachMoveButton()
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
+        {
+            (DomRenderer page, _) = await this.ShowAsync(translated: true).ConfigureAwait(true);
+
+            IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
+
+            Assert.Equal("Có đơn và Không mua luôn có sẵn. Đang dùng 3/8 bước.", nodes.Single(static n => n.HasClass("muted")).Text.Trim());
+            Assert.Equal("Lên: Tư vấn", (await ButtonOfAsync(page, "Tư vấn", "act-up").ConfigureAwait(true)).Attribute("aria-label"));
+            Assert.Equal("Xuống: Tư vấn", (await ButtonOfAsync(page, "Tư vấn", "act-down").ConfigureAwait(true)).Attribute("aria-label"));
+            await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-archive").ConfigureAwait(true)).ConfigureAwait(true);
+            Assert.Equal("Lưu trữ bước “Tư vấn”?", (await page.ByIdAsync("stage-archive-text").ConfigureAwait(true)).Text.Trim());
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
+    public async Task ARequestInFlight_HoldsBackAnUpdate_AndItsButtonsWait()
+    {
+        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        TaskCompletionSource<OpStatus> pending = new();
+        _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(pending.Task);
+        DomNode restore = await ButtonOfAsync(page, Old.Name, "act-restore").ConfigureAwait(true);
+
+        Task click = page.ClickAsync(restore);
+
+        Assert.True((await ButtonOfAsync(page, Old.Name, "act-restore").ConfigureAwait(true)).Has("disabled"));
+        Assert.Equal("true", (await ButtonOfAsync(page, "Tư vấn", "act-up").ConfigureAwait(true)).Attribute("aria-disabled"));
+        Assert.Equal(("deal-stages", true), this._js.Reports[^1]);
+        pending.SetResult(OpStatus.Ok);
+        await click.ConfigureAwait(true);
+        Assert.Equal(("deal-stages", false), this._js.Reports[^1]);
+    }
+
+    [Fact]
+    public async Task WhileASaveIsInFlight_TheSaveButtonIsBusy()
+    {
+        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        TaskCompletionSource<UpsertDealStageOutcome> pending = new();
+        _ = fake.Client.UpsertDealStageAsync(default, default!, default, default).ReturnsForAnyArgs(pending.Task);
+        await page.ClickAsync(await page.ByIdAsync("deal-stages-new").ConfigureAwait(true)).ConfigureAwait(true);
+        await TypeAsync(page, "Chốt").ConfigureAwait(true);
+
+        Task submit = SubmitAsync(page);
+
+        DomNode save = await page.ByIdAsync("stage-save").ConfigureAwait(true);
+        Assert.True(save.Has("disabled"));
+        Assert.Equal("true", save.Attribute("aria-busy"));
+        pending.SetResult(new UpsertDealStageOutcome(OpStatus.Ok, Guid.CreateVersion7()));
+        await submit.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task WhileAnArchiveIsInFlight_TheConfirmButtonIsBusy()
+    {
+        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        TaskCompletionSource<OpStatus> pending = new();
+        _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(pending.Task);
+        await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-archive").ConfigureAwait(true)).ConfigureAwait(true);
+
+        Task click = page.ClickAsync(await page.ByIdAsync("stage-archive-confirm").ConfigureAwait(true));
+
+        Assert.Equal("true", (await page.ByIdAsync("stage-archive-confirm").ConfigureAwait(true)).Attribute("aria-busy"));
+        pending.SetResult(OpStatus.Ok);
+        await click.ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task LeavingThePage_EndsItsSubscription()
     {
         (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
@@ -347,7 +421,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     }
 
     private async Task<(DomRenderer Page, DealStagesFake Fake)> ShowAsync(
-        string[]? permissions = null, DealStageSnapshot[]? stages = null, OpStatus status = OpStatus.Ok)
+        string[]? permissions = null, DealStageSnapshot[]? stages = null, OpStatus status = OpStatus.Ok, bool translated = false)
     {
         ISocketSession session = this.NewSession(permissions ?? ["*"]);
         DealStagesFake fake = new(session.Deals, stages ?? [New, Advise, Quote, Old]);
@@ -358,7 +432,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
 
         this._factory.Enqueue(session);
         AdminSession admin = await this.SignInAsync().ConfigureAwait(true);
-        ServiceProvider provider = this.Services(admin, new RecordingNavigation());
+        ServiceProvider provider = this.Services(admin, new RecordingNavigation(), translated);
         this._scopes.Add(provider);
         object toasts = provider.GetRequiredService(typeof(Tags).Assembly.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         this._toasts = toasts;
@@ -380,12 +454,12 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         return admin;
     }
 
-    private ServiceProvider Services(AdminSession admin, NavigationManager navigation)
+    private ServiceProvider Services(AdminSession admin, NavigationManager navigation, bool translated = false)
     {
         Assembly portal = typeof(Tags).Assembly;
         ServiceCollection services = new();
         _ = services.AddLogging();
-        _ = services.AddLocalization();
+        _ = services.AddLocalization(options => options.ResourcesPath = translated ? "Resources" : string.Empty);
         _ = services.AddSingleton(admin);
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton<IJSRuntime>(this._js);
