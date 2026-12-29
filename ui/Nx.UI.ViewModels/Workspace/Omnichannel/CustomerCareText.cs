@@ -21,7 +21,6 @@ public static class CustomerCareText
     /// <summary>The sign of the dong, as amounts and amount fields show it.</summary>
     public const string MoneySign = "\u20AB";
 
-    private const long Million = 1_000_000;
     private const long Billion = 1_000_000_000;
     private const long SmallestSuggestion = 100_000;
     private const int MaxSuggestions = 3;
@@ -29,19 +28,6 @@ public static class CustomerCareText
 
     /// <summary>An amount in full: every digit, then the sign, never apart from it.</summary>
     public static string Money(long amount) => Group(amount.ToString(CultureInfo.InvariantCulture)) + "\u00A0" + MoneySign;
-
-    /// <summary>
-    /// An amount for a narrow place, in millions or billions. Below a million, or when two decimals do not hold it
-    /// exactly, the full form.
-    /// </summary>
-    public static string ShortMoney(long amount, LocalizationService loc)
-    {
-        ArgumentNullException.ThrowIfNull(loc);
-        long unit = amount >= Billion ? Billion : Million;
-        return amount >= Million && amount % (unit / 100) == 0
-            ? loc.Format(unit == Billion ? "CareMoneyBillionFormat" : "CareMoneyMillionFormat", (decimal)amount / unit)
-            : Money(amount);
-    }
 
     /// <summary>
     /// What a few typed digits may mean: the three smallest of the number times a thousand, ten thousand and so on that

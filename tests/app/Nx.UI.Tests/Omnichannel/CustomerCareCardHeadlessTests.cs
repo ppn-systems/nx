@@ -682,6 +682,8 @@ public sealed class CustomerCareCardHeadlessTests
         Assert.False(view.Box("CareNeedBox").IsEffectivelyVisible);
         view.Press("CareAddNeedButton");
         Assert.Equal(string.Empty, view.Box("CareNeedBox").Text);
+        view.Press("CareSectionButton");
+        view.Press("CareSectionButton");
 
         view.Press("CareWonButton");
         view.Press("CareSectionButton");
@@ -1108,7 +1110,21 @@ public sealed class CustomerCareCardHeadlessTests
             permissions: canEdit ? null : [OmnichannelPermissions.Read]);
     }
 
-    // What the eye reads and what a screen reader says.
+    [Fact]
+    public Task ACustomerWithOnlyClosedDeals_HasNoAmountOnTheRestingCard()
+    {
+        this._care.Deals.Add(Closed(DealOutcome.Won, 85_000_000));
+        this._care.Deals.Add(Closed(DealOutcome.Lost, 7_000_000));
+        return this.RunAsync(async (vm, view) =>
+        {
+            AssertNoAmount(view);
+            view.Press("CareSectionButton");
+            AssertNoAmount(view);
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+    }
+
+    // What the eye reads and what a screen reader says: no grouped digits, no sign, no word of the currency.
     private static void AssertNoAmount(Card view)
     {
         List<Control> shown = [.. view.View.GetVisualDescendants().OfType<Control>().Where(static c => c.IsEffectivelyVisible)];
@@ -1119,12 +1135,38 @@ public sealed class CustomerCareCardHeadlessTests
 
         Assert.All(said.Where(static t => !string.IsNullOrEmpty(t)), static t =>
         {
-            foreach (string amount in (string[])["45.000", "85.000", "45\u00A0tri", "85\u00A0tri", "₫", "đồng", "Giá trị"])
+            Assert.DoesNotMatch("[0-9]{1,3}([.,\\s][0-9]{3})+|[0-9]{5,}", t);
+            foreach (string word in (string[])["₫", "đồng", "triệu", "Giá trị"])
             {
-                Assert.DoesNotContain(amount, t, StringComparison.Ordinal);
+                Assert.DoesNotContain(word, t, StringComparison.Ordinal);
             }
         });
     }
+
+    [Fact]
+    public Task AnAmountWithoutANeed_IsOfferedAsAnEmptyDeal_AndTheEditorHoldsTheAmount() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareAddNeedButton");
+
+        Assert.Equal("45.000.000", view.Box("CareNeedAmountBox").Text);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Amount = 45_000_000 });
+
+    [Fact]
+    public Task WhileTheNeedIsEdited_TheOutcomeButtonsAreAway() => this.RunAsync(async (vm, view) =>
+    {
+        view.Press("CareEditNeedButton");
+
+        Assert.False(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.False(view.Button("CareLostButton").IsEffectivelyVisible);
+
+        view.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(view.Button("CareWonButton").IsEffectivelyVisible);
+        Assert.True(view.Button("CareLostButton").IsEffectivelyVisible);
+        await Task.CompletedTask.ConfigureAwait(true);
+    }, deal: Deal() with { Need = "Cũ" });
 
     [Theory]
     [InlineData("Chỉ nhu cầu", null, true)]

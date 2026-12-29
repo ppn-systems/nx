@@ -517,7 +517,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.NeedText = deal?.Need ?? string.Empty;
         this.ShowNeed = this.NeedText.Length > 0 && !this.IsEditingNeed;
         this.OffersNeed = deal is not null && this.NeedText.Length == 0 && this.CanEdit && !this.IsEditingNeed;
-        this.OffersOutcome = deal is not null && this.CanEdit && !this.IsWinning && !this.IsLosing;
+        this.OffersOutcome = deal is not null && this.CanEdit && !this.IsEditingNeed && !this.IsWinning && !this.IsLosing;
 
         CustomerTask? task = this.OpenTask;
         DateTimeOffset now = _time.GetUtcNow();

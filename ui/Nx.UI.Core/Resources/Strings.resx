@@ -3195,12 +3195,6 @@
   <data name="CareBoughtFormat" xml:space="preserve">
     <value>Đã mua {0} lần</value>
   </data>
-  <data name="CareMoneyMillionFormat" xml:space="preserve">
-    <value>{0:#,##0.##}&#xA0;triệu</value>
-  </data>
-  <data name="CareMoneyBillionFormat" xml:space="preserve">
-    <value>{0:#,##0.##}&#xA0;tỷ</value>
-  </data>
   <data name="CareSave" xml:space="preserve">
     <value>Lưu</value>
   </data>

@@ -15,8 +15,8 @@
 
 ## Decided
 
-1. **One place** writes money: `CustomerCareText`. Full form `45.000.000 ₫` (no-break space before the sign); short form for narrow places `45 triệu`, `1,25 tỷ`, `850.000 ₫` below one million; in English `45M ₫`, `1.25B ₫`. The short form never rounds to another value than it says: when two decimals do not hold the amount exactly, use the full form. 688 (customers screen) will use both.
-2. **Open deal, at rest** (owner decision while the work ran, replaces the first version): the card shows no amount and no label for it. Only the need, as text. Without a need, with or without an amount, the quiet row "Thêm nhu cầu". A tap on the need opens the editor, caret in the need: the need, and "Giá trị dự kiến" with the amount field and the suggestions of points 3 to 5.
+1. **One place** writes money: `CustomerCareText`, full form `45.000.000 ₫` with a no-break space before the sign. No short form here: nothing on this card would use it, 688 adds it.
+2. **Open deal, at rest** (owner decision while the work ran, replaces the first version): the card shows no amount and no label for it. Only the need, as text. Without a need, with or without an amount, the quiet row "Thêm nhu cầu". A tap on the need opens the editor, caret in the need: the need, and "Giá trị dự kiến" as the visible label of the amount field with the suggestions of points 3 to 5, filled with the amount the deal already has. While this editor is open "Có đơn" and "Không mua" are hidden. No amount stands on the card outside an editor or the opened history.
 3. **Typing:** the field shows `₫` at its right end, inside the frame, not part of the text. While fewer than seven digits are typed, up to three one-tap suggestions stand below: the typed number times 1.000, 10.000 … as far as it gives a usual amount (45 → 45.000 ₫, 450.000 ₫, 4.500.000 ₫, 45.000.000 ₫: choose the three most useful and say in the PR which rule you took). None for an empty field or 0, none above 13 digits. A suggestion is a button with an accessible name and can be reached by keyboard. Never change what was typed by itself.
 4. The number keyboard opens on the phone, if the field does not ask for it yet.
 5. **Có đơn:** the label of the field is "Giá trị đơn".
@@ -28,8 +28,8 @@
 
 ## Definition of done
 
-- Tests for both forms and both languages with their edges (0, 999.999, 1.000.000, an amount two decimals cannot hold, 13 digits), the suggestions, a pasted `45.000.000 ₫`, the count with none, one, several and a full page, realtime change of the amount while the editor is open (existing behaviour stays).
-- Headless view tests: no amount in the resting card, folded or open; which field gets the caret, a suggestion by keyboard, the narrow widths.
+- Tests for the full form with its edges (0, 999.999, 13 digits), the suggestions, a pasted `45.000.000 ₫`, the count with none, one, several and a full page, realtime change of the amount while the editor is open (existing behaviour stays).
+- Headless view tests: no digit group and no ₫ on the resting card, folded or open, for open, closed and amount-only deals; which field gets the caret, a suggestion by keyboard, the narrow widths.
 - Pictures in one PR comment, light and dark, desktop and 360 px phone: the card at rest, the editor with suggestions, `Có đơn`, the history opened.
 
 ## Verification
