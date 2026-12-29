@@ -22,21 +22,21 @@ internal static class FollowUpSessionQueries
         }
     }
 
-    internal static async Task<FollowUpRecord> ReadAsync(NpgsqlDataReader reader, CancellationToken ct)
+    internal static async Task<FollowUpRecord> ReadAsync(NpgsqlDataReader reader, CancellationToken ct, int at = 0)
         => new()
         {
-            Id = reader.GetGuid(0),
-            ContactId = reader.GetGuid(1),
-            ConversationId = reader.GetGuid(2),
-            Kind = (Nx.Contracts.Omnichannel.FollowUps.FollowUpKind)(byte)reader.GetInt16(3),
-            Note = reader.GetString(4),
-            DueAt = await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
-            MemberId = reader.GetGuid(6),
-            CreatedByMemberId = reader.GetGuid(7),
-            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(8, ct).ConfigureAwait(false),
-            Version = reader.GetInt32(9),
-            DoneAt = await reader.ReadNullableDateTimeOffsetAsync(10, ct).ConfigureAwait(false),
-            DoneByMemberId = await reader.ReadNullableGuidAsync(11, ct).ConfigureAwait(false),
+            Id = reader.GetGuid(at + 0),
+            ContactId = reader.GetGuid(at + 1),
+            ConversationId = reader.GetGuid(at + 2),
+            Kind = (Nx.Contracts.Omnichannel.FollowUps.FollowUpKind)(byte)reader.GetInt16(at + 3),
+            Note = reader.GetString(at + 4),
+            DueAt = await reader.GetFieldValueAsync<DateTimeOffset>(at + 5, ct).ConfigureAwait(false),
+            MemberId = reader.GetGuid(at + 6),
+            CreatedByMemberId = reader.GetGuid(at + 7),
+            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(at + 8, ct).ConfigureAwait(false),
+            Version = reader.GetInt32(at + 9),
+            DoneAt = await reader.ReadNullableDateTimeOffsetAsync(at + 10, ct).ConfigureAwait(false),
+            DoneByMemberId = await reader.ReadNullableGuidAsync(at + 11, ct).ConfigureAwait(false),
         };
 
     /// <summary>

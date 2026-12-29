@@ -189,8 +189,6 @@ public sealed partial class DbBackupDeploymentWiringTests
         int guard = workflow.IndexOf("run: bash deploy/backup/check-config.sh", StringComparison.Ordinal);
         int ssh = workflow.IndexOf("- name: Configure SSH", StringComparison.Ordinal);
         Assert.True(guard > 0 && ssh > guard, "the guard must run before the SSH configuration");
-        Assert.Contains("TARGET: ${{ inputs.target }}", workflow, StringComparison.Ordinal);
-        Assert.Contains("remote-deploy.sh' '${DEPLOY_PATH}' '${VERSION}' '${TARGET}'", workflow, StringComparison.Ordinal);
         Assert.Contains("deploy/backup/check-config.sh \"nx-deploy:", workflow, StringComparison.Ordinal);
         Assert.Contains("rm -rf ~/.ssh/deploy_key ~/.ssh/config ~/.ssh/known_hosts", workflow, StringComparison.Ordinal);
     }

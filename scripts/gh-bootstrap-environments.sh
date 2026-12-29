@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Creates the GitHub Environments (staging, production) and prompts for every
+# Creates GitHub Environments (staging and production, or the one named) and prompts for every
 # secret/variable documented in docs/deploy/secrets-and-variables.md.
-# Usage: scripts/gh-bootstrap-environments.sh [--env staging|production|both]
+# Usage: scripts/gh-bootstrap-environments.sh [--env <environment>|both]
 #                                             [--only-required] [--list]
 # Requires: gh (authenticated, admin on the repository). Never prints values.
+# DEPLOY_SSH_KEY has many lines: its prompt takes the path of the private key file.
 set -euo pipefail
 
 # kind|name|tier   (tier: required | reserved | optional | computed)
@@ -121,15 +122,25 @@ if $list; then
   exit 0
 fi
 
-case "$target" in
-  staging) envs=(staging) ;;
-  production) envs=(production) ;;
-  both) envs=(staging production) ;;
-  *) echo "--env must be staging, production or both" >&2; exit 2 ;;
-esac
+if [ "$target" = both ]; then
+  envs=(staging production)
+elif [[ $target =~ ^[a-z][a-z0-9-]{0,31}$ ]]; then
+  envs=("$target")
+else
+  echo "--env must be both or an environment name (a-z first, then a-z, 0-9 or -, at most 32)" >&2
+  exit 2
+fi
 
 command -v gh >/dev/null || { echo "gh CLI is required" >&2; exit 1; }
 repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+
+# refuse <message>: nothing is set for this prompt and the script ends. What is left of a pasted key is read away, or the
+# shell would take its lines as commands.
+refuse() {
+  while read -r -t 1 _; do :; done
+  echo "Refused: $1 Nothing was set for this prompt or any after it." >&2
+  exit 2
+}
 
 for env in "${envs[@]}"; do
   echo "== Environment: $env ($repo)"
@@ -137,13 +148,23 @@ for env in "${envs[@]}"; do
   for entry in "${CATALOG[@]}"; do
     IFS='|' read -r kind name tier <<<"$entry"
     if $only_required && [ "$tier" != "required" ]; then continue; fi
-    if [ "$kind" = "secret" ]; then
+    if [ "$name" = DEPLOY_SSH_KEY ]; then
+      read -rp "[$env] secret ${name} (${tier}; path of the private key file; empty = skip): " value
+    elif [ "$kind" = "secret" ]; then
       read -rsp "[$env] secret ${name} (${tier}; empty = skip): " value; echo
     else
       read -rp "[$env] variable ${name} (${tier}; empty = skip): " value
     fi
     [ -z "$value" ] && continue
-    if [ "$kind" = "secret" ]; then
+    [[ $value != -----BEGIN* ]] || refuse "this is the content of a key; only DEPLOY_SSH_KEY takes a key, as the path of its file."
+    if [ "$name" = DEPLOY_SSH_KEY ]; then
+      file="${value/#\~\//$HOME/}"
+      [ -f "$file" ] || refuse "there is no file at that path."
+      [ "$(head -n1 "$file")" = "-----BEGIN OPENSSH PRIVATE KEY-----" ] &&
+        [ "$(tail -n1 "$file")" = "-----END OPENSSH PRIVATE KEY-----" ] ||
+        refuse "that file is not an OpenSSH private key (its BEGIN or END line is missing)."
+      gh secret set "$name" --env "$env" --repo "$repo" < "$file" >/dev/null
+    elif [ "$kind" = "secret" ]; then
       printf '%s' "$value" | gh secret set "$name" --env "$env" --repo "$repo" >/dev/null
     else
       printf '%s' "$value" | gh variable set "$name" --env "$env" --repo "$repo" >/dev/null
@@ -151,4 +172,4 @@ for env in "${envs[@]}"; do
     echo "  set ${kind} ${name}"
   done
 done
-echo "Reminder: add required reviewers to the 'production' environment (Settings > Environments)."
+echo "Reminder: add required reviewers to 'production' and to every customer environment (Settings > Environments)."

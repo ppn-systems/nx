@@ -9,6 +9,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Contracts.Omnichannel.Proxies;
@@ -17,6 +18,7 @@ using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
@@ -254,6 +256,39 @@ internal static class OmnichannelWireMapper
     /// is not known for a group event and is always sent as <c>0</c>; clients must merge group pushes without touching
     /// their own read fields, which are authoritative only from <c>SyncConversations</c> and their own mark-read.
     /// </summary>
+    public static CustomerWire[] ToWire(IReadOnlyList<CustomerRecord> customers)
+    {
+        ArgumentNullException.ThrowIfNull(customers);
+        return
+        [
+            .. customers.Select(static customer => new CustomerWire
+            {
+                ContactId = customer.ContactId,
+                DisplayName = customer.DisplayName,
+                ConversationId = customer.ConversationId,
+                ChannelKind = customer.ChannelKind,
+                AssigneeMemberIds = [.. customer.AssigneeMemberIds],
+                LastMessageAtUnixMs = customer.LastMessageAt?.ToUnixTimeMilliseconds() ?? 0,
+                Deal = customer.Deal is null ? new DealWire() : ToWire(customer.Deal),
+                FollowUp = ToWire(customer.FollowUp),
+            }),
+        ];
+    }
+
+    public static CustomerStageTotalWire[] ToWire(IReadOnlyList<CustomerStageTotal> stages)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        return
+        [
+            .. stages.Select(static stage => new CustomerStageTotalWire
+            {
+                StageId = stage.StageId,
+                OpenDeals = stage.OpenDeals,
+                Amount = stage.Amount,
+            }),
+        ];
+    }
+
     public static DealWire ToWire(DealRecord deal)
     {
         ArgumentNullException.ThrowIfNull(deal);

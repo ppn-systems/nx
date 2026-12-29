@@ -16,6 +16,8 @@ Service `cloudflared` thuộc compose profile `tunnel`. `remote-deploy.sh` tự 
 | `files.<domain>` | `http://sidecar:8080` |
 | `files-<env>.<domain>` | `http://object-storage:8333` (chỉ khi self-host storage; **không** ghi đè `httpHostHeader`; **không** đặt Cloudflare Access cho hostname này vì presigned URL chính là cơ chế xác thực) |
 
+Server riêng của một thương hiệu dùng đúng `defaultServerHost` trong `brands/<slug>/brand.json` thay cho `ws.<domain>`: xem [brand-server.md](brand-server.md).
+
 ## 3. Kiểm tra
 
 - Tunnel `Healthy` trong dashboard.

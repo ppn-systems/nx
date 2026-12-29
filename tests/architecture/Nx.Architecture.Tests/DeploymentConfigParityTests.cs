@@ -166,6 +166,55 @@ public sealed partial class DeploymentConfigParityTests
     [GeneratedRegex(@"\$\{NX_TRUSTED_PROXIES:-([^}]*)\}", RegexOptions.CultureInvariant)]
     private static partial Regex TrustedProxyDefault();
 
+    [GeneratedRegex(@"^\s+(?:- |source:\s+)[""']?\./(?<path>[^:\s""']+)", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex RelativeBindMount();
+
+    [GeneratedRegex(@"(?:^|[;(]|\s)(?:\.|source|sh)\s+\./(?<path>[\w./-]+\.sh)\b", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex ScriptRunByRemoteDeploy();
+
+    // A file that compose mounts or remote-deploy.sh reads and the workflow does not upload becomes a directory on a new server.
+    [Fact]
+    public void UploadStackFiles_HoldsEveryFileTheHostReadsFromTheDeployPath()
+    {
+        string[] mounted = [.. RelativeBindMount().Matches(Read("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal))
+            .Select(m => m.Groups["path"].Value)];
+        Assert.Contains("postgres/runtime-role.sql", mounted);
+        Assert.Contains("seaweedfs/entrypoint.sh", mounted);
+
+        string[] scripts = [.. ScriptRunByRemoteDeploy().Matches(Read("deploy/remote-deploy.sh").Replace("\r", string.Empty, StringComparison.Ordinal))
+            .Select(m => m.Groups["path"].Value)];
+        Assert.Contains("deploy-lib.sh", scripts);
+        Assert.Contains("backup/check-config.sh", scripts);
+
+        // The step itself runs, with ssh and scp that only say what they were asked to do.
+        const string Stubs = """
+            DEPLOY_PATH=/srv/nx
+            ssh() { shift; printf 'ssh %s\n' "$*"; }
+            scp() {
+              local target="${@: -1}" source
+              for source in "${@:1:$#-1}"; do printf 'scp %s %s\n' "$source" "${target#nx-deploy:}"; done
+            }
+
+            """;
+        (int exit, string output, string error) = OptionalFeatureDeploymentTests.RunShell(
+            Stubs.Replace("\r", string.Empty, StringComparison.Ordinal) + OptionalFeatureDeploymentTests.RunBlock("Upload stack files"), "bash", []);
+        Assert.True(exit == 0, error);
+        string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string mkdir = Assert.Single(lines, l => l.StartsWith("ssh mkdir -p", StringComparison.Ordinal));
+        HashSet<string> uploaded = new(StringComparer.Ordinal);
+        foreach (string[] copy in lines.Where(l => l.StartsWith("scp ", StringComparison.Ordinal)).Select(l => l.TrimEnd('\r').Split(' ')))
+        {
+            Assert.True(File.Exists(Path.Combine(RepositoryLayout.Root, copy[1])), "uploaded but not in the repository: " + copy[1]);
+            Assert.StartsWith("/srv/nx/", copy[2], StringComparison.Ordinal);
+            Assert.EndsWith("/", copy[2], StringComparison.Ordinal);
+            Assert.Contains($"'{copy[2].TrimEnd('/')}'", mkdir, StringComparison.Ordinal);
+            _ = uploaded.Add(copy[2]["/srv/nx/".Length..] + Path.GetFileName(copy[1]));
+        }
+
+        string[] read = [.. mounted, .. scripts, "docker-compose.yml", "remote-deploy.sh"];
+        AssertNone(read.Where(m => !uploaded.Contains(m)), "files the host reads that 'Upload stack files' does not upload");
+    }
+
     [Theory]
     [InlineData("NX_ZALO_HISTORY_LOAD")]
     [InlineData("NX_ZALO_CONVERSATION_MARKER_SYNC")]
