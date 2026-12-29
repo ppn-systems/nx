@@ -1444,4 +1444,44 @@
   <data name="Audit_Sentence_72" xml:space="preserve"><value>đã sửa một thông báo</value></data>
   <data name="Audit_Name_73" xml:space="preserve"><value>Kết thúc hoặc thu hồi thông báo</value></data>
   <data name="Audit_Sentence_73" xml:space="preserve"><value>đã kết thúc hoặc thu hồi một thông báo</value></data>
+  <data name="Nav_DealStages" xml:space="preserve"><value>Bước bán hàng</value></data>
+  <data name="DealStages_Title" xml:space="preserve"><value>Bước bán hàng</value></data>
+  <data name="DealStages_Fixed" xml:space="preserve"><value>Có đơn và Không mua luôn có sẵn.</value></data>
+  <data name="DealStages_Count" xml:space="preserve"><value>Đang dùng {0}/{1} bước.</value></data>
+  <data name="DealStages_New" xml:space="preserve"><value>Thêm bước</value></data>
+  <data name="DealStages_EditTitle" xml:space="preserve"><value>Sửa bước</value></data>
+  <data name="DealStages_Name" xml:space="preserve"><value>Tên bước</value></data>
+  <data name="DealStages_Name_Help" xml:space="preserve"><value>Tối đa {0} ký tự.</value></data>
+  <data name="DealStages_Order" xml:space="preserve"><value>Thứ tự</value></data>
+  <data name="DealStages_Up" xml:space="preserve"><value>Lên</value></data>
+  <data name="DealStages_Down" xml:space="preserve"><value>Xuống</value></data>
+  <data name="DealStages_UpName" xml:space="preserve"><value>Lên: {0}</value></data>
+  <data name="DealStages_DownName" xml:space="preserve"><value>Xuống: {0}</value></data>
+  <data name="DealStages_Archive" xml:space="preserve"><value>Lưu trữ</value></data>
+  <data name="DealStages_Restore" xml:space="preserve"><value>Dùng lại</value></data>
+  <data name="DealStages_Archived" xml:space="preserve"><value>Bước đã lưu trữ</value></data>
+  <data name="DealStages_ArchivedBadge" xml:space="preserve"><value>Đã lưu trữ</value></data>
+  <data name="DealStages_Empty" xml:space="preserve"><value>Chưa có bước nào đang dùng</value></data>
+  <data name="DealStages_ArchiveConfirm" xml:space="preserve"><value>Lưu trữ bước “{0}”?</value></data>
+  <data name="DealStages_MoveNote" xml:space="preserve"><value>Bước này còn khách. Chọn bước để chuyển sang.</value></data>
+  <data name="DealStages_MoveTo" xml:space="preserve"><value>Chuyển sang bước</value></data>
+  <data name="DealStages_MoveChoose" xml:space="preserve"><value>Chọn một bước</value></data>
+  <data name="DealStages_ArchiveMove" xml:space="preserve"><value>Chuyển và lưu trữ</value></data>
+  <data name="DealStages_ArchiveChanged" xml:space="preserve"><value>Người khác vừa thay đổi bước này. Hãy đóng và xem lại trước khi lưu trữ.</value></data>
+  <data name="DealStages_ChangedElsewhere" xml:space="preserve"><value>Người khác vừa thay đổi bước này. Chữ bạn đang nhập vẫn còn đây.</value></data>
+  <data name="DealStages_ArchivedElsewhere" xml:space="preserve"><value>Người khác vừa lưu trữ bước này. Chữ bạn đang nhập vẫn còn đây.</value></data>
+  <data name="DealStages_TakeTheirs" xml:space="preserve"><value>Lấy bản mới</value></data>
+  <data name="DealStages_KeepMine" xml:space="preserve"><value>Giữ bản của tôi</value></data>
+  <data name="DealStages_Error_Name" xml:space="preserve"><value>Tên bước phải có từ 1 đến 40 ký tự.</value></data>
+  <data name="DealStages_Error_Duplicate" xml:space="preserve"><value>Đã có một bước đang dùng mang tên này. Hãy đặt tên khác.</value></data>
+  <data name="DealStages_Error_Limit" xml:space="preserve"><value>Đã đủ 8 bước đang dùng. Hãy lưu trữ bớt trước.</value></data>
+  <data name="DealStages_Error_Invalid" xml:space="preserve"><value>Máy chủ không nhận: tên phải có từ 1 đến 40 ký tự và chỉ được tối đa 8 bước đang dùng.</value></data>
+  <data name="DealStages_Error_RestoreDuplicate" xml:space="preserve"><value>Không dùng lại được: đã có một bước đang dùng cùng tên.</value></data>
+  <data name="DealStages_Error_Order" xml:space="preserve"><value>Các bước vừa thay đổi. Hãy xem lại rồi sắp xếp.</value></data>
+  <data name="DealStages_Error_Last" xml:space="preserve"><value>Phải còn ít nhất một bước đang dùng.</value></data>
+  <data name="DealStages_Error_Target" xml:space="preserve"><value>Hãy chọn bước để chuyển sang.</value></data>
+  <data name="Toast_DealStageSaved" xml:space="preserve"><value>Đã lưu bước</value></data>
+  <data name="Toast_DealStageSavedArchived" xml:space="preserve"><value>Đã lưu bước; bước này vẫn được lưu trữ</value></data>
+  <data name="Toast_DealStageArchived" xml:space="preserve"><value>Đã lưu trữ bước</value></data>
+  <data name="Toast_DealStageRestored" xml:space="preserve"><value>Đã đưa bước vào dùng lại</value></data>
 </root>

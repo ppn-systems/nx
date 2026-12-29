@@ -54,6 +54,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(Availability)] = static (page, _) => Occupy(Field<AvailabilityScreen>(page, "_screen")),
         [typeof(ChannelRouting)] = static (page, _) => Field<RoutingScreen>(page, "_screen").Mode = RoutingMode.RoundRobin,
         [typeof(Channels)] = static (_, fixture) => fixture.Accounts.QrLogin.Open(ChannelKind.ZaloPersonal, Guid.Empty, string.Empty),
+        [typeof(DealStages)] = static (page, _) => Field<DealStagesScreen>(page, "_screen").OpenCreate(),
         [typeof(DataRequests)] = static (page, _) => Field<DataRequestsScreen>(page, "_screen").GroupSender.Open([]),
         [typeof(Member)] = static (page, _) => Field<MemberPageScreen>(page, "_page").OpenEndAll(),
         [typeof(Members)] = static (page, _) => Field<MembersScreen>(page, "_screen").Provision.Open(),
