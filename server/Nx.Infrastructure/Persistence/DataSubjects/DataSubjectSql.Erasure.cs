@@ -163,7 +163,16 @@ internal static partial class DataSubjectSql
         WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2) AND avatar_object_id IS NOT NULL;
         """;
 
-    // The zip objects of the exports of this customer (and of contacts merged into it), for physical deletion. $3 now.
+    // Every contact that is the same customer as $2: the one it was merged into (or itself) and all merged into that one.
+    // An export of any of them can hold what $2 wrote, also when the erasure names a contact that was merged away.
+    private const string ContactMergeFamily = """
+        SELECT f.id
+        FROM omni_contact f,
+             (SELECT COALESCE(merged_into_id, id) AS id FROM omni_contact WHERE organization_id = $1 AND id = $2) root
+        WHERE f.organization_id = $1 AND (f.id = root.id OR f.merged_into_id = root.id)
+        """;
+
+    // The zip objects of the exports of this customer, for physical deletion. $3 now.
     internal const string QueueContactExportObjects = $"""
         UPDATE storage_object s
         SET status = {StorageObjectStatusPendingDelete},
@@ -175,7 +184,7 @@ internal static partial class DataSubjectSql
           AND s.id IN (SELECT COALESCE(r.result_object_id, r.id)
                        FROM data_subject_request r
                        WHERE r.organization_id = $1 AND r.kind = {DataSubjectRequestKindContactExport}
-                         AND r.subject_contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2)));
+                         AND r.subject_contact_id IN ({ContactMergeFamily}));
         """;
 
     internal const string CancelContactExports = $"""
@@ -184,7 +193,7 @@ internal static partial class DataSubjectSql
             failure_code = CASE WHEN status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}) THEN {DataSubjectFailureCodeCancelled} ELSE failure_code END,
             locked_until = NULL
         WHERE organization_id = $1 AND kind = {DataSubjectRequestKindContactExport}
-          AND subject_contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+          AND subject_contact_id IN ({ContactMergeFamily})
           AND status IN ({DataSubjectRequestStatusQueued}, {DataSubjectRequestStatusRunning}, {DataSubjectRequestStatusCompleted});
         """;
 

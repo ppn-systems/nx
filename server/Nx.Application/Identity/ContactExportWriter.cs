@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,10 +30,13 @@ internal sealed class ContactExportWriter
 {
     private const int ReadBatch = 2000;
 
+    // How often a file is made again because a merge changed the customer meanwhile, before the request is tried later.
+    private const int MaxBuilds = 3;
+
     // Said in every export, so that the file is not read as everything that was ever written about the customer.
     private const string LeftOutNote =
         "Messages of group conversations are not included. Members of the organization are not named: \"agent\" stands for any of them. "
-        + "The text of a recalled message is not included. Files are listed, not included.";
+        + "A recalled message is marked and keeps the text the server still holds. Files are listed, not included.";
 
     private readonly IDataSubjectExportReader _reader;
     private readonly TimeProvider _timeProvider;
@@ -52,6 +56,42 @@ internal sealed class ContactExportWriter
 
         OrganizationId organization = request.OrganizationId;
         IReadOnlyList<DataSubjectExportContact> contacts = await _reader.ListExportContactsAsync(organization, subject, ct).ConfigureAwait(false);
+        for (int build = 1; ; build++)
+        {
+            long messages = await this.BuildAsync(request, subject, contacts, destination, maxBytes, ct).ConfigureAwait(false);
+
+            // A merge moves conversations, deals and follow-ups to another contact. One that happened during the build can
+            // leave the file without them, so the file is thrown away and made again.
+            IReadOnlyList<DataSubjectExportContact> now = await _reader.ListExportContactsAsync(organization, subject, ct).ConfigureAwait(false);
+            if (IsSameCustomer(contacts, now))
+            {
+                CheckSize(destination, maxBytes);
+                return new DataSubjectExportResult(messages, destination.Length);
+            }
+
+            if (build == MaxBuilds)
+            {
+                throw new DataSubjectTransientException(DataSubjectFailureCode.Unknown);
+            }
+
+            contacts = now;
+            destination.SetLength(0);
+            destination.Position = 0;
+        }
+    }
+
+    private static bool IsSameCustomer(IReadOnlyList<DataSubjectExportContact> before, IReadOnlyList<DataSubjectExportContact> after)
+        => before.Select(static c => (c.ContactId, c.MergedIntoId)).Order().SequenceEqual(after.Select(static c => (c.ContactId, c.MergedIntoId)).Order());
+
+    private async Task<long> BuildAsync(
+        DataSubjectRequest request,
+        Guid subject,
+        IReadOnlyList<DataSubjectExportContact> contacts,
+        Stream destination,
+        long maxBytes,
+        CancellationToken ct)
+    {
+        OrganizationId organization = request.OrganizationId;
         Guid[] contactIds = new Guid[contacts.Count];
         for (int i = 0; i < contacts.Count; i++)
         {
@@ -148,8 +188,7 @@ internal sealed class ContactExportWriter
                 ct).ConfigureAwait(false);
         }
 
-        CheckSize(destination, maxBytes);
-        return new DataSubjectExportResult(messages, destination.Length);
+        return messages;
     }
 
     // Messages and notes: keyset pages, files of at most MessagesPerFile objects.
@@ -383,7 +422,7 @@ internal sealed class ContactExportWriter
         w.WriteString("from", direction == MessageDirection.Inbound ? "customer" : "agent");
         w.WriteString("createdAt", Iso(m.CreatedAt));
         WriteDate(w, "recalledAt", m.RecalledAt);
-        w.WriteString("body", m.RecalledAt is null ? m.Body : string.Empty);
+        w.WriteString("body", m.Body);
         w.WriteString("customerReaction", ((Reaction)m.CustomerReaction).ToString());
         w.WriteEndObject();
     }

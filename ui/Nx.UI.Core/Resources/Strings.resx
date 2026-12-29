@@ -3367,7 +3367,7 @@
     <value>Xuất dữ liệu khách</value>
   </data>
   <data name="CustomerExportExplanation" xml:space="preserve">
-    <value>Máy chủ sẽ tạo tệp dữ liệu cá nhân của khách này ở chế độ nền. Khi tệp sẵn sàng, bạn tải ở cổng quản trị, mục Yêu cầu dữ liệu.</value>
+    <value>Máy chủ sẽ tạo tệp dữ liệu cá nhân của khách này ở chế độ nền. Chỉ người yêu cầu tải được tệp, ở cổng quản trị, mục Yêu cầu dữ liệu.</value>
   </data>
   <data name="CustomerExportConfirm" xml:space="preserve">
     <value>Tạo tệp</value>
@@ -3379,7 +3379,7 @@
     <value>Đang gửi yêu cầu…</value>
   </data>
   <data name="CustomerExportRequested" xml:space="preserve">
-    <value>Đã nhận yêu cầu. Tệp đang được tạo.</value>
+    <value>Đã nhận yêu cầu. Nếu đồng nghiệp đã yêu cầu trước và tệp đang được tạo, chỉ người đó tải được tệp.</value>
   </data>
   <data name="CustomerExportForbidden" xml:space="preserve">
     <value>Bạn không có quyền xuất dữ liệu khách.</value>

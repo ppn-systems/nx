@@ -101,7 +101,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
 
         JsonElement[] messages = await RowsAsync(zip, "messages-0001.json").ConfigureAwait(true);
         Assert.Equal(
-            [("customer", "question"), ("agent", "answer"), ("customer", string.Empty), ("customer", "from the page")],
+            [("customer", "question"), ("agent", "answer"), ("customer", "taken back"), ("customer", "from the page")],
             [.. messages.Select(static m => (m.GetProperty("from").GetString()!, m.GetProperty("body").GetString()!))]);
         Assert.NotEqual(JsonValueKind.Null, messages[2].GetProperty("recalledAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, messages[0].GetProperty("recalledAt").ValueKind);
@@ -129,7 +129,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Guid conversation = await this.AddConversationAsync(seed, seed.Account, seed.Contact, isGroup: false, "t-1").ConfigureAwait(true);
         int total = DataSubjectExportBuilder.MessagesPerFile + 1;
         await this.ExecAsync(
-            "INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, delivery_state) SELECT @o, @v, n, gen_random_uuid(), 1, 'm' || n, 2 FROM generate_series(1, @n) n",
+            "INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, delivery_state, attachment_file_name, attachment_content_type, attachment_size_bytes) SELECT @o, @v, n, gen_random_uuid(), 1, 'm' || n, 2, 'f' || n, 'text/plain', 1 FROM generate_series(1, @n) n",
             ("o", seed.Organization.Value),
             ("v", conversation),
             ("n", total)).ConfigureAwait(true);
@@ -140,8 +140,20 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
             ("v", conversation),
             ("m", seed.Member.Value)).ConfigureAwait(true);
 
+        Guid stage = Guid.CreateVersion7();
+        await this.ExecAsync("INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES (@o, @s, 'Quoted', now(), now())", ("o", seed.Organization.Value), ("s", stage)).ConfigureAwait(true);
+        await this.ExecAsync(
+            "INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, need, amount, outcome, lost_reason, opened_by, closed_by, opened_at, changed_at, closed_at) SELECT @o, gen_random_uuid(), @c, @s, @a, '', 1, 1, 0, @m, @m, now(), now(), now() FROM generate_series(1, 2001) n",
+            ("o", seed.Organization.Value),
+            ("c", seed.Contact),
+            ("s", stage),
+            ("a", seed.Account),
+            ("m", seed.Member.Value)).ConfigureAwait(true);
+
         using ZipArchive zip = await ExportAsync(seed, seed.Contact).ConfigureAwait(true);
 
+        Assert.Equal(total, (await RowsAsync(zip, "attachments.json").ConfigureAwait(true)).Select(static a => a.GetProperty("messageId").GetGuid()).Distinct().Count());
+        Assert.Equal(2001, (await RowsAsync(zip, "deals.json").ConfigureAwait(true)).Select(static d => d.GetProperty("dealId").GetGuid()).Distinct().Count());
         JsonElement[] first = await RowsAsync(zip, "messages-0001.json").ConfigureAwait(true);
         JsonElement[] second = await RowsAsync(zip, "messages-0002.json").ConfigureAwait(true);
         Assert.Equal(DataSubjectExportBuilder.MessagesPerFile, first.Length);
@@ -274,6 +286,50 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Assert.Equal((short)3, await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", zip)).ConfigureAwait(true));
         Assert.Equal(DataSubjectRequestStatus.Queued, (await other.Stores.DataSubjects.Requests.GetAsync(other.Organization, untouched).ConfigureAwait(true))!.Status);
     }
+
+    [Fact]
+    public async Task ContactErasure_OfAContactThatWasMergedAway_AlsoCancelsTheExportOfTheOneItJoined()
+    {
+        Seed seed = await this.SeedAsync("cx-erase-merged").ConfigureAwait(true);
+        Customer customer = await this.SeedCustomerAsync(seed).ConfigureAwait(true);
+        PostgresDataSubjectStores ds = seed.Stores.DataSubjects;
+        (Guid ofSurvivor, _) = await ds.Requests.InsertAsync(seed.Request(), null).ConfigureAwait(true);
+        await this.AddExportObjectAsync(seed, ofSurvivor).ConfigureAwait(true);
+        await this.ExecAsync("UPDATE data_subject_request SET status = 3, result_object_id = @i, expires_at = now() + interval '1 day' WHERE id = @i", ("i", ofSurvivor)).ConfigureAwait(true);
+
+        await ds.Erasure.ScrubContactAsync(seed.Organization, customer.Merged, s_now).ConfigureAwait(true);
+
+        Assert.Equal(DataSubjectRequestStatus.Expired, (await ds.Requests.GetAsync(seed.Organization, ofSurvivor).ConfigureAwait(true))!.Status);
+        Assert.Equal((short)3, await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", ofSurvivor)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ContactErasure_WhileAnExportIsRunning_RefusesItsCompletion_AndQueuesItsFile()
+    {
+        Seed seed = await this.SeedAsync("cx-erase-running").ConfigureAwait(true);
+        PostgresDataSubjectStores ds = seed.Stores.DataSubjects;
+        (Guid id, _) = await ds.Requests.InsertAsync(seed.Request(), null).ConfigureAwait(true);
+        DataSubjectRequest running = (await ds.Requests.ClaimNextAsync(seed.Organization, s_now, s_now.AddMinutes(5)).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Running, running.Status);
+        await this.AddExportObjectAsync(seed, id).ConfigureAwait(true);
+
+        await ds.Erasure.ScrubContactAsync(seed.Organization, seed.Contact, s_now).ConfigureAwait(true);
+
+        bool completed = await ds.Requests.CompleteExportAsync(
+            running with { Status = DataSubjectRequestStatus.Completed, CompletedAt = s_now, ExpiresAt = s_now.AddDays(1), LockedUntil = null, ResultObjectId = new StorageObjectId(id), ResultSizeBytes = 5 },
+            AuditLogEntry.Create(seed.Organization, seed.Member, AuditAction.DataSubjectExportGenerated, s_now, targetKind: AuditTargetKind.DataSubjectRequest, targetId: id),
+            s_now).ConfigureAwait(true);
+        Assert.False(completed);
+        Assert.Equal(DataSubjectRequestStatus.Failed, (await ds.Requests.GetAsync(seed.Organization, id).ConfigureAwait(true))!.Status);
+        Assert.Equal((short)3, await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", id)).ConfigureAwait(true));
+    }
+
+    private Task AddExportObjectAsync(Seed seed, Guid id)
+        => this.ExecAsync(
+            "INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, committed_at) VALUES (@o, @i, @m, 6, 'k/' || @i::text, 'c.zip', 'application/zip', 5, 2, now())",
+            ("o", seed.Organization.Value),
+            ("i", id),
+            ("m", seed.Member.Value));
 
     [Fact]
     public async Task ExpiredContactExports_AreListedForDeletion()

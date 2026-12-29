@@ -1205,9 +1205,13 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     public Task<IReadOnlyList<DataSubjectExportContactIdentity>> ListExportContactIdentitiesAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<DataSubjectExportContactIdentity>>([]);
 
+    /// <summary>Gets or sets what happens while an export is being built, before its conversations are read.</summary>
+    public Action? BeforeContactExportConversations { get; set; }
+
     /// <inheritdoc />
     public Task<IReadOnlyList<DataSubjectExportContactConversation>> ListExportContactConversationsAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
     {
+        this.BeforeContactExportConversations?.Invoke();
         lock (_gate)
         {
             return Task.FromResult<IReadOnlyList<DataSubjectExportContactConversation>>(

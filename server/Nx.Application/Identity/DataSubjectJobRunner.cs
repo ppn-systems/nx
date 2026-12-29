@@ -328,13 +328,14 @@ public sealed class DataSubjectJobRunner
             }
         }
     }
+}
 
-    private sealed class DataSubjectTransientException : Exception
-    {
-        public DataSubjectTransientException(DataSubjectFailureCode code)
-            : base("A transient data-subject failure occurred.")
-            => this.Code = code;
+/// <summary>A failure that a later attempt may not meet again.</summary>
+internal sealed class DataSubjectTransientException : Exception
+{
+    public DataSubjectTransientException(DataSubjectFailureCode code)
+        : base("A transient data-subject failure occurred.")
+        => this.Code = code;
 
-        public DataSubjectFailureCode Code { get; }
-    }
+    public DataSubjectFailureCode Code { get; }
 }

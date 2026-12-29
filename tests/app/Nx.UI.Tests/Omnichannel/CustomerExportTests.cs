@@ -12,10 +12,12 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
@@ -24,6 +26,7 @@ using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
@@ -47,6 +50,8 @@ public sealed class CustomerExportTests
     private static readonly Guid s_internal = Guid.Parse("01930000-0000-7000-8000-00000000e001");
     private static readonly Guid s_customer = Guid.Parse("01930000-0000-7000-8000-00000000e002");
     private static readonly Guid s_secondCustomer = Guid.Parse("01930000-0000-7000-8000-00000000e003");
+    private static readonly Guid s_group = Guid.Parse("01930000-0000-7000-8000-00000000e004");
+    private static readonly Guid s_groupContact = Guid.Parse("01930000-0000-7000-8000-00000000e014");
     private static readonly Guid s_contact = Guid.Parse("01930000-0000-7000-8000-00000000e012");
     private static readonly Guid s_secondContact = Guid.Parse("01930000-0000-7000-8000-00000000e013");
 
@@ -89,7 +94,7 @@ public sealed class CustomerExportTests
             await sending.WaitAsync(s_wait).ConfigureAwait(true);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal("Đã nhận yêu cầu. Tệp đang được tạo.", stage.Named<TextBlock>("CustomerExportStatus").Text);
+            Assert.Equal("Đã nhận yêu cầu. Nếu đồng nghiệp đã yêu cầu trước và tệp đang được tạo, chỉ người đó tải được tệp.", stage.Named<TextBlock>("CustomerExportStatus").Text);
             Assert.False(stage.Named<Button>("CustomerExportConfirm").IsEffectivelyVisible);
             Assert.False(stage.Export.ConfirmCommand.CanExecute(null));
         });
@@ -193,6 +198,40 @@ public sealed class CustomerExportTests
         });
 
     [Fact]
+    public Task ACustomersGroup_OffersNoExport()
+        => RunAsync(false, [Permission], async stage =>
+        {
+            await stage.OpenCustomerAsync(s_group).ConfigureAwait(true);
+
+            Assert.False(stage.Export.CanOffer);
+            Assert.False(stage.More.IsVisible);
+        });
+
+    [Fact]
+    public async Task TheOfflineShowcase_OffersTheExport()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 8, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession showcase = new(time);
+        await using (showcase.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                ConversationRoomItem room = (await showcase.LoadRoomsAsync().ConfigureAwait(true))
+                    .First(static r => r is { Kind: ConversationKind.ExternalCustomer, IsGroup: false, IsHidden: false });
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
+
+                Assert.True(vm.CustomerInfo.Export.CanOffer);
+                vm.CustomerInfo.Export.OpenCommand.Execute(null);
+                await vm.CustomerInfo.Export.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.CustomerInfo.Export.IsRequested);
+            }
+        }
+    }
+
+    [Fact]
     public Task TheLanguageChanging_RewritesTheTexts_UntilTheWorkspaceIsGone()
         => RunAsync(false, [Permission], async stage =>
         {
@@ -265,7 +304,8 @@ public sealed class CustomerExportTests
         _ = h.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new GetChannelContactOutcome(OpStatus.NotFound, null));
         _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncConversationsOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_customer, contact: s_contact), ChannelSnapshots.Conv(s_secondCustomer, contact: s_secondContact)]));
+            .Returns(new SyncConversationsOutcome(OpStatus.Ok, [ChannelSnapshots.Conv(s_customer, contact: s_contact), ChannelSnapshots.Conv(s_secondCustomer, contact: s_secondContact),
+                ChannelSnapshots.Conv(s_group, contact: s_groupContact) with { Kind = ChannelConversationKind.Group }]));
         _ = h.Socket.ChannelMessages.SyncConversationAsync(default, default, default, default)
             .ReturnsForAnyArgs(new SyncConversationOutcome(OpStatus.Ok, false, 0, []));
         _ = h.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page((OpStatus.Ok, [])));

@@ -3367,7 +3367,7 @@
     <value>Export customer data</value>
   </data>
   <data name="CustomerExportExplanation" xml:space="preserve">
-    <value>The server makes a file of this customer's personal data in the background. When it is ready, you download it in the admin portal under Data requests.</value>
+    <value>The server makes a file of this customer's personal data in the background. Only the person who asked for it can download it, in the admin portal under Data requests.</value>
   </data>
   <data name="CustomerExportConfirm" xml:space="preserve">
     <value>Make the file</value>
@@ -3379,7 +3379,7 @@
     <value>Sending the request…</value>
   </data>
   <data name="CustomerExportRequested" xml:space="preserve">
-    <value>Request received. The file is being made.</value>
+    <value>Request received. If a colleague asked first and the file is already being made, only they can download it.</value>
   </data>
   <data name="CustomerExportForbidden" xml:space="preserve">
     <value>You are not allowed to export customer data.</value>

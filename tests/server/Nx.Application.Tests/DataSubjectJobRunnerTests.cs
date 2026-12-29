@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Text.Json;
 using Nx.Abstractions.Persistence.DataSubjects;
 using System.IO.Compression;
 using System.IO;
@@ -315,6 +317,89 @@ public sealed class DataSubjectJobRunnerTests
 
         Assert.Equal((byte)DataSubjectFailureCode.TooLarge, (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!.FailureCode);
         Assert.Equal(0, f.Writer.PutCount);
+    }
+
+    [Fact]
+    public async Task ContactExport_MergedAwayDuringTheBuild_IsMadeAgainOfTheWholeCustomer()
+    {
+        Fixture f = new();
+        Guid contact = Guid.CreateVersion7();
+        Guid root = Guid.CreateVersion7();
+        Guid conversation = Guid.CreateVersion7();
+        DataSubjectExportContactConversation direct = new(conversation, contact, 1, s_now, s_now);
+        // The first build is the longer one, so that anything of it left behind would break the archive.
+        f.Store.SeedContactExport(
+            f.Organization,
+            contact,
+            [new DataSubjectExportContact(contact, null, new string('x', 100_000), null, "Customer", null, 0, false, s_now, s_now)],
+            [direct],
+            [.. Enumerable.Range(1, 500).Select(n => new DataSubjectExportContactMessage(conversation, n, Guid.CreateVersion7(), 1, s_now, null, Guid.NewGuid().ToString(), 0))]);
+        int builds = 0;
+        f.Store.BeforeContactExportConversations = () =>
+        {
+            if (++builds == 1)
+            {
+                f.Store.MergeContact(f.Organization, contact, root);
+                f.Store.SeedContactExport(
+                    f.Organization,
+                    root,
+                    [
+                        new DataSubjectExportContact(root, null, "Survivor", null, "Survivor", null, 0, false, s_now, s_now),
+                        new DataSubjectExportContact(contact, root, "Customer", null, "Customer", null, 0, false, s_now, s_now),
+                    ],
+                    [],
+                    []);
+            }
+        };
+        using MemoryStream stream = new();
+        DataSubjectExportBuilder builder = new(f.Store, TimeProvider.System);
+
+        _ = await builder.BuildAsync(
+            new DataSubjectRequest
+            {
+                OrganizationId = f.Organization,
+                Id = Guid.CreateVersion7(),
+                Kind = DataSubjectRequestKind.ContactExport,
+                SubjectContactId = contact,
+                Status = DataSubjectRequestStatus.Running,
+                RequestedBy = MemberId.NewVersion7(),
+                RequestedAt = s_now,
+                DueAt = s_now,
+                NextAttemptAt = s_now,
+            },
+            stream,
+            long.MaxValue,
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(2, builds);
+        stream.Position = 0;
+        using ZipArchive zip = new(stream, ZipArchiveMode.Read);
+        using Stream entry = await zip.GetEntry("contacts.json")!.OpenAsync().ConfigureAwait(true);
+        using JsonDocument contacts = await JsonDocument.ParseAsync(entry).ConfigureAwait(true);
+        Assert.Equal([root, contact], [.. contacts.RootElement.EnumerateArray().Select(static c => c.GetProperty("contactId").GetGuid())]);
+        _ = Assert.Single(zip.Entries, static e => e.FullName == "manifest.json");
+    }
+
+    [Fact]
+    public async Task ContactExport_OfACustomerThatKeepsChanging_IsNotCompleted()
+    {
+        Fixture f = new();
+        (DataSubjectRequest request, Guid contact) = await f.InsertContactExportAsync().ConfigureAwait(true);
+        List<DataSubjectExportContact> family = [new(contact, null, "Customer", null, "Customer", null, 0, false, s_now, s_now)];
+        int builds = 0;
+        f.Store.BeforeContactExportConversations = () =>
+        {
+            builds++;
+            family.Add(new(Guid.CreateVersion7(), contact, "Another", null, "Another", null, 0, false, s_now, s_now));
+            f.Store.SeedContactExport(f.Organization, contact, [.. family], [], []);
+        };
+
+        _ = await f.Runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+
+        DataSubjectRequest stored = Assert.Single(f.Store.Requests, r => r.Id == request.Id);
+        Assert.Equal(3, builds);
+        Assert.Equal(DataSubjectRequestStatus.Queued, stored.Status);
+        Assert.Equal(0, stored.ResultSizeBytes);
     }
 
     private sealed class Fixture
