@@ -138,11 +138,16 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     /// <summary>What a screen reader says for that line.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LineName))]
     public partial string FoldedName { get; private set; } = string.Empty;
 
     /// <summary>True when there is a step or a task to put on that line.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LineName))]
     public partial bool HasFoldedLine { get; private set; }
+
+    /// <summary>What a screen reader says for the line beside a conversation.</summary>
+    public string LineName => this.HasFoldedLine ? this.FoldedName : _loc.Get("CustomerStartCare");
 
     /// <summary>The steps of the open deal.</summary>
     public ObservableRangeList<CustomerStepRow> Steps { get; } = [];
@@ -254,7 +259,16 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     private CustomerDeal? OpenDeal => _deals.Find(static d => d.Outcome == DealOutcome.Open);
 
-    /// <summary>Follows the open conversation and the member's rights; loads when the customer is another one.</summary>
+    /// <summary>
+    /// The customer of an open record, with the conversation of the record if the member sees one; <see langword="null"/>
+    /// while the card follows the open conversation. The workspace sets it.
+    /// </summary>
+    internal Func<(Guid ContactId, Guid ConversationId)?> RecordCustomer { get; set; } = static () => null;
+
+    /// <summary>
+    /// Follows the customer of the open record, or else the open conversation, and the member's rights; loads when the
+    /// customer is another one.
+    /// </summary>
     internal void Follow()
     {
         if (_disposed)
@@ -263,8 +277,10 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         OmnichannelPermissionSet permissions = _permissions();
-        ConversationRoomItem? room = _room.CurrentRoom is { Section: WorkspaceSection.Omnichannel, IsGroup: false } open ? open : null;
-        Guid contact = _client is not null && permissions.CanRead ? room?.ChannelContactId ?? Guid.Empty : Guid.Empty;
+        (Guid ContactId, Guid ConversationId)? record = this.RecordCustomer();
+        ConversationRoomItem? room = _room.CurrentRoom is { Section: WorkspaceSection.Omnichannel, IsGroup: false } open
+            && (record is null || open.RoomId == record.Value.ConversationId) ? open : null;
+        Guid contact = _client is not null && permissions.CanRead ? room?.ChannelContactId ?? record?.ContactId ?? Guid.Empty : Guid.Empty;
         _conversationId = room?.RoomId ?? Guid.Empty;
         this.CanEdit = permissions.CanHandle;
         if (contact == _contactId)

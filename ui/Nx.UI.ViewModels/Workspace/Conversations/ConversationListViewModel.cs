@@ -68,6 +68,8 @@ public sealed partial class ConversationListViewModel : ObservableObject
         _omnichannel = omnichannel;
         this.Labels = labels;
         this.OmnichannelLabels = omnichannelLabels;
+        labels.PropertyChanged += this.OnLabelsDialogChanged;
+        omnichannelLabels.PropertyChanged += this.OnLabelsDialogChanged;
         this.MessageSearch = messageSearch;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
         cache.RoomList.Gone += roomId => _rows.Remove(roomId);
@@ -104,6 +106,14 @@ public sealed partial class ConversationListViewModel : ObservableObject
     /// <summary>Records that the contacts views already reflect the current rooms and labels.</summary>
     internal void MarkContactsInputsApplied()
         => _contactsInputSignature = ContactsInputSignature.Compute(_cache.Rooms, this.Labels.Items, _time.GetUtcNow());
+
+    private void OnLabelsDialogChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ConversationLabelManagerViewModel.IsModalOpen))
+        {
+            this.OnPropertyChanged(nameof(this.DialogLabels));
+        }
+    }
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -513,6 +523,13 @@ public sealed partial class ConversationListViewModel : ObservableObject
     /// <summary>Active label manager matching the current workspace section.</summary>
     public ConversationLabelManagerViewModel ActiveLabels
         => _navigation.IsOmnichannelSection ? this.OmnichannelLabels : this.Labels;
+
+    /// <summary>
+    /// The manager whose dialog is open. Not always the active one: a record of the customers section manages the labels
+    /// of its conversation from outside the inbox.
+    /// </summary>
+    public ConversationLabelManagerViewModel DialogLabels
+        => this.OmnichannelLabels.IsModalOpen ? this.OmnichannelLabels : this.Labels;
 
     /// <summary>Message hits of the main sidebar search box.</summary>
     public SidebarMessageSearchViewModel MessageSearch { get; }

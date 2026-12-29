@@ -33,6 +33,7 @@ internal sealed class SectionSwitcher : IDisposable
     private readonly Dictionary<WorkspaceSection, Guid> _openRooms = [];
     private readonly Dictionary<WorkspaceSection, ConversationFilterKind> _filters = [];
     private int _switches;
+    private Guid _unseenRoomId;
     private bool _disposed;
 
     public SectionSwitcher(
@@ -88,13 +89,34 @@ internal sealed class SectionSwitcher : IDisposable
         }
     }
 
-    // Every way a room opens passes here, so the section it belongs to remembers it.
+    // Every way a room opens passes here, so the section it belongs to remembers it. A record of the customers section
+    // opens a conversation that nobody sees, and the inbox keeps the one it was left with.
     private void OnRoomChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId) && _cache.FindRoom(_room.ActiveRoomId) is { } room)
+        if (e.PropertyName != nameof(ActiveRoomViewModel.ActiveRoomId))
+        {
+            return;
+        }
+
+        _unseenRoomId = _navigation.IsCrmSection ? _room.ActiveRoomId : Guid.Empty;
+        if (!_navigation.IsCrmSection && _cache.FindRoom(_room.ActiveRoomId) is { } room)
         {
             _openRooms[room.Section] = room.RoomId;
         }
+    }
+
+    /// <summary>
+    /// Leaves a conversation that only a record opened, before anything shows it: shown, it is opened as any other, and
+    /// only then read.
+    /// </summary>
+    public void LeaveUnseenRoom()
+    {
+        if (_unseenRoomId != Guid.Empty && _unseenRoomId == _room.ActiveRoomId)
+        {
+            _closer.Leave(closeDetails: false, keepRows: true);
+        }
+
+        _unseenRoomId = Guid.Empty;
     }
 
     // A room that left the list is not brought back, also when it returns to the list later.
@@ -188,6 +210,7 @@ internal sealed class SectionSwitcher : IDisposable
         // in costs several times as much as replacing them.
         bool opens = HoldsConversations(section) && !_navigation.IsCompactLayout;
         // The phone shows the list alone, as it did.
+        this.LeaveUnseenRoom();
         if (opens && _cache.FindRoom(_room.ActiveRoomId) is { } open && open.Section != section)
         {
             _closer.Leave(closeDetails: false, keepRows: true);
@@ -199,7 +222,7 @@ internal sealed class SectionSwitcher : IDisposable
         }
 
         _navigation.ActiveSection = section;
-        if (section == WorkspaceSection.PersonalMe)
+        if (section is WorkspaceSection.PersonalMe or WorkspaceSection.Crm)
         {
             return;
         }

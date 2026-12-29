@@ -359,6 +359,7 @@ public sealed partial class AppShellViewModel
     {
         _ = _decidedByMember.Add(scopeKey);
         this.Settings.ForgetShownAccount(scopeKey);
+        this.Settings.ForgetCustomerView(scopeKey);
         this.DropPushTargetOnSignOut();
         this.ForgetWaiting(scopeKey);
     }
