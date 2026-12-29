@@ -71,6 +71,12 @@ public sealed class DataSubjectService : IDataSubjectService
         _settings = settings;
     }
 
+    // The permission decides. An erasure cannot be undone, so it also takes an administrator's rank.
+    private static bool MayRequest(EffectivePermissionSet permissions, bool isErasure)
+        => isErasure
+            ? permissions.HasPermission(Permissions.ComplianceErase) && permissions.IsOrganizationAdminOrOwner
+            : permissions.HasPermission(Permissions.ComplianceExport);
+
     /// <inheritdoc />
     public async Task<(OpStatus Status, Guid RequestId)> CreateAsync(
         RequestContext context,
@@ -92,8 +98,7 @@ public sealed class DataSubjectService : IDataSubjectService
         }
 
         bool isExport = kind is DataSubjectRequestKind.Export or DataSubjectRequestKind.ContactExport;
-        string requiredPermission = isExport ? Permissions.ComplianceExport : Permissions.ComplianceErase;
-        if (!context.Permissions.HasPermission(requiredPermission))
+        if (!MayRequest(context.Permissions, isErasure: !isExport))
         {
             return (OpStatus.Forbidden, Guid.Empty);
         }
@@ -212,7 +217,7 @@ public sealed class DataSubjectService : IDataSubjectService
         }
 
         bool isErasure = kind == DataSubjectRequestKind.GroupSenderErasure;
-        if (!context.Permissions.HasPermission(isErasure ? Permissions.ComplianceErase : Permissions.ComplianceExport))
+        if (!MayRequest(context.Permissions, isErasure))
         {
             return (OpStatus.Forbidden, Guid.Empty);
         }

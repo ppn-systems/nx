@@ -11,14 +11,11 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.DataSubjects.C2S;
-using Nx.Contracts.Identity.DataSubjects.S2C;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
@@ -73,6 +70,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         await this.SeedMemberAsync(_organizationA, _memberA, "member@ds.vn", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_organizationA, _targetA, "target@ds.vn", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_organizationA, _adminA, "admin@ds.vn", OrganizationRole.Admin, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, MemberId.NewVersion7(), "auditor@ds.vn", OrganizationRole.Member, now, SystemRoleCatalog.AuditorSlug).ConfigureAwait(false);
         await this.SeedMemberAsync(_organizationB, _adminB, "adminb@ds.vn", OrganizationRole.Admin, now).ConfigureAwait(false);
         _ds = new InMemoryDataSubjectStore(_store);
 
@@ -187,18 +185,43 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         SocketSession member = await this.SignInAsync("ds-organization-a", "member@ds.vn").ConfigureAwait(true);
         await using (member.ConfigureAwait(true))
         {
-            // A plain member is below the handler's TENANT_ADMINISTRATOR level: the permission middleware denies the call
-            // before the handler runs, so no reply is produced and no request is created.
-            using PacketScope<CreateDataSubjectRequest> lease = PacketFactory<CreateDataSubjectRequest>.Acquire();
-            lease.Value.Kind = DataSubjectRequestKind.Export;
-            lease.Value.TargetMemberId = _targetA.Value;
-            _ = await Assert.ThrowsAnyAsync<Exception>(async () =>
-            {
-                using CreateDataSubjectRequestReply _ = await member
-                    .RequestAsync<CreateDataSubjectRequestReply>(lease.Value, timeoutMs: 1_500)
-                    .ConfigureAwait(true);
-            }).ConfigureAwait(true);
+            (OpStatus status, Guid requestId) = await member
+                .Compliance.CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, _targetA.Value, Guid.Empty, string.Empty)
+                .ConfigureAwait(true);
+            (OpStatus listStatus, _) = await member.Compliance.ListDataSubjectRequestsAsync(50, Guid.Empty).ConfigureAwait(true);
+            (OpStatus downloadStatus, _) = await member.Compliance.GetDataSubjectExportDownloadAsync(Guid.CreateVersion7()).ConfigureAwait(true);
+
+            Assert.Equal((OpStatus.Forbidden, Guid.Empty), (status, requestId));
+            Assert.Equal(OpStatus.Forbidden, listStatus);
+            Assert.Equal(OpStatus.Forbidden, downloadStatus);
             Assert.Empty(_ds!.Requests);
+        }
+    }
+
+    [Fact]
+    public async Task AuditorBelowTheAdministratorsRank_ExportsByTheRightAlone_AndErasesNothing()
+    {
+        SocketSession auditor = await this.SignInAsync("ds-organization-a", "auditor@ds.vn").ConfigureAwait(true);
+        await using (auditor.ConfigureAwait(true))
+        {
+            (OpStatus status, Guid requestId) = await auditor
+                .Compliance.CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, _targetA.Value, Guid.Empty, string.Empty)
+                .ConfigureAwait(true);
+            (OpStatus listStatus, IReadOnlyList<DataSubjectRequestSnapshot> items) = await auditor
+                .Compliance.ListDataSubjectRequestsAsync(50, Guid.Empty)
+                .ConfigureAwait(true);
+            (OpStatus downloadStatus, _) = await auditor.Compliance.GetDataSubjectExportDownloadAsync(requestId).ConfigureAwait(true);
+            (OpStatus erase, _) = await auditor
+                .Compliance.CreateDataSubjectRequestAsync(DataSubjectRequestKind.MemberErasure, _targetA.Value, Guid.Empty, "target@ds.vn")
+                .ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Equal(OpStatus.Ok, listStatus);
+            Assert.Equal(requestId, Assert.Single(items).RequestId);
+            // The file is still being made.
+            Assert.Equal(OpStatus.NotFound, downloadStatus);
+            Assert.Equal(OpStatus.Forbidden, erase);
+            _ = Assert.Single(_ds!.Requests);
         }
     }
 
@@ -363,9 +386,10 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         MemberId memberId,
         string email,
         OrganizationRole role,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? slug = null)
     {
-        string roleSlug = role switch
+        string roleSlug = slug ?? role switch
         {
             OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
             OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,

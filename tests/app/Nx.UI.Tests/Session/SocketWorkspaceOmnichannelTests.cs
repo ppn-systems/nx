@@ -857,6 +857,25 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     }
 
     [Fact]
+    public async Task PermissionsPush_ChangesTheAccountsRights_AndSaysSoOnlyWhenTheyDiffer()
+    {
+        SessionHarness h = new([OmnichannelPermissions.Read, "compliance.oversee.read"]);
+        await using (h.ConfigureAwait(true))
+        {
+            List<bool> oversees = [];
+            h.Session.OrganizationProfileChanged += () => oversees.Add(h.Session.Account.EffectivePermissions.Contains("compliance.oversee.read"));
+
+            h.PushMemberPermissions("compliance.oversee.read", OmnichannelPermissions.Read);
+            Assert.Empty(oversees);
+
+            h.PushMemberPermissions(OmnichannelPermissions.Read);
+            h.PushMemberPermissions(OmnichannelPermissions.Read, "compliance.oversee.read");
+
+            Assert.Equal([false, true], oversees);
+        }
+    }
+
+    [Fact]
     public async Task PermissionsChanged_UpdatesSetAndRaisesEvent()
     {
         ISocketSession socket = CreateSocket(out _, out _);
