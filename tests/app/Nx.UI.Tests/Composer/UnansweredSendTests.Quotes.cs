@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
@@ -62,8 +63,13 @@ public sealed partial class UnansweredSendTests
             Guid quoted = h.Rows.Single().MessageId;
             h.Rows.Single().ReplyCommand.Execute(null);
             Assert.True(h.Vm.MessageComposer.HasActiveQuoteReply);
+            List<string?> raised = [];
+            h.Vm.MessageComposer.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
             h.Vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
+
+            // The bar above the composer is bound to this, so the change of mode has to say so.
+            Assert.Contains(nameof(h.Vm.MessageComposer.HasActiveQuoteReply), raised);
 
             Assert.False(h.Rows.Single().CanReply);
             Assert.False(h.Vm.MessageComposer.HasActiveQuoteReply);
