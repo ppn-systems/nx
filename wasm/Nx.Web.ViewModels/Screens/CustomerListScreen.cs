@@ -249,6 +249,12 @@ public sealed class CustomerListScreen : IDisposable
                 _next = read.Next;
             },
             ct).ConfigureAwait(false);
+
+        // A change arrived while this read was under way.
+        if (_changed)
+        {
+            this.Gathered();
+        }
     }
 
     /// <summary>Moves a customer's open deal to another step: shown at once, taken back when the server refuses.</summary>

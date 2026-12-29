@@ -102,13 +102,15 @@ public sealed class NavAreaTests
         => Assert.Equal(expected, NavArea.Current(NavArea.For(new PermissionSet(["*"]).Has), path)?.Key);
 
     [Theory]
-    [InlineData(AdminPermissions.ConversationRead, true)]
-    [InlineData(AdminPermissions.ConversationAssign, false)]
-    [InlineData(AdminPermissions.QuickReplyManage, false)]
-    [InlineData(AdminPermissions.ChannelAccountManage, false)]
-    public void CatalogPages_AppearOnlyWithTheReadRight(string permission, bool shown)
+    [InlineData(AdminPermissions.ConversationRead, null, false)]
+    [InlineData(AdminPermissions.ConversationRead, AdminPermissions.MemberRead, true)]
+    [InlineData(AdminPermissions.ConversationAssign, null, false)]
+    [InlineData(AdminPermissions.QuickReplyManage, null, false)]
+    [InlineData(AdminPermissions.ChannelAccountManage, null, false)]
+    public void CatalogPages_AppearOnlyWithTheReadRightAndAnotherWayIn(string permission, string? other, bool shown)
     {
-        string[] pages = [.. NavItem.For(new PermissionSet([permission]).Has).Select(static item => item.Href)];
+        string[] held = other is null ? [permission] : [permission, other];
+        string[] pages = [.. NavItem.For(new PermissionSet(held).Has).Select(static item => item.Href)];
 
         Assert.Equal(shown, pages.Contains("tags"));
         Assert.Equal(shown, pages.Contains("quick-replies"));

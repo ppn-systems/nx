@@ -65,6 +65,14 @@ internal sealed class DomRenderer : Renderer
             this.ThrowIfFailed();
         });
 
+    /// <summary>Gives the shown page other parameters, as the router does when only the address changes.</summary>
+    public Task SetAsync(Dictionary<string, object?> parameters)
+        => this.Dispatcher.InvokeAsync(async () =>
+        {
+            await this.RenderRootComponentAsync(this._root, ParameterView.FromDictionary(parameters)).ConfigureAwait(true);
+            this.ThrowIfFailed();
+        });
+
     public async Task<IReadOnlyList<DomNode>> NodesAsync()
         => await this.Dispatcher.InvokeAsync(() =>
         {

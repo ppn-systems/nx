@@ -57,6 +57,36 @@ public sealed partial class CrmAccessTests : CrmHarness
         Assert.NotEmpty(this.Navigation.Visited);
     }
 
+    [Fact]
+    public void ReadingConversationsAlone_GivesTheCrmAndNothingElse()
+        => Assert.Equal(["customers", "tasks", "sessions"], NavItem.For(new PermissionSet([AdminPermissions.ConversationRead]).Has).Select(static i => i.Href));
+
+    [Theory]
+    [InlineData("availability")]
+    [InlineData("tags")]
+    [InlineData("quick-replies")]
+    public async Task Shell_LeadsAMemberWhoOnlyReadsConversations_AwayFromTheChannelPages(string address)
+    {
+        await this.SignInAsync(Reader, address).ConfigureAwait(true);
+
+        await this.ShowShellAsync().ConfigureAwait(true);
+
+        Assert.NotEmpty(this.Navigation.Visited);
+    }
+
+    [Theory]
+    [InlineData("availability")]
+    [InlineData("tags")]
+    [InlineData("quick-replies")]
+    public async Task Shell_KeepsTheChannelPages_ForAMemberWithAnotherWayIn(string address)
+    {
+        await this.SignInAsync([AdminPermissions.ConversationRead, AdminPermissions.MemberRead], address).ConfigureAwait(true);
+
+        await this.ShowShellAsync().ConfigureAwait(true);
+
+        Assert.Empty(this.Navigation.Visited);
+    }
+
     [Theory]
     [InlineData("customers")]
     [InlineData("tasks")]
@@ -107,13 +137,22 @@ public sealed partial class CrmAccessTests : CrmHarness
     [InlineData("", "")]
     public void APhoneNumber_IsMasked(string phone, string shown) => Assert.Equal(shown, CrmText.MaskPhone(phone));
 
-    /// <summary>A card can be dragged only when the drag carries data, which the script gives it.</summary>
     [Fact]
-    public void TheBoardScript_IsLoadedByThePage_AndGivesADragItsData()
+    public void EveryScript_IsLoadedByThePage()
     {
-        Assert.Contains("<script src=\"js/board.js\"></script>", PortalAssets.ReadWwwroot("index.html"), StringComparison.Ordinal);
-        Assert.Contains("setData(", PortalAssets.ReadWwwroot("js/board.js"), StringComparison.Ordinal);
+        string page = PortalAssets.ReadWwwroot("index.html");
+
+        Assert.All(
+            PortalAssets.WwwrootFiles("*.js").Where(static f => Path.GetFileName(Path.GetDirectoryName(f)) == "js"),
+            file => Assert.Contains($"<script src=\"js/{Path.GetFileName(file)}\"></script>", page, StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("await Js.InvokeVoidAsync(\"nxSession.set\", row.DisplayName);")]
+    [InlineData("<PageTitle>@_screen.Name</PageTitle>")]
+    [InlineData("Console.WriteLine(row.Phone);")]
+    [InlineData("localStorage.setItem(\"last\", name)")]
+    public void TheStoreScan_FindsAViolation(string source) => Assert.Matches(Store(), source);
 
     private List<VaultEntry?> VaultEntries()
     {

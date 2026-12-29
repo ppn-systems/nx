@@ -1774,7 +1774,7 @@ function seedReader(pg) {
                    RETURNING organization_id, id),
              r AS (INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
                    SELECT m.organization_id, gen_random_uuid(), 'crm-reader', 'CRM reader', 105, b.authority_tier,
-                          ARRAY['omnichannel.conversation.read', 'organization.member.read']
+                          ARRAY['omnichannel.conversation.read']
                    FROM m JOIN organization_role b ON b.organization_id = m.organization_id AND b.slug = 'member'
                    RETURNING organization_id, id)
         INSERT INTO member_role (organization_id, member_id, role_id)
@@ -1952,6 +1952,9 @@ async function crmFlow(browser, page, pg, base, watch) {
     await reader.locator('.areas a[href="customers"]').click();
     await reader.waitForSelector('#crm-board .crm-card', { timeout: 60000 });
     check('a member who only reads conversations reaches the customers', reader.url().endsWith('/customers'), reader.url());
+    const offered = await reader.locator('.areas a, .strip a').evaluateAll(links => links.map(a => a.getAttribute('href')));
+    check('a member who only reads conversations is offered the CRM pages only',
+        offered.join() === ['customers', 'customers', 'tasks'].join(), offered.join());
     check('a reader can move nothing', (await reader.locator('#crm-board .crm-card[draggable="true"], #crm-board .act-move').count()) === 0);
     await reader.locator('#crm-board .crm-card__name').first().click();
     await reader.waitForSelector('#record-name', { timeout: 30000 });

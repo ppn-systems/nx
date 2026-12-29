@@ -12,6 +12,12 @@ public sealed class CrmTaskDraft
     /// <summary>Gets or sets a value indicating whether an open task is being given another time.</summary>
     public bool IsMove { get; init; }
 
+    /// <summary>Gets the task the form was opened on, when it moves one.</summary>
+    public Guid TaskId { get; init; }
+
+    /// <summary>Gets that task's version when the form was opened.</summary>
+    public long Version { get; init; }
+
     /// <summary>Gets or sets the kind of task.</summary>
     public FollowUpKind Kind { get; set; } = FollowUpKind.Call;
 

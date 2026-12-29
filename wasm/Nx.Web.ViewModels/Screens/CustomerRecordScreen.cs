@@ -339,6 +339,8 @@ public sealed class CustomerRecordScreen : IDisposable
             this.TaskDraft = new CrmTaskDraft
             {
                 IsMove = true,
+                TaskId = task.FollowUpId,
+                Version = task.Version,
                 Kind = task.Kind,
                 Note = task.Note,
                 MemberId = task.MemberId,
@@ -373,6 +375,13 @@ public sealed class CustomerRecordScreen : IDisposable
         if (!CrmText.TryReadDue(draft.Due, _time, out long due))
         {
             this.ActionErrorKey = "Crm_Error_Due";
+            return false;
+        }
+
+        // The write names no task: saved over one that was finished or changed meanwhile, it would put it back.
+        if (draft.IsMove && (this.OpenTask is not { } held || held.FollowUpId != draft.TaskId || held.Version != draft.Version))
+        {
+            this.ActionErrorKey = "Crm_Error_Stale";
             return false;
         }
 
@@ -624,7 +633,12 @@ public sealed class CustomerRecordScreen : IDisposable
         if (!written && this.ActionErrorKey == "Crm_Error_Stale")
         {
             await this.ReloadAsync(ct).ConfigureAwait(false);
-            if (_edited is not null)
+            if (this.Deal is null)
+            {
+                // Closed elsewhere: the form has nothing left to save.
+                this.CancelEditor();
+            }
+            else if (_edited is not null)
             {
                 _edited = this.Deal;
             }

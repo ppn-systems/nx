@@ -313,6 +313,65 @@ public sealed class CustomerRecordPageTests : CrmHarness
         this.Data.TaskSubscription.Received(1).Dispose();
     }
 
+    [Fact]
+    public async Task ANumberShownForOneCustomer_IsMaskedOnTheNext()
+    {
+        DomRenderer page = await this.RecordAsync(Reader).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("record-show-phone").ConfigureAwait(true)).ConfigureAwait(true);
+        this.Data.Contact = new ChannelContactSnapshot(this.Data.Binh.ContactId, "Khách Bình", CrmData.Phone);
+
+        await page.SetAsync(new() { ["ContactId"] = this.Data.Binh.ContactId }).ConfigureAwait(true);
+
+        Assert.Equal("Khách Bình", (await page.ByIdAsync("record-name").ConfigureAwait(true)).Text.Trim());
+        Assert.Equal("09•• ••• 123", (await page.ByIdAsync("record-phone").ConfigureAwait(true)).Text.Trim());
+    }
+
+    [Fact]
+    public async Task AnOlderDeal_NeverLandsOverANewerOne()
+    {
+        DomRenderer page = await this.RecordAsync(Handler).ConfigureAwait(true);
+        DealSnapshot deal = this.Data.An.Deal!;
+
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushDeal!(deal with { StageId = Quote.StageId, Version = 5 })).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushDeal!(deal with { StageId = Advise.StageId, Version = 2 })).ConfigureAwait(true);
+
+        Assert.Equal(Quote.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATaskFinishedOrChangedWhileItIsBeingMoved_IsNotSavedOver(bool finished)
+    {
+        DomRenderer page = await this.RecordAsync(Handler).ConfigureAwait(true);
+        FollowUpSnapshot task = this.Data.An.FollowUp!;
+        await page.ClickAsync(await page.ByIdAsync("record-task-move").ConfigureAwait(true)).ConfigureAwait(true);
+
+        this.Data.OpenTask = finished ? null : task with { Note = "đồng nghiệp đã đổi", Version = task.Version + 1 };
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushTask!(new FollowUpChange(this.Data.An.ContactId, this.Data.OpenTask))).ConfigureAwait(true);
+        await SubmitFirstAsync(page).ConfigureAwait(true);
+
+        _ = await this.Data.FollowUps.DidNotReceiveWithAnyArgs().SetFollowUpAsync(default, default!, default).ConfigureAwait(true);
+        Assert.Contains("Crm_Error_Stale", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADealClosedElsewhereWhileItIsEdited_LeavesNoFormBehind()
+    {
+        DomRenderer page = await this.RecordAsync(Handler).ConfigureAwait(true);
+        DealSnapshot deal = this.Data.An.Deal!;
+        _ = this.Data.Deals.UpdateDealAsync(default, default, default!, default, default).ReturnsForAnyArgs(
+            Task.FromResult(new DealWriteOutcome(OpStatus.Stale, null)));
+        await page.ClickAsync(await page.ByIdAsync("record-edit").ConfigureAwait(true)).ConfigureAwait(true);
+        this.Data.ContactDeals = [deal with { Outcome = DealOutcome.Won, ClosedAtUnixMs = this.Data.Now, Version = deal.Version + 1 }];
+
+        await SubmitAsync(page, "record-need-form").ConfigureAwait(true);
+
+        Assert.Equal(
+            "customer-record|False",
+            this.Js.Calls.Last(static c => c.Identifier == "nxUpdate.setBusy" && c.Arguments.StartsWith("customer-record|", StringComparison.Ordinal)).Arguments);
+    }
+
     private static async Task<string> TextAsync(DomRenderer page) => (await page.NodesAsync().ConfigureAwait(false))[0].Text;
 
     private static async Task TypeAsync(DomRenderer page, string id, string text)

@@ -340,6 +340,41 @@ public sealed class CustomersPageTests : CrmHarness
         this.Data.Stages.Subscription.Received(1).Dispose();
     }
 
+    [Fact]
+    public async Task ACardWhoseDragWasCancelled_IsNotMovedByALaterDrop()
+    {
+        DomRenderer page = await this.ShowAsync<Customers>(Handler).ConfigureAwait(true);
+        await DragAsync(page, "Khách An").ConfigureAwait(true);
+        DomNode card = (await page.NodesAsync().ConfigureAwait(true))
+            .Single(static n => n.HasClass("crm-card") && n.Text.Contains("Khách An", StringComparison.Ordinal));
+
+        await page.RaiseAsync(card, "ondragend", new DragEventArgs()).ConfigureAwait(true);
+        await DropAsync(page, Quote).ConfigureAwait(true);
+
+        _ = await this.Data.Deals.DidNotReceiveWithAnyArgs().MoveDealStageAsync(default, default, default, default).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task AChangeThatArrivesWhileMoreIsLoaded_IsReadAfterwards()
+    {
+        TaskCompletionSource<CustomerListOutcome> more = new();
+        int reads = 0;
+        DomRenderer page = await this.ShowAsync<Customers>(Reader, arrange: data =>
+            _ = data.Customers.ListCustomersAsync(default!, default, default).ReturnsForAnyArgs(_ => ++reads == CustomerListScreen.PagesRead + 1
+                ? more.Task
+                : Task.FromResult(new CustomerListOutcome(OpStatus.Ok, [data.An], new CustomerPageKey(data.An.ContactId, true, reads))))).ConfigureAwait(true);
+        // The click ends only with the answer, which is given below.
+        Task click = page.ClickAsync(await page.ByIdAsync("crm-more").ConfigureAwait(true));
+
+        await page.Dispatcher.InvokeAsync(() => this.Data.PushDeal!(this.Data.DealOf(Guid.CreateVersion7(), Quote.StageId))).ConfigureAwait(true);
+        await Task.Run(() => more.SetResult(new CustomerListOutcome(OpStatus.Ok, [this.Data.Binh], null))).ConfigureAwait(true);
+        await click.ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(() => this.Time.Advance(CustomerListScreen.Gather)).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(static () => { }).ConfigureAwait(true);
+
+        Assert.True(reads > CustomerListScreen.PagesRead + 1, "Read " + reads);
+    }
+
     private static async Task<IEnumerable<string?>> ShownAsync(DomRenderer page)
         => [.. (await page.NodesAsync().ConfigureAwait(false)).Where(static n => n.HasClass("board__col--shown")).Select(static n => n.Attribute("data-stage"))];
 
