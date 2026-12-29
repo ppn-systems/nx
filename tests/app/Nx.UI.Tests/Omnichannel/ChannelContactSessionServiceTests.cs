@@ -143,6 +143,11 @@ public sealed class ChannelContactSessionServiceTests
             new PhoneDuplicateItem(found.ContactId, found.DisplayName, found.ConversationId, found.ChannelAccountId, found.ChannelKind),
             Assert.Single(await f.Service.ListPhoneDuplicatesAsync(ChannelSnapshots.Contact).ConfigureAwait(true)));
 
+        // A refusal is no answer, whatever it carries.
+        _ = f.Socket.ChannelContacts.ListPhoneDuplicatesAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>())
+            .Returns(new ListPhoneDuplicatesOutcome(OpStatus.Forbidden, [found]));
+        Assert.Empty(await f.Service.ListPhoneDuplicatesAsync(ChannelSnapshots.Contact).ConfigureAwait(true));
+
         _ = f.Socket.ChannelContacts.ListPhoneDuplicatesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<ListPhoneDuplicatesOutcome>(_ => throw new TimeoutException());
         Assert.Empty(await f.Service.ListPhoneDuplicatesAsync(ChannelSnapshots.Contact).ConfigureAwait(true));

@@ -415,6 +415,32 @@ public sealed class PhoneDuplicateLineTests
     }
 
     [Fact]
+    public async Task TheLinesMergeButton_WhileAMergeIsOnItsWay_ChangesNothing()
+    {
+        IWorkspaceSession session = Session(OmnichannelPermissionSet.All, s_hoa, s_an);
+        TaskCompletionSource<OpStatus> answer = new();
+        _ = session.MergeOmnichannelCustomersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            OmnichannelMergeViewModel merge = vm.CustomerInfo.OmnichannelMerge;
+            vm.CustomerInfo.PhoneDuplicates.MergeCommand.Execute(null);
+            merge.ToggleMergeCandidateCommand.Execute(merge.MergeCandidates.Single(static c => c.ContactId == s_an.ContactId));
+            await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Task merging = merge.ConfirmMergeCustomersCommand.ExecuteAsync(null);
+            Assert.True(merge.IsBusy);
+
+            vm.CustomerInfo.PhoneDuplicates.MergeCommand.Execute(null);
+
+            Assert.True(merge.IsConfirming);
+            Assert.Equal(s_hoa.ContactId, Assert.Single(merge.MergeCandidates, static c => c.IsSelected).ContactId);
+            answer.SetResult(OpStatus.Ok);
+            await merging.ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task TheOrdinaryMergeButton_AfterTheLine_PicksNobody()
     {
         IWorkspaceSession session = Session(OmnichannelPermissionSet.All, s_an);

@@ -121,10 +121,9 @@ internal sealed class ChannelContactSessionService
         ListPhoneDuplicatesOutcome outcome = await SocketCallGuard.OutcomeAsync(
             () => _socket.ListPhoneDuplicatesAsync(contactId, ct),
             new ListPhoneDuplicatesOutcome(OpStatus.Fault, [])).ConfigureAwait(false);
-        return
-        [
-            .. outcome.Duplicates.Select(static d => new PhoneDuplicateItem(d.ContactId, d.DisplayName, d.ConversationId, d.ChannelAccountId, d.ChannelKind)),
-        ];
+        return outcome.Status == OpStatus.Ok
+            ? [.. outcome.Duplicates.Select(static d => new PhoneDuplicateItem(d.ContactId, d.DisplayName, d.ConversationId, d.ChannelAccountId, d.ChannelKind))]
+            : [];
     }
 
     /// <summary>Applies a contact push to every room of that contact: write, persist, raise, in that order.</summary>
