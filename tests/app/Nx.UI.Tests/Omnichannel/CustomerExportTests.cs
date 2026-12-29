@@ -255,6 +255,13 @@ public sealed class CustomerExportTests
             .Returns((OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[]));
         _ = h.Socket.Rooms.ListRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, (IReadOnlyList<RoomBoardItemSnapshot>)[]));
+        // The sales-care card stands in the same pane, so it is answered too.
+        _ = h.Socket.Deals.ListDealStagesAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new ListDealStagesOutcome(OpStatus.Ok, [new DealStageSnapshot(Guid.CreateVersion7(), "Mới hỏi", 0xFF3B82F6, 0, false)]));
+        _ = h.Socket.Deals.GetContactDealsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new ContactDealsOutcome(OpStatus.Ok, []));
+        _ = h.Socket.FollowUps.GetFollowUpsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new GetFollowUpsOutcome(OpStatus.Ok, null, []));
         _ = h.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new GetChannelContactOutcome(OpStatus.NotFound, null));
         _ = h.Socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
